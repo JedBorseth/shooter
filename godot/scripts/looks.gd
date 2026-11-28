@@ -180,7 +180,7 @@ const MAPS := {
 			"horizon_depth": "res://assets/skies/breakwater_horizon_depth.png",
 			"depth_range": 8000.0,
 			"land_light": 1.0,
-			"haze_density": 0.00022,
+			"haze_density": 0.0003,
 			# The strip leaves its sea clear; the shader draws the open water
 			# the way the map's own sea.gdshader does, from its waterline.
 			"far_sea": true,

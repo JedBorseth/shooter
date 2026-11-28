@@ -29,7 +29,11 @@ void fragment() {
 	vec3 b = texture(chop, p / chop_size + vec2(-TIME * 0.011, TIME * 0.009)).xyz * 2.0 - 1.0;
 	vec3 n = normalize(vec3(a.xy + b.xy * 0.6, a.z * b.z));
 	NORMAL_MAP = n * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = strength;
+	// The swell flattens with distance, so the far edge of this plane meets
+	// the open water the sky draws (day_sky.gdshader `far_sea`, which has no
+	// swell) without a change of texture.
+	float dist = length(world_pos - CAMERA_POSITION_WORLD);
+	NORMAL_MAP_DEPTH = strength * (1.0 - 0.85 * smoothstep(120.0, 420.0, dist));
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = mix(grazing_color, deep_color, facing);
 	ROUGHNESS = 0.07;
