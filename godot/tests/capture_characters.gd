@@ -254,6 +254,19 @@ func _turntable() -> void:
 			var eye := _stage + Vector3(0, 1.1, 0) + Vector3(sin(a), 0, -cos(a)) * 4.6
 			camera.look_at_from_position(eye, _stage + Vector3(0, 0.95, 0))
 			await _shot("turn_%s_%d" % [TEAMS[team], k])
+		# The kit up close, from 1.25 m: the chest past the rifle, the radio
+		# side, the back, and the belt. Each is [angle, eye height, aim height].
+		var views := {
+			"chest": [-0.6, 1.3, 1.2],
+			"side": [1.45, 1.25, 1.12],
+			"back": [PI, 1.3, 1.18],
+			"belt": [-0.95, 1.05, 0.95],
+		}
+		for view: String in views:
+			var v: Array = views[view]
+			var eye := _stage + Vector3(0, v[1], 0) + Vector3(sin(v[0]), 0, -cos(v[0])) * 1.25
+			camera.look_at_from_position(eye, _stage + Vector3(0, v[2], 0))
+			await _shot("kit_%s_%s" % [TEAMS[team], view])
 		# Head and shoulders, in each face covering (part groups from
 		# palette.rs: bare face, neck gaiter, balaclava).
 		var body := soldier.find_child("Body", true, false) as MeshInstance3D

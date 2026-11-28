@@ -114,6 +114,10 @@ SOURCES = {
     ),
     "skins02": (f"{MH}/skins02/skins02_cc0.zip", "1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae"),
     "hands01": (f"{MH}/hands01/hands01_cc0.zip", "b874210dc3a9a179b73a3dd04976bc27521f47f985d106ce46fb45a480ee1701"),
+    # A scanned plain-weave nylon (ambientCG, CC0): the plate carrier's and
+    # pouches' weave, mottling, and roughness (tools/blender_hilo.py).
+    "fabric075": ("https://ambientcg.com/get?file=Fabric075_2K-JPG.zip",
+                  "8d95b7c23ace4a7284d9e243055382d19070708c9413b5b0b2fe996e8a74be78"),
 }
 # The MakeHuman file server answers a bare "Mozilla/5.0" with HTTP 466.
 USER_AGENT = "curl/8.0"
@@ -461,7 +465,9 @@ def asset_paths(src: dict[str, Path]) -> dict[str, str]:
     for name, path in files.items():
         if not path.exists():
             raise SystemExit(f"missing asset {name}: {path}")
-    return {k: str(v) for k, v in files.items()}
+    out = {k: str(v) for k, v in files.items()}
+    out["fabric_scan"] = str(src["fabric075"])
+    return out
 
 
 # --- Kits -------------------------------------------------------------------------
@@ -502,7 +508,9 @@ MATERIALS = {
     "rubber": {"colour": GREY, "detail": {"kind": "grain", "scale": 900, "strength": 0.2, "distance": 0.0006}, "roughness": 0.7},
     "polymer": {"colour": (0.05, 0.05, 0.048), "detail": {"kind": "grit", "scale": 500, "strength": 0.15, "distance": 0.0005, "fade": 0.15}, "roughness": 0.5},
     "metal": {"colour": (0.06, 0.06, 0.062), "detail": {"kind": "grit", "scale": 800, "strength": 0.1, "distance": 0.0003, "fade": 0.2}, "roughness": 0.42, "metallic": 0.6},
-    "lens": {"colour": (0.045, 0.05, 0.055), "roughness": 0.06},
+    # Mirror-coated lenses: metallic, so they reflect the sky (a smoked grey
+    # mirror) rather than reading as black slabs.
+    "lens": {"colour": (0.2, 0.21, 0.23), "roughness": 0.08, "metallic": 1.0},
 }
 
 KITS = {
@@ -679,6 +687,22 @@ def load_parts(work: Path, name: str = "mesh.npz") -> list[dict]:
     return parts
 
 
+def skin_texel_scale(parts: list[dict]) -> float | None:
+    """Metres of skin per atlas unit, for `SKIN_DETAIL_SCALE` in
+    rust/game/src/character/palette.rs (tiles of the 5 cm skin detail per
+    atlas unit = this / 0.05)."""
+    area3d = area_uv = 0.0
+    for part in parts:
+        if part["role"] != "skin":
+            continue
+        tri = part["indices"].reshape(-1, 3)
+        p, uv = part["positions"][tri], part["uvs"][tri]
+        area3d += 0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1).sum()
+        e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+        area_uv += 0.5 * np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum()
+    return float(np.sqrt(area3d / area_uv)) if area_uv > 0 else None
+
+
 def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: Path) -> None:
     w = Writer()
     copy_rig(ual, w, material=f"character_{name}")
@@ -786,6 +810,9 @@ def main() -> None:
             # Past 15 m a face's shape does not show: no blend shapes there.
             meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in load_parts(work, "mesh_far.npz")]
         write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb")
+        scale = skin_texel_scale(parts)
+        if scale:
+            print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
         write_textures(name, work, out_dir)
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")

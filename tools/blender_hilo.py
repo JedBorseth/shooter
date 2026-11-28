@@ -736,6 +736,115 @@ def detail_sleeve(high, hand: Hand, start: Vector, end: Vector, arm: Vector):
 # --- Baking -------------------------------------------------------------------------
 
 
+# A scanned plain-weave nylon (ambientCG Fabric075, CC0): its directory, set by
+# blender_characters.main from the kit's assets. About 12 cm across.
+FABRIC_SCAN: str | None = None
+FABRIC_TILE = 0.12
+
+
+def gear_material(name: str) -> bpy.types.Material:
+    """The high-detail material of the plate carrier and pouches
+    (tools/blender_vest.py): the scanned nylon weave's relief, mottling, and
+    roughness on cloth; a ribbed weave on webbing and elastic; hook-and-loop
+    fields; smooth moulded hardware. Albedo and roughness come from colour
+    attribute "panel", the hard, hook-and-loop, and ribbed masks from "mask".
+    Emission = albedo for the albedo bake."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nodes, links = nt.nodes, nt.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    links.new(bsdf.outputs[0], out.inputs[0])
+
+    def attr(layer):
+        n = nodes.new("ShaderNodeVertexColor")
+        n.layer_name = layer
+        sep = nodes.new("ShaderNodeSeparateColor")
+        links.new(n.outputs["Color"], sep.inputs[0])
+        return sep.outputs
+
+    def math_node(op, a, b=0.0):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        for sock, val in ((n.inputs[0], a), (n.inputs[1], b)):
+            if isinstance(val, bpy.types.NodeSocket):
+                links.new(val, sock)
+            else:
+                sock.default_value = val
+        return n.outputs[0]
+
+    panel, mask = attr("panel"), attr("mask")
+    hard, velcro, rib = mask[0], mask[1], mask[2]
+    coord = nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    scan_vec = nodes.new("ShaderNodeMapping")
+    scan_vec.inputs["Scale"].default_value = (1 / FABRIC_TILE,) * 3
+    links.new(coord, scan_vec.inputs["Vector"])
+
+    def scan(suffix, fallback):
+        if not FABRIC_SCAN:
+            return fallback
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(f"{FABRIC_SCAN}/Fabric075_2K-JPG_{suffix}.jpg", check_existing=True)
+        tex.image.colorspace_settings.name = "Non-Color"
+        tex.projection = "BOX"
+        tex.projection_blend = 0.3
+        links.new(scan_vec.outputs[0], tex.inputs["Vector"])
+        bw = nodes.new("ShaderNodeRGBToBW")
+        links.new(tex.outputs["Color"], bw.inputs[0])
+        return bw.outputs[0]
+
+    grit = nodes.new("ShaderNodeTexNoise")
+    grit.inputs["Scale"].default_value = 900.0
+    links.new(coord, grit.inputs["Vector"])
+    weave_h = scan("Displacement", grit.outputs["Fac"])
+    weave_lum = scan("Color", None)
+    weave_rough = scan("Roughness", None)
+    # Webbing and elastic: a fine twill of ribs across the strip.
+    ribs = nodes.new("ShaderNodeTexWave")
+    ribs.wave_type = "BANDS"
+    ribs.bands_direction = "DIAGONAL"
+    ribs.inputs["Scale"].default_value = 700.0
+    links.new(coord, ribs.inputs["Vector"])
+    hook = nodes.new("ShaderNodeTexNoise")
+    hook.inputs["Scale"].default_value = 2600.0
+    links.new(coord, hook.inputs["Vector"])
+    fine = nodes.new("ShaderNodeTexNoise")
+    fine.inputs["Scale"].default_value = 400.0
+    links.new(coord, fine.inputs["Vector"])
+    cloth = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, hard), math_node("SUBTRACT", 1.0, velcro))
+    plain = math_node("MULTIPLY", cloth, math_node("SUBTRACT", 1.0, rib))
+    height = math_node("MULTIPLY", weave_h, plain)
+    height = math_node("ADD", height, math_node("MULTIPLY", ribs.outputs["Fac"], math_node("MULTIPLY", rib, cloth)))
+    height = math_node("ADD", height, math_node("MULTIPLY", hook.outputs["Fac"], velcro))
+    height = math_node("ADD", height, math_node("MULTIPLY", math_node("MULTIPLY", fine.outputs["Fac"], 0.3), hard))
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.22
+    bump.inputs["Distance"].default_value = 0.0004
+    links.new(height, bump.inputs["Height"])
+    links.new(bump.outputs[0], bsdf.inputs["Normal"])
+    # Albedo: the panel's value, mottled by the scanned weave on plain cloth,
+    # darker in the ribs' recesses.
+    albedo = panel[0]
+    if weave_lum is not None:
+        mottle = math_node("ADD", 1.0, math_node("MULTIPLY", math_node("SUBTRACT", math_node("DIVIDE", weave_lum, 0.297), 1.0),
+                                                 math_node("MULTIPLY", plain, 0.3)))
+        albedo = math_node("MULTIPLY", albedo, mottle)
+    albedo = math_node("MULTIPLY", albedo, math_node("SUBTRACT", 1.0, math_node("MULTIPLY", math_node("MULTIPLY", ribs.outputs["Fac"], rib), 0.08)))
+    rough = panel[1]
+    if weave_rough is not None:
+        rough = math_node("ADD", rough, math_node("MULTIPLY", math_node("SUBTRACT", weave_rough, 0.763), math_node("MULTIPLY", plain, 1.5)))
+    comb = nodes.new("ShaderNodeCombineColor")
+    for i in range(3):
+        links.new(albedo, comb.inputs[i])
+    links.new(comb.outputs[0], bsdf.inputs["Base Color"])
+    links.new(comb.outputs[0], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    links.new(rough, bsdf.inputs["Roughness"])
+    return m
+
+
 def high_material(name: str, kind: str) -> bpy.types.Material:
     """The high-detail mesh's material: panel albedo and roughness from its
     colour attributes, fine weave or leather grain as bump, emission = albedo
@@ -944,7 +1053,7 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
         hi.hide_render = False
         kind = hi.get("kind") or ("sleeve" if hi.name.startswith("sleeve") else "glove")
         hi.data.materials.clear()
-        hi.data.materials.append(high_material(f"high_{hi.name}", kind))
+        hi.data.materials.append(gear_material(f"high_{hi.name}") if kind == "gear" else high_material(f"high_{hi.name}", kind))
     for name, kind in PASSES:
         img = bpy.data.images.new(f"hl_{name}", size, size, alpha=False, float_buffer=False, is_data=name != "albedo")
         img.colorspace_settings.name = "sRGB" if name == "albedo" else "Non-Color"
@@ -956,6 +1065,12 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
             # down (each glove is 430,000 faces).
             for other in highs:
                 other.hide_render = other is not hi
+            # The game mesh lies on its high-detail mesh: hidden from rays,
+            # or it occludes it (black occlusion wherever the detail dips
+            # under the game mesh). Other pieces still occlude it.
+            for other in lows:
+                other.visible_camera = other.visible_diffuse = other.visible_glossy = other is not lo
+                other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = other is not lo
             for o in bpy.context.selected_objects:
                 o.select_set(False)
             lo.select_set(True)
@@ -973,6 +1088,9 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
                 use_clear=k == 0,
                 margin=16,
             )
+        for other in lows:
+            other.visible_camera = other.visible_diffuse = other.visible_glossy = True
+            other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = True
         log(f"baked high-to-low {name}")
         result[name] = read_pixels(img)
     for hi in highs:

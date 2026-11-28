@@ -687,7 +687,24 @@ def paint_hair(human, eyes, spec: dict):
     mouth = (side < 0.026) & (np.abs(co[:, 2] - (eye_z - 0.075)) < 0.009)
     jaw = smoothstep(eye_z - 0.16, eye_z - 0.13, co[:, 2]) * (1.0 - smoothstep(eye_z - 0.05, eye_z - 0.035, co[:, 2]))
     stubble = jaw * (1.0 - smoothstep(0.42, 0.55, u)) * on_head * ~mouth * spec.get("stubble", 0.0)
-    for name, values in (("hair", hair), ("stubble", stubble)):
+    # Skin's own variation, so the face does not read as one waxy surface:
+    # `oil` where skin is glossier (the forehead, the nose, the lips), `flush`
+    # where it is redder (cheeks, nose, ears, lips), `shade` under the eyes.
+    def box(x, lo, hi, soft):
+        return smoothstep(lo - soft, lo + soft, x) * (1.0 - smoothstep(hi - soft, hi + soft, x))
+
+    face = on_head * (1.0 - smoothstep(0.3, 0.42, u))
+    dz = co[:, 2] - eye_z
+    forehead = box(dz, 0.02, spec.get("front", 0.055) + 0.01, 0.01) * (1.0 - smoothstep(0.03, 0.05, side))
+    nose = box(dz, -0.055, 0.0, 0.008) * (1.0 - smoothstep(0.01, 0.02, side))
+    cheeks = box(dz, -0.055, -0.012, 0.01) * box(side, 0.022, 0.058, 0.008)
+    lips = box(dz, -0.086, -0.064, 0.003) * (1.0 - smoothstep(0.02, 0.027, side))
+    ears = smoothstep(0.058, 0.066, side) * box(u, 0.36, 0.64, 0.04) * box(dz, -0.045, 0.025, 0.01) * on_head
+    under = box(dz, -0.026, -0.008, 0.004) * box(side, 0.012, 0.045, 0.006)
+    oil = np.clip(forehead * 0.75 + nose + lips * 0.8 + cheeks * 0.25, 0.0, 1.0) * face
+    flush = np.clip(cheeks * 0.6 + nose * 0.55 + lips + ears * 0.7, 0.0, 1.0) * (face + ears).clip(0, 1)
+    shade = under * face
+    for name, values in (("hair", hair), ("stubble", stubble), ("oil", oil), ("flush", flush), ("shade", shade)):
         attr = me.attributes.get(name) or me.attributes.new(name, "FLOAT", "POINT")
         attr.data.foreach_set("value", values.astype(np.float32))
     human["hair_colour"] = list(spec.get("colour", (0.06, 0.045, 0.035)))
@@ -737,7 +754,40 @@ def add_hair(nt, base, normal, colour):
     bump = n.new("ShaderNodeBump", Strength=0.35, Distance=0.0005, Height=height)
     if normal is not None:
         nt.links.new(normal, bump.inputs["Normal"])
-    return darken.outputs[2], bump.outputs[0]
+    # How much of each texel is hair: the game recolours it per soldier
+    # (`hair_colour` in shaders/character.gdshader), from the blue channel of
+    # the ORM map, which bare skin (never metallic) does not otherwise use.
+    mask = n.math("MAXIMUM", cover, n.math("MULTIPLY", shadow, 0.9), clamp=True)
+    return darken.outputs[2], bump.outputs[0], mask
+
+
+def add_skin(nt, base):
+    """Skin's own variation from the painted `oil`, `flush`, and `shade` masks
+    (paint_hair): redder cheeks, nose, ears, and lips, darker under the eyes,
+    and glossier where skin is oily. Returns (base colour, roughness)."""
+    n = Nodes(nt)
+    attrs = {}
+    for name in ("oil", "flush", "shade"):
+        a = nt.nodes.new("ShaderNodeAttribute")
+        a.attribute_name = name
+        attrs[name] = a.outputs["Fac"]
+    blotch = n.noise(60.0, 3.0)
+    flush = n.math("MULTIPLY", attrs["flush"], n.math("ADD", 0.7, n.math("MULTIPLY", blotch, 0.6)))
+    red = n.new("ShaderNodeMix")
+    red.data_type = "RGBA"
+    red.blend_type = "MULTIPLY"
+    nt.links.new(n.math("MULTIPLY", flush, 0.55), red.inputs["Factor"])
+    nt.links.new(base, red.inputs[6])
+    red.inputs[7].default_value = (1.0, 0.8, 0.78, 1.0)
+    dark = n.new("ShaderNodeMix")
+    dark.data_type = "RGBA"
+    dark.blend_type = "MULTIPLY"
+    nt.links.new(n.math("MULTIPLY", attrs["shade"], 0.3), dark.inputs["Factor"])
+    nt.links.new(red.outputs[2], dark.inputs[6])
+    dark.inputs[7].default_value = (0.72, 0.66, 0.68, 1.0)
+    rough = n.math("SUBTRACT", 0.58, n.math("MULTIPLY", attrs["oil"], 0.16))
+    rough = n.math("ADD", rough, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(90.0, 2.0), 0.5), 0.08), clamp=True)
+    return dark.outputs[2], rough
 
 
 # --- Bake materials ---------------------------------------------------------------
@@ -801,10 +851,13 @@ def bake_material(obj, role: str, role_index: int, settings: dict) -> bpy.types.
         bump.inputs["Strength"].default_value = settings.get("bump_strength", 0.3)
         links.new(tex.outputs[0], bump.inputs["Height"])
         normal = bump.outputs[0]
+    hair_mask = None
     if "hair" in obj.data.attributes and obj.get("hair_colour"):
-        base, normal = add_hair(nt, base, normal, tuple(obj["hair_colour"]))
+        base, normal, hair_mask = add_hair(nt, base, normal, tuple(obj["hair_colour"]))
     detail = settings.get("detail")
     rough = None
+    if "oil" in obj.data.attributes and role == "skin" and settings.get("variation"):
+        base, rough = add_skin(nt, base)
     if detail:
         normal, base, rough = add_detail(nt, detail, normal, base, settings.get("roughness", 0.8))
     if settings.get("folds"):
@@ -825,6 +878,13 @@ def bake_material(obj, role: str, role_index: int, settings: dict) -> bpy.types.
         ("metal", settings.get("metallic", 0.0)),
         ("group", (int(obj.get("group", 0)) + 0.5) / 16.0),
     ):
+        if name == "metal" and hair_mask is not None and role == "skin" and settings.get("variation"):
+            # Skin stores its hair mask where metallic would go.
+            grey = nodes.new("ShaderNodeCombineColor")
+            grey.name = name
+            for i in range(3):
+                links.new(hair_mask, grey.inputs[i])
+            continue
         rgb = nodes.new("ShaderNodeRGB")
         rgb.name = name
         rgb.outputs[0].default_value = (value, value, value, 1.0)
@@ -1202,6 +1262,10 @@ def export_npz(obj, path: Path, roles: list[str]):
     np.savez_compressed(path, **parts)
 
 
+# (game mesh, high-detail mesh) pairs from the kit (tools/blender_vest.py).
+GEAR_PAIRS: list = []
+
+
 def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
     """The modelled gear (tools/blender_gear.py) around the dressed body."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1224,7 +1288,7 @@ def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
     if "helmet" in want:
         out += gear.helmet(top, centre, size, body)
     if "glasses" in want:
-        out += gear.glasses(centre, eye_z, face_front, size)
+        out += gear.glasses(centre, eye_z, face_front, size, body)
     if "balaclava" in want or "gaiter" in want:
         lower, upper = head_pieces
         out += [lower, upper]
@@ -1232,10 +1296,15 @@ def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
             out.append(gear.face_cover([lower, upper], "balaclava", gear.BALACLAVA))
         if "gaiter" in want:
             out.append(gear.face_cover([lower], "gaiter", gear.GAITER))
-    if "plate_carrier" in want:
-        out += gear.plate_carrier(body, tuple(spec["plate_carrier"]))
-    if "belt" in want:
-        out += gear.belt(body, spec["belt"])
+    if "plate_carrier" in want or "belt" in want:
+        import blender_vest as vest
+
+        if "plate_carrier" in want:
+            out += vest.plate_carrier(body, tuple(spec["plate_carrier"]))
+        if "belt" in want:
+            out += vest.belt(body, spec["belt"])
+        # Their high-detail sources, baked with the clothes' (main).
+        GEAR_PAIRS.extend(vest.PAIRS)
     if "drop_holster" in want:
         out += gear.drop_holster(body, frames["DEF-thigh.R"][0], frames["DEF-shin.R"][0])
     if "knee_pads" in want:
@@ -1268,7 +1337,7 @@ def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
             # The modelled shirt spends its triangles on what still shows.
             decimate(shirt, shirt["decimate"])
     for o in out:
-        if o["role"] != "skin":
+        if o["role"] != "skin" and not o.get("uv_done"):
             gear.unwrap(o)
     return out
 
@@ -1305,6 +1374,7 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import blender_hilo
 
+        blender_hilo.FABRIC_SCAN = config["assets"].get("fabric_scan")
         lows, pairs = blender_hilo.build(spec["hilo"], human, rest_frames(ual), clothes)
         for o in lows:
             if o.get("bones"):
@@ -1351,6 +1421,7 @@ def main():
         else:
             transfer_weights(o, mannequin, allowed=tuple(o["bones"]), smooth=GEAR_WEIGHT_SMOOTHING)
     parts += kit
+    pairs += GEAR_PAIRS
     only = spec.get("keep_only")
     if only:
         # A kit of part of the body (the first-person arms): everything else goes,
