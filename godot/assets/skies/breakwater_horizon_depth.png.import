@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yo4bgekaqes6"
-path="res://.godot/imported/breakwater_horizon_depth.png-f30d8dee24673d960daed1e64117df93.ctex"
+path.s3tc="res://.godot/imported/breakwater_horizon_depth.png-f30d8dee24673d960daed1e64117df93.s3tc.ctex"
+path.etc2="res://.godot/imported/breakwater_horizon_depth.png-f30d8dee24673d960daed1e64117df93.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/skies/breakwater_horizon_depth.png"
-dest_files=["res://.godot/imported/breakwater_horizon_depth.png-f30d8dee24673d960daed1e64117df93.ctex"]
+dest_files=["res://.godot/imported/breakwater_horizon_depth.png-f30d8dee24673d960daed1e64117df93.s3tc.ctex", "res://.godot/imported/breakwater_horizon_depth.png-f30d8dee24673d960daed1e64117df93.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
