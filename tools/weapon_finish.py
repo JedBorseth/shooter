@@ -338,11 +338,11 @@ FINISHES = {
     # paler and smoother where hands wear the oil off its edges.
     "walnut": {
         "id": 21,
-        "color": (0.31, 0.185, 0.105),
+        "color": (0.225, 0.14, 0.088),
         "roughness": 0.5,
         "metallic": 0.0,
-        "bare": ((0.47, 0.3, 0.17), 0.42, 0.0),
-        "wear": 0.55,
+        "bare": ((0.36, 0.24, 0.15), 0.42, 0.0),
+        "wear": 0.35,
         "grime": 0.7,
         # Open-pored walnut: the oil leaves its pores as a fine texture.
         "bump": 0.00005,
