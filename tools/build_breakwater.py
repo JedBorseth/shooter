@@ -350,8 +350,9 @@ metadata/layout_hash = "{checks.layout_hash()}"
 environment = SubResource("Env")
 
 [node name="LightmapGI" type="LightmapGI" parent="."]
-quality = 1
-bounces = 3
+quality = 2
+bounces = 4
+texel_scale = 2.0
 environment_mode = 1
 max_texture_size = 4096
 
@@ -359,6 +360,7 @@ max_texture_size = 4096
 rotation = Vector3({f(SUN_PITCH)}, 0, 0)
 light_color = Color(1, 0.95, 0.86, 1)
 light_energy = 2.1
+light_indirect_energy = 1.9
 shadow_enabled = true
 shadow_blur = 1.2
 directional_shadow_max_distance = 75.0"""

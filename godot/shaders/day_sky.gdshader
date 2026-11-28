@@ -54,8 +54,26 @@ uniform float sea_glint = 1.0;
 // The haze over the water, as the map's own fog density.
 uniform float sea_haze_density = 0.0026;
 
+// The sun's disc over the sky image, as bright as the live sun times this (0
+// for none: the image's own sun stays), so it blooms to a hot point the way
+// the real one does instead of a soft blob. `sun_radius` is its angular
+// radius in radians (the real sun's is 0.0047). Left out of the reflection
+// cubemap: the light already draws its own highlight there.
+uniform float sun_disc = 0.0;
+uniform float sun_radius = 0.0047;
+
 void sky() {
 	vec3 col = texture(panorama, SKY_COORDS).rgb * energy;
+	if (sun_disc > 0.0 && LIGHT0_ENABLED && !AT_CUBEMAP_PASS) {
+		// EYEDIR turns with the sky (sky_turn); the light does not.
+		vec3 e = normalize(EYEDIR);
+		vec3 world = vec3(e.x * cos(sky_turn) + e.z * sin(sky_turn), e.y, -e.x * sin(sky_turn) + e.z * cos(sky_turn));
+		float c = dot(world, LIGHT0_DIRECTION);
+		float disc = smoothstep(cos(sun_radius * 1.25), cos(sun_radius), c);
+		// A tight aureole round it, the forward scatter of the air.
+		float aureole = pow(max(c, 0.0), 4000.0) * 0.08;
+		col += LIGHT0_COLOR * LIGHT0_ENERGY * sun_disc * (disc + aureole);
+	}
 	vec3 dir = normalize(EYEDIR);
 	float el = asin(clamp(dir.y, -1.0, 1.0));
 	float v = (el - strip_min) / strip_span;

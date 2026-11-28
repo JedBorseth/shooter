@@ -152,6 +152,17 @@ class Batch:
         )["verts"]
         self._paint({f for v in verts for f in v.link_faces}, rgb)
 
+    def strut(self, a: Vector, c: Vector, w: float, rgb) -> None:
+        """A square-section member `w` across from `a` to `c`."""
+        d = c - a
+        length = d.length
+        if length < 1e-3:
+            return
+        rot = d.normalized().to_track_quat("Z", "Y").to_matrix().to_4x4()
+        m = Matrix.Translation((a + c) * 0.5) @ rot @ Matrix.Diagonal((w, w, length, 1.0))
+        verts = bmesh.ops.create_cube(self.bm, size=1.0, matrix=m)["verts"]
+        self._paint({f for v in verts for f in v.link_faces}, rgb)
+
     def prism(self, poly: list[tuple[float, float]], m: Matrix, z0: float, z1: float, rgb) -> None:
         """A plan polygon (local x, y) extruded from z0 to z1, placed by `m`."""
         bottom = [self.bm.verts.new(m @ Vector((x, y, z0))) for x, y in poly]
@@ -212,7 +223,7 @@ class Batch:
         bpy.context.scene.collection.objects.link(obj)
 
 
-def paint_material(name: str, rough: float, metal: float = 0.0) -> bpy.types.Material:
+def paint_material(name: str, rough: float, metal: float = 0.0, windows: bool = False) -> bpy.types.Material:
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -240,7 +251,40 @@ def paint_material(name: str, rough: float, metal: float = 0.0) -> bpy.types.Mat
     mix.inputs["Factor"].default_value = 1.0
     links.new(attr.outputs["Color"], mix.inputs["A"])
     links.new(ramp.outputs["Result"], mix.inputs["B"])
-    links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    if not windows:
+        links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+        return mat
+    # Rows of dark glass on the walls (not the roofs): 3.2 m storeys, a
+    # window every 3.4 m, so blocks read as buildings at a few kilometres.
+    geo = nodes.new("ShaderNodeNewGeometry")
+    pos = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(geo.outputs["Position"], pos.inputs["Vector"])
+    nrm = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(geo.outputs["Normal"], nrm.inputs["Vector"])
+
+    def math_node(op: str, a, b=None, value: float | None = None):
+        node = nodes.new("ShaderNodeMath")
+        node.operation = op
+        links.new(a, node.inputs[0])
+        if b is not None:
+            links.new(b, node.inputs[1])
+        elif value is not None:
+            node.inputs[1].default_value = value
+        return node.outputs[0]
+
+    row = math_node("LESS_THAN", math_node("FRACT", math_node("DIVIDE", pos.outputs["Z"], value=3.2)), value=0.5)
+    along = math_node("ADD", pos.outputs["X"], pos.outputs["Y"])
+    col = math_node("LESS_THAN", math_node("FRACT", math_node("DIVIDE", along, value=3.4)), value=0.55)
+    wall = math_node("LESS_THAN", math_node("ABSOLUTE", nrm.outputs["Z"]), value=0.3)
+    above = math_node("GREATER_THAN", pos.outputs["Z"], value=SEA + 4.0)
+    glass = math_node("MULTIPLY", math_node("MULTIPLY", row, col), math_node("MULTIPLY", wall, above))
+    tint = nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.blend_type = "MIX"
+    links.new(math_node("MULTIPLY", glass, value=0.75), tint.inputs["Factor"])
+    links.new(mix.outputs["Result"], tint.inputs["A"])
+    tint.inputs["B"].default_value = (0.05, 0.06, 0.07, 1.0)
+    links.new(tint.outputs["Result"], bsdf.inputs["Base Color"])
     return mat
 
 
@@ -270,7 +314,7 @@ def ground(far: float, preview: bool) -> None:
         rings.append(r)
         r *= 1.011
     rings.append(far)
-    segments = 768 if preview else 2560
+    segments = 768 if preview else 4096
     verts, colours = [], []
     for r in rings:
         for s in range(segments):
@@ -367,23 +411,89 @@ def shed(b: Batch, rng: random.Random, x: float, z: float) -> None:
     b.gable(G(x, z), length, width, rng.uniform(9.0, 16.0), 0.12, wall, roof, rng.choice([0.0, math.pi / 2]))
 
 
-def sts_crane(b: Batch, x: float, z: float, facing: float, rgb) -> None:
+def sts_crane(b: Batch, x: float, z: float, facing: float, rgb, raised: bool = False) -> None:
     """A ship-to-shore container crane on the quay at (x, z), its boom out over
-    the water toward `facing` (+1 south, -1 north)."""
-    m = G(x, z)
-    gauge, span, leg = 30.0, 18.0, 46.0
-    for dx in (-span / 2, span / 2):
-        for dz in (0.0, gauge):
-            b.box(m + Vector((dx, facing * dz - facing * gauge * 0.5, 0)), (1.6, 1.6, leg), rgb)
-        b.box(m + Vector((dx, 0, 2.0)), (1.2, gauge, 2.0), rgb)  # sill beam
-        b.box(m + Vector((dx, 0, leg - 4.0)), (1.6, gauge + 2.0, 3.0), rgb)
-    b.box(m + Vector((0, 0, leg - 2.0)), (span + 2.0, 3.0, 3.0), rgb)
-    # The boom: out over the water, back over the yard.
-    b.box(m + Vector((0, facing * 26.0, leg + 1.0)), (6.0, 118.0, 3.4), rgb)
-    # A-frame and stays.
-    b.box(m + Vector((0, -facing * 8.0, leg + 4.0)), (span, 2.0, 22.0), rgb)
-    b.box(m + Vector((0, facing * 6.0, leg + 4.4)), (span * 0.6, 10.0, 4.2), WHITE)  # machinery house
-    b.box(m + Vector((0, facing * 4.0, leg - 9.0)), (5.0, 4.0, 3.5), WHITE)  # cab
+    the water toward `facing` (+1 south, -1 north), or raised clear of the
+    berth (`raised`), the way idle cranes park.
+
+    Built like the real ones so the silhouette reads at a kilometre: a portal
+    of four legs on the quay rails with sill beams and diagonal side bracing,
+    twin box girders for the boom and backreach, an A-frame over the portal
+    with forestays down to the boom and backstays to the backreach, the
+    machinery house on the backreach, and the trolley and cab under the boom.
+    """
+    base = G(x, z)
+    gauge, span, leg = 30.0, 20.0, 46.0
+    top = leg + 2.5  # the boom girders' underside
+    hinge_u, hinge_h = gauge * 0.5, top + 1.8
+    lift = math.radians(78.0) if raised else 0.0
+
+    def at(s: float, u: float, h: float) -> Vector:
+        # Across the rails (s), along the boom toward the water (u), height h.
+        if u > hinge_u and lift:
+            du, dh = u - hinge_u, h - hinge_h
+            u = hinge_u + du * math.cos(lift) - dh * math.sin(lift)
+            h = hinge_h + du * math.sin(lift) + dh * math.cos(lift)
+        return base + Vector((s, facing * u, h))
+
+    def member(a: Vector, c: Vector, w: float, colour=rgb) -> None:
+        b.strut(a, c, w, colour)
+
+    for s in (-span / 2, span / 2):
+        sea, land = at(s, gauge / 2, 0.0), at(s, -gauge / 2, 0.0)
+        # Legs, a little splayed toward the rails, and their bogies.
+        member(sea, at(s * 0.96, gauge / 2, top), 2.2)
+        member(land, at(s * 0.96, -gauge / 2, top), 2.2)
+        for u in (gauge / 2, -gauge / 2):
+            b.box(at(s, u, 0.0), (8.0, 1.8, 1.8), GREY)
+        # Sill beam low down, a portal girder up top, and the side bracing.
+        member(at(s, -gauge / 2, 9.0), at(s, gauge / 2, 9.0), 1.6)
+        member(at(s * 0.96, -gauge / 2, top - 1.5), at(s * 0.96, gauge / 2, top - 1.5), 2.4)
+        member(at(s, -gauge / 2, 10.0), at(s * 0.97, gauge / 2, top - 3.0), 1.0)
+        member(at(s, gauge / 2, 10.0), at(s * 0.97, -gauge / 2, top - 3.0), 1.0)
+    for u in (gauge / 2, -gauge / 2):
+        # Portal beams across the rails at the top of each pair of legs.
+        member(at(-span * 0.48, u, top - 1.0), at(span * 0.48, u, top - 1.0), 2.6)
+    # The boom (out over the water, hinged at the sea-side legs) and the
+    # backreach (over the yard): twin box girders tied across every 12 m.
+    outreach, backreach = 62.0, 26.0
+    for s in (-span * 0.42, span * 0.42):
+        member(at(s, -gauge / 2 - backreach, top + 1.8), at(s, hinge_u - 0.01, top + 1.8), 2.0)
+        member(at(s, hinge_u + 0.01, top + 1.8), at(s, gauge / 2 + outreach, top + 1.8), 1.8)
+        # The boom tapers toward its tip: a lighter girder under the main one.
+        member(at(s, gauge / 2 + 4.0, top + 0.2), at(s, gauge / 2 + outreach - 6.0, top + 0.9), 0.9)
+    u = -gauge / 2 - backreach + 2.0
+    while u < gauge / 2 + outreach:
+        member(at(-span * 0.42, u, top + 2.6), at(span * 0.42, u, top + 2.6), 0.7)
+        u += 12.0
+    # The A-frame: two raking legs each side from the portal up to the apex.
+    apex_u, apex_h = gauge * 0.5 - 6.0, top + 30.0
+    for s in (-span * 0.42, span * 0.42):
+        a = base + Vector((s * 0.8, facing * apex_u, apex_h))
+        member(base + Vector((s, facing * (gauge / 2 - 1.0), top + 2.5)), a, 1.6)
+        member(base + Vector((s, facing * (-gauge / 2 + 3.0), top + 2.5)), a, 1.6)
+        # Forestays to the boom, backstays to the backreach.
+        for f in (0.45, 0.85):
+            member(a, at(s, gauge / 2 + outreach * f, top + 2.6), 0.55)
+        member(a, at(s, -gauge / 2 - backreach + 1.0, top + 2.6), 0.7)
+    member(base + Vector((-span * 0.36, facing * apex_u, apex_h)),
+           base + Vector((span * 0.36, facing * apex_u, apex_h)), 1.4)
+    # Machinery house on the backreach, the trolley and the hanging cab.
+    house = at(0.0, -gauge / 2 - backreach * 0.55, top + 2.8)
+    b.box(house, (span * 0.8, 13.0, 6.5), WHITE)
+    b.box(house + Vector((0, 0, 6.5)), (span * 0.8 + 0.6, 13.6, 0.6), GREY)
+    if not raised:
+        trolley = at(0.0, gauge / 2 + 14.0, top + 1.0)
+        b.box(trolley, (span * 0.9, 6.0, 2.0), GREY)
+        b.box(trolley - Vector((0, 0, 4.2)), (3.6, 3.6, 3.4), WHITE)  # the driver's cab
+        b.box(trolley - Vector((0, 0, 20.0)), (2.6, 12.5, 1.0), (0.3, 0.27, 0.1))  # spreader
+        for k in (-1, 1):
+            member(trolley + Vector((k * 1.0, 0, -0.2)), trolley + Vector((k * 1.0, 0, -19.0)), 0.25, DARK)
+    else:
+        b.box(at(0.0, -gauge / 2 + 4.0, top + 1.0), (span * 0.9, 6.0, 2.0), GREY)
+    # A stair tower up the land-side leg and the boom's warning lights' mast.
+    b.box(at(span / 2 + 2.5, -gauge / 2, 0.0), (3.0, 3.0, top), GREY)
+    member(base + Vector((0, facing * apex_u, apex_h)), base + Vector((0, facing * apex_u, apex_h + 5.0)), 0.4)
 
 
 def container_yard(b: Batch, rng: random.Random, x0: float, x1: float, z0: float, z1: float) -> None:
@@ -512,7 +622,8 @@ def port(rng: random.Random, far: float) -> Batch:
     # sheds and a smaller tank farm on the north side.
     for k in range(7):
         x = 380.0 + k * 85.0 + rng.uniform(-8.0, 8.0)
-        sts_crane(b, x, mole_halfwidth(x) - 19.0, 1.0, (0.55, 0.12, 0.06) if k % 3 else (0.6, 0.6, 0.6))
+        colour = (0.55, 0.12, 0.06) if k % 3 else (0.6, 0.6, 0.6)
+        sts_crane(b, x, mole_halfwidth(x) - 19.0, 1.0, colour, raised=k in (2, 5))
     container_yard(b, rng, 300.0, 1100.0, 30.0, 220.0)
     tank_farm(b, rng, 260.0, 700.0, -280.0, -60.0)
     for _ in range(9):
@@ -606,6 +717,119 @@ def ships(b: Batch, rng: random.Random) -> None:
 # --- The far shores --------------------------------------------------------------
 
 
+CRANE_PAINT = [(0.55, 0.12, 0.06), (0.25, 0.42, 0.6), (0.6, 0.6, 0.6)]
+
+
+def shore_point(x: float, side: float, inland: float) -> Vector:
+    """A point `inland` metres up the far shore at x, on the ground."""
+    z = side * (far_shore(x, side) + inland)
+    return G(x, z, height(x, z))
+
+
+def tower(b: Batch, p: Vector, w: float, d: float, h: float, rgb, yaw: float, rng: random.Random) -> None:
+    """A tall block with a setback crown, roof plant and sometimes a mast."""
+    b.box(p - Vector((0, 0, 2.0)), (w, d, h + 2.0), rgb, yaw)
+    crown = rng.uniform(0.6, 0.85)
+    b.box(p + Vector((0, 0, h)), (w * crown, d * crown, rng.uniform(4.0, 9.0)), rgb, yaw)
+    b.box(p + Vector((0, 0, h)), (w * 0.35, d * 0.3, rng.uniform(3.0, 6.0)), GREY, yaw + 0.0)
+    if rng.random() < 0.4:
+        b.cyl(p + Vector((0, 0, h + 4.0)), 0.7, rng.uniform(18.0, 35.0), (0.5, 0.5, 0.5), seg=6, r2=0.25)
+
+
+def domed_church(b: Batch, p: Vector, yaw: float) -> None:
+    stone = (0.66, 0.6, 0.5)
+    b.gable(p - Vector((0, 0, 1.0)), 46.0, 18.0, 16.0, 0.45, stone, (0.42, 0.2, 0.12), yaw)
+    drum = p + Vector((0, 0, 15.0))
+    b.cyl(drum, 9.0, 9.0, stone, seg=24)
+    rings = 6
+    for k in range(rings):
+        a0, a1 = math.pi / 2 * k / rings, math.pi / 2 * (k + 1) / rings
+        b.cyl(drum + Vector((0, 0, 9.0 + 9.5 * math.sin(a0))), 9.5 * math.cos(a0), 9.5 * (math.sin(a1) - math.sin(a0)),
+              (0.3, 0.38, 0.34), seg=24, r2=max(9.5 * math.cos(a1), 0.4))
+    b.cyl(drum + Vector((0, 0, 18.5)), 1.6, 6.0, stone, seg=12)
+    b.cyl(drum + Vector((0, 0, 24.5)), 1.8, 4.0, (0.3, 0.38, 0.34), seg=12, r2=0.2)
+    # Its campanile.
+    bell = p + Matrix.Rotation(yaw, 4, "Z") @ Vector((30.0, 8.0, -1.0))
+    b.box(bell, (7.0, 7.0, 44.0), stone)
+    b.cyl(bell + Vector((0, 0, 44.0)), 4.6, 12.0, (0.42, 0.2, 0.12), seg=4, r2=0.3)
+
+
+def radio_mast(b: Batch, p: Vector, h: float) -> None:
+    """A guyed mast in red and white bands, with its guys."""
+    bands = 9
+    for k in range(bands):
+        rgb = (0.55, 0.08, 0.05) if k % 2 == 0 else (0.7, 0.7, 0.68)
+        b.cyl(p + Vector((0, 0, k * h / bands)), 1.6, h / bands, rgb, seg=6)
+    for k in range(3):
+        a = k * 2.0 * math.pi / 3.0 + 0.4
+        for f in (0.45, 0.85):
+            b.strut(p + Vector((0, 0, h * f)), p + Vector((math.cos(a) * h * 0.45, math.sin(a) * h * 0.45, 0.0)),
+                    0.35, (0.35, 0.35, 0.35))
+
+
+def power_station(b: Batch, p: Vector, yaw: float) -> None:
+    """Turbine hall, boiler house, a conveyor, coal bunkers and two tall
+    banded chimneys: the south shore's landmark."""
+    rot = Matrix.Rotation(yaw, 4, "Z")
+    b.box(p - Vector((0, 0, 1.0)), (140.0, 45.0, 34.0), (0.5, 0.5, 0.48), yaw)
+    b.box(p + rot @ Vector((0, 50.0, -1.0)), (90.0, 45.0, 62.0), (0.42, 0.44, 0.45), yaw)
+    for k, dx in enumerate((-30.0, 30.0)):
+        base = p + rot @ Vector((dx, 110.0, -1.0))
+        band = 170.0 / 10
+        for j in range(10):
+            rgb = (0.62, 0.62, 0.6) if j % 2 == 0 or j < 6 else (0.48, 0.07, 0.05)
+            b.cyl(base + Vector((0, 0, j * band)), 8.0 - 2.5 * j / 10, band, rgb, seg=24, r2=8.0 - 2.5 * (j + 1) / 10)
+    b.strut(p + rot @ Vector((70.0, 80.0, 50.0)), p + rot @ Vector((260.0, 140.0, 0.0)), 5.0, (0.4, 0.4, 0.4))
+    for k in range(4):
+        b.cyl(p + rot @ Vector((-110.0 + k * 22.0, 60.0, -1.0)), 9.0, 30.0, (0.6, 0.6, 0.58), seg=20, r2=9.0)
+
+
+def stayed_bridge(b: Batch, x0: float, x1: float, side: float) -> None:
+    """A cable-stayed road bridge over the river mouth on the far shore: two
+    A pylons, a deck on a gentle arch, and fans of stays."""
+    deck_h = 42.0
+    xs = [x0 + (x1 - x0) * k / 40 for k in range(41)]
+    pts = []
+    for x in xs:
+        t = (x - x0) / (x1 - x0)
+        # Out across the bay in the middle, landing on the shore at each end.
+        z = side * (far_shore(x, side) + 60.0 - 320.0 * math.sin(math.pi * t))
+        ground_h = max(height(x, z), SEA)
+        h = ground_h + (deck_h + SEA - ground_h) * min(1.0, 4.0 * t, 4.0 * (1.0 - t)) + 6.0 * math.sin(math.pi * t)
+        pts.append(G(x, z, h))
+    for a, c in zip(pts, pts[1:]):
+        b.strut(a, c, 3.0, (0.55, 0.55, 0.53))
+        b.strut(a + Vector((0, 0, 1.5)), c + Vector((0, 0, 1.5)), 1.0, (0.35, 0.35, 0.35))
+        b.box(a - Vector((0, 0, a.z - SEA)), (3.0, 3.0, max(a.z - SEA - 1.5, 0.5)), (0.5, 0.5, 0.48))
+    for k in (14, 26):
+        foot = pts[k]
+        top = foot + Vector((0, 0, 110.0))
+        for dy in (-9.0, 9.0):
+            b.strut(foot - Vector((0, dy, foot.z - SEA)), top, 3.2, (0.62, 0.62, 0.6))
+        for j in range(1, 9):
+            for sgn in (-1, 1):
+                anchor = pts[k + sgn * j]
+                b.strut(top - Vector((0, 0, 2.0 + j * 1.5)), anchor + Vector((0, 0, 1.5)), 0.45, (0.7, 0.7, 0.68))
+
+
+def landmarks(b: Batch, rng: random.Random) -> None:
+    """Shapes you can name from the map: a cluster of towers and a domed
+    church in the north town, a radio mast on its ridge, the south shore's
+    power station and its cable-stayed bridge."""
+    walls = [(0.66, 0.64, 0.6), (0.55, 0.57, 0.6), (0.6, 0.55, 0.45), (0.45, 0.5, 0.55)]
+    for k in range(9):
+        x = rng.uniform(-900.0, 300.0)
+        p = shore_point(x, -1.0, rng.uniform(80.0, 260.0))
+        tower(b, p, rng.uniform(20.0, 32.0), rng.uniform(18.0, 26.0), rng.uniform(55.0, 125.0),
+              rng.choice(walls), rng.uniform(-0.3, 0.3), rng)
+    domed_church(b, shore_point(-1450.0, -1.0, 140.0), 0.2)
+    domed_church(b, shore_point(1500.0, 1.0, 180.0), 2.9)
+    radio_mast(b, shore_point(-400.0, -1.0, 1500.0), 150.0)
+    radio_mast(b, shore_point(2100.0, 1.0, 1300.0), 120.0)
+    power_station(b, shore_point(-700.0, 1.0, 120.0), 0.05)
+    stayed_bridge(b, 400.0, 1400.0, -1.0)
+
+
 def shores(rng: random.Random, far: float) -> Batch:
     b = Batch("Town")
     walls = [(0.62, 0.6, 0.55), (0.6, 0.52, 0.38), (0.55, 0.45, 0.33), (0.66, 0.64, 0.6), (0.5, 0.48, 0.45)]
@@ -647,10 +871,11 @@ def shores(rng: random.Random, far: float) -> Batch:
     for side in (-1.0, 1.0):
         for k in range(3):
             x = rng.uniform(-2500.0, 2500.0)
-            sts_crane(b, x, side * (far_shore(x, side) + 25.0), -side, (0.55, 0.12, 0.06))
+            sts_crane(b, x, side * (far_shore(x, side) + 25.0), -side, CRANE_PAINT[k], raised=k == 1)
         x = rng.uniform(-1500.0, 1500.0)
         z = side * (far_shore(x, side) + 220.0)
         b.box(G(x, z, height(x, z) - 1.0), (8.0, 8.0, 38.0), (0.62, 0.58, 0.5))
+    landmarks(b, rng)
     # Wind turbines along the north ridge.
     for k in range(9):
         x = -3200.0 + k * 620.0 + rng.uniform(-90, 90)
@@ -688,7 +913,7 @@ def build(far: float, preview: bool) -> None:
     breakwater_arm(sea_things, rng)
     ships(sea_things, rng)
     sea_things.finish(paint)
-    shores(rng, far).finish(paint_material("Town", 0.8))
+    shores(rng, far).finish(paint_material("Town", 0.8, windows=True))
 
 
 # --- The sky ----------------------------------------------------------------------

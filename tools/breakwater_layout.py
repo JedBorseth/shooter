@@ -513,7 +513,12 @@ def basin(side: Side):
     # The quay's face down to the water, its coping, and the water itself.
     deco(-42.0, -4.0, SEA - 3.0, STREET, -37.6, -36.6, "quay_edge", m)
     deco(-42.0, -4.0, STREET, 0.2, -36.95, -36.6, "safety_yellow", m, bevel=0.02)
-    deco(-160.0, -4.0, SEA - 0.05, SEA, -240.0, -37.6, "sea", m, faces="top", chunk="far")
+    # The water runs on under everything beyond the quay, out to where the
+    # camera's far plane ends it, so the map's sea never stops in a hard edge
+    # against the open water the sky draws (shaders/day_sky.gdshader). It sits
+    # below every land surface, the horizon strip's land included (a ray to
+    # anything above the waterline crosses the water plane only beyond it).
+    deco(-4000.0, 4000.0, SEA - 0.05, SEA, -4000.0, -37.6, "sea", m, faces="top", chunk="far")
     # Where the basin ends east of the pump house: a rock revetment.
     for k in range(9):
         z = -38.0 - k * 4.0

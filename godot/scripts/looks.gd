@@ -37,7 +37,8 @@ const LUT_SIZE := 32
 ##          (`horizon`, `horizon_depth` and its `depth_range` in metres,
 ##          `land_light`, and `haze_density`, the haze the land fades into;
 ##          `far_sea` draws open water below the horizon from `sea_level`,
-##          for a strip that leaves its sea clear).
+##          for a strip that leaves its sea clear; `sun_disc`, a sun disc this
+##          many times the live sun's strength over the image's own).
 ##          The sky's reflections and the lightmap still see the plain sky.
 ##   wetness  How wet the map's surfaces are, 0 dry to 1 soaked; from 0.5 up,
 ##            puddles collect on the ground (shaders/world.gdshader).
@@ -128,7 +129,7 @@ const MAPS := {
 			# toward the sun, so the far tanks and the far shore step back.
 			"fog_light_color": Color(0.62, 0.73, 0.88),
 			"fog_light_energy": 1.0,
-			"fog_sun_scatter": 0.07,
+			"fog_sun_scatter": 0.03,
 			"fog_density": 0.0026,
 			"fog_aerial_perspective": 0.8,
 			"fog_sky_affect": 0.25,
@@ -148,9 +149,9 @@ const MAPS := {
 		{
 			"contrast": 1.28,
 			"pivot": 0.42,
-			"saturation": 1.14,
-			"shadows": Color(0.88, 0.96, 1.12),
-			"highlights": Color(1.05, 1.0, 0.93),
+			"saturation": 1.08,
+			"shadows": Color(0.85, 0.95, 1.15),
+			"highlights": Color(1.04, 1.0, 0.95),
 			"balance": 0.5,
 			"toe": 0.0,
 			"lift": 0.45,
@@ -171,6 +172,9 @@ const MAPS := {
 			# the way the map's own sea.gdshader does, from its waterline.
 			"far_sea": true,
 			"sea_level": -2.2,
+			# A hot sun disc over the sky image's soft one, so the sun blooms
+			# to a point and flares like the real one.
+			"sun_disc": 12.0,
 		},
 	},
 }
@@ -243,7 +247,7 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 	for key: String in ["horizon", "horizon_depth"]:
 		if sky.has(key):
 			material.set_shader_parameter(key, load(sky[key]))
-	for key: String in ["depth_range", "land_light", "haze_density", "sea_level"]:
+	for key: String in ["depth_range", "land_light", "haze_density", "sea_level", "sun_disc"]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
 	material.set_shader_parameter(&"far_sea", bool(sky.get("far_sea", false)))
