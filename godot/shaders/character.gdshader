@@ -50,6 +50,15 @@ uniform vec3 rim_colour : source_color = vec3(0.0);
 uniform float rim_energy = 0.0;
 // How much grazing-light sheen tinted cloth and gear get (Godot's RIM).
 uniform float cloth_sheen = 0.0;
+// Skin micro-detail (tools/build_skin_detail.py): a tiling map of pores and
+// fine creases (normal X and Y in red and green, cavity in blue) laid over
+// bare skin, so close up a face breaks its highlight instead of reading as
+// wax. `skin_detail_scale` is tiles per atlas unit: the soldier atlas packs
+// skin at about 3 m per unit, so 60 tiles put one 5 cm tile on 5 cm
+// of skin. 0 turns it off. Mipmaps fade it out with distance.
+uniform sampler2D skin_detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float skin_detail_scale = 0.0;
+uniform float skin_detail_strength = 0.7;
 
 // Per character, so a crowd does not look cloned.
 instance uniform float variant = 0.0;
@@ -58,6 +67,9 @@ instance uniform int hidden_parts = 0;
 // The skin tone that goes with this soldier's head shape (palette.rs
 // HEAD_TONES), multiplied into the atlas's light skin.
 instance uniform vec3 skin_tone = vec3(1.0);
+// This soldier's hair and stubble colour (linear; palette.rs HAIR_COLOURS).
+// The atlas's ORM blue channel holds how much of a skin texel is hair.
+instance uniform vec3 hair_colour = vec3(0.0137, 0.0077, 0.0042);
 // Wound marks (rust/game/src/character/wounds.rs): where this character was
 // hit lately, in the mesh's space, and how strong the mark is now (w).
 instance uniform vec4 wound_0 = vec4(0.0);
@@ -115,15 +127,31 @@ void fragment() {
 	} else {
 		base = tex;
 	}
-	if (((skin_roles >> role) & 1) != 0) {
+	float rough = orm.g;
+	float metal = orm.b;
+	vec3 nm = texture(normal_texture, UV).rgb;
+	bool skin = ((skin_roles >> role) & 1) != 0;
+	if (skin) {
 		// Per character: darker or lighter, warmer or cooler.
 		float tone = fract(variant * 0.618) * 2.0 - 1.0;
 		float warm = fract(variant * 0.377) * 2.0 - 1.0;
 		base *= skin_tone * (1.0 + tone * skin_variation);
 		base *= vec3(1.0 + warm * 0.04, 1.0, 1.0 - warm * 0.05);
+		// Hair and stubble in this soldier's colour, keeping the baked
+		// strands' light and dark; a little more or less beard per soldier.
+		float hair = clamp(orm.b * (0.8 + 0.4 * fract(variant * 1.731)), 0.0, 1.0);
+		float strand = clamp(dot(tex, vec3(0.2126, 0.7152, 0.0722)) / 0.0085, 0.5, 1.6);
+		base = mix(base, hair_colour * strand, hair);
+		metal = 0.0;
+		if (skin_detail_scale > 0.0) {
+			vec3 d = texture(skin_detail, UV * skin_detail_scale).rgb;
+			vec3 n = nm * 2.0 - 1.0;
+			n.xy += (d.rg * 2.0 - 1.0) * skin_detail_strength * (1.0 - hair);
+			nm = normalize(n) * 0.5 + 0.5;
+			base *= mix(1.0, d.b, 0.3);
+			rough = clamp(rough + (1.0 - d.b) * 0.2, 0.0, 1.0);
+		}
 	}
-	float rough = orm.g;
-	float metal = orm.b;
 	if (wounded > 0.0) {
 		// A wound: dark blood soaked into cloth or welling on skin, ragged at
 		// the edge, wet near the middle.
@@ -137,7 +165,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = role == EYES || role == VISOR ? 0.6 : 0.4;
+	// Skin reflects about 2.8% head-on (F0 0.028), a little less than 4%.
+	SPECULAR = role == EYES || role == VISOR ? 0.6 : (skin ? 0.35 : 0.4);
 	if (((tinted_roles >> role) & 1) != 0) {
 		// Cloth sheen: woven fibres scatter light at grazing angles, so cloth
 		// lit from the side or behind keeps a soft edge instead of going flat
@@ -145,7 +174,7 @@ void fragment() {
 		RIM = cloth_sheen;
 		RIM_TINT = 0.6;
 	}
-	NORMAL_MAP = texture(normal_texture, UV).rgb;
+	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = normal_strength;
 	vec3 glow = vec3(0.0);
 	if (((emissive_roles >> role) & 1) != 0) {

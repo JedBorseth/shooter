@@ -1835,6 +1835,11 @@ impl SoldierRig {
                     "skin_tone",
                     &Vector3::new(r, g, b).to_variant(),
                 );
+                let [r, g, b] = face.hair;
+                mesh.set_instance_shader_parameter(
+                    "hair_colour",
+                    &Vector3::new(r, g, b).to_variant(),
+                );
                 for i in 0..mesh.get_blend_shape_count() {
                     mesh.set_blend_shape_value(i, face.blend(i as usize));
                 }

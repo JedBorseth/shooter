@@ -729,7 +729,7 @@ def radio(name: str, centre: Vector, frame: Matrix, **props) -> list:
         a = top + m @ Vector((dx, 0.0, 0.034))
         out.append(gear.cylinder(f"{name}_knob_{k}", a, a + m @ Vector((0, 0, hgt)), r, "metal", "polymer", segments=10, **props))
     base = top + m @ Vector((0.012, 0.004, 0.045))
-    out.append(gear.cylinder(f"{name}_antenna", base, base + m @ Vector((0.04, 0.012, 0.2)), 0.0035, "metal", "polymer",
+    out.append(gear.cylinder(f"{name}_antenna", base, base + m @ Vector((0.03, -0.02, 0.15)), 0.0035, "metal", "polymer",
                              segments=6, **props))
     return out
 
@@ -798,7 +798,7 @@ def belt(body: gear.Body, z: float) -> list[bpy.types.Object]:
         a = u / 0.17
         dvec = Vector((math.sin(a), math.cos(a), 0.0))
         centre = Vector((0.0, 0.0, v))
-        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.008
+        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.003
 
     def detail(p, n, u, v, edge, rows):
         binding = 0.0055

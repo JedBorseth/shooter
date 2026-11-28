@@ -145,14 +145,27 @@ pub const HEAD_TONES: [[f32; 3]; 5] = [
     [0.68, 0.56, 0.46],
 ];
 
+/// Hair and stubble colours (linear), one picked per soldier (`hair_colour`
+/// in shaders/character.gdshader): black, near-black brown, dark brown,
+/// mid brown, dark blond, and grey. The older head always greys.
+pub const HAIR_COLOURS: [[f32; 3]; 6] = [
+    [0.0055, 0.0048, 0.0042],
+    [0.0095, 0.0068, 0.0048],
+    [0.0137, 0.0077, 0.0042],
+    [0.03, 0.017, 0.0085],
+    [0.075, 0.05, 0.026],
+    [0.1, 0.095, 0.09],
+];
+
 /// One soldier's face: which head shape (0 is the base head, which has no
 /// blend shape), how far toward it (0.7 to 1, so faces fall between the
-/// shapes too), and the skin tone.
+/// shapes too), the skin tone, and the hair colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Face {
     pub shape: usize,
     pub amount: f32,
     pub tone: [f32; 3],
+    pub hair: [f32; 3],
 }
 
 impl Face {
@@ -176,10 +189,19 @@ pub fn face(seed: u64) -> Face {
     x ^= x >> 33;
     let shape = (x % HEAD_TONES.len() as u64) as usize;
     let amount = 0.7 + 0.3 * ((x >> 16) % 1000) as f32 / 999.0;
+    // Dark-skinned and East Asian heads: black or near-black; the older head:
+    // grey; the others any but grey.
+    let pick = ((x >> 32) % 1000) as usize;
+    let hair = match shape {
+        1 | 2 => HAIR_COLOURS[pick % 2],
+        3 => HAIR_COLOURS[5],
+        _ => HAIR_COLOURS[pick % 5],
+    };
     Face {
         shape,
         amount,
         tone: HEAD_TONES[shape],
+        hair,
     }
 }
 
@@ -239,6 +261,13 @@ pub fn material_for(name: &str, team: Team, viewmodel: bool) -> Option<Gd<Shader
     Kit::from_material_name(name).map(|kit| character_material(team, kit, viewmodel))
 }
 
+/// The tiling skin micro-detail (tools/build_skin_detail.py) and how many of
+/// its 5 cm tiles fit across the soldier atlas (its skin is packed at about
+/// 3.0 m per atlas unit; `skin_texel_scale` in tools/build_character_assets.py
+/// prints it after a build).
+const SKIN_DETAIL: &str = "res://assets/characters/skin_detail.png";
+const SKIN_DETAIL_SCALE: f32 = 60.0;
+
 /// How deep the first-person arms' normal map is drawn (1 is as baked).
 const ARMS_NORMAL_STRENGTH: f32 = 2.2;
 
@@ -295,6 +324,12 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
         Team::Enemies => 0.35,
     };
     m.set_shader_parameter("cloth_sheen", &sheen.to_variant());
+    if kit == Kit::Soldier
+        && let Ok(detail) = try_load::<Texture2D>(SKIN_DETAIL)
+    {
+        m.set_shader_parameter("skin_detail", &detail.to_variant());
+        m.set_shader_parameter("skin_detail_scale", &SKIN_DETAIL_SCALE.to_variant());
+    }
     let dir = kit.dir();
     for (param, map) in [
         ("albedo_texture", "albedo"),
