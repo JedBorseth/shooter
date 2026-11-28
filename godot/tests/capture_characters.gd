@@ -412,6 +412,15 @@ func _faces() -> void:
 		Vector3(0.98, 0.94, 0.9),
 		Vector3(0.68, 0.56, 0.46),
 	]
+	# A hair colour for each (palette.rs HAIR_COLOURS): mid brown, black,
+	# near-black, grey, dark brown.
+	var hairs := [
+		Vector3(0.03, 0.017, 0.0085),
+		Vector3(0.0055, 0.0048, 0.0042),
+		Vector3(0.0095, 0.0068, 0.0048),
+		Vector3(0.1, 0.095, 0.09),
+		Vector3(0.0137, 0.0077, 0.0042),
+	]
 	var scene := await _open(MAP)
 	var camera := _camera(scene, 30.0)
 	for team in 2:
@@ -430,6 +439,7 @@ func _faces() -> void:
 			var body := row[i].find_child("Body", true, false) as MeshInstance3D
 			body.set_instance_shader_parameter("hidden_parts", 6)
 			body.set_instance_shader_parameter("skin_tone", tones[i])
+			body.set_instance_shader_parameter("hair_colour", hairs[i])
 			for k in body.get_blend_shape_count():
 				body.set_blend_shape_value(k, 1.0 if k + 1 == i else 0.0)
 		await _frames(2)

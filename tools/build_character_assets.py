@@ -491,7 +491,10 @@ MATERIALS = {
               "grime": {"up_to": 0.6, "strength": 0.32, "scale": 9.0}, "roughness": 0.9},
     "gloves": {"detail": {"kind": "grain", "scale": 700, "strength": 0.25, "distance": 0.001}, "roughness": 0.6},
     "boots": {"use_diffuse": False, "colour": GREY, "detail": {"kind": "grain", "scale": 500, "strength": 0.3, "distance": 0.001}, "roughness": 0.72},
-    "skin": {"roughness": 0.5},
+    # Skin: redder cheeks, nose, ears, and lips, darker under the eyes,
+    # glossier where oily, and the hair mask in the ORM's blue channel for
+    # per-soldier hair colour (paint_hair, add_skin in blender_characters.py).
+    "skin": {"roughness": 0.5, "variation": True},
     "eyes": {"roughness": 0.08},
     "helmet": {"colour": GREY, "detail": {"kind": "cordura", "strength": 0.3, "distance": 0.001, "fade": 0.35}, "roughness": 0.72},
     "molle": {"colour": GREY, "detail": {"kind": "molle", "strength": 0.6, "distance": 0.0025}, "roughness": 0.85},
