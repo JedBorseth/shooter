@@ -203,11 +203,13 @@ def shell(*args, **kw):
 
 
 def lamp_light(x, y, z, energy, rng, m):
-    """A ceiling batten's baked light: most of it thrown down in a wide cone,
-    so the floor under it pools brighter and the walls fall off with height,
-    and a weak unshadowed fill that lights the ceiling round the fitting."""
-    light(x, y, z, energy * 0.75, LAMP, rng, m, kind="spot", angle=80.0, size=0.5)
-    light(x, y + 0.1, z, energy * 0.55, LAMP, rng * 0.75, m, shadow=False)
+    """A ceiling batten's baked light: most of it thrown down in a cone, so
+    the floor under it pools brighter and the walls fall off with height (a
+    60 degree half-angle: wider and the cone lit the room evenly, like a
+    hemisphere), and a weak unshadowed fill that lights the ceiling round the
+    fitting."""
+    light(x, y, z, energy * 1.15, LAMP, rng, m, kind="spot", angle=60.0, size=0.5)
+    light(x, y + 0.1, z, energy * 0.3, LAMP, rng * 0.6, m, shadow=False)
 
 
 def lamp(x, z, yaw, m, y=STREET):

@@ -92,7 +92,11 @@ pipe header high through both pump rooms to a valve, racks, totes and a
 caged work lamp in the workshop and stores. Ceilings carry twin-tube
 battens (`batten`) and the rack's canopy eight LED floodlights
 (`canopy_flood`), all lit and baked (`light()`), so the canopy and interiors
-read as lit spaces in daylight, as a working terminal's do. Painted steel is
+read as lit spaces in daylight, as a working terminal's do. Each batten
+(`lamp_light`) throws most of its light down a 60° cone and keeps only a weak
+unshadowed fill for the ceiling round it, so floors pool under the fittings and
+walls fall off toward the ceiling with a scallop where the cone meets them (an
+80° cone lit a room as evenly as a hemisphere). Painted steel is
 paint, not bare metal: the Breakwater looks keep paint dielectric (metallic
 paint lost its diffuse light in baked shade with no reflection probes), and
 roof undersides are off-white liner panels (`soffit`). The control house is fitted
