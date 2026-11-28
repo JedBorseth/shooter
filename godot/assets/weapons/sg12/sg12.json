@@ -1,6 +1,6 @@
 {
-  "triangles": 35358,
-  "world_triangles": 5580,
+  "triangles": 37620,
+  "world_triangles": 5946,
   "nodes": [
     "Body",
     "BoltCarrier",
@@ -9,6 +9,8 @@
     "Magazine/Rounds",
     "MagazineSpare",
     "MagazineSpare/RoundsSpare",
+    "RearSight",
+    "SightGlow",
     "Trigger",
     "World",
     "WorldBody",

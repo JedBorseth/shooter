@@ -32,14 +32,6 @@ shell_size = Vector2(0.009, 0.03)
 [node name="MagazineSpare" parent="Model/Mesh"]
 visible = false
 
-[node name="Sights" type="IronSights" parent="."]
-style = "shotgun"
-rear_z = 0.0
-front_z = -0.495
-rear_base = -0.02
-front_base = -0.0222
-glow = Color(1, 0.35, 0.1, 1)
-
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0.0000, -0.0525, -0.7150)
 

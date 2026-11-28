@@ -195,7 +195,7 @@ Where a source's maps are flat or missing, `tools/weapon_finish.py` paints the f
 | DM-7 | As the BR-3, with `Scope` in place of `OpticRail` |
 | M40 | `Scope`, `Bolt`, `BoltStop`, `Magazine` (the internal box), `Safety`, `Trigger` |
 | M870 | `Pump` (with the `BoltCarrier` that rides with it), `Trigger` |
-| SG-12 | `Magazine`, `MagazineSpare`, `BoltCarrier`, `ChargingHandle`, `Trigger` |
+| SG-12 | `Magazine`, `MagazineSpare`, `BoltCarrier`, `ChargingHandle`, `Trigger`, `RearSight` (folds flat under an optic), `SightGlow` (the front fibre) |
 | RL-4 | `Magazine` (the loaded rocket, which also flies as the rocket), `MagazineSpare`, `Trigger` |
 
 Every magazine carries its `Rounds`. Each part's origin is its pivot, so a trigger or hammer turns about its pin.
@@ -214,7 +214,7 @@ At the hip each long gun is turned inward and rolled a few degrees (`hip_rotatio
 | --- | --- |
 | M4A1, AK-47, KR-12, LSW-6, M1911 | The model's own iron sights, reshaped where needed (below) |
 | M870 | Its receiver's top, 13 mm under the eye, at a 5 mm brass bead |
-| SG-12 | A ghost ring and fibre-optic blade built in code (`IronSights` style `shotgun`) |
+| SG-12 | Its modelled ghost ring (5.8 mm inside, a thin ring between protective wings, on the cover rail; it folds flat with its wings under an optic) and a 2.4 mm post between two ears on the gas block, a glowing fibre in the groove along its top |
 | BP-9 | A notched rear blade and post built in code (style `pistol`), since the pack's sights sit flush and hide the post |
 | PDW-9, BR-3, CQ-10 | A compact red dot (style `reflex`) |
 | DM-7 (2.5x), M40 (4x) | A modelled riflescope and the scope overlay |
@@ -224,7 +224,7 @@ A real sight is too small to read at game scale (a 2 mm post is 3 px at half a m
 
 | Weapon | Rear | Front |
 | --- | --- | --- |
-| M4A1 | A modelled leaf with the 4.6 mm close-range aperture in a raised ring (`tools/weapon_m4_sight.py`) | Post thickened from 1.5 to 2.4 mm |
+| M4A1 | A modelled leaf with the 4.6 mm close-range aperture in a raised ring, its ears thin round the hinge so they fold flat with it under an optic (`tools/weapon_m4_sight.py`) | Post thickened from 1.5 to 2.4 mm |
 | AK-47, KR-12, LSW-6 | U-notch opened from 2.8 to 4 mm | Post thickened from 1.7 to 3.4 mm, inside its hood |
 
 The M4A1's sights sit 0.8 mm left of the source's centre line, so the build moves it onto the line (`sight.x`). On the AK pattern's irons the eye sits 16 cm further back than with an optic (`iron_eye_back`), with the cheek on the stock, so the dust cover's ribbed rear shows low in the frame instead of being sliced by the near plane; the arms come back with it (`FpArms::set_body_shift`).
