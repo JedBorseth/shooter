@@ -17,6 +17,8 @@ const LUT_SIZE := 32
 ##   env    Environment properties to set.
 ##   grade  The colour grade, applied to the tonemapped picture:
 ##     contrast   S-curve strength around `pivot` (1 = none).
+##     highlight_contrast  The curve's strength above `pivot`, if it should
+##                differ: lower keeps sunlit pale surfaces off white.
 ##     pivot      The brightness that contrast leaves alone.
 ##     saturation Overall colour strength (1 = unchanged).
 ##     shadows    Tint multiplied into the dark end.
@@ -138,7 +140,7 @@ const MAPS := {
 			"fog_light_color": Color(0.62, 0.73, 0.88),
 			"fog_light_energy": 1.0,
 			"fog_sun_scatter": 0.03,
-			"fog_density": 0.0026,
+			"fog_density": 0.0018,
 			"fog_aerial_perspective": 0.8,
 			"fog_sky_affect": 0.25,
 			# Only the sun, lamps, and glints bloom: sunlit white tanks and
@@ -151,11 +153,14 @@ const MAPS := {
 		},
 		# A stronger key against the sky: crisp shadows with a real
 		# key-to-fill ratio (the baked bounce is unchanged).
-		"sun": {"light_energy": 4.0, "light_color": Color(1.0, 0.93, 0.82)},
+		"sun": {"light_energy": 4.0, "light_color": Color(1.0, 0.95, 0.88)},
 		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
 		"grade":
 		{
 			"contrast": 1.28,
+			# Sunlit concrete and white tanks keep their texture instead of
+			# reading as blown cream.
+			"highlight_contrast": 1.06,
 			"pivot": 0.42,
 			"saturation": 1.08,
 			"shadows": Color(0.85, 0.95, 1.15),
@@ -357,7 +362,8 @@ static func graded(colour: Color, grade: Dictionary) -> Color:
 	if luma < pivot:
 		curved = pivot * pow(luma / pivot, contrast)
 	else:
-		curved = 1.0 - (1.0 - pivot) * pow((1.0 - luma) / (1.0 - pivot), contrast)
+		var high: float = grade.get("highlight_contrast", contrast)
+		curved = 1.0 - (1.0 - pivot) * pow((1.0 - luma) / (1.0 - pivot), high)
 	# A toe that deepens the darkest quarter of the range. It scales, so
 	# shadows keep their detail instead of clipping to black.
 	var lift: float = grade.get("lift", 0.0)
