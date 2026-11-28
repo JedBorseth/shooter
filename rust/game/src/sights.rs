@@ -982,10 +982,26 @@ fn parts_mesh(
     }
 
     if !parts.glass.vertices.is_empty() {
+        // The glass is a disc round the sight line: its radius sets where
+        // the rim tint starts (a red dot's window, an ACOG's eyepiece).
+        let radius = parts
+            .glass
+            .vertices
+            .iter()
+            .map(|v| Vector2::new(v.x, v.y).length())
+            .fold(0.0_f32, f32::max)
+            .max(REFLEX_LENS * size * 0.5);
+        let mut reflection = ShaderMaterial::new_gd();
+        reflection.set_shader(&load::<Shader>(
+            "res://shaders/sight_glass_reflect.gdshader",
+        ));
+        reflection.set_shader_parameter("viewmodel", &(!world).to_variant());
+        reflection.set_shader_parameter("radius", &radius.to_variant());
         let mut glass = ShaderMaterial::new_gd();
         glass.set_shader(&load::<Shader>("res://shaders/sight_glass.gdshader"));
         glass.set_shader_parameter("viewmodel", &(!world).to_variant());
-        glass.set_shader_parameter("radius", &(REFLEX_LENS * size).to_variant());
+        glass.set_shader_parameter("radius", &radius.to_variant());
+        glass.set_next_pass(&reflection);
         add(&parts.glass, glass.upcast());
     }
     mesh

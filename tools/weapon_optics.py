@@ -41,11 +41,15 @@ from weapon_shapes import (
     bevel,
     boolean,
     box,
+    cut_detail,
     decimated_copy,
+    detail,
     group,
+    grooves,
     join,
     lathe,
     ribs,
+    screw,
     side_profile,
 )
 
@@ -148,6 +152,9 @@ def acog() -> dict[str, bpy.types.Object]:
             bevel(part, 0.0003, 1)
             group(part, "bolt")
         bolts += [shaft, nut, head]
+    # Two screws holding the rib, and the housing's seam behind the bell.
+    bolts += [group(p, "bolt") for p in detail(lambda: [
+        screw(f"RibScrew{y}", (0.0, y, 0.0168), "Z", 0.0018, 0.0003) for y in (-0.008, 0.004)])]
     for part in housing:
         if not part.vertex_groups:
             group(part, "housing")
@@ -216,9 +223,14 @@ def reddot() -> dict[str, bpy.types.Object]:
         lathe("BoltHead", [(-0.0152, 0.0), (-0.0152, 0.0040), (-0.0122, 0.0040), (-0.0122, 0.0)], 20,
               "X", (0.0, 0.0040, -0.0158)),
     ]
-    for screw in screws:
-        bevel(screw, 0.0002, 1)
-        group(screw, "bolt")
+    for part in screws:
+        bevel(part, 0.0002, 1)
+        group(part, "bolt")
+    # The hood's two screws on each side, and the slot across the cross
+    # bolt's head.
+    screws += [group(p, "bolt") for p in detail(lambda: [
+        screw(f"HoodScrew{s}{y}", (s * 0.0146, y, -0.0110), "X" if s > 0 else "-X", 0.0013, 0.0002)
+        for s in (-1.0, 1.0) for y in (-0.0015, 0.0085)])]
     for part in parts:
         group(part, "housing")
     return {"Body": join("Body", parts + buttons + screws)}
@@ -235,11 +247,13 @@ BUILDERS = {"acog": acog, "reddot": reddot}
 FINISH = {
     "default": "aluminium",
     "unwrap": True,
+    "scans": True,
     "wear_radius": 0.002,
     "scratch_depth": 0.06,
-    # Rounded housings unwrap into many islands: their seams must not read
-    # as chips (weapon_finish `_refill_seams`), and islands sit apart.
-    "seam_fix": True,
+    # Baked from the high-detail twin, the normal map is right up to every
+    # seam; only the edge mask is refilled there (weapon_finish
+    # `_refill_seams`), and islands sit apart.
+    "seam_fix": "edges",
     "uv_margin": 6.0,
     "zones": [
         {"zone": "rubber", "parts": ["rubber"]},
