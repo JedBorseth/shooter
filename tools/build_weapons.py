@@ -1685,7 +1685,8 @@ def refinish_wood(
     goes from the normal map too (moulded polymer has none), leaving a
     fine stipple from the source's noise."""
     r, g, b = color[..., 0], color[..., 1], color[..., 2]
-    wood = ((r - b) > 0.06) & (r >= g)
+    # Warm metal (a rust-browned patch of the DM-7's barrel) is not wood.
+    wood = ((r - b) > 0.06) & (r >= g) & (orm[..., 2] < 0.5)
     # Soften the mask's edge by a texel or two so seams do not ring.
     soft = wood.astype(np.float32)
     for axis in (0, 1):
@@ -2008,6 +2009,12 @@ def build_modelled(key: str):
         weapon_finish.assign_zones(obj, finish, None)
     bpy.context.view_layer.update()
     painted = weapon_finish.paint(objects, {"finish": finish}, tool.view_matrix(), TEXTURE_SIZE, high)
+    # Twins of parts that bake nothing (a glowing fibre) are left over.
+    for obj in (high or {}).values():
+        try:
+            bpy.data.objects.remove(obj)
+        except ReferenceError:
+            pass
     for obj in objects.values():
         obj.data.attributes.remove(obj.data.attributes[weapon_finish.ZONE_ATTRIBUTE])
     world_mesh(objects)

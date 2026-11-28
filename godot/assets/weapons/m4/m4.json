@@ -1,6 +1,6 @@
 {
-  "triangles": 12422,
-  "world_triangles": 2303,
+  "triangles": 12410,
+  "world_triangles": 2302,
   "nodes": [
     "Body",
     "BoltCarrier",

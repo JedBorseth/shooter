@@ -458,7 +458,7 @@ FINISH = {
     "default": "steel",
     "unwrap": True,
     "scans": True,
-    "wear_gain": 1.5,
+    "wear_gain": 2.4,
     "wear_radius": 0.0032,
     "scratch_depth": 0.15,
     "zones": [{"zone": z, "parts": [z]} for z in ("steel", "aluminium", "polymer", "rubber", "bolt", "brass",

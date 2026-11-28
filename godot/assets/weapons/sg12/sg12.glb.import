@@ -47,6 +47,7 @@ _subresources={
 },
 "Glow": {
 "use_external/enabled": true,
+"use_external/fallback_path": "res://assets/weapons/shared/glow_tritium.tres",
 "use_external/path": "res://assets/weapons/shared/glow_tritium.tres"
 },
 "Lens": {

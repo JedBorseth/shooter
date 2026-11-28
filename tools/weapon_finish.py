@@ -425,17 +425,18 @@ ZONE_NAMES = {f["id"]: name for name, f in FINISHES.items()}
 SCAN_DIR = Path.home() / ".cache/shooter-weapons/sources"
 SCANS = {
     # Powder coat / enamel: orange peel, a cloudy sheen.
-    "enamel": {"set": "Metal028", "tile": 0.22, "tint": 0.22, "rough": 0.3, "bump": 0.00003},
-    "black_paint": {"set": "Metal028", "tile": 0.22, "tint": 0.22, "rough": 0.35, "bump": 0.00003},
+    "enamel": {"set": "Metal028", "tile": 0.22, "tint": 0.3, "rough": 0.45, "bump": 0.00003},
+    "black_paint": {"set": "Metal028", "tile": 0.22, "tint": 0.3, "rough": 0.5, "bump": 0.00003},
     # Glass-filled nylon: handling scuffs and fine scratches in the sheen.
-    "polymer": {"set": "Plastic012B", "tile": 0.30, "tint": 0.35, "rough": 0.55, "bump": 0.00002},
+    "polymer": {"set": "Plastic012B", "tile": 0.30, "tint": 0.45, "rough": 0.8, "bump": 0.00002},
     # Phosphated steel: blotchy, oily, dirty.
-    "steel": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.45, "bump": 0.00002},
-    "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.25, "rough": 0.4, "bump": 0.00002},
+    "steel": {"set": "Metal046B", "tile": 0.18, "tint": 0.4, "rough": 0.65, "bump": 0.00002},
+    "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.55, "bump": 0.00002},
     # Anodised aluminium: scratches through the oxide's sheen.
-    "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.18, "rough": 0.4, "bump": 0.00002},
-    "anodised_grey": {"set": "Metal038", "tile": 0.25, "tint": 0.18, "rough": 0.4, "bump": 0.00002},
-    "walnut": {"set": "Wood051", "tile": 0.35, "tint": 0.3, "rough": 0.25, "bump": 0.00004},
+    "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
+    "anodised_grey": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
+    "cerakote": {"set": "Metal028", "tile": 0.18, "tint": 0.3, "rough": 0.5, "bump": 0.00003},
+    "walnut": {"set": "Wood051", "tile": 0.35, "tint": 0.3, "rough": 0.3, "bump": 0.00004},
 }
 
 

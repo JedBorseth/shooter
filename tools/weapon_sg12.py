@@ -254,6 +254,61 @@ def dust_cover() -> list:
     return parts
 
 
+REAR_HINGE = (EYE[0], RAIL_TOP + 0.006)
+
+
+def rear_sight() -> tuple[list, list]:
+    """A ghost-ring rear sight on the cover's rail: a clamp base, two wings
+    standing round the ring, and the ring itself, 5.8 mm across inside and
+    thin, as a ghost ring is (the eye centres the post in it without
+    seeing its edge)."""
+    y0, y1 = EYE[0] - 0.014, EYE[0] + 0.016
+    base = side_profile("RearBase", rounded([(y0, RAIL_TOP - 0.004, 0.0), (y1, RAIL_TOP - 0.004, 0.0),
+                                             (y1, RAIL_TOP + 0.004, 0.003), (y1 - 0.006, RAIL_TOP + 0.007, 0.002),
+                                             (y0, RAIL_TOP + 0.007, 0.002)], 0.0, steps=4), -0.0118, 0.0118)
+    bevel(base, 0.0008, 2)
+    base = cut(base, [box("RearChannel", (-0.0106, y0 - 0.01, RAIL_TOP - 0.006), (0.0106, y1 + 0.01, RAIL_TOP + 0.0002))])
+    # The base stays on the rail; everything above its hinge folds flat
+    # forward under an optic (the `RearSight` node), wings and all, so none
+    # of it stands in a red dot's window.
+    hinge = lathe("RearHinge", [(-0.0105, 0.0), (-0.0105, 0.0022), (0.0105, 0.0022), (0.0105, 0.0)], 20, "X",
+                  (0.0, REAR_HINGE[0], REAR_HINGE[1]))
+    fixed = [base]
+    parts = [hinge]
+    for s in (-1.0, 1.0):
+        x0, x1 = sorted((s * 0.0075, s * 0.0105))
+        wing = side_profile(f"Wing{s}", rounded([(EYE[0] - 0.008, RAIL_TOP + 0.0045, 0.0), (EYE[0] + 0.008, RAIL_TOP + 0.0045, 0.0),
+                                                 (EYE[0] + 0.004, EYE[1] + 0.0065, 0.003),
+                                                 (EYE[0] - 0.006, EYE[1] + 0.0065, 0.003)], 0.0, steps=5), x0, x1)
+        bevel(wing, 0.0005, 2)
+        parts.append(wing)
+    ring = lathe("GhostRing", [(EYE[0] - 0.0015, 0.0029), (EYE[0] - 0.0015, 0.0056), (EYE[0] + 0.0015, 0.0056),
+                               (EYE[0] + 0.0015, 0.0029)], 40, "Y", (0.0, 0.0, EYE[1]))
+    bevel(ring, 0.0004, 2)
+    stem = box("RingStem", (-0.0040, EYE[0] - 0.0014, RAIL_TOP + 0.005), (0.0040, EYE[0] + 0.0014, EYE[1] - 0.0052))
+    bevel(stem, 0.0004, 1)
+    # The windage screw through the base, and the elevation drum's flutes.
+    parts += [ring, stem]
+    fixed += detail(lambda: [screw("WindageScrew", (0.0118, EYE[0] + 0.009, RAIL_TOP + 0.001), "X", 0.0022, 0.0004,
+                                   slot="slot")])
+    for p in fixed + parts:
+        group(p, "steel")
+    return fixed, parts
+
+
+def fibre() -> object:
+    """The front post's fibre-optic rod, in its groove: its end toward the
+    eye glows (the shared tritium material)."""
+    rod = lathe("Fibre", [(FRONT_Y - 0.0035, 0.0), (FRONT_Y - 0.0035, 0.0008), (FRONT_Y + 0.0015, 0.0008),
+                          (FRONT_Y + 0.0015, 0.0)], 16, "Y", (0.0, 0.0, EYE[1] - 0.0009))
+    obj = join("SightGlow", [rod])
+    import bpy
+    glow = bpy.data.materials.get("Glow") or bpy.data.materials.new("Glow")
+    obj.data.materials.clear()
+    obj.data.materials.append(glow)
+    return obj
+
+
 def side_rail() -> list:
     """The Kalashnikov side mount: a dovetail plate riveted to the left
     wall, its three lightening cuts and its rivets."""
@@ -412,10 +467,19 @@ def gas_block() -> list:
         x0, x1 = sorted((s * 0.0042, s * 0.0078))
         ear = side_profile(f"Ear{s}", rounded([
             (FRONT_Y - 0.0065, front_base - 0.001, 0.0), (FRONT_Y + 0.0065, front_base - 0.001, 0.0),
-            (FRONT_Y + 0.004, front_base + 0.0155, 0.0025), (FRONT_Y - 0.004, front_base + 0.0155, 0.0025),
+            (FRONT_Y + 0.004, EYE[1] + 0.0025, 0.0025), (FRONT_Y - 0.004, EYE[1] + 0.0025, 0.0025),
         ], 0.0, steps=4), x0, x1)
         bevel(ear, 0.0005, 2)
         parts.append(group(ear, "steel"))
+    # The post: a 2.4 mm blade from the tower to the sight line, its top
+    # grooved for the fibre (`SightGlow`, built by `fibre`).
+    post = side_profile("Post", [
+        (FRONT_Y - 0.0035, front_base - 0.001), (FRONT_Y + 0.0045, front_base - 0.001),
+        (FRONT_Y + 0.0015, EYE[1]), (FRONT_Y - 0.0035, EYE[1]),
+    ], -0.0012, 0.0012)
+    post = cut(post, [box("FibreGroove", (-0.0008, FRONT_Y - 0.004, EYE[1] - 0.0018), (0.0008, FRONT_Y + 0.002, EYE[1] + 0.001))])
+    bevel(post, 0.0002, 1)
+    parts.append(group(post, "steel"))
     regulator = lathe("Regulator", [(y1, 0.0), (y1, 0.0062), (y1 + 0.006, 0.0062), (y1 + 0.007, 0.005),
                                     (y1 + 0.007, 0.0)], 24, "Y", (0.0, 0.0, BORE_Z + 0.0165))
     bevel(regulator, 0.0004, 1)
@@ -676,7 +740,8 @@ def build() -> tuple[dict, dict]:
     """The nodes (in view space, each with its pivot as its origin) and the
     markers (Blender view space)."""
     guard_parts, blade = trigger_group()
-    body_parts = (receiver() + dust_cover() + side_rail() + safety_lever() + guard_parts + pistol_grip()
+    rear_fixed, rear_leaf = rear_sight()
+    body_parts = (receiver() + dust_cover() + rear_fixed + side_rail() + safety_lever() + guard_parts + pistol_grip()
                   + barrel() + gas_block() + brake() + handguard() + stock())
     mag, rounds = magazine()
     view = view_matrix()
@@ -687,8 +752,11 @@ def build() -> tuple[dict, dict]:
         "BoltCarrier": bolt_carrier(),
         "ChargingHandle": charging_handle(),
         "Trigger": join("Trigger", [blade]),
+        "RearSight": join("RearSight", rear_leaf),
+        "SightGlow": fibre(),
     }
-    pivots = {"Trigger": Vector((0.0, 0.089, RECEIVER_BOTTOM))}
+    pivots = {"Trigger": Vector((0.0, 0.089, RECEIVER_BOTTOM)),
+              "RearSight": Vector((0.0, REAR_HINGE[0], REAR_HINGE[1]))}
     origins = {}
     for path, obj in nodes.items():
         obj.data.transform(view)
@@ -746,7 +814,7 @@ FINISH = {
     "uv_margin": 4.0,
     "scans": True,
     "wear_radius": 0.003,
-    "wear_gain": 1.8,
+    "wear_gain": 2.6,
     "scratch_depth": 0.15,
     "zones": [
         {"zone": z, "parts": [z]}

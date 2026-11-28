@@ -45,8 +45,10 @@ def _x(obj, dx: float):
     return obj
 
 
-def base() -> list:
-    """The clamp base, its ears, the cross bolt and its nut."""
+def base() -> tuple[list, list]:
+    """The clamp base, the cross bolt and its nut; and the two ears, which
+    stand on the leaf's hinge block and fold flat with it under an optic
+    (standing, they would sit in a red dot's window)."""
     y0, y1 = -0.0885, -0.0490
     top = RAIL_TOP + 0.0095
     body = side_profile("SightBase", rounded([
@@ -61,16 +63,19 @@ def base() -> list:
     bevel(recess, 0.0006, 1)
     body = cut(body, [channel, recess])
     parts = [body]
+    ears = []
     for side in (-1.0, 1.0):
         x0, x1 = sorted((side * 0.0080, side * 0.0115))
         ear = side_profile(f"Ear{side}", rounded([
-            (-0.0800, top - 0.002, 0.0), (-0.0600, top - 0.002, 0.0), (-0.0640, APERTURE[1] + 0.0045, 0.003),
-            (-0.0745, APERTURE[1] + 0.0045, 0.003),
+            # Thin as the leaf's frame, centred on the hinge, so folded they lie
+            # flat along the base.
+            (HINGE[0] - 0.0045, top - 0.002, 0.0), (HINGE[0] + 0.0045, top - 0.002, 0.0),
+            (HINGE[0] + 0.0030, APERTURE[1] + 0.0045, 0.002), (HINGE[0] - 0.0030, APERTURE[1] + 0.0045, 0.002),
         ], 0.0, steps=5), x0, x1)
         bevel(ear, 0.0006, 2)
-        window = box(f"Window{side}", (x0 - 0.002, -0.0735, top + 0.0045), (x1 + 0.002, -0.0675, top + 0.0105))
+        window = box(f"Window{side}", (x0 - 0.002, HINGE[0] - 0.0022, top + 0.0045), (x1 + 0.002, HINGE[0] + 0.0022, top + 0.0105))
         bevel(window, 0.0012, 3)
-        parts.append(cut(ear, [window]))
+        ears.append(cut(ear, [window]))
     # The cross bolt: a slotted head on the left, a hex nut on the right.
     head = lathe("BoltHead", [(-0.0128, 0.0), (-0.0128, 0.0032), (-0.0116, 0.0032), (-0.0116, 0.0)], 20, "X",
                  (0.0, -0.0560, RAIL_TOP - 0.0012))
@@ -81,7 +86,7 @@ def base() -> list:
     for p in (head, nut):
         bevel(p, 0.0003, 1)
         parts.append(p)
-    return parts
+    return parts, ears
 
 
 def drum() -> list:
@@ -150,7 +155,8 @@ def apply(obj):
     bmesh.ops.delete(bm, geom=doomed, context="VERTS")
     bm.to_mesh(obj.data)
     bm.free()
-    made = {"Sight": base(), "Switch1": drum(), "Sight_2": leaf()}
+    fixed, ears = base()
+    made = {"Sight": fixed, "Switch1": drum(), "Sight_2": leaf() + ears}
     material = obj.data.materials[0]
     uv_name = obj.data.uv_layers.active.name
     parts = []
