@@ -52,6 +52,48 @@ SOURCES = {
         "size": 162200198,
         "sha256": "275679f1f8c7d22aa413c04012571a92e6c7b266ed7174125b64b9d8533f7a1a",
     },
+    # ambientCG scans by Lennart Demes (CC0 1.0), 1K JPG sets: the
+    # micro-detail tools/weapon_finish.py lays over a finish (SCANS there).
+    # black powder-coated steel: https://ambientcg.com/view?id=Metal028
+    "Metal028": {
+        "kind": "url",
+        "url": "https://ambientcg.com/get?file=Metal028_1K-JPG.zip",
+        "file": "Metal028_1K-JPG.zip",
+        "size": 7048756,
+        "sha256": "5e3fd7cb9c2ad2f9c8b0d49fd499e274d9eb9868a02a9e7c4b22f11ee6923ce6",
+    },
+    # scratched black plastic: https://ambientcg.com/view?id=Plastic012B
+    "Plastic012B": {
+        "kind": "url",
+        "url": "https://ambientcg.com/get?file=Plastic012B_1K-JPG.zip",
+        "file": "Plastic012B_1K-JPG.zip",
+        "size": 6469720,
+        "sha256": "749a0cb1d4f1d281c1a5eed71b06497023e72fbef5c46c6a67a0afa6e410eca3",
+    },
+    # dark dirty metal: https://ambientcg.com/view?id=Metal046B
+    "Metal046B": {
+        "kind": "url",
+        "url": "https://ambientcg.com/get?file=Metal046B_1K-JPG.zip",
+        "file": "Metal046B_1K-JPG.zip",
+        "size": 6827203,
+        "sha256": "b4fc855a414f7a1e415af6edaef24c0dc114f7802b3879a3db88e6ba1c97cda0",
+    },
+    # scratched steel: https://ambientcg.com/view?id=Metal038
+    "Metal038": {
+        "kind": "url",
+        "url": "https://ambientcg.com/get?file=Metal038_1K-JPG.zip",
+        "file": "Metal038_1K-JPG.zip",
+        "size": 5291072,
+        "sha256": "804a0e45cc923c71277f89b7e1a7b95bd8786899254e43692eb781b8c3981aae",
+    },
+    # dark hardwood grain: https://ambientcg.com/view?id=Wood051
+    "Wood051": {
+        "kind": "url",
+        "url": "https://ambientcg.com/get?file=Wood051_1K-JPG.zip",
+        "file": "Wood051_1K-JPG.zip",
+        "size": 6712631,
+        "sha256": "debf3d60f69a09c30613dc95a94da49c8116160ab8a29f77ac8e32cc33f1a1c3",
+    },
 }
 
 

@@ -169,7 +169,11 @@ func _show_parts(view: Node3D) -> void:
 	for part: Node in mesh.get_children():
 		# The rail keeps whatever the view set: it carries a built-in optic.
 		if part is Node3D and part.name != "OpticRail":
-			(part as Node3D).visible = part.name not in ["World", "MagazineSpare"]
+			# The third-person models (`World` and its reload split) lie over
+			# the parts: shown, they z-fight with them in streaks.
+			(part as Node3D).visible = (
+				part.name not in ["World", "WorldBody", "WorldMagazine", "MagazineSpare"]
+			)
 
 
 ## A neutral grey studio: sky light, a key light with shadows, and a fill.

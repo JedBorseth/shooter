@@ -1985,12 +1985,27 @@ def build_modelled(key: str):
     reset()
     out = WEAPONS_DIR / spec["dir"]
     out.mkdir(parents=True, exist_ok=True)
-    objects, points = tool.build()
     finish = dict(tool.FINISH, font=REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf")
+    # A tool with `HIGH_DETAIL` builds the model twice: first the
+    # high-detail twin, whose surface is baked onto the game mesh (see
+    # weapon_shapes `HIGH`).
+    high = None
+    if getattr(tool, "HIGH_DETAIL", False):
+        weapon_shapes.set_high(True)
+        try:
+            high, _ = tool.build()
+        finally:
+            weapon_shapes.set_high(False)
+        for path, obj in high.items():
+            obj.name = "High" + path.replace("/", "_")
+            obj.data.name = obj.name
+            weapon_finish.assign_zones_by_part(obj, finish)
+        log(f"  high-detail twin: {sum(len(o.data.polygons) for o in high.values())} faces")
+    objects, points = tool.build()
     for obj in objects.values():
         weapon_finish.assign_zones(obj, finish, None)
     bpy.context.view_layer.update()
-    painted = weapon_finish.paint(objects, {"finish": finish}, tool.view_matrix(), TEXTURE_SIZE)
+    painted = weapon_finish.paint(objects, {"finish": finish}, tool.view_matrix(), TEXTURE_SIZE, high)
     for obj in objects.values():
         obj.data.attributes.remove(obj.data.attributes[weapon_finish.ZONE_ATTRIBUTE])
     world_mesh(objects)
