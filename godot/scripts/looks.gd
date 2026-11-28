@@ -127,14 +127,6 @@ const MAPS := {
 			"ssao_power": 1.7,
 			"ssao_detail": 1.6,
 			"ssao_light_affect": 0.12,
-			# High only (GraphicsQuality keeps live GI for High): screen-space
-			# bounce, so sunlit concrete throws warm light up under the
-			# canopies and onto the shaded walls beside it, and soldiers and
-			# props pick up the colour of what they stand on.
-			"ssil_enabled": true,
-			"ssil_radius": 4.0,
-			"ssil_intensity": 1.3,
-			"ssil_normal_rejection": 1.0,
 			# Sea haze: blue-grey, a little thicker than inland, glowing
 			# toward the sun, so the far tanks and the far shore step back.
 			"fog_light_color": Color(0.62, 0.73, 0.88),
