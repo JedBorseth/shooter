@@ -289,6 +289,27 @@ def rounded_rect(us: np.ndarray, vs: np.ndarray, u_range, v_range, corner: float
     return us2, vs2, edge
 
 
+def smooth_cast(cast, u_range, v_range, nu: int, nv: int):
+    """`cast(u, v)` -> point, sampled once on a coarse (nv, nu) grid and
+    interpolated bilinearly, so a panel's game mesh and its high-detail mesh
+    lie on the same smooth surface (cast separately at their own spacing,
+    they follow the body's bumps differently and drift apart, and the bake's
+    rays miss)."""
+    gu = np.linspace(*u_range, nu)
+    gv = np.linspace(*v_range, nv)
+    grid = np.array([[tuple(cast(float(u), float(v))) for u in gu] for v in gv])
+
+    def fn(U, V):
+        fu = np.clip((U - gu[0]) / (gu[-1] - gu[0]) * (nu - 1), 0, nu - 1.0001)
+        fv = np.clip((V - gv[0]) / (gv[-1] - gv[0]) * (nv - 1), 0, nv - 1.0001)
+        iu, iv = fu.astype(int), fv.astype(int)
+        tu, tv = (fu - iu)[..., None], (fv - iv)[..., None]
+        return (grid[iv, iu] * (1 - tu) * (1 - tv) + grid[iv, iu + 1] * tu * (1 - tv)
+                + grid[iv + 1, iu] * (1 - tu) * tv + grid[iv + 1, iu + 1] * tu * tv)
+
+    return fn
+
+
 def grid_object(name, pts: np.ndarray, role, material, outward, closed=False, **props):
     """A mesh from an (R, C, 3) grid, faces turned toward `outward(centre)`."""
     rows_, cols = pts.shape[:2]
@@ -441,21 +462,17 @@ def cummerbund(body: gear.Body, name: str, z: float, sx: int, seed: int, **props
     height = 0.15
     radius_hint = 0.17
 
-    def pts_fn(U, V):
-        # U: arc length round the side (m); V: height (m).
-        ang = U / radius_hint
-        out = np.zeros(U.shape + (3,))
-        for idx in np.ndindex(U.shape):
-            a = ang[idx]
-            dvec = Vector((sx * math.cos(a), math.sin(a), 0.0))
-            centre = Vector((0.0, 0.0, V[idx]))
-            hit = body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1)
-            out[idx] = tuple(hit + dvec * 0.01)
-        return out
+    def cast(u, v):
+        # u: arc length round the side (m); v: height (m).
+        a = u / radius_hint
+        dvec = Vector((sx * math.cos(a), math.sin(a), 0.0))
+        centre = Vector((0.0, 0.0, v))
+        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.01
 
     half = 0.95 * radius_hint
     u_range = (-half, half)
     v_range = (z - height / 2, z + height / 2)
+    pts_fn = smooth_cast(cast, u_range, v_range, 11, 4)
 
     def detail(p, n, u, v, edge, rows):
         binding = 0.006
@@ -512,7 +529,7 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
         return off
 
     centre = Vector((sx * 0.09, 0.0, top - 0.05))
-    return shell(f"shoulder_strap_{sx}", pts_fn, (-width / 2, width / 2), (0.0, length), 0.0, (3, 12), 0.02, 0.006,
+    return shell(f"shoulder_strap_{sx}", pts_fn, (-width / 2, width / 2), (0.0, length), 0.0, (4, 20), 0.02, 0.006,
                  "vest", "strap", lambda c: c - centre, detail=detail, seed=seed, offset=1.0, **props)
 
 
@@ -540,8 +557,11 @@ def pouch_detail(seed, elastic_top: float = 0.0, velcro=None, pals_front: int = 
     def fn(p, n, h, rows):
         face, edge, along = box_edges(p, h)
         if hard:
-            # Moulded hardware: scuffed edges only.
+            # Moulded hardware: scuffed edges only. Hardware roles are not
+            # tinted, so the albedo is its real colour (near-black polymer
+            # and metal, as the "metal" and "polymer" bake materials).
             rows[:, HARD] = 1.0
+            rows[:, ALBEDO] = 0.06
             rows[:, ROUGH] = 0.55
             worn(rows, p, edge, seed, grime=0.05)
             return np.zeros(len(p))
@@ -616,15 +636,16 @@ def magazine(name: str, top: Vector, **props) -> list | bpy.types.Object:
         return -0.0015 * smoothstep(-h[2], h[2], -p[:, 2])
 
     def detail(p, n, h, rows):
+        # Untinted (role "metal"): the polymer's real near-black.
         rows[:, HARD] = 1.0
-        rows[:, ALBEDO] = 0.5
+        rows[:, ALBEDO] = 0.05
         rows[:, ROUGH] = 0.6
         face, edge, along = box_edges(p, h)
         side = face == 1
         ribs = side * strip(p[:, 2], 0.012, 0.004, 0.0006) * smoothstep(0.004, 0.008, edge)
         off = 0.0006 * ribs
         # Scuffed paler where it rubs.
-        rows[:, ALBEDO] += 0.05 * smoothstep(0.003, 0.0, edge) * noise(p, 300.0, 7)
+        rows[:, ALBEDO] += 0.03 * smoothstep(0.003, 0.0, edge) * noise(p, 300.0, 7)
         return off
 
     length = 0.1
@@ -773,16 +794,11 @@ def belt(body: gear.Body, z: float) -> list[bpy.types.Object]:
     hips = ["DEF-hips", "DEF-spine.001"]
     height = 0.065
 
-    def pts_fn(U, V):
-        ang = U / 0.17
-        out = np.zeros(U.shape + (3,))
-        for idx in np.ndindex(U.shape):
-            a = ang[idx]
-            dvec = Vector((math.sin(a), math.cos(a), 0.0))
-            centre = Vector((0.0, 0.0, V[idx]))
-            hit = body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1)
-            out[idx] = tuple(hit + dvec * 0.008)
-        return out
+    def cast(u, v):
+        a = u / 0.17
+        dvec = Vector((math.sin(a), math.cos(a), 0.0))
+        centre = Vector((0.0, 0.0, v))
+        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.008
 
     def detail(p, n, u, v, edge, rows):
         binding = 0.0055
@@ -798,6 +814,7 @@ def belt(body: gear.Body, z: float) -> list[bpy.types.Object]:
 
     # Round from the back (u = 0); open at the front, where the buckle closes it.
     span = 0.17 * (math.pi - 0.16)
+    pts_fn = smooth_cast(cast, (-span, span), (z - height / 2, z + height / 2), 29, 3)
     out = [shell("battle_belt", pts_fn, (-span, span), (z - height / 2, z + height / 2), 0.0, (28, 2), 0.02, 0.008, "webbing",
                  "molle", lambda c: Vector((c.x, c.y, 0.0)), detail=detail, seed=50, offset=1.0, bones=hips)]
     fy = body.surface(Vector((0, -0.6, z)), Vector((0, 1, 0))).y
