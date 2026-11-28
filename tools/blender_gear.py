@@ -1,8 +1,7 @@
 """Modelled soldier kit for tools/blender_characters.py: a high-cut helmet with
 a cover, rails, and a night-vision mount; ballistic glasses; face coverings; a
-plate carrier with cummerbund, shoulder straps, magazine, admin, and radio
-pouches; a battle belt; a drop-leg holster; knee pads; and the team
-bands.
+drop-leg holster; knee pads; and the team bands. The plate carrier, pouches,
+and battle belt are in tools/blender_vest.py.
 
 Everything is built in Blender's axes (+Z up, -Y forward) around the fitted
 body in the soldier's rest pose, from ray casts against the clothes, so it sits
@@ -373,39 +372,123 @@ def helmet(head_top: float, head_centre: Vector, head_size: Vector, body: "Body 
     return out
 
 
-def glasses(head_centre: Vector, eye_z: float, face_front: float, head_size: Vector) -> list[bpy.types.Object]:
+def glasses(head_centre: Vector, eye_z: float, face_front: float, head_size: Vector, body: "Body | None" = None) -> list[bpy.types.Object]:
     """Wraparound ballistic glasses: one curved lens with a lobe over each eye
-    and a notch for the nose, a thin brow bar, and arms back to the ears."""
+    and a notch for the nose, curved top to bottom too, in a moulded frame
+    (a brow bar with depth, a nose bridge, flat temple arms back to the ears),
+    and an elastic retention strap from the arms round the back of the head.
+    The lens is mirror-coated (the "lens" material is metallic), so it
+    reflects the sky instead of reading as a black slab."""
     out = []
-    segs = 20
+    segs, rows = 24, 5
     half = head_size.x / 2
-    top_row, bottom_row = [], []
-    for i in range(segs + 1):
-        a = math.radians(-74 + 148 * i / segs)
-        x = math.sin(a) * (half - 0.014)
-        y = face_front - 0.003 + (1 - math.cos(a)) * 0.07
-        u = abs(a) / math.radians(74)  # 0 at the nose, 1 at the temples
-        top_z = eye_z + 0.017 - 0.004 * u * u
-        # Lobes: deepest under each eye, lifting at the nose and the temples.
-        bottom_z = eye_z - 0.024 + 0.019 * math.exp(-(a / 0.16) ** 2) + 0.012 * u ** 3
-        top_row.append(Vector((x, y, top_z)))
-        bottom_row.append(Vector((x, y + 0.002, bottom_z)))
-    verts = bottom_row + top_row
-    lens = new_object("glasses_lens", verts, grid_faces(2, segs + 1), "visor", "lens", rigid="DEF-head")
-    lens.modifiers.new("s", "SOLIDIFY").thickness = 0.0018
-    apply_modifiers(lens)
-    smooth(lens)
+    grid, top_row = [], []
+    for r in range(rows):
+        t = r / (rows - 1)  # 0 at the bottom edge, 1 at the top
+        row = []
+        for i in range(segs + 1):
+            a = math.radians(-74 + 148 * i / segs)
+            u = abs(a) / math.radians(74)  # 0 at the nose, 1 at the temples
+            top_z = eye_z + 0.017 - 0.004 * u * u
+            # Lobes: deepest under each eye, lifting at the nose and the temples.
+            bottom_z = eye_z - 0.024 + 0.019 * math.exp(-(a / 0.16) ** 2) + 0.012 * u ** 3
+            z = bottom_z + (top_z - bottom_z) * t
+            # Curved top to bottom as well: the middle of the lens stands 2.5 mm
+            # further out than its edges, and the bottom tucks in toward the cheek.
+            bow = 0.0025 * math.sin(math.pi * t) - 0.002 * (1 - t)
+            x = math.sin(a) * (half - 0.014 + bow * 0.5)
+            y = face_front - 0.003 + (1 - math.cos(a)) * 0.07 - bow + 0.002 * (1 - t)
+            row.append(Vector((x, y, z)))
+        grid += row
+        if r == rows - 1:
+            top_row = row
+    lens = new_object("glasses_lens", grid, grid_faces(rows, segs + 1), "visor", "lens", rigid="DEF-head")
+    bm = bmesh.new()
+    bm.from_mesh(lens.data)
+    bm.normal_update()
+    if sum(f.normal.y for f in bm.faces) > 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.to_mesh(lens.data)
+    bm.free()
+    thicken(lens, 0.0022, bevel=0.0008, segments=1, offset=-1.0)
     out.append(lens)
-    bar = []
-    for q in top_row:
-        bar += [q + Vector((0, -0.001, -0.002)), q + Vector((0, -0.001, 0.003))]
-    fr = new_object("glasses_frame", bar, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(segs)], "metal", "polymer", rigid="DEF-head")
-    fr.modifiers.new("s", "SOLIDIFY").thickness = 0.003
-    apply_modifiers(fr)
-    out.append(fr)
+
+    def bar(name, path, height, depth, role="metal", material="polymer"):
+        """A moulded bar of rectangular section along `path` (outward is away
+        from the head's centre)."""
+        verts, faces = [], []
+        for k, q in enumerate(path):
+            tng = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
+            out_dir = (q - Vector((0.0, head_centre.y, q.z))).normalized()
+            up = tng.cross(out_dir).normalized()
+            if up.z < 0:
+                up = -up
+            side = up.cross(tng).normalized()
+            if side.dot(out_dir) < 0:
+                side = -side
+            for su, sd in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                verts.append(q + up * (su * height / 2) + side * (sd * depth / 2))
+        for k in range(len(path) - 1):
+            for j in range(4):
+                a0, a1 = k * 4 + j, k * 4 + (j + 1) % 4
+                faces.append((a0, a1, a1 + 4, a0 + 4))
+        faces.append((3, 2, 1, 0))
+        last = (len(path) - 1) * 4
+        faces.append((last, last + 1, last + 2, last + 3))
+        obj = new_object(name, verts, faces, role, material, rigid="DEF-head")
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(obj.data)
+        bm.free()
+        bev = obj.modifiers.new("bevel", "BEVEL")
+        bev.width = min(height, depth) * 0.3
+        bev.segments = 1
+        apply_modifiers(obj)
+        smooth(obj, 50)
+        return obj
+
+    # The brow bar: over the lens's top edge, 5 mm tall and 6 mm deep, its
+    # front just ahead of the lens.
+    brow = [q + Vector((0, -0.0005, 0.0012)) for q in top_row[::2]]
+    out.append(bar("glasses_frame", brow, 0.0055, 0.0062))
+    # The nose bridge: a pad under the bar, behind the lens.
+    mid = top_row[segs // 2]
+    out.append(rounded_box("glasses_bridge", mid + Vector((0, 0.004, -0.017)), (0.012, 0.005, 0.01), "metal", "polymer",
+                           bevel=0.002, rigid="DEF-head"))
     for sx, end in ((-1, top_row[0]), (1, top_row[-1])):
         ear = Vector((sx * (half + 0.003), head_centre.y + 0.03, eye_z + 0.002))
-        out.append(cylinder(f"glasses_arm_{sx}", end + Vector((0, 0.002, -0.003)), ear, 0.0022, "metal", "polymer", segments=6, rigid="DEF-head"))
+        # Flat temple arms, 9 mm deep at the hinge tapering back, bent down
+        # a little over the ear.
+        path = [end + Vector((0, 0.002, -0.001)), end.lerp(ear, 0.45) + Vector((sx * 0.002, 0, 0.001)), ear,
+                ear + Vector((0, 0.022, -0.012))]
+        out.append(bar(f"glasses_arm_{sx}", path, 0.0075, 0.0028))
+    if body is not None:
+        # The retention strap: elastic from each arm's end round the back of
+        # the head, on the skin (under the helmet at the back).
+        pts = []
+        c = Vector((0.0, head_centre.y + 0.01, eye_z - 0.004))
+        for k in range(17):
+            a = math.radians(-100 + 200 * k / 16)  # 0 = straight back
+            d = Vector((math.sin(a), math.cos(a), 0.0))
+            hit = body.surface(c + d * 0.2, -d, c + d * 0.08)
+            pts.append(hit + d * 0.0025)
+        verts = []
+        for q in pts:
+            verts += [q + Vector((0, 0, -0.005)), q + Vector((0, 0, 0.005))]
+        s = new_object("glasses_strap", verts, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(pts) - 1)],
+                       "webbing", "strap", rigid="DEF-head")
+        bm = bmesh.new()
+        bm.from_mesh(s.data)
+        bm.normal_update()
+        if sum((f.calc_center_median() - c).dot(f.normal) for f in bm.faces) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        bm.to_mesh(s.data)
+        bm.free()
+        s.modifiers.new("s", "SOLIDIFY").thickness = 0.0015
+        apply_modifiers(s)
+        smooth(s, 60)
+        out.append(s)
     return out
 
 
@@ -619,48 +702,6 @@ def remove_hidden(obj, covers: list, depth: float, margin: int = 0):
     log(f"{obj.name}: removed {len(gone)} faces under gear")
 
 
-def panel(body: Body, name: str, xs: tuple[float, float], zs: tuple[float, float], side: int, gap: float,
-          thickness: float, role: str, material: str, nx=9, nz=9, flatten=0.6, corner=0.025, **props):
-    """A plate-carrier panel: a grid cast onto the front (side = -1) or back
-    (+1) of the torso, stiffened toward a plane, with rounded corners."""
-    d = Vector((0, -side, 0))  # cast direction, toward the body
-    pts = np.zeros((nz, nx, 3))
-    for r in range(nz):
-        z = zs[0] + (zs[1] - zs[0]) * r / (nz - 1)
-        for c in range(nx):
-            x = xs[0] + (xs[1] - xs[0]) * c / (nx - 1)
-            origin = Vector((x, side * 0.6, z))
-            hit = body.surface(origin, d, Vector((x, side * 0.12, z)))
-            pts[r, c] = tuple(hit + Vector((0, side * gap, 0)))
-    # Stiffen: blend each row's depth toward a fitted parabola, columns toward a line.
-    ys = pts[:, :, 1]
-    xs_ = pts[:, :, 0]
-    for r in range(nz):
-        coef = np.polyfit(xs_[r], ys[r], 2)
-        ys[r] = ys[r] * (1 - flatten) + np.polyval(coef, xs_[r]) * flatten
-    outer = side * np.max(side * ys)  # keep the plate in front of the most prominent point
-    ys[:] = ys * 0.5 + (ys * 0.0 + np.where(side > 0, np.maximum(ys, outer - 0.03), np.minimum(ys, outer + 0.03))) * 0.5
-    pts[:, :, 1] = ys
-    # Round the corners: pull corner points in along the diagonal.
-    for r, c in ((0, 0), (0, nx - 1), (nz - 1, 0), (nz - 1, nx - 1)):
-        rr = 1 if r == 0 else nz - 2
-        cc = 1 if c == 0 else nx - 2
-        pts[r, c] = pts[r, c] * 0.45 + pts[rr, cc] * 0.55
-    verts = [Vector(p) for p in pts.reshape(-1, 3)]
-    obj = new_object(name, verts, grid_faces(nz, nx), role, material, **props)
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    # Face away from the body.
-    for f in bm.faces:
-        f.normal_update()
-    if sum(f.normal.y for f in bm.faces) * side < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    bm.to_mesh(obj.data)
-    bm.free()
-    thicken(obj, thickness, bevel=min(0.012, thickness * 0.45), segments=2, offset=-1.0)
-    return obj
-
-
 def band(body: Body, name: str, centre: Vector, axis: Vector, hint: Vector, height: float, offset: float,
          thickness: float, role: str, material: str, segments=24, start=0.0, arc=2 * math.pi, reach=0.6, outward=False, **props):
     """A strap or cummerbund around a limb or the torso."""
@@ -678,125 +719,6 @@ def band(body: Body, name: str, centre: Vector, axis: Vector, hint: Vector, heig
     bm.free()
     thicken(obj, thickness, bevel=min(0.004, thickness * 0.4), segments=1, offset=1.0)
     return obj
-
-
-def magazine(name, base: Vector, frame: Matrix, **props):
-    """A 30-round rifle magazine: a curved polymer body with ribs."""
-    verts, faces = [], []
-    n = 6
-    for k in range(n):
-        t = k / (n - 1)
-        # Curves forward as it goes down.
-        off = frame @ Vector((0, -0.018 * t * t, -0.19 * t))
-        w, d = 0.024, 0.066
-        centre = base + off
-        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            verts.append(centre + frame @ Vector((sx * w / 2, sy * d / 2, 0)))
-    for k in range(n - 1):
-        for j in range(4):
-            a0, a1 = k * 4 + j, k * 4 + (j + 1) % 4
-            faces.append((a0, a1, a1 + 4, a0 + 4))
-    faces.append((3, 2, 1, 0))
-    last = (n - 1) * 4
-    faces.append((last, last + 1, last + 2, last + 3))
-    obj = new_object(name, verts, faces, "metal", "polymer", **props)
-    bev = obj.modifiers.new("bevel", "BEVEL")
-    bev.width = 0.004
-    bev.segments = 2
-    apply_modifiers(obj)
-    smooth(obj, 40)
-    return obj
-
-
-def plate_carrier(body: Body, chest_z: tuple[float, float]) -> list[bpy.types.Object]:
-    lo, hi = chest_z
-    out = []
-    spine = ["DEF-spine.002", "DEF-spine.003"]
-    # Plates in a carrier stand about 4 cm proud of the chest and back.
-    front = panel(body, "plate_front", (-0.135, 0.135), (lo, hi), -1, 0.012, 0.042, "vest", "molle", bones=spine)
-    back = panel(body, "plate_back", (-0.14, 0.14), (lo - 0.01, hi + 0.01), 1, 0.012, 0.04, "vest", "molle", bones=spine)
-    out += [front, back]
-    # Cummerbund: wraps the sides between the plates.
-    cb_z = lo + 0.075
-    out.append(band(body, "cummerbund_l", Vector((0, 0, cb_z)), Vector((0, 0, 1)), Vector((1, 0, 0)), 0.15, 0.01, 0.012,
-                    "vest", "molle", segments=10, start=-0.95, arc=1.9, bones=["DEF-spine"]))
-    out.append(band(body, "cummerbund_r", Vector((0, 0, cb_z)), Vector((0, 0, 1)), Vector((-1, 0, 0)), 0.15, 0.01, 0.012,
-                    "vest", "molle", segments=10, start=-0.95, arc=1.9, bones=["DEF-spine"]))
-    # Shoulder straps: over each shoulder from the front plate to the back plate.
-    for sx in (-1, 1):
-        pts = []
-        for k in range(9):
-            t = k / 8
-            ang = math.pi * t  # front (t=0) over the top to the back (t=1)
-            y = -math.cos(ang) * 0.2
-            z = hi + 0.02 + math.sin(ang) * 0.2
-            x = sx * (0.09 + 0.012 * math.sin(ang))
-            origin = Vector((x, y * 3, z + math.sin(ang) * 0.4))
-            target = Vector((x, 0.0, hi - 0.05))
-            hit = body.surface(origin, target - origin, None)
-            pts.append(hit + (origin - target).normalized() * 0.009)
-        # Padded straps, wide over the shoulder.
-        verts = []
-        for q in pts:
-            verts += [q + Vector((-0.032, 0, 0)), q + Vector((0.032, 0, 0))]
-        s = new_object(f"shoulder_strap_{sx}", verts, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(8)],
-                       "vest", "strap", bones=["DEF-spine.003", "DEF-shoulder"])
-        bm = bmesh.new()
-        bm.from_mesh(s.data)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(s.data)
-        bm.free()
-        thicken(s, 0.02, bevel=0.006, segments=2, offset=1.0)
-        out.append(s)
-    # Pouches on the front plate: three magazine pouches low, an admin pouch
-    # above, and a radio on the left side.
-    fy = min(v.co.y for v in front.data.vertices)  # the plate's front face
-    for i, x in enumerate((-0.078, 0.0, 0.078)):
-        cz = lo + 0.07
-        out.append(rounded_box(f"mag_pouch_{i}", (x, fy - 0.022, cz), (0.072, 0.045, 0.12), "webbing", "cordura", bevel=0.008, bones=spine))
-        out.append(magazine(f"mag_{i}", Vector((x, fy - 0.022, cz + 0.115)), Matrix.Rotation(math.radians(-4), 3, "X"), bones=spine))
-        out.append(rounded_box(f"mag_bungee_{i}", (x, fy - 0.026, cz + 0.068), (0.075, 0.05, 0.008), "accent" if False else "webbing", "strap", bevel=0.003, bones=spine))
-    out.append(rounded_box("admin_pouch", (0.0, fy - 0.017, lo + 0.19), (0.2, 0.032, 0.085), "webbing", "cordura", bevel=0.01, bones=spine))
-    out.append(rounded_box("admin_flap", (0.0, fy - 0.034, lo + 0.215), (0.205, 0.006, 0.04), "webbing", "velcro", bevel=0.003, bones=spine))
-    # Radio pouch and radio on the wearer's left side (+X), with an antenna.
-    rx = 0.17
-    ry = body.surface(Vector((0.6, -0.02, lo + 0.13)), Vector((-1, 0, 0))).x + 0.03
-    out.append(rounded_box("radio_pouch", (ry, -0.0, lo + 0.13), (0.05, 0.075, 0.16), "webbing", "cordura", bevel=0.01, bones=spine))
-    out.append(rounded_box("radio", (ry + 0.004, 0.0, lo + 0.235), (0.04, 0.06, 0.05), "metal", "metal", bevel=0.006, bones=spine))
-    out.append(cylinder("antenna", Vector((ry + 0.004, 0.012, lo + 0.26)), Vector((ry - 0.01, 0.06, hi + 0.2)), 0.0035, "metal", "polymer", segments=6, bones=spine))
-    # A tourniquet on the right shoulder strap, and the drag handle on the back.
-    out.append(cylinder("tourniquet", Vector((-0.09, -0.135, hi - 0.03)), Vector((-0.09, -0.13, hi + 0.06)), 0.017, "webbing", "strap", segments=10, bones=spine))
-    by = max(v.co.y for v in back.data.vertices)
-    out.append(rounded_box("drag_handle", (0.0, by + 0.012, hi - 0.01), (0.1, 0.02, 0.03), "webbing", "strap", bevel=0.006, bones=spine))
-    # A hydration carrier on the back plate: a full bladder pouch, rounded,
-    # with a grab loop, standing well off the back.
-    out.append(rounded_box("hydration", (0.0, by + 0.034, lo + 0.18), (0.22, 0.065, 0.34), "vest", "cordura", bevel=0.022, bones=spine))
-    out.append(rounded_box("hydration_loop", (0.0, by + 0.07, lo + 0.335), (0.07, 0.012, 0.025), "webbing", "strap", bevel=0.004, bones=spine))
-    return out
-
-
-def belt(body: Body, z: float) -> list[bpy.types.Object]:
-    hips = ["DEF-hips", "DEF-spine.001"]
-    # A padded battle belt.
-    out = [band(body, "battle_belt", Vector((0, 0, z)), Vector((0, 0, 1)), Vector((0, -1, 0)), 0.065, 0.008, 0.02,
-                "webbing", "molle", segments=28, bones=hips)]
-    fy = body.surface(Vector((0, -0.6, z)), Vector((0, 1, 0))).y
-    out.append(rounded_box("buckle", (0.0, fy - 0.024, z), (0.06, 0.012, 0.045), "metal", "metal", bevel=0.004, rigid="DEF-hips"))
-    # Pouches: two pistol magazine pouches front left, a dump pouch at the back.
-    for i, x in enumerate((0.07, 0.11)):
-        y = body.surface(Vector((x, -0.6, z)), Vector((0, 1, 0))).y
-        out.append(rounded_box(f"pistol_mag_pouch_{i}", (x, y - 0.03, z - 0.01), (0.035, 0.028, 0.085), "webbing", "cordura", bevel=0.006, rigid="DEF-hips"))
-    # A utility pouch on the left hip (the drop-leg holster is on the right) and a
-    # first-aid pouch behind the right: bulk at the hips, as a loaded belt has.
-    x = body.surface(Vector((0.6, -0.03, z)), Vector((-1, 0, 0))).x
-    out.append(rounded_box("utility_pouch", (x + 0.03, -0.035, z - 0.02), (0.05, 0.09, 0.1), "webbing", "cordura",
-                           bevel=0.01, rigid="DEF-hips"))
-    y = body.surface(Vector((-0.12, 0.6, z)), Vector((0, -1, 0))).y
-    out.append(rounded_box("ifak", (-0.12, y + 0.035, z - 0.01), (0.1, 0.06, 0.09), "webbing", "cordura",
-                           bevel=0.012, rigid="DEF-hips"))
-    by = body.surface(Vector((0, 0.6, z)), Vector((0, -1, 0))).y
-    out.append(rounded_box("dump_pouch", (0.06, by + 0.04, z - 0.04), (0.13, 0.05, 0.12), "webbing", "cordura", bevel=0.015, rigid="DEF-hips"))
-    return out
 
 
 def drop_holster(body: Body, hip: Vector, knee: Vector) -> list[bpy.types.Object]:
