@@ -5,9 +5,10 @@ extends EditorScenePostImport
 ## material is swapped for the shared material of that name in
 ## materials/breakwater/ (or a look in materials/world/). `*_detail` chunks
 ## cast no shadow, are hidden beyond 45 m, and take light from the lightmap's
-## probes; `*_shadow` chunks are shadow-only proxies (see scripts/breakwater.gd). The `far_*` chunks (the
-## land, water and ships beyond the boundary, one per quadrant so each culls on its own) are too
-## big for lightmap texels: they take the probes' light and cast no shadow.
+## probes; `*_shadow` chunks are shadow-only proxies (see scripts/breakwater.gd).
+## The `far_*` chunks (the land, water and ships beyond the boundary, one per
+## quadrant so each culls on its own) are too big for lightmap texels: they
+## take the sky's ambient light and cast no shadow.
 
 const DETAIL_RANGE := 45.0
 ## Beyond the boundary, `far_*_detail` (rails, marks, small fittings on the

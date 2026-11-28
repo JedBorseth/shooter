@@ -254,7 +254,9 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 	for key: String in ["horizon", "horizon_depth"]:
 		if sky.has(key):
 			material.set_shader_parameter(key, load(sky[key]))
-	for key: String in ["depth_range", "land_light", "haze_density", "sea_level", "sun_disc", "sea_gain"]:
+	for key: String in [
+		"depth_range", "land_light", "haze_density", "sea_level", "sun_disc", "sea_gain"
+	]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
 	material.set_shader_parameter(&"far_sea", bool(sky.get("far_sea", false)))
