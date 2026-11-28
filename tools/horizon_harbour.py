@@ -600,7 +600,9 @@ def quay_walls(b: Batch, far: float) -> None:
                 line.append(p)
                 x += 8.0
             for y0, y1, rgb in (
-                (SEA - 1.0, SEA + 0.6, (0.1, 0.1, 0.085)),
+                # The wet tide band: darker than the dry face, not black (at a
+                # few hundred metres a black band reads as a drawn line).
+                (SEA - 1.0, SEA + 0.6, (0.2, 0.2, 0.18)),
                 (SEA + 0.6, -0.1, (0.4, 0.39, 0.36)),
                 (-0.1, 0.25, (0.5, 0.49, 0.46)),
             ):

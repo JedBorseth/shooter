@@ -275,6 +275,12 @@ static func apply(
 	RenderingServer.environment_set_ssao_quality(
 		p["ssao_quality"], preset != Preset.HIGH, 0.5, 2, 50.0, 300.0
 	)
+	# Screen-space bounce (a map's look may turn it on for High only): low
+	# quality at half size, so sunlit ground warms the shade beside it for
+	# about a millisecond instead of the 2.6 ms of the default quality.
+	RenderingServer.environment_set_ssil_quality(
+		RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0
+	)
 	for node: Node in tree.get_nodes_in_group(&"graphics_adopted"):
 		_apply_node(node, p)
 
