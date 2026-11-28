@@ -91,8 +91,10 @@ void fragment() {
 			at += step_uv;
 		}
 		gathered /= float(SHAFT_TAPS);
-		sun_light += flare_tint * gathered * exp(-reach * 2.2) * shafts * flare;
-		sun_light = clamp(sun_light, 0.0, 1.0);
+		// The shafts screen over the picture, so the bright sky round the
+		// sun does not wash to white.
+		vec3 rays = clamp(flare_tint * gathered * exp(-reach * 2.2) * shafts * flare, 0.0, 1.0);
+		colour = 1.0 - (1.0 - colour) * (1.0 - rays);
 	}
 	colour += sun_light;
 #endif
