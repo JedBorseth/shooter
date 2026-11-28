@@ -56,6 +56,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -375,6 +376,32 @@ FINISHES = {
         "tint": 0.03,
     },
     # Black enamel over stamped steel: a drum magazine.
+    # Hard-anodised aluminium in a mid grey (rails and handguards that are
+    # not the receiver's black): it parts the rails from a black gun.
+    "anodised_grey": {
+        "id": 25,
+        "color": (0.2, 0.2, 0.205),
+        "roughness": 0.5,
+        "metallic": 0.25,
+        "bare": ((0.52, 0.53, 0.54), 0.34, 1.0),
+        "wear": 1.0,
+        "grime": 0.8,
+        "bump": 0.00003,
+        "tint": 0.012,
+    },
+    # Baked black enamel over a phosphated receiver (a Kalashnikov's): a
+    # deeper black than polymer and glossier, worn to grey steel on edges.
+    "enamel": {
+        "id": 26,
+        "color": (0.072, 0.072, 0.075),
+        "roughness": 0.4,
+        "metallic": 0.0,
+        "bare": ((0.42, 0.42, 0.43), 0.34, 1.0),
+        "wear": 1.25,
+        "grime": 0.8,
+        "bump": 0.00003,
+        "tint": 0.012,
+    },
     "black_paint": {
         "id": 24,
         "color": (0.1, 0.1, 0.1),
@@ -388,6 +415,33 @@ FINISHES = {
     },
 }
 ZONE_NAMES = {f["id"]: name for name, f in FINISHES.items()}
+
+# Real surfaces under a finish (`finish["scans"]` True): ambientCG scans
+# (CC0, fetched by tools/fetch_weapon_sources.py), box-projected in world
+# space over each zone, `tile` metres a repeat. Each gives the finish its
+# scan's colour variation (`tint`: how far the colour follows the scan's
+# brightness, as a share), its roughness variation (`rough`: added roughness
+# per unit of the scan's), and its height as a bump (`bump`, metres).
+SCAN_DIR = Path.home() / ".cache/shooter-weapons/sources"
+SCANS = {
+    # Powder coat / enamel: orange peel, a cloudy sheen.
+    "enamel": {"set": "Metal028", "tile": 0.22, "tint": 0.22, "rough": 0.3, "bump": 0.00003},
+    "black_paint": {"set": "Metal028", "tile": 0.22, "tint": 0.22, "rough": 0.35, "bump": 0.00003},
+    # Glass-filled nylon: handling scuffs and fine scratches in the sheen.
+    "polymer": {"set": "Plastic012B", "tile": 0.30, "tint": 0.35, "rough": 0.55, "bump": 0.00002},
+    # Phosphated steel: blotchy, oily, dirty.
+    "steel": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.45, "bump": 0.00002},
+    "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.25, "rough": 0.4, "bump": 0.00002},
+    # Anodised aluminium: scratches through the oxide's sheen.
+    "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.18, "rough": 0.4, "bump": 0.00002},
+    "anodised_grey": {"set": "Metal038", "tile": 0.25, "tint": 0.18, "rough": 0.4, "bump": 0.00002},
+    "walnut": {"set": "Wood051", "tile": 0.35, "tint": 0.3, "rough": 0.25, "bump": 0.00004},
+}
+
+
+def _scan_path(name: str, kind: str) -> Path:
+    return SCAN_DIR / f"{name}_1K-JPG" / f"{name}_1K-JPG_{kind}.jpg"
+
 # Zone ids are baked as a fraction of this (so up to 31 zones).
 ZONE_SCALE = 32.0
 
@@ -491,6 +545,30 @@ def assign_zones(obj, finish: dict, metallic: np.ndarray | None, color: np.ndarr
     log("  zones (faces):", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 
 
+def assign_zones_by_part(obj, finish: dict):
+    """`assign_zones` for a modelled weapon, whose rules name only parts
+    (vertex groups) and whose faces each lie in one part: fast enough for a
+    high-detail mesh of a million faces."""
+    mesh = obj.data
+    by_part = {}
+    for rule in finish["zones"]:
+        for part in rule.get("parts", ()):
+            by_part.setdefault(part, FINISHES[rule["zone"]]["id"])
+    default = FINISHES[finish["default"]]["id"]
+    group_zone = {g.index: by_part.get(g.name, default) for g in obj.vertex_groups}
+    vertex_zone = np.array([
+        group_zone[max(v.groups, key=lambda g: g.weight).group] if v.groups else default
+        for v in mesh.vertices
+    ], np.int32)
+    loop_start = np.zeros(len(mesh.polygons), np.int32)
+    mesh.polygons.foreach_get("loop_start", loop_start)
+    loop_vertex = np.zeros(len(mesh.loops), np.int32)
+    mesh.loops.foreach_get("vertex_index", loop_vertex)
+    zones = vertex_zone[loop_vertex[loop_start]]
+    attr = mesh.attributes.get(ZONE_ATTRIBUTE) or mesh.attributes.new(ZONE_ATTRIBUTE, "INT", "FACE")
+    attr.data.foreach_set("value", zones.tolist())
+
+
 # --- 2. Bakes ---------------------------------------------------------------
 
 
@@ -581,9 +659,44 @@ def _emit(n: Nodes, rgb):
     n.link(emission.outputs[0], n.out.inputs["Surface"])
 
 
-def _normal_material(n: Nodes, scratch_depth: float, stock_y: float = -0.07):
-    """Rounded edges plus each zone's surface texture as bumps."""
-    bevel = n.new("ShaderNodeBevel", Radius=BEVEL_RADIUS)
+def _scan(n: Nodes, name: str, kind: str, tile: float):
+    """A scan's map (`kind`: Color, Roughness or Displacement), box-projected
+    on the world position, its value 0..1."""
+    key = f"{name}_{kind}"
+    image = bpy.data.images.get(key)
+    if image is None:
+        image = bpy.data.images.load(str(_scan_path(name, kind)))
+        image.name = key
+        image.colorspace_settings.name = "Non-Color"
+    geo = n.new("ShaderNodeNewGeometry")
+    mapping = n.new("ShaderNodeMapping", Vector=geo.outputs["Position"], Scale=(1.0 / tile,) * 3)
+    tex = n.new("ShaderNodeTexImage", Vector=mapping.outputs[0])
+    tex.image = image
+    tex.projection = "BOX"
+    tex.projection_blend = 0.3
+    tex.interpolation = "Cubic"
+    if kind == "Color":
+        return n.new("ShaderNodeRGBToBW", Color=tex.outputs["Color"]).outputs[0]
+    return tex.outputs["Color"]
+
+
+def _scan_material(n: Nodes):
+    """R: the scan's brightness, G: its roughness, each zone its own scan."""
+    lum = rough = 0.0
+    for zone, spec in SCANS.items():
+        mask = _zone_is(n, FINISHES[zone]["id"])
+        a = n.math("MULTIPLY", _scan(n, spec["set"], "Color", spec["tile"]), mask)
+        b = n.math("MULTIPLY", _scan(n, spec["set"], "Roughness", spec["tile"]), mask)
+        lum = a if lum == 0.0 else n.math("ADD", lum, a)
+        rough = b if rough == 0.0 else n.math("ADD", rough, b)
+    _emit(n, (lum, rough, 0.0))
+
+
+def _normal_material(n: Nodes, scratch_depth: float, stock_y: float = -0.07, radius: float = BEVEL_RADIUS,
+                     scans: bool = False):
+    """Rounded edges plus each zone's surface texture as bumps (and its
+    scan's height, with `scans`)."""
+    bevel = n.new("ShaderNodeBevel", Radius=radius)
     bevel.samples = 16
     grain = _noise(n, (1400.0, 1400.0, 1400.0), detail=3.0, w=0.4)
     stipple = n.new("ShaderNodeTexVoronoi", Vector=_position(n, (2600.0, 2600.0, 2600.0)), Scale=1.0)
@@ -605,6 +718,12 @@ def _normal_material(n: Nodes, scratch_depth: float, stock_y: float = -0.07):
     soft = n.math("ADD", _zone_is(n, FINISHES["polymer"]["id"]), _zone_is(n, FINISHES["leather"]["id"]))
     cut = n.math("MULTIPLY", n.math("MULTIPLY", _scratches(n), n.math("SUBTRACT", 1.0, soft)), -scratch_depth)
     height = n.math("ADD", height, cut)
+    if scans:
+        for zone, spec in SCANS.items():
+            disp = _scan(n, spec["set"], "Displacement", spec["tile"])
+            term = n.math("MULTIPLY", n.math("MULTIPLY", n.math("SUBTRACT", disp, 0.5), _zone_is(n, FINISHES[zone]["id"])),
+                          spec["bump"] / 0.0001)
+            height = n.math("ADD", height, term)
     bump = n.new("ShaderNodeBump", Height=height, Normal=bevel.outputs[0], Strength=1.0, Distance=0.0001)
     bsdf = n.new("ShaderNodeBsdfPrincipled", Normal=bump.outputs[0])
     n.link(bsdf.outputs[0], n.out.inputs["Surface"])
@@ -687,20 +806,66 @@ def _pixels(image) -> np.ndarray:
     return data.reshape(h, w, 4)
 
 
+# The high-detail bake: rays start this far out along the game mesh's
+# normal and look this far for the high-detail surface (screw heads stand
+# up to a millimetre proud; cut grooves go a millimetre or two in).
+HIGH_CAGE = 0.0022
+HIGH_RAY = 0.0045
+# The high-detail mesh's real rounded edges replace most of the bevel
+# shader's; it only softens what is left (booleans' knife edges).
+HIGH_BEVEL_RADIUS = 0.00025
+
+# Set by `bake` for a weapon built with a high-detail twin: (game, high)
+# object pairs.
+_PAIRS: list = []
+
+
 def _bake(objects: list, material, image, kind: str, samples: int, margin: int = BAKE_MARGIN, **kwargs):
-    """Bakes `kind` into `image` from every object's `material` faces."""
+    """Bakes `kind` into `image` from every object's `material` faces, or,
+    with high-detail pairs, from each game part's high-detail twin."""
     tree = material.node_tree
     target = tree.nodes.new("ShaderNodeTexImage")
     target.image = image
     tree.nodes.active = target
     scene = bpy.context.scene
     scene.cycles.samples = samples
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in objects:
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = objects[0]
-    bpy.ops.object.bake(type=kind, margin=margin, margin_type="EXTEND", use_clear=True, **kwargs)
+    if not _PAIRS:
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in objects:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = objects[0]
+        bpy.ops.object.bake(type=kind, margin=margin, margin_type="EXTEND", use_clear=True, **kwargs)
+        return _pixels(image)
+    # One part at a time, each from its own twin only (a magazine's rays
+    # must not find the receiver round it), with no margin: a margin would
+    # paint over the parts baked before. `_fill_misses` grows them after.
+    for k, (low, high) in enumerate(_PAIRS):
+        # A spare part (a spare magazine) sits on its live twin: each one
+        # is baked with the other out of the scene, or each shades the other
+        # black.
+        spare = "Spare" in high.name
+        _hide_from_rays([h for _, h in _PAIRS if ("Spare" in h.name) != spare], True)
+        _hide_from_rays([h for _, h in _PAIRS if ("Spare" in h.name) == spare], False)
+        bpy.ops.object.select_all(action="DESELECT")
+        low.select_set(True)
+        high.select_set(True)
+        bpy.context.view_layer.objects.active = low
+        bpy.ops.object.bake(type=kind, margin=0, use_clear=k == 0, use_selected_to_active=True,
+                            cage_extrusion=HIGH_CAGE, max_ray_distance=HIGH_RAY, **kwargs)
     return _pixels(image)
+
+
+def _fill_misses(values: np.ndarray, hit: np.ndarray) -> np.ndarray:
+    """Grows each island's baked texels over the ones no ray found the
+    high-detail surface from, and out into the margin round it."""
+    return _refill_seams(values, hit, 0)
+
+
+def _hide_from_rays(objects: list, hidden: bool):
+    for obj in objects:
+        for name in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission",
+                     "visible_volume_scatter", "visible_shadow"):
+            setattr(obj, name, not hidden)
 
 
 def _position_material(n: Nodes):
@@ -955,9 +1120,11 @@ def _refill_seams(edges: np.ndarray, covered: np.ndarray, steps: int = 2) -> np.
     return out
 
 
-def bake(objects: dict, finish: dict, view_matrix, size: int) -> dict[str, np.ndarray]:
+def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None = None) -> dict[str, np.ndarray]:
     """Bakes the masks the finish is composed from, from the placed parts'
-    "Weapon" faces. Returns float arrays (rows from the bottom)."""
+    "Weapon" faces, or, given `high` (a high-detail twin for each node
+    path, placed the same), from the twins' surfaces onto the game parts.
+    Returns float arrays (rows from the bottom)."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -974,8 +1141,28 @@ def bake(objects: dict, finish: dict, view_matrix, size: int) -> dict[str, np.nd
         obj for obj in objects.values()
         if obj.type == "MESH" and obj.data.materials and all(m == material for m in obj.data.materials)
     ]
+    global _PAIRS
+    _PAIRS = []
+    if high:
+        # Bake and export the same triangles: a quad split one way in the
+        # bake and the other in the glTF fans its normal map out in streaks.
+        for obj in targets:
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="FIXED", ngon_method="BEAUTY")
+            bm.to_mesh(obj.data)
+            bm.free()
     if finish.get("unwrap"):
         unwrap(targets, size, finish.get("uv_margin", UV_MARGIN))
+    if high:
+        path_of = {obj: path for path, obj in objects.items()}
+        _PAIRS = [(obj, high[path_of[obj]]) for obj in targets]
+        for _, twin in _PAIRS:
+            twin.hide_render = False
+        # Only the twins shade and shadow: the game parts are only where
+        # the rays start from.
+        _hide_from_rays(targets, True)
+        _hide_from_rays([o for o in objects.values() if o not in targets], True)
     n = Nodes(material)
     _edge_material(n, finish.get("wear_radius", WEAR_RADIUS))
     edges = _bake(targets, material, _new_image("Edges", size), "EMIT", 1)
@@ -987,23 +1174,34 @@ def bake(objects: dict, finish: dict, view_matrix, size: int) -> dict[str, np.nd
     labels = _bake(targets, material, _new_image("Zones", size), "EMIT", 1, margin=0)
     own = np.rint(labels[..., 0] * ZONE_SCALE).astype(np.int32)
     zones = _grow_labels(own, BAKE_MARGIN)
+    hit = own > 0
+    fill = (lambda a: _fill_misses(a, hit)) if _PAIRS else (lambda a: a)
+    if _PAIRS:
+        log(f"  high-detail bake: {hit.mean():.1%} of the texture found its twin")
+        edges = fill(edges)
     if finish.get("seam_fix"):
         edges = _refill_seams(edges, own > 0)
     n = Nodes(material)
     _noise_material(n)
-    noise = _bake(targets, material, _new_image("Noise", size), "EMIT", 1)
+    noise = fill(_bake(targets, material, _new_image("Noise", size), "EMIT", 1))
     wood = None
     if any(f.get("wood") and (zones == f["id"]).any() for f in FINISHES.values()):
         n = Nodes(material)
         _wood_material(n, finish.get("wood_stock_y", WOOD_STOCK_Y))
-        wood = _bake(targets, material, _new_image("Wood", size), "EMIT", 1)[..., :2]
+        wood = fill(_bake(targets, material, _new_image("Wood", size), "EMIT", 1))[..., :2]
+    scan = None
+    if finish.get("scans"):
+        n = Nodes(material)
+        _scan_material(n)
+        scan = fill(_bake(targets, material, _new_image("Scan", size), "EMIT", 4))[..., :2]
     n = Nodes(material)
     n.link(n.new("ShaderNodeBsdfPrincipled").outputs[0], n.out.inputs["Surface"])
-    ao = _bake(targets, material, _new_image("AO", size, (1, 1, 1, 1)), "AO", 64)
+    ao = fill(_bake(targets, material, _new_image("AO", size, (1, 1, 1, 1)), "AO", 64))
     n = Nodes(material)
-    _normal_material(n, finish.get("scratch_depth", SCRATCH_DEPTH), finish.get("wood_stock_y", WOOD_STOCK_Y))
-    normal = _bake(targets, material, _new_image("Normal", size, (0.5, 0.5, 1, 1)), "NORMAL", 16,
-                   normal_space="TANGENT")
+    _normal_material(n, finish.get("scratch_depth", SCRATCH_DEPTH), finish.get("wood_stock_y", WOOD_STOCK_Y),
+                     HIGH_BEVEL_RADIUS if _PAIRS else BEVEL_RADIUS, bool(finish.get("scans")))
+    normal = fill(_bake(targets, material, _new_image("Normal", size, (0.5, 0.5, 1, 1)), "NORMAL", 16,
+                        normal_space="TANGENT"))
     # `seam_fix: "edges"` (hard-edged guns, whose seams are mostly real
     # edges) keeps the normal map's bevels at island borders; only rounded
     # models, whose seams cut smooth surfaces, refill them.
@@ -1014,16 +1212,23 @@ def bake(objects: dict, finish: dict, view_matrix, size: int) -> dict[str, np.nd
         n = Nodes(material)
         _position_material(n)
         position = _bake(targets, material, _new_image("Position", size), "EMIT", 1)
+        if _PAIRS:
+            position[~hit] = 0.0
         covered = position[..., 3] > 0.5
         covered &= position[..., :3].sum(axis=2) > 0.5
         if finish.get("markings"):
             markings = _markings(objects, finish, view_matrix, position[..., :3] - 1.0, covered)
         stencils = _stencils(finish, position[..., :3] - 1.0, covered, zones)
+    if _PAIRS:
+        _hide_from_rays(list(objects.values()), False)
+        for _, twin in _PAIRS:
+            bpy.data.objects.remove(twin)
+        _PAIRS = []
     # Leave the material bare for the glTF export (its maps live in the .tres).
     material.node_tree.nodes.clear()
     material.use_nodes = False
     for image in list(bpy.data.images):
-        if image.name in ("Edges", "Noise", "AO", "Normal", "Position", "Zones", "Wood"):
+        if image.name in ("Edges", "Noise", "AO", "Normal", "Position", "Zones", "Wood", "Scan") or "_1K-JPG" in image.filepath:
             bpy.data.images.remove(image)
     maps = {
         "edge": edges[..., 0],
@@ -1037,6 +1242,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int) -> dict[str, np.nd
         "markings": markings,
         "stencils": stencils,
         "wood": wood,
+        "scan": scan,
+        "wear_gain": finish.get("wear_gain", 1.0),
         "covered": (own > 0) if finish.get("seam_fix") and finish.get("seam_fix") != "edges" else None,
     }
     # WEAPON_FINISH_DEBUG=<dir> keeps the baked masks, to tune `compose`
@@ -1076,7 +1283,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # The AO bake is noisy at its sample count; soften it within islands.
     ao = _blur(np.clip(maps["ao"], 0.0, 1.0), zone > 0, 2)
     grain, blotch, scratch = maps["grain"], maps["blotch"], maps["scratch"]
-    edge = np.clip(maps["edge"] * 4.0, 0.0, 1.0)
+    edge = np.clip(maps["edge"] * 4.0 * maps.get("wear_gain", 1.0), 0.0, 1.0)
     up = maps["up"] * 2.0 - 1.0
     color = np.zeros(shape + (3,), np.float32)
     rough = np.full(shape, 0.6, np.float32)
@@ -1110,6 +1317,14 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             shade = (1.0 - 0.24 * lines) * (0.86 + 0.3 * figure)
             color[m] = color[m] * shade[:, None] * np.asarray((1.0, 0.97, 0.93), np.float32) ** lines[:, None]
         rough[m] = f["roughness"] + (grain[m] - 0.5) * 0.08 + (blotch[m] - 0.5) * 0.08
+        if maps.get("scan") is not None and name in SCANS:
+            # The scan's own variation round its mean over the zone: the
+            # finish keeps its colour and roughness on average.
+            spec = SCANS[name]
+            lum, sr = maps["scan"][..., 0][m], maps["scan"][..., 1][m]
+            lum_rel = np.clip(lum / max(float(lum.mean()), 1e-4) - 1.0, -1.0, 1.0)
+            color[m] *= (1.0 + spec["tint"] * lum_rel)[:, None]
+            rough[m] += spec["rough"] * (sr - float(sr.mean()))
         metal[m] = f["metallic"]
         # Wear: the edge mask broken up by blotches so it is patchy, not a
         # uniform outline.
@@ -1168,7 +1383,8 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return np.clip(color, 0.0, 1.0), np.clip(normal, 0.0, 1.0), orm
 
 
-def paint(objects: dict, spec: dict, view_matrix, size: int):
-    """Bakes and composes the finish. Returns (colour, normal, ORM)."""
-    maps = bake(objects, spec["finish"], view_matrix, size)
+def paint(objects: dict, spec: dict, view_matrix, size: int, high: dict | None = None):
+    """Bakes and composes the finish (from `high`, the high-detail twins,
+    if given). Returns (colour, normal, ORM)."""
+    maps = bake(objects, spec["finish"], view_matrix, size, high)
     return compose(maps)
