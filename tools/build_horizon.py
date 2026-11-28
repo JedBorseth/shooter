@@ -56,8 +56,10 @@ SCRATCH = Path.home() / ".cache" / "shooter-fidelity" / "horizon"
 # The strip: full turn, WIDTH pixels; LAT_MIN up to LAT_MAX degrees, HEIGHT
 # pixels at the same angular size. Keep LAT_MIN and the size in step with the
 # shader's `strip_min` and `strip_span`.
-WIDTH = 8192
-HEIGHT = 448
+# Breakwater's harbour renders at twice the Testing Area's size: about one
+# texel per screen pixel at 1080p, so the far cranes keep their lattice.
+WIDTH = 16384 if MAP == "breakwater" else 8192
+HEIGHT = WIDTH * 448 // 8192
 LAT_MIN = -3.5
 LAT_MAX = LAT_MIN + HEIGHT * 360.0 / WIDTH
 EYE = 1.7
@@ -84,6 +86,7 @@ def reset() -> None:
     scene.cycles.device = "CPU"
     scene.cycles.samples = 8 if PREVIEW else SAMPLES
     scene.cycles.use_denoising = False
+    use_gpu(scene)
     scene.cycles.max_bounces = 4
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 1
@@ -99,6 +102,35 @@ def reset() -> None:
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
     scene.view_settings.exposure = 0.0
+
+
+def use_gpu(scene) -> None:
+    """Render on a CUDA GPU and denoise with OpenImageDenoise when this
+    Blender has them (the official builds do; Debian's has neither). Set
+    HORIZON_GPU to the name of the card to use; otherwise the CPU renders."""
+    import os
+
+    want = os.environ.get("HORIZON_GPU")
+    if not want:
+        return
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "CUDA"
+    prefs.get_devices()
+    found = False
+    for device in prefs.devices:
+        device.use = device.type == "CUDA" and want in device.name
+        found = found or device.use
+    if not found:
+        print(f"horizon: no CUDA device named {want}; rendering on the CPU")
+        return
+    scene.cycles.device = "GPU"
+    import _cycles
+
+    if _cycles.with_openimagedenoise:
+        scene.cycles.use_denoising = True
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    print(f"horizon: rendering on {want}, denoised: {scene.cycles.use_denoising}")
 
 
 def lighting() -> None:

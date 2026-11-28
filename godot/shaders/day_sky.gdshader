@@ -51,11 +51,33 @@ uniform vec3 sea_grazing : source_color = vec3(0.07, 0.11, 0.1);
 // How far the swell blurs the reflected sky, as a mip level of `haze_sky`.
 uniform float sea_blur = 3.0;
 uniform float sea_glint = 1.0;
+// Brightness of that open water against the map's own water plane, which the
+// engine lights (Breakwater's plane runs out to the channel, so the two meet
+// in the haze and must match there).
+uniform float sea_gain = 1.0;
 // The haze over the water, as the map's own fog density.
 uniform float sea_haze_density = 0.0026;
 
+// The sun's disc over the sky image, as bright as the live sun times this (0
+// for none: the image's own sun stays), so it blooms to a hot point the way
+// the real one does instead of a soft blob. `sun_radius` is its angular
+// radius in radians (the real sun's is 0.0047). Left out of the reflection
+// cubemap: the light already draws its own highlight there.
+uniform float sun_disc = 0.0;
+uniform float sun_radius = 0.0047;
+
 void sky() {
 	vec3 col = texture(panorama, SKY_COORDS).rgb * energy;
+	if (sun_disc > 0.0 && LIGHT0_ENABLED && !AT_CUBEMAP_PASS) {
+		// EYEDIR turns with the sky (sky_turn); the light does not.
+		vec3 e = normalize(EYEDIR);
+		vec3 world = vec3(e.x * cos(sky_turn) + e.z * sin(sky_turn), e.y, -e.x * sin(sky_turn) + e.z * cos(sky_turn));
+		float c = dot(world, LIGHT0_DIRECTION);
+		float disc = smoothstep(cos(sun_radius * 1.25), cos(sun_radius), c);
+		// A tight aureole round it, the forward scatter of the air.
+		float aureole = pow(max(c, 0.0), 4000.0) * 0.08;
+		col += LIGHT0_COLOR * LIGHT0_ENERGY * sun_disc * (disc + aureole);
+	}
 	vec3 dir = normalize(EYEDIR);
 	float el = asin(clamp(dir.y, -1.0, 1.0));
 	float v = (el - strip_min) / strip_span;
@@ -100,6 +122,7 @@ void sky() {
 			vec3 sky_seen = textureLod(haze_sky, vec2(SKY_COORDS.x, 1.0 - SKY_COORDS.y), sea_blur).rgb;
 			vec3 sky_light = textureLod(haze_sky, vec2(SKY_COORDS.x, 0.2), 8.0).rgb;
 			vec3 sea = mix(sea_grazing, sea_deep, down) * sky_light * energy;
+			vec3 glint = vec3(0.0);
 			if (LIGHT0_ENABLED) {
 				vec3 mirrored = vec3(dir.x, down, dir.z);
 				float sun_up = max(LIGHT0_DIRECTION.y, 0.0);
@@ -108,9 +131,9 @@ void sky() {
 				// the water toward it, with a brighter core.
 				float toward = max(dot(mirrored, LIGHT0_DIRECTION), 0.0);
 				float glitter = pow(toward, 3.0) * 0.9 + pow(toward, 160.0) * 0.6;
-				sea += LIGHT0_COLOR * LIGHT0_ENERGY * glitter * sea_glint;
+				glint = LIGHT0_COLOR * LIGHT0_ENERGY * glitter * sea_glint;
 			}
-			sea = mix(sea, sky_seen * energy, fresnel);
+			sea = mix(sea, sky_seen * energy, fresnel) * sea_gain + glint * (1.0 - fresnel);
 			col = mix(sea, haze, 1.0 - exp(-sea_haze_density * sea_dist));
 		}
 		float fog = 1.0 - exp(-haze_density * max(dist - haze_start, 0.0) * 1.4);

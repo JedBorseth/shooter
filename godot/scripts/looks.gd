@@ -17,6 +17,8 @@ const LUT_SIZE := 32
 ##   env    Environment properties to set.
 ##   grade  The colour grade, applied to the tonemapped picture:
 ##     contrast   S-curve strength around `pivot` (1 = none).
+##     highlight_contrast  The curve's strength above `pivot`, if it should
+##                differ: lower keeps sunlit pale surfaces off white.
 ##     pivot      The brightness that contrast leaves alone.
 ##     saturation Overall colour strength (1 = unchanged).
 ##     shadows    Tint multiplied into the dark end.
@@ -37,7 +39,8 @@ const LUT_SIZE := 32
 ##          (`horizon`, `horizon_depth` and its `depth_range` in metres,
 ##          `land_light`, and `haze_density`, the haze the land fades into;
 ##          `far_sea` draws open water below the horizon from `sea_level`,
-##          for a strip that leaves its sea clear).
+##          for a strip that leaves its sea clear; `sun_disc`, a sun disc this
+##          many times the live sun's strength over the image's own).
 ##          The sky's reflections and the lightmap still see the plain sky.
 ##   wetness  How wet the map's surfaces are, 0 dry to 1 soaked; from 0.5 up,
 ##            puddles collect on the ground (shaders/world.gdshader).
@@ -128,8 +131,8 @@ const MAPS := {
 			# toward the sun, so the far tanks and the far shore step back.
 			"fog_light_color": Color(0.62, 0.73, 0.88),
 			"fog_light_energy": 1.0,
-			"fog_sun_scatter": 0.07,
-			"fog_density": 0.0026,
+			"fog_sun_scatter": 0.03,
+			"fog_density": 0.0018,
 			"fog_aerial_perspective": 0.8,
 			"fog_sky_affect": 0.25,
 			# Only the sun, lamps, and glints bloom: sunlit white tanks and
@@ -142,15 +145,18 @@ const MAPS := {
 		},
 		# A stronger key against the sky: crisp shadows with a real
 		# key-to-fill ratio (the baked bounce is unchanged).
-		"sun": {"light_energy": 4.0, "light_color": Color(1.0, 0.93, 0.82)},
+		"sun": {"light_energy": 4.0, "light_color": Color(1.0, 0.95, 0.88)},
 		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
 		"grade":
 		{
 			"contrast": 1.28,
+			# Sunlit concrete and white tanks keep their texture instead of
+			# reading as blown cream.
+			"highlight_contrast": 1.06,
 			"pivot": 0.42,
-			"saturation": 1.14,
-			"shadows": Color(0.88, 0.96, 1.12),
-			"highlights": Color(1.05, 1.0, 0.93),
+			"saturation": 1.08,
+			"shadows": Color(0.85, 0.95, 1.15),
+			"highlights": Color(1.04, 1.0, 0.95),
 			"balance": 0.5,
 			"toe": 0.0,
 			"lift": 0.45,
@@ -166,11 +172,16 @@ const MAPS := {
 			"horizon_depth": "res://assets/skies/breakwater_horizon_depth.png",
 			"depth_range": 8000.0,
 			"land_light": 1.0,
-			"haze_density": 0.00022,
+			"haze_density": 0.0003,
 			# The strip leaves its sea clear; the shader draws the open water
 			# the way the map's own sea.gdshader does, from its waterline.
 			"far_sea": true,
 			"sea_level": -2.2,
+			# Matches the open water to the map's water plane where they meet.
+			"sea_gain": 1.5,
+			# A hot sun disc over the sky image's soft one, so the sun blooms
+			# to a point and flares like the real one.
+			"sun_disc": 12.0,
 		},
 	},
 }
@@ -243,7 +254,9 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 	for key: String in ["horizon", "horizon_depth"]:
 		if sky.has(key):
 			material.set_shader_parameter(key, load(sky[key]))
-	for key: String in ["depth_range", "land_light", "haze_density", "sea_level"]:
+	for key: String in [
+		"depth_range", "land_light", "haze_density", "sea_level", "sun_disc", "sea_gain"
+	]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
 	material.set_shader_parameter(&"far_sea", bool(sky.get("far_sea", false)))
@@ -345,7 +358,8 @@ static func graded(colour: Color, grade: Dictionary) -> Color:
 	if luma < pivot:
 		curved = pivot * pow(luma / pivot, contrast)
 	else:
-		curved = 1.0 - (1.0 - pivot) * pow((1.0 - luma) / (1.0 - pivot), contrast)
+		var high: float = grade.get("highlight_contrast", contrast)
+		curved = 1.0 - (1.0 - pivot) * pow((1.0 - luma) / (1.0 - pivot), high)
 	# A toe that deepens the darkest quarter of the range. It scales, so
 	# shadows keep their detail instead of clipping to black.
 	var lift: float = grade.get("lift", 0.0)
