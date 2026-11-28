@@ -53,6 +53,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import weapon_finish
+import weapon_m4_sight
 import weapon_m870
 import weapon_rl4
 import weapon_sg12
@@ -146,12 +147,12 @@ WEAPONS = {
         # The flip-up rear aperture's centre and the front post's tip. Both
         # sit 0.8 mm left of the source's centre line.
         "sight": {"rear": (-0.0693, 0.0774), "front": (0.3452, 0.0828), "x": -0.00079},
-        # The leaf's peep is a 2.4 mm precision aperture: a pinhole in a
-        # large ring at aimed distance. Open it to the 4.6 mm close-range
-        # aperture, and thicken the post to 2.4 mm so it reads inside it.
+        # Thicken the front post to 2.4 mm so it reads inside the 4.6 mm
+        # aperture.
+        # The folding rear sight is modelled (tools/weapon_m4_sight.py): its
+        # leaf carries the 4.6 mm close-range aperture in a raised ring.
+        "rebuild": "m4_sight",
         "sight_edits": [
-            {"kind": "aperture", "group": "Sight_2", "at": 0.0014, "depth": 0.0025,
-             "hole": (0.00118, 0.0023), "rim": 0.0046},
             {"kind": "widen", "front": True, "at": 0.0, "depth": 0.004,
              "z": (-0.006, 0.0005), "half": (0.00073, 0.0012), "keep": 0.0022},
         ],
@@ -2065,6 +2066,8 @@ def build(key: str):
     if "bead" in spec:
         add_bead(source, spec)
     edit_sights(source, spec)
+    if spec.get("rebuild") == "m4_sight":
+        source.obj = weapon_m4_sight.apply(source.obj)
     if "military" in spec:
         militarize(source, spec)
     if "finish" in spec:

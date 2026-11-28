@@ -1,6 +1,6 @@
 {
-  "triangles": 10136,
-  "world_triangles": 1847,
+  "triangles": 12422,
+  "world_triangles": 2303,
   "nodes": [
     "Body",
     "BoltCarrier",
@@ -35,8 +35,8 @@
     ],
     "GripRight": [
       0.0,
-      -0.1196,
-      -0.0075
+      -0.1445,
+      0.0275
     ],
     "GripLeft": [
       0.0,

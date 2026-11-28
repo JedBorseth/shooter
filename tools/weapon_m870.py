@@ -33,7 +33,12 @@ from __future__ import annotations
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
-from weapon_shapes import _link, bevel, boolean, box, group, join, lathe, side_profile
+from weapon_shapes import (_link, bevel, boolean, box, cut_detail, detail, group, grooves, join, lathe, pin,
+                           screw, side_profile)
+
+# Built twice: the game mesh and a high-detail twin baked onto it (see
+# weapon_shapes `HIGH`).
+HIGH_DETAIL = True
 
 # Receiver, in gun space.
 RECEIVER_LENGTH = 0.229
@@ -105,8 +110,22 @@ def receiver() -> list:
         # the receiver's top.
         (-0.004, -0.014, 0.012),
     ], 0.0, steps=8)
-    body = side_profile("Receiver", outline, -RECEIVER_HALF, RECEIVER_HALF)
-    bevel(body, 0.003, 4)
+    body = side_profile("Receiver", outline, -RECEIVER_HALF - 0.01, RECEIVER_HALF + 0.01)
+    # Its section: flat sides and a top rounded over a 6 mm radius into the
+    # flat the sight groove runs along, as an 870's receiver is milled.
+    section = rounded([(-RECEIVER_HALF, RECEIVER_BOTTOM - 0.01, 0.0), (RECEIVER_HALF, RECEIVER_BOTTOM - 0.01, 0.0),
+                       (RECEIVER_HALF, 0.0, 0.006), (-RECEIVER_HALF, 0.0, 0.006)], 0.0, steps=8)
+    bm = bmesh.new()
+    rings = [[bm.verts.new((x, y, z)) for x, z in section] for y in (-0.03, RECEIVER_LENGTH + 0.01)]
+    n = len(section)
+    for k in range(n):
+        j = (k + 1) % n
+        bm.faces.new((rings[0][k], rings[0][j], rings[1][j], rings[1][k]))
+    bm.faces.new(tuple(reversed(rings[0])))
+    bm.faces.new(tuple(rings[1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    body = boolean(body, _link("ReceiverSection", bm), "INTERSECT")
+    bevel(body, 0.0022, 3)
     # A matted sight groove along the receiver's top, 4 mm wide: aimed, the
     # eye runs along it to the bead.
     groove = box("SightGroove", (-0.002, 0.012, -0.0006), (0.002, RECEIVER_LENGTH - 0.010, 0.002))
@@ -124,6 +143,11 @@ def receiver() -> list:
     loading = box("Loading", (-0.0105, 0.128, RECEIVER_BOTTOM - 0.01), (0.0105, 0.218, -0.034))
     bevel(loading, 0.0015, 2)
     body = boolean(body, loading, "DIFFERENCE")
+    # The groove's floor is matted (fine cross serrations, so it never
+    # glints in the sight picture), and the receiver carries the action
+    # spring tube's plug at its rear.
+    body = cut_detail(body, lambda: grooves("Matting", 120, (0.0, 0.0135, -0.0006), (0.0, 0.0017, 0.0),
+                                            (0.0042, 0.0007, 0.0007)))
     group(body, "steel")
     # The shell latch on the left wall of the loading port, and the carrier
     # (lifter) closing the port's top.
@@ -132,6 +156,8 @@ def receiver() -> list:
     for p in (latch, carrier):
         bevel(p, 0.0005, 1)
         group(p, "steel")
+    latch_pins = [group(p, "bolt") for p in detail(lambda: [
+        pin(f"LatchPin{y}", (-RECEIVER_HALF, y, -0.046), "-X", 0.0016, 0.0002) for y in (0.158, 0.197)])]
     # Barrel extension collar at the receiver's front.
     collar = lathe("Collar", [(RECEIVER_LENGTH - 0.002, 0.0), (RECEIVER_LENGTH - 0.002, 0.0118),
                               (RECEIVER_LENGTH + 0.016, 0.0118), (RECEIVER_LENGTH + 0.016, 0.0)],
@@ -142,13 +168,13 @@ def receiver() -> list:
     # receiver's sides.
     pins = []
     for y in (0.036, 0.098):
-        pin = lathe(f"Pin{y}", [(-RECEIVER_HALF - 0.0005, 0.0), (-RECEIVER_HALF - 0.0005, 0.0026),
-                                (RECEIVER_HALF + 0.0005, 0.0026), (RECEIVER_HALF + 0.0005, 0.0)],
-                    16, "X", (0.0, y, -0.043))
-        bevel(pin, 0.0004, 1)
-        group(pin, "bolt")
-        pins.append(pin)
-    return [body, latch, carrier, collar] + pins
+        head = lathe(f"Pin{y}", [(-RECEIVER_HALF - 0.0005, 0.0), (-RECEIVER_HALF - 0.0005, 0.0026),
+                                 (RECEIVER_HALF + 0.0005, 0.0026), (RECEIVER_HALF + 0.0005, 0.0)],
+                     16, "X", (0.0, y, -0.043))
+        bevel(head, 0.0004, 1)
+        group(head, "bolt")
+        pins.append(head)
+    return [body, latch, carrier, collar] + pins + latch_pins
 
 
 def trigger_group() -> tuple[list, object]:
@@ -165,6 +191,9 @@ def trigger_group() -> tuple[list, object]:
     bevel(hole, 0.002, 2)
     guard = boolean(guard, hole, "DIFFERENCE")
     group(guard, "aluminium")
+    guard_pins = [group(p, "steel") for p in detail(lambda: [
+        pin(f"GuardPin{s}{y}", (s * 0.0065, y, -0.060), "X" if s > 0 else "-X", 0.0018, 0.0002)
+        for s in (-1.0, 1.0) for y in (0.030, 0.110)])]
     # Cross-bolt safety through the guard's rear, and the action release
     # lever on the left ahead of the guard.
     safety = lathe("Safety", [(-0.0082, 0.0), (-0.0082, 0.0032), (0.0082, 0.0032), (0.0082, 0.0)], 20, "X",
@@ -179,8 +208,10 @@ def trigger_group() -> tuple[list, object]:
         (0.062, -0.074, 0.0015), (0.059, -0.073, 0.0015), (0.063, -0.064, 0.004),
     ], 0.0, steps=5), -0.0028, 0.0028)
     bevel(trigger, 0.0008, 2)
+    trigger = cut_detail(trigger, lambda: grooves("TriggerSerr", 5, (0.0, 0.0705, -0.058), (0.0, -0.0007, -0.0022),
+                                                  (0.01, 0.0006, 0.0006)))
     group(trigger, "steel")
-    return [guard, safety, release], trigger
+    return [guard, safety, release] + guard_pins, trigger
 
 
 def barrel_and_tube() -> list:
@@ -204,6 +235,7 @@ def barrel_and_tube() -> list:
     cap = lathe("Cap", cap_loop, 48, "Y", (0.0, 0.0, TUBE_Z))
     bevel(cap, 0.0004, 1)
     group(cap, "steel")
+    swivel = sling_swivel("CapSwivel", (0.0, TUBE_END + 0.023, TUBE_Z), "Y")
     # The barrel's hanger, clamped round the tube.
     clamp = side_profile("Clamp", [
         (TUBE_END - 0.020, BORE_Z), (TUBE_END - 0.004, BORE_Z), (TUBE_END - 0.004, TUBE_Z - 0.006),
@@ -215,7 +247,10 @@ def barrel_and_tube() -> list:
         (-BEAD_R * np.cos(a), BEAD_R * np.sin(a)) for a in np.linspace(0.15, np.pi - 0.15, 8)
     ] + [(BEAD_R, 0.0)], 16, "Z", (0.0, BEAD_Y, BORE_Z + BARREL_R + BEAD_R - 0.0004))
     group(bead, "brass")
-    return [barrel, tube, cap, clamp, bead]
+    # The clamp's screw, and the muzzle's crown.
+    clamp_screw = [group(p, "steel") for p in detail(lambda: [
+        screw("ClampScrew", (0.008, TUBE_END - 0.012, BORE_Z - 0.012), "X", 0.0026, 0.0006, slot="slot")])]
+    return [barrel, tube, cap, clamp, bead] + swivel + clamp_screw
 
 
 def forend() -> list:
@@ -322,6 +357,7 @@ def stock(finish: str = "walnut") -> list:
     bm.faces.new(tuple(rings[-1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     body = _link("Stock", bm)
+    body["organic"] = True
     group(body, finish)
     # The pad: the butt's own section, a millimetre proud, 20 mm deep, its
     # back edge rounded.
@@ -339,8 +375,35 @@ def stock(finish: str = "walnut") -> list:
     bm.faces.new(tuple(rings[-1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     pad = _link("Pad", bm)
+    pad["organic"] = True
+    # Grip grooves across the pad's face.
+    pad = cut_detail(pad, lambda: grooves("PadGroove", 9, (0.0, -0.3207, bottom + 0.012), (0.0, 0.0, 0.0115),
+                                          (0.06, 0.003, 0.0026)))
     group(pad, "rubber")
-    return [body, pad]
+    # The sling swivel's stud under the toe.
+    stud = sling_swivel("StockSwivel", (0.0, -0.255, _stock_heights(outline, -0.255)[1] - 0.001), "-Z")
+    return [body, pad] + stud
+
+
+def sling_swivel(name: str, at, axis: str) -> list:
+    """A sling swivel: a stud standing out along `axis` and a wire loop
+    through it, swung back."""
+    stud = lathe(name + "Stud", [(-0.002, 0.0), (-0.002, 0.0032), (0.004, 0.0028), (0.0055, 0.0022), (0.0055, 0.0)],
+                 16, axis if not axis.startswith("-") else axis[-1], (0.0, 0.0, 0.0))
+    if axis.startswith("-"):
+        stud.data.transform(Matrix.Scale(-1.0, 4, (0.0, 0.0, 1.0)) if axis[-1] == "Z" else
+                            Matrix.Scale(-1.0, 4, (0.0, 1.0, 0.0)))
+        stud.data.flip_normals()
+    # The loop: a ring of 1.8 mm wire, 20 mm across.
+    r, R = 0.0009, 0.0095
+    loop = lathe(name + "Loop", [(r * np.cos(a), R + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 9)[:-1]],
+                 24, "X", (0.0, 0.0, 0.0))
+    out = Vector((0.0, 0.0, -1.0)) if axis == "-Z" else Vector((0.0, 1.0, 0.0))
+    loop.data.transform(Matrix.Translation(out * (0.0045 + R)) @ Matrix.Rotation(0.5, 4, "X"))
+    for part in (stud, loop):
+        part.data.transform(Matrix.Translation(Vector(at)))
+        group(part, "steel")
+    return [stud, loop]
 
 
 def build() -> tuple[dict, dict]:
@@ -394,12 +457,15 @@ def build() -> tuple[dict, dict]:
 FINISH = {
     "default": "steel",
     "unwrap": True,
+    "scans": True,
+    "wear_gain": 1.5,
     "wear_radius": 0.0032,
     "scratch_depth": 0.15,
     "zones": [{"zone": z, "parts": [z]} for z in ("steel", "aluminium", "polymer", "rubber", "bolt", "brass",
                                                   "walnut")],
-    # Rounded edges meet at UV seams (see weapon_finish `_refill_seams`).
-    "seam_fix": True,
+    # Baked from the high-detail twin, the normal map is right up to every
+    # seam: only the edge mask is refilled there.
+    "seam_fix": "edges",
     "uv_margin": 6.0,
     "markings": [
         # The left of the receiver, the side the player sees.
