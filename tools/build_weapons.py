@@ -52,6 +52,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import weapon_attachments
 import weapon_finish
 import weapon_m4_sight
 import weapon_m870
@@ -2282,90 +2283,62 @@ ATTACHMENTS = ("suppressor", "foregrip")
 ATTACHMENT_TEXTURE_SIZE = 1024
 ATTACHMENT_FINISH = {
     "suppressor": {
+        "default": "cerakote",
+        "zones": [{"zone": z, "parts": [z]} for z in ("cerakote", "steel")],
         "unwrap": True,
-        "seam_fix": True,
+        "scans": True,
+        "seam_fix": "edges",
         "uv_margin": 6.0,
         "wear_radius": 0.0012,
         "scratch_depth": 0.08,
         "markings": [{"text": "SD-556  CAL 5.56", "at": (0.09, 0.0), "side": "-x", "size": 0.0045}],
         "font": REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf",
     },
-    "foregrip": {"unwrap": True, "seam_fix": True, "uv_margin": 6.0, "wear_radius": 0.0012,
+    "foregrip": {"default": "polymer", "zones": [{"zone": z, "parts": [z]} for z in ("polymer", "steel")],
+                 "unwrap": True, "scans": True, "seam_fix": "edges", "uv_margin": 6.0, "wear_radius": 0.0012,
                  "scratch_depth": 0.08},
 }
 
 
 def build_attachment(key: str):
+    """The suppressor or the foregrip (tools/weapon_attachments.py), built
+    twice and painted from its high-detail twin on its own maps."""
     reset()
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new("UV_0")
-    ident = lambda p: Vector(p)  # noqa: E731 - already in Blender view space
-    if key == "suppressor":
-        # A 172 mm can: a threaded collar with wrench flats, a chamfer up to
-        # the 38 mm tube, three grooves for grip near the rear, a vent ring,
-        # and a stepped front cap round a 9 mm bore.
-        r = 0.019
-        profile = [
-            (0.0, 0.0045), (0.0, 0.0125), (0.010, 0.0125), (0.0115, 0.0135), (0.014, 0.0135),
-            (0.018, r), (0.024, r),
-        ]
-        y = 0.024
-        for _ in range(3):
-            profile += [(y + 0.0006, r - 0.0009), (y + 0.0036, r - 0.0009), (y + 0.0042, r)]
-            y += 0.0085
-        profile += [(0.150, r), (0.1506, r - 0.0012), (0.1534, r - 0.0012), (0.154, r), (0.165, r),
-                    (0.168, r - 0.0012), (0.172, 0.0145), (0.172, 0.0072), (0.1705, 0.0058),
-                    (0.1705, 0.0045), (0.0, 0.0045)]
-        # Built along +Y (forward in Blender view space).
-        revolve(bm, profile, 48, uv)
-        # Wrench flats on the collar.
-        for side in (-1.0, 1.0):
-            box(bm, uv, (side * 0.0125 - 0.0012, 0.001, -0.007), (side * 0.0125 + 0.0012, 0.009, 0.007), ident)
-    elif key == "foregrip":
-        # A rail clamp (picatinny width, 50 mm), a tapered 32 mm grip 95 mm
-        # long with three finger grooves, and a flared end cap.
-        box(bm, uv, (-0.0115, -0.025, -0.012), (0.0115, 0.025, 0.0), ident, 0.0015)
-        box(bm, uv, (-0.0135, -0.010, -0.010), (0.0135, 0.010, -0.002), ident, 0.001)
-        grip = [(0.0, 0.0), (0.0, 0.0145), (0.012, 0.0150)]
-        y = 0.022
-        for _ in range(3):
-            grip += [(y, 0.0158), (y + 0.006, 0.0146), (y + 0.012, 0.0158)]
-            y += 0.016
-        grip += [(0.084, 0.0162), (0.088, 0.0172), (0.095, 0.0172), (0.0975, 0.014), (0.0985, 0.0)]
-        rings = revolve(bm, grip, 36, uv)
-        # Stand it under the clamp: +Y along the grip becomes -Z (down).
-        verts = [v for ring in rings for v in ring]
-        bmesh.ops.transform(bm, matrix=Matrix.Translation((0, 0, -0.010)) @ Matrix.Rotation(-np.pi / 2, 4, "X"), verts=verts)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    mesh = bpy.data.meshes.new("Body")
-    bm.to_mesh(mesh)
-    bm.free()
-    for poly in mesh.polygons:
-        poly.use_smooth = True
-    mesh.set_sharp_from_angle(angle=np.radians(35.0))
-    obj = bpy.data.objects.new("Body", mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    obj.data.materials.append(bpy.data.materials.new("Weapon"))
-    # Painted like the modelled guns on its own maps: the suppressor's coat
-    # browned toward the muzzle, the grip in stippled polymer.
-    ids = {n: f["id"] for n, f in weapon_finish.FINISHES.items()}
-    zone = obj.data.attributes.new(weapon_finish.ZONE_ATTRIBUTE, "INT", "FACE")
-    values = []
-    for poly in mesh.polygons:
-        if key == "foregrip":
-            values.append(ids["polymer"])
-        else:
-            values.append(ids["scorched"] if poly.center.y > 0.1495 else ids["cerakote"])
-    zone.data.foreach_set("value", values)
+    finish = dict(ATTACHMENT_FINISH[key])
+
+    def zoned(objects: dict) -> dict:
+        for obj in objects.values():
+            weapon_finish.assign_zones_by_part(obj, finish)
+            if key == "suppressor":
+                # The coat browns toward the muzzle.
+                attr = obj.data.attributes[weapon_finish.ZONE_ATTRIBUTE]
+                values = np.zeros(len(obj.data.polygons), np.int32)
+                attr.data.foreach_get("value", values)
+                centres = np.zeros(len(obj.data.polygons) * 3, np.float32)
+                obj.data.polygons.foreach_get("center", centres)
+                ahead = (centres.reshape(-1, 3)[:, 1] > weapon_attachments.SCORCH_Y)
+                cerakote = values == weapon_finish.FINISHES["cerakote"]["id"]
+                values[ahead & cerakote] = weapon_finish.FINISHES["scorched"]["id"]
+                attr.data.foreach_set("value", values.tolist())
+        return objects
+
+    weapon_shapes.set_high(True)
+    try:
+        high = weapon_attachments.BUILDERS[key]()
+    finally:
+        weapon_shapes.set_high(False)
+    for path, obj in high.items():
+        obj.name = "High" + path
+        obj.data.name = obj.name
+    zoned(high)
+    objects = zoned(weapon_attachments.BUILDERS[key]())
+    obj = objects["Body"]
     bpy.context.view_layer.update()
-    painted = weapon_finish.paint({"Body": obj}, {"finish": ATTACHMENT_FINISH[key]}, Matrix.Identity(4),
-                                  ATTACHMENT_TEXTURE_SIZE)
+    painted = weapon_finish.paint(objects, {"finish": finish}, Matrix.Identity(4), ATTACHMENT_TEXTURE_SIZE, high)
     obj.data.attributes.remove(obj.data.attributes[weapon_finish.ZONE_ATTRIBUTE])
     out = WEAPONS_DIR / key
     out.mkdir(parents=True, exist_ok=True)
-    tris = sum(len(p.vertices) - 2 for p in mesh.polygons)
+    tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     log(f"{key}: {tris} triangles")
     export({"Body": obj}, out / f"{key}.glb")
     save_maps(key, out, *painted)
@@ -2455,13 +2428,23 @@ def build_optic(key: str):
     the M4A1 (tools/weapon_finish.py), into godot/assets/weapons/optics/."""
     reset()
     log(key)
-    objects = weapon_optics.BUILDERS[key]()
     finish = dict(weapon_optics.FINISH, markings=weapon_optics.MARKINGS[key],
                   font=REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf")
+    # Built twice, as the modelled guns are: the high-detail twin first.
+    weapon_shapes.set_high(True)
+    try:
+        high = weapon_optics.BUILDERS[key]()
+    finally:
+        weapon_shapes.set_high(False)
+    for path, obj in high.items():
+        obj.name = "High" + path
+        obj.data.name = obj.name
+        weapon_finish.assign_zones_by_part(obj, finish)
+    objects = weapon_optics.BUILDERS[key]()
     for obj in objects.values():
         weapon_finish.assign_zones(obj, finish, None)
     bpy.context.view_layer.update()
-    painted = weapon_finish.paint(objects, {"finish": finish}, Matrix.Identity(4), OPTIC_TEXTURE_SIZE)
+    painted = weapon_finish.paint(objects, {"finish": finish}, Matrix.Identity(4), OPTIC_TEXTURE_SIZE, high)
     for obj in objects.values():
         obj.data.attributes.remove(obj.data.attributes[weapon_finish.ZONE_ATTRIBUTE])
     objects["World"] = weapon_optics.world(objects)
