@@ -70,7 +70,8 @@ void fragment() {
 
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
 #ifdef LENS_SUN
-	// Screen, not add: the flare brightens toward white without clipping.
+	// Added, as Medium's lens adds it: over a bright sky a screen blend all
+	// but hid the diffraction star and the ghosts.
 	vec3 sun_light = clamp(lens_flare(SCREEN_UV, aspect), 0.0, 1.0);
 	if (shafts > 0.0) {
 		// March from the pixel toward the sun (at most 0.6 screen heights)
@@ -93,7 +94,7 @@ void fragment() {
 		sun_light += flare_tint * gathered * exp(-reach * 2.2) * shafts * flare;
 		sun_light = clamp(sun_light, 0.0, 1.0);
 	}
-	colour = 1.0 - (1.0 - colour) * (1.0 - sun_light);
+	colour += sun_light;
 #endif
 
 	// Vignette: wider than tall, so the corners go first.

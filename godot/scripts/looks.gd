@@ -177,6 +177,8 @@ const MAPS := {
 			# the way the map's own sea.gdshader does, from its waterline.
 			"far_sea": true,
 			"sea_level": -2.2,
+			# Matches the open water to the map's water plane where they meet.
+			"sea_gain": 1.5,
 			# A hot sun disc over the sky image's soft one, so the sun blooms
 			# to a point and flares like the real one.
 			"sun_disc": 12.0,
@@ -252,7 +254,7 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 	for key: String in ["horizon", "horizon_depth"]:
 		if sky.has(key):
 			material.set_shader_parameter(key, load(sky[key]))
-	for key: String in ["depth_range", "land_light", "haze_density", "sea_level", "sun_disc"]:
+	for key: String in ["depth_range", "land_light", "haze_density", "sea_level", "sun_disc", "sea_gain"]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
 	material.set_shader_parameter(&"far_sea", bool(sky.get("far_sea", false)))

@@ -32,7 +32,10 @@ func _post_import(scene: Node) -> Object:
 		var chunk := String(instance.name)
 		if chunk.begins_with("far"):
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			instance.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+			# Lit by the sky's ambient light, not the lightmap's probes: past
+			# the bake's bounds the probes read black, so far walls in shade
+			# came out as black slabs.
+			instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			if chunk.ends_with("_detail"):
 				instance.visibility_range_end = FAR_DETAIL_RANGE
 				instance.visibility_range_end_margin = 10.0
