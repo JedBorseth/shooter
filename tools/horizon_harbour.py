@@ -26,6 +26,7 @@ are worked out in the map's own frame (Godot: x east, z south, the sun toward
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 
@@ -799,7 +800,7 @@ def stayed_bridge(b: Batch, x0: float, x1: float, side: float) -> None:
         ground_h = max(height(x, z), SEA)
         h = ground_h + (deck_h + SEA - ground_h) * min(1.0, 4.0 * t, 4.0 * (1.0 - t)) + 6.0 * math.sin(math.pi * t)
         pts.append(G(x, z, h))
-    for a, c in zip(pts, pts[1:]):
+    for a, c in itertools.pairwise(pts):
         b.strut(a, c, 3.0, (0.55, 0.55, 0.53))
         b.strut(a + Vector((0, 0, 1.5)), c + Vector((0, 0, 1.5)), 1.0, (0.35, 0.35, 0.35))
         b.box(a - Vector((0, 0, a.z - SEA)), (3.0, 3.0, max(a.z - SEA - 1.5, 0.5)), (0.5, 0.5, 0.48))
