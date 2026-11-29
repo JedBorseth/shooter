@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test of Zombies' sound and art hooks: the sound table names
-## exactly the files the Zombies audio set ships (`scripts/zombies_audio.gd`),
+## exactly the files the Zombies audio set ships and every stream is imported (`scripts/zombies_audio.gd`),
 ## a cue whose file is missing is silent and raises no error, and the
 ## machines carry their optional-art decals, hidden while the art is missing.
 ## godot --headless --path godot --script res://tests/zombies_hooks_test.gd
@@ -56,6 +56,7 @@ func _run() -> void:
 	var stems: Array = Audio.SOUNDS.values()
 	for file: String in FILES:
 		_check(stems.has(file), "the sound table plays %s.ogg" % file)
+		_check(Audio.stream(file) != null, "Godot imports %s" % file)
 	for stem: String in stems:
 		_check(FILES.has(stem), "%s is one of the Zombies audio files" % stem)
 	_check(Audio.JINGLE % "bulwark" == "perks/jingle_bulwark", "jingles are perks/jingle_<drink>")
@@ -70,6 +71,7 @@ func _run() -> void:
 	_check(flat != null and flat.stream == null, "a missing HUD cue is silent too")
 
 	for key: String in DRINKS:
+		_check(Audio.stream(Audio.JINGLE % key) != null, "Godot imports the %s jingle" % key)
 		var machine := (
 			(load("res://scenes/zombies/drink_machine.tscn") as PackedScene).instantiate()
 		)
