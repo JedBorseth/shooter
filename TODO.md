@@ -43,7 +43,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 The Zombies work queue. Each task names its branch and PR, so any agent can pick one up after another stops on a usage limit: check out the branch, read the PR body and its last commits, and carry on. Delete a task here in the PR that finishes it. The order matters: a task waits on the ones it names.
 
-- [ ] **Live Zombies input and audio mix** (follow-up to `t3/zombies-full-playtest-1`). Measure Quickload, Hair Trigger, Long Stride and five-hit Bulwark with normal movement and combat in a networked match, and verify the knife kill award and every wall rack through the client's use and pickup path. The CI playthrough uses server fixtures for purchases, damage and round skips, and the focused tests cover the underlying rules. Listen to the positional cue mix in a busy round, including crate moves, the forge, and Big Cat and hound attacks.
+- [ ] **Zombies audio mix** (follow-up to `t3/zombies-full-playtest-1`). Listen to the positional cues under load, especially crate moves, the forge, and Big Cat and hound attacks. CI checks stream playback and the selected events it can observe in the live match; it cannot judge the audible balance.
 - [ ] Gemini Neon runs have stopped mid-task while "waiting" for builds. Brief them to run commands in the foreground, and commit and push often.
 
 ## Weapons and equipment

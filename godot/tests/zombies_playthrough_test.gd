@@ -145,12 +145,28 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	for drink: String in expected:
 		_check(jingles.has(drink), label + " receives the " + drink + " jingle cue")
 	await _observe_hound_setup(hud, label)
+	_check(
+		await _wait_for(func() -> bool: return _world_cue_playing(director, "HoundArrival"), 12),
+		label + " plays the hound lightning cue"
+	)
+	_check(
+		await _wait_for(func() -> bool: return _world_cue_playing(director, "HoundGrowl"), 5),
+		label + " plays the first hound's growl"
+	)
 	var held := 1 if label == "Co-op friend" else 4
 	var shown: PackedStringArray = hud.get_node("Drinks").held()
 	_check(shown.size() == held, label + " shows its %d purchased drink badges" % held)
 	_check(
 		await _wait_for(func() -> bool: return hud.is_boss_bar_showing(), 65),
 		label + " sees the Big Cat's health bar"
+	)
+	_check(
+		await _wait_for(func() -> bool: return _world_cue_playing(director, "SfxArrivalSting"), 1),
+		label + " plays the Big Cat's arrival sting"
+	)
+	_check(
+		current_scene.get_node_or_null("BigCatArrival") != null,
+		label + " shows the Big Cat's arrival effect"
 	)
 	if not captures.is_empty():
 		await _capture_boss(director, captures)
@@ -276,6 +292,9 @@ func _set_up_hound_round(server: NetServer) -> void:
 	for kind in ["insta_kill", "double_points", "fire_sale"]:
 		server.debug_drop_power_up(kind, server.player_position(buyer))
 		await create_timer(0.2).timeout
+	# Keep the first hound in a snapshot long enough to see and hear it.
+	await _wait_for(func() -> bool: return server.zombie_count() > 0, 14)
+	await create_timer(0.5).timeout
 
 
 func _first_round(server: NetServer) -> bool:
@@ -440,8 +459,15 @@ func _cue_loaded(hud: Node, cue: String) -> bool:
 
 
 func _cue_playing(parent: Node, cue: String) -> bool:
-	var audio := parent.get_node_or_null(cue) as AudioStreamPlayer
-	return audio != null and audio.playing
+	var audio := parent.get_node_or_null(cue)
+	return (audio is AudioStreamPlayer or audio is AudioStreamPlayer3D) and audio.playing
+
+
+func _world_cue_playing(director: Node, cue: String) -> bool:
+	for actor in director.get_children():
+		if _cue_playing(actor, cue):
+			return true
+	return false
 
 
 func _wait_for(condition: Callable, seconds: float) -> bool:

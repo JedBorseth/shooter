@@ -4296,10 +4296,11 @@ impl NetServer {
                 {
                     continue;
                 }
-                if avatar
-                    .zombies
-                    .rebuild_seen
-                    .is_none_or(|(seen, last)| seen + 1 < tick || last != window)
+                if pressed
+                    || avatar
+                        .zombies
+                        .rebuild_seen
+                        .is_none_or(|(seen, last)| seen + 1 < tick || last != window)
                 {
                     avatar.zombies.rebuild_for = zombies::REBUILD_SECONDS;
                 }

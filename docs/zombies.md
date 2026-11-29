@@ -777,6 +777,9 @@ The layout and lighting are described in [maps.md](maps.md).
     time. The friend uses Join Server by address. The dedicated test driver
     skips breaks and clears waves so both routes can reach round 12 and
     exercise the results and restart in CI.
+  - `live_input` walks, fires, reloads, knifes a zombie, and uses each
+    of the six Warehouse racks through a real client, measuring the
+    drink effects and verifying that each rack replenishes reserve ammo.
   - `drinks`, `crate`, `forge`, `hounds`, and `trap` cover the machines.
   - `big_cat_test` covers The Big Cat's view and effects, and
     `big_cat_net_test` its fight on the server and a client joining it.
