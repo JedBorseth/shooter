@@ -54,8 +54,20 @@ const CHASE_GROWL_INTERVAL: f32 = 7.5;
 /// Knock-back flinch distance and recovery rate on body hits.
 const FLINCH_DISTANCE: f32 = 0.22;
 const FLINCH_RECOVERY: f32 = 7.5;
-/// Icy-blue eye glow colour.
-const EYE_GLOW: Color = Color::from_rgb(0.45, 0.88, 1.0);
+/// The light the glowing eyes throw on the face: a warm-neutral white, so the
+/// coat keeps its cream and silver-grey and the fires still read on the fur
+/// (an icy-blue light here dyed the ruff cyan). The eyes themselves glow
+/// icy blue in their own material.
+const EYE_LIGHT: Color = Color::from_rgb(1.0, 0.9, 0.78);
+/// Its energy with the fur mask on, and with the weak spot bared.
+const EYE_LIGHT_ENERGY: f32 = 0.55;
+const EYE_LIGHT_EXPOSED: f32 = 0.85;
+/// Reach (m): the brow, cheeks and muzzle, not the ruff below the jaw.
+const EYE_LIGHT_RANGE: f32 = 1.5;
+/// Where it sits in the `head` bone's space (+Y runs forward out of the skull,
+/// +Z up): just in front of the eyes, which are 0.89 m ahead of the pivot and
+/// 0.30 m above it.
+const EYE_LIGHT_AT: Vector3 = Vector3::new(0.0, 1.3, 0.24);
 
 /// Optional 3D/2D audio voices for every Big Cat cue.
 #[derive(Default)]
@@ -482,16 +494,18 @@ impl BigCat {
         }
         // Ensure weak_spot bone socket is also bound when present on the skeleton.
         let _ = self.find_socket("weak_spot");
-        // Subtle shadowless icy-blue head light for the glowing eyes (Medium/High).
+        // A faint shadowless light from the glowing eyes on the face alone.
         if let Some(mut head) = self.find_socket("head") {
             let mut light = OmniLight3D::new_alloc();
             light.set_name("EyeGlow");
             light.add_to_group("big_cat_vfx");
-            light.set_color(EYE_GLOW);
+            light.set_color(EYE_LIGHT);
             light.set_shadow(false);
-            light.set_param(godot::classes::light_3d::Param::ENERGY, 1.8);
-            light.set_param(godot::classes::light_3d::Param::RANGE, 4.5);
-            light.set_position(Vector3::new(0.0, 0.15, -0.75));
+            light.set_param(godot::classes::light_3d::Param::ENERGY, EYE_LIGHT_ENERGY);
+            light.set_param(godot::classes::light_3d::Param::RANGE, EYE_LIGHT_RANGE);
+            light.set_param(godot::classes::light_3d::Param::ATTENUATION, 1.6);
+            light.set_param(godot::classes::light_3d::Param::SPECULAR, 0.2);
+            light.set_position(EYE_LIGHT_AT);
             head.add_child(&light);
             self.eye_light = Some(light);
         }
@@ -575,7 +589,11 @@ impl BigCat {
 
     fn update_eye_glow(&mut self) {
         let exposed = self.mask_fraction <= 0.001;
-        let energy = if exposed { 3.2 } else { 1.8 };
+        let energy = if exposed {
+            EYE_LIGHT_EXPOSED
+        } else {
+            EYE_LIGHT_ENERGY
+        };
         if let Some(light) = &mut self.eye_light {
             light.set_param(godot::classes::light_3d::Param::ENERGY, energy);
         }
@@ -725,7 +743,10 @@ impl BigCat {
         let t = (self.dead_for / big_cat::DEATH_SECONDS).clamp(0.0, 1.0);
         if let Some(light) = &mut self.eye_light {
             let fade = (1.0 - t * 2.5).max(0.0);
-            light.set_param(godot::classes::light_3d::Param::ENERGY, 1.8 * fade);
+            light.set_param(
+                godot::classes::light_3d::Param::ENERGY,
+                EYE_LIGHT_ENERGY * fade,
+            );
             if fade <= 0.0 {
                 light.set_visible(false);
             }

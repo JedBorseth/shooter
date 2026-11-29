@@ -249,11 +249,25 @@ DECALS = [
     ("blood_smear_decal_2", 30.6, 0.0, -24.6, "down", 1.4),
 ]
 
-# Night: dim smoky moonlight over the yards and through the roof's breach,
-# baked (costs nothing at runtime) so the exterior stays genuinely DARK.
+# Night: dim smoky moonlight over the yards and through the roof's breach and
+# windows, baked with its shadows (static: it costs nothing at runtime, and
+# moving things take it from the lightmap's probes), dark but readable, as
+# Black Ops' night maps keep a cool floor of moonlight under the fires.
 # The day's high-bays go out of the bake except for a few very dim deep-amber
 # lamps, letting the baked firelights dominate the warm bounce.
-MOON = dict(color="Color(0.55, 0.62, 0.78, 1)", energy=0.18, pitch=-38.0, yaw=-60.0)
+MOON = dict(color="Color(0.55, 0.64, 0.84, 1)", energy=0.34, pitch=-38.0, yaw=-60.0)
+# Cool moonlight spilling into the halls through the smoke-holed roof and the
+# high glazing: wide, soft, baked spots under the roof where the fires do not
+# reach, so a zombie's silhouette and the floor ahead read everywhere.
+MOON_SPILL = dict(color="Color(0.5, 0.6, 0.84, 1)", energy=0.9, range=17.0, angle=72.0, height=7.6)
+MOON_SPILLS = [
+    # Production.
+    (0.0, -12.0), (-12.0, -5.0), (9.0, -21.0), (-12.0, -21.0),
+    # The start room.
+    (29.0, -5.0), (40.0, -21.0),
+    # The Stock Hall, round its two fires.
+    (-10.0, 8.0), (-10.0, 25.0), (1.0, 18.0), (18.0, 28.0), (38.0, 5.0), (21.0, 14.0), (40.0, 28.0),
+]
 NIGHT_LAMP_EVERY = 4
 NIGHT_LAMP = dict(color="Color(1, 0.5, 0.2, 1)", energy=1.6)
 
@@ -726,10 +740,24 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
         f"light_color = {MOON['color']}",
         f"light_energy = {MOON['energy']}",
         "light_angular_distance = 0.5",
-        "light_bake_mode = 2",
+        "light_bake_mode = 1",
         "shadow_enabled = true",
         "sky_mode = 0",
     ])
+    b.node("MoonSpill", root, "Node3D")
+    for i, (x, z) in enumerate(MOON_SPILLS):
+        b.node(f"Spill{i}", f"{root}/MoonSpill", "SpotLight3D", props=[
+            f"transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, {fmt(x)}, {fmt(MOON_SPILL['height'])}, {fmt(z)})",
+            f"light_color = {MOON_SPILL['color']}",
+            f"light_energy = {fmt(MOON_SPILL['energy'])}",
+            "light_specular = 0.0",
+            "light_bake_mode = 1",
+            "shadow_enabled = true",
+            f"spot_range = {fmt(MOON_SPILL['range'])}",
+            f"spot_angle = {fmt(MOON_SPILL['angle'])}",
+            "spot_attenuation = 0.7",
+            "spot_angle_attenuation = 0.6",
+        ])
     fx = b.ext("Script", "res://scripts/warehouse_fx.gd")
     b.node("WorkLights", root, "Node3D")
     for i, (x, y, z) in enumerate(WORK_LIGHTS):
