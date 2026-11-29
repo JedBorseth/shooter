@@ -43,7 +43,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 The Zombies work queue. Each task names its branch and PR, so any agent can pick one up after another stops on a usage limit: check out the branch, read the PR body and its last commits, and carry on. Delete a task here in the PR that finishes it. The order matters: a task waits on the ones it names.
 
-- [ ] **Navmesh pathing wired in** Branch `t3/zombie-navmesh-pathfinding`, draft PR #507: the nav module and bake are done. Still to do: call the follower from the chase's steering target; window and door links opened live; the hound settings; regenerate `rust/sim/tests/data/warehouse.navsoup` from the new layout; a `--zombie-nav-debug` flag; a real-time Warehouse test.
 - [ ] **Full playtest** (waits on all of the above). Solo and co-op from the title screen to round 12 or later: windows, doors, power, every drink and its jingle, the crate (including a move and a Fire Sale), the forge, the fence, every power-up, a hound round, the Big Cat, last stand and revives. Check the audio mix and the frame time. Fix what breaks.
 - [ ] Gemini Neon runs have stopped mid-task while "waiting" for builds. Brief them to run commands in the foreground, and commit and push often.
 

@@ -1909,10 +1909,12 @@ mod tests {
             Window {
                 position: Vec3::new(20.0, 0.0, 0.0),
                 boards: 6,
+                spots: None,
             },
             Window {
                 position: Vec3::new(2.0, 0.0, 0.0),
                 boards: 4,
+                spots: None,
             },
         ];
         let prey = [Prey {
@@ -1927,6 +1929,7 @@ mod tests {
         let bare = [Window {
             position: Vec3::new(2.0, 0.0, 0.0),
             boards: 0,
+            spots: None,
         }];
         let out = fight_for(&mut fight, Vec3::ZERO, &prey, &bare, 1.0);
         assert!(!out.iter().any(|o| matches!(o, Outcome::Smashed { .. })));
