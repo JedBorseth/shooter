@@ -32,6 +32,7 @@ extends CanvasLayer
 ## adds its round HUD beside this one (`snd_hud.gd`).
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
+const ZombiesBoard := preload("res://scripts/net/zombies_board.gd")
 const MenuStyle := preload("res://scripts/ui/menu_style.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const ScoreBlock := preload("res://scripts/net/score_block.gd")
@@ -149,11 +150,12 @@ func _process(delta: float) -> void:
 	# Gun Game's weapon ladder; plain Free-for-all keeps loadouts.
 	var ladder: bool = info.mode == "gungame"
 	var snd: bool = info.mode == "snd"
+	var zombies: bool = info.mode == "zombies"
 	# The score block steps aside for the scoreboard and the results.
 	var board_up := (
 		phase == "ended" or (Input.is_action_pressed(&"scoreboard") and not _menu.visible)
 	)
-	_score.visible = not bool(info.get("hardcore", false)) and not board_up
+	_score.visible = not zombies and not bool(info.get("hardcore", false)) and not board_up
 	_score.mode = String(info.get("mode_name", "Team Deathmatch"))
 	if ladder:
 		_update_ladder_bar(info)
@@ -182,6 +184,7 @@ func _process(delta: float) -> void:
 	_update_banner(phase, info)
 	_age_callout(delta)
 	_menu.ladder = ladder
+	_menu.survival = zombies
 	_menu.mode_name = String(info.get("mode_name", "Team Deathmatch"))
 	_age_chat(delta)
 
@@ -200,10 +203,12 @@ func _process(delta: float) -> void:
 	# final killcam, as Black Ops 3 does, and after it if it came at once),
 	# then the scoreboard and the match report under the banner. The age only
 	# runs while the results are on screen.
-	var strip_stage := results and _results_age < STRIP_SECONDS
-	_xp_card.visible = results and not strip_stage and _xp_ready and not _menu.visible
+	var strip_stage := results and not zombies and _results_age < STRIP_SECONDS
+	_xp_card.visible = (
+		results and not zombies and not strip_stage and _xp_ready and not _menu.visible
+	)
 	var held := Input.is_action_pressed(&"scoreboard") and not _menu.visible
-	_board.visible = (results and not strip_stage) or held
+	_board.visible = (results and not zombies and not strip_stage) or held
 	# The header: the mode and its goal ("FIRST TO 75 KILLS"), or the round.
 	_board.title = String(info.get("mode_name", "")).to_upper()
 	if snd and phase == "playing":
@@ -223,7 +228,7 @@ func _process(delta: float) -> void:
 	var alive := player == null or not is_instance_valid(player) or player.is_alive()
 	# Gun Game has no loadout to change between lives, and Search and
 	# Destroy's own HUD says what to do while dead in a match.
-	var dead_hint := not alive and not ladder and not snd
+	var dead_hint := not alive and not ladder and not snd and not zombies
 	var show_hint := not _menu.visible and not _board.visible and (phase == "lobby" or dead_hint)
 	var key := Settings.prompt_key(&"loadout")
 	_overlay.hint = ""
@@ -233,7 +238,11 @@ func _process(delta: float) -> void:
 				"[%s] %s  ·  %s"
 				% [
 					key,
-					"Weapon ladder and ready" if ladder else "Pick a class and ready",
+					(
+						"Weapon ladder and ready"
+						if ladder
+						else ("Ready up" if zombies else "Pick a class and ready")
+					),
 					Scoreboard.ready_count(client.roster())
 				]
 			)
@@ -375,6 +384,12 @@ func _clock_text(phase: String, seconds_left: float) -> String:
 
 
 func _update_banner(phase: String, info: Dictionary) -> void:
+	if info.mode == "zombies":
+		_overlay.title = (
+			"GAME STARTS IN %d" % int(ceil(info.seconds_left)) if phase == "countdown" else ""
+		)
+		_overlay.detail = ""
+		return
 	var winner := int(info.winner)
 	MatchResults.fill(
 		_overlay, phase, info, _we_won(info), client.name_of(winner) if winner >= 0 else ""
@@ -572,6 +587,9 @@ func _refresh_board() -> void:
 	_check_levels(info)
 	if info.get("free_for_all", false):
 		_refresh_ladder_board()
+		return
+	if info.mode == "zombies":
+		_board.sections = ZombiesBoard.sections(client.roster(), TeamColours.ally)
 		return
 	var my_team: int = info.my_team
 	var ctf: bool = info.mode == "ctf"

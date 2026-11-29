@@ -94,6 +94,15 @@ theme_type_variation = &"FrontMenuItem"
 text = "JOIN SERVER"
 alignment = 0
 
+[node name="Zombies" type="Button" parent="Margin/Layout/Menu"]
+custom_minimum_size = Vector2(0, 27)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"FrontMenuItem"
+text = "ZOMBIES"
+alignment = 0
+
 [node name="PracticeGap" type="Control" parent="Margin/Layout/Menu"]
 custom_minimum_size = Vector2(0, 9)
 layout_mode = 2
@@ -230,6 +239,24 @@ size_flags_horizontal = 0
 mouse_default_cursor_shape = 2
 theme_type_variation = &"FrontMenuItem"
 text = "SEARCH AND DESTROY"
+alignment = 0
+
+[node name="ZombiesSolo" type="Button" parent="Margin/Layout/Menu"]
+custom_minimum_size = Vector2(0, 27)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"FrontMenuItem"
+text = "SOLO"
+alignment = 0
+
+[node name="ZombiesCoop" type="Button" parent="Margin/Layout/Menu"]
+custom_minimum_size = Vector2(0, 27)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"FrontMenuItem"
+text = "HOST CO-OP"
 alignment = 0
 
 [node name="StatusGap" type="Control" parent="Margin/Layout"]

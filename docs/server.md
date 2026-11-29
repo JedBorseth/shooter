@@ -48,8 +48,8 @@ go that way. Every server option is in [multiplayer.md](multiplayer.md).
 | --- | --- | --- |
 | `SHOOTER_PORT` | 27015 | `--port`: the UDP game port |
 | `SHOOTER_QUERY_PORT` | the game port + 1 | `--query-port`: where joining games and the health check ask |
-| `SHOOTER_MAP` | `breakwater` | `--map`: `breakwater`, `arena` |
-| `SHOOTER_MODE` | `tdm` | `--mode`: `tdm`, `ffa`, `gungame`, `ctf`, `hardpoint`, `dom`, or `snd` |
+| `SHOOTER_MAP` | `breakwater` | `--map`: `breakwater`, `arena`, or `warehouse` (Zombies) |
+| `SHOOTER_MODE` | `tdm` | `--mode`: `tdm`, `ffa`, `gungame`, `ctf`, `hardpoint`, `dom`, `snd`, or `zombies` |
 | `SHOOTER_NAME` | "Shooter server" | `--name`: the name joining games show |
 | `SHOOTER_BOTS` | 0 | `--bots`: bots that fill the teams; each player who joins takes one's place |
 | `SHOOTER_BOT_SKILL` | none (scripted targets) | `--bot-skill`: `easy`, `normal`, `hard` |
@@ -97,3 +97,9 @@ docker build --build-context server=builds/server -t shooter-server docker/serve
 
 `.github/scripts/server-image.sh builds/server <build>` builds the image,
 starts it with two bots, and waits for it to report healthy, as CI does.
+
+## Zombies
+
+Run with `--mode zombies --map warehouse`. Players join by address and
+ready up in the lobby. For a shared server, make both the gameplay UDP port
+and its query port reachable. Warehouse is dedicated to Zombies.

@@ -6,7 +6,10 @@
 mod bots;
 mod class_dict;
 mod client;
+mod horde;
+mod horde_view;
 pub(crate) mod killcam;
+mod machines;
 mod match_log;
 mod query;
 mod remote;
