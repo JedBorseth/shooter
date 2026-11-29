@@ -54,11 +54,13 @@ uniform float cloth_sheen = 0.0;
 // fine creases (normal X and Y in red and green, cavity in blue) laid over
 // bare skin, so close up a face breaks its highlight instead of reading as
 // wax. `skin_detail_scale` is tiles per atlas unit: the soldier atlas packs
-// skin at about 3 m per unit, so 60 tiles put one 5 cm tile on 5 cm
-// of skin. 0 turns it off. Mipmaps fade it out with distance.
+// skin at about 3 m per unit, so 30 tiles lay each 5 cm tile over 10 cm of
+// skin: pores and creases twice life size, coarse enough to break the
+// highlight at a metre, where life-size pores are below a pixel and mip
+// away. 0 turns it off. Mipmaps fade it out with distance.
 uniform sampler2D skin_detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float skin_detail_scale = 0.0;
-uniform float skin_detail_strength = 0.7;
+uniform float skin_detail_strength = 1.2;
 
 // Per character, so a crowd does not look cloned.
 instance uniform float variant = 0.0;

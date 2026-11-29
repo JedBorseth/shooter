@@ -262,11 +262,12 @@ pub fn material_for(name: &str, team: Team, viewmodel: bool) -> Option<Gd<Shader
 }
 
 /// The tiling skin micro-detail (tools/build_skin_detail.py) and how many of
-/// its 5 cm tiles fit across the soldier atlas (its skin is packed at about
-/// 3.0 m per atlas unit; `skin_texel_scale` in tools/build_character_assets.py
-/// prints it after a build).
+/// its tiles fit across the soldier atlas. Its skin is packed at about 3.0 m
+/// per atlas unit (`skin_texel_scale` in tools/build_character_assets.py
+/// prints it after a build), so 30 lay each 5 cm tile over 10 cm of skin:
+/// twice life size, so it still breaks the highlight at a metre.
 const SKIN_DETAIL: &str = "res://assets/characters/skin_detail.png";
-const SKIN_DETAIL_SCALE: f32 = 60.0;
+const SKIN_DETAIL_SCALE: f32 = 30.0;
 
 /// How deep the first-person arms' normal map is drawn (1 is as baked).
 const ARMS_NORMAL_STRENGTH: f32 = 2.2;
