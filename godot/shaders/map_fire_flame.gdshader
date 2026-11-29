@@ -1,0 +1,41 @@
+// Map fire flames: upright billboarded flipbook tongues (Unity Labs' SmallFlame01,
+// CC0), glowing in HDR so the fire cores bloom. Unlike combat fire_flame.gdshader,
+// this avoids reading hint_depth_texture so always-on map fires never trigger a
+// full-screen depth copy on Low/Medium; base and top softness come from UV fade
+// evaluated in fragment().
+shader_type spatial;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+
+uniform sampler2D flipbook : source_color, filter_linear_mipmap, repeat_disable;
+uniform int frames_across = 8;
+uniform int frames_down = 4;
+uniform float speed = 22.0;
+uniform float energy = 3.6;
+uniform vec3 hot_tint : source_color = vec3(1.0, 0.78, 0.38);
+
+varying float v_height;
+
+void vertex() {
+	vec3 centre = MODEL_MATRIX[3].xyz;
+	vec3 to_camera = CAMERA_POSITION_WORLD - centre;
+	to_camera.y = 0.0;
+	vec3 forward = length(to_camera) > 0.001 ? normalize(to_camera) : vec3(0.0, 0.0, 1.0);
+	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
+	float width = length(MODEL_MATRIX[0].xyz);
+	float height = length(MODEL_MATRIX[1].xyz);
+	vec3 world = centre + right * VERTEX.x * width + vec3(0.0, 1.0, 0.0) * (VERTEX.y + 0.5) * height;
+	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+	// Pass normalized vertical height (0 at foot, 1 at tip) to fragment().
+	v_height = 1.0 - UV.y;
+	float total = float(frames_across * frames_down);
+	float frame = mod(floor(TIME * speed + float(INSTANCE_ID) * 7.0), total);
+	UV = (UV + vec2(mod(frame, float(frames_across)), floor(frame / float(frames_across))))
+		/ vec2(float(frames_across), float(frames_down));
+}
+
+void fragment() {
+	vec4 tex = texture(flipbook, UV);
+	float edge = smoothstep(0.0, 0.14, v_height) * (1.0 - smoothstep(0.88, 1.0, v_height));
+	float mask = tex.a * edge * COLOR.a;
+	ALBEDO = tex.rgb * hot_tint * COLOR.rgb * energy * mask;
+}
