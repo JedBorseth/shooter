@@ -341,6 +341,14 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
                 ],
             )
 
+    # --- The breach's plume: the stockpile's smoke pouring out of the roof ---
+    fx = b.ext("Script", "res://scripts/warehouse_fx.gd")
+    b.node("BreachPlume", apoc, "Node3D", props=[
+        "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 9.2, 3.5)",
+        f'script = ExtResource("{fx}")',
+        'kind = "plume"',
+    ])
+
     # --- Props (collapsed roof, charred beams, burnt pallets/crates, ash, shelving, barrels, bodies) ---
     b.node("Props", apoc, "Node3D")
     for name, path, x, y, z, rx, ry, rz, sc in PROPS:

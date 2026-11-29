@@ -127,7 +127,12 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   pool on the floor. The flames on the roof burn on the deck round the
   breach's torn edges, and the slab and walls round each fire are scorched
   (`tools/warehouse_burn_masks.py` paints the soot into the floor and wall
-  masks the slab, yard, and wall shaders read). Darkened exterior ground (`warehouse_yard_backdrop.gdshader`) and
+  masks the slab, yard, and wall shaders read). The stockpile's smoke pours
+  out of the breach as a plume (`scripts/warehouse_fx.gd` kind `plume`,
+  `shaders/warehouse_plume.gdshader`: the smoke grenade's Blender-rendered
+  six-way billows, their undersides glowing with the fire below and going
+  dark as they climb; fuller on High, 80% on Medium, half on Low).
+  Darkened exterior ground (`warehouse_yard_backdrop.gdshader`) and
   soot-darkened upper glazing keep the exterior dark at night.
 - **A readable floor of light.** Black Ops' night maps are dark and moody
   but never black where you play: Kino der Toten and Der Riese keep a cool

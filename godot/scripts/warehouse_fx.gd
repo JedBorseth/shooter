@@ -12,6 +12,10 @@ extends Node3D
 ##   wisp     thin smoke curling off something that burnt out;
 ##   drip     water dripping from the roof onto the slab (or into a bucket);
 ##   dangle   a high-bay torn off one hanger, swinging on its chain, flickering.
+##   plume    the smoke of the burning stock pouring out of the roof's breach:
+##            big billows of the smoke grenade's Blender-rendered six-way
+##            smoke (shaders/warehouse_plume.gdshader), glowing with the
+##            firelight from below, drifting off downwind.
 ## Everything is cosmetic: nothing here touches collision or gameplay.
 
 ## The crossover deck under a torn tray's sparks (world height).
@@ -19,6 +23,11 @@ const DECK_Y := 2.75
 const SMOKE_SHADER := preload("res://shaders/smoke.gdshader")
 const SPARK_SHADER := preload("res://shaders/spark.gdshader")
 const CRASH_FIRE := preload("res://scenes/effects/crash_fire.tscn")
+const PLUME_SHADER := preload("res://shaders/warehouse_plume.gdshader")
+const CLOUD_A := preload("res://assets/textures/effects/smoke_cloud_a.png")
+const CLOUD_B := preload("res://assets/textures/effects/smoke_cloud_b.png")
+## The breach plume's share of its billows on Low, Medium, and High.
+const PLUME_SHARE: Array[float] = [0.5, 0.8, 1.0]
 const FIXTURE := "res://assets/props/warehouse_photo/high_bay_led.gltf"
 const CHAIN := "res://assets/props/warehouse_photo/hanger_rod.gltf"
 
@@ -40,6 +49,7 @@ var _head: Node3D
 var _light: Light3D
 var _time := 0.0
 var _spark_wait := 3.0
+var _plume: GPUParticles3D
 
 
 func _ready() -> void:
@@ -58,6 +68,8 @@ func _ready() -> void:
 			_spark_wait = _rng.randf_range(0.5, 2.0)
 		"steam":
 			add_child(_steam())
+		"plume":
+			_build_plume()
 		"beacon":
 			_build_beacon()
 		"smolder":
@@ -474,3 +486,78 @@ func _build_beacon() -> void:
 		lamp.spot_angle = 22.0
 		lamp.rotation = Vector3(-0.12, turn, 0)
 		_head.add_child(lamp)
+
+
+## The breach's plume: billows rising from the breach (about 12 m square),
+## slowing and swelling as they climb and drifting downwind, dark brown-grey
+## smoke whose underside glows with the fires under it (in its shader: a live
+## light here cost about 0.3 ms on Medium, and the baked roof fires already
+## light the deck round the hole). It thins on Medium and Low (PLUME_SHARE).
+func _build_plume() -> void:
+	var p := GPUParticles3D.new()
+	p.amount = 26
+	p.lifetime = 16.0
+	p.preprocess = 16.0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-16, -3, -16), Vector3(40, 44, 32))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(3.2, 0.4, 3.2)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 12.0
+	pm.initial_velocity_min = 1.0
+	pm.initial_velocity_max = 1.6
+	# The wind takes it east as it climbs.
+	pm.gravity = Vector3(0.35, 0.1, 0.12)
+	pm.damping_min = 0.04
+	pm.damping_max = 0.08
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_min = 0.8
+	pm.scale_max = 1.2
+	var grow := Curve.new()
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0.0, 0.8))
+	grow.add_point(Vector2(1.0, 3.0))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	pm.scale_curve = grow_tex
+	var age := Gradient.new()
+	age.set_color(0, Color(1, 1, 1, 0))
+	age.add_point(0.1, Color(1, 1, 1, 1))
+	age.add_point(0.65, Color(0.9, 0.9, 0.9, 0.8))
+	age.set_color(age.get_point_count() - 1, Color(0.85, 0.85, 0.85, 0))
+	var age_tex := GradientTexture1D.new()
+	age_tex.gradient = age
+	pm.color_ramp = age_tex
+	p.process_material = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = PLUME_SHADER
+	mat.set_shader_parameter(&"flipbook", CLOUD_A)
+	mat.set_shader_parameter(&"flipbook_b", CLOUD_B)
+	# Burning paper and board: a dark brown-grey smoke.
+	mat.set_shader_parameter(&"tint", Color(0.24, 0.22, 0.21))
+	mat.set_shader_parameter(&"opacity", 1.15)
+	# Its light comes from the fires under it.
+	mat.set_shader_parameter(&"sun_direction", Vector3(0.0, -1.0, 0.0))
+	mat.set_shader_parameter(&"fire_base_y", global_position.y)
+	mat.set_shader_parameter(&"fire_glow", 1.1)
+	mat.set_shader_parameter(&"fire_falloff", 4.0)
+	mat.set_shader_parameter(&"variation", 0.35)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(4.0, 4.0)
+	quad.material = mat
+	p.draw_pass_1 = quad
+	add_child(p)
+	_plume = p
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.connect(&"changed", _thin_plume.bind(settings))
+		_thin_plume(settings)
+
+
+## The plume's share of its billows on each preset (Low, Medium, High): its
+## overdraw fills the view whenever the breach is in it.
+func _thin_plume(settings: Node) -> void:
+	var preset := clampi(int(settings.get("graphics_quality")), 0, PLUME_SHARE.size() - 1)
+	_plume.amount_ratio = PLUME_SHARE[preset]
