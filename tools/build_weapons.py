@@ -1668,11 +1668,15 @@ def uv_mask(objects: dict) -> np.ndarray:
         for poly in obj.data.polygons:
             if material_kind(names[poly.material_index] if names else "") != "Weapon":
                 continue
-            pts = np.array([uv.data[i].uv[:] for i in poly.loop_indices], np.float64) * size
+            pts = np.array([uv.data[i].uv[:] for i in poly.loop_indices], np.float64)
+            # The texture repeats: most source packs lay their islands out in
+            # other UV tiles (the AK's at u 1-2, v 3-4), so each face is
+            # moved into the unit tile and wraps round its edges.
+            pts = (pts - np.floor(pts.mean(axis=0))) * size
             for k in range(1, len(pts) - 1):
                 tri = pts[[0, k, k + 1]]
-                lo = np.floor(tri.min(axis=0)).astype(int).clip(0, size - 1)
-                hi = np.ceil(tri.max(axis=0)).astype(int).clip(0, size - 1)
+                lo = np.floor(tri.min(axis=0)).astype(int)
+                hi = np.ceil(tri.max(axis=0)).astype(int)
                 xs, ys = np.meshgrid(np.arange(lo[0], hi[0] + 1) + 0.5, np.arange(lo[1], hi[1] + 1) + 0.5)
                 (ax, ay), (bx, by), (cx, cy) = tri
                 d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
@@ -1681,7 +1685,9 @@ def uv_mask(objects: dict) -> np.ndarray:
                 w0 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / d
                 w1 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / d
                 inside = (w0 >= -0.02) & (w1 >= -0.02) & (w0 + w1 <= 1.02)
-                mask[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] |= inside
+                rows = np.floor(ys[inside]).astype(int) % size
+                cols = np.floor(xs[inside]).astype(int) % size
+                mask[rows, cols] = True
     return mask
 
 
