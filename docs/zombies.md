@@ -55,6 +55,8 @@ again after changing the plan, then re-bake the lightmap);
 
 ![Warehouse's Zombies plan](media/warehouse-zombies-plan.png)
 
+![Warehouse at night: the start room, a window, drinks, the crate, the power switch](media/warehouse-zombies-views.jpg)
+
 | Zone | Opened by | What is there |
 | --- | --- | --- |
 | **Shift Office** (start), the north-east block with the two-storey office and the catwalk | (open) | 4 windows onto the substation pad, Second Wind, the M870 and DM-7 (500 each), the crate's first spot |
