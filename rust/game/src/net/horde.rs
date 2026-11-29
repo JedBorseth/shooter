@@ -1831,6 +1831,14 @@ impl Horde {
             .collect()
     }
 
+    /// The corners still ahead on zombie `id`'s path (tests).
+    pub fn path_of(&self, id: u8) -> Vec<Vec3> {
+        self.zombies
+            .iter()
+            .find(|z| z.id == id)
+            .map_or_else(Vec::new, |z| z.chaser.path().iter().map(|c| c.at).collect())
+    }
+
     /// Moves zombie `id` to `at` (tests).
     pub fn place(&mut self, id: u8, at: Vec3) {
         if let Some(zombie) = self.zombies.iter_mut().find(|z| z.id == id) {

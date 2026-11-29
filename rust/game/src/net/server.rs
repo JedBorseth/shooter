@@ -1822,6 +1822,11 @@ impl NetServer {
                 "position" => to_godot(feet),
                 "health" => horde.health(id).unwrap_or(0.0),
                 "hound" => horde.is_hound(id),
+                "path" => &horde
+                    .path_of(id)
+                    .into_iter()
+                    .map(to_godot)
+                    .collect::<PackedVector3Array>(),
             });
         }
         out

@@ -54,6 +54,10 @@ const MOVED_SHARE: f32 = 0.25;
 const ON_CORNER: f32 = 0.08;
 /// ...when the target has moved this far (metres) since the last path.
 const CLOSE_MOVED: f32 = 0.25;
+/// A walker crossing a link keeps within this of its line (metres)...
+const LINK_LANE: f32 = 0.2;
+/// ...steering back onto it this far ahead.
+const LINK_LEAD: f32 = 0.5;
 /// Two zigzag points closer than this (metres) are one claim.
 pub const CLAIM_RADIUS: f32 = 1.0;
 
@@ -236,10 +240,13 @@ impl Follower {
     }
 
     /// Drops the path, so the next tick finds a new one (a door opened,
-    /// a window lost its last board, it went through a window).
+    /// a window lost its last board, it went through a window, it got
+    /// stuck). A walker part way across a link stops crossing and looks
+    /// again from where it stands.
     pub fn invalidate(&mut self) {
         self.planned = false;
         self.force = true;
+        self.crossing = None;
     }
 
     /// Where to walk this tick, from `at` toward `target`, `clock` seconds
@@ -261,7 +268,7 @@ impl Follower {
             let to = self.corners.get(self.next).map_or(l.end, |c| c.at);
             if flat(at).distance(flat(to)) > rules.corner_reach {
                 return Steer {
-                    toward: to,
+                    toward: on_line(l.start, l.end, at, to),
                     link: Some(link),
                     reachable: !self.partial,
                 };
@@ -336,14 +343,16 @@ impl Follower {
         self.advance(mesh, rules, at, on, start);
         match self.corners.get(self.next) {
             Some(corner) => {
-                if corner.link.is_some() && flat(at).distance(flat(corner.at)) <= rules.corner_reach
+                if let Some(link) = corner.link
+                    && flat(at).distance(flat(corner.at)) <= rules.corner_reach
                 {
-                    self.crossing = corner.link;
+                    self.crossing = Some(link);
                     self.next += 1;
                     let to = self.corners.get(self.next).map_or(corner.at, |c| c.at);
+                    let l = mesh.links[link as usize];
                     return Steer {
-                        toward: to,
-                        link: corner.link,
+                        toward: on_line(l.start, l.end, at, to),
+                        link: Some(link),
                         reachable: !self.partial,
                     };
                 }
@@ -496,7 +505,7 @@ impl Follower {
     /// [`FollowRules::stuck_seconds`] means stuck, and it re-paths at once
     /// from where it stands, with no zigzag.
     pub fn moved(&mut self, rules: &FollowRules, wanted: f32, moved: f32, dt: f32) {
-        if wanted < 0.1 || moved > wanted * 0.25 || self.crossing.is_some() {
+        if wanted < 0.1 || moved > wanted * 0.25 {
             self.stuck_for = 0.0;
             return;
         }
@@ -506,6 +515,27 @@ impl Follower {
             self.invalidate();
         }
     }
+}
+
+/// Where a walker at `at` crossing the link from `start` to `end` heads
+/// for `to`: straight there while it is on the link's line, else back onto
+/// the line a little ahead, so a body shoved aside in a window or a door
+/// comes through the middle instead of scraping the frame.
+fn on_line(start: Vec3, end: Vec3, at: Vec3, to: Vec3) -> Vec3 {
+    let (a, b, p) = (flat(start), flat(end), flat(at));
+    let ab = b - a;
+    let length = ab.length();
+    if length < 1e-4 {
+        return to;
+    }
+    let along = ab / length;
+    let t = (p - a).dot(along).clamp(0.0, length);
+    let nearest = a + along * t;
+    if nearest.distance(p) <= LINK_LANE {
+        return to;
+    }
+    let ahead = a + along * (t + LINK_LEAD).min(length);
+    Vec3::new(ahead.x, start.y + (end.y - start.y) * (t / length), ahead.y)
 }
 
 fn first_link_distance(from: Vec3, corners: &[Corner]) -> Option<f32> {
@@ -834,5 +864,15 @@ mod tests {
             spots,
             vec![Vec3::new(0.3, 0.0, 0.0), Vec3::new(-0.3, 0.0, 0.0)]
         );
+    }
+
+    #[test]
+    fn a_walker_shoved_aside_on_a_link_steers_back_to_its_line() {
+        let start = Vec3::new(0.0, 0.0, 0.0);
+        let end = Vec3::new(4.0, 0.0, 0.0);
+        let to = end;
+        assert_eq!(on_line(start, end, Vec3::new(1.0, 0.0, 0.1), to), to);
+        let back = on_line(start, end, Vec3::new(1.0, 0.0, 0.8), to);
+        assert!((back - Vec3::new(1.5, 0.0, 0.0)).length() < 1e-5, "{back}");
     }
 }

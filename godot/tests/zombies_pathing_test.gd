@@ -239,10 +239,12 @@ func _chase(
 			var mark: Array = anchor.get(id, [p, clock])
 			if p.distance_to(mark[0]) > 0.4:
 				anchor[id] = [p, clock]
-			elif clock - float(mark[1]) > STUCK_SECONDS and not _tearing(p):
-				if not stuck.has(walkers[id]):
-					stuck.append("%s at %s" % [walkers[id], p])
-				anchor[id] = [p, clock]
+			elif clock - float(mark[1]) > STUCK_SECONDS:
+				if _tearing(p):
+					anchor[id] = [p, clock]
+				else:
+					stuck.append("%s at %s, path %s" % [walkers[id], p, alive[id]["path"]])
+					anchor[id] = [p, clock]
 			else:
 				anchor[id] = mark
 		if left == 0:
