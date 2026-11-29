@@ -31,6 +31,7 @@ MPFB 2 (MakeHuman for Blender, GPL-3.0) is used only as a build tool by `tools/b
 | MakeHuman system assets (base mesh; the `young_caucasian_male` skin; low-poly eyes; and `shoes03`, the shape of the soldiers' modelled boots); the shirt, trousers, gloves, and kit are modelled. Pinned by hash, dressed, fitted to the rig, re-weighted, decimated, and baked into one texture atlas per kit by `tools/build_character_assets.py` and `tools/blender_characters.py` | `characters/soldier/`, `characters/arms/` | [MakeHuman asset packs](https://static.makehumancommunity.org/assets/assetpacks/index.html) | CC0 |
 | Fabric scan from ambientCG by Lennart Demes: `Fabric075` (plain-weave nylon; its displacement, colour, and roughness give the plate carrier's and pouches' weave in their high-detail bake, `tools/blender_hilo.py`) | `characters/soldier/` (baked into the atlas) | [ambientCG](https://ambientcg.com/view?id=Fabric075) | CC0 |
 | Soldier kit: the combat shirt and combat boots with their high-detail bake sources (`tools/blender_wardrobe.py`, from the MakeHuman body and shoe); the helmet, glasses, face coverings, holster, knee pads, knuckle guards, team bands, and the first-person watch (`tools/blender_gear.py`); the plate carrier, pouches, and battle belt with their high-detail bake sources (`tools/blender_vest.py`); the first-person gloves and cloth-simulated sleeves with their high-detail bake sources (`tools/blender_hilo.py`, on the MakeHuman hand); and their procedural fabric, webbing, and plastic textures | `characters/soldier/`, `characters/arms/` | This repository | CC0 |
+| The Big Cat model, rig, and animations | `characters/big_cat/big_cat.glb` | Made for this project in Blender with `tools/build_big_cat.py` | CC0 |
 
 ### Maps, models, and props
 
@@ -123,3 +124,9 @@ MPFB 2 (MakeHuman for Blender, GPL-3.0) is used only as a build tool by `tools/b
 | ProtonScatter 4.0 by HungryProton (`ca624412c657d469147b4ce464cee290df738a40`) | `godot/addons/proton_scatter/` | [Release 4.0](https://github.com/HungryProton/scatter/releases/tag/4.0) | MIT |
 | FuncGodot 2025.12 by the func-godot contributors (`169f2dd1461c0f166c81bf7e8c4fd6bce8af3a8a`) | `godot/addons/func_godot/` | [Release 2025.12](https://github.com/func-godot/func_godot_plugin/releases/tag/2025.12) | MIT |
 | Godot AI MCP 1.1.0 (editor only; its Node.js bridge is vendored with local changes in `tools/godot-mcp/`) | `godot/addons/godot_ai_mcp/` | [event-horizon-studio/godot-ai-mcp](https://github.com/event-horizon-studio/godot-ai-mcp) | MIT |
+
+## Generated artwork
+
+| Asset | Files | Source | License |
+| --- | --- | --- | --- |
+| The Big Cat coat, matted fur, face, eyes, ear, nose, mouth, and fur-card textures | `characters/big_cat/generated/`, embedded in `characters/big_cat/big_cat.glb` | Generated with OpenAI's image model via ChatGPT at the owner's request. Processed with `tools/prepare_big_cat_textures.py` and `tools/derive_normals.py`. See [generation prompts](characters/big_cat/PROMPTS.md). | Owned by the project per [OpenAI's terms](https://openai.com/policies/terms-of-use/). |
