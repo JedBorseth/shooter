@@ -17,6 +17,10 @@ Rules for every character, prop, and map:
 - **Keep accents rare.** The team colour appears only on the band and armbands, with a little self-light so it reads in shade.
 - **Texture detail stays quiet.** Texture adds material, not noise: no high-contrast patterns or bright graffiti where players look for enemies. Characters stay the most contrasting thing in a scene.
 
+## Warehouse Zombies artwork
+
+The Warehouse asset pack follows Black Ops II and III Zombies with bold color-coded vending signs, compact perk badges, and green pickup highlights. Original enamel emblems and mid-century industrial finishes carry across the HUD and the machines. Dry red chalk distinguishes the round counter from the pickup icons. The [generation record](../godot/assets/textures/zombies/PROMPTS.md) lists the prompts and processing for the pack.
+
 ## World surfaces
 
 ![Slamcity (a map since cut) and the Testing Area without (left) and with (right) the PBR world textures](media/world-textures.jpg)

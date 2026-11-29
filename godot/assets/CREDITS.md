@@ -123,3 +123,9 @@ MPFB 2 (MakeHuman for Blender, GPL-3.0) is used only as a build tool by `tools/b
 | ProtonScatter 4.0 by HungryProton (`ca624412c657d469147b4ce464cee290df738a40`) | `godot/addons/proton_scatter/` | [Release 4.0](https://github.com/HungryProton/scatter/releases/tag/4.0) | MIT |
 | FuncGodot 2025.12 by the func-godot contributors (`169f2dd1461c0f166c81bf7e8c4fd6bce8af3a8a`) | `godot/addons/func_godot/` | [Release 2025.12](https://github.com/func-godot/func_godot_plugin/releases/tag/2025.12) | MIT |
 | Godot AI MCP 1.1.0 (editor only; its Node.js bridge is vendored with local changes in `tools/godot-mcp/`) | `godot/addons/godot_ai_mcp/` | [event-horizon-studio/godot-ai-mcp](https://github.com/event-horizon-studio/godot-ai-mcp) | MIT |
+
+## Generated artwork
+
+| Asset | Files | Source | License |
+| --- | --- | --- | --- |
+| Warehouse Zombies HUD icons, vending signage, textures, and decals | `ui/zombies/`, `textures/zombies/` | Generated with OpenAI's image model via ChatGPT at the owner's request. Post-processed with `tools/process_zombies_art.py` and `tools/derive_normals.py`. See [generation prompts](textures/zombies/PROMPTS.md). | Owned by the project per [OpenAI's terms](https://openai.com/policies/terms-of-use/). |
