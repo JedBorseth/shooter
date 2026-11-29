@@ -120,6 +120,10 @@ func _draw_name(right: Vector2) -> void:
 	var parts := Paint.split_weapon_name(_key, player.weapon_name())
 	var name := parts[0]
 	var attachment := parts[1]
+	# Zombies: a re-packed weapon's alternate ammo, where an attachment goes.
+	var wallet := get_tree().get_first_node_in_group("zombies_wallet")
+	if attachment == "" and wallet != null and wallet.has_method("alt_ammo_label"):
+		attachment = String(wallet.call("alt_ammo_label", _key))
 	var name_size := 19
 	var tag_size := 16
 	var tag := ("  " + attachment) if attachment != "" else ""

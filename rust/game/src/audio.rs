@@ -1,6 +1,6 @@
 //! Small helpers for building sound variations from numbered files.
 
-use godot::classes::{AudioStream, AudioStreamRandomizer, ResourceLoader};
+use godot::classes::{AudioStream, AudioStreamRandomizer, Node3D, ResourceLoader};
 use godot::prelude::*;
 
 /// Voices for a gunshot whose snap layer is the whole shot (room and echo
@@ -58,4 +58,31 @@ fn find(loader: &mut Gd<ResourceLoader>, stem: &str) -> Option<String> {
         .into_iter()
         .map(|ext| format!("{stem}.{ext}"))
         .find(|path| loader.exists(path))
+}
+
+/// Plays a positioned Zombies cue if a stream is assigned or present on disk:
+/// `asset` is the file's stem under `res://assets/audio/zombies/` (the table
+/// in `scripts/zombies_audio.gd`), and numbered files (`<stem>_1.ogg`, ...)
+/// are variations. A missing file leaves the cue silent.
+pub fn zombies_cue(parent: &mut Gd<Node3D>, cue: &str, asset: &str) {
+    use godot::classes::AudioStreamPlayer3D;
+
+    let mut player = if let Some(player) = parent.try_get_node_as::<AudioStreamPlayer3D>(cue) {
+        player
+    } else {
+        let mut player = AudioStreamPlayer3D::new_alloc();
+        player.set_name(cue);
+        player.set_bus("Effects");
+        player.set_unit_size(6.0);
+        parent.add_child(&player);
+        player
+    };
+    if player.get_stream().is_none()
+        && let Some(stream) = variations(&format!("res://assets/audio/zombies/{asset}"), 1.0)
+    {
+        player.set_stream(&stream);
+    }
+    if player.get_stream().is_some() {
+        player.play();
+    }
 }

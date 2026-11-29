@@ -5,8 +5,8 @@ extends Node
 ##
 ##   --server [--port N] [--bots N] [--bot-skill easy|normal|hard] [--bot-damage]
 ##            [--name NAME]
-##            [--query-port N] [--map breakwater|arena]
-##            [--mode tdm|ctf|hardpoint|dom|gungame|snd] [--kills-per-weapon N]
+##            [--query-port N] [--map breakwater|arena|warehouse]
+##            [--mode tdm|ctf|hardpoint|dom|gungame|snd|zombies] [--kills-per-weapon N]
 ##            [--rounds N]
 ##            [--score-limit N] [--time-limit MINUTES] [--auto-start]
 ##            [--custom SETTINGS]
@@ -49,11 +49,13 @@ const ARENA_SCENE := "res://scenes/main.tscn"
 const MAP_SCENES := {
 	"arena": ARENA_SCENE,
 	"breakwater": "res://scenes/breakwater.tscn",
+	"warehouse": "res://scenes/warehouse.tscn",
 }
 ## The name queries answer with for each map; a joining game loads it.
 const MAP_NAMES := {
 	"arena": "Arena",
 	"breakwater": "Breakwater",
+	"warehouse": "Warehouse",
 }
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const REMOTE_PLAYER_SCENE := "res://scenes/remote_player.tscn"
@@ -76,6 +78,7 @@ const DEFAULT_PORT := 27015
 ## Port of the server `start_local_match` runs, away from the default so it
 ## does not clash with a server already running on this machine.
 const LOCAL_PORT := 27035
+const COOP_PORT := 27027
 const OFFLINE_ONLY_NODES := ["Targets", "Sentry"]
 
 ## Set by `leave`: the title screen opens the Join screen and shows
@@ -85,6 +88,7 @@ var join_message := ""
 ## Set by `leave` after a local match: the title screen opens on its Local
 ## Match lobby, as Black Ops returns to its lobby, then clears it.
 var return_to_lobby := false
+var return_to_zombies := false
 ## The title screen's lobby: its "mode" and each mode's rule choices
 ## ("picks"), kept here so they outlive the title scene while a match runs.
 var lobby := {}
@@ -93,6 +97,7 @@ var _client: NetClient
 ## Process id of the server `start_local_match` started, or -1.
 var _local_server_pid := -1
 var _local_pause_file := ""
+var _local_zombies := false
 
 
 func _ready() -> void:
@@ -162,10 +167,13 @@ func join(target: String, options: Dictionary = {}, arena: PackedScene = null) -
 ## the pause menu and answers no queries.
 func start_local_match(options: Dictionary) -> void:
 	stop_local_server()
-	_local_pause_file = OS.get_user_data_dir().path_join("local-pause-%d" % OS.get_process_id())
-	DirAccess.remove_absolute(_local_pause_file)
+	var shared := bool(options.get("shared", false))
+	_local_zombies = is_zombies(options)
+	if not shared:
+		_local_pause_file = OS.get_user_data_dir().path_join("local-pause-%d" % OS.get_process_id())
+		DirAccess.remove_absolute(_local_pause_file)
 	var map := String(options.get("map", "breakwater"))
-	var port := LOCAL_PORT
+	var port := COOP_PORT if shared else LOCAL_PORT
 	var server_name := String(options.get("name", "Local match"))
 	var args := local_server_args(options, port, _local_pause_file)
 	_local_server_pid = OS.create_process(OS.get_executable_path(), args)
@@ -216,8 +224,9 @@ func local_server_args(options: Dictionary, port: int, pause_file: String) -> Pa
 			]
 		)
 	)
-	# Nobody else joins it: it pauses, and answers no queries.
-	args.append_array(["--query-port", "-1", "--pause-file", pause_file])
+	# A private match binds to loopback, pauses, and needs no map query.
+	if not bool(options.get("shared", false)):
+		args.append_array(["--query-port", "-1", "--pause-file", pause_file])
 	if bool(options.get("auto_start", false)):
 		args.append("--auto-start")
 	var custom := String(options.get("custom", ""))
@@ -234,6 +243,7 @@ func stop_local_server() -> void:
 	if _local_server_pid > 0:
 		OS.kill(_local_server_pid)
 	_local_server_pid = -1
+	_local_zombies = false
 	if not _local_pause_file.is_empty():
 		DirAccess.remove_absolute(_local_pause_file)
 	_local_pause_file = ""
@@ -241,7 +251,7 @@ func stop_local_server() -> void:
 
 ## Only matches launched by this client may pause their dedicated process.
 func is_local_match() -> bool:
-	return _local_server_pid > 0
+	return _local_server_pid > 0 and not _local_pause_file.is_empty()
 
 
 func set_local_paused(value: bool) -> void:
@@ -269,9 +279,10 @@ func leave(message := "") -> void:
 		_client.queue_free()
 	_client = null
 	var local := _local_server_pid > 0
+	return_to_zombies = local and _local_zombies
 	stop_local_server()
 	return_to_join = not local
-	return_to_lobby = local
+	return_to_lobby = local and not return_to_zombies
 	join_message = message
 	Settings.flush()
 	get_tree().change_scene_to_file(TITLE_SCENE)
@@ -289,7 +300,14 @@ static func map_path(map_name: String) -> String:
 
 func _start_server(options: Dictionary) -> void:
 	var tree := get_tree()
-	var selected_map := String(options.get("map", "breakwater"))
+	var zombies := is_zombies(options)
+	var selected_map := (
+		String(options.get("map", "warehouse" if zombies else "breakwater")).to_lower()
+	)
+	if zombies != (selected_map == "warehouse"):
+		push_error("Warehouse is the Zombies map. Use --mode zombies --map warehouse.")
+		tree.quit(1)
+		return
 	var scene_path := map_path(selected_map)
 	if scene_path.is_empty():
 		push_error("Unknown server map: %s" % selected_map)
@@ -299,7 +317,9 @@ func _start_server(options: Dictionary) -> void:
 	server.map_scene = load(scene_path) as PackedScene
 	server.map_name = MAP_NAMES[selected_map.to_lower()]
 	server.port = int(options.get("port", DEFAULT_PORT))
-	server.bots = int(options.get("bots", 0))
+	server.bots = 0 if zombies else int(options.get("bots", 0))
+	if zombies and (int(options.get("bots", 0)) > 0 or options.get("team-bots", "") != ""):
+		print("server: Zombies has no bots; --bots and --team-bots ignored")
 	server.bots_deal_damage = options.has("bot-damage")
 	server.bot_skill = String(options.get("bot-skill", ""))
 	if String(options.get("name", "")) != "":
@@ -317,7 +337,7 @@ func _start_server(options: Dictionary) -> void:
 		server.rounds_to_win = maxi(int(options["rounds"]), 1)
 	server.auto_start = options.has("auto-start")
 	server.custom_settings = String(options.get("custom", ""))
-	server.team_bots = String(options.get("team-bots", ""))
+	server.team_bots = "" if zombies else String(options.get("team-bots", ""))
 	server.team_bot_skill = String(options.get("team-bot-skill", ""))
 	server.pause_file = String(options.get("pause-file", ""))
 	if not server.pause_file.is_empty():
@@ -327,6 +347,10 @@ func _start_server(options: Dictionary) -> void:
 	tree.current_scene = server
 	if previous != null:
 		previous.queue_free()
+
+
+static func is_zombies(options: Dictionary) -> bool:
+	return String(options.get("mode", "tdm")).strip_edges().to_lower() in ["zombies", "zm"]
 
 
 func _attach_client(main: Node, target: String, options: Dictionary) -> void:

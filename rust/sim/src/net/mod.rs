@@ -18,6 +18,7 @@ pub mod bandwidth;
 pub mod bits;
 pub mod conditioner;
 pub mod delta;
+pub mod horde;
 pub mod input_queue;
 pub mod integrity;
 pub mod interpolation;

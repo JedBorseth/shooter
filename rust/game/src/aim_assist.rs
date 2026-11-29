@@ -27,6 +27,10 @@ pub struct AimAssistTarget {
     #[export]
     #[init(val = true)]
     enabled: bool,
+    /// Target aim assist snaps onto this body when the player starts aiming
+    /// down sights. Zombies only, as in CoD.
+    #[export]
+    snap: bool,
 }
 
 #[godot_api]
@@ -57,6 +61,7 @@ impl AimAssistTarget {
         let origin = transform.origin;
         let radius = self.radius.min(self.height * 0.5);
         AssistTarget {
+            snap: false,
             id: self.base().instance_id().to_i64() as u64,
             bottom: to_sim(origin + up * radius),
             top: to_sim(origin + up * (self.height - radius)),

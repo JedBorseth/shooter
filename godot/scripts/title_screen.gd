@@ -44,8 +44,9 @@ const SETUP_BUTTONS := {
 }
 ## The items on each page of the list, top to bottom, and the page's header.
 const PAGES := {
-	"root": ["LocalMatch", "JoinServer", "TestingArea", "FreeRoam", "Options", "Quit"],
+	"root": ["LocalMatch", "JoinServer", "Zombies", "TestingArea", "FreeRoam", "Options", "Quit"],
 	"local": ["StartGame", "GameMode", "SetupGame"],
+	"zombies": ["ZombiesSolo", "ZombiesCoop", "JoinServer"],
 	"modes":
 	[
 		"TeamDeathmatch",
@@ -61,10 +62,15 @@ const PAGES := {
 const PAGE_HEADERS := {
 	"root": ["Multiplayer", "Shooter"],
 	"local": ["Local Match", "Multiplayer"],
+	"zombies": ["Zombies", "Warehouse"],
 	"modes": ["Game Mode", "Local match"],
 }
 ## The page Back returns to from each page, and the item it focuses there.
-const PARENTS := {"local": ["root", "LocalMatch"], "modes": ["local", "GameMode"]}
+const PARENTS := {
+	"local": ["root", "LocalMatch"],
+	"modes": ["local", "GameMode"],
+	"zombies": ["root", "Zombies"],
+}
 ## Spacers shown on the Multiplayer page only.
 const ROOT_GAPS := ["PracticeGap", "SystemGap"]
 ## Each item's kind, shown in the map card's header strip, and the line the
@@ -80,6 +86,9 @@ const ROUTES := {
 	"LocalMatch": ["VS BOTS", "Play any mode against bots on this machine."],
 	"GameMode": ["", "Choose the mode to play."],
 	"SetupGame": ["", "The map, teams, bots, limits, and game settings."],
+	"Zombies": ["SURVIVAL", "Survive the rounds, alone or with up to three friends."],
+	"ZombiesSolo": ["SOLO", "Start a private game on Warehouse."],
+	"ZombiesCoop": ["CO-OP", "Host on Warehouse. Friends join by address on port 27027."],
 	"JoinServer": ["BY IP", "Join a dedicated server by its address."],
 	"TestingArea": ["EVERY WEAPON", "Movement, weapons, and target practice."],
 	"FreeRoam": ["NO BOTS", "Walk Breakwater on your own."],
@@ -87,7 +96,11 @@ const ROUTES := {
 	"Quit": ["", "Close the game."],
 }
 ## What the map card shows for each item: [picture, header, plate, line].
+const WAREHOUSE_PICTURE := "res://assets/ui/maps/warehouse.jpg"
 const CARDS := {
+	"Zombies": [WAREHOUSE_PICTURE, "ZOMBIES", "Warehouse", "Round-based survival"],
+	"ZombiesSolo": [WAREHOUSE_PICTURE, "ZOMBIES", "Warehouse", "Private game"],
+	"ZombiesCoop": [WAREHOUSE_PICTURE, "ZOMBIES", "Warehouse", "Up to four players"],
 	"JoinServer": [BREAKWATER_PICTURE, "ONLINE", "Dedicated server", "Join by address"],
 	"TestingArea": [ARENA_PICTURE, "PRACTICE", "Testing Area", "Target practice"],
 	"FreeRoam": [BREAKWATER_PICTURE, "PRACTICE", "Breakwater", "Free roam"],
@@ -139,6 +152,9 @@ func _ready() -> void:
 	for mode: String in SETUP_BUTTONS:
 		_menu.get_node(SETUP_BUTTONS[mode]).pressed.connect(_choose_mode.bind(mode))
 	_menu.get_node("JoinServer").pressed.connect(_open_join)
+	_menu.get_node("Zombies").pressed.connect(_show_page.bind("zombies", "ZombiesSolo"))
+	_menu.get_node("ZombiesSolo").pressed.connect(_start_zombies.bind(false))
+	_menu.get_node("ZombiesCoop").pressed.connect(_start_zombies.bind(true))
 	_pointer = Control.new()
 	_pointer.name = "Pointer"
 	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -153,7 +169,10 @@ func _ready() -> void:
 		button.focus_entered.connect(_on_focus.bind(button))
 		button.focus_exited.connect(_on_blur.bind(button))
 		button.mouse_entered.connect(_describe.bind(button))
-	if Net.return_to_lobby:
+	if Net.return_to_zombies:
+		Net.return_to_zombies = false
+		_show_page("zombies", "ZombiesSolo")
+	elif Net.return_to_lobby:
 		Net.return_to_lobby = false
 		_show_page("local", "StartGame")
 	else:
@@ -264,6 +283,9 @@ func _describe(button: Button) -> void:
 			_status.text = TdmSetup.summary(lobby_mode, lobby_picks.get(lobby_mode, {}))
 		elif key == "GameMode":
 			_status.text = "Choose the mode to play. Now: %s." % TdmSetup.MODE_NAMES[lobby_mode]
+	elif key == "JoinServer" and _page == "zombies":
+		_status.text = "Enter the co-op host's address and port."
+		_card.call(&"show_card", WAREHOUSE_PICTURE, "ZOMBIES", "Warehouse", "Join by address")
 	elif CARDS.has(key):
 		var card: Array = CARDS[key]
 		_card.call(&"show_card", card[0], "%s  ·  %s" % [card[1], route[0]], card[2], card[3])
@@ -319,6 +341,7 @@ func _open_join(message := "") -> void:
 		return
 	_close_tdm(false)
 	var join := scene.instantiate()
+	var return_page := _page
 	_show_chrome(false)
 	add_child(join)
 	if message != "":
@@ -327,7 +350,7 @@ func _open_join(message := "") -> void:
 		func() -> void:
 			join.queue_free()
 			_show_chrome(true)
-			_show_page("root", "JoinServer")
+			_show_page(return_page, "JoinServer")
 	)
 
 
@@ -395,6 +418,18 @@ func _set_current(button_name: String) -> void:
 		button.theme_type_variation = (
 			&"FrontMenuItemCurrent" if String(button.name) == button_name else &"FrontMenuItem"
 		)
+
+
+func _start_zombies(shared: bool) -> void:
+	_start_tdm(
+		{
+			"mode": "zombies",
+			"map": "warehouse",
+			"name": "%s's Zombies" % Settings.player_name,
+			"shared": shared,
+			"auto_start": not shared,
+		}
+	)
 
 
 func _start_tdm(options: Dictionary) -> void:

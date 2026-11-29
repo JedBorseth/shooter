@@ -10,6 +10,7 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 - **Movement:** sprint, slide, jump, mantle, ladders, prone, and weapon mounting ([docs/movement.md](docs/movement.md)).
 - **Weapons:** the fourteen guns, attachments, frag, flashbang, smoke, and the knife ([docs/weapons.md](docs/weapons.md)).
 - **Modes:** Team Deathmatch, Free-for-all, Gun Game, Capture the Flag, Hardpoint, Domination, and Search and Destroy ([docs/modes.md](docs/modes.md)).
+- **Zombies:** solo and co-op survival on Warehouse ([docs/zombies.md](docs/zombies.md)).
 - **Maps:** Breakwater, the one multiplayer map, plus the Testing Area for practice ([docs/maps.md](docs/maps.md)).
 - **Create-a-Class:** Pick 10, perks, and wildcards ([docs/create-a-class.md](docs/create-a-class.md)).
 - **Scorestreaks:** UAV, Counter-UAV, and Care Package, with the minimap ([docs/scorestreaks.md](docs/scorestreaks.md)).
@@ -24,10 +25,9 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 
 Git history keeps all of it. Bring something back only when the owner asks.
 
-- Zombies.
 - Accounts (Nakama), parties, Quick Play, ranked servers, the server allocator, and private matches.
 - The master server, the Internet server list, and LAN discovery.
-- Slamcity, Nuketown, and the Zombies arena; Warehouse on 2026-11-27.
+- Slamcity, Nuketown, and the Zombies arena.
 - The Airstrike, Sentry Gun, Guided Missile, and Attack Chopper.
 - Prestige, camos, calling cards, challenges, and the Career page.
 - Spectators and the caster's view.
