@@ -12,7 +12,7 @@ uniform bool viewmodel = true;
 // The coating's reflected colour (anti-reflection coatings throw back a
 // cool blue-green) and how much it reflects head on and at grazing.
 uniform vec3 coating : source_color = vec3(0.42, 0.62, 0.66);
-uniform float head_on = 0.012;
+uniform float head_on = 0.022;
 uniform float grazing = 0.34;
 uniform float radius = 0.0118;
 
@@ -36,5 +36,11 @@ void fragment() {
 	vec3 env = mix(vec3(0.05, 0.05, 0.05), vec3(0.9, 0.95, 1.0), sky);
 	// A soft diagonal streak across the glass, as a bright window throws.
 	float streak = smoothstep(0.22, 0.0, abs(lens.x * 0.7 + lens.y * 0.7 - 0.25)) * 0.6;
-	ALBEDO = coating * env * fresnel * (1.0 + streak);
+	// Multi-coated glass throws a faint warm-to-cool sheen off its upper
+	// rim, where the sky behind the shooter reflects (the amber-violet edge
+	// a real reflex lens shows aimed).
+	float r = length(lens);
+	float sheen = smoothstep(0.45, 0.98, r) * smoothstep(-0.2, 0.8, lens.y) * (1.0 - smoothstep(0.98, 1.0, r));
+	vec3 edge = mix(vec3(0.55, 0.32, 0.6), vec3(0.3, 0.6, 0.55), clamp(lens.x * 0.5 + 0.5, 0.0, 1.0));
+	ALBEDO = coating * env * fresnel * (1.0 + streak) + edge * sheen * 0.045 * env;
 }

@@ -240,6 +240,9 @@ struct Parts {
     /// Steel of an optic's body ahead of its eyepiece, built as its own mesh
     /// (`SightBody`) so first person can hide it when fully aimed.
     body: Builder,
+    /// A disc round a red dot that its glow fades out over
+    /// (`sight_dot_halo.gdshader`), first person only.
+    halo: Builder,
 }
 
 /// AR-15 style: a flip-up aperture between two protective ears, and an
@@ -614,7 +617,19 @@ fn reflex(p: &Params, parts: &mut Parts) {
         zr - 0.0054 * s,
         16,
     );
+    // The dot's bloom: an LED reflected off the coated glass is not a hard
+    // disc but a bright core with a soft falloff (Black Ops 3's and Modern
+    // Warfare's red dots glow a few dot widths out). Drawn as its own
+    // additive disc so the core can stay red instead of being pushed into
+    // the tonemap's white.
+    parts
+        .halo
+        .disc(Vector2::ZERO, REFLEX_HALO * s, zr - 0.0053 * s, 24);
 }
+
+/// Radius of the red dot's halo (`Parts::halo`), at size 1: about four dot
+/// widths.
+const REFLEX_HALO: f32 = 0.0026;
 
 /// The ACOG-style prism sight: the modelled housing (`ACOG_MODEL`), the
 /// eyepiece's glass, and the reticle.
@@ -979,6 +994,14 @@ fn parts_mesh(
         lit.set_emission(glow);
         lit.set_emission_energy_multiplier(glow_energy);
         add(&parts.glow, lit.upcast());
+    }
+
+    if !world && glow.a > 0.0 && !parts.halo.vertices.is_empty() {
+        let mut halo = ShaderMaterial::new_gd();
+        halo.set_shader(&load::<Shader>("res://shaders/sight_dot_halo.gdshader"));
+        halo.set_shader_parameter("glow", &glow.to_variant());
+        halo.set_shader_parameter("radius", &(REFLEX_HALO * size).to_variant());
+        add(&parts.halo, halo.upcast());
     }
 
     if !parts.glass.vertices.is_empty() {
