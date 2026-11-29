@@ -39,7 +39,7 @@ func _host(net: Node) -> void:
 	_press("ZombiesSolo")
 	if _check(await _joined(net), "Solo joins from the title screen"):
 		_check(net.is_local_match(), "Solo owns a pausable server")
-		await _observe_match(net.client(), "Solo")
+		await _observe_match(net.client(), "Solo", OS.get_environment("CAPTURE_DIR"))
 	net.leave()
 	await scene_changed
 
@@ -69,7 +69,7 @@ func _host(net: Node) -> void:
 		)
 		if _check(_friend_pid > 0, "The friend process starts"):
 			if _check(
-				await _wait_for(func() -> bool: return client.remote_ids().size() == 1, 45),
+				await _wait_for(func() -> bool: return client.roster().size() == 2, 45),
 				"The host sees the friend in the lobby"
 			):
 				client.set_ready(true)
@@ -104,7 +104,7 @@ func _friend(net: Node) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FRIEND_STORAGE))
 
 
-func _observe_match(client: NetClient, label: String) -> void:
+func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	var director := current_scene.get_node("Director")
 	var hud := current_scene.get_node("HUD/Zombies")
 	if not _check(
@@ -115,6 +115,7 @@ func _observe_match(client: NetClient, label: String) -> void:
 	):
 		return
 	_check(director.points() == 500, label + " starts with 500 points")
+	await process_frame
 	_check((hud.get_node("Points") as Label).text == "500", label + " shows the score")
 	_check(hud.get_node("RoundArt").get_child_count() == 1, label + " shows the round-1 tally")
 	_check(_cue_playing(hud, "RoundStart"), label + " plays the round-start sting")
@@ -144,14 +145,23 @@ func _observe_match(client: NetClient, label: String) -> void:
 		await _wait_for(func() -> bool: return hud.is_boss_bar_showing(), 32),
 		label + " sees the Big Cat's health bar"
 	)
+	if not captures.is_empty():
+		await _capture_boss(director, captures)
 	_check(
 		await _wait_for(
 			func() -> bool: return director.round() == 12 and client.drawn_zombies() > 0, 60
 		),
 		label + " sees a round-12 horde"
 	)
+	if not captures.is_empty():
+		var player := current_scene.get_node("Player") as FpsPlayer
+		player.set_look(0, -0.08)
+		await _wait_for(func() -> bool: return _nearby_zombies(player, director) >= 3, 9)
+		await _capture(captures, "round-12")
 	_check(await _wait_for(hud.is_game_over_shown, 15), label + " shows the game-over results")
 	_check(_cue_playing(hud, "GameOver"), label + " plays the game-over sting")
+	if not captures.is_empty():
+		await _capture(captures, "game-over")
 	_check(
 		await _wait_for(
 			func() -> bool: return director.round() == 1 and not hud.is_game_over_shown(), 35
@@ -196,6 +206,12 @@ func _drive_server() -> void:
 		"Round 12 builds a live horde"
 	):
 		return
+	var feet := server.player_position(server.player_ids()[0])
+	var enemies := server.zombies_alive()
+	for i in mini(6, enemies.size()):
+		var offset := Vector3(float(i % 3) - 1.0, 0, -5.0 - float(i / 3))
+		server.debug_place_zombie(int(enemies[i]["id"]), feet + offset)
+	await create_timer(3).timeout
 	for id in server.player_ids():
 		server.debug_down(id)
 	# The host owns this process and cleans it up after both clients see the reset.
@@ -252,6 +268,40 @@ func _clear_round(server: NetServer, round_number: int, seconds: float) -> bool:
 		# Give the round-end event time to reach both clients before skipping.
 		await create_timer(0.5).timeout
 	return _check(cleared, "Server clears round %d" % round_number)
+
+
+func _nearby_zombies(player: FpsPlayer, director: Node) -> int:
+	var count := 0
+	for enemy: Node3D in director.zombies():
+		var distance := enemy.global_position.distance_to(player.global_position)
+		if enemy.is_alive() and distance < 7 and enemy.global_position.z < player.global_position.z:
+			count += 1
+	return count
+
+
+func _capture_boss(director: Node, path: String) -> void:
+	await create_timer(2.0).timeout
+	for child in director.get_children():
+		if child.get_class() != "BigCat":
+			continue
+		var cat := child as Node3D
+		var previous := root.get_camera_3d()
+		var camera := Camera3D.new()
+		current_scene.add_child(camera)
+		camera.make_current()
+		camera.global_position = cat.to_global(Vector3(4.5, 2.2, -7.5))
+		camera.look_at(cat.global_position + Vector3.UP * 1.8)
+		await _capture(path, "big-cat")
+		previous.make_current()
+		camera.queue_free()
+		return
+
+
+func _capture(path: String, name: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path)
+	await RenderingServer.frame_post_draw
+	var filename := path.path_join(name + ".png")
+	_check(root.get_texture().get_image().save_png(filename) == OK, "Capture " + filename)
 
 
 func _press(button: String) -> void:
