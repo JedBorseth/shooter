@@ -154,7 +154,7 @@ rings; the wheelhouse's raked windows under a visor and wings behind
 bulwarks with their navigation lights; the monkey island's radar mast,
 satellite domes, horn and whip aerials; the funnel's band, louvres and
 ladder; the freefall lifeboat on its ramp, the rescue boat under its davit
-crane, and liferaft canisters). The tankers' polished barrels
+crane, and liferaft canisters). The rooms' kit is in `tools/breakwater_furniture.py` (task chairs, desk setups with monitors, keyboards and phones, a printer, a plan chest, a kitchenette with its fridge, sink, cupboards, kettle and coffee machine, wall TVs, first-aid and eyewash stations, framed notices, a pillar drill, bench grinder, parts washer, pallet truck, drum trolley and spill kit), merged into the rooms' meshes like every procedural model, so it adds triangles but no draw calls. The far tank farm's tanks are plated in courses a shade apart with their rails, stair, vents and wind girder. The tankers' polished barrels
 (`shaders/polished_alu.gdshader`) reflect a panorama baked from the map
 (`tools/breakwater_reflection.py`). `tools/build_breakwater_city.py` builds
 `godot/assets/maps/breakwater/city.gltf` in Blender;
