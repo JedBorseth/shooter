@@ -369,7 +369,7 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
         Team::Enemies => (Color::from_rgb(0.9, 0.45, 0.3), 0.07),
         // Zombies: the fire-glow sky's warm edge, so a body in moonlight or
         // shade still separates from the dark (its eyes do the rest).
-        Team::Zombies => (Color::from_rgb(0.8, 0.52, 0.4), 0.08),
+        Team::Zombies => (Color::from_rgb(0.8, 0.52, 0.4), 0.14),
     };
     if !viewmodel {
         m.set_shader_parameter("rim_colour", &rim.to_variant());

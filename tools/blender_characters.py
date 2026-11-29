@@ -595,6 +595,52 @@ def waist_on_hips(obj, start: float, full: float):
     log(f"{obj.name}: waist on the hips above {start:.2f} m")
 
 
+def collar_on_chest(obj, start: float, full: float, cut: float, reach: float = 0.2):
+    """A garment's collar that rides the upper chest, cut down to the neck's
+    base: above `start` (fully above `full`) and within `reach` of the
+    midline, the shoulders', neck's, and upper back's weights move to the
+    chest, and faces wholly above `cut` near the neck go. A zombie's shamble
+    shrugs its shoulders and pitches its neck forward, which swung a tall
+    collar's back (behind the neck's pivot) up behind the head as a pale
+    flap."""
+    import bmesh
+
+    names, w = group_weights(obj)
+    if "DEF-spine.003" not in names:
+        obj.vertex_groups.new(name="DEF-spine.003")
+        names.append("DEF-spine.003")
+        w = np.concatenate([w, np.zeros((len(w), 1))], axis=1)
+    co = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
+    k = np.clip((co[:, 2] - start) / (full - start), 0.0, 1.0)
+    k *= np.clip((reach - np.abs(co[:, 0])) / (0.25 * reach), 0.0, 1.0)
+    chest = names.index("DEF-spine.003")
+    for i, n in enumerate(names):
+        if n.startswith(("DEF-shoulder.", "DEF-breast.", "DEF-spine.", "DEF-neck")) and i != chest:
+            take = w[:, i] * k
+            w[:, i] -= take
+            w[:, chest] += take
+    for i, g in enumerate(obj.vertex_groups):
+        nz = np.nonzero(w[:, i] > 1e-4)[0]
+        zero = np.nonzero(w[:, i] <= 1e-4)[0]
+        if len(zero):
+            g.remove([int(v) for v in zero])
+        for v in nz:
+            g.add([int(v)], float(w[v, i]), "REPLACE")
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    mw = obj.matrix_world
+    def above(p):
+        # Round the neck; and across the back of the shoulders, a little
+        # lower, where a jacket's collar stood up as a fin.
+        return (p.z > cut and abs(p.x) < 0.15) or (p.z > cut - 0.02 and abs(p.x) < 0.21 and p.y > 0.0)
+
+    doomed = [f for f in bm.faces if all(above(mw @ v.co) for v in f.verts)]
+    bmesh.ops.delete(bm, geom=doomed, context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
+    log(f"{obj.name}: collar on the chest above {start:.2f} m, {len(doomed)} faces cut above {cut:.2f} m")
+
+
 def keep_body_region(obj, bones: tuple[str, ...], threshold: float):
     """Deletes the body's vertices that mostly follow other bones: they are
     under clothes, and would only poke through them."""
@@ -1186,6 +1232,13 @@ def add_decay(nt, decay: dict, skin: bool, base, normal, rough):
         d = vmath("LENGTH", sc.outputs[0], (0.0, 0.0, 0.0))
         fray = n.math("MULTIPLY", n.math("SUBTRACT", stretched_noise(220.0, (1.0, 1.0, 1.0), 2.0), 0.5), 0.5)
         rip = n.math("MAXIMUM", rip, smooth(1.0, 0.75, n.math("ADD", d, fray)))
+    # The deepest part of each wound shows bone.
+    bone = smooth(0.62, 0.8, wound) if decay.get("wounds") else 0.0
+    # Scorch: a few charred patches with singed rims (cloth only).
+    burn = n.math("ADD", stretched_noise(3.2, (1.0, 1.0, 1.4), 4.0), n.math("MULTIPLY", ragged, 0.25))
+    level = 0.68 - 0.08 * float(decay.get("scorch", 1.0))
+    char = smooth(level, level + 0.05, burn)
+    singe = n.math("SUBTRACT", smooth(level - 0.07, level, burn), char, clamp=True)
     # Grime: blotches everywhere, mud from the ground up to the knees.
     blotch = smooth(0.36, 0.66, stretched_noise(5.0, (1.0, 1.0, 1.0), 4.0))
     mud = n.math("MULTIPLY", smooth(0.65, 0.1, z), smooth(0.3, 0.55, stretched_noise(11.0, (1.0, 1.0, 0.6), 3.0)))
@@ -1210,15 +1263,35 @@ def add_decay(nt, decay: dict, skin: bool, base, normal, rough):
         out = mix_rgb(out, (0.32, 0.27, 0.2, 1.0), 0.18)
         out = mix_rgb(out, (0.15, 0.12, 0.085, 1.0), n.math("MULTIPLY", grime, 0.85))
     else:
-        # Bruising and veins under grey skin.
-        veins = n.new("ShaderNodeTexVoronoi", Scale=55.0)
-        veins.feature = "DISTANCE_TO_EDGE"
-        nt.links.new(coord, veins.inputs["Vector"])
-        vein = n.math("MULTIPLY", smooth(0.03, 0.0, veins.outputs["Distance"]), smooth(0.45, 0.7, stretched_noise(6.0, (1.0, 1.0, 1.0))))
-        out = mix_rgb(out, (0.28, 0.22, 0.3, 1.0), n.math("MULTIPLY", vein, 0.5))
+        # Dead skin: the living colour drained to a grey olive, then mottled
+        # with livor (purple-grey pooling, heaviest low on the body), bruises,
+        # dark branching veins, and grime. Black Ops III's zombies: grey-green
+        # flesh, purple mottling, visible veins.
+        drain = n.new("ShaderNodeHueSaturation", Saturation=0.35, Value=0.78)
+        n.set(drain.inputs["Color"], out)
+        n.set(drain.inputs["Fac"], 1.0)
+        out = mix_rgb(drain.outputs[0], (0.3, 0.31, 0.25, 1.0), 0.4)
+        livor = n.math("MULTIPLY", smooth(0.42, 0.72, stretched_noise(8.0, (1.0, 1.0, 1.0), 4.0)),
+                       n.math("ADD", 0.45, n.math("MULTIPLY", smooth(1.3, 0.4, z), 0.55)))
+        out = mix_rgb(out, (0.2, 0.14, 0.2, 1.0), n.math("MULTIPLY", livor, 0.55))
+        # Veins: the thin zero line of a noise, wandering like a vessel,
+        # stretched along the limbs, showing in patches.
+        ridge = n.math("ABSOLUTE", n.math("SUBTRACT", stretched_noise(16.0, (1.0, 1.0, 0.45), 3.0), 0.5))
+        vein = n.math("MULTIPLY", smooth(0.025, 0.004, ridge), smooth(0.45, 0.68, stretched_noise(4.0, (1.0, 1.0, 1.0))))
+        out = mix_rgb(out, (0.1, 0.09, 0.14, 1.0), n.math("MULTIPLY", vein, 0.75))
         bruise = smooth(0.55, 0.75, stretched_noise(7.0, (1.0, 1.0, 1.0), 3.0))
-        out = mix_rgb(out, (0.33, 0.27, 0.22, 1.0), n.math("MULTIPLY", bruise, 0.45))
-        out = mix_rgb(out, (0.24, 0.2, 0.16, 1.0), n.math("MULTIPLY", grime, 0.35))
+        out = mix_rgb(out, (0.22, 0.16, 0.15, 1.0), n.math("MULTIPLY", bruise, 0.5))
+        out = mix_rgb(out, (0.16, 0.14, 0.1, 1.0), n.math("MULTIPLY", grime, 0.45))
+        # Sunken, bruised sockets round the eyes and dark, cracked lips.
+        for ex, ey, ez in decay.get("eyes", []):
+            d = vmath("DISTANCE", coord, vec((ex, ey + 0.004, ez - 0.004)))
+            ring = n.math("MULTIPLY", smooth(0.034, 0.012, d), n.math("ADD", 0.75, n.math("MULTIPLY", wobble, 0.5)))
+            out = mix_rgb(out, (0.06, 0.035, 0.04, 1.0), n.math("MULTIPLY", ring, 0.85))
+        if decay.get("mouth"):
+            mx, my, mz, _ = decay["mouth"]
+            d = vmath("DISTANCE", coord, vec((mx, my, mz + 0.012)))
+            lips = smooth(0.03, 0.012, d)
+            out = mix_rgb(out, (0.05, 0.015, 0.015, 1.0), n.math("MULTIPLY", lips, 0.8))
     # Blood: dark and drying at the edges, wet near wounds.
     # Old blood is brown and dry; nearer a wound it is darker and still wet.
     old = (0.05, 0.022, 0.014, 1.0)
@@ -1228,20 +1301,32 @@ def add_decay(nt, decay: dict, skin: bool, base, normal, rough):
     if skin:
         flesh = mix_rgb((0.16, 0.012, 0.01, 1.0), (0.32, 0.08, 0.07, 1.0), smooth(0.3, 0.8, stretched_noise(400.0, (1.0, 1.0, 1.0), 2.0)))
         out = mix_rgb(out, flesh, wound)
+        # Bone shows at the bottom of the deepest wounds: yellowed, stained.
+        out = mix_rgb(out, (0.42, 0.37, 0.27, 1.0), n.math("MULTIPLY", bone, 0.9))
         out = mix_rgb(out, (0.035, 0.012, 0.008, 1.0), n.math("MULTIPLY", crust, 0.8))
     else:
-        # The rip: dark inside, a lighter frayed lip.
+        # Scorched: the warehouse burned round them. Charred black patches with
+        # a brown singed rim.
+        out = mix_rgb(out, (0.07, 0.045, 0.025, 1.0), n.math("MULTIPLY", singe, 0.8))
+        out = mix_rgb(out, (0.018, 0.016, 0.015, 1.0), char)
+        # The rip: a lighter frayed lip round torn-open skin and flesh.
         lip = n.math("SUBTRACT", smooth(0.0, 0.5, rip), smooth(0.5, 1.0, rip))
         out = mix_rgb(out, (0.35, 0.32, 0.28, 1.0), n.math("MULTIPLY", lip, 0.6))
-        out = mix_rgb(out, (0.03, 0.02, 0.02, 1.0), smooth(0.6, 0.95, rip))
+        torn = mix_rgb((0.17, 0.15, 0.13, 1.0), (0.14, 0.02, 0.015, 1.0), smooth(0.4, 0.7, stretched_noise(80.0, (1.0, 1.0, 1.0), 2.0)))
+        out = mix_rgb(out, torn, smooth(0.6, 0.95, rip))
     wet = n.math("MULTIPLY", n.math("MULTIPLY", blood, age), 0.22)
     rough = n.math("SUBTRACT", rough, wet, clamp=True)
     rough = n.math("ADD", rough, n.math("MULTIPLY", grime, 0.05), clamp=True)
+    if not skin:
+        rough = n.math("ADD", rough, n.math("MULTIPLY", char, 0.1), clamp=True)
     # Relief: torn flesh, the rip's hollow, crusted blood.
     height = n.math("ADD", n.math("MULTIPLY", wound, stretched_noise(300.0, (1.0, 1.0, 1.0), 3.0)),
                     n.math("MULTIPLY", rip, -1.0))
     height = n.math("ADD", height, n.math("MULTIPLY", smooth(0.3, 0.6, blood), n.math("MULTIPLY", stretched_noise(500.0, (1.0, 1.0, 1.0)), 0.3)))
-    bump = n.new("ShaderNodeBump", Strength=0.6, Distance=0.002, Height=height)
+    if not skin:
+        # Charred cloth crazes and flakes.
+        height = n.math("ADD", height, n.math("MULTIPLY", char, n.math("MULTIPLY", stretched_noise(180.0, (1.0, 1.0, 1.0), 3.0), 0.6)))
+    bump = n.new("ShaderNodeBump", Strength=0.8, Distance=0.003, Height=height)
     if normal is not None:
         nt.links.new(normal, bump.inputs["Normal"])
     return out, bump.outputs[0], rough
@@ -1568,6 +1653,8 @@ def main():
     for o, part in zip(clothes, spec.get("parts", [])):
         if part.get("split_legs"):
             split_legs(o, part["split_legs"])
+        if part.get("collar_on_chest"):
+            collar_on_chest(o, *part["collar_on_chest"])
     if spec.get("heads"):
         add_head_shapes(human, clothes, spec, config["assets"], ual)
     pairs = []
@@ -1648,6 +1735,9 @@ def main():
         front = float(lip[:, 1].min()) if len(lip) else -0.09
         decay["mouth"] = [0.0, front + 0.004, eye_z - 0.085, decay["mouth"][3]]
         log(f"mouth blood at {decay['mouth']}")
+        # Each eye's centre, for the sunken, bruised sockets.
+        ev = np.array([tuple(eyes.matrix_world @ v.co) for v in eyes.data.vertices])
+        decay["eyes"] = [ev[ev[:, 0] > 0].mean(axis=0).tolist(), ev[ev[:, 0] <= 0].mean(axis=0).tolist()]
     for o in parts:
         settings = config["materials"].get(o["material"], {})
         m = bake_material(o, o["role"], roles.index(o["role"]), settings, spec.get("decay"))

@@ -232,7 +232,23 @@ impl Zombie {
         }
         let point = self.base().get_global_position() + Vector3::UP * 1.2;
         self.flinch(direction, true, point, part, force);
-        // Its eyes go out as it dies, as Black Ops' zombies' do.
+        // Its eyes go out as it dies, as Black Ops' zombies' do: the glow
+        // cards and the eyeballs' own glow.
+        for mesh in self
+            .rig
+            .clone()
+            .upcast::<Node>()
+            .find_children_ex("Body*")
+            .type_("MeshInstance3D")
+            .recursive(true)
+            .owned(false)
+            .done()
+            .iter_shared()
+        {
+            if let Ok(mut mesh) = mesh.try_cast::<godot::classes::MeshInstance3D>() {
+                mesh.set_instance_shader_parameter("eye_glow", &0.0_f32.to_variant());
+            }
+        }
         if let Some(mut eyes) = self
             .rig
             .clone()

@@ -703,7 +703,27 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
 - **Zombies.** Five zombie bodies (`assets/characters/zombie*`) share the
   soldiers' rig. Far from the camera, they animate every second frame beyond
   18 m and every fourth beyond 32 m. A killed zombie falls as a ragdoll and
-  lies for 10 s.
+  lies for 10 s. A running zombie keeps the shamble's hunched back, lolling
+  head, and hanging arms over the jog's and sprint's legs (`zombie_graph` in
+  `rust/game/src/character/rig.rs`): it lurches at you rather than running
+  like a man, as Black Ops' sprinters do, and its body stays inside its hit
+  zones, which are fitted to the shamble.
+- **Decay.** Each body's rot is painted into its atlas (`add_decay` in
+  `tools/blender_characters.py`, numbers per body in the zombie kits of
+  `tools/build_character_assets.py`), after Black Ops III's zombies: skin
+  drained to a dead grey olive and mottled purple where the blood pooled
+  (heavier low on the body), dark veins showing through in patches, bruised
+  and sunken sockets round the eyes, dark lips and a bloody mouth, wounds
+  with blood soaked round and run down from them and bone at the bottom of
+  the deepest; clothes filthy and yellowed, mud rising from the hems, torn
+  open on raw flesh, and scorched (charred patches with a singed rim: the
+  warehouse burned round them). Collars ride the chest and are cut down to
+  the neck's base (`collar_on_chest`): the shamble pitches the neck forward,
+  which swung a tall collar up behind the head. In the shader every zombie
+  wears its body's clothes in its own colours (`recolour` in
+  `shaders/character.gdshader`: the shirt and the trousers each turned round
+  the hue wheel, saturated, and darkened by the zombie's seed), so a horde of
+  five bodies reads as many people.
 - **Eyes.** A zombie's eyes burn amber, as Black Ops' zombies' do (Black Ops
   III's Shadows of Evil and The Giant: two hot points that read across a dark
   map before the body does). The eyeballs glow in the character shader, and a
