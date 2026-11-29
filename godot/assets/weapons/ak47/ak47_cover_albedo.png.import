@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8hu8nsu830gc"
-path.s3tc="res://.godot/imported/lsw6_orm.png-a4cec3b13e58604b7d6b9c1f98fc0ccd.s3tc.ctex"
-path.etc2="res://.godot/imported/lsw6_orm.png-a4cec3b13e58604b7d6b9c1f98fc0ccd.etc2.ctex"
+uid="uid://cd6nfvrj3qogx"
+path.bptc="res://.godot/imported/ak47_cover_albedo.png-b8fa5224910bf8ea7e5e5f54ff39110a.bptc.ctex"
+path.astc="res://.godot/imported/ak47_cover_albedo.png-b8fa5224910bf8ea7e5e5f54ff39110a.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,13 +12,13 @@ metadata={
 
 [deps]
 
-source_file="res://assets/weapons/lsw6/lsw6_orm.png"
-dest_files=["res://.godot/imported/lsw6_orm.png-a4cec3b13e58604b7d6b9c1f98fc0ccd.s3tc.ctex", "res://.godot/imported/lsw6_orm.png-a4cec3b13e58604b7d6b9c1f98fc0ccd.etc2.ctex"]
+source_file="res://assets/weapons/ak47/ak47_cover_albedo.png"
+dest_files=["res://.godot/imported/ak47_cover_albedo.png-b8fa5224910bf8ea7e5e5f54ff39110a.bptc.ctex", "res://.godot/imported/ak47_cover_albedo.png-b8fa5224910bf8ea7e5e5f54ff39110a.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -38,5 +38,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
+process/size_limit=0
 detect_3d/compress_to=0

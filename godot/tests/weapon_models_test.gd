@@ -178,6 +178,9 @@ const SCOPED := ["m40", "dm7"]
 ## How far behind the muzzle the front sight sits, at most (the M4A1's post
 ## stands on the gas block, well back from its flash hider).
 const FRONT_SIGHT_REACH := {"m4": 0.23, "sg12": 0.23, "rl4": 0.16}
+## Guns that wear another gun's maps (tools/build_weapons.py `atlas`).
+const ATLAS_FROM := {"lsw6": "ak47"}
+
 ## How far (metres) the front sight's tip may sit off the sight line.
 const SIGHT_TOLERANCE := 0.0006
 ## Seen from the eye, how far below the front sight's tip (metres, at the
@@ -493,7 +496,9 @@ func _bounds_in(mesh: MeshInstance3D, space: Node3D) -> AABB:
 
 ## Every weapon names a modelled fired case, and the case is its real size.
 func _check_surface_detail(key: String) -> void:
-	var base := ProjectSettings.globalize_path("res://assets/weapons/%s/%s" % [key, key])
+	# A gun built from another's source wears that gun's maps (ATLAS_FROM).
+	var owner: String = ATLAS_FROM.get(key, key)
+	var base := ProjectSettings.globalize_path("res://assets/weapons/%s/%s" % [owner, owner])
 	var normal := Image.load_from_file(base + "_normal.png")
 	var albedo := Image.load_from_file(base + "_albedo.png")
 	var leaning := 0

@@ -423,6 +423,22 @@ FINISHES = {
         "bump": 0.00003,
         "tint": 0.012,
     },
+    # A Kalashnikov's dust cover, rear sight block and leaf: stamped and
+    # milled steel, blued to a blue-black satin. It wears grey on the edges
+    # less readily than a pump's receiver (nothing rubs the sight's rims),
+    # and a little lighter than `blued` so it sits with the source's own
+    # worn receiver beside it.
+    "ak_steel": {
+        "id": 28,
+        "color": (0.1, 0.102, 0.11),
+        "roughness": 0.42,
+        "metallic": 0.8,
+        "bare": ((0.36, 0.36, 0.37), 0.34, 1.0),
+        "wear": 0.6,
+        "grime": 0.9,
+        "bump": 0.00002,
+        "tint": 0.012,
+    },
     "black_paint": {
         "id": 24,
         "color": (0.1, 0.1, 0.1),
@@ -454,6 +470,7 @@ SCANS = {
     "steel": {"set": "Metal046B", "tile": 0.18, "tint": 0.4, "rough": 0.65, "bump": 0.00002},
     "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.55, "bump": 0.00002},
     # Blued steel: fine scratches and polishing marks in the sheen.
+    "ak_steel": {"set": "Metal038", "tile": 0.25, "tint": 0.2, "rough": 0.45, "bump": 0.00001},
     "blued": {"set": "Metal038", "tile": 0.25, "tint": 0.2, "rough": 0.5, "bump": 0.00001},
     # Anodised aluminium: scratches through the oxide's sheen.
     "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},

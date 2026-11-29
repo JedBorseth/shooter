@@ -133,6 +133,46 @@ M14_SERIAL = (1108, 1192, 1204, 1214, -120, 0)
 # The brightest worn steel on the AK pattern's atlas (sRGB).
 AK_BARE_MAX = 0.42
 
+# The AK pattern's dust cover, rear sight block and leaf: the top of the gun
+# the aimed picture looks along. The source maps them onto patches spread
+# over its 2K atlas (about 4.5 texels per millimetre, and the cover's rear
+# sits a few centimetres from the eye on the irons), so they get their own
+# UV island and maps (`tag_cover`, `paint_cover`): the source's islands
+# whose bounds lie in `box` (source space: y from, y to, z above, |x|
+# below), painted by weapon_finish at `size`. The AK-47, KR-12 and LSW-6
+# share one set: their covers are the same faces with the same UVs, and the
+# AK-47 build paints it (`share`).
+AK_COVER = {
+    "box": (-0.33, 0.08, 0.09, 0.03),
+    "size": 2048,
+    # Texel density of side and under faces against the top's, and the
+    # leaf's region (y from, y to, z above) with its extra.
+    "side": 0.55,
+    "under": 0.3,
+    "leaf": (-0.25, -0.19, 0.125),
+    "leaf_gain": 1.5,
+    # How the painted finish goes over the source's art (`blend_cover`):
+    # shares of its colour variation, normal detail, roughness and
+    # metallic; the source colour's ceiling (sRGB) and a tone on it.
+    "blend": {"color": 0.6, "normal": 1.0, "rough": 0.85, "metal": 0.75},
+    "rim_max": 0.25,
+    # Plain faces (`paint_cover`): |x| and |y| under, z above (view space,
+    # metres from the rear sight's aiming point), and how squarely they
+    # face the eye.
+    "plain": (0.02, 0.02, -0.03, 0.6),
+    "tone": 0.85,
+    "share": "ak47",
+    "finish": {
+        "default": "ak_steel",
+        "unwrap": False,
+        "scans": True,
+        "seam_fix": "edges",
+        "uv_margin": 6.0,
+        "wear_radius": 0.0012,
+        "scratch_depth": 0.05,
+    },
+}
+
 # The middle of the AK atlas's dust cover (UV, v up): worn blued steel.
 AK_COVER_FINISH = (0.27, 0.445)
 # The source atlases' texel density, in UV per metre (about 4.5 texels/mm at
@@ -271,6 +311,7 @@ WEAPONS = {
         "scale": 0.855,
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
+        "cover": AK_COVER,
         # The pack paints a bright worn rim round every edge, which reads as
         # chalk once the rear sight fills the aimed picture: worn steel
         # stays darker (AK_BARE_MAX).
@@ -313,8 +354,11 @@ WEAPONS = {
         # Everything ahead of the gas block moves forward (source -Y): the
         # bare barrel between it and the front sight stretches.
         "stretch": {"from": -0.56, "by": -0.205},
+        # The AK-47's atlas: the same source and UVs (the drum has its own).
+        "atlas": "ak47",
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.8773, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
+        "cover": AK_COVER,
         # The pack paints a bright worn rim round every edge, which reads as
         # chalk once the rear sight fills the aimed picture: worn steel
         # stays darker (AK_BARE_MAX).
@@ -368,6 +412,7 @@ WEAPONS = {
         "scale": 0.855,
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
+        "cover": AK_COVER,
         # The pack paints a bright worn rim round every edge, which reads as
         # chalk once the rear sight fills the aimed picture: worn steel
         # stays darker (AK_BARE_MAX).
@@ -881,7 +926,7 @@ def face_parts(obj, spec: dict) -> list[str]:
 
 
 def material_kind(name: str) -> str:
-    if name in ("Optics", "Lens", "Scope", "Drum"):
+    if name in ("Optics", "Lens", "Scope", "Drum", "Cover"):
         return name
     if any(m in name for m in CARTRIDGE_MATERIALS):
         return "Cartridge"
@@ -1507,6 +1552,259 @@ def paint_part(obj, material_name: str, zones: list, finish: dict, size: int):
     return maps
 
 
+COVER_ATTRIBUTE = "cover"
+SOURCE_UV = "SourceUV"
+PLAIN_ATTRIBUTE = "plain"
+
+
+def tag_cover(source: Source, spec: dict):
+    """Marks the faces of the source's islands that lie in the cover's box
+    (`AK_COVER`) and lays them out on fresh UVs of their own, in source
+    space, so every gun built from the same source gets the same layout."""
+    info = spec["cover"]
+    y0, y1, z0, x_max = info["box"]
+    obj = source.obj
+    mesh = obj.data
+    names = {g.index: g.name for g in obj.vertex_groups}
+    loose = [not v.groups or names[max(v.groups, key=lambda g: g.weight).group] == "<none>" for v in mesh.vertices]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    chosen = set()
+    seen = set()
+    for start in bm.verts:
+        if start.index in seen:
+            continue
+        stack, piece = [start], []
+        seen.add(start.index)
+        while stack:
+            v = stack.pop()
+            piece.append(v)
+            for e in v.link_edges:
+                o = e.other_vert(v)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        co = np.array([v.co[:] for v in piece])
+        # Bone-less faces are the optic rail that sits on the cover.
+        if any(loose[v.index] for v in piece):
+            continue
+        if co[:, 1].min() >= y0 and co[:, 1].max() <= y1 and co[:, 2].min() >= z0 and np.abs(co[:, 0]).max() <= x_max:
+            chosen.update(f.index for v in piece for f in v.link_faces)
+    bm.free()
+    flags = [1 if p.index in chosen else 0 for p in mesh.polygons]
+    attr = mesh.attributes.new(COVER_ATTRIBUTE, "INT", "FACE")
+    attr.data.foreach_set("value", flags)
+    # The source's own UVs stay beside the new ones, for carrying its maps
+    # over (`transfer_pack`); the export keeps only the first layer.
+    keep = mesh.uv_layers.active.name
+    source_uv = mesh.uv_layers.new(name=SOURCE_UV)
+    for loop, value in zip(source_uv.data, mesh.uv_layers[keep].data):
+        loop.uv = value.uv
+    mesh.uv_layers.active = mesh.uv_layers[keep]
+    mesh.uv_layers[keep].active_render = True
+    # Unwrap a copy of just those faces, then copy its UVs back.
+    tmp = obj.copy()
+    tmp.data = mesh.copy()
+    bpy.context.scene.collection.objects.link(tmp)
+    bm = bmesh.new()
+    bm.from_mesh(tmp.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not flags[f.index]], context="FACES")
+    bm.to_mesh(tmp.data)
+    bm.free()
+    cover_unwrap(tmp, info)
+    src_uv = tmp.data.uv_layers.active.data
+    dst_uv = mesh.uv_layers.active.data
+    faces = [p for p in mesh.polygons if flags[p.index]]
+    for poly, done in zip(faces, tmp.data.polygons):
+        for li, lj in zip(poly.loop_indices, done.loop_indices):
+            dst_uv[li].uv = src_uv[lj].uv
+    bpy.data.objects.remove(tmp)
+    log(f"  cover: {len(faces)} faces on their own UVs")
+
+
+def cover_unwrap(obj, info: dict):
+    """Angle-based islands as `weapon_finish.unwrap`, but each scaled by
+    how much of it the eye sees before packing: faces that look up or back
+    at the shooter (the cover's top, the leaf) keep full density, the sides
+    `info["side"]`, and the underside and inner faces `info["under"]`, so
+    the texels go where the aimed picture looks."""
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=np.radians(60.0), island_margin=0.0, area_weight=0.0,
+                             correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.active
+    bm.faces.ensure_lookup_table()
+    parent = list(range(len(bm.faces)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for edge in bm.edges:
+        if len(edge.link_faces) != 2:
+            continue
+        a, b = edge.link_faces
+        la = {l.vert: l[uv].uv for l in a.loops if l.vert in edge.verts}
+        lb = {l.vert: l[uv].uv for l in b.loops if l.vert in edge.verts}
+        if all((la[v] - lb[v]).length < 1e-6 for v in edge.verts):
+            parent[find(a.index)] = find(b.index)
+    islands: dict = {}
+    for f in bm.faces:
+        islands.setdefault(find(f.index), []).append(f)
+    for faces in islands.values():
+        area = sum(f.calc_area() for f in faces) or 1.0
+        n = sum((f.normal * f.calc_area() for f in faces), Vector()) / area
+        centre = sum((f.calc_center_median() * f.calc_area() for f in faces), Vector()) / area
+        if n.z < -0.25:
+            factor = info["under"]
+        elif n.z > 0.25 or n.y > 0.5:
+            factor = 1.0
+        else:
+            factor = info["side"]
+        y0, y1, z0 = info["leaf"]
+        if y0 <= centre.y <= y1 and centre.z >= z0:
+            factor *= info["leaf_gain"]
+        loops = [l for f in faces for l in f.loops]
+        mid = sum((l[uv].uv for l in loops), Vector((0.0, 0.0))) / len(loops)
+        for l in loops:
+            l[uv].uv = mid + (l[uv].uv - mid) * factor
+    bm.to_mesh(obj.data)
+    bm.free()
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    size = info["size"]
+    bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, rotate_method="ANY", scale=True,
+                            margin_method="FRACTION", margin=info["finish"]["uv_margin"] / size, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def transfer_pack(obj, spec: dict, size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Bakes the source pack's maps (`pack_maps`), read through the faces'
+    source UVs, onto their new UVs: its colour, ORM, and normal map (turned
+    into the new UVs' tangent space). Returns them as `paint` does."""
+    color, normal, orm = pack_maps(spec)
+    material = obj.data.materials[0]
+    out = []
+    for name, pixels, kind in (("PackColor", color, "EMIT"), ("PackOrm", orm, "EMIT"), ("PackNormal", normal, "NORMAL"),
+                               ("Plain", None, "MASK")):
+        if kind == "MASK":
+            n = weapon_finish.Nodes(material)
+            attr = n.new("ShaderNodeAttribute", _attribute_name=PLAIN_ATTRIBUTE)
+            n.link(n.new("ShaderNodeEmission", Color=attr.outputs["Fac"]).outputs[0], n.out.inputs["Surface"])
+            target = weapon_finish._new_image(name, size)
+            out.append(weapon_finish._bake([obj], material, target, "EMIT", 1)[..., 0].copy())
+            bpy.data.images.remove(target)
+            continue
+        image = bpy.data.images.new(name, pixels.shape[1], pixels.shape[0], alpha=False, float_buffer=True)
+        image.colorspace_settings.name = "Non-Color"
+        rgba = np.concatenate([pixels, np.ones(pixels.shape[:2] + (1,), np.float32)], axis=2)
+        image.pixels.foreach_set(rgba.astype(np.float32).ravel())
+        n = weapon_finish.Nodes(material)
+        uv = n.new("ShaderNodeUVMap", _uv_map=SOURCE_UV)
+        tex = n.new("ShaderNodeTexImage", Vector=uv.outputs["UV"], _image=image, _interpolation="Cubic")
+        if kind == "EMIT":
+            shader = n.new("ShaderNodeEmission", Color=tex.outputs["Color"])
+        else:
+            bump = n.new("ShaderNodeNormalMap", Color=tex.outputs["Color"], _space="TANGENT", _uv_map=SOURCE_UV)
+            shader = n.new("ShaderNodeBsdfPrincipled", Normal=bump.outputs["Normal"])
+        n.link(shader.outputs[0], n.out.inputs["Surface"])
+        target = weapon_finish._new_image(name + "Baked", size, (0.5, 0.5, 1, 1) if kind == "NORMAL" else (0, 0, 0, 1))
+        extra = {"normal_space": "TANGENT"} if kind == "NORMAL" else {}
+        out.append(weapon_finish._bake([obj], material, target, kind, 1, **extra)[..., :3].copy())
+        bpy.data.images.remove(image)
+        bpy.data.images.remove(target)
+    material.node_tree.nodes.clear()
+    material.use_nodes = False
+    obj.data.attributes.remove(obj.data.attributes[PLAIN_ATTRIBUTE])
+    return out[0], out[2], out[1], out[3]
+
+
+def blend_cover(pack: tuple, painted: tuple, info: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The cover's maps: the source's art (its stampings, knurling, markings
+    and wear, `transfer_pack`) with the painted finish's fine detail over
+    it (scan grain, scratches, rounded edges, crevice grime and occlusion),
+    as satin steel rather than the source's matte grey, its bright worn
+    rims held down (`rim_max`)."""
+    pc, pn, po, plain = pack
+    fc, fn, fo = painted
+    blend = info["blend"]
+    lum = lambda c: c @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    flum = lum(fc)
+    rel = np.clip(flum / max(float(np.median(flum)), 1e-4), 0.4, 2.0)
+    base = np.minimum(pc, info["rim_max"])
+    # Plain faces take the cover's mean colour and only the painted detail.
+    m = np.clip(plain, 0.0, 1.0)
+    mean = base[m > 0.5].mean(axis=0) if (m > 0.5).any() else base.mean(axis=(0, 1))
+    base = base * (1.0 - m[..., None]) + mean * m[..., None]
+    pn = pn * (1.0 - m[..., None]) + np.array([0.5, 0.5, 1.0], np.float32) * m[..., None]
+    color = base * info["tone"] * (1.0 + (rel - 1.0) * blend["color"])[..., None]
+    # Whiteout blend of the two normal maps.
+    a, b = pn * 2.0 - 1.0, fn * 2.0 - 1.0
+    normal = np.stack([a[..., 0] + b[..., 0] * blend["normal"], a[..., 1] + b[..., 1] * blend["normal"],
+                       a[..., 2] * b[..., 2]], axis=2)
+    normal = normal / np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-6) * 0.5 + 0.5
+    rough = po[..., 1] * (1.0 - blend["rough"]) + fo[..., 1] * blend["rough"]
+    metal = np.maximum(po[..., 2], fo[..., 2] * blend["metal"])
+    ao = np.minimum(po[..., 0], fo[..., 0])
+    return color.astype(np.float32), normal.astype(np.float32), np.stack([ao, rough, metal], axis=2).astype(np.float32)
+
+
+def paint_cover(objects: dict, spec: dict, key: str):
+    """Moves the cover's faces (`tag_cover`) onto a material of their own,
+    "Cover", and paints its maps if this gun owns the shared set."""
+    info = spec["cover"]
+    body = objects["Body"]
+    flags = np.zeros(len(body.data.polygons), np.int32)
+    body.data.attributes[COVER_ATTRIBUTE].data.foreach_get("value", flags)
+    cover = body.copy()
+    cover.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(cover)
+    for obj, keep in ((cover, 1), (body, 0)):
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if flags[f.index] != keep], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.attributes.remove(obj.data.attributes[COVER_ATTRIBUTE])
+    if info["share"] == key:
+        # The faces the aimed eye looks straight at (the leaf's back and
+        # the block's round it): `blend_cover` paints them plain, without
+        # the source's noisy art magnified over them.
+        plain = cover.data.attributes.new(PLAIN_ATTRIBUTE, "FLOAT", "FACE")
+        x_max, y_max, z_min, facing = info["plain"]
+        world = cover.matrix_world
+        values = []
+        for poly in cover.data.polygons:
+            c = world @ poly.center
+            values.append(1.0 if abs(c.x) < x_max and abs(c.y) < y_max and c.z > z_min and poly.normal.y < -facing else 0.0)
+        plain.data.foreach_set("value", values)
+        log(f"  cover: {int(sum(values))} plain faces")
+        zones = [info["finish"]["default"]] * len(cover.data.polygons)
+        painted = paint_part(cover, "Cover", zones, info["finish"], info["size"])
+        PART_MAPS["cover"] = blend_cover(transfer_pack(cover, spec, info["size"]), painted, info)
+    else:
+        cover.data.materials.clear()
+        cover.data.materials.append(bpy.data.materials.get("Cover") or bpy.data.materials.new("Cover"))
+    bpy.ops.object.select_all(action="DESELECT")
+    with bpy.context.temp_override(active_object=body, selected_editable_objects=[body, cover],
+                                   selected_objects=[body, cover]):
+        bpy.ops.object.join()
+    bpy.context.view_layer.update()
+
+
 def paint_scope(obj, ring_ys: list, rail: float):
     """The riflescope's zones: rubber eye guard and power-ring grip, steel
     rings and bases, anodised tube, bells, and turrets."""
@@ -1824,6 +2122,20 @@ def build_textures(key: str, spec: dict, out: Path, mask=None):
         save_png(out / f"{key}_normal.png", normal, srgb=False)
         save_png(out / f"{key}_orm.png", orm, srgb=False)
         return
+    color, normal, orm = pack_maps(spec)
+    if mask is not None:
+        color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
+    log("  roughness mean", float(orm[..., 1].mean()), "metal mean", float(orm[..., 2].mean()),
+        "ao mean", float(orm[..., 0].mean()))
+    save_png(out / f"{key}_albedo.png", color, srgb=True)
+    save_png(out / f"{key}_normal.png", normal, srgb=False)
+    save_png(out / f"{key}_orm.png", orm, srgb=False)
+
+
+def pack_maps(spec: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A source pack's colour (sRGB), normal (OpenGL) and ORM maps at
+    TEXTURE_SIZE, refinished as its spec says (rows from the bottom)."""
+    textures = spec["textures"]
     if isinstance(textures, dict):
         # Separate maps: colour, normal, metallic, roughness, and occlusion
         # if the pack has one.
@@ -1855,13 +2167,7 @@ def build_textures(key: str, spec: dict, out: Path, mask=None):
     metal = orm[..., 2] > 0.5
     orm[..., 1] = np.where(metal, np.maximum(orm[..., 1], METAL_ROUGHNESS_MIN), orm[..., 1])
     color = np.where(metal[..., None], np.minimum(color, spec.get("bare_max", BARE_STEEL_MAX)), color)
-    if mask is not None:
-        color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
-    log("  roughness mean", float(orm[..., 1].mean()), "metal mean", float(orm[..., 2].mean()),
-        "ao mean", float(orm[..., 0].mean()))
-    save_png(out / f"{key}_albedo.png", color, srgb=True)
-    save_png(out / f"{key}_normal.png", normal, srgb=False)
-    save_png(out / f"{key}_orm.png", orm, srgb=False)
+    return color, normal, orm
 
 
 def save_maps(key: str, out: Path, color: np.ndarray, normal: np.ndarray, orm: np.ndarray):
@@ -1928,11 +2234,12 @@ IMPORT_SUBRESOURCES = """_subresources={{
 }}"""
 
 
-def write_import(key: str, out: Path, folder: str):
+def write_import(key: str, out: Path, folder: str, shared: dict | None = None):
     """Points the glb's materials at the .tres files. Godot fills in the rest
     of the file on import."""
     path = out / f"{key}.glb.import"
-    material = f"res://assets/weapons/{folder}/{key}.tres"
+    shared = dict(shared or {})
+    material = shared.pop("Weapon", f"res://assets/weapons/{folder}/{key}.tres")
     # A weapon with a riflescope or a drum maps its "Scope" or "Drum" to
     # that part's own painted maps.
     scope = ""
@@ -1940,6 +2247,9 @@ def write_import(key: str, out: Path, folder: str):
         if (out / f"{key}_{part}.tres").exists():
             scope += (f'"{part_material}": {{\n"use_external/enabled": true,\n'
                       f'"use_external/path": "res://assets/weapons/{folder}/{key}_{part}.tres"\n}},\n')
+    # Maps another weapon paints and shares (the AK pattern's cover).
+    for part_material, part_path in shared.items():
+        scope += f'"{part_material}": {{\n"use_external/enabled": true,\n"use_external/path": "{part_path}"\n}},\n'
     sub = IMPORT_SUBRESOURCES.format(shared=SHARED, material=material, scope=scope)
     if path.exists():
         text = path.read_text()
@@ -1974,8 +2284,10 @@ def export(objects: dict, path: Path):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects.values():
         obj.select_set(True)
-        for layer in list(obj.data.uv_layers)[1:]:
-            obj.data.uv_layers.remove(layer)
+        for name in [layer.name for layer in obj.data.uv_layers][1:]:
+            layer = obj.data.uv_layers.get(name)
+            if layer is not None:
+                obj.data.uv_layers.remove(layer)
     # The source's custom normals carry its smoothing and go out as they are.
     bpy.context.view_layer.objects.active = next(iter(objects.values()))
     bpy.ops.export_scene.gltf(
@@ -2169,6 +2481,9 @@ def build(key: str):
     out = WEAPONS_DIR / spec["dir"]
     out.mkdir(parents=True, exist_ok=True)
     source = Source(spec)
+    # Before any edit, so every gun from this source lays it out alike.
+    if "cover" in spec:
+        tag_cover(source, spec)
     if "subdivide" in spec:
         subdivide(source, spec["subdivide"])
     if "stretch" in spec:
@@ -2227,6 +2542,8 @@ def build(key: str):
                 obj.data.attributes.remove(attr)
     if "scope" in spec:
         objects["Scope"] = riflescope(spec)
+    if "cover" in spec:
+        paint_cover(objects, spec, key)
     if "drum" in spec:
         drum = objects["Magazine"]
         PART_MAPS["drum"] = paint_part(drum, "Drum", ["black_paint"] * len(drum.data.polygons), DRUM_FINISH,
@@ -2255,14 +2572,27 @@ def build(key: str):
     export(objects, out / f"{stem}.glb")
     if painted is not None:
         save_maps(stem, out, *painted)
+        write_material(stem, out, spec["dir"])
+    elif "atlas" in spec:
+        # Wears another weapon's maps (same source, same UVs): no set of
+        # its own to keep in video memory.
+        for suffix in ("_albedo.png", "_normal.png", "_orm.png", ".tres"):
+            for stale in (out / f"{stem}{suffix}", out / f"{stem}{suffix}.import"):
+                stale.unlink(missing_ok=True)
     else:
         build_textures(stem, spec, out, uv_mask(objects))
-    write_material(stem, out, spec["dir"])
-    for part in ("scope", "drum"):
+        write_material(stem, out, spec["dir"])
+    for part in ("scope", "drum", "cover"):
         if part in PART_MAPS:
             save_maps(f"{stem}_{part}", out, *PART_MAPS.pop(part))
             write_material(f"{stem}_{part}", out, spec["dir"])
-    write_import(stem, out, spec["dir"])
+    shared = {}
+    if "cover" in spec:
+        owner = spec["cover"]["share"]
+        shared["Cover"] = f"res://assets/weapons/{WEAPONS[owner]['dir']}/{owner}_cover.tres"
+    if "atlas" in spec:
+        shared["Weapon"] = f"res://assets/weapons/{WEAPONS[spec['atlas']]['dir']}/{spec['atlas']}.tres"
+    write_import(stem, out, spec["dir"], shared)
     patch_scene(spec, markers)
     (out / f"{stem}.json").write_text(
         json.dumps(

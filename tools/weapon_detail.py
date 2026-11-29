@@ -120,7 +120,7 @@ def _materials():
             continue
         stem = tres.stem
         folder = tres.parent
-        for suffix, material in (("_scope", "Scope"), ("_drum", "Drum")):
+        for suffix, material in (("_scope", "Scope"), ("_drum", "Drum"), ("_cover", "Cover")):
             if stem.endswith(suffix):
                 yield tres, folder / f"{stem[: -len(suffix)]}.glb", material
                 break
