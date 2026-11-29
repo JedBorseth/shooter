@@ -217,7 +217,7 @@ OPTIONAL_ART_DECALS = [
     ("ClawMarksBayOne", "claw_marks_decal_2", -11.7, 1.5, 33.0, "+z", 1.1),
     ("ScorchArtBreach", "scorch_decal_1", 10.4, 0.0, 2.8, "down", 4.5),
     ("SootArtProd", "soot_plume_wall_decal_1", -16.8, 3.0, -8.8, "-x", 3.6),
-    ("GraffitiArt1", "graffiti_warning_1", 28.6, 2.1, -26.0, "-z", 2.4),
+    ("GraffitiArt1", "graffiti_warning_1", 28.6, 2.23, -26.0, "-z", 2.0),
     ("GraffitiArt2", "graffiti_warning_2", 43.9, 2.0, -4.5, "+x", 2.2),
     ("GraffitiArt3", "graffiti_warning_3", -4.5, 2.25, -26.44, "+z", 2.4),
 ]
@@ -261,12 +261,13 @@ def _euler_transform(x: float, y: float, z: float, rx_deg: float, ry_deg: float,
     return "Transform3D(" + ", ".join(_fmt(v) for v in vals) + ")"
 
 
-# Local +X is screen right, +Z is down, and -Y projects into the wall.
+# Decal UVs use screen right along local +X and screen up along local +Z.
+# Use a right-handed basis and project on both sides of the wall plane.
 _WALL_DECAL_BASES = {
-    "-z": (1, 0, 0, 0, 0, 1, 0, -1, 0),
-    "+z": (-1, 0, 0, 0, 0, -1, 0, -1, 0),
-    "+x": (0, 0, 1, -1, 0, 0, 0, -1, 0),
-    "-x": (0, 0, -1, 1, 0, 0, 0, -1, 0),
+    "-z": (1, 0, 0, 0, 0, -1, 0, 1, 0),
+    "+z": (-1, 0, 0, 0, 0, 1, 0, 1, 0),
+    "+x": (0, 0, 1, 1, 0, 0, 0, 1, 0),
+    "-x": (0, 0, -1, -1, 0, 0, 0, 1, 0),
 }
 
 

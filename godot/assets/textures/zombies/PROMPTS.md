@@ -484,7 +484,7 @@ lettering and textures are original Warehouse art.
 Top-down orthographic photoreal game decal texture of a charred black-and-ash fire scorch mark on transparent background. Deep blackened carbonized center fading outward into radial soot streaks, grey-white wood ash flecks, and faint reddish-brown heat-baked concrete discoloration at the irregular feathering rim. Completely matte dry soot surface, no flames, no glowing embers, no concrete slab background, no drop shadow, generous genuine transparent alpha around all edges. Gritty abandoned industrial warehouse apocalypse style.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `scorch_decal_2.png`
 
@@ -492,7 +492,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Top-down orthographic photoreal game decal texture of an elongated charred burn scar and ash drift on genuine transparent alpha. Dark blistered soot core with patchy pale grey ash smears and scattered tiny black charcoal crumbs tapering softly to transparent edges. Matte dry finish, neutral flat lighting with no directional shadows, no flames, no floor texture behind it. Realistic industrial fire damage decal.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `soot_plume_wall_decal_1.png`
 
@@ -500,7 +500,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Front-on orthographic photoreal game wall decal texture of a rising black fire soot plume stain on genuine transparent alpha. Dense oily carbon black at the bottom center, billowing and fanning upward into feathery dark grey and brownish-black smoke streaks and vertical greasy condensate trails. Matte soot, no wall concrete visible behind it, flat neutral lighting, generous genuine transparent alpha around top, left, and right edges. Realistic warehouse fire damage.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border. Reduced RGB brightness to 34% with the alpha channel held fixed so the pale generated wisps read as soot on the wall.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border. Reduced RGB brightness to 34% with the alpha channel held fixed so the pale generated wisps read as soot on the wall.
 
 ### `burned_concrete_albedo.png`
 
@@ -532,7 +532,7 @@ Center-cropped and Lanczos-resampled to 1024×1024 RGB in Pillow. Blended the tw
 Front-on orthographic photoreal horror game wall decal on genuine transparent alpha: three frantic dried dark crimson bloody human handprints sliding downward with finger drag streaks and small coagulated drips. Deep oxidized dried-blood oxblood and dark brown-red tones, slight wet sheen in thick patches, rough gritty palm texture. No wall background, no drop shadow, generous genuine transparent alpha around all edges. Black Ops Zombies horror aesthetic.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `blood_handprints_decal_2.png`
 
@@ -540,7 +540,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Front-on orthographic photoreal horror game wall decal on genuine transparent alpha: a desperate smeared bloody handprint pressed and dragged sideways with four streaked fingertip trails and tiny dark red spatter droplets. Deep dark dried oxblood crimson with brownish dried edges. No wall background, no shadows, generous genuine transparent alpha around all edges.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `claw_marks_decal_1.png`
 
@@ -548,7 +548,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Front-on orthographic photoreal horror game decal on genuine transparent alpha: four jagged parallel claw scratch gouges raked diagonally downward through grime, smeared with dark dried crimson blood and chipped grey concrete dust along the torn edges. Gritty realistic industrial horror detail, flat lighting, no wall background, generous genuine transparent alpha around all edges.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `claw_marks_decal_2.png`
 
@@ -556,7 +556,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Front-on orthographic photoreal horror game decal on genuine transparent alpha: frantic overlapping vertical scratch marks and broken fingernail claw scrapes stained with dark oxidized dried blood and soot. Compact cluster suitable for a door jamb or window sill. No background surface, no shadow, genuine transparent alpha around all edges.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `blood_pool_decal_1.png`
 
@@ -564,7 +564,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Top-down orthographic photoreal horror game floor decal on genuine transparent alpha: an irregular pooled puddle of dark coagulated blood with small satellite splash droplets and a short drag tail along one edge. Very dark oxblood crimson center transitioning to dried rust-brown crusts at the irregular rim. Flat diffuse lighting without specular white glares baked in, no floor behind it, generous genuine transparent alpha around all edges.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `graffiti_warning_1.png`
 
@@ -572,7 +572,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×1024 RGBA wi
 Front-on orthographic photoreal horror game wall decal on genuine transparent alpha: frantic hand-scrawled warning text reading "THEY COME AT NIGHT" painted roughly in dripping dark dried blood-red and smeared charcoal soot. Uneven panicked all-caps brushstrokes with paint drips and dry-brush scratches. Original industrial horror survivor graffiti, no background wall, no icons or logos, generous genuine transparent alpha around all edges. Wide 2:1 composition, exactly the quoted words and no other lettering.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `graffiti_warning_2.png`
 
@@ -580,7 +580,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA wit
 Front-on orthographic photoreal horror game wall decal on genuine transparent alpha: frantic hand-scrawled warning text reading "DO NOT OPEN" with a rough jagged underline, smeared in dripping dark oxblood red paint and grime. Uneven desperate brush/finger strokes, drips running down from the letters. No wall background, no logos, generous genuine transparent alpha around all edges. Wide 2:1 composition, exactly the quoted words and no other lettering.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `graffiti_warning_3.png`
 
@@ -588,7 +588,7 @@ Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA wit
 Front-on orthographic photoreal horror game wall decal on genuine transparent alpha: frantic hand-scrawled survivor graffiti reading "NO WAY OUT" in faded flaking off-white chalky spray paint over smeared dark soot and a faint dried blood hand swipe at the corner. Rough panicked uneven all-caps letters, dripping edges. No wall background, no logos, generous genuine transparent alpha around all edges. Wide 2:1 composition, exactly the quoted words and no other lettering.
 ```
 
-Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA with Pillow Lanczos resampling. Centered with a 6% transparent margin on each axis. Verified a fully transparent border.
+Trimmed to the visible alpha bounds and fit proportionally to 1024×512 RGBA with Pillow Lanczos resampling. Centered with at least a 6% transparent margin on each axis. Verified a fully transparent border.
 
 ### `flame_apocalypse_8x4.png`
 
