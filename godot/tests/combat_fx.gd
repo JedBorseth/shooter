@@ -50,6 +50,7 @@ const MAPS := {
 		"ray": [Vector3(1.0, 1.4, 19), Vector3(1.0, 1.4, 40)],
 		"shift": 0.7,
 		"mirror": true,
+		"surfaces_shift": 1.5,
 	},
 }
 ## The player's feet, looking down -Z at the cover wall (its face at z = -1.6).
@@ -305,21 +306,32 @@ func _capture() -> void:
 		# Holes per surface class, close up: a row of each on the wall.
 		if effects != null and effects.has_method("exit_impact") and _wants("surfaces"):
 			var looks := ["concrete", "metal", "wood", "glass", "dirt"]
+			# Moved along the wall (`surfaces_shift`) to a plain stretch,
+			# clear of the doors and the panel's shadow, with the dummies
+			# (and their health labels) stood out of view meanwhile.
+			var along := float(MAPS[_map].get("surfaces_shift", 0.0))
+			if OS.get_environment("FX_SURF_SHIFT").is_valid_float():
+				along = float(OS.get_environment("FX_SURF_SHIFT"))
+			var shift := _right * along
 			for row in looks.size():
 				for column in 4:
-					var at := _w(Vector3(-16.9 + column * 0.24, 2.75 - row * 0.24, -1.6))
+					var at := _w(Vector3(-16.9 + column * 0.24, 2.75 - row * 0.24, -1.6)) + shift
 					effects.impact(at, _normal, looks[row], true)
 			for column in 2:
 				effects.exit_impact(
-					_w(Vector3(-15.8 + column * 0.3, 2.5, -1.6)), _normal, "concrete", true
+					_w(Vector3(-15.8 + column * 0.3, 2.5, -1.6)) + shift, _normal, "concrete", true
 				)
-			var close := _w(Vector3(-16.4, 0.1, -0.2))
+			var close := _w(Vector3(-16.4, 0.1, -0.2)) + shift
+			for i in _soldiers.size():
+				_soldiers[i].global_position = _w(STAND + Vector3(i * 2.0 - 1.0, 0, 8))
 			for frames: int in [3, 8, 20, 50, 100]:
 				for i in frames:
 					_player.global_position = close
-					_player.set_look(_yaw(0.0), 0.3)
+					_player.set_look(_yaw(0.2), 0.3)
 					await process_frame
 				await _shot("%s_surfaces_%03d" % [preset, frames])
+			for i in _soldiers.size():
+				_soldiers[i].global_position = _w(TARGETS[i])
 		# Tracers from other shooters (a bolt rifle: every round is one): across
 		# the view at 15 m and 45 m, and one passing close to the camera. On
 		# the Testing Area they fly past the low cover wall; elsewhere the

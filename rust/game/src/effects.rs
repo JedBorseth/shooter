@@ -73,7 +73,7 @@ const SCORCH_SIZE: f32 = 3.4;
 /// close up.
 pub const SHAKE_RADIUS: f32 = 22.0;
 /// Seconds an impact's particles can last; the node is hidden after this.
-const IMPACT_LIFETIME: f32 = 1.4;
+const IMPACT_LIFETIME: f32 = 2.4;
 /// Blood reaches a wall this far behind the target (metres).
 pub const SPLAT_REACH: f32 = 2.0;
 /// A spatter closer than this (metres) to an earlier one replaces it.
