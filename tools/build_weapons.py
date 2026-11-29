@@ -154,7 +154,7 @@ AK_COVER = {
     # How the painted finish goes over the source's art (`blend_cover`):
     # shares of its colour variation, normal detail, roughness and
     # metallic; the source colour's ceiling (sRGB) and a tone on it.
-    "blend": {"color": 0.6, "normal": 1.0, "rough": 0.85, "metal": 0.75},
+    "blend": {"color": 0.6, "normal": 0.5, "rough": 0.85, "metal": 0.75},
     "rim_max": 0.25,
     # Plain faces (`paint_cover`): |x| and |y| under, z above (view space,
     # metres from the rear sight's aiming point), and how squarely they
@@ -468,6 +468,8 @@ WEAPONS = {
             "MagRelease": "RELEASE",
         },
         "drop": ["OpticRail"],
+        # The walnut grip panel on the atlas (`checkered_grips`).
+        "grips": {"box": (1200, 0, 1580, 830)},
         "markers": {
             "Muzzle": "FX_FIRE",
             "Ejection": (-0.011, -0.035, 0.075),
@@ -571,6 +573,14 @@ WEAPONS = {
             None: "OpticRail",
         },
         "pivots": {"Trigger": "TRIGGER", "MagRelease": "MAG_RELEASE"},
+        # The pack paints its trigger, bolt and catches near-white, which the
+        # derived maps make bright bare steel (a pale blue trigger in the sky's
+        # reflection): the trigger takes the receiver's black finish, and
+        # bare steel stays at most mid-grey. Its painted grime is evened out
+        # (blotchy at game scale).
+        "refinish": {"Trigger": (0.3, 0.56)},
+        "bare_max": 0.34,
+        "even_out": 0.6,
         # The scope mount's block would stand in the sight picture; a red
         # dot brings its own riser.
         "drop": ["OpticRail"],
@@ -593,6 +603,9 @@ WEAPONS = {
         "textures": [CLASSIC / f"M14/T_M14_{s}.png" for s in ("C", "N", "RMAO")],
         # The pack's placeholder serial ("11254789VN") on the receiver's
         # left side: painted over with the plain coat beside it.
+        # The pack paints a bright worn rim round every edge (an outline
+        # at the hip): worn steel stays darker, as on the AK pattern.
+        "bare_max": AK_BARE_MAX,
         "erase": [M14_SERIAL],
         "normal_dx": True,
         # An M14 is 1118 mm long; 7.62x51 mm rounds.
@@ -642,6 +655,9 @@ WEAPONS = {
         "textures": [CLASSIC / f"M14/T_M14_{s}.png" for s in ("C", "N", "RMAO")],
         # The pack's placeholder serial ("11254789VN") on the receiver's
         # left side: painted over with the plain coat beside it.
+        # The pack paints a bright worn rim round every edge (an outline
+        # at the hip): worn steel stays darker, as on the AK pattern.
+        "bare_max": AK_BARE_MAX,
         "erase": [M14_SERIAL],
         "normal_dx": True,
         "wood_to": {"color": (0.27, 0.285, 0.215), "roughness": 0.74, "keep": 0.7, "flatten": 0.85,
@@ -728,6 +744,10 @@ WEAPONS = {
             "default": "steel",
             "unwrap": True,
             "seam_fix": "edges",
+            # Texels where the eye is: the action and forend (and its
+            # camouflage) at full density, the butt behind the cheek and the
+            # barrel's far end less.
+            "density": {"eye": (0.0, -0.05, 0.0), "near": 0.3, "floor": 0.4, "under": 0.6, "behind": (-0.12, 0.4)},
             "zones": [
                 {"zone": "bolt", "parts": ["BOLT"]},
                 {"zone": "fibreglass", "parts": ["CHEEK"]},
@@ -1514,6 +1534,9 @@ SCOPE_FINISH = {
     "unwrap": True,
     "seam_fix": True,
     "uv_margin": 6.0,
+    # Rings and turret caps are thin, round-edged parts: full edge wear
+    # drew a bright outline round every one of them.
+    "wear_gain": 0.4,
     "wear_radius": 0.003,
     "scratch_depth": 0.06,
     "markings": [{"text": "3.5-10 X 40", "at": (0.098, 0.0), "side": "-x", "size": 0.0042}],
@@ -2108,14 +2131,77 @@ def erase(pixels: np.ndarray, patch: tuple, feather: int = 3):
     pixels[r0:r1, x0:x1] = pixels[r0:r1, x0:x1] * (1.0 - weight) + source * weight
 
 
+def checkered_grips(color, normal, orm, info: dict):
+    """Re-tones a pack's checkered wooden grip panels inside `box` (texels
+    from the atlas's top-left): the source paints the checkering as light
+    dots on flat orange wood, which read as sparkle on a flat panel. Real
+    checkering is cut into the wood, so the grooves go darker than the
+    flats and the panel's colour deepens toward a walnut; the normal map's
+    finest bumps are softened (they aliased into sparkle) and the panel is
+    a little rougher."""
+    x0, y0, x1, y1 = info["box"]
+    size = color.shape[0]
+    rows = slice(size - y1, size - y0)  # rows from the bottom
+    cols = slice(x0, x1)
+    c = color[rows, cols]
+    lum = c @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    wood = ((c[..., 0] - c[..., 2]) > 0.06) & (c[..., 0] >= c[..., 1])
+
+    def blur(img, r):
+        out = img.copy()
+        for axis in (0, 1):
+            acc = np.zeros_like(out)
+            for k in range(-r, r + 1):
+                acc += np.roll(out, k, axis)
+            out = acc / (2 * r + 1)
+        return out
+
+    fine = lum - blur(lum, 2)
+    base = blur(c, 2)
+    # Grooves (the light dots' rims) darker, flats a deeper walnut.
+    shade = np.clip(1.0 - info.get("groove", 2.5) * np.abs(fine), 0.55, 1.0)
+    walnut = base * np.array(info.get("tint", (0.82, 0.72, 0.66)), np.float32)
+    new = walnut * shade[..., None]
+    w = wood[..., None].astype(np.float32)
+    color[rows, cols] = c * (1.0 - w) + new * w
+    n = normal[rows, cols]
+    normal[rows, cols] = n * (1.0 - 0.5 * w) + blur(n, 1) * 0.5 * w
+    o = orm[rows, cols]
+    o[..., 1] = np.where(wood, np.maximum(o[..., 1], info.get("rough", 0.6)), o[..., 1])
+    log(f"  grips: {wood.mean():.0%} of the box re-toned")
+    return color, normal, orm
+
+
+def even_out(color: np.ndarray, share: float) -> np.ndarray:
+    """Takes `share` of the colour's broad blotches out (its 65-texel blur
+    against the mean of its dark finish), keeping the fine detail: a
+    pack's painted grime that read as blotchy wear at game scale."""
+    lum = color @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+    def box(img, r):
+        c = np.cumsum(np.cumsum(np.pad(img, r + 1, mode="edge"), 0), 1)
+        n = 2 * r + 1
+        return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[: img.shape[0], : img.shape[1]] / (n * n)
+
+    broad = box(lum, 32)
+    dark = lum < 0.3
+    mean = float(lum[dark].mean()) if dark.any() else float(lum.mean())
+    # Only the dark finish: worn bright parts keep their own tone.
+    k = np.clip((0.35 - broad) / 0.1, 0.0, 1.0) * share
+    scale = np.clip((lum - (broad - mean) * k) / np.maximum(lum, 1e-4), 0.5, 1.6)
+    return (color * scale[..., None]).astype(np.float32)
+
+
 def build_textures(key: str, spec: dict, out: Path, mask=None):
     textures = spec["textures"]
     if isinstance(textures, list) and len(textures) == 1:
         color = resize(load_pixels(textures[0], True), TEXTURE_SIZE)[..., :3]
+        if "even_out" in spec:
+            color = even_out(color, spec["even_out"])
         normal, orm = derived_maps(color)
         metal = orm[..., 2] > 0.5
         orm[..., 1] = np.where(metal, np.maximum(orm[..., 1], METAL_ROUGHNESS_MIN), orm[..., 1])
-        color = np.where(metal[..., None], np.minimum(color, BARE_STEEL_MAX), color)
+        color = np.where(metal[..., None], np.minimum(color, spec.get("bare_max", BARE_STEEL_MAX)), color)
         if mask is not None:
             color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
         save_png(out / f"{key}_albedo.png", color, srgb=True)
@@ -2162,6 +2248,8 @@ def pack_maps(spec: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     for patch in spec.get("erase", []):
         for maps in (color, normal, orm):
             erase(maps, patch)
+    if "grips" in spec:
+        color, normal, orm = checkered_grips(color, normal, orm, spec["grips"])
     # Weapon steel is blued, parkerised, or worn, never polished: below
     # this roughness bare edges read as chrome in first person.
     metal = orm[..., 2] > 0.5

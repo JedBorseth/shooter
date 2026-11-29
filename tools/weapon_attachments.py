@@ -34,7 +34,10 @@ def suppressor() -> dict:
     can = lathe("Can", [
         (0.0, 0.0045), (0.0, 0.0125), (0.003, 0.0128), (0.0115, 0.0128), (0.013, 0.0138), (0.014, 0.0138),
         (0.018, r - 0.0004), (0.0195, r), (0.1675, r), (0.1695, r - 0.0011), (0.172, 0.0150),
-        (0.172, 0.0072), (0.1705, 0.0058), (0.1705, 0.0045),
+        # The front cap: a counterbore round the exit, stepping down a cone
+        # (the blast baffle's face, seen through it) to the 9 mm bore.
+        (0.172, 0.0098), (0.1712, 0.0092), (0.1688, 0.0088), (0.1684, 0.0080), (0.1650, 0.0050),
+        (0.1645, 0.0045),
     ], 48, "Y")
     bevel(can, 0.0004, 1)
     # The collar's wrench flats.
@@ -54,7 +57,14 @@ def suppressor() -> dict:
             g = box(f"Knurl{k}", (-0.0005, 0.0032, 0.0122), (0.0005, 0.0108, 0.0140))
             g.data.transform(Matrix.Rotation(2.0 * np.pi * k / 36, 4, "Y"))
             knurl.append(g)
-        return holes + knurl
+        # Two shallow ring grooves turned into the tube behind each cap,
+        # and the seam where the front cap screws onto it.
+        rings = [lathe(f"Ring{y}", [(y - 0.0006, r - 0.0004), (y - 0.0006, r + 0.001), (y + 0.0006, r + 0.001),
+                                     (y + 0.0006, r - 0.0004)], 48, "Y")
+                 for y in (0.030, 0.034, 0.150, 0.154)]
+        seam = [lathe("CapSeam", [(0.1608, r - 0.00025), (0.1608, r + 0.001), (0.1614, r + 0.001),
+                                   (0.1614, r - 0.00025)], 48, "Y")]
+        return holes + knurl + rings + seam
     can = cut_detail(can, front)
     group(can, "cerakote")
     parts = [can]

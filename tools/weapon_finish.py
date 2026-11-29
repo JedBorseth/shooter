@@ -458,7 +458,7 @@ FINISHES = {
     "ak_steel": {
         "id": 28,
         "color": (0.1, 0.102, 0.11),
-        "roughness": 0.42,
+        "roughness": 0.56,
         "metallic": 0.8,
         "bare": ((0.36, 0.36, 0.37), 0.34, 1.0),
         "wear": 0.6,
@@ -498,7 +498,9 @@ SCANS = {
     "steel": {"set": "Metal046B", "tile": 0.18, "tint": 0.4, "rough": 0.65, "bump": 0.00002},
     "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.55, "bump": 0.00002},
     # Blued steel: fine scratches and polishing marks in the sheen.
-    "ak_steel": {"set": "Metal038", "tile": 0.25, "tint": 0.2, "rough": 0.45, "bump": 0.00001},
+    # (Gently: a stronger roughness swing and bump sparkled as white
+    # speckle on the AK's dust cover at the hip.)
+    "ak_steel": {"set": "Metal038", "tile": 0.25, "tint": 0.15, "rough": 0.2, "bump": 0.000004},
     # (Its roughness follows the scan only gently: a bigger swing sparkled
     # as grain in the sun.)
     "blued": {"set": "Metal038", "tile": 0.25, "tint": 0.12, "rough": 0.22, "bump": 0.000006},
