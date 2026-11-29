@@ -271,15 +271,17 @@ func _coop_second_wind(server: NetServer, host: int, friend: int) -> void:
 	_check(server.player_points(friend) == 0, "Co-op pays 1500 for Second Wind")
 	server.debug_down(host)
 	server.debug_teleport(friend, server.player_position(host) + Vector3(1, 0, 0))
-	var started := Time.get_ticks_msec()
+	# Measure authoritative simulation ticks. A process frame can run more
+	# than one physics step after loading or during CI scheduling pauses.
+	var started := server.server_tick()
 	server.debug_interact(friend, true)
 	_check(
-		await _wait_for(func() -> bool: return not server.player_downed(host), 3),
+		await _wait_for(func() -> bool: return not server.player_downed(host), 5),
 		"Second Wind revives a teammate"
 	)
 	server.debug_interact(friend, false)
-	var elapsed := Time.get_ticks_msec() - started
-	_check(elapsed >= 1300 and elapsed <= 2400, "Co-op Second Wind revives in about 1.5 s")
+	var elapsed := float(server.server_tick() - started) / Engine.physics_ticks_per_second
+	_check(elapsed >= 1.45 and elapsed <= 1.65, "Co-op revive takes 1.5 s (%.2f)" % elapsed)
 
 
 func _check_power_and_drinks(server: NetServer, already_powered := false) -> void:
