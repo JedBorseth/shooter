@@ -212,12 +212,20 @@ PLAYER_STARTS = [(36.5, -13.8, -90), (38.5, -14.2, -90), (36.5, -8.2, -90), (38.
 # Live lights. Work lights are dim flickering amber emergency lamps on from
 # the start (shadowless; firelight carries the primary warm mood); power lights
 # come on with the power, from the switch outwards.
+# Work lights: the survivors' LED floods on tripods (Poly Haven's flood
+# lights), (x, z, yaw): yaw 0 faces +z, 90 faces +x. Their cold light is the
+# counterpoint to the fires; it is baked with its shadows.
 WORK_LIGHTS = [
-    (34.0, 7.6, -11.0),
-    (-6.0, 7.6, -14.0),
-    (-10.0, 7.6, 24.0),
-    (28.0, 7.6, 22.0),
+    (2.0, -9.5, -90.0),
+    (-13.5, -1.5, 150.0),
+    (40.5, 19.5, -90.0),
+    (37.0, -2.2, 215.0),
 ]
+WORK_LIGHT_MODEL = "res://assets/props/work_lights/work_light_tripod.gltf"
+# The flood heads' height and reach forward of the tripod's centre, and how
+# far they tilt down.
+WORK_LIGHT_HEAD = (1.58, 0.4)
+WORK_LIGHT_TILT = 18.0
 POWER_LIGHTS = [
     (37.0, 8.0, -6.0),
     (22.0, 8.0, -12.0),
@@ -440,13 +448,37 @@ class Builder:
         self.subs: list[str] = []
         self.nodes: list[str] = []
         self.ext_ids: dict[str, str] = {}
+        # Resources the rest of the scene (the photo pass) uses under ids
+        # this script owns: each keeps its id, and new numbers skip them, so
+        # a change in what this script declares never repoints them.
+        self.pinned: dict[str, str] = {}
+        paths = {blk.id: re.search(r'path="([^"]+)"', blk.text).group(1)
+                 for blk in blocks if blk.kind == "ext" and blk.id.startswith("zl_")}
+        self.pinned_kind = {paths[blk.id]: re.search(r'type="([^"]+)"', blk.text).group(1)
+                            for blk in blocks if blk.kind == "ext" and blk.id.startswith("zl_")}
+        for blk in blocks:
+            if blk.kind == "node" and not blk.path.startswith(TAIL_ROOTS):
+                for rid in re.findall(r'ExtResource\("(zl_[^"]+)"\)', blk.text):
+                    if rid in paths:
+                        self.pinned[paths[rid]] = rid
+        self.next_n = 1
         self.sub_n = 0
         # Everything the new layout occupies, to clear stock and racks from.
         self.claims: list[tuple[float, float, float, float, float, float]] = []
 
-    def ext(self, kind: str, path: str) -> str:
+    def ext(self, kind: str, path: str, rid: str = "") -> str:
+        """Declares an external resource. Ids are numbered in order, and the
+        rest of the scene (the photo pass) reuses some of them, so a new
+        resource takes a named `rid` rather than shifting the numbers."""
         if path not in self.ext_ids:
-            rid = "zl_%d" % (len(self.ext_ids) + 1)
+            if path in self.pinned:
+                rid = self.pinned[path]
+            elif not rid:
+                taken = set(self.pinned.values())
+                while "zl_%d" % self.next_n in taken:
+                    self.next_n += 1
+                rid = "zl_%d" % self.next_n
+                self.next_n += 1
             self.ext_ids[path] = rid
             self.exts.append(f'[ext_resource type="{kind}" path="{path}" id="{rid}"]')
         return self.ext_ids[path]
@@ -741,6 +773,8 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
         f"light_color = {MOON['color']}",
         f"light_energy = {MOON['energy']}",
         "light_angular_distance = 0.5",
+        # Static: baked with its shadows. A dynamic light bakes only its
+        # bounce, and scripts/warehouse.gd draws it live without shadows.
         "light_bake_mode = 1",
         "shadow_enabled = true",
         "sky_mode = 0",
@@ -762,27 +796,39 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
             f"spot_attenuation = {fmt(MOON_SPILL['attenuation'])}",
             "spot_angle_attenuation = 0.6",
         ])
-    fx = b.ext("Script", "res://scripts/warehouse_fx.gd")
+    # Declared here, as before, so the numbered ids the photo pass shares
+    # (warehouse_fx, baked_lights) stay put.
+    b.ext("Script", "res://scripts/warehouse_fx.gd")
+    apoc.emit(b, root, art_decal, report)
+    tripod = b.ext("PackedScene", WORK_LIGHT_MODEL, rid="zl_tripod")
     b.node("WorkLights", root, "Node3D")
-    for i, (x, y, z) in enumerate(WORK_LIGHTS):
-        b.node(f"Work{i}", f"{root}/WorkLights", "SpotLight3D", props=[
-            f"transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, {fmt(x)}, {fmt(y)}, {fmt(z)})",
-            "light_color = Color(1, 0.68, 0.36, 1)",
-            "light_energy = 4.8",
-            "light_volumetric_fog_energy = 1.2",
+    b.node("Floods", f"{root}/WorkLights", "Node3D", props=[f'script = ExtResource("{baked}")'])
+    for i, (x, z, yaw) in enumerate(WORK_LIGHTS):
+        b.node(f"Tripod{i}", f"{root}/WorkLights", instance=tripod, props=[f"transform = {transform(x, HALL_Y, z, yaw)}"])
+        a, t = math.radians(yaw), math.radians(WORK_LIGHT_TILT)
+        up, ahead = WORK_LIGHT_HEAD
+        f = (math.sin(a), 0.0, math.cos(a))
+        d = (f[0] * math.cos(t), -math.sin(t), f[2] * math.cos(t))  # the beam
+        # A light shines down its -z: basis z = -d, x = up x z, y = z x x.
+        zx, zy, zz = -d[0], -d[1], -d[2]
+        xx, xy, xz = zz, 0.0, -zx
+        n = math.hypot(xx, xz)
+        xx, xz = xx / n, xz / n
+        yx, yy, yz = zy * xz - zz * xy, zz * xx - zx * xz, zx * xy - zy * xx
+        basis = ", ".join(fmt(v) for v in (xx, yx, zx, xy, yy, zy, xz, yz, zz))
+        hx, hz = x + f[0] * ahead, z + f[2] * ahead
+        b.node(f"Flood{i}", f"{root}/WorkLights/Floods", "SpotLight3D", props=[
+            f"transform = Transform3D({basis}, {fmt(hx)}, {fmt(HALL_Y + up)}, {fmt(hz)})",
+            "light_color = Color(0.82, 0.9, 1, 1)",
+            "light_energy = 5.0",
+            "light_size = 0.25",
             "light_specular = 0.35",
             "light_bake_mode = 1",
-            "shadow_enabled = false",
-            "spot_range = 14.5",
-            "spot_angle = 58.0",
-            "spot_attenuation = 1.15",
-            "distance_fade_enabled = true",
-            "distance_fade_begin = 32.0",
-            "distance_fade_length = 8.0",
-            f"script = ExtResource(\"{fx}\")",
-            'kind = "flicker"',
+            "shadow_enabled = true",
+            "spot_range = 22.0",
+            "spot_angle = 42.0",
+            "spot_attenuation = 1.0",
         ])
-    apoc.emit(b, root, art_decal, report)
     power_lights = b.ext("Script", "res://scripts/zombies_power_lights.gd")
     b.node("PowerLights", root, "Node3D", props=[f'script = ExtResource("{power_lights}")'])
     for i, (x, y, z) in enumerate(POWER_LIGHTS):
@@ -841,6 +887,10 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
             if any(blk.path == d or blk.path.startswith(d + "/") for d in doomed):
                 continue
         out.append(blk)
+    # Resources the rest of the scene still uses but this layout no longer
+    # declares keep their ids too.
+    for path in b.pinned:
+        b.ext(b.pinned_kind[path], path)
     text = []
     inserted_ext = inserted_sub = False
     last_ext = max(i for i, blk in enumerate(out) if blk.kind == "ext")

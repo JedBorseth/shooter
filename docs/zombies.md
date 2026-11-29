@@ -123,8 +123,11 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   Seventeen bake-only fire lights (`ZombiesLayout/BakedFireLights`)
   bake warm firelight bounce into the lightmap; a fire with no live light
   (the roof breach's flames, the Production forklift, the Field truck)
-  bakes its direct light too, so it still throws a warm pool on the floor.
-  Darkened exterior ground (`warehouse_yard_backdrop.gdshader`) and
+  bakes its direct light too, with its shadows, so it still throws a warm
+  pool on the floor. The flames on the roof burn on the deck round the
+  breach's torn edges, and the slab and walls round each fire are scorched
+  (`tools/warehouse_burn_masks.py` paints the soot into the floor and wall
+  masks the slab, yard, and wall shaders read). Darkened exterior ground (`warehouse_yard_backdrop.gdshader`) and
   soot-darkened upper glazing keep the exterior dark at night.
 - **A readable floor of light.** Black Ops' night maps are dark and moody
   but never black where you play: Kino der Toten and Der Riese keep a cool
@@ -141,6 +144,9 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
     the Stock Hall where the fires do not reach. They are bake-only
     (`scripts/baked_lights.gd` frees them in the game), and moving things
     take their light from the lightmap's probes;
+  - the survivors' LED floods on tripods (Poly Haven's flood lights, `WORK_LIGHTS`)
+    light Production's dark aisle and corner, the Stock Hall's rack aisle,
+    and the start room with a cold white, baked with their shadows;
   - the lightmap's bounce is `0.9` (was `0.6`), and the exposure `1.3`
     (was `1.12`).
 

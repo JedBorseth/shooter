@@ -23,6 +23,10 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+// Set by scripts/graphics.gd per preset: 1 on High draws the damage (spalls,
+// cracks, patches); Medium and Low leave the panels whole for frame time.
+#define WORLD_DETAIL 0
+
 uniform sampler2D detail_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D masks : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -414,7 +418,11 @@ void fragment() {
 	Damage dm;
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
 	float near = 1.0 - smoothstep(damage_distance * 0.8, damage_distance, dist);
+#if WORLD_DETAIL
 	bool damaged = damage_amount > 0.0 && !top && near > 0.0;
+#else
+	bool damaged = false;
+#endif
 	if (damaged) {
 		dm = panel_damage(panel, face, panel_width, log2(max(max(length(qgx), length(qgy)), 1e-5)), u, n.x > n.z ? world_pos.x : world_pos.z,
 			n.x > n.z ? 1.0 : 0.0, panel * panel_width + panel_offset, world_pos.y);
