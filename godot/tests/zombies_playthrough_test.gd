@@ -163,6 +163,10 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		current_scene.get_node_or_null("BigCatArrival") != null,
 		label + " shows the Big Cat's arrival effect"
 	)
+	_check(
+		(hud.get_node("BannerIcon") as TextureRect).texture == null,
+		label + " clears the previous power-up icon from the boss banner"
+	)
 	if not captures.is_empty():
 		await _capture_boss(director, captures)
 	_check(

@@ -346,8 +346,7 @@ func is_boss_bar_showing() -> bool:
 
 ## A boss's lightning strikes: its name goes up, as a round's does.
 func boss_arrived(display_name: String) -> void:
-	_show_banner(display_name.to_upper(), 3.0)
-	_banner.add_theme_color_override("font_color", BossBar.ICE_ACCENT)
+	_show_banner(display_name.to_upper(), 3.0, BossBar.ICE_ACCENT)
 
 
 func boss_killed() -> void:
@@ -380,9 +379,7 @@ func _on_spent(points: int, _total: int) -> void:
 
 func _on_power_up(kind: String, label: String) -> void:
 	play_cue("Nuke" if kind == "nuke" else "PowerUpPickup")
-	_banner_icon.texture = _power_up_art(kind)
-	_banner.add_theme_color_override("font_color", POWER_UP_COLOR)
-	_show_banner(label, 2.5)
+	_show_banner(label, 2.5, POWER_UP_COLOR, _power_up_art(kind))
 
 
 func _on_game_over(round_number: int) -> void:
@@ -436,10 +433,12 @@ func _place(control: Control, anchor: Vector2, rect: Rect2) -> void:
 	control.offset_bottom = rect.end.y
 
 
-func _show_banner(text: String, seconds: float) -> void:
-	if not text in ["MAX AMMO", "INSTA-KILL", "DOUBLE POINTS", "KABOOM"]:
-		_banner.add_theme_color_override("font_color", Color(0.9, 0.85, 0.8))
+func _show_banner(
+	text: String, seconds: float, color := Color(0.9, 0.85, 0.8), icon: Texture2D = null
+) -> void:
+	_banner.add_theme_color_override("font_color", color)
 	_banner.text = text
+	_banner_icon.texture = icon
 	_banner_time = seconds
 
 
