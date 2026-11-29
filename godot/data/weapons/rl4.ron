@@ -40,14 +40,14 @@
     // The player level that unlocks it (Create-a-Class, docs/create-a-class.md).
     unlock_level: 19,
     // Hands on the model: GripRight and GripLeft in rl4_view.tscn.
-    grips: Some((right: (0, -0.155, -0.06), left: (0, -0.1, -0.25), rake: 18, section: Some((centre: (0.0000, -0.0851), half: (0.0340, 0.0189))))),
+    grips: Some((right: (0, -0.167, -0.06), left: (0, -0.112, -0.25), rake: 18, section: Some((centre: (0.0001, -0.0965), half: (0.0337, 0.0192))))),
     // Finger poses fitted to the model by tests/bake_hand_poses.gd:
     // curl in degrees per joint (index, middle, ring, little, thumb), each
     // finger's spread, and the hand's seat off its marker (m). Re-run it
     // after moving the grips or changing the model.
     hands: Some((
-        right: (fingers: ((7, 10.5, 51.5), (50.5, 74.5, 51.5), (39, 75.5, 45.5), (7, 83, 51), (4, 4.5, 6)), spread: Some((-4, 0, 3, 13, 43)), seat: (0, -0.001, 0.011)),
+        right: (fingers: ((7, 10.5, 51.5), (50.5, 74.5, 51.5), (39, 75.5, 45.5), (7, 83, 51), (3.5, 4.5, 6)), spread: Some((-4, 0, 3, 13, 43.5)), seat: (0, -0.001, 0.011)),
         index_off: (4, 6, 4),
-        left: (fingers: ((7.5, 47.5, 42), (47, 47.5, 40), (53, 54, 31.5), (60.5, 58.5, 34.5), (16, 35, 27.5)), spread: Some((-6, -1, 4, 7.5, 60)), seat: (0, -0.004, 0)),
+        left: (fingers: ((9, 45, 46), (47, 47, 40), (53, 53, 30.5), (60.5, 57, 34.5), (15.5, 35, 27.5)), spread: Some((-6, -1, 4, 7.5, 60)), seat: (0, -0.003, 0)),
     )),
 )
