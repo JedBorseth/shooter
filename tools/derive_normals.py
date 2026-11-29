@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 
-def derive_normal(albedo, *, tile=False):
+def derive_normal(albedo, *, tile=False, strength=3.0, detail_only=False):
     """Return the RGB normal texture for the supplied PIL image."""
     height = albedo.convert("L")
     if tile:
@@ -30,12 +30,14 @@ def derive_normal(albedo, *, tile=False):
     else:
         height = height.filter(ImageFilter.GaussianBlur(1.4))
     heights = np.asarray(height, dtype=np.float32) / 255
+    if detail_only:
+        heights -= np.asarray(height.filter(ImageFilter.GaussianBlur(7)), dtype=np.float32) / 255
     if tile:
         dx = (np.roll(heights, -1, axis=1) - np.roll(heights, 1, axis=1)) / 2
         dy = (np.roll(heights, -1, axis=0) - np.roll(heights, 1, axis=0)) / 2
     else:
         dy, dx = np.gradient(heights)
-    normals = np.stack((-3 * dx, 3 * dy, np.ones_like(dx)), axis=-1)
+    normals = np.stack((-strength * dx, strength * dy, np.ones_like(dx)), axis=-1)
     normals /= np.linalg.norm(normals, axis=-1, keepdims=True)
     return Image.fromarray(np.rint((normals + 1) * 127.5).astype(np.uint8))
 
