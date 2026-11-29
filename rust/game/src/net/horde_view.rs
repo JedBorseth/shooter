@@ -514,8 +514,16 @@ impl HordeView {
                     node.call("set_open", &[open.to_variant(), true.to_variant()]);
                 }
             }
-            ZombiesEvent::PowerUpDropped { id, kind, at } => {
-                self.director.bind_mut().net_drop(id, kind, to_godot(at));
+            ZombiesEvent::PowerUpDropped {
+                id,
+                kind,
+                at,
+                remaining_ticks,
+            } => {
+                let left = f32::from(remaining_ticks) / shooter_sim::TICK_RATE as f32;
+                self.director
+                    .bind_mut()
+                    .net_drop(id, kind, to_godot(at), left);
             }
             ZombiesEvent::PowerUpGone { id, by } => {
                 self.director.bind_mut().net_drop_gone(id, by.is_some());

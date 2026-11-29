@@ -143,6 +143,8 @@ const CLIENT_ONLY_NODES: [&str; 5] = ["Player", "HUD", "PauseMenu", "Targets", "
 
 /// Seconds a new connection has to say hello.
 const HELLO_TIMEOUT_TICKS: Tick = 5 * TICK_RATE;
+/// Keep a Zombies hold alive across up to 100 ms without fresh input.
+const ZOMBIES_USE_GRACE_TICKS: Tick = TICK_RATE / 10;
 /// A little more than the client's weapon rack reach (`FpsPlayer::interact_distance`).
 const PICKUP_REACH: f32 = 3.0;
 /// Bots get ids from here up, so they never collide with client ids.
@@ -499,6 +501,7 @@ struct Avatar {
     hill: HillTime,
     /// Holding interact, as of the last input applied.
     interact: bool,
+    interact_seen: Tick,
     /// Zombies: points, kills, and the rest of the co-op scoreboard.
     zombies: ZombiesStats,
     /// Zombies: down in last stand, waiting for a revive.
@@ -543,8 +546,8 @@ struct ZombiesStats {
     /// rebuilding has earned this round, paid or past the cap.
     rebuild_for: f32,
     rebuilt: u32,
-    /// The last tick they held use at a window.
-    rebuild_seen: Option<Tick>,
+    /// The last tick and window where they held use.
+    rebuild_seen: Option<(Tick, usize)>,
     /// Their re-packed weapons' alternate ammo.
     alt_ammo: Vec<(WeaponId, AltAmmo)>,
     /// Zombies ignore them until this tick (just revived).
@@ -3034,6 +3037,7 @@ impl NetServer {
             progress: Progress::default(),
             hill: HillTime::default(),
             interact: false,
+            interact_seen: self.tick,
             zombies: ZombiesStats {
                 points: zombies::START_POINTS,
                 ..ZombiesStats::default()
@@ -3206,6 +3210,7 @@ impl NetServer {
         avatar.yaw = point.yaw;
         avatar.pitch = 0.0;
         avatar.spawned_at = tick;
+        avatar.interact = false;
         avatar.last_stand = None;
         avatar.streak_loadout = avatar.streak_wanted;
         avatar.streak_seen = avatar.score.score;
@@ -3648,8 +3653,7 @@ impl NetServer {
                 let reviving = (zombies_mode && input.interact)
                     .then(|| revive_target(avatar, &downed))
                     .flatten();
-                if let Some(target) = reviving {
-                    revivers.push((avatar.id, target));
+                if reviving.is_some() {
                     input = input.using_charge();
                 } else if zombies_mode
                     && input.interact
@@ -3658,6 +3662,7 @@ impl NetServer {
                     uses.push((avatar.id, node, !avatar.interact));
                 }
                 avatar.interact = input.interact;
+                avatar.interact_seen = tick;
                 // Zombies: a wall weapon costs its price, and its ammo half
                 // that, paid when it is taken.
                 let mut cost = None;
@@ -3861,6 +3866,25 @@ impl NetServer {
                         // Only falls kill inside the step; shots are resolved below.
                         PlayerEvent::Died => fall_deaths.push(avatar.id),
                         _ => {}
+                    }
+                }
+            }
+            if zombies_mode
+                && avatar.interact
+                && tick.saturating_sub(avatar.interact_seen) <= ZOMBIES_USE_GRACE_TICKS
+            {
+                // A server tick can receive no input samples or several.
+                // Resolve holds once per tick using the latest input.
+                if let Some(target) = revive_target(avatar, &downed) {
+                    revivers.push((avatar.id, target));
+                } else if inputs.is_empty() {
+                    let last_look = PlayerInput {
+                        yaw: avatar.yaw,
+                        pitch: avatar.pitch,
+                        ..PlayerInput::default()
+                    };
+                    if let Some(node) = looked_at(avatar, &last_look, &self.params) {
+                        uses.push((avatar.id, node, false));
                     }
                 }
             }
@@ -4086,7 +4110,12 @@ impl NetServer {
                 }
                 HordeEvent::PowerUpDropped { id, kind, at } => {
                     self.broadcast_event(&GameEvent::Zombies(
-                        protocol::ZombiesEvent::PowerUpDropped { id, kind, at },
+                        protocol::ZombiesEvent::PowerUpDropped {
+                            id,
+                            kind,
+                            at,
+                            remaining_ticks: (zombies::POWER_UP_LIFETIME * TICK_RATE as f32) as u16,
+                        },
                     ));
                 }
                 HordeEvent::PowerUpExpired { id } => {
@@ -4263,11 +4292,19 @@ impl NetServer {
                 if avatar
                     .zombies
                     .rebuild_seen
-                    .is_none_or(|seen| seen + 1 < tick)
+                    .is_some_and(|(seen, _)| seen == tick)
+                {
+                    continue;
+                }
+                if pressed
+                    || avatar
+                        .zombies
+                        .rebuild_seen
+                        .is_none_or(|(seen, last)| seen + 1 < tick || last != window)
                 {
                     avatar.zombies.rebuild_for = zombies::REBUILD_SECONDS;
                 }
-                avatar.zombies.rebuild_seen = Some(tick);
+                avatar.zombies.rebuild_seen = Some((tick, window));
                 avatar.zombies.rebuild_for += TICK_DT;
                 if avatar.zombies.rebuild_for < zombies::REBUILD_SECONDS {
                     continue;

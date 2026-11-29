@@ -1259,6 +1259,7 @@ impl Horde {
                 id: d.id,
                 kind: d.kind,
                 at: d.at,
+                remaining_ticks: (d.left * shooter_sim::TICK_RATE as f32).ceil() as u16,
             })
             .collect()
     }

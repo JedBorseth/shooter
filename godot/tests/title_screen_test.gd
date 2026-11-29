@@ -2,6 +2,8 @@ extends SceneTree
 ## Verify UI-only startup, then enter the real arena. --startup-only needs no Rust build.
 ## godot --headless --path godot --script res://tests/title_screen_test.gd
 
+const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
+
 var _failures := 0
 
 
@@ -10,6 +12,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var narrow := HudShapes.banner_points(Rect2(790, 200, 20, 64), 10.0)
+	_check(
+		Geometry2D.triangulate_polygon(narrow).size() == 6,
+		"the match banner can draw the narrow diamond at the start of its reveal"
+	)
 	var launch_scene: String = ProjectSettings.get_setting("application/run/main_scene")
 	_check(launch_scene == "res://scenes/title_screen.tscn", "launch scene is the title screen")
 	var error := change_scene_to_file(launch_scene)

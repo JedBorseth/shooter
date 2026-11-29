@@ -20,6 +20,7 @@ const BOT := 200
 ## Loaded at run time: a preload compiles the map's scripts before the
 ## autoloads they name exist.
 const WAREHOUSE_PATH := "res://scenes/warehouse.tscn"
+const TEST_DROP := Vector3(0, 100, 0)
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -60,6 +61,10 @@ func _run() -> void:
 		"round 8 is on"
 	)
 	_check(_server.zombies_round() == 8, "round 8, got %d" % _server.zombies_round())
+	# Age this token during the boss arrival so the joining client should
+	# see a blinking drop instead of a new one.
+	var dropped_at := _server.server_tick()
+	_server.debug_drop_power_up("double_points", TEST_DROP)
 	var state: Dictionary = _server.big_cat_state()
 	var due := float(state.get("due_in", -1.0))
 	_check(due > 8.0 and due <= 15.0, "it is due 10 to 15 s into round 8 (%.1f s left)" % due)
@@ -90,7 +95,8 @@ func _run() -> void:
 		"the round keeps spawning zombies while it lives"
 	)
 
-	# A player joins mid-fight.
+	# A player joins mid-fight, after the drop enters its blink window.
+	await _wait_for(func() -> bool: return _server.server_tick() - dropped_at >= 16 * 120, 22)
 	var main: Node = _warehouse.instantiate()
 	root.add_child(main)
 	var player := main.get_node("Player") as FpsPlayer
@@ -103,6 +109,10 @@ func _run() -> void:
 	client.player_name = "Tester"
 	main.add_child(client)
 	_check(await _wait_for(client.is_joined, 60.0), "a client joins mid-fight")
+	_check(
+		not _server.player_alive(client.player_id()),
+		"the joining survivor watches until the next round"
+	)
 	var drawn := [null]
 	_check(
 		await _wait_for(func() -> bool: return _drawn_cat(director, drawn), 10.0),
@@ -133,6 +143,8 @@ func _run() -> void:
 	var boss_bar := hud.get_node("BossBar") as Control
 	_check(boss_bar.size.x > 0.0 and boss_bar.size.y > 0.0, "the boss bar has a drawable area")
 
+	await _check_old_drop(director, hud, dropped_at)
+	await _check_boss_swipe(id)
 	await _damage(id)
 	if cat != null:
 		_check(
@@ -153,7 +165,74 @@ func _run() -> void:
 		await _wait_for(func() -> bool: return not _cat_in_play(), 6.0),
 		"it is gone after its collapse"
 	)
+	await _check_joiner_spawns(client, player)
 	_finish()
+
+
+func _check_joiner_spawns(client: NetClient, player: FpsPlayer) -> void:
+	var deadline := Time.get_ticks_msec() + 45_000
+	while _server.zombies_round() == 8 and Time.get_ticks_msec() < deadline:
+		for zombie: Dictionary in _server.zombies_alive():
+			_server.debug_kill_zombie(int(zombie["id"]))
+		await physics_frame
+	_check(_server.zombies_round() == 9, "the round advances after clearing the horde")
+	_server.debug_skip_zombie_break()
+	_check(
+		await _wait_for(
+			func() -> bool: return _server.player_alive(client.player_id()) and player.is_alive(),
+			8.0
+		),
+		"the joining survivor spawns for the next fight"
+	)
+	_check(
+		_server.player_points(client.player_id()) == 1500, "the round-9 spawn grants 1500 points"
+	)
+
+
+func _check_old_drop(director: Node, hud: Node, dropped_at: int) -> void:
+	var token: Node3D
+	var deadline := Time.get_ticks_msec() + 3 * 1000
+	while token == null and Time.get_ticks_msec() < deadline:
+		for child in director.get_children():
+			var view := child as Node3D
+			if view != null and view.global_position.distance_to(TEST_DROP) < 2.0:
+				token = view
+				break
+		await process_frame
+	_check(token != null, "the joining client receives the old power-up")
+	if token == null:
+		return
+	var drop: WeakRef = weakref(token)
+	var blinking := func() -> bool:
+		var view := drop.get_ref() as Node3D
+		return view != null and not view.visible
+	_check(await _wait_for(blinking, 1.1), "the old power-up already blinks on the joining client")
+	_check(
+		await _wait_for(func() -> bool: return drop.get_ref() == null, 13.0),
+		"the old drop expires on the client"
+	)
+	var lived := float(_server.server_tick() - dropped_at) / 120.0
+	_check(lived >= 26.4 and lived <= 27.0, "the drop lasts about 26.5 s (%.2f)" % lived)
+	var expire := hud.get_node_or_null("PowerUpExpire") as AudioStreamPlayer
+	_check(expire != null and expire.playing, "the client plays the expiry cue")
+
+
+func _check_boss_swipe(id: int) -> void:
+	# In the Field, clear of the ordinary zombies and the indoor dividers.
+	var at := Vector3(-26, 0.05, -32)
+	var yaw := float(_server.big_cat_state()["yaw"])
+	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
+	_server.debug_place_zombie(id, at)
+	_server.debug_teleport(BOT, at + 2.8 * forward)
+	var before := _server.player_health(BOT)
+	_server.zombies_harmless = false
+	_check(
+		await _wait_for(func() -> bool: return _server.player_health(BOT) < before, 8),
+		"The Big Cat's attack hits the survivor"
+	)
+	var damage := before - _server.player_health(BOT)
+	_check(is_equal_approx(damage, 75.0), "the swipe takes 75 health (%.1f)" % damage)
+	_server.zombies_harmless = true
 
 
 ## The fur, the mask, and the weak spot.

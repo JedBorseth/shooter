@@ -275,6 +275,10 @@ func _show_power_up_icons() -> void:
 
 ## Down, reviving, or beside someone to revive.
 func _update_last_stand() -> void:
+	if _game_over.visible:
+		_last_stand.text = ""
+		_revive_bar.hide()
+		return
 	var info: Dictionary = _director.last_stand_info()
 	var text := ""
 	var revive_left: float = info.revive_left
@@ -342,8 +346,7 @@ func is_boss_bar_showing() -> bool:
 
 ## A boss's lightning strikes: its name goes up, as a round's does.
 func boss_arrived(display_name: String) -> void:
-	_show_banner(display_name.to_upper(), 3.0)
-	_banner.add_theme_color_override("font_color", BossBar.ICE_ACCENT)
+	_show_banner(display_name.to_upper(), 3.0, BossBar.ICE_ACCENT)
 
 
 func boss_killed() -> void:
@@ -376,9 +379,7 @@ func _on_spent(points: int, _total: int) -> void:
 
 func _on_power_up(kind: String, label: String) -> void:
 	play_cue("Nuke" if kind == "nuke" else "PowerUpPickup")
-	_banner_icon.texture = _power_up_art(kind)
-	_banner.add_theme_color_override("font_color", POWER_UP_COLOR)
-	_show_banner(label, 2.5)
+	_show_banner(label, 2.5, POWER_UP_COLOR, _power_up_art(kind))
 
 
 func _on_game_over(round_number: int) -> void:
@@ -395,6 +396,7 @@ func _on_game_over(round_number: int) -> void:
 		]
 	)
 	_game_over.show()
+	_update_last_stand()
 	# Nothing announced before the end stays over the results.
 	_banner_time = 0.0
 	_banner.text = ""
@@ -431,16 +433,19 @@ func _place(control: Control, anchor: Vector2, rect: Rect2) -> void:
 	control.offset_bottom = rect.end.y
 
 
-func _show_banner(text: String, seconds: float) -> void:
-	if not text in ["MAX AMMO", "INSTA-KILL", "DOUBLE POINTS", "KABOOM"]:
-		_banner.add_theme_color_override("font_color", Color(0.9, 0.85, 0.8))
+func _show_banner(
+	text: String, seconds: float, color := Color(0.9, 0.85, 0.8), icon: Texture2D = null
+) -> void:
+	_banner.add_theme_color_override("font_color", color)
 	_banner.text = text
+	_banner_icon.texture = icon
 	_banner_time = seconds
 
 
 func _build_game_over() -> void:
 	_game_over = ColorRect.new()
-	_game_over.name = "GameOver"
+	# Keep the results panel distinct from the GameOver audio player.
+	_game_over.name = "Results"
 	(_game_over as ColorRect).color = Color(0.05, 0.0, 0.0, 0.72)
 	_game_over.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_game_over.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -456,6 +461,7 @@ func _build_game_over() -> void:
 	title.text = "GAME OVER"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary = _label(30, Color(0.9, 0.88, 0.84), column)
+	_summary.name = "Summary"
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER

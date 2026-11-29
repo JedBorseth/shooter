@@ -225,7 +225,8 @@ use crate::zombies::drinks::Drinks;
 // Version 97 added The Big Cat (`crate::big_cat`): `ZombieView::big_cat`
 // (its action, health, and fur mask), `ZombiesEvent::BigCat`, and the
 // yowl's slow in the predicted state (`PlayerState::slowed`).
-pub const PROTOCOL_VERSION: u16 = 97;
+// Version 98 includes the remaining lifetime in `ZombiesEvent::PowerUpDropped`.
+pub const PROTOCOL_VERSION: u16 = 98;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -970,11 +971,13 @@ pub enum ZombiesEvent {
     /// `Doors` in order) is open, or closed again for a new game.
     Door { door: u8, open: bool },
     /// To everyone: a kill dropped power-up `id` of `kind` at `at`. It lies
-    /// there until picked up or [`crate::zombies::POWER_UP_LIFETIME`] runs out.
+    /// there until picked up or its remaining lifetime runs out. The
+    /// remaining ticks also let late joiners blink an old drop immediately.
     PowerUpDropped {
         id: u8,
         kind: crate::zombies::PowerUp,
         at: Vec3,
+        remaining_ticks: u16,
     },
     /// To everyone: power-up `id` is gone, taken by player `by` (none when
     /// it ran out).
@@ -2503,11 +2506,17 @@ fn write_zombies_event(w: &mut BitWriter, event: &ZombiesEvent) {
             w.u8(door);
             w.bool(open);
         }
-        ZombiesEvent::PowerUpDropped { id, kind, at } => {
+        ZombiesEvent::PowerUpDropped {
+            id,
+            kind,
+            at,
+            remaining_ticks,
+        } => {
             w.bits(5, ZOMBIES_TAG_BITS);
             w.u8(id);
             w.bits(kind.code(), POWER_UP_BITS);
             write_vec3(w, at);
+            w.u16(remaining_ticks);
         }
         ZombiesEvent::PowerUpGone { id, by } => {
             w.bits(6, ZOMBIES_TAG_BITS);
@@ -2700,6 +2709,7 @@ fn read_zombies_event(r: &mut BitReader) -> DecodeResult<ZombiesEvent> {
             kind: crate::zombies::PowerUp::from_code(r.bits(POWER_UP_BITS)?)
                 .ok_or(DecodeError::Invalid("power-up"))?,
             at: read_finite_vec3(r)?,
+            remaining_ticks: r.u16()?,
         },
         6 => ZombiesEvent::PowerUpGone {
             id: r.u8()?,
@@ -6558,6 +6568,7 @@ mod tests {
                 id: 4,
                 kind: crate::zombies::PowerUp::Carpenter,
                 at: Vec3::new(1.0, 0.0, -3.5),
+                remaining_ticks: 840,
             }),
             GameEvent::Zombies(ZombiesEvent::PowerUpGone { id: 4, by: Some(2) }),
             GameEvent::Zombies(ZombiesEvent::PowerUpGone { id: 5, by: None }),

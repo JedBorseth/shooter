@@ -366,7 +366,9 @@ separate blocker.
 
 To rebuild, look at a damaged window and hold use. One board goes up at once,
 then one a second (Black Ops III's `do_post_chunk_repair_delay`). Letting go
-or looking away starts over. Each board pays 10 while the player's running
+or looking away starts over. The server keeps the last known Use state for
+up to 100 ms between input packets, so a brief network gap also preserves
+window repair and teammate revive progress. Each board pays 10 while the player's running
 total for the round stays under 50 times the round number, at most 500
 (`rebuild_barrier_cap_per_round`). As in Black Ops, the board that reaches the
 cap is not paid.
@@ -612,6 +614,10 @@ Each token is its own Blender model (`tools/gear_models.py`, shown by
 carpenter's tote with a saw standing in it, and a price tag stamped "10". The
 token spins and bobs with its name above it.
 
+A player joining while a drop is on the ground receives its remaining
+lifetime. The client uses the same 15 s steady period and 11.5 s blink
+sequence, so an old drop can already be blinking when they join.
+
 A crate travelling between spots when a Fire Sale starts lands at once. Black
 Ops instead holds it hidden until the sale ends.
 
@@ -643,8 +649,8 @@ animated in Blender, drawn by `rust/game/src/hound.rs`): a gaunt, hairless,
 ash-grey hound, long in the leg, with a ridge of bone spurs, bared teeth, and
 cold blue-white eyes, where Black Ops' burn orange. Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
-(`scripts/zombies_hound_strike.gd`). There is no fog change for the round, and
-hound spots are spread over every zone and only used once their zone is open.
+(`scripts/zombies_hound_strike.gd`). The positional thunder continues
+after the flash fades. There is no fog change for the round, and hound spots are spread over every zone and only used once their zone is open.
 
 ## The Big Cat
 
@@ -787,6 +793,13 @@ The layout and lighting are described in [maps.md](maps.md).
 - **Godot.** The tests are `godot/tests/zombies_*_test.gd`:
   - `server`, `net`, and `local` cover the dedicated server, clients, and the
     title screen's local servers.
+  - `playthrough` runs the title-screen Solo and Host Co-op routes in real
+    time. The friend uses Join Server by address. The dedicated test driver
+    skips breaks and clears waves so both routes can reach round 12 and
+    exercise the results and restart in CI.
+  - `live_input` walks, fires, reloads, knifes a zombie, and uses each
+    of the six Warehouse racks through a real client, measuring the
+    drink effects and verifying that each rack replenishes reserve ammo.
   - `drinks`, `crate`, `forge`, `hounds`, and `trap` cover the machines.
   - `big_cat_test` covers The Big Cat's view and effects, and
     `big_cat_net_test` its fight on the server and a client joining it.
@@ -799,7 +812,9 @@ The layout and lighting are described in [maps.md](maps.md).
     bodies: from every spawn to a player in every zone with every door
     bought, none stuck for 2 s; kept out by shut doors; and the horde's cost
     a tick.
-- **Captures.** The `capture_zombies_*.gd` scripts take the screenshots.
+- **Captures.** To capture the live checkpoints, run
+  `CAPTURE_DIR=/tmp/zombies godot --path godot --script res://tests/zombies_playthrough_test.gd`
+  on a display. The `capture_zombies_*.gd` scripts take the fixture screenshots.
   `capture_zombie_characters.gd` shoots the zombie and hound bodies in
   Warehouse's night lighting (by a fire, in moonlight, in shade; 2, 6, and
   15 m; idle, walking, running, attacking, dying; a horde of 24), and its
