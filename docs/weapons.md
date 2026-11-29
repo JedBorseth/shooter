@@ -388,7 +388,8 @@ It launches with real RPG recordings and its rocket roars in flight
   shoulder, muzzle up, while the support hand slides the next rocket into the
   muzzle (`ClipKind::Launcher`). The carrier moves at 90% (Black Ops 2: 90%).
 - The model (`tools/weapon_rl4.py`) is the project's own: a 40 mm tube with a
-  venturi, olive heat guards, a pistol grip, flip-up sights, and an 85 mm
+  venturi, walnut heat guards, a pistol grip, flip-up battle sights (a
+  rear leaf on a clamp round the rear guard, a post in a protector), and an 85 mm
   warhead. The rocket in flight is the same model's `Magazine` node with a
   motor flame and smoke trail (`scenes/equipment/rocket.tscn`).
 - It takes no attachments and has no class band beyond handling. One bot in
