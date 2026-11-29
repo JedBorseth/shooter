@@ -122,15 +122,19 @@ def process_request(req_path):
         if imports_missing(worktree):
             lf.write("Assets not imported; running godot --import...\n")
             lf.flush()
-            try:
-                subprocess.run(
-                    [GODOT, "--headless", "--path", "%s/godot" % worktree, "--import"],
-                    stdout=lf,
-                    stderr=subprocess.STDOUT,
-                    timeout=TIME_LIMIT,
-                )
-            except Exception as exc:  # noqa: BLE001
-                lf.write("godot --import failed: %s\n" % exc)
+            # Godot crashes on exit after the first import of a fresh checkout
+            # with the Rust extension loaded; the second run on the warm cache
+            # completes (.github/scripts/import-assets.sh does the same).
+            for attempt in (1, 2):
+                try:
+                    subprocess.run(
+                        [GODOT, "--headless", "--path", "%s/godot" % worktree, "--import"],
+                        stdout=lf,
+                        stderr=subprocess.STDOUT,
+                        timeout=TIME_LIMIT,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    lf.write("godot --import (run %d) failed: %s\n" % (attempt, exc))
         lf.write("starting capture\n")
         lf.flush()
 
