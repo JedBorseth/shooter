@@ -26,6 +26,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 const int ROLE_COUNT = 16;
 const int SKIN = 0;
+const int UNIFORM = 1;
+const int PANTS = 3;
 const int VISOR = 7;
 const int EYES = 11;
 
@@ -168,7 +170,14 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	// Skin reflects about 2.8% head-on (F0 0.028), a little less than 4%.
-	SPECULAR = role == EYES || role == VISOR ? 0.6 : (skin ? 0.35 : 0.4);
+	// Woven cotton-nylon (the shirt and trousers) reflects less head-on than
+	// coated gear and spreads it wider: at 4% and the baked roughness the tan
+	// cloth read as satin in the sun.
+	bool woven = role == UNIFORM || role == PANTS;
+	SPECULAR = role == EYES || role == VISOR ? 0.6 : (skin ? 0.35 : (woven ? 0.22 : 0.4));
+	if (woven) {
+		ROUGHNESS = min(rough + 0.06, 1.0);
+	}
 	if (((tinted_roles >> role) & 1) != 0) {
 		// Cloth sheen: woven fibres scatter light at grazing angles, so cloth
 		// lit from the side or behind keeps a soft edge instead of going flat

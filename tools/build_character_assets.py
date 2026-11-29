@@ -542,7 +542,7 @@ KITS = {
                 **{f"{s}-upperarm-scale-horiz-incr": 0.15 for s in "lr"},
                 **{f"{s}-upperarm-scale-depth-incr": 0.15 for s in "lr"},
                 **{f"{s}-lowerarm-muscle-incr": 0.4 for s in "lr"},
-                **{f"{s}-upperleg-muscle-incr": 0.5 for s in "lr"},
+                **{f"{s}-upperleg-muscle-incr": 0.25 for s in "lr"},
                 **{f"{s}-upperleg-scale-horiz-incr": 0.2 for s in "lr"},
             },
             "skin": "skin_young_caucasian_male",

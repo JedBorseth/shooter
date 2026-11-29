@@ -1392,7 +1392,10 @@ def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
     shirt = next((o for o in clothes if o["role"] == "uniform"), None)
     if shirt is not None:
         plates = [o for o in out if o.name.startswith(("plate_", "cummerbund", "back_panel"))]
-        gear.remove_hidden(shirt, plates, 0.02, margin=2)
+        # About 3 cm of cloth left under each plate's edge (four rings of the
+        # twice-subdivided shirt): as a raised arm turns the shoulder blade,
+        # the shirt slides out from under the back plate's top corner.
+        gear.remove_hidden(shirt, plates, 0.02, margin=4)
         if shirt.get("decimate"):
             # The modelled shirt spends its triangles on what still shows.
             decimate(shirt, shirt["decimate"])
