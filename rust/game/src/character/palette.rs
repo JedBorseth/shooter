@@ -272,11 +272,64 @@ thread_local! {
     static EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
     static HOUND_EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
     static ZOMBIE_SHADER: RefCell<Option<Gd<Shader>>> = const { RefCell::new(None) };
+    static ZOMBIE_HAIR: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
+}
+
+/// The imported material name of the zombies' hair cards (a second surface
+/// on each zombie body's near mesh; tools/build_character_assets.py).
+pub const ZOMBIE_HAIR_MATERIAL: &str = "zombie_hair";
+
+/// The zombies' hair cards (`shaders/zombie_hair.gdshader`): alpha-tested, in
+/// one material every zombie's hair shares, on the shared hair atlas.
+pub fn zombie_hair_material() -> Gd<ShaderMaterial> {
+    ZOMBIE_HAIR.with_borrow_mut(|hair| {
+        hair.get_or_insert_with(|| {
+            let mut m = ShaderMaterial::new_gd();
+            m.set_name(ZOMBIE_HAIR_MATERIAL);
+            m.set_shader(&load::<Shader>("res://shaders/zombie_hair.gdshader"));
+            if let Ok(texture) =
+                try_load::<Texture2D>("res://assets/characters/zombie_hair/zombie_hair_albedo.png")
+            {
+                m.set_shader_parameter("hair_texture", &texture.to_variant());
+            }
+            m
+        })
+        .clone()
+    })
+}
+
+/// How far a zombie's face goes toward each of its body's head shapes (blend
+/// shapes `head_1`.. on the body; `zombie_heads` in
+/// tools/build_character_assets.py: wasted, bloated, and heavy-jawed), from
+/// its seed: none, one, or two of them mixed, never more than all the way
+/// in total, so the same body wears many faces.
+pub fn zombie_head(seed: u64, shapes: usize) -> Vec<f32> {
+    let mut x = seed ^ 0x2545_F491_4F6C_DD1D;
+    let mut next = || {
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^= x >> 31;
+        (x % 10_000) as f32 / 9_999.0
+    };
+    // About one in five keeps the body's own face.
+    let own = next() < 0.2;
+    let mut weights: Vec<f32> = (0..shapes)
+        .map(|_| (next() * 1.6 - 0.5).clamp(0.0, 1.0))
+        .map(|w| if own { 0.0 } else { w })
+        .collect();
+    let total: f32 = weights.iter().sum();
+    if total > 1.0 {
+        for w in &mut weights {
+            *w /= total;
+        }
+    }
+    weights
 }
 
 /// Release engine objects before GDExtension shutdown, rather than at thread exit.
 pub fn clear_cache() {
     CHARACTER.with_borrow_mut(|cache| cache.clear());
+    ZOMBIE_HAIR.with_borrow_mut(|hair| *hair = None);
     EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
     HOUND_EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
     ZOMBIE_SHADER.with_borrow_mut(|shader| *shader = None);
@@ -350,6 +403,9 @@ pub fn character_material(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMat
 /// The material for an imported surface material's name, or None if it is
 /// not a character material.
 pub fn material_for(name: &str, team: Team, viewmodel: bool) -> Option<Gd<ShaderMaterial>> {
+    if name == ZOMBIE_HAIR_MATERIAL {
+        return Some(zombie_hair_material());
+    }
     Kit::from_material_name(name).map(|kit| character_material(team, kit, viewmodel))
 }
 
@@ -563,6 +619,31 @@ mod tests {
             .map(|seed| zombie_hair(seed).map(|c| (c * 1e5) as u32))
             .collect();
         assert!(colours.len() > 8);
+    }
+
+    #[test]
+    fn zombie_faces_mix_their_bodys_head_shapes() {
+        let mut bare = 0;
+        let mut used = [false; 3];
+        for seed in 0..300u64 {
+            let w = zombie_head(seed, 3);
+            assert_eq!(w.len(), 3);
+            assert!(
+                w.iter().all(|v| (0.0..=1.0).contains(v)),
+                "seed {seed}: {w:?}"
+            );
+            assert!(w.iter().sum::<f32>() <= 1.0001, "seed {seed}: {w:?}");
+            if w.iter().all(|&v| v == 0.0) {
+                bare += 1;
+            }
+            for (i, &v) in w.iter().enumerate() {
+                used[i] |= v > 0.5;
+            }
+        }
+        // Some keep the body's own face; every shape turns up strongly.
+        assert!((30..120).contains(&bare), "{bare}");
+        assert!(used.iter().all(|&u| u), "{used:?}");
+        assert!(zombie_head(5, 0).is_empty());
     }
 
     #[test]

@@ -5,10 +5,11 @@ extends SceneTree
 ## tests/data/soldier_skeleton.json, taken from the mannequin soldier the
 ## animations, IK, and hit zones were measured on); each draws one mesh with one
 ## surface and one material, plus a decimated far mesh for the third-person
-## kits; triangle budgets hold; a soldier gets its team's atlas material with a
-## per-character kit and face (head shapes as blend shapes); a zombie wears
-## the zombie kit; and every zombie body variant is retargeted onto the same
-## skeleton with a compressed atlas.
+## kits (a zombie's near mesh adds its hair cards as a second surface, in
+## the shared `zombie_hair` material); triangle budgets hold; a soldier gets
+## its team's atlas material with a per-character kit and face (head shapes
+## as blend shapes); a zombie wears the zombie kit; and every zombie body
+## variant is retargeted onto the same skeleton with a compressed atlas.
 ## Run from the repo root:
 ##   godot --headless --path godot --script res://tests/character_models_test.gd
 
@@ -16,6 +17,9 @@ const SOLDIER_TRIANGLES := 48000
 const ARMS_TRIANGLES := 26000
 const ZOMBIE_TRIANGLES := 14000
 const SOLDIER_HEAD_SHAPES := 4
+## A zombie's hair cards (the near mesh's second surface).
+const ZOMBIE_HAIR_TRIANGLES := 4000
+const ZOMBIE_HAIR := "zombie_hair"
 
 var _failures: PackedStringArray = []
 
@@ -80,7 +84,23 @@ func _run() -> void:
 			continue
 		var mesh := meshes[0]
 		_check(mesh.name == spec[1], "%s's mesh is %s (found %s)" % [path, spec[1], mesh.name])
-		_check(mesh.mesh.get_surface_count() == 1, "%s draws in one surface" % path)
+		var zombie := path.contains("/zombie")
+		var surfaces := mesh.mesh.get_surface_count()
+		if zombie and surfaces == 2:
+			var hair := mesh.mesh.surface_get_material(1)
+			_check(
+				hair != null and String(hair.resource_name) == ZOMBIE_HAIR,
+				"%s's second surface is its hair" % path
+			)
+			var hair_triangles: int = (
+				(mesh.mesh.surface_get_arrays(1)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			)
+			_check(
+				hair_triangles <= ZOMBIE_HAIR_TRIANGLES,
+				"%s: %d hair triangles within %d" % [path, hair_triangles, ZOMBIE_HAIR_TRIANGLES]
+			)
+		else:
+			_check(surfaces == 1, "%s draws in one surface" % path)
 		var material := mesh.mesh.surface_get_material(0)
 		_check(
 			material != null and String(material.resource_name).begins_with("character_"),

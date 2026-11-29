@@ -100,6 +100,9 @@ ROLES = [
     "accent",
     "eyes",
     "metal",
+    # Zombies' hair cards: their own primitive and material (`zombie_hair`),
+    # never in a kit's atlas.
+    "hair",
 ]
 # Roles whose albedo is shading detail only; the game colours them per team.
 TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent"}
@@ -256,11 +259,30 @@ class Writer:
         print(f"wrote {path.relative_to(ROOT)} ({path.stat().st_size / 1e6:.2f} MB)")
 
 
-def write_character_mesh(w: Writer, name: str, parts: list[dict], joint_names: list[str]) -> tuple[int, int]:
+def write_character_mesh(w: Writer, name: str, parts: list[dict], joint_names: list[str],
+                         extra: list[tuple[list[dict], int]] = ()) -> tuple[int, int]:
     """Every part as one primitive with the kit's one material, so a character
     draws in one call. TEXCOORD_0 is the atlas; TEXCOORD_1 is the palette role
     and the part group ((index + 0.5) / 16 each), which shaders/character.gdshader
-    reads. Returns the mesh index and the triangle count."""
+    reads. `extra` adds primitives of other parts with other materials (a
+    zombie's hair cards). Returns the mesh index and the triangle count."""
+    mesh = {"name": name, "primitives": []}
+    tris = 0
+    for prim_parts, material in [(parts, 0), *extra]:
+        primitive, n = character_primitive(w, prim_parts, joint_names, material)
+        mesh["primitives"].append(primitive)
+        tris += n
+    if "targets" in mesh["primitives"][0]:
+        count = len(mesh["primitives"][0]["targets"])
+        if any(len(p.get("targets", [])) != count for p in mesh["primitives"]):
+            raise SystemExit(f"{name}: every primitive needs the same {count} head shapes")
+        mesh["weights"] = [0.0] * count
+        mesh["extras"] = {"targetNames": [f"head_{j + 1}" for j in range(count)]}
+    w.doc.setdefault("meshes", []).append(mesh)
+    return len(w.doc["meshes"]) - 1, tris
+
+
+def character_primitive(w: Writer, parts: list[dict], joint_names: list[str], material: int) -> tuple[dict, int]:
     positions, normals, tangents, uvs, roles, joints, weights, indices = [], [], [], [], [], [], [], []
     base = 0
     for part in parts:
@@ -295,9 +317,8 @@ def write_character_mesh(w: Writer, name: str, parts: list[dict], joint_names: l
             "WEIGHTS_0": w.add(np.concatenate(weights).astype(np.float32), 34962),
         },
         "indices": w.add(tris.reshape(-1).astype(index_type), 34963),
-        "material": 0,
+        "material": material,
     }
-    mesh = {"name": name, "primitives": [primitive]}
     if all(part.get("morph_pos") is not None for part in parts) and len(parts[0]["morph_pos"]):
         # Head shapes (blend shapes): other faces, as offsets from this one.
         count = len(parts[0]["morph_pos"])
@@ -307,10 +328,7 @@ def write_character_mesh(w: Writer, name: str, parts: list[dict], joint_names: l
             dn = np.concatenate([part["morph_nrm"][j] for part in parts]).astype(np.float32)
             targets.append({"POSITION": w.add_sparse(dp), "NORMAL": w.add_sparse(dn)})
         primitive["targets"] = targets
-        mesh["weights"] = [0.0] * count
-        mesh["extras"] = {"targetNames": [f"head_{j + 1}" for j in range(count)]}
-    w.doc.setdefault("meshes", []).append(mesh)
-    return len(w.doc["meshes"]) - 1, len(tris)
+    return primitive, len(tris)
 
 
 def top_influences(weights: np.ndarray, bones: list[str], joint_names: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -481,6 +499,8 @@ def asset_paths(src: dict[str, Path]) -> dict[str, str]:
         "blouse_skirt": sys_ / "clothes/female_elegantsuit01/female_elegantsuit01.mhclo",
         "ankle_boots": src["shoes01"] / "clothes/toigo_ankle_boots_female/toigo_ankle_boots_female.mhclo",
         "skin_middleage_caucasian_female": sys_ / "skins/middleage_caucasian_female/middleage_caucasian_female.mhmat",
+        # The zombies' hair cards (alpha-tested; see HAIR_SLOTS).
+        **{f"hair_{h}": sys_ / f"hair/{h}/{h}.mhclo" for h in HAIR_SLOTS},
     }
     for name, path in files.items():
         if not path.exists():
@@ -488,6 +508,55 @@ def asset_paths(src: dict[str, Path]) -> dict[str, str]:
     out = {k: str(v) for k, v in files.items()}
     out["fabric_scan"] = str(src["fabric075"])
     return out
+
+
+# --- Zombie hair -------------------------------------------------------------------
+
+# MakeHuman's hair (CC0), as alpha-tested cards on the zombies' heads. Every
+# zombie's hair shares one texture, `zombie_hair/zombie_hair_albedo.png`: each
+# hair's own texture in a quarter (slot column, row), greyed to strand detail
+# (red, centred on 0.5) and its coverage (alpha). The game tints it per zombie
+# (`hair_colour`) and thins it in patches (shaders/zombie_hair.gdshader).
+HAIR_SLOTS = {"short02": (0, 0), "short04": (1, 0), "short01": (0, 1), "bob01": (1, 1)}
+HAIR_SLOT_SIZE = 1024
+HAIR_DIR = OUT / "zombie_hair"
+
+
+def build_hair_atlas(src: dict[str, Path]) -> None:
+    size = HAIR_SLOT_SIZE
+    atlas = np.zeros((size * 2, size * 2, 4), np.float32)
+    for name, (col, row) in HAIR_SLOTS.items():
+        path = src["makehuman_system_assets"] / f"hair/{name}/{name}_diffuse.png"
+        img = Image.open(path).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+        a = np.asarray(img, np.float32) / 255.0
+        lum = srgb_to_linear(a[..., :3]) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+        covered = a[..., 3] > 0.5
+        mean = float(np.median(lum[covered])) if covered.any() else 0.5
+        detail = np.clip(lum / max(mean, 1e-4) * 0.5, 0.0, 1.0)
+        tile = atlas[row * size:(row + 1) * size, col * size:(col + 1) * size]
+        tile[..., 0] = detail
+        tile[..., 1] = detail
+        tile[..., 2] = detail
+        tile[..., 3] = a[..., 3]
+    HAIR_DIR.mkdir(parents=True, exist_ok=True)
+    out = HAIR_DIR / "zombie_hair_albedo.png"
+    Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
+def hair_parts(work: Path, assets: list[str]) -> list[dict]:
+    """The kit's hair cards (hair.npz), their UVs moved into their hair's
+    quarter of the shared hair texture."""
+    if not (work / "hair.npz").exists():
+        return []
+    parts = load_parts(work, "hair.npz")
+    if len(assets) != 1:
+        raise SystemExit(f"one hair per zombie kit, got {assets}")
+    col, row = HAIR_SLOTS[assets[0]]
+    for part in parts:
+        uv = np.clip(part["uvs"], 0.0, 1.0)
+        part["uvs"] = np.column_stack([(col + uv[:, 0]) / 2, (row + uv[:, 1]) / 2])
+    return parts
 
 
 # --- Kits -------------------------------------------------------------------------
@@ -545,6 +614,32 @@ MATERIALS = {
 # the neck forward, which swung a tall collar up behind the head as a pale
 # flap.
 COLLAR = [1.42, 1.5, 1.47]
+
+# Zombies' other faces, as head shapes (blend shapes; add_head_shapes in
+# tools/blender_characters.py) the game mixes per zombie (`zombie_head` in
+# rust/game/src/character/palette.rs), so five bodies are not five
+# look-alikes: wasted (sunken cheeks and temples, jutting cheekbones, bags
+# under the eyes), bloated (a swollen face and jowls, the mouth dragged
+# down), and a heavy, broken-nosed jaw. MakeHuman's own modifiers, by name.
+GAUNT = {"l-cheek-volume-decr": 1.6, "r-cheek-volume-decr": 1.6, "l-cheek-bones-incr": 1.4, "r-cheek-bones-incr": 1.4,
+         "forehead-temple-decr": 1.5, "l-eye-bag-incr": 1.5, "r-eye-bag-incr": 1.5, "head-age-incr": 1.0,
+         "head-scale-horiz-decr": 0.6, "neck-scale-horiz-decr": 0.7, "mouth-angles-down": 1.0, "chin-prominent-incr": 0.8}
+BLOATED = {"head-fat-incr": 1.6, "neck-double-incr": 1.5, "l-eye-bag-incr": 1.5, "r-eye-bag-incr": 1.5,
+           "mouth-angles-down": 1.4, "mouth-lowerlip-volume-incr": 1.0, "l-cheek-trans-down": 1.0, "r-cheek-trans-down": 1.0,
+           "head-scale-horiz-incr": 0.4}
+HEAVY = {"head-square": 1.2, "chin-width-incr": 1.0, "chin-prognathism-incr": 1.0, "l-cheek-volume-decr": 0.8,
+         "r-cheek-volume-decr": 0.8, "nose-hump-incr": 1.2, "nose-trans-in": 0.6, "forehead-nubian-incr": 0.8,
+         "forehead-scale-vert-decr": 0.6}
+
+
+def zombie_heads(macro: dict) -> list[dict]:
+    """The three faces on a zombie body: its own macros, each with region
+    targets on top."""
+    return [
+        {"targets": GAUNT, "weight": max(macro.get("weight", 0.5) - 0.25, 0.0)},
+        {"targets": BLOATED, "weight": min(macro.get("weight", 0.5) + 0.3, 1.0)},
+        {"targets": HEAVY},
+    ]
 
 KITS = {
     "soldier": {
@@ -686,11 +781,15 @@ KITS = {
                  "collar_on_chest": COLLAR},
                 {"asset": "boots", "role": "boots", "material": "civilian", "decimate": 0.4},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
+                # Matted, messy hair, torn out over the scalp wound.
+                {"asset": "hair_short02", "role": "hair", "type": "Hair", "torn": [[0.05, 0.0, 0.09, 0.035]]},
             ],
+            "heads": zombie_heads({"weight": 0.5}),
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
                           "uncovered": 0.03},
             "body_decimate": 0.32,
-            # Short hair and stubble, painted on (paint_hair in blender_characters.py).
+            # The scalp under the cards: a dark crop and stubble, painted on
+            # (paint_hair in blender_characters.py).
             "hair": {"colour": (0.2, 0.14, 0.09), "front": 0.055, "nape": 0.08, "density": 0.9, "stubble": 0.55},
             # Decay painted into the bake (add_decay in blender_characters.py):
             # wounds [x, y, z, radius] with blood soaked round and run down from
@@ -715,7 +814,10 @@ KITS = {
             "parts": [
                 {"asset": "overalls", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
+                # Slicked back and receding at the temples.
+                {"asset": "hair_short04", "role": "hair", "type": "Hair", "bald": [0.075, 0.075, 0.045]},
             ],
+            "heads": zombie_heads({"weight": 0.75}),
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
                                     "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -737,7 +839,10 @@ KITS = {
             "parts": [
                 {"asset": "jacket", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
+                # An old man's fringe: the crown bald.
+                {"asset": "hair_short01", "role": "hair", "type": "Hair", "bald": [0.115, 0.02, 0.085]},
             ],
+            "heads": zombie_heads({"weight": 0.45}),
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
                           "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -759,7 +864,10 @@ KITS = {
             "parts": [
                 {"asset": "tshirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
+                # Short and spiky, a clump torn out behind the ear.
+                {"asset": "hair_short01", "role": "hair", "type": "Hair", "torn": [[-0.07, 0.04, 0.03, 0.04]]},
             ],
+            "heads": zombie_heads({"weight": 0.4}),
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
                                     "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -784,7 +892,11 @@ KITS = {
                 {"asset": "blouse_skirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "ankle_boots", "role": "boots", "material": "civilian", "decimate": 0.35},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
+                # A bob, matted and torn on one side.
+                {"asset": "hair_bob01", "role": "hair", "type": "Hair", "torn": [[0.07, 0.0, 0.02, 0.035]],
+                 "decimate": 0.4},
             ],
+            "heads": zombie_heads({"weight": 0.5}),
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-shin.", "DEF-spine.003"],
                           "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -867,12 +979,17 @@ def skin_texel_scale(parts: list[dict]) -> float | None:
     return float(np.sqrt(area3d / area_uv)) if area_uv > 0 else None
 
 
-def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: Path) -> None:
+def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: Path, hair: list[dict] = ()) -> None:
     w = Writer()
     copy_rig(ual, w, material=f"character_{name}")
+    extra = []
+    if hair:
+        # The hair cards' material, shared by every zombie (palette.rs).
+        w.doc["materials"].append({"name": "zombie_hair", "alphaMode": "MASK"})
+        extra = [(list(hair), 1)]
     joint_names = ual.joint_names()
     for mesh_name, parts in meshes.items():
-        index, tris = write_character_mesh(w, mesh_name, parts, joint_names)
+        index, tris = write_character_mesh(w, mesh_name, parts, joint_names, extra if mesh_name == "Body" else [])
         if mesh_name == "Body" and "Mannequin" in [n["name"] for n in ual.json["nodes"]]:
             attach_mesh(w, ual, "Mannequin", index, "Rig")
             w.doc["nodes"][ual.node_index("Mannequin")]["name"] = "Body"
@@ -960,6 +1077,8 @@ def main() -> None:
         src = fetch(args.cache)
         install_mpfb(args.cache, src)
         assets = asset_paths(src)
+        if any(name.startswith("zombie") for name in kits):
+            build_hair_atlas(src)
     for name in kits:
         kit = KITS[name]
         work = args.cache / "work" / name
@@ -973,7 +1092,8 @@ def main() -> None:
         if kit.get("far_ratio"):
             # Past 15 m a face's shape does not show: no blend shapes there.
             meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in load_parts(work, "mesh_far.npz")]
-        write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb")
+        hair = hair_parts(work, [p["asset"][len("hair_"):] for p in kit["spec"].get("parts", []) if p["role"] == "hair"])
+        write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb", hair)
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
