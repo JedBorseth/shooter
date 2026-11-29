@@ -641,6 +641,47 @@ def collar_on_chest(obj, start: float, full: float, cut: float, reach: float = 0
     log(f"{obj.name}: collar on the chest above {start:.2f} m, {len(doomed)} faces cut above {cut:.2f} m")
 
 
+def blades_on_shoulders(obj, frames: dict, reach: float, to_collar: float):
+    """Moves the upper arms' weights off the back of the shoulders: medial to
+    each shoulder joint (fully by `reach` in from it), behind the body's
+    mid-plane and above the chest, an upper arm's weight goes to its collar
+    bone (`to_collar` of it) and the upper chest. The mannequin gave the
+    cloth over the shoulder blade 70% upper arm, so a raised firing arm swung
+    the back of the shoulder up into a flat sheet over the shoulder strap
+    with a gap under it; the shoulder blade moves with the collar bone and
+    the ribs, not the arm."""
+    names, w = group_weights(obj)
+    for n in ("DEF-spine.003", "DEF-shoulder.L", "DEF-shoulder.R"):
+        if n not in names:
+            obj.vertex_groups.new(name=n)
+            names.append(n)
+            w = np.concatenate([w, np.zeros((len(w), 1))], axis=1)
+    co = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
+    chest = names.index("DEF-spine.003")
+    for side, sign in (("L", 1.0), ("R", -1.0)):
+        arm = names.index(f"DEF-upper_arm.{side}") if f"DEF-upper_arm.{side}" in names else None
+        if arm is None:
+            continue
+        collar = names.index(f"DEF-shoulder.{side}")
+        joint_x = abs(float(frames[f"DEF-upper_arm.{side}"][0][0]))
+        inward = joint_x - co[:, 0] * sign
+        k = np.clip(inward / reach, 0.0, 1.0)
+        k = k * k * (3 - 2 * k)
+        k *= (co[:, 0] * sign > 0) * np.clip(co[:, 1] / 0.05, 0.0, 1.0) * np.clip((co[:, 2] - 1.18) / 0.08, 0.0, 1.0)
+        take = w[:, arm] * k
+        w[:, arm] -= take
+        w[:, collar] += take * to_collar
+        w[:, chest] += take * (1.0 - to_collar)
+    for i, g in enumerate(obj.vertex_groups):
+        nz = np.nonzero(w[:, i] > 1e-4)[0]
+        zero = np.nonzero(w[:, i] <= 1e-4)[0]
+        if len(zero):
+            g.remove([int(v) for v in zero])
+        for v in nz:
+            g.add([int(v)], float(w[v, i]), "REPLACE")
+    log(f"{obj.name}: shoulder blades off the upper arms ({reach * 100:.0f} cm in)")
+
+
 def keep_body_region(obj, bones: tuple[str, ...], threshold: float):
     """Deletes the body's vertices that mostly follow other bones: they are
     under clothes, and would only poke through them."""
@@ -1739,6 +1780,8 @@ def main():
                 shin_rigid(o, rest_frames(ual), *o["shin_rigid"])
             if o.get("waist_on_hips"):
                 waist_on_hips(o, *o["waist_on_hips"])
+            if o.get("blades_on_shoulders"):
+                blades_on_shoulders(o, rest_frames(ual), *o["blades_on_shoulders"])
             if o.get("unwrap"):
                 import blender_gear
 

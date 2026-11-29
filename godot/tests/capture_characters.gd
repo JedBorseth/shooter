@@ -217,6 +217,17 @@ func _poses() -> void:
 					_stage + Vector3(-1.1, 0.8, -1.2), _stage + Vector3(0, 0.5, 0)
 				)
 				await _shot("joint_%s_lower" % name)
+				# The back of the shoulders (the firing arm raised stretches
+				# the shirt there) and the legs from the side (how the
+				# trousers hang).
+				camera.look_at_from_position(
+					_stage + Vector3(0.9, shoulders + 0.25, 1.1), _stage + Vector3(0, shoulders, 0)
+				)
+				await _shot("joint_%s_back" % name)
+				camera.look_at_from_position(
+					_stage + Vector3(1.7, 0.6, -0.2), _stage + Vector3(0, 0.5, 0)
+				)
+				await _shot("joint_%s_legs" % name)
 		# A strip of a running cycle, every 4 frames.
 		for i in 8:
 			for frame in 4:

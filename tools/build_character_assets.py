@@ -688,8 +688,12 @@ KITS = {
             # A modelled combat shirt and boots (tools/blender_wardrobe.py),
             # and the first-person arms' gloves with fewer triangles
             # (tools/blender_hilo.py), baked from their high-detail sources.
-            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.16},
-                     "trousers": {"waist": 1.07, "ratio": 0.42}, "boots": {"faces": 1150},
+            # The shirt and trousers are draped by Blender's cloth solver
+            # (tools/blender_cloth.py; fixed settings and seed).
+            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.16,
+                               "drape": {"level": 1, "frames": 60, "seed": 1}},
+                     "trousers": {"waist": 1.07, "ratio": 0.4, "drape": {"level": 1, "frames": 90, "seed": 1}},
+                     "boots": {"faces": 1150},
                      "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
             "body_decimate": 0.32,
             # A close crop under the helmet and stubble on bare faces (paint_hair).
