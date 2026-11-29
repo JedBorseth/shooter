@@ -84,6 +84,7 @@ func _run() -> void:
 		var zombie := drawn[0] as CharacterBody3D
 		_check(zombie.collision_layer == 0, "a drawn zombie has no body to bump into")
 	_check(await _wait_for(_board_torn.bind(main), 20.0), "windows lose boards here too")
+	_check(_board_tear_playing(main), "the drawn window plays its board tear cue")
 
 	var paid := await _shoot_until_paid(player, director)
 	_check(paid, "shooting a drawn zombie pays points (%d)" % director.points())
@@ -158,6 +159,14 @@ func _chest(hitboxes: HitboxRig) -> Vector3:
 func _board_torn(main: Node) -> bool:
 	for barrier in main.get_node("Barriers").get_children():
 		if int(barrier.boards()) < 6:
+			return true
+	return false
+
+
+func _board_tear_playing(main: Node) -> bool:
+	for barrier in main.get_node("Barriers").get_children():
+		var audio := barrier.get_node_or_null("BarrierTear") as AudioStreamPlayer3D
+		if audio != null and audio.playing:
 			return true
 	return false
 

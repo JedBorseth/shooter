@@ -99,7 +99,10 @@ func _run() -> void:
 		await physics_frame
 	_check(killed == 12, "six hounds a player, got %d" % killed)
 	_check(_server.zombies_phase() == "break", "the round ends with the last")
-	_check(int(_server.power_ups()["on_ground"]) >= 1, "the last hound leaves a power-up")
+	_check(
+		String(_server.power_ups()["kinds"]).split(",").has("max_ammo"),
+		"the last hound leaves a Max Ammo"
+	)
 	_server.debug_skip_zombie_break()
 	_check(
 		await _wait_for(func() -> bool: return _server.zombies_alive().size() > 0, 10.0),
