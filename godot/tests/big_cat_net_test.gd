@@ -202,12 +202,13 @@ func _check_old_drop(director: Node, hud: Node, dropped_at: int) -> void:
 	_check(token != null, "the joining client receives the old power-up")
 	if token == null:
 		return
+	var drop := weakref(token)
+	var blinking := func() -> bool:
+		var view := drop.get_ref() as Node3D
+		return view != null and not view.visible
+	_check(await _wait_for(blinking, 1.1), "the old power-up already blinks on the joining client")
 	_check(
-		await _wait_for(func() -> bool: return is_instance_valid(token) and not token.visible, 1.1),
-		"the old power-up already blinks on the joining client"
-	)
-	_check(
-		await _wait_for(func() -> bool: return not is_instance_valid(token), 13.0),
+		await _wait_for(func() -> bool: return drop.get_ref() == null, 13.0),
 		"the old drop expires on the client"
 	)
 	var lived := float(_server.server_tick() - dropped_at) / 120.0
