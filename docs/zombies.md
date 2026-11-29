@@ -667,9 +667,16 @@ orange, and cold embers drift up off its back (`Embers` in
 `scenes/zombies/hound.tscn`); its lips are burned back off bared teeth and
 dark gums, its jaw hangs open as it runs and snaps on a bite, its eyes burn
 the same cold light (with the zombies' glow cards, so they read at range),
-its ears are torn, and it runs on clawed paws. The body is sculpted at about
-2 mm detail and baked onto a game mesh of about 10,000 triangles with one
-2048 px atlas (albedo, normal, occlusion and roughness, glow). When it dies
+its ears are torn, and it runs on clawed paws. Its form is a dog's, not a
+skin over tubes: a signed distance sculpt laid over the skeleton's joints
+(`sculpt_pieces`) gives it a deep, keeled chest down to the elbows, a waist
+tucked up hard behind the ribs, heavy haunches with the thigh's quadriceps and
+hamstrings curving down to the hock, a calf and Achilles tendon to the point
+of the hock, lean forearms on sloping pasterns, a muscled neck, and a skull
+with cheekbones and eye sockets over a wedge of a muzzle, the lower jaw deep
+at its angle. The body is detailed at about 3 mm and baked onto a game mesh
+of about 13,000 triangles with one 2048 px atlas (albedo, normal, occlusion
+and roughness, glow). When it dies
 its eyes and embers go out as it flares and crumbles. Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
 (`scripts/zombies_hound_strike.gd`). The positional thunder continues

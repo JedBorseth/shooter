@@ -17,9 +17,16 @@ light from sunken sockets, its ears are torn, and it runs on clawed paws.
 
 How it is built:
 
-1. **The body** is a Skin modifier over a joint graph (the spine from tail
-   to nose, the lower jaw, four legs with paws), each an unbranched chain,
-   subdivided and relaxed (`base_body`).
+1. **The body** is sculpted as a signed distance field laid over the
+   skeleton's joints (`sculpt_pieces`): round cones and ellipsoids for a
+   dog's anatomy (a deep, keeled chest down to the elbows, the waist tucked
+   up behind the ribs, heavy haunches with the thigh, quadriceps, and
+   hamstrings, the gaskin and calf, the Achilles tendon to the point of the
+   hock, lean forearms and sloping pasterns, a muscled neck, a skull with
+   cheekbones and eye sockets over a wedge of a muzzle), joined by smooth
+   unions and carved by smooth cuts. It is meshed by surface nets on a 4 mm
+   grid (`surface_nets`), remeshed to even quads, and relaxed
+   (`sculpt_mesh`). The lower jaw is sculpted the same way (`sculpt_jaw`).
 2. **High detail** (`sculpt`): the body subdivided twice more (about 2 mm
    edges) and displaced by anatomy (ribs, vertebrae, shoulder blades, hip
    bones, a sunken belly and temples, a brow ridge, tendons) and a burned
@@ -249,29 +256,6 @@ def apply_all(obj):
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def skin_chain(js, chain, name, inner=None, levels=2) -> bpy.types.Object:
-    """One unbranched Skin chain through the joints `chain`, smoothed and
-    applied; `inner` adds a first point (and its radius) buried in the body
-    so a leg grows out of it."""
-    points = ([inner[0]] if inner is not None else []) + [js[n][0] for n in chain]
-    radii = ([(inner[1], inner[1])] if inner is not None else []) + [js[n][1] for n in chain]
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(points, [(i, i + 1) for i in range(len(points) - 1)], [])
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    skin = obj.modifiers.new("Skin", "SKIN")
-    skin.use_smooth_shade = True
-    for i, r in enumerate(radii):
-        mesh.skin_vertices[0].data[i].radius = r
-    mesh.skin_vertices[0].data[0].use_root = True
-    obj.modifiers.new("Subdivide", "SUBSURF").levels = levels
-    relax = obj.modifiers.new("Relax", "LAPLACIANSMOOTH")
-    relax.lambda_factor = 0.6
-    relax.iterations = 6
-    apply_all(obj)
-    return obj
-
-
 def join(objs) -> bpy.types.Object:
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -281,18 +265,320 @@ def join(objs) -> bpy.types.Object:
     return objs[0]
 
 
-def base_body(js) -> bpy.types.Object:
-    """The body: the spine from tail to nose and each leg from inside the
-    trunk to the toe, each an unbranched Skin chain (the modifier's branches
-    come out creased), overlapping where they meet."""
-    pieces = [skin_chain(js, [n for n, _, _ in SPINE], "Hound")]
-    for side in ("l", "r"):
-        sx = 1.0 if side == "l" else -1.0
-        fore = [f"{n}_{side}" for n, _, _ in FORE]
-        hind = [f"{n}_{side}" for n, _, _ in HIND]
-        pieces.append(skin_chain(js, fore, f"Fore{side}", (Vector((0.04 * sx, 0.31, 0.62)), 0.055)))
-        pieces.append(skin_chain(js, hind, f"Hind{side}", (Vector((0.04 * sx, -0.36, 0.63)), 0.065)))
-    return join(pieces)
+# The sculpt: the hound's form as a signed distance field built from
+# anatomy laid over the skeleton's joints (`sculpt_sdf`), so it has a dog's
+# shape rather than tubes: a deep, keeled chest down to the elbows, a waist
+# tucked up hard behind the ribs, heavy haunches and thighs, a hock with its
+# point and Achilles tendon, lean forearms and sloping pasterns, a muscled
+# neck, a skull with cheekbones over a wedge of a muzzle. Each piece is a
+# round cone (a capsule whose radius runs from one end to the other) or an
+# ellipsoid, blended with a smooth union whose width is the piece's own (muscle
+# flows into muscle; bone stays crisp), and the belly's tuck is carved out
+# with a smooth subtraction. It is meshed by surface nets on a 4 mm grid,
+# remeshed to even quads, and relaxed (`sculpt_body`).
+SCULPT_VOXEL = 0.004
+# Each eye's centre (the left one; x mirrors), set in its socket.
+EYE_AT = (0.03, 0.647, 0.796)
+SCULPT_BOUNDS = ((-0.2, 0.2), (-0.96, 0.9), (-0.01, 0.9))
+
+
+def _round_cone(p, a, b, ra, rb):
+    """Exact distance to a capsule from `a` (radius `ra`) to `b` (`rb`)."""
+    ba = b - a
+    l2 = float(ba @ ba)
+    rr = ra - rb
+    a2 = l2 - rr * rr
+    il2 = 1.0 / l2
+    pa = p - a
+    y = pa @ ba
+    z = y - l2
+    xv = pa * l2 - y[:, None] * ba
+    x2 = np.einsum("ij,ij->i", xv, xv)
+    y2 = y * y * l2
+    z2 = z * z * l2
+    k = np.sign(rr) * rr * rr * x2
+    d = np.where(np.sign(z) * a2 * z2 > k, np.sqrt(x2 + z2) * il2 - rb,
+                 np.where(np.sign(y) * a2 * y2 < k, np.sqrt(x2 + y2) * il2 - ra,
+                          (np.sqrt(x2 * a2 * il2) + y * rr) * il2 - ra))
+    return d
+
+
+def _ellipsoid(p, c, radii, rot):
+    """Approximate distance to an ellipsoid (`radii` along `rot`'s columns)."""
+    q = (p - c) @ rot
+    r = np.asarray(radii)
+    k0 = np.linalg.norm(q / r, axis=1)
+    k1 = np.linalg.norm(q / (r * r), axis=1)
+    return k0 * (k0 - 1.0) / np.maximum(k1, 1e-9)
+
+
+def _smin(a, b, k):
+    if k <= 0:
+        return np.minimum(a, b)
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+    return b + (a - b) * h - k * h * (1.0 - h)
+
+
+def _smax(a, b, k):
+    return -_smin(-a, -b, k)
+
+
+def _frame(direction) -> np.ndarray:
+    """A rotation whose first column points along `direction` (its third
+    stays as near up as it can)."""
+    x = np.asarray(direction, float)
+    x = x / np.linalg.norm(x)
+    up = np.array([0.0, 0.0, 1.0]) if abs(x[2]) < 0.9 else np.array([0.0, 1.0, 0.0])
+    y = np.cross(up, x)
+    y /= np.linalg.norm(y)
+    z = np.cross(x, y)
+    return np.column_stack([x, y, z])
+
+
+def sculpt_pieces(js) -> list[tuple]:
+    """The sculpt's pieces: (sdf(p), bounds (lo, hi), blend width, subtract)."""
+    j = {k: np.array(v[0], float) for k, v in js.items()}
+    out = []
+
+    def cone(a, b, ra, rb, k=0.02, sub=False):
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        r = max(ra, rb) + k
+        out.append((lambda p, a=a, b=b, ra=ra, rb=rb: _round_cone(p, a, b, ra, rb),
+                    (np.minimum(a, b) - r, np.maximum(a, b) + r), k, sub))
+
+    def ell(c, radii, toward=(1.0, 0.0, 0.0), k=0.02, sub=False):
+        c = np.asarray(c, float)
+        rot = _frame(toward)
+        r = max(radii) + k
+        out.append((lambda p, c=c, radii=radii, rot=rot: _ellipsoid(p, c, radii, rot), (c - r, c + r), k, sub))
+
+    fwd = (0.0, 1.0, 0.0)
+    # Trunk: the ribcage, deep and keeled down to the elbows and widest
+    # behind the shoulders; the forechest; the last ribs sweeping up; a
+    # narrow loin tucked up behind them; the croup sloping to the tail.
+    ell((0, 0.17, 0.54), (0.16, 0.092, 0.165), (0, 1, 0.1), k=0.05)
+    ell((0, 0.3, 0.5), (0.07, 0.07, 0.11), fwd, k=0.04)
+    ell((0, 0.02, 0.585), (0.11, 0.085, 0.105), (0, 1, -0.35), k=0.05)
+    ell((0, -0.14, 0.62), (0.12, 0.062, 0.06), (0, 1, 0.05), k=0.05)
+    ell((0, -0.33, 0.615), (0.1, 0.085, 0.08), (0, 1, 0.15), k=0.05)
+    # The tail: thick at the root, hanging to a point.
+    cone(j["pelvis"] + np.array([0, -0.06, -0.01]), j["tail_mid"], 0.034, 0.02, k=0.025)
+    cone(j["tail_mid"], j["tail_tip"], 0.019, 0.008, k=0.01)
+    # Neck: muscled and deep where it meets the shoulders, its crest along
+    # the top, under it the throat.
+    cone((0, 0.33, 0.6), (0, 0.54, 0.755), 0.082, 0.042, k=0.04)
+    cone((0, 0.37, 0.7), (0, 0.54, 0.795), 0.04, 0.026, k=0.03)
+    # The eye sockets, carved under the brow.
+    for sx in (1.0, -1.0):
+        ell((EYE_AT[0] * sx + 0.004 * sx, EYE_AT[1], EYE_AT[2]), (0.018, 0.015, 0.013), (0, 1, 0.1), k=0.006, sub=True)
+    # Head: the cranium, the occiput behind it, the brow, the cheekbones
+    # flaring under the eyes, the jaw muscles, and the muzzle: a wedge from
+    # the stop to the nose, its top line sloping gently down and its lip
+    # line nearly level, so the head narrows and shallows to the nose; the
+    # upper lips (flews) hang a little at the corners.
+    ell((0, 0.585, 0.79), (0.065, 0.056, 0.045), (0, 1, -0.1), k=0.02)
+    ell((0, 0.545, 0.795), (0.03, 0.028, 0.035), fwd, k=0.02)
+    for sx in (1.0, -1.0):
+        ell((0.03 * sx, 0.635, 0.806), (0.02, 0.016, 0.008), fwd, k=0.014)
+        ell((0.046 * sx, 0.632, 0.768), (0.035, 0.013, 0.016), (0, 1, -0.15), k=0.014)
+        ell((0.045 * sx, 0.6, 0.752), (0.03, 0.022, 0.028), (0, 1, -0.3), k=0.02)
+    for k in range(7):
+        t = k / 6
+        y = 0.655 + t * (0.79 - 0.655)
+        top = 0.8 - t * (0.8 - 0.756)
+        bottom = 0.722 - t * (0.722 - 0.712)
+        half_w = 0.038 - t * (0.038 - 0.019)
+        ell((0, y, (top + bottom) / 2), (0.02, half_w, (top - bottom) / 2), fwd, k=0.016)
+    for sx in (1.0, -1.0):
+        cone((0.028 * sx, 0.66, 0.725), (0.014 * sx, 0.76, 0.716), 0.012, 0.007, k=0.012)
+    ell((0, 0.798, 0.735), (0.014, 0.019, 0.017), fwd, k=0.008)
+    for side, sx in (("l", 1.0), ("r", -1.0)):
+        S = np.array([sx, 1.0, 1.0])
+        sh, el, wr, ft = (j[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist", "fore_toe"))
+        hp, st, hk, ht = (j[f"{n}_{side}"] for n in ("hip", "stifle", "hock", "hind_toe"))
+        # Foreleg: the shoulder blade flat on the side of the chest, the
+        # upper arm's muscle, the triceps behind it down to the point of the
+        # elbow, then a lean forearm (muscle at the top, tendon below), the
+        # wrist's knob, the pastern sloping forward, the paw.
+        ell(np.array([0.072, 0.35, 0.6]) * S, (0.085, 0.02, 0.05), (0, 0.3, -1), k=0.04)
+        cone(sh, el, 0.05, 0.03, k=0.03)
+        ell(np.array([0.1, 0.25, 0.42]) * S, (0.075, 0.032, 0.04), (0, -0.25, -1), k=0.03)
+        ell(el + np.array([0, -0.012, 0.006]), (0.022, 0.02, 0.02), k=0.012)
+        cone(el + np.array([0, 0.008, -0.01]), el + (wr - el) * 0.55, 0.026, 0.018, k=0.02)
+        cone(el + (wr - el) * 0.55, wr, 0.017, 0.014, k=0.015)
+        ell(wr, (0.017, 0.019, 0.017), k=0.01)
+        cone(wr, ft + np.array([0, -0.01, 0.012]), 0.014, 0.015, k=0.012)
+        ell(ft + np.array([0, -0.002, 0.0]), (0.025, 0.022, 0.016), fwd, k=0.012)
+        # Hind leg: the haunch (gluteals over the hip), the thigh broad and
+        # deep, the quadriceps in front of the femur and the hamstrings
+        # behind it, the stifle, the gaskin with the calf muscle bulging at
+        # its back, the Achilles tendon to the point of the hock, the long
+        # metatarsus, the paw.
+        ell(np.array([0.05, -0.33, 0.6]) * S, (0.09, 0.04, 0.07), (0, 1, -0.2), k=0.06)
+        # The thigh tapers from the haunch to the stifle; the quadriceps
+        # run down its front; the hamstrings from the point of the buttock
+        # curve down its back toward the hock.
+        cone(np.array([0.065 * sx, -0.36, 0.56]), st + np.array([-0.01 * sx, -0.01, 0.02]), 0.07, 0.028, k=0.04)
+        cone(np.array([0.075 * sx, -0.3, 0.54]), st + np.array([-0.005 * sx, 0.012, 0.025]), 0.04, 0.022, k=0.03)
+        cone(np.array([0.06 * sx, -0.47, 0.57]), np.array([0.09 * sx, -0.41, 0.38]), 0.042, 0.03, k=0.04)
+        cone(np.array([0.09 * sx, -0.41, 0.38]), st + (hk - st) * 0.35 + np.array([0, -0.025, 0]), 0.03, 0.022, k=0.03)
+        ell(st, (0.03, 0.028, 0.03), k=0.015)
+        gas = st + (hk - st) * 0.3 + np.array([0, -0.022, 0])
+        ell(gas, (0.065, 0.026, 0.032), hk - st, k=0.025)
+        cone(st + (hk - st) * 0.2, hk + np.array([0, 0.008, 0.0]), 0.026, 0.015, k=0.015)
+        cone(gas + np.array([0, -0.022, -0.02]), hk + np.array([0, -0.026, 0.012]), 0.009, 0.007, k=0.01)
+        ell(hk + np.array([0, -0.022, 0.006]), (0.016, 0.014, 0.014), k=0.008)
+        cone(hk, ht + np.array([0, -0.012, 0.014]), 0.015, 0.014, k=0.012)
+        ell(ht + np.array([0, -0.002, 0.0]), (0.025, 0.022, 0.016), fwd, k=0.012)
+    # The belly tucked up hard behind the ribs, and the flank's hollow in
+    # front of the thigh.
+    ell((0, -0.09, 0.455), (0.15, 0.16, 0.08), (0, 1, 0.25), k=0.03, sub=True)
+    return out
+
+
+def sculpt_sdf(p: np.ndarray, pieces) -> np.ndarray:
+    d = np.full(len(p), 1.0)
+    # Every union first, then the cuts, so a cut is never filled back in.
+    for fn, (lo, hi), k, sub in sorted(pieces, key=lambda piece: piece[3]):
+        inside = np.all((p >= lo) & (p <= hi), axis=1)
+        if not inside.any():
+            continue
+        q = p[inside]
+        v = fn(q)
+        d[inside] = _smax(d[inside], -v, k) if sub else _smin(d[inside], v, k)
+    return d
+
+
+def surface_nets(f: np.ndarray, origin: np.ndarray, step: float) -> tuple[np.ndarray, list]:
+    """A quad mesh of the zero level of the grid `f` (naive surface nets):
+    one vertex per cell the surface crosses, at the mean of its edges'
+    crossings; one quad per grid edge the surface crosses."""
+    inside = f < 0.0
+    nx, ny, nz = f.shape
+    sums = np.zeros((nx - 1, ny - 1, nz - 1, 3))
+    counts = np.zeros((nx - 1, ny - 1, nz - 1))
+    for axis in range(3):
+        sl0 = [slice(None)] * 3
+        sl1 = [slice(None)] * 3
+        sl0[axis] = slice(0, -1)
+        sl1[axis] = slice(1, None)
+        a, b = f[tuple(sl0)], f[tuple(sl1)]
+        cross = (a < 0) != (b < 0)
+        t = np.where(cross, a / np.where(cross, a - b, 1.0), 0.0)
+        idx = np.nonzero(cross)
+        pos = np.stack(idx, axis=1).astype(float)
+        pos[:, axis] += t[idx]
+        # The edge belongs to the (up to) four cells around it.
+        others = [o for o in range(3) if o != axis]
+        for d0 in (0, -1):
+            for d1 in (0, -1):
+                c = [idx[0].copy(), idx[1].copy(), idx[2].copy()]
+                c[others[0]] = c[others[0]] + d0
+                c[others[1]] = c[others[1]] + d1
+                ok = np.ones(len(pos), bool)
+                for ax in range(3):
+                    ok &= (c[ax] >= 0) & (c[ax] < (nx, ny, nz)[ax] - 1)
+                cc = tuple(ci[ok] for ci in c)
+                np.add.at(sums, cc, pos[ok])
+                np.add.at(counts, cc, 1)
+    active = counts > 0
+    vid = np.full(counts.shape, -1, np.int64)
+    vid[active] = np.arange(int(active.sum()))
+    verts = sums[active] / counts[active][:, None] * step + origin
+    faces = []
+    for axis in range(3):
+        sl0 = [slice(None)] * 3
+        sl1 = [slice(None)] * 3
+        sl0[axis] = slice(0, -1)
+        sl1[axis] = slice(1, None)
+        a = inside[tuple(sl0)]
+        b = inside[tuple(sl1)]
+        cross = a != b
+        others = [o for o in range(3) if o != axis]
+        idx = np.nonzero(cross)
+        flip = a[idx]
+        ring = []
+        for d0, d1 in ((0, 0), (-1, 0), (-1, -1), (0, -1)):
+            c = [idx[0].copy(), idx[1].copy(), idx[2].copy()]
+            c[others[0]] += d0
+            c[others[1]] += d1
+            ring.append(c)
+        ok = np.ones(len(flip), bool)
+        for c in ring:
+            for ax in range(3):
+                ok &= (c[ax] >= 0) & (c[ax] < (nx, ny, nz)[ax] - 1)
+        quads = np.stack([vid[tuple(ci[ok] for ci in c)] for c in ring], axis=1)
+        fl = flip[ok]
+        if axis == 1:
+            fl = ~fl
+        quads[fl] = quads[fl][:, ::-1]
+        faces.append(quads[(quads >= 0).all(axis=1)])
+    return verts, np.concatenate(faces).tolist()
+
+
+def sculpt_mesh(name: str, pieces, bounds, step: float, remesh: float) -> bpy.types.Object:
+    """One closed surface from sculpt pieces: the field on a grid of `step`
+    metres over `bounds`, meshed (surface nets), remeshed to even quads of
+    `remesh` metres, and relaxed."""
+    (x0, x1), (y0, y1), (z0, z1) = bounds
+    xs = np.arange(x0, x1 + step, step)
+    ys = np.arange(y0, y1 + step, step)
+    zs = np.arange(z0, z1 + step, step)
+    f = np.empty((len(xs), len(ys), len(zs)), np.float32)
+    gy, gz = np.meshgrid(ys, zs, indexing="ij")
+    for i, x in enumerate(xs):
+        p = np.column_stack([np.full(gy.size, x), gy.ravel(), gz.ravel()])
+        f[i] = sculpt_sdf(p, pieces).reshape(gy.shape)
+    verts, faces = surface_nets(f, np.array([x0, y0, z0]), step)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts.tolist(), [], faces)
+    mesh.validate()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mod = obj.modifiers.new("Remesh", "REMESH")
+    mod.mode = "VOXEL"
+    mod.voxel_size = remesh
+    relax = obj.modifiers.new("Relax", "LAPLACIANSMOOTH")
+    relax.lambda_factor = 0.5
+    relax.iterations = 3
+    apply_all(obj)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    log("sculpt", name, len(obj.data.vertices), "verts")
+    return obj
+
+
+def sculpt_body(js) -> bpy.types.Object:
+    """The hound's body as one closed surface."""
+    return sculpt_mesh("Hound", sculpt_pieces(js), SCULPT_BOUNDS, SCULPT_VOXEL, 0.007)
+
+
+def sculpt_jaw(js) -> bpy.types.Object:
+    """The lower jaw, its own piece on the jaw bone: the two halves of the
+    mandible running forward from under the ears and meeting at the chin, a
+    flat top where the gums and teeth sit, the jaw muscles at the back."""
+    j = {k: np.array(v[0], float) for k, v in js.items()}
+    out = []
+
+    def cone(a, b, ra, rb, k=0.01):
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        r = max(ra, rb) + k
+        out.append((lambda p, a=a, b=b, ra=ra, rb=rb: _round_cone(p, a, b, ra, rb),
+                    (np.minimum(a, b) - r, np.maximum(a, b) + r), k, False))
+
+    root, chin = j["jaw_root"], j["chin"]
+    for sx in (1.0, -1.0):
+        # Each half of the mandible, deep at the angle under the ear.
+        cone(np.array([0.03 * sx, 0.615, 0.692]), np.array([0.008 * sx, 0.765, 0.696]), 0.02, 0.01, k=0.012)
+        cone(np.array([0.032 * sx, 0.6, 0.7]), np.array([0.03 * sx, 0.64, 0.685]), 0.022, 0.018, k=0.012)
+    cone(np.array([0, 0.75, 0.696]), np.array([0, 0.778, 0.699]), 0.012, 0.009, k=0.01)
+    # The flat top: cut off above the lip line.
+    top = np.array([0.0, (root[1] + chin[1]) / 2, max(root[2], chin[2]) + 0.03])
+    rot = _frame((0, 1, 0))
+    out.append((lambda p, c=top, rot=rot: _ellipsoid(p, c, (0.2, 0.1, 0.022), rot), (top - 0.25, top + 0.25), 0.006, True))
+    lo = np.minimum(root, chin) - np.array([0.06, 0.06, 0.05])
+    hi = np.maximum(root, chin) + np.array([0.06, 0.04, 0.04])
+    return sculpt_mesh("Jaw", out, tuple(zip(lo, hi)), 0.0025, 0.004)
 
 
 def mesh_object(name, verts, faces, kind, bone, smooth=True) -> bpy.types.Object:
@@ -406,59 +692,39 @@ def ear(sx) -> tuple[list, list]:
     return verts, faces
 
 
-def profile(chain, y: float) -> tuple[float, float, float]:
-    """The centre height, half-width, and half-depth of a skin chain at `y`
-    (linear between its joints)."""
-    pts = [(p[1], p[2], r if isinstance(r, tuple) else (r, r)) for _, p, r in chain]
-    pts.sort()
-    for (y0, z0, r0), (y1, z1, r1) in zip(pts, pts[1:]):
-        if y0 <= y <= y1:
-            t = (y - y0) / (y1 - y0)
-            return z0 + (z1 - z0) * t, r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t
-    _, z, r = pts[-1] if y > pts[-1][0] else pts[0]
-    return z, r[0], r[1]
+# The muzzle's lip line and the jaw's, as the sculpt lays them out
+# (`sculpt_pieces`, `sculpt_jaw`): from the corner of the mouth (y 0.655) to
+# the nose (0.79), the muzzle's underside drops from 0.722 to 0.712 m and
+# narrows from 3.8 to 1.9 cm a side; the mandible's top runs from 0.712 to
+# 0.706 m, its halves closing from 3 to 0.8 cm off the middle.
+MOUTH_FROM, MOUTH_TO = 0.655, 0.79
 
 
-class Mouth:
-    """The lip lines, found on the built muzzle and jaw: the underside of the
-    muzzle and the top of the jaw at each `y`, just inside their sides."""
-
-    def __init__(self, body, jaw):
-        from mathutils.bvhtree import BVHTree
-
-        dg = bpy.context.evaluated_depsgraph_get()
-        self.body = BVHTree.FromObject(body, dg)
-        self.jaw = BVHTree.FromObject(jaw, dg)
-
-    def line(self, upper: bool, y: float, sx: float) -> Vector:
-        z, _, _ = profile(SPINE, y)
-        if upper:
-            hit = self.body.ray_cast(Vector((0.0, y, z - 0.15)), Vector((0, 0, 1)), 0.3)[0]
-            bottom = hit.z if hit else z - 0.03
-            side = self.body.ray_cast(Vector((sx * 0.15, y, bottom + 0.008)), Vector((-sx, 0, 0)), 0.3)[0]
-            half = abs(side.x) if side else 0.02
-            return Vector((sx * half * 0.8, y, bottom + 0.003))
-        hit = self.jaw.ray_cast(Vector((0.0, y, z + 0.1)), Vector((0, 0, -1)), 0.4)[0]
-        top = hit.z if hit else z - 0.05
-        side = self.jaw.ray_cast(Vector((sx * 0.15, y, top - 0.006)), Vector((-sx, 0, 0)), 0.3)[0]
-        half = abs(side.x) if side else 0.015
-        return Vector((sx * half * 0.8, y, top - 0.002))
+def mouth_line(upper: bool, y: float, sx: float) -> Vector:
+    """Where a gum runs at `y` on side `sx`: just inside the lip."""
+    t = min(max((y - MOUTH_FROM) / (MOUTH_TO - MOUTH_FROM), 0.0), 1.0)
+    if upper:
+        bottom = 0.722 - 0.01 * t
+        half = (0.038 - 0.019 * t) * 0.72
+        return Vector((sx * half, y, bottom + 0.002))
+    u = min(max((y - 0.615) / (0.765 - 0.615), 0.0), 1.0)
+    top = 0.692 + 0.004 * u + 0.02 - 0.01 * u
+    half = 0.03 - 0.022 * u
+    return Vector((sx * half * 0.85, y, top - 0.003))
 
 
 def parts(js, body) -> list[bpy.types.Object]:
     """The rigid pieces, each whole on one bone: the lower jaw, eyes, ears,
     teeth, gums, toes, and claws."""
     out = []
-    jaw = skin_chain(js, [n for n, _, _ in JAW], "Jaw", levels=2)
+    jaw = sculpt_jaw(js)
     jaw["kind"] = HIDE
     jaw["bone"] = "jaw"
     out.append(jaw)
-    mouth = Mouth(body, jaw)
-    mouth_line = mouth.line
     for sx in (1.0, -1.0):
         out.append(mesh_object("Ear", *ear(sx), HIDE, "head"))
         # Set back in the sockets the sculpt carves (anatomy).
-        out.append(mesh_object("Eye", *ellipsoid(Vector((0.038 * sx, 0.648, 0.799)), (0.011, 0.013, 0.01)), EYE, "head"))
+        out.append(mesh_object("Eye", *ellipsoid(Vector(EYE_AT) * Vector((sx, 1, 1)), (0.0068, 0.0085, 0.0062)), EYE, "head"))
         # Gums along both jaws, the lips burned back off them, inside the
         # muzzle's sides.
         ys = np.linspace(0.63, 0.765, 7)
@@ -904,8 +1170,10 @@ def run_pose(t):
     pose["loin"] = (0.1 * flex, 0.0, 0.0)
     pose["ribs"] = (0.06 * flex, 0.0, 0.0)
     pose["chest"] = (-0.08 * flex, 0.0, 0.0)
-    pose["neck"] = (0.1 * flex, 0.0, 0.0)
-    pose["head"] = (-0.08 * flex, 0.0, 0.0)
+    # The head carried low and level, the neck stretched out ahead (negative
+    # pitches the neck down).
+    pose["neck"] = (-0.35 + 0.1 * flex, 0.0, 0.0)
+    pose["head"] = (0.18 - 0.08 * flex, 0.0, 0.0)
     pose["jaw"] = (0.28 + 0.06 * math.sin(tau * t * 2.0), 0.0, 0.0)
     pose["tail_1"] = (0.25 + 0.2 * math.sin(tau * t + 1.0), 0.0, 0.0)
     pose["tail_2"] = (0.2 * math.sin(tau * t + 2.0), 0.0, 0.0)
@@ -938,8 +1206,8 @@ def idle_pose(t):
     breath = math.sin(math.tau * t * 4.0)
     return {
         "ribs": (0.02 * breath, 0.0, 0.0),
-        "neck": (0.18 + 0.02 * breath, 0.0, 0.0),
-        "head": (-0.12, 0.06 * math.sin(math.tau * t), 0.0),
+        "neck": (-0.25 + 0.02 * breath, 0.0, 0.0),
+        "head": (0.1, 0.06 * math.sin(math.tau * t), 0.0),
         "jaw": (0.22 + 0.1 * max(0.0, breath), 0.0, 0.0),
         "tail_1": (0.4, 0.0, 0.08 * math.sin(math.tau * t)),
         "hind_upper_l": (0.15, 0.0, 0.0),
@@ -1033,7 +1301,7 @@ def main() -> None:
     scan_images(scan)
     js = joints()
 
-    body = base_body(js)
+    body = sculpt_body(js)
     # The starved shape goes into the game mesh's silhouette too (sunken
     # loin, ribs, bony joints); the high-detail copy adds the fine relief.
     p, n = vertex_arrays(body)
@@ -1043,14 +1311,14 @@ def main() -> None:
     high_body = body.copy()
     high_body.data = body.data.copy()
     bpy.context.collection.objects.link(high_body)
-    subdivide(high_body, 2)
+    subdivide(high_body, 1)
     highs = [high_body]
     for piece in pieces:
         h = piece.copy()
         h.data = piece.data.copy()
         bpy.context.collection.objects.link(h)
         if piece.name.startswith("Jaw"):
-            subdivide(h, 2)
+            subdivide(h, 1)
         highs.append(h)
     for h in highs:
         p, n = vertex_arrays(h)

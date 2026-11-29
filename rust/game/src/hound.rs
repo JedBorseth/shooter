@@ -211,11 +211,12 @@ impl Hound {
     }
 }
 
-/// The hound's eyes in its skeleton's rest space (`tools/build_hound.py`:
-/// Blender (x, y, z) is Godot (x, z, -y)).
+/// The hound's eyes in its skeleton's rest space, just in front of each
+/// eyeball (`EYE_AT` in `tools/build_hound.py`: Blender (x, y, z) is Godot
+/// (x, z, -y)).
 const HOUND_EYES: [Vector3; 2] = [
-    Vector3::new(0.046, 0.802, -0.652),
-    Vector3::new(-0.046, 0.802, -0.652),
+    Vector3::new(0.033, 0.796, -0.652),
+    Vector3::new(-0.033, 0.796, -0.652),
 ];
 
 impl Hound {
