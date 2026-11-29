@@ -184,7 +184,7 @@ impl Chaser {
     /// heads for) if it has one, else its prey. This is the only place the
     /// chase decides where to walk, so a path planner (navmesh paths) plugs
     /// in here and nowhere else.
-    fn steering_target(&self, target: Vec3) -> Vec3 {
+    pub fn steering_target(&self, target: Vec3) -> Vec3 {
         self.waypoint.unwrap_or(target)
     }
 

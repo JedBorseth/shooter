@@ -805,9 +805,12 @@ pub fn hound_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
 }
 
 /// Giant four-legged hit zones for The Big Cat boss ([`crate::big_cat`]),
-/// scaled to its 3.8 m shoulder height and 7.0 m length. Index 0 is a sphere
-/// at the head/eyes weak spot and the remaining twelve are capsules, matching
-/// the soldier layout so `HitboxRig` and server lag-compensation share one
+/// fitted to the joints of its rig (`tools/build_big_cat.py`: the head at
+/// 2.7 m forward, the face and its `weak_spot` socket at 3.7 m, the
+/// shoulders over 1.6 m and the hips over -2.0 m, each leg 1.0 m out). Index
+/// 0 is a sphere over the face and eyes and index 1 the skull and jaw: both
+/// are the head weak spot. The other eleven are capsules, in the soldier
+/// layout's order so `HitboxRig` and the server's lag compensation share one
 /// fixed-size rig.
 pub fn big_cat_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
     let (s, c) = fmath::sin_cos(yaw);
@@ -824,27 +827,27 @@ pub fn big_cat_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
     };
     let leg = |x: f32, forward: f32, zone, upper: f32, lower: f32| {
         [
-            shape(zone, (x, 2.65, forward), (x, 1.35, forward), upper),
-            shape(zone, (x, 1.35, forward), (x, 0.25, forward), lower),
+            shape(zone, (x, 2.75, forward), (x, 1.6, forward), upper),
+            shape(zone, (x, 1.6, forward), (x, 0.25, forward), lower),
         ]
     };
-    let [fl_upper, fl_lower] = leg(-0.85, 1.65, HitZone::Arm, 0.44, 0.34);
-    let [fr_upper, fr_lower] = leg(0.85, 1.65, HitZone::Arm, 0.44, 0.34);
-    let [hl_upper, hl_lower] = leg(-0.90, -1.95, HitZone::Leg, 0.48, 0.34);
-    let [hr_upper, hr_lower] = leg(0.90, -1.95, HitZone::Leg, 0.48, 0.34);
+    let [fl_upper, fl_lower] = leg(-1.0, 1.6, HitZone::Arm, 0.42, 0.3);
+    let [fr_upper, fr_lower] = leg(1.0, 1.6, HitZone::Arm, 0.42, 0.3);
+    let [hl_upper, hl_lower] = leg(-1.0, -1.85, HitZone::Leg, 0.5, 0.32);
+    let [hr_upper, hr_lower] = leg(1.0, -1.85, HitZone::Leg, 0.5, 0.32);
     [
-        // Index 0: head/eyes weak-spot sphere (a == b).
-        shape(HitZone::Head, (0.0, 3.65, 2.75), (0.0, 3.65, 2.75), 0.72),
-        // Index 1: snout/jaw capsule (still HitZone::Head weak spot).
-        shape(HitZone::Head, (0.0, 3.40, 3.05), (0.0, 3.25, 3.65), 0.46),
-        // Index 2: massive chest and shoulders.
-        shape(HitZone::Chest, (0.0, 3.05, 0.75), (0.0, 3.25, 2.05), 1.15),
-        // Index 3: mid torso.
+        // Index 0: the face and eyes (a == b: a sphere).
+        shape(HitZone::Head, (0.0, 3.5, 3.5), (0.0, 3.5, 3.5), 0.62),
+        // Index 1: the skull and jaw, behind and below the face.
+        shape(HitZone::Head, (0.0, 3.3, 2.55), (0.0, 3.0, 3.25), 0.5),
+        // Index 2: the chest and shoulders.
+        shape(HitZone::Chest, (0.0, 2.95, 0.1), (0.0, 3.05, 1.75), 1.0),
+        // Index 3: the middle of the body.
         shape(
             HitZone::Stomach,
-            (0.0, 2.95, -0.95),
-            (0.0, 3.05, 0.75),
-            1.05,
+            (0.0, 2.9, -1.1),
+            (0.0, 2.95, 0.1),
+            0.95,
         ),
         fl_upper,
         fl_lower,
@@ -854,12 +857,12 @@ pub fn big_cat_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
         hl_lower,
         hr_upper,
         hr_lower,
-        // Index 12: haunches/rump.
+        // Index 12: the haunches and rump.
         shape(
             HitZone::Stomach,
-            (0.0, 2.90, -2.35),
-            (0.0, 2.95, -0.95),
-            1.05,
+            (0.0, 2.9, -2.6),
+            (0.0, 2.9, -1.1),
+            1.0,
         ),
     ]
 }

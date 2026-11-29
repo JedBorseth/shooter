@@ -34,6 +34,8 @@ pub struct ZombieSample {
     pub alive: bool,
     /// A hound, not a zombie.
     pub hound: bool,
+    /// The Big Cat, not a zombie.
+    pub big_cat: bool,
 }
 
 impl ZombieSample {
@@ -45,6 +47,7 @@ impl ZombieSample {
             yaw: view.yaw(),
             alive: view.alive,
             hound: view.hound,
+            big_cat: view.big_cat.is_some(),
         }
     }
 
@@ -56,7 +59,9 @@ impl ZombieSample {
     /// Its hit zones, or `None` once dead.
     pub fn hitbox_pose(&self) -> Option<HitboxPose> {
         self.alive.then(|| {
-            if self.hound {
+            if self.big_cat {
+                crate::big_cat::hitbox_pose(self.position, self.yaw)
+            } else if self.hound {
                 crate::zombies::hounds::hitbox_pose(self.position, self.yaw)
             } else {
                 chase::hitbox_pose(self.position, self.yaw, self.walking())
@@ -130,6 +135,7 @@ impl HordeHistory {
                     yaw: lerp_angle(from.yaw(), to.yaw(), t),
                     alive: from.alive,
                     hound: from.hound,
+                    big_cat: from.big_cat.is_some(),
                 })
             }
             (Some((_, only)), None) | (None, Some((_, only))) => Some(ZombieSample::at(only)),

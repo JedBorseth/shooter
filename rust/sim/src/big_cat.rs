@@ -62,6 +62,7 @@ use crate::fmath;
 use crate::hitbox::{Activity, HitZone, HitboxPose};
 use crate::movement::Stance;
 use crate::rng;
+use crate::zombies::chase::{Prey, Window};
 
 /// Display name and protocol/asset key.
 pub const NAME: &str = "The Big Cat";
@@ -1071,6 +1072,269 @@ impl Brain {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The fight: one Big Cat on the server.
+
+/// What the server tells a [`Fight`] about the world each tick.
+#[derive(Clone, Copy, Debug)]
+pub struct Surroundings<'a> {
+    /// Standing players; downed and dead ones are left out.
+    pub prey: &'a [Prey],
+    /// The map's window barriers, in the server's order.
+    pub windows: &'a [Window],
+}
+
+/// What a step of the [`Fight`] did that the server acts on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Outcome {
+    /// A [`Brain`] event, for clients' cues.
+    Cue(Event),
+    /// A paw swipe or a pounce's landing caught `player`: `share` of a
+    /// player's full health ([`player_damage`]), thrown at `knockback` (m/s).
+    Mauled {
+        player: u8,
+        mv: Move,
+        share: f32,
+        knockback: Vec3,
+    },
+    /// The yowl caught `player`: [`ROAR_SLOW`] speed for [`ROAR_SLOW_SECONDS`].
+    Slowed { player: u8 },
+    /// Every board came off window `window` in one blow.
+    Smashed { window: usize },
+}
+
+/// One step of the [`Fight`]: how the body moves and what happened.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Step {
+    /// Horizontal velocity to walk at (m/s).
+    pub velocity: Vec3,
+    /// In the air on a pounce: the body is placed here, not walked.
+    pub leap: Option<Vec3>,
+    pub outcomes: Vec<Outcome>,
+}
+
+/// One Big Cat on the server: its [`Brain`], its [`Health`], where it faces,
+/// who it hunts, and its pounce in flight. The server moves the body and
+/// acts on the [`Outcome`]s; everything decided here is engine-free.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fight {
+    pub brain: Brain,
+    pub health: Health,
+    /// Facing (radians, 0 faces -Z).
+    pub yaw: f32,
+    /// Its appearance in this game, from 1.
+    pub nth: u32,
+    /// The player it hunts now.
+    pub target: Option<u8>,
+    /// A pounce in the air: from, to.
+    leap: Option<(Vec3, Vec3)>,
+    /// The window it is smashing.
+    smashing: Option<usize>,
+}
+
+impl Fight {
+    pub fn new(arrival: Arrival, yaw: f32) -> Self {
+        Self {
+            brain: Brain::new(),
+            health: Health::new(arrival.health),
+            yaw,
+            nth: arrival.nth,
+            target: None,
+            leap: None,
+            smashing: None,
+        }
+    }
+
+    /// Whether shots, knives, and blasts can reach it: landed and alive.
+    pub fn targetable(&self) -> bool {
+        self.brain.targetable() && self.health.alive()
+    }
+
+    /// Its action for snapshots; `moving` is whether its body moves.
+    pub fn action(&self, moving: bool) -> Action {
+        self.brain.action(moving)
+    }
+
+    /// Gone: the death collapse has played out.
+    pub fn gone(&self) -> bool {
+        self.brain.state == State::Dead
+    }
+
+    /// Advances the fight by `dt` from feet `at`. `steer` turns the hunted
+    /// player's position into the point to walk to (the chase's steering
+    /// target: a gate when stuck, or a path planner's next corner);
+    /// `line_of_sight` says whether nothing stands between two points, for
+    /// the pounce.
+    pub fn step(
+        &mut self,
+        at: Vec3,
+        world: &Surroundings,
+        steer: impl Fn(Vec3) -> Vec3,
+        line_of_sight: impl Fn(Vec3, Vec3) -> bool,
+        dt: f32,
+    ) -> Step {
+        let mut step = Step::default();
+        let target = crate::zombies::chase::nearest(at, world.prey);
+        self.target = target.map(|p| p.id);
+        let forward = forward_from_yaw(self.yaw);
+        let distance = target.map(|p| crate::zombies::flat_distance(at, p.position));
+        let near = world
+            .prey
+            .iter()
+            .filter(|p| roar_hits(at, p.position))
+            .count() as u32;
+        let barrier = (self.brain.state == State::Chase)
+            .then(|| {
+                world
+                    .windows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, w)| w.boards > 0)
+                    .map(|(i, w)| (i, crate::zombies::flat_distance(at, w.position)))
+                    .filter(|(_, d)| *d <= BARRIER_REACH)
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map(|(i, _)| i)
+            })
+            .flatten();
+        let in_range = distance.is_some_and(|d| (POUNCE_MIN..=POUNCE_MAX).contains(&d));
+        let senses = Senses {
+            distance,
+            in_front: target.is_some_and(|p| in_front(forward, p.position - at)),
+            line_of_sight: in_range
+                && target.is_some_and(|p| {
+                    line_of_sight(at + Vec3::Y * 2.5, p.position + Vec3::Y * 1.2)
+                }),
+            near,
+            at_barrier: barrier.is_some(),
+        };
+        let mut events = Vec::new();
+        self.brain.step(&senses, dt, &mut events);
+        for event in &events {
+            match *event {
+                Event::BarrierSmashStarted => self.smashing = barrier,
+                Event::BarrierSmashed => {
+                    if let Some(window) = self.smashing.take() {
+                        step.outcomes.push(Outcome::Smashed { window });
+                    }
+                }
+                Event::Strike(Move::Swipe) => {
+                    for p in world.prey {
+                        if swipe_hits(at, self.yaw, p.position) {
+                            step.outcomes.push(Outcome::Mauled {
+                                player: p.id,
+                                mv: Move::Swipe,
+                                share: SWIPE_SHARE,
+                                knockback: swipe_knockback(at, p.position),
+                            });
+                        }
+                    }
+                }
+                Event::Strike(Move::Pounce) => {
+                    let to = target.map_or(at, |p| pounce_landing(at, p.position));
+                    self.leap = Some((at, to));
+                }
+                Event::PounceLanded => {
+                    let landing = self.leap.take().map_or(at, |(_, to)| to);
+                    for p in world.prey {
+                        if pounce_hits(landing, p.position) {
+                            step.outcomes.push(Outcome::Mauled {
+                                player: p.id,
+                                mv: Move::Pounce,
+                                share: POUNCE_SHARE,
+                                knockback: pounce_knockback(landing, p.position),
+                            });
+                        }
+                    }
+                    step.leap = Some(landing);
+                }
+                Event::Strike(Move::Roar) => {
+                    for p in world.prey {
+                        if roar_hits(at, p.position) {
+                            step.outcomes.push(Outcome::Slowed { player: p.id });
+                        }
+                    }
+                }
+                _ => {}
+            }
+            step.outcomes.push(Outcome::Cue(*event));
+        }
+        if let (Some((from, to)), Some(t)) = (self.leap, self.brain.pounce_progress()) {
+            step.leap = Some(pounce_position(from, to, t));
+            return step;
+        }
+        if !matches!(self.brain.state, State::Smashing { .. }) {
+            self.smashing = None;
+        }
+        let Some(target) = target else {
+            return step;
+        };
+        // It turns to its prey while it hunts and while it telegraphs (slowly
+        // enough to sidestep); a strike under way keeps its line.
+        let turning = matches!(self.brain.state, State::Chase | State::Windup { .. });
+        let goal = if self.brain.state == State::Chase {
+            steer(target.position)
+        } else {
+            target.position
+        };
+        let to_goal = Vec3::new(goal.x - at.x, 0.0, goal.z - at.z);
+        if turning && to_goal.length_squared() > 1e-4 {
+            self.yaw = turn_toward(self.yaw, yaw_of(to_goal), dt);
+        }
+        let speed = self.brain.speed();
+        // Stand to swipe rather than push into the player.
+        let close = distance.is_some_and(|d| d <= SWIPE_REACH * 0.7);
+        if speed > 0.0 && !close && to_goal.length_squared() > 1e-4 {
+            // Walk the way it faces, so it swings wide round corners as a
+            // big animal does, but never away from its goal.
+            let facing = forward_from_yaw(self.yaw);
+            let along = facing.dot(to_goal.normalize()).max(0.0);
+            step.velocity = facing * speed * along;
+        }
+        step
+    }
+
+    /// Applies `hit`: the fur mask, the fur tiers, a stagger that cuts a
+    /// telegraph short, and death. Interruptions are pushed to `outcomes`.
+    pub fn hurt(&mut self, hit: Hit, outcomes: &mut Vec<Outcome>) -> Wound {
+        if !self.targetable() {
+            return Wound::default();
+        }
+        let wound = self.health.take(hit);
+        if let Some(mv) = self.brain.wounded(&wound) {
+            let mut events = Vec::new();
+            self.brain.interrupted(mv, &mut events);
+            outcomes.extend(events.into_iter().map(Outcome::Cue));
+        }
+        if wound.killed {
+            self.leap = None;
+        }
+        wound
+    }
+}
+
+/// Health on the wire: a share of full health in 1/255ths, never 0 while
+/// alive.
+pub fn health_to_u8(health: &Health) -> u8 {
+    if !health.alive() {
+        return 0;
+    }
+    ((health.fraction() * 255.0).round() as u8).max(1)
+}
+
+/// The fur mask on the wire: what is left of it in 1/255ths, 0 once torn.
+pub fn mask_to_u8(health: &Health) -> u8 {
+    if !health.masked() {
+        return 0;
+    }
+    ((health.mask_fraction() * 255.0).round() as u8).max(1)
+}
+
+/// Clumps of fur still on a cat at `fraction` of its health (6 at full),
+/// for clients to shed one as the health bar crosses each seventh.
+pub fn fur_left(fraction: f32) -> u32 {
+    tier(fraction, 1.0).saturating_sub(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1444,7 +1708,7 @@ mod tests {
         assert!(in_front(Vec3::NEG_Z, Vec3::new(0.5, 0.0, -1.0)));
         assert!(!in_front(Vec3::NEG_Z, Vec3::new(1.0, 0.0, -0.5)));
 
-        // Hitboxes: head weak spot is at ~3.65 m high, 2.75 m forward (-Z).
+        // Hitboxes: the face weak spot is at ~3.5 m high, 3.5 m forward (-Z).
         let boxes = hitbox::hitboxes(&hitbox_pose(Vec3::ZERO, 0.0));
         let head_hit =
             hitbox::raycast(&boxes, Vec3::new(0.0, 3.65, -8.0), Vec3::Z, 20.0).expect("head ray");
@@ -1500,5 +1764,293 @@ mod tests {
         };
         assert_eq!(simulate(0xBEEF_1234), simulate(0xBEEF_1234));
         assert_ne!(simulate(0xBEEF_1234).0, simulate(0xCAFE_5678).0);
+    }
+
+    fn arrived(players: u32) -> Fight {
+        let mut fight = Fight::new(
+            Arrival {
+                delay: 10.0,
+                health: max_health(0, players),
+                nth: 1,
+            },
+            0.0,
+        );
+        // Through the strike and the arrival roar.
+        let world = Surroundings {
+            prey: &[],
+            windows: &[],
+        };
+        for _ in 0..((STRIKE_SECONDS + ARRIVAL_ROAR_SECONDS) / DT) as usize + 2 {
+            fight.step(Vec3::ZERO, &world, |t| t, |_, _| true, DT);
+        }
+        assert_eq!(fight.brain.state, State::Chase);
+        fight
+    }
+
+    /// Steps `fight` standing at `at` for up to `seconds`, gathering outcomes.
+    fn fight_for(
+        fight: &mut Fight,
+        at: Vec3,
+        prey: &[Prey],
+        windows: &[Window],
+        seconds: f32,
+    ) -> Vec<Outcome> {
+        let world = Surroundings { prey, windows };
+        let mut out = Vec::new();
+        for _ in 0..(seconds / DT) as usize {
+            out.extend(fight.step(at, &world, |t| t, |_, _| true, DT).outcomes);
+        }
+        out
+    }
+
+    #[test]
+    fn the_fight_cannot_be_hurt_until_it_has_landed() {
+        let mut fight = Fight::new(
+            Arrival {
+                delay: 10.0,
+                health: 5000.0,
+                nth: 1,
+            },
+            0.0,
+        );
+        let mut out = Vec::new();
+        let w = fight.hurt(hit(500.0, Zone::Body, Source::Bullet), &mut out);
+        assert_eq!(w, Wound::default());
+        assert_eq!(fight.health.health, 5000.0);
+        let world = Surroundings {
+            prey: &[],
+            windows: &[],
+        };
+        for _ in 0..(STRIKE_SECONDS / DT) as usize + 2 {
+            fight.step(Vec3::ZERO, &world, |t| t, |_, _| true, DT);
+        }
+        assert!(fight.targetable());
+        assert!(fight.hurt(hit(500.0, Zone::Body, Source::Bullet), &mut out).dealt > 0.0);
+    }
+
+    #[test]
+    fn a_swipe_mauls_the_player_in_front_and_throws_them_back() {
+        let mut fight = arrived(1);
+        let prey = [
+            Prey {
+                id: 3,
+                position: Vec3::new(0.0, 0.0, -3.0),
+            },
+            // Behind it: out of the swipe's arc.
+            Prey {
+                id: 4,
+                position: Vec3::new(0.0, 0.0, 3.0),
+            },
+        ];
+        let out = fight_for(&mut fight, Vec3::ZERO, &prey, &[], 1.2);
+        let mauled: Vec<_> = out
+            .iter()
+            .filter_map(|o| match *o {
+                Outcome::Mauled {
+                    player,
+                    mv,
+                    share,
+                    knockback,
+                } => Some((player, mv, share, knockback)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(mauled.len(), 1, "{out:?}");
+        let (player, mv, share, knockback) = mauled[0];
+        assert_eq!((player, mv, share), (3, Move::Swipe, SWIPE_SHARE));
+        assert!(knockback.z < -SWIPE_KNOCKBACK * 0.9 && knockback.y > 0.0);
+        assert!(out.contains(&Outcome::Cue(Event::Telegraph(Move::Swipe))));
+        // The telegraph comes first.
+        let telegraph = out
+            .iter()
+            .position(|o| *o == Outcome::Cue(Event::Telegraph(Move::Swipe)))
+            .unwrap();
+        let strike = out
+            .iter()
+            .position(|o| matches!(o, Outcome::Mauled { .. }))
+            .unwrap();
+        assert!(telegraph < strike);
+    }
+
+    #[test]
+    fn the_yowl_slows_everyone_near() {
+        let mut fight = arrived(2);
+        // Two players flanking behind it, out of swipe reach: it yowls.
+        let prey = [
+            Prey {
+                id: 1,
+                position: Vec3::new(6.0, 0.0, 4.0),
+            },
+            Prey {
+                id: 2,
+                position: Vec3::new(-6.0, 0.0, 4.0),
+            },
+        ];
+        // Off cooldown (it roared on arrival).
+        let out = fight_for(&mut fight, Vec3::ZERO, &prey, &[], 15.5);
+        let slowed: Vec<u8> = out
+            .iter()
+            .filter_map(|o| match o {
+                Outcome::Slowed { player } => Some(*player),
+                _ => None,
+            })
+            .collect();
+        assert!(slowed.contains(&1) && slowed.contains(&2), "{out:?}");
+    }
+
+    #[test]
+    fn it_smashes_every_board_off_a_window_it_passes() {
+        let mut fight = arrived(1);
+        let windows = [
+            Window {
+                position: Vec3::new(20.0, 0.0, 0.0),
+                boards: 6,
+            },
+            Window {
+                position: Vec3::new(2.0, 0.0, 0.0),
+                boards: 4,
+            },
+        ];
+        let prey = [Prey {
+            id: 1,
+            position: Vec3::new(0.0, 0.0, -30.0),
+        }];
+        let out = fight_for(&mut fight, Vec3::ZERO, &prey, &windows, SMASH_SECONDS + 0.1);
+        assert!(out.contains(&Outcome::Smashed { window: 1 }), "{out:?}");
+        assert!(!out.contains(&Outcome::Smashed { window: 0 }));
+        // A bare window is left alone.
+        let mut fight = arrived(1);
+        let bare = [Window {
+            position: Vec3::new(2.0, 0.0, 0.0),
+            boards: 0,
+        }];
+        let out = fight_for(&mut fight, Vec3::ZERO, &prey, &bare, 1.0);
+        assert!(!out.iter().any(|o| matches!(o, Outcome::Smashed { .. })));
+    }
+
+    #[test]
+    fn a_pounce_leaps_onto_the_player_and_lands_hard() {
+        let mut fight = arrived(1);
+        let prey = [Prey {
+            id: 5,
+            position: Vec3::new(0.0, 0.0, -12.0),
+        }];
+        let world = Surroundings {
+            prey: &prey,
+            windows: &[],
+        };
+        let mut at = Vec3::ZERO;
+        let mut peak: f32 = 0.0;
+        let mut out = Vec::new();
+        for _ in 0..(4.5 / DT) as usize {
+            let step = fight.step(at, &world, |t| t, |_, _| true, DT);
+            if let Some(leap) = step.leap {
+                at = leap;
+                peak = peak.max(leap.y);
+            }
+            out.extend(step.outcomes);
+            if out.iter().any(|o| matches!(o, Outcome::Mauled { .. })) {
+                break;
+            }
+        }
+        assert!(out.contains(&Outcome::Cue(Event::Telegraph(Move::Pounce))));
+        assert!(peak > POUNCE_APEX * 0.9, "peak {peak}");
+        assert!(
+            out.iter().any(|o| matches!(
+                o,
+                Outcome::Mauled {
+                    player: 5,
+                    mv: Move::Pounce,
+                    ..
+                }
+            )),
+            "{out:?}"
+        );
+        assert!((at.z - (-12.0 + BODY_RADIUS)).abs() < 0.1, "{at:?}");
+        // No line of sight, no pounce.
+        let mut blind = arrived(1);
+        let world = Surroundings {
+            prey: &prey,
+            windows: &[],
+        };
+        for _ in 0..(3.0 / DT) as usize {
+            let step = blind.step(Vec3::ZERO, &world, |t| t, |_, _| false, DT);
+            assert!(step.leap.is_none());
+            assert!(
+                !step
+                    .outcomes
+                    .contains(&Outcome::Cue(Event::Telegraph(Move::Pounce)))
+            );
+        }
+    }
+
+    #[test]
+    fn it_walks_toward_its_steering_target_and_stands_to_swipe() {
+        let mut fight = arrived(1);
+        let prey = [Prey {
+            id: 1,
+            position: Vec3::new(0.0, 0.0, -30.0),
+        }];
+        let world = Surroundings {
+            prey: &prey,
+            windows: &[],
+        };
+        let step = fight.step(Vec3::ZERO, &world, |t| t, |_, _| false, DT);
+        assert!(step.velocity.z < -WALK_SPEED * 0.9, "{:?}", step.velocity);
+        // A gate off to the side: it turns toward it first.
+        let gate = Vec3::new(10.0, 0.0, 0.0);
+        let mut yaw_before = fight.yaw;
+        for _ in 0..30 {
+            fight.step(Vec3::ZERO, &world, |_| gate, |_, _| false, DT);
+            assert!(fight.yaw <= yaw_before + 1e-6);
+            yaw_before = fight.yaw;
+        }
+        assert!(fight.yaw < -0.5);
+        // Close in: it stands.
+        let close = [Prey {
+            id: 1,
+            position: Vec3::new(0.0, 0.0, -2.0),
+        }];
+        let mut fight = arrived(1);
+        let world = Surroundings {
+            prey: &close,
+            windows: &[],
+        };
+        let step = fight.step(Vec3::ZERO, &world, |t| t, |_, _| false, DT);
+        assert_eq!(step.velocity, Vec3::ZERO);
+    }
+
+    #[test]
+    fn insta_kill_strips_the_fur_and_a_nuke_style_kill_is_not_possible() {
+        let mut fight = arrived(1);
+        let mut out = Vec::new();
+        let w = fight.hurt(
+            Hit {
+                damage: 100.0,
+                zone: Zone::Body,
+                source: Source::Bullet,
+                insta_kill: true,
+            },
+            &mut out,
+        );
+        // Full damage, not a kill: it is never killed outright.
+        assert_eq!(w.dealt, 100.0);
+        assert!(!w.killed);
+        assert!(fight.health.alive());
+    }
+
+    #[test]
+    fn health_and_mask_go_on_the_wire_in_255ths() {
+        let mut h = Health::new(5000.0);
+        assert_eq!(health_to_u8(&h), 255);
+        assert_eq!(mask_to_u8(&h), 255);
+        h.take(hit(4999.0 * 10.0, Zone::Body, Source::Bullet));
+        assert_eq!(health_to_u8(&h), 1);
+        assert_eq!(mask_to_u8(&h), 255);
+        h.take(hit(5000.0, Zone::Head, Source::Bullet));
+        assert_eq!(health_to_u8(&h), 0);
+        assert_eq!(fur_left(1.0), 6);
+        assert_eq!(fur_left(0.5), 3);
+        assert_eq!(fur_left(0.01), 0);
     }
 }
