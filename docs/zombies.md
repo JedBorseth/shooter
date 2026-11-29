@@ -759,6 +759,26 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   the shader made in `palette.rs`), so a torn neckline, cuff, or hem shows the
   garment's dark inside instead of a hole through the body, which is removed
   under the clothes.
+- **Heads and hair.** Black Ops III builds each zombie from swapped heads, so a
+  horde never repeats a face; ours does it with blend shapes. Each body
+  carries three other faces built from its own MakeHuman human with region
+  targets on top (`zombie_heads` in `tools/build_character_assets.py`:
+  wasted, with sunken cheeks and temples, jutting cheekbones and bags under
+  the eyes; bloated, with a swollen face, jowls and the mouth dragged down;
+  and heavy-jawed with a broken nose), and every zombie mixes up to all three
+  by its seed (`palette::zombie_head`; about one in five keeps the body's own
+  face). Each body wears MakeHuman's own hair (CC0) as alpha-tested cards on
+  the near mesh only, in one small material all zombies share
+  (`shaders/zombie_hair.gdshader`, `palette::zombie_hair_material`, one
+  2048 px atlas of the hair textures built by the tool): matted, messy hair;
+  slicked back and receding; an old man's fringe with the crown bald; short
+  and spiky with a clump torn out; and a bob (`trim_hair` in
+  `tools/blender_characters.py` cuts the bald patches and tears). The hair
+  takes the zombie's hair colour, clumps dark with grime and dried blood, and
+  is lost in patches that differ per zombie, the painted crop showing through
+  as scalp. The cards follow the head shapes, and coverage is lifted as the
+  texture minifies so the hair does not thin away with distance. The hair
+  costs about 0.1 ms with 24 zombies in view on Medium (GTX 1060).
 - **Eyes.** A zombie's eyes burn amber, as Black Ops' zombies' do (Black Ops
   III's Shadows of Evil and The Giant: two hot points that read across a dark
   map before the body does). The eyeballs glow in the character shader, and a

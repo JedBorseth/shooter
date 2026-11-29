@@ -8,8 +8,10 @@ extends SceneTree
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --audio-driver Dummy --script res://tests/capture_zombie_characters.gd
 ## CAPTURE_PRESET picks the graphics preset (0 Low, 1 Medium, 2 High; default
-## 1). CAPTURE_SETS limits the sets (comma-separated: bodies, zombie, hound,
-## horde, scout, bigcat, zones; all but scout, bigcat, and zones by default).
+## 1). CAPTURE_SETS limits the sets (comma-separated: bodies, heads, zombie,
+## hound, horde, scout, bigcat, zones; all but scout, bigcat, and zones by
+## default). `heads` shoots each body's face three times, each a new zombie
+## with its own head shape mix and hair.
 ## `bigcat` shoots the Big Cat by a fire, in moonlight, in the Stock Hall's
 ## shade with the power off and on, and its face; `zones` stands zombies
 ## ahead of the player's eye in every zone, with the power off and on.
@@ -89,6 +91,8 @@ func _run() -> void:
 		await _scout()
 	if _wants("bodies"):
 		await _bodies()
+	if _wants("heads"):
+		await _heads()
 	if _wants("zombie"):
 		await _zombie_states()
 	if _wants("hound"):
@@ -270,6 +274,31 @@ func _bodies() -> void:
 		await _shot("body%d_face" % body)
 		zombie.free()
 		await _frames(2)
+
+
+## Each body's face three times over, front and side: each a new zombie, so a
+## new face (its own mix of the body's head shapes) and its own hair.
+func _heads() -> void:
+	var stage: Array = STAGES["fire"]
+	var at := _floor(stage[0])
+	var yaw: float = stage[1]
+	var ahead := Vector3(sin(yaw), 0, cos(yaw))
+	var side := Vector3(cos(yaw), 0, -sin(yaw))
+	_camera.fov = 35.0
+	for body in BODIES:
+		for k in 3:
+			var zombie := _zombie(at, yaw, body)
+			await _move(zombie, 0.0, 20)
+			var head := _head(zombie)
+			_camera.global_position = head + ahead * 0.75 + Vector3.DOWN * 0.25
+			_camera.look_at(head + Vector3.DOWN * 0.08)
+			await _shot("head%d_%d_front" % [body, k])
+			_camera.global_position = head + (ahead * 0.45 + side * 0.6) + Vector3.UP * 0.05
+			_camera.look_at(head + Vector3.DOWN * 0.06)
+			await _shot("head%d_%d_side" % [body, k])
+			zombie.free()
+			await _frames(2)
+	_camera.fov = 50.0
 
 
 func _zombie_states() -> void:

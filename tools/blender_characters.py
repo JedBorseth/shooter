@@ -701,21 +701,28 @@ def add_head_shapes(human, clothes, spec: dict, assets: dict[str, str], ual) -> 
     kept from growing out of the helmet above the brow or into the glasses
     round the eyes."""
     eyes = next(o for o in clothes if o["role"] == "eyes")
+    hair = [o for o in clothes if o["role"] == "hair"]
     base, base_n = point_coords(human), point_normals(human)
     base_eyes = point_coords(eyes)
     eye_z = float(base_eyes[:, 2].mean())
     names, w = group_weights(human)
     mask = np.clip(w[:, names.index("DEF-head")] if "DEF-head" in names else np.zeros(len(base)), 0.0, 1.0)
     front = base[:, 1] < (base_eyes[:, 1].mean() + 0.03)
-    for k, macro in enumerate(spec["heads"]):
+    # Only a helmet or glasses limit how far a face may grow.
+    gear = spec.get("gear", {})
+    cap = "helmet" in gear or "glasses" in gear
+    for k, head in enumerate(spec["heads"]):
         vspec = {key: v for key, v in spec.items() if key not in ("skin", "heads")}
         merged = json.loads(json.dumps(spec.get("macro", {})))
-        for key, v in macro.items():
+        for key, v in head.items():
             if key == "race":
                 merged["race"] = dict(v)
-            else:
+            elif key != "targets":
                 merged[key] = v
         vspec["macro"] = merged
+        # Region targets on top (a gaunt face, a swollen one): MakeHuman's
+        # modifiers by name, over the kit's own.
+        vspec["targets"] = {**spec.get("targets", {}), **head.get("targets", {})}
         vh, vrig, vclothes = make_human(vspec, assets)
         fit_to_skeleton(vh, vrig, vclothes, ual)
         vco = point_coords(vh)
@@ -727,15 +734,22 @@ def add_head_shapes(human, clothes, spec: dict, assets: dict[str, str], ual) -> 
         d = (vco - base - align) * mask[:, None]
         de = de - align
         dn = (point_normals(vh) - base_n) * mask[:, None]
-        # Never further out than the base head under the helmet, nor in front
-        # of it at the eyes, where the glasses sit.
-        out = np.einsum("ij,ij->i", d, base_n)
-        capped = (base[:, 2] > eye_z + 0.02) | (front & (np.abs(base[:, 2] - eye_z) < 0.025))
-        d -= np.where(capped & (out > 0), out, 0.0)[:, None] * base_n
+        if cap:
+            # Never further out than the base head under the helmet, nor in
+            # front of it at the eyes, where the glasses sit.
+            out = np.einsum("ij,ij->i", d, base_n)
+            capped = (base[:, 2] > eye_z + 0.02) | (front & (np.abs(base[:, 2] - eye_z) < 0.025))
+            d -= np.where(capped & (out > 0), out, 0.0)[:, None] * base_n
         set_vector_attribute(human, f"head{k}", d)
         set_vector_attribute(human, f"headn{k}", dn)
         set_vector_attribute(eyes, f"head{k}", de)
         set_vector_attribute(eyes, f"headn{k}", np.zeros_like(de))
+        # Hair cards follow the new scalp: the same hair fitted to that head.
+        for h in hair:
+            vhair = next(o for o in vclothes if o.get("source") == h.get("source"))
+            dh = point_coords(vhair) - point_coords(h) - align
+            set_vector_attribute(h, f"head{k}", dh)
+            set_vector_attribute(h, f"headn{k}", np.zeros_like(dh))
         log(f"head shape {k}: largest offset {np.linalg.norm(d, axis=1).max() * 1000:.1f} mm")
         for o in [vh, *vclothes]:
             bpy.data.objects.remove(o)
@@ -894,6 +908,56 @@ def add_skin(nt, base):
     rough = n.math("SUBTRACT", 0.58, n.math("MULTIPLY", attrs["oil"], 0.16))
     rough = n.math("ADD", rough, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(90.0, 2.0), 0.5), 0.08), clamp=True)
     return dark.outputs[2], rough
+
+
+def trim_hair(obj, eye_z: float, spec: dict):
+    """A zombie's hair cards (MakeHuman's alpha-tested hair, drawn with its own
+    small material: `zombie_hair` in rust/game/src/character/palette.rs),
+    thinned where the dead have lost it: `bald` [height above the eyes, how far
+    forward of the head's middle, radius] clears a crown or a receding front,
+    and `torn` [[x, behind the head's middle, above the eyes, radius], ...]
+    tears out clumps (a scalp wound). The
+    painted crop shows through as the scalp. The cards follow the head bone
+    rigidly."""
+    co = point_coords(obj) @ np.array(obj.matrix_world.to_3x3()).T + np.array(obj.matrix_world.translation)
+    mid_y = float((co[:, 1].min() + co[:, 1].max()) / 2)
+    doomed = np.zeros(len(co), bool)
+    if spec.get("bald"):
+        up, fwd, r = spec["bald"]
+        centre = np.array([0.0, mid_y - fwd, eye_z + up])
+        doomed |= np.linalg.norm(co - centre, axis=1) < r
+    for x, back, up, r in spec.get("torn", []):
+        doomed |= np.linalg.norm(co - np.array([x, mid_y + back, eye_z + up]), axis=1) < r
+    if doomed.any():
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.verts[int(i)] for i in np.nonzero(doomed)[0]], context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+    obj.vertex_groups.clear()
+    obj.vertex_groups.new(name="DEF-head").add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+    log(f"{obj.name}: hair cards {len(obj.data.polygons)} faces, {int(doomed.sum())} vertices trimmed")
+
+
+def export_hair(objs, path: Path, roles: list[str]):
+    """The hair cards on their own source UVs (each hair's texture; the build
+    tool places it in the shared hair atlas), as an .npz like `export_npz`."""
+    for o in objs:
+        me = o.data
+        for name, value in (("part_role", roles.index("hair")), ("part_group", 0)):
+            attr = me.attributes.get(name) or me.attributes.new(name, "INT", "FACE")
+            attr.data.foreach_set("value", [value] * len(me.polygons))
+        # One UV map, named alike on every hair, so they join.
+        for uv in list(me.uv_layers)[1:]:
+            me.uv_layers.remove(uv)
+        me.uv_layers[0].name = "hair_uv"
+        o.data.materials.clear()
+    select_only(*objs, active=objs[0])
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    export_npz(joined, path, roles, uvmap="hair_uv")
 
 
 # --- Bake materials ---------------------------------------------------------------
@@ -1477,7 +1541,7 @@ def join_parts(objs, roles: list[str]):
     return joined
 
 
-def export_npz(obj, path: Path, roles: list[str]):
+def export_npz(obj, path: Path, roles: list[str], uvmap: str = "atlas"):
     """The mesh as triangles, split into parts by role and group, with
     per-corner data merged into vertices, in glTF's axes (+Y up, +Z forward)."""
     me = obj.data
@@ -1486,7 +1550,7 @@ def export_npz(obj, path: Path, roles: list[str]):
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     bm.to_mesh(me)
     bm.free()
-    me.calc_tangents(uvmap="atlas")
+    me.calc_tangents(uvmap=uvmap)
     nl = len(me.loops)
     vi = np.zeros(nl, dtype=np.int64)
     me.loops.foreach_get("vertex_index", vi)
@@ -1500,7 +1564,7 @@ def export_npz(obj, path: Path, roles: list[str]):
     sign = np.zeros(nl)
     me.loops.foreach_get("bitangent_sign", sign)
     uv = np.zeros(nl * 2)
-    me.uv_layers["atlas"].data.foreach_get("uv", uv)
+    me.uv_layers[uvmap].data.foreach_get("uv", uv)
     nrm, tan, uv = nrm.reshape(-1, 3), tan.reshape(-1, 3), uv.reshape(-1, 2)
     starts = np.zeros(len(me.polygons), dtype=np.int64)
     me.polygons.foreach_get("loop_start", starts)
@@ -1724,6 +1788,16 @@ def main():
             keep_body_region(o, tuple(only["bones"]), only["threshold"])
         parts = [o for o in parts if len(o.data.polygons) > 0]
     roles = config["roles"]
+    # Hair cards are not baked into the atlas: they keep their own texture
+    # and draw with their own alpha-tested material.
+    hair = [o for o in parts if o["role"] == "hair"]
+    parts = [o for o in parts if o["role"] != "hair"]
+    if hair:
+        eyes = next(o for o in clothes if o["role"] == "eyes")
+        eye_z = float(np.mean([(eyes.matrix_world @ v.co).z for v in eyes.data.vertices]))
+        for o in hair:
+            part = next(p for p in spec.get("parts", []) if p["asset"] == o["source"])
+            trim_hair(o, eye_z, part)
     decay = spec.get("decay")
     if decay and decay.get("mouth"):
         # The mouth's blood goes where this head's mouth is: below the eyes,
@@ -1771,6 +1845,12 @@ def main():
         decimate(far, config["far_ratio"])
         export_npz(far, out / "mesh_far.npz", roles)
         bpy.data.objects.remove(far)
+    if hair:
+        export_hair(hair, out / "hair.npz", roles)
+        hair = [bpy.context.view_layer.objects.active]
+    elif (out / "hair.npz").exists():
+        (out / "hair.npz").unlink()
+    parts += hair
     bind(parts, ual)
     preview(str(out / "rest.png"), parts, 0.0)
     for clip, frame_no in config.get("poses", []):

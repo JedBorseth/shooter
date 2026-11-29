@@ -1971,6 +1971,12 @@ impl SoldierRig {
                         "hair_colour",
                         &Vector3::new(r, g, b).to_variant(),
                     );
+                    // Its own face: a mix of its body's head shapes.
+                    let count = mesh.get_blend_shape_count();
+                    let weights = palette::zombie_head(seed, count.max(0) as usize);
+                    for (i, w) in weights.into_iter().enumerate() {
+                        mesh.set_blend_shape_value(i as i32, w);
+                    }
                 }
                 recolour(mesh, team);
             }
