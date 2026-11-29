@@ -7,6 +7,7 @@ const TITLE := "res://scenes/title_screen.tscn"
 const BOOTSTRAP := "res://tests/zombies_playthrough_bootstrap.gd"
 const MENU := "Margin/Layout/Menu/"
 const FRIEND_STORAGE := "user://zombies_playthrough_servers.cfg"
+const DRINKS := {"bulwark": 2500, "quickload": 3000, "hair_trigger": 2000, "long_stride": 2000}
 
 var _failures := 0
 var _friend_pid := -1
@@ -114,15 +115,31 @@ func _observe_match(client: NetClient, label: String) -> void:
 	):
 		return
 	_check(director.points() == 500, label + " starts with 500 points")
-	_check(_cue_loaded(hud, "RoundStart"), label + " plays the round-start sting")
+	_check((hud.get_node("Points") as Label).text == "500", label + " shows the score")
+	_check(hud.get_node("RoundArt").get_child_count() == 1, label + " shows the round-1 tally")
+	_check(_cue_playing(hud, "RoundStart"), label + " plays the round-start sting")
 	_check(
-		await _wait_for(func() -> bool: return _cue_loaded(hud, "RoundEnd"), 25),
+		await _wait_for(func() -> bool: return _cue_playing(hud, "RoundEnd"), 25),
 		label + " plays the round-end sting"
 	)
 	_check(
 		await _wait_for(func() -> bool: return director.hound_round(), 8),
 		label + " enters a hound round"
 	)
+	_check(director.power_on(), label + " receives the switch state")
+	_check(_cue_playing(hud, "Power") or _cue_loaded(hud, "Power"), label + " hears the power")
+	var lights := get_first_node_in_group("zombies_power_lights")
+	_check(lights != null and lights.is_powered(), label + " energizes Warehouse's lights")
+	var jingles := {}
+	for machine in current_scene.get_node("DrinkMachines").get_children():
+		var jingle := machine.get_node_or_null("PerkJingle") as AudioStreamPlayer3D
+		if jingle != null and jingle.stream != null:
+			jingles[machine.drink] = true
+	for drink: String in DRINKS:
+		_check(jingles.has(drink), label + " receives the " + drink + " jingle cue")
+	if label != "Co-op friend":
+		var shown: PackedStringArray = hud.get_node("Drinks").held()
+		_check(shown.size() == 4, label + " shows four purchased drink badges")
 	_check(
 		await _wait_for(func() -> bool: return hud.is_boss_bar_showing(), 32),
 		label + " sees the Big Cat's health bar"
@@ -134,7 +151,7 @@ func _observe_match(client: NetClient, label: String) -> void:
 		label + " sees a round-12 horde"
 	)
 	_check(await _wait_for(hud.is_game_over_shown, 15), label + " shows the game-over results")
-	_check(_cue_loaded(hud, "GameOver"), label + " plays the game-over sting")
+	_check(_cue_playing(hud, "GameOver"), label + " plays the game-over sting")
 	_check(
 		await _wait_for(
 			func() -> bool: return director.round() == 1 and not hud.is_game_over_shown(), 35
@@ -151,7 +168,7 @@ func _drive_server() -> void:
 		return
 	var server := current_scene as NetServer
 	server.zombies_harmless = true
-	if not await _clear_round(server, 1, 50):
+	if not await _first_round(server):
 		return
 
 	server.debug_next_hound_round(5)
@@ -181,9 +198,43 @@ func _drive_server() -> void:
 		return
 	for id in server.player_ids():
 		server.debug_down(id)
-	# Keep the real server running through the results and the next round 1.
-	await _wait_for(func() -> bool: return server.zombies_round() == 1, 35)
-	await create_timer(10).timeout
+	# The host owns this process and cleans it up after both clients see the reset.
+	await create_timer(45).timeout
+
+
+func _first_round(server: NetServer) -> bool:
+	if not _check(
+		await _wait_for(
+			func() -> bool:
+				return server.zombies_round() == 1 and server.zombies_phase() == "fighting",
+			50
+		),
+		"Server starts the first fight"
+	):
+		return false
+	await create_timer(1).timeout
+	_check_power_and_drinks(server)
+	return _failures == 0 and await _clear_round(server, 1, 25)
+
+
+func _check_power_and_drinks(server: NetServer) -> void:
+	var buyer := server.player_ids()[0]
+	server.debug_add_points(buyer, 20000)
+	var total: int = server.player_points(buyer)
+	_check(not server.power_on(), "The switch starts off")
+	server.debug_use(buyer, "drink", server.drink_machine_for("bulwark"), true)
+	_check(server.player_points(buyer) == total, "Unpowered Bulwark does not charge")
+	server.debug_use(buyer, "power", 0, true)
+	_check(server.power_on() and server.player_points(buyer) == total, "Power is free")
+	for drink: String in DRINKS:
+		total -= DRINKS[drink]
+		server.debug_use(buyer, "drink", server.drink_machine_for(drink), true)
+		_check(server.player_drinks(buyer).has(drink), "Server grants " + drink)
+		_check(
+			server.player_points(buyer) == total, "Server charges the documented price for " + drink
+		)
+	server.debug_use(buyer, "drink", server.drink_machine_for("second_wind"), true)
+	_check(server.player_points(buyer) == total, "The fifth drink doesn't charge")
 
 
 func _clear_round(server: NetServer, round_number: int, seconds: float) -> bool:
@@ -216,6 +267,11 @@ func _joined(net: Node) -> bool:
 func _cue_loaded(hud: Node, cue: String) -> bool:
 	var audio := hud.get_node_or_null(cue) as AudioStreamPlayer
 	return audio != null and audio.stream != null
+
+
+func _cue_playing(parent: Node, cue: String) -> bool:
+	var audio := parent.get_node_or_null(cue) as AudioStreamPlayer
+	return audio != null and audio.playing
 
 
 func _wait_for(condition: Callable, seconds: float) -> bool:
