@@ -1495,8 +1495,24 @@ impl Horde {
                 cue: BigCatCue::Killed,
                 at: feet,
             });
+            // Keep the reward within reach when a shot kills it mid-pounce.
+            let ground = self
+                .parent
+                .get_world_3d()
+                .and_then(|world| world.get_direct_space_state())
+                .and_then(|mut space| {
+                    let ray = PhysicsRayQueryParameters3D::create_ex(
+                        to_godot(feet + Vec3::Y * 0.2),
+                        to_godot(feet - Vec3::Y * big_cat::POUNCE_APEX * 2.0),
+                    )
+                    .collision_mask(WORLD_LAYER)
+                    .done()?;
+                    let hit = space.intersect_ray(&ray).get("position")?;
+                    hit.try_to::<Vector3>().ok().map(to_sim)
+                })
+                .unwrap_or(feet);
             // Its Max Ammo (`mechz_powerup_drop`), outside the drop cycle.
-            self.drop_power_up(PowerUp::MaxAmmo, feet);
+            self.drop_power_up(PowerUp::MaxAmmo, ground);
         }
         Some(ZombieHurt {
             killed: wound.killed,

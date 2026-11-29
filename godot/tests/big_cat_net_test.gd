@@ -137,7 +137,7 @@ func _run() -> void:
 			await _wait_for(func() -> bool: return float(cat.health_fraction()) < 0.99, 2.0),
 			"the client's bar follows its health (%.2f)" % float(cat.health_fraction())
 		)
-	await _kill(id)
+	await _kill(id, director)
 	if cat != null and is_instance_valid(cat):
 		_check(
 			await _wait_for(func() -> bool: return not cat.is_alive(), 3.0),
@@ -189,9 +189,14 @@ func _damage(id: int) -> void:
 
 
 ## The kill and its rewards.
-func _kill(id: int) -> void:
+func _kill(id: int, director: Node) -> void:
 	var points := _server.player_points(BOT)
 	var before := String(_server.power_ups()["kinds"]).count("max_ammo")
+	var before_nodes := director.get_children()
+	# Kill it at the height of a pounce over a known clear spawn on Warehouse.
+	var spawn := director.get_node("../HoundSpawns/Office0") as Marker3D
+	var floor_spot := spawn.global_position
+	_server.debug_place_zombie(id, floor_spot + Vector3.UP * 4.0)
 	_server.debug_hurt_zombie(BOT, id, 1.0e6, true)
 	var state: Dictionary = _server.big_cat_state()
 	_check(float(state.get("health", 1.0)) == 0.0, "the kill takes its last health")
@@ -202,7 +207,24 @@ func _kill(id: int) -> void:
 	)
 	var after := String(_server.power_ups()["kinds"]).count("max_ammo")
 	_check(after == before + 1, "it drops a Max Ammo (%s)" % _server.power_ups()["kinds"])
-	await physics_frame
+	_check(
+		await _wait_for(
+			func() -> bool: return _drop_on_floor(director, before_nodes, floor_spot), 3.0
+		),
+		"the client draws the new Max Ammo within reach on the floor"
+	)
+
+
+func _drop_on_floor(director: Node, previous: Array[Node], floor_spot: Vector3) -> bool:
+	for node in director.get_children():
+		if previous.has(node) or not node is Node3D:
+			continue
+		var script := node.get_script() as Script
+		if script == null or script.resource_path != "res://scripts/zombies_power_up.gd":
+			continue
+		if node.get("kind") == "max_ammo":
+			return node.global_position.distance_to(floor_spot + Vector3.UP * 0.9) < 1.0
+	return false
 
 
 func _doubled(points: int) -> int:
