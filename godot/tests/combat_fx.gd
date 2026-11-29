@@ -301,31 +301,7 @@ func _capture() -> void:
 		var effects := _effects()
 		# Builds before the effects pool (main before #164) skip to the firefight.
 		if effects != null and _wants("blood"):
-			# Blood: a round into the front of the left soldier's chest, on toward
-			# the wall behind.
-			var chest := _w(TARGETS[0] + Vector3(0, 1.35, 0.14))
-			for frames: int in [2, 5, 10, 20, 40]:
-				effects.blood(chest, _d(Vector3(0.05, -0.05, -1)))
-				await _hold(0.0, -0.05, frames)
-				await _shot("%s_blood_%02d" % [preset, frames])
-				await _hold(0.0, -0.05, 60)
-			# From the side, three metres off: the spray leaves the far side and
-			# lands on the wall.
-			# Out from the wall past the second dummy, aimed at the chest.
-			var side := _w(Vector3(-11.2, 0.1, 2.2))
-			var to_chest := chest - (side + Vector3.UP * 1.6)
-			var side_yaw := atan2(-to_chest.x, -to_chest.z)
-			for frames: int in [2, 5, 10, 20, 40]:
-				effects.blood(chest, _d(Vector3(0.05, -0.05, -1)))
-				for i in frames:
-					_player.global_position = side
-					_player.set_look(side_yaw, -0.12)
-					await process_frame
-				await _shot("%s_blood_side_%02d" % [preset, frames])
-				for i in 60:
-					_player.global_position = side
-					await process_frame
-			await _shot("%s_blood_after" % preset)
+			await _blood(preset)
 		# Holes per surface class, close up: a row of each on the wall.
 		if effects != null and effects.has_method("exit_impact") and _wants("surfaces"):
 			var looks := ["concrete", "metal", "wood", "glass", "dirt"]
@@ -530,3 +506,93 @@ func _bench() -> void:
 	if not out.is_empty():
 		var file := FileAccess.open(out, FileAccess.WRITE)
 		file.store_string(JSON.stringify(results, "  "))
+
+
+## Blood the way a match makes it: the player fires single aimed rounds into
+## the left soldier's chest, so each round lands on its hitbox, the dummy
+## takes the damage (healed again between rounds, so it never falls), and
+## the blood plays where the round really strikes; for the frames the view
+## turns left and down so the hit shows above and beside the sight. From 6.6 m
+## (the stand), then from about 15 m and 30 m off with a clear line to the
+## dummy (`_clear_stand`), where a hit must still read; and from the side,
+## three metres off, for a round another player fires from the stand (the
+## spray leaves the far side and lands on the wall).
+func _blood(preset: String) -> void:
+	var dummy := _soldiers[0]
+	var chest := _w(TARGETS[0] + Vector3(0, 1.3, 0))
+	var ranges := {
+		"": _w(STAND), "_15m": _clear_stand(chest, 15.0), "_30m": _clear_stand(chest, 30.0)
+	}
+	for label: String in ranges:
+		var feet: Vector3 = ranges[label]
+		for frames: int in [2, 5, 10, 20, 40]:
+			var before := float(dummy.call(&"health"))
+			await _fire_at(feet, chest)
+			await _stay(feet, chest, frames, Vector2(0.2, -0.1))
+			await _shot("%s_blood%s_%02d" % [preset, label, frames])
+			var after := float(dummy.call(&"health"))
+			print(
+				"combat_fx: blood%s round %d: dummy %.0f -> %.0f" % [label, frames, before, after]
+			)
+			dummy.call(&"apply_damage", after - before, false)
+			await _stay(feet, chest, 40)
+	Input.action_release("aim")
+	var tracer := get_first_node_in_group("shot_tracer")
+	var side := _w(Vector3(-11.2, 0.1, 2.2))
+	var eye := _w(STAND) + Vector3.UP * 1.6
+	for frames: int in [2, 5, 10, 20, 40]:
+		if tracer != null:
+			tracer.trace_test_shot("m4", eye, (chest - eye).normalized())
+		await _stay(side, chest, frames)
+		await _shot("%s_blood_side_%02d" % [preset, frames])
+		await _stay(side, chest, 60)
+	await _shot("%s_blood_after" % preset)
+
+
+## Feet on the ground about `distance` metres from `target`, out in front of
+## the wall, with nothing between the eye there and the target (the first
+## of a fan of bearings that is clear, at the full distance, then 13% and
+## 26% nearer).
+func _clear_stand(target: Vector3, distance: float) -> Vector3:
+	var space := (current_scene as Node3D).get_world_3d().direct_space_state
+	for bearing: int in 27:
+		var turn := (bearing % 9 - 4) * 0.2
+		var out := _normal.rotated(Vector3.UP, turn)
+		var at := target + out * distance * (1.0 - 0.13 * (bearing / 9))
+		var down := space.intersect_ray(
+			PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 4.0)
+		)
+		if down.is_empty():
+			continue
+		var feet: Vector3 = down["position"] + Vector3.UP * 0.1
+		if absf(feet.y - _origin.y) > 0.8:
+			continue
+		var eye := feet + Vector3.UP * 1.6
+		var seen := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, target, 1))
+		if seen.is_empty() or (seen["position"] as Vector3).distance_to(target) < 0.6:
+			return feet
+	push_error("combat_fx: no clear stand %.0f m from the dummy" % distance)
+	return _w(STAND)
+
+
+## Stands the player at `feet` looking down the sights at `target` and fires
+## one round.
+func _fire_at(feet: Vector3, target: Vector3) -> void:
+	Input.action_press("aim")
+	await _stay(feet, target, 30)
+	Input.action_press("fire")
+	await _stay(feet, target, 1)
+	Input.action_release("fire")
+
+
+## Holds the player at `feet` looking at `target` (turned `turn` radians
+## off it in yaw and pitch) for `frames` frames.
+func _stay(feet: Vector3, target: Vector3, frames: int, turn := Vector2.ZERO) -> void:
+	for i in frames:
+		_player.global_position = feet
+		_player.velocity = Vector3.ZERO
+		var camera := root.get_viewport().get_camera_3d()
+		var eye := camera.global_position if camera != null else feet + Vector3.UP * 1.6
+		var to := (target - eye).normalized()
+		_player.set_look(atan2(-to.x, -to.z) + turn.x, asin(clampf(to.y, -1.0, 1.0)) + turn.y)
+		await process_frame

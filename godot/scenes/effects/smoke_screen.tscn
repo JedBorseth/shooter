@@ -45,7 +45,9 @@ shader_parameter/tint = Color(0.86, 0.86, 0.85, 1)
 shader_parameter/opacity = 1.35
 shader_parameter/rounding = 0.6
 shader_parameter/cloud_radius = 5.0
-shader_parameter/variation = 0.7
+shader_parameter/variation = 0.35
+shader_parameter/soften = 0.8
+shader_parameter/flatten = 0.4
 shader_parameter/ragged = 0.5
 
 [sub_resource type="QuadMesh" id="Mesh_billow"]

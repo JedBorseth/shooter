@@ -818,8 +818,9 @@ PUFFS = [
     {"lobes": 0.35, "reach": 0.8, "thin": 1.6, "density": 1.0, "wisp": 0.3},
     # Dirt: a heavier, clumpier burst that falls back sooner.
     {"lobes": 0.8, "reach": 0.7, "thin": 1.2, "density": 1.4, "wisp": 0.18},
-    # Blood: a dense red burst that tears into wisps and fades fast.
-    {"lobes": 0.3, "reach": 0.8, "thin": 1.3, "density": 1.7, "wisp": 0.38},
+    # Blood: a spray that bursts out and tears straight into ragged wisps
+    # and flecks (a round, dense puff read as a paint blob), and fades fast.
+    {"lobes": 0.15, "reach": 0.95, "thin": 1.6, "density": 2.4, "wisp": 0.62, "spray": True},
 ]
 
 
@@ -829,6 +830,8 @@ def puff_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     edge, and thins away, its shape set by PUFFS[loop]. Round enough to be
     turned at any angle on a billboard."""
     v = PUFFS[loop]
+    if v.get("spray"):
+        return spray_material(fb, loop)
     rng = random.Random(fb.seed * 31 + loop)
     mat = bpy.data.materials.new("Puff")
     mat.use_nodes = True
@@ -1091,6 +1094,72 @@ def flash_burst_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     # The core and the rays are light, not smoke: they hide little.
     density = n.math("ADD", n.math("MULTIPLY", smoke, fb.density), n.math("MULTIPLY", n.math("ADD", core, spark), 4.0))
     n.link(density, vol.inputs["Density"])
+    n.link(vol.outputs["Volume"], out.inputs["Volume"])
+    return mat
+
+
+def spray_material(fb: Flipbook, loop: int) -> bpy.types.Material:
+    """A hit's blood spray over its life `t` (0 to 1 across the variant's
+    cells): fingers of fine mist shooting out from the hit to different
+    reaches (noise read on the direction out from the middle, like a
+    flash's rays, but soft), ragged at their edges, with a scatter of
+    droplet flecks among them, a small dense burst at the middle early on,
+    all thinning away fast. A billboard of it reads as a spray, not a round
+    puff."""
+    v = PUFFS[loop]
+    rng = random.Random(fb.seed * 31 + loop)
+    mat = bpy.data.materials.new("Spray")
+    mat.use_nodes = True
+    n = Nodes(mat)
+    n.nodes.clear()
+    out = n.add("ShaderNodeOutputMaterial")
+    vol = n.add("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (*fb.albedo, 1.0)
+    vol.inputs["Anisotropy"].default_value = fb.anisotropy
+    vol.inputs["Density Attribute"].default_value = ""
+    per = fb.across * fb.down // fb.loops
+    first = 1 + loop * per
+    t = keyed_life(n, mat, first, first + per - 1)
+    coords = n.add("ShaderNodeTexCoord").outputs["Object"]
+    def off():
+        return (rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50))
+    g = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("MULTIPLY", t, -5.0)))
+    size = n.math("ADD", 0.18, n.math("MULTIPLY", g, v["reach"]))
+    r = n.vmath("LENGTH", coords)
+    unit = n.add("ShaderNodeVectorMath", operation="SCALE")
+    n.link(coords, unit.inputs[0])
+    n.link(n.math("DIVIDE", 1.0, n.math("MAXIMUM", r, 0.03)), unit.inputs["Scale"])
+    direction = unit.outputs["Vector"]
+    # Each direction its own reach: fingers of mist.
+    reach = n.noise(n.vmath("ADD", n.vmath("SCALE", direction, scale=1.6), off()), 1.8, 3.0)
+    reach = smooth(n, reach, 0.3, 0.72)
+    near = smooth(n, r, 0.04, 0.3)
+    reach = n.math("ADD", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", reach, 0.5), near))
+    tip = n.math("MULTIPLY", size, n.math("ADD", 0.3, n.math("MULTIPLY", reach, 0.85)))
+    body = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", tip, r), n.math("MULTIPLY", size, 0.25)))
+    # Ragged: fine noise eats into the mist, more toward the tips.
+    fine = n.noise(n.vmath("ADD", n.vmath("SCALE", coords, scale=3.0), off()), 5.0, 8.0)
+    ragged = n.math("SUBTRACT", fine, n.math("MULTIPLY", n.math("DIVIDE", r, n.math("MAXIMUM", size, 0.05)), 0.35))
+    body = n.math("MULTIPLY", body, clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", ragged, 0.18), 0.25)))
+    # Droplets: the middles of a third of the cells of a Voronoi, inside
+    # the mist's reach.
+    cells = n.add("ShaderNodeTexVoronoi", voronoi_dimensions="3D", feature="F1")
+    cells.inputs["Scale"].default_value = 7.0
+    cells.inputs["Randomness"].default_value = 1.0
+    n.link(n.vmath("ADD", coords, off()), cells.inputs["Vector"])
+    pick = n.add("ShaderNodeSeparateColor")
+    n.link(cells.outputs["Color"], pick.inputs[0])
+    fleck = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", 0.11, cells.outputs["Distance"]), 0.03))
+    fleck = n.math("MULTIPLY", fleck, n.math("GREATER_THAN", pick.outputs[0], 0.66))
+    fleck = n.math("MULTIPLY", fleck, clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", n.math("MULTIPLY", tip, 1.1), r), 0.08)))
+    fleck = n.math("MULTIPLY", fleck, n.math("GREATER_THAN", r, n.math("MULTIPLY", size, 0.25)))
+    # A dense burst at the middle, gone within a third of the life.
+    core = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", n.math("MULTIPLY", size, 0.35), r), 0.06))
+    core = n.math("MULTIPLY", core, n.math("SUBTRACT", 1.0, smooth(n, t, 0.0, 0.35)))
+    fade = n.math("POWER", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", t, 0.97)), v["thin"])
+    mist = n.math("MAXIMUM", n.math("MULTIPLY", body, 0.8), core)
+    density = n.math("MULTIPLY", n.math("ADD", n.math("MULTIPLY", mist, v["density"]), n.math("MULTIPLY", fleck, 9.0)), fade)
+    n.link(n.math("MULTIPLY", density, fb.density), vol.inputs["Density"])
     n.link(vol.outputs["Volume"], out.inputs["Volume"])
     return mat
 

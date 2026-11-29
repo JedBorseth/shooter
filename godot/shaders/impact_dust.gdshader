@@ -29,6 +29,9 @@ uniform float sun_share = 0.6;
 uniform float light_gain = 2.2;
 /// How much longer than wide a puff seen side-on is drawn, along its flight.
 uniform float stretch_along = 1.6;
+/// Metres the puff is drawn toward the camera from where it is: a blood
+/// mist bursts at a body's skin, and drawn there the body hides half of it.
+uniform float pull = 0.0;
 /// Which puff: 0 dust, 1 dirt, 2 blood mist.
 instance uniform float variant = 0.0;
 
@@ -52,7 +55,8 @@ void vertex() {
 	float mirror = INSTANCE_CUSTOM.x > 0.0 ? 1.0 : -1.0;
 	float stretch = mix(1.0, stretch_along, side_on);
 	float foot = mix(0.0, 0.42, side_on);
-	vec3 world = origin + right * VERTEX.x * size * mirror + up * (VERTEX.y + foot) * size * stretch;
+	vec3 world = origin + right * VERTEX.x * size * mirror + up * (VERTEX.y + foot) * size * stretch
+		+ to_camera * pull;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	vec3 facing = normalize(INV_VIEW_MATRIX[2].xyz);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(mix(facing, vec3(0.0, 1.0, 0.0), sky_normal)));
