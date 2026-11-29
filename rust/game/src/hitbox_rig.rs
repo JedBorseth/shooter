@@ -77,8 +77,10 @@ fn zone_colour(zone: HitZone) -> Color {
 struct Part {
     body: Gd<StaticBody3D>,
     shape: Option<Gd<CapsuleShape3D>>,
+    sphere_shape: Option<Gd<SphereShape3D>>,
     mesh: Gd<MeshInstance3D>,
     capsule_mesh: Option<Gd<CapsuleMesh>>,
+    sphere_mesh: Option<Gd<SphereMesh>>,
 }
 
 #[derive(GodotClass)]
@@ -279,7 +281,7 @@ impl HitboxRig {
         mesh.set_visible(false);
 
         let sphere = hb.a == hb.b;
-        let (shape, capsule_mesh) = if sphere {
+        let (shape, sphere_shape, capsule_mesh, sphere_mesh) = if sphere {
             let mut s = SphereShape3D::new_gd();
             s.set_radius(hb.radius);
             collision.set_shape(&s);
@@ -290,7 +292,7 @@ impl HitboxRig {
             m.set_rings(8);
             m.set_material(&material);
             mesh.set_mesh(&m);
-            (None, None)
+            (None, Some(s), None, Some(m))
         } else {
             let mut s = CapsuleShape3D::new_gd();
             s.set_radius(hb.radius);
@@ -301,7 +303,7 @@ impl HitboxRig {
             m.set_rings(4);
             m.set_material(&material);
             mesh.set_mesh(&m);
-            (Some(s), Some(m))
+            (Some(s), None, Some(m), None)
         };
         body.add_child(&collision);
         body.add_child(&mesh);
@@ -309,8 +311,10 @@ impl HitboxRig {
         Part {
             body,
             shape,
+            sphere_shape,
             mesh,
             capsule_mesh,
+            sphere_mesh,
         }
     }
 }
@@ -326,12 +330,26 @@ fn place(part: &mut Part, hb: &Hitbox) {
         None => Basis::IDENTITY,
     };
     if let Some(shape) = &mut part.shape {
+        if (shape.get_radius() - hb.radius).abs() > 1e-4 {
+            shape.set_radius(hb.radius);
+            if let Some(m) = &mut part.capsule_mesh {
+                m.set_radius(hb.radius);
+            }
+        }
         let height = length + 2.0 * hb.radius;
         if (shape.get_height() - height).abs() > 1e-4 {
             shape.set_height(height);
             if let Some(m) = &mut part.capsule_mesh {
                 m.set_height(height);
             }
+        }
+    } else if let Some(shape) = &mut part.sphere_shape
+        && (shape.get_radius() - hb.radius).abs() > 1e-4
+    {
+        shape.set_radius(hb.radius);
+        if let Some(m) = &mut part.sphere_mesh {
+            m.set_radius(hb.radius);
+            m.set_height(hb.radius * 2.0);
         }
     }
     let transform = Transform3D::new(basis, mid);

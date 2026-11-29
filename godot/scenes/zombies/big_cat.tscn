@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[node name="BigCat" type="BigCat"]
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Hitboxes" type="HitboxRig" parent="."]
+
+[node name="AimAssist" type="AimAssistTarget" parent="."]
+radius = 1.6
+height = 4.2

@@ -4393,6 +4393,7 @@ fn read_activity(r: &mut BitReader) -> DecodeResult<Activity> {
             None
         },
         slope: f32::from(r.u8()? as i8) * 0.5_f32.to_radians(),
+        big_cat: false,
     })
 }
 
@@ -5923,6 +5924,7 @@ mod tests {
                             throw: Some(clock::from_u8(clock::to_u8(0.62))),
                             kneel: Some(clock::from_u8(clock::to_u8(0.4))),
                             slope: f32::from(PlayerView::slope_to_i8(-0.2)) * 0.5_f32.to_radians(),
+                            big_cat: false,
                             progress: Progress {
                                 stride: 0.25,
                                 reload: 51.0 / 255.0,
