@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsl3cp2yqup13"
 path.s3tc="res://.godot/imported/charred_wood_normal.png-639fea7705d2b6f71f3f7a3e855e59a6.s3tc.ctex"
+path.etc2="res://.godot/imported/charred_wood_normal.png-639fea7705d2b6f71f3f7a3e855e59a6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/zombies/charred_wood_normal.png"
-dest_files=["res://.godot/imported/charred_wood_normal.png-639fea7705d2b6f71f3f7a3e855e59a6.s3tc.ctex"]
+dest_files=["res://.godot/imported/charred_wood_normal.png-639fea7705d2b6f71f3f7a3e855e59a6.s3tc.ctex", "res://.godot/imported/charred_wood_normal.png-639fea7705d2b6f71f3f7a3e855e59a6.etc2.ctex"]
 
 [params]
 

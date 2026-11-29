@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccca4su37k8d3"
 path.s3tc="res://.godot/imported/burned_concrete_albedo.png-821eb1abed0484c80e3d1f22278de92c.s3tc.ctex"
+path.etc2="res://.godot/imported/burned_concrete_albedo.png-821eb1abed0484c80e3d1f22278de92c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/zombies/burned_concrete_albedo.png"
-dest_files=["res://.godot/imported/burned_concrete_albedo.png-821eb1abed0484c80e3d1f22278de92c.s3tc.ctex"]
+dest_files=["res://.godot/imported/burned_concrete_albedo.png-821eb1abed0484c80e3d1f22278de92c.s3tc.ctex", "res://.godot/imported/burned_concrete_albedo.png-821eb1abed0484c80e3d1f22278de92c.etc2.ctex"]
 
 [params]
 

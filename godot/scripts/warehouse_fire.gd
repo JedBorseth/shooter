@@ -13,7 +13,7 @@ const FLAME_SHADER := preload("res://shaders/map_fire_flame.gdshader")
 const SMOKE_SHADER := preload("res://shaders/smoke.gdshader")
 const SPARK_SHADER := preload("res://shaders/spark.gdshader")
 const HEAT_SHADER := preload("res://shaders/heat_haze.gdshader")
-const FLAME_TEX := preload("res://assets/textures/effects/flame_8x4.png")
+const FLAME_TEX := preload("res://assets/textures/zombies/flame_apocalypse_8x4.png")
 
 ## Preset specs: flame footprint, sizes, counts, smoke height, light params.
 const SPECS := {

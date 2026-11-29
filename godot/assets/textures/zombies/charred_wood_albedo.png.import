@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnnbauolaw6pq"
 path.s3tc="res://.godot/imported/charred_wood_albedo.png-b9630b50b73cfa8779490f29f89593ac.s3tc.ctex"
+path.etc2="res://.godot/imported/charred_wood_albedo.png-b9630b50b73cfa8779490f29f89593ac.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/zombies/charred_wood_albedo.png"
-dest_files=["res://.godot/imported/charred_wood_albedo.png-b9630b50b73cfa8779490f29f89593ac.s3tc.ctex"]
+dest_files=["res://.godot/imported/charred_wood_albedo.png-b9630b50b73cfa8779490f29f89593ac.s3tc.ctex", "res://.godot/imported/charred_wood_albedo.png-b9630b50b73cfa8779490f29f89593ac.etc2.ctex"]
 
 [params]
 

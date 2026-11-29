@@ -142,56 +142,48 @@ PROPS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Direct decals using existing repo textures (scorch, blood pools, blood smears,
+# Direct decals using Warehouse art (scorch, blood pools, blood smears,
 # soot stains). Compact & shallow (depth 0.38 m) with distance fade for perf.
 # Format: (name, albedo_res, normal_res, orm_res, x, y, z, facing, sx, sz, yaw_deg, modulate_rgba)
 # ---------------------------------------------------------------------------
-SCORCH_ALB = "res://assets/textures/effects/scorch_albedo.png"
-SCORCH_ORM = "res://assets/textures/effects/scorch_orm.png"
-BLOOD_SPLAT = [
-    (
-        f"res://assets/textures/effects/blood_splat_{i}_albedo.png",
-        f"res://assets/textures/effects/blood_splat_{i}_normal.png",
-        f"res://assets/textures/effects/blood_splat_{i}_orm.png",
-    )
-    for i in range(4)
-]
+ART = "res://assets/textures/zombies/"
+SCORCH_ROUND = ART + "scorch_decal_1.png"
+SCORCH_LONG = ART + "scorch_decal_2.png"
+SOOT_PLUME = ART + "soot_plume_wall_decal_1.png"
+BLOOD_POOL = ART + "blood_pool_decal_1.png"
 ZOMB_BLOOD = [f"res://assets/textures/zombies/blood_smear_decal_{i}.png" for i in (1, 2, 3)]
-ZOMB_GRIME = [f"res://assets/textures/zombies/grime_wall_decal_{i}.png" for i in (1, 2)]
 
 DIRECT_DECALS = [
     # --- Floor scorch marks under fires ---
-    ("ScorchStartBarrel", SCORCH_ALB, "", SCORCH_ORM, 33.2, 0.0, -18.2, "down", 2.4, 2.4, 15, (0.28, 0.25, 0.24, 0.92)),
-    ("ScorchStartDebris", SCORCH_ALB, "", SCORCH_ORM, 21.2, 0.0, -16.5, "down", 3.4, 3.0, 48, (0.25, 0.22, 0.20, 0.92)),
-    ("ScorchPadBarrel", SCORCH_ALB, "", SCORCH_ORM, 23.0, 0.0, -30.5, "down", 2.6, 2.6, 95, (0.26, 0.24, 0.22, 0.90)),
-    ("ScorchPadDebris", SCORCH_ALB, "", SCORCH_ORM, 33.2, 0.0, -31.8, "down", 3.2, 2.8, 12, (0.25, 0.22, 0.20, 0.90)),
-    ("ScorchProdBarrel", SCORCH_ALB, "", SCORCH_ORM, -9.0, 0.0, -18.5, "down", 2.5, 2.5, 130, (0.26, 0.24, 0.22, 0.92)),
-    ("ScorchProdForklift", SCORCH_ALB, "", SCORCH_ORM, -15.0, 0.0, -8.6, "down", 3.6, 3.4, 22, (0.24, 0.21, 0.20, 0.92)),
-    ("ScorchBreach1", SCORCH_ALB, "", SCORCH_ORM, 10.4, 0.0, 2.8, "down", 5.2, 4.6, 30, (0.22, 0.20, 0.19, 0.94)),
-    ("ScorchBreach2", SCORCH_ALB, "", SCORCH_ORM, 12.6, 0.0, 4.5, "down", 3.8, 3.4, 75, (0.24, 0.22, 0.20, 0.88)),
-    ("ScorchHallBarrel", SCORCH_ALB, "", SCORCH_ORM, 29.8, 0.0, 19.5, "down", 2.6, 2.6, -40, (0.26, 0.24, 0.22, 0.92)),
-    ("ScorchDockBarrel", SCORCH_ALB, "", SCORCH_ORM, 10.5, -1.25, 38.2, "down", 2.8, 2.8, 60, (0.26, 0.24, 0.22, 0.90)),
-    ("ScorchDockDebris", SCORCH_ALB, "", SCORCH_ORM, -11.8, -1.25, 38.8, "down", 3.4, 3.0, 110, (0.25, 0.22, 0.20, 0.90)),
-    ("ScorchFieldSedan", SCORCH_ALB, "", SCORCH_ORM, -8.5, 0.05, -35.8, "down", 4.6, 3.8, 0, (0.22, 0.20, 0.18, 0.90)),
-    ("ScorchFieldPower", SCORCH_ALB, "", SCORCH_ORM, -29.8, 0.05, -24.8, "down", 2.6, 2.6, 42, (0.24, 0.22, 0.20, 0.90)),
+    ("ScorchStartBarrel", SCORCH_ROUND, "", "", 33.2, 0.0, -18.2, "down", 2.4, 2.4, 15, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchStartDebris", SCORCH_LONG, "", "", 21.2, 0.0, -16.5, "down", 3.4, 3.0, 48, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchPadBarrel", SCORCH_ROUND, "", "", 23.0, 0.0, -30.5, "down", 2.6, 2.6, 95, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchPadDebris", SCORCH_LONG, "", "", 33.2, 0.0, -31.8, "down", 3.2, 2.8, 12, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchProdBarrel", SCORCH_ROUND, "", "", -9.0, 0.0, -18.5, "down", 2.5, 2.5, 130, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchProdForklift", SCORCH_LONG, "", "", -15.0, 0.0, -8.6, "down", 3.6, 3.4, 22, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchBreach2", SCORCH_LONG, "", "", 12.6, 0.0, 4.5, "down", 3.8, 3.4, 75, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchHallBarrel", SCORCH_ROUND, "", "", 29.8, 0.0, 19.5, "down", 2.6, 2.6, -40, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchDockBarrel", SCORCH_ROUND, "", "", 10.5, -1.25, 38.2, "down", 2.8, 2.8, 60, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchDockDebris", SCORCH_LONG, "", "", -11.8, -1.25, 38.8, "down", 3.4, 3.0, 110, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchFieldSedan", SCORCH_LONG, "", "", -8.5, 0.05, -35.8, "down", 4.6, 3.8, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchFieldPower", SCORCH_ROUND, "", "", -29.8, 0.05, -24.8, "down", 2.6, 2.6, 42, (1.0, 1.0, 1.0, 0.9)),
     # --- Rising soot & fire-stain decals on walls ---
-    ("SootWallStartN1", ZOMB_GRIME[0], "", "", 21.8, 2.4, -26.0, "-z", 3.4, 3.6, 0, (0.16, 0.14, 0.13, 0.92)),
-    ("SootWallStartN2", ZOMB_GRIME[1], "", "", 32.8, 2.8, -26.0, "-z", 3.6, 3.4, 0, (0.15, 0.13, 0.12, 0.90)),
-    ("SootWallStartE", ZOMB_GRIME[0], "", "", 43.9, 2.6, -16.5, "+x", 3.2, 3.4, 0, (0.16, 0.14, 0.13, 0.90)),
-    ("SootWallProdN", ZOMB_GRIME[1], "", "", -9.0, 2.6, -26.0, "-z", 3.8, 3.6, 0, (0.15, 0.13, 0.12, 0.92)),
-    ("SootWallProdW", ZOMB_GRIME[0], "", "", -16.8, 2.8, -8.8, "-x", 4.0, 4.2, 0, (0.14, 0.12, 0.11, 0.95)),
-    ("SootWallHallW", ZOMB_GRIME[1], "", "", -16.8, 2.5, 11.5, "-x", 3.6, 3.4, 0, (0.16, 0.14, 0.13, 0.90)),
-    ("SootWallHallE", ZOMB_GRIME[0], "", "", 43.9, 2.8, 19.5, "+x", 3.8, 3.8, 0, (0.15, 0.13, 0.12, 0.90)),
-    ("SootWallDockS", ZOMB_GRIME[1], "", "", 10.5, 0.9, 33.4, "-z", 3.6, 3.2, 0, (0.16, 0.14, 0.13, 0.90)),
-    ("SootWallFieldN", ZOMB_GRIME[0], "", "", -7.5, 2.4, -26.4, "+z", 4.2, 3.8, 0, (0.15, 0.13, 0.12, 0.90)),
+    ("SootWallStartN1", SOOT_PLUME, "", "", 21.8, 2.4, -26.0, "-z", 3.4, 3.6, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallStartN2", SOOT_PLUME, "", "", 32.8, 2.8, -26.0, "-z", 3.6, 3.4, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallStartE", SOOT_PLUME, "", "", 43.9, 2.6, -16.5, "+x", 3.2, 3.4, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallProdN", SOOT_PLUME, "", "", -9.0, 2.6, -26.0, "-z", 3.8, 3.6, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallHallW", SOOT_PLUME, "", "", -16.8, 2.5, 11.5, "-x", 3.6, 3.4, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallHallE", SOOT_PLUME, "", "", 43.9, 2.8, 19.5, "+x", 3.8, 3.8, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallDockS", SOOT_PLUME, "", "", 10.5, 0.9, 33.4, "-z", 3.6, 3.2, 0, (1.0, 1.0, 1.0, 0.9)),
+    ("SootWallFieldN", SOOT_PLUME, "", "", -7.5, 2.4, -26.4, "+z", 4.2, 3.8, 0, (1.0, 1.0, 1.0, 0.9)),
     # --- Blood pools under covered bodies & key combat spots ---
-    ("BloodPoolStart", *BLOOD_SPLAT[0], 35.8, 0.0, -19.2, "down", 1.9, 1.6, 25, (0.48, 0.08, 0.06, 0.92)),
-    ("BloodPoolProd", *BLOOD_SPLAT[1], -14.2, 0.0, -23.6, "down", 1.8, 1.7, 70, (0.46, 0.07, 0.05, 0.92)),
-    ("BloodPoolHall", *BLOOD_SPLAT[2], 15.2, 0.0, 7.0, "down", 2.0, 1.8, 140, (0.48, 0.08, 0.06, 0.92)),
-    ("BloodPoolDock", *BLOOD_SPLAT[3], -12.6, -1.25, 40.9, "down", 1.9, 1.6, 15, (0.46, 0.07, 0.05, 0.92)),
-    ("BloodPoolField", *BLOOD_SPLAT[0], -2.6, 0.05, -35.0, "down", 1.8, 1.5, -50, (0.45, 0.07, 0.05, 0.90)),
-    ("BloodPoolStartWin", *BLOOD_SPLAT[2], 26.8, 0.0, -24.5, "down", 1.4, 1.4, 30, (0.50, 0.08, 0.06, 0.88)),
-    ("BloodPoolDockRamp", *BLOOD_SPLAT[1], 18.5, 0.0, 31.6, "down", 1.6, 1.4, 85, (0.48, 0.08, 0.06, 0.88)),
+    ("BloodPoolStart", BLOOD_POOL, "", "", 35.8, 0.0, -19.2, "down", 1.9, 1.6, 25, (1.0, 1.0, 1.0, 0.9)),
+    ("BloodPoolProd", BLOOD_POOL, "", "", -14.2, 0.0, -23.6, "down", 1.8, 1.7, 70, (1.0, 1.0, 1.0, 0.9)),
+    ("BloodPoolHall", BLOOD_POOL, "", "", 15.2, 0.0, 7.0, "down", 2.0, 1.8, 140, (1.0, 1.0, 1.0, 0.9)),
+    ("BloodPoolDock", BLOOD_POOL, "", "", -12.6, -1.25, 40.9, "down", 1.9, 1.6, 15, (1.0, 1.0, 1.0, 0.9)),
+    ("BloodPoolField", BLOOD_POOL, "", "", -2.6, 0.05, -35.0, "down", 1.8, 1.5, -50, (1.0, 1.0, 1.0, 0.9)),
+    ("BloodPoolStartWin", BLOOD_POOL, "", "", 26.8, 0.0, -24.5, "down", 1.4, 1.4, 30, (1.0, 1.0, 1.0, 0.9)),
+    ("BloodPoolDockRamp", BLOOD_POOL, "", "", 18.5, 0.0, 31.6, "down", 1.6, 1.4, 85, (1.0, 1.0, 1.0, 0.9)),
     # --- Blood smears, drag trails, and claw-streak proxies around ALL 9 windows & doors ---
     ("BloodDragPadWest", ZOMB_BLOOD[0], "", "", 19.0, 0.0, -24.3, "down", 1.8, 1.4, 75, (0.72, 0.16, 0.14, 0.95)),
     ("BloodWallPadStair", ZOMB_BLOOD[2], "", "", 25.5, 1.5, -26.0, "-z", 1.4, 1.3, 0, (0.75, 0.15, 0.12, 0.95)),
@@ -212,7 +204,7 @@ DIRECT_DECALS = [
 
 # ---------------------------------------------------------------------------
 # Optional ChatGPT texture decal hooks (scripts/zombies_art_decal.gd).
-# Hidden until the requested PNGs in TEXTURE_REQUESTS.md land and are imported.
+# Loaded by art name through the existing Zombies decal script.
 # Format: (name, art, x, y, z, facing, size)
 # ---------------------------------------------------------------------------
 OPTIONAL_ART_DECALS = [
@@ -227,7 +219,7 @@ OPTIONAL_ART_DECALS = [
     ("SootArtProd", "soot_plume_wall_decal_1", -16.8, 3.0, -8.8, "-x", 3.6),
     ("GraffitiArt1", "graffiti_warning_1", 28.6, 2.1, -26.0, "-z", 2.4),
     ("GraffitiArt2", "graffiti_warning_2", 43.9, 2.0, -4.5, "+x", 2.2),
-    ("GraffitiArt3", "graffiti_warning_3", -2.0, 2.2, -26.4, "+z", 2.4),
+    ("GraffitiArt3", "graffiti_warning_3", -4.5, 2.25, -26.44, "+z", 2.4),
 ]
 
 # ---------------------------------------------------------------------------
@@ -237,11 +229,8 @@ OPTIONAL_ART_DECALS = [
 # Note: Label3D text faces its local +Z axis.
 # ---------------------------------------------------------------------------
 WARNINGS = [
-    ("WarnNight", "THEY COME\\nAT NIGHT", 28.7, 2.02, -25.96, 0.0, -2.5, 0.0040, (0.78, 0.11, 0.09, 0.96)),
-    ("WarnDoNotOpen", "DO NOT OPEN", 43.76, 2.05, -4.4, -90.0, 3.2, 0.0054, (0.74, 0.10, 0.08, 0.94)),
     ("WarnPower", "POWER OUT WEST ->", 13.8, 2.1, -25.96, 0.0, 1.8, 0.0046, (0.74, 0.68, 0.58, 0.86)),
     ("WarnFires", "KEEP THE FIRES LIT", -16.76, 2.15, 5.2, 90.0, -2.0, 0.0050, (0.72, 0.11, 0.09, 0.92)),
-    ("WarnNoWayOut", "NO WAY OUT", -4.5, 2.25, -26.44, 180.0, 3.0, 0.0058, (0.72, 0.66, 0.58, 0.88)),
 ]
 
 
@@ -270,6 +259,15 @@ def _euler_transform(x: float, y: float, z: float, rx_deg: float, ry_deg: float,
     r22 = (cy * cx) * sc
     vals = [r00, r01, r02, r10, r11, r12, r20, r21, r22, x, y, z]
     return "Transform3D(" + ", ".join(_fmt(v) for v in vals) + ")"
+
+
+# Local +X is screen right, +Z is down, and -Y projects into the wall.
+_WALL_DECAL_BASES = {
+    "-z": (1, 0, 0, 0, 0, 1, 0, -1, 0),
+    "+z": (-1, 0, 0, 0, 0, -1, 0, -1, 0),
+    "+x": (0, 0, 1, -1, 0, 0, 0, -1, 0),
+    "-x": (0, 0, -1, 1, 0, 0, 0, -1, 0),
+}
 
 
 def _decal_basis(facing: str, yaw_deg: float) -> tuple[float, ...]:
@@ -346,7 +344,7 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
     # --- Direct decals (scorch, soot, blood pools, blood smears/drag trails) ---
     b.node("Decals", apoc, "Node3D")
     for name, alb, nrm, orm, x, y, z, facing, sx, sz, yaw, mod in DIRECT_DECALS:
-        basis = _decal_basis(facing, yaw)
+        basis = _WALL_DECAL_BASES[facing] if alb == SOOT_PLUME else _decal_basis(facing, yaw)
         tf = "Transform3D(" + ", ".join(_fmt(v) for v in (*basis, x, y, z)) + ")"
         props = [
             f"transform = {tf}",
@@ -363,7 +361,8 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
 
     # --- Optional art decal hooks (activate automatically once ChatGPT PNGs land) ---
     for name, art, x, y, z, facing, size in OPTIONAL_ART_DECALS:
-        basis = _decal_basis(facing, 0.0)
+        basis = _decal_basis(facing, 0.0) if facing == "down" else _WALL_DECAL_BASES[facing]
+        height = size * 0.5 if art.startswith("graffiti_") else size
         tf = "Transform3D(" + ", ".join(_fmt(v) for v in (*basis, x, y, z)) + ")"
         b.node(
             name,
@@ -372,7 +371,7 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
             props=[
                 f"transform = {tf}",
                 "visible = false",
-                f"size = Vector3({_fmt(size)}, 0.45, {_fmt(size)})",
+                f"size = Vector3({_fmt(size)}, 0.45, {_fmt(height)})",
                 "distance_fade_enabled = true",
                 "distance_fade_begin = 26.0",
                 "distance_fade_length = 6.0",

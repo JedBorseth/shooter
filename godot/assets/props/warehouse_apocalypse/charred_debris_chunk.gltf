@@ -24,26 +24,19 @@
       "name": "CharredChunk",
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          0.09,
-          0.08,
-          0.075,
+          1.0,
+          1.0,
+          1.0,
           1.0
         ],
         "metallicFactor": 0.0,
         "roughnessFactor": 0.96,
         "baseColorTexture": {
           "index": 0
-        },
-        "metallicRoughnessTexture": {
-          "index": 1
         }
       },
-      "occlusionTexture": {
-        "index": 1,
-        "strength": 0.8
-      },
       "normalTexture": {
-        "index": 2,
+        "index": 1,
         "scale": 0.75
       }
     }
@@ -134,16 +127,12 @@
   ],
   "images": [
     {
-      "uri": "../../textures/planks/albedo.jpg",
-      "mimeType": "image/jpeg"
+      "uri": "../../textures/zombies/charred_wood_albedo.png",
+      "mimeType": "image/png"
     },
     {
-      "uri": "../../textures/planks/orm.jpg",
-      "mimeType": "image/jpeg"
-    },
-    {
-      "uri": "../../textures/planks/normal.jpg",
-      "mimeType": "image/jpeg"
+      "uri": "../../textures/zombies/charred_wood_normal.png",
+      "mimeType": "image/png"
     }
   ],
   "textures": [
@@ -152,9 +141,6 @@
     },
     {
       "source": 1
-    },
-    {
-      "source": 2
     }
   ]
 }
