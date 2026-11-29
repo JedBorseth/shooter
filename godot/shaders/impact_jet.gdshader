@@ -28,10 +28,17 @@ uniform float light_gain = 2.2;
 /// Metres the burst is drawn toward the camera, so its foot is not cut by
 /// the surface it leaves (a blood spray: by the body it leaves).
 instance uniform float pull = 0.04;
+/// The least angle (radians) the burst spans on screen: far off it is drawn
+/// bigger, so a hit at 30 m still reads (a blood spray: Call of Duty draws
+/// hit puffs larger with range). 0: true size.
+instance uniform float min_view = 0.0;
+/// The quad mesh's width (metres), for `min_view`.
+uniform float quad_size = 0.9;
 /// Which burst: 0 concrete, 1 wood, 2 dirt, 3 metal, 4 blood.
 instance uniform float variant = 0.0;
 
 varying vec3 sun_cell;
+varying float thin;
 varying float side_on;
 varying vec4 cells;
 varying float blend;
@@ -40,6 +47,11 @@ varying vec2 cell_uv;
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 origin = MODEL_MATRIX[3].xyz;
+	float grown = max(min_view * distance(CAMERA_POSITION_WORLD, origin) / quad_size / max(size, 1e-4), 1.0);
+	size *= grown;
+	// Drawn bigger, it is thinner, so far off it reads as a puff over the
+	// target rather than a tint across it.
+	thin = clamp(inversesqrt(grown), 0.55, 1.0);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - origin);
 	vec3 axis = MODEL_MATRIX[1].xyz / max(length(MODEL_MATRIX[1].xyz), 1e-4);
 	// The normal as it shows on screen: shorter as it turns toward the eye.
@@ -79,5 +91,5 @@ void fragment() {
 	// Faded toward the cell's sides and top, so a burst that reaches them
 	// never shows the cell's straight edge.
 	float rim = (1.0 - smoothstep(0.4, 0.5, abs(cell_uv.x - 0.5))) * smoothstep(0.0, 0.08, cell_uv.y);
-	ALPHA = COLOR.a * a.a * side_on * rim;
+	ALPHA = COLOR.a * a.a * side_on * rim * thin;
 }

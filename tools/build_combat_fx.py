@@ -159,6 +159,18 @@ def blood_splat(index: int, size: int = 512) -> None:
     print(f"blood_splat_{index}")
 
 
+# Bullet holes: per surface class, four variants each. Every hole has a dark
+# core (the decal is HOLE_SIZE metres: rust/game/src/effects.rs), a crater
+# whose shape depends on the material, and a faint soot ring, so a hole
+# reads as a hole on any wall colour.
+HOLE_SIZE = 0.2
+# Glass holes are drawn this many times a hole's size (rust/game/src/effects.rs:
+# GLASS_HOLE_SCALE), at GLASS_TEXTURE pixels, for the cracks round them.
+GLASS_SCALE = 2.4
+GLASS_TEXTURE = 512
+HOLE_CLASSES = ("concrete", "metal", "wood", "glass", "dirt")
+
+
 def polar(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     y, x = (np.mgrid[0:size, 0:size] + 0.5) / size * 2 - 1
     return x, y, np.hypot(x, y), np.arctan2(y, x)
@@ -195,7 +207,8 @@ def hole_maps(kind: str, index: int, size: int = 256):
     # Radii in decal units (1 = the decal's half width, HOLE_SIZE / 2 m).
     core_r = 0.13 * (0.9 + 0.2 * rng.random())
     if kind == "concrete":
-        crater_r = 0.48 * (0.85 + 0.3 * rng.random())
+        crater_r = 0.56 * (0.85 + 0.3 * rng.random())
+        core_r *= 1.2
         edge = ragged(angle, rng, 7, 0.22) * (1 + (grain - 0.5) * 0.35)
         rr = r / edge
         core = np.clip((core_r - rr) / 0.03, 0, 1)
@@ -215,12 +228,17 @@ def hole_maps(kind: str, index: int, size: int = 256):
         colour = colour * (1 - core[..., None] * 0.92)
         colour = colour * (1 - crack[..., None] * 0.5)
         colour = colour * (1 - soot[..., None] * 0.6 * (1 - crater[..., None]))
-        alpha = np.maximum.reduce([crater * (0.6 + 0.4 * depth ** 0.5), crack * 0.85, soot * 0.7, core])
+        # A ring of pale powder blown out round the crater, as on a struck
+        # wall in Modern Warfare: brighter than the wall, patchy, thinning out.
+        powder = np.exp(-(((r - crater_r * 1.05) / 0.18) ** 2)) * np.clip(grain * 1.8 - 0.3, 0, 1) * (1 - crater)
+        colour = colour * (1 - powder[..., None]) + np.array([0.82, 0.8, 0.76]) * powder[..., None]
+        alpha = np.maximum.reduce([crater * (0.75 + 0.25 * depth ** 0.5), crack * 0.85, soot * 0.7, core, powder * 0.65])
         height = -depth * 1.0 - core * 0.6 + (fine - 0.5) * 0.25 * crater - crack * 0.15
         rough = np.full_like(r, 0.95)
         metal = np.zeros_like(r)
     elif kind == "metal":
-        dent_r = 0.24 * (0.9 + 0.2 * rng.random())
+        dent_r = 0.3 * (0.9 + 0.2 * rng.random())
+        core_r *= 1.15
         edge = ragged(angle, rng, 9, 0.16) * (1 + (grain - 0.5) * 0.3)
         rr = r / edge
         core = np.clip((core_r * 0.85 - rr) / 0.02, 0, 1)
@@ -251,14 +269,21 @@ def hole_maps(kind: str, index: int, size: int = 256):
         # slowly along it.
         streak = value_noise_1d(y, rng, 90)
         streak2 = value_noise_1d(y, rng, 23)
-        reach = 0.22 + 0.5 * streak ** 3 + 0.12 * streak2
+        reach = 0.3 + 0.62 * streak ** 3 + 0.16 * streak2
+        core_r *= 1.25
+        rr_core = np.hypot(ex * 1.25, y)
+        core = np.clip((core_r - rr_core) / 0.025, 0, 1)
         torn = np.abs(ex) * stretch / reach + np.abs(y) / (0.24 * ragged(angle, rng, 5, 0.12))
         splinter = np.clip((1 - torn) / 0.12, 0, 1)
-        shade = 0.8 + 0.15 * streak
-        colour = np.stack([shade, shade * 0.76, shade * 0.52], axis=2)
-        colour = colour * (1 - core[..., None] * 0.9)
+        # Raw wood under the surface: pale tan, not orange; the hole's wall
+        # darkened by the round's heat and dirt.
+        shade = 0.84 + 0.12 * streak
+        colour = np.stack([shade * 0.96, shade * 0.82, shade * 0.62], axis=2)
+        colour = colour * (1 - core[..., None] * 0.92)
         colour = colour * (1 - np.clip(0.6 - torn, 0, 0.6)[..., None] * 0.5)
-        alpha = splinter * (0.8 + 0.2 * fibres)
+        scorch = np.exp(-((rr_core / (core_r * 1.5)) ** 2))
+        colour = colour * (1 - scorch[..., None] * 0.3)
+        alpha = np.maximum(splinter * (0.85 + 0.15 * fibres), scorch * 0.7)
         height = -np.clip(1 - torn, 0, 1) * 0.5 - core * 0.6 + (streak - 0.5) * 0.4 * splinter
         rough = np.full_like(r, 0.85)
         metal = np.zeros_like(r)

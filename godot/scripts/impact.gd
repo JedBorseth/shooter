@@ -32,6 +32,10 @@ const BLOOD_JET_LIFETIME := 0.42
 ## size against the burst's quad.
 const BLOOD_JET_COLOR := Color(0.34, 0.03, 0.022, 0.75)
 const BLOOD_JET_SCALE := 0.65
+## The least angle (radians) the blood spray spans on screen: past about
+## 10 m it is drawn bigger, so a hit at 30 m still reads, as Call of Duty's
+## hit puffs do.
+const BLOOD_MIN_VIEW := 0.05
 
 ## Per surface: spark colour and whether sparks fly (only metal: concrete,
 ## wood, dirt, and glass throw chips and dust, not sparks), dust colour,
@@ -61,7 +65,7 @@ const SURFACES := {
 	},
 	"metal":
 	{
-		"spark": Color(1, 0.8, 0.5),
+		"spark": Color(1, 0.5, 0.16),
 		"dust": Color(0.4, 0.4, 0.42, 0.3),
 		"sparks": true,
 		"debris": Color(0.3, 0.3, 0.32),
@@ -193,6 +197,7 @@ func setup(
 		_jet.amount_ratio = 1.0
 		_jet.set_instance_shader_parameter(&"variant", 4.0)
 		_jet.set_instance_shader_parameter(&"pull", 0.25)
+		_jet.set_instance_shader_parameter(&"min_view", BLOOD_MIN_VIEW)
 		var spray := _jet.process_material as ParticleProcessMaterial
 		spray.spread = 40.0
 		spray.color = BLOOD_JET_COLOR
@@ -203,6 +208,7 @@ func setup(
 	_jet.lifetime = JET_LIFETIME
 	_jet.amount_ratio = 1.0 / 3.0
 	_jet.set_instance_shader_parameter(&"pull", 0.04)
+	_jet.set_instance_shader_parameter(&"min_view", 0.0)
 	(_jet.process_material as ParticleProcessMaterial).spread = 6.0
 
 	var look: Dictionary = SURFACES.get(surface, SURFACES["concrete"])
