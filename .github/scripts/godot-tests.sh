@@ -36,6 +36,7 @@ REALTIME_OWN_PORT=(net_test killcam_test custom_games_test lobby_switch_test zom
 # with no arguments.
 declare -A RUNS=(
   [killcam_test]="-- --tdm|-- --snd"
+  [zombies_playthrough_test]="-- --playthrough-role solo|-- --playthrough-role coop"
 )
 # Generous per-run limit; a hung test fails instead of using the job timeout.
 TIMEOUT=300

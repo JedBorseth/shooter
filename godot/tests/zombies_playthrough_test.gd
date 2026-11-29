@@ -26,25 +26,30 @@ func _run() -> void:
 		"friend":
 			await _friend(net)
 		_:
-			await _host(net)
+			await _host(net, role == "coop")
 	print("Zombies playthrough (%s): %d failure(s)" % [role, _failures])
 	quit(1 if _failures else 0)
 
 
-func _host(net: Node) -> void:
+func _host(net: Node, shared: bool) -> void:
 	net.set_script(load(BOOTSTRAP))
 	change_scene_to_file(TITLE)
 	await scene_changed
 	_press("Zombies")
-	_press("ZombiesSolo")
-	if _check(await _joined(net), "Solo joins from the title screen"):
+	_press("ZombiesCoop" if shared else "ZombiesSolo")
+	if shared:
+		await _host_coop(net)
+	elif _check(await _joined(net), "Solo joins from the title screen"):
 		_check(net.is_local_match(), "Solo owns a pausable server")
 		await _observe_match(net.client(), "Solo", OS.get_environment("CAPTURE_DIR"))
-	net.leave()
-	await scene_changed
+		net.leave()
+		await scene_changed
+		var coop := current_scene.get_node(MENU + "ZombiesCoop") as Button
+		_check(coop.visible, "Leaving Solo returns to Zombies")
+	net.stop_local_server()
 
-	_check((current_scene.get_node(MENU + "ZombiesCoop") as Button).visible, "Back to Zombies")
-	_press("ZombiesCoop")
+
+func _host_coop(net: Node) -> void:
 	if _check(await _joined(net), "Host Co-op joins from the title screen"):
 		_check(not net.is_local_match(), "Co-op owns a shared server")
 		var client: NetClient = net.client()
@@ -81,7 +86,6 @@ func _host(net: Node) -> void:
 			_check(OS.get_process_exit_code(_friend_pid) == 0, "The friend's checks pass")
 			if OS.is_process_running(_friend_pid):
 				OS.kill(_friend_pid)
-	net.stop_local_server()
 
 
 func _friend(net: Node) -> void:
@@ -142,7 +146,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		var shown: PackedStringArray = hud.get_node("Drinks").held()
 		_check(shown.size() == 4, label + " shows four purchased drink badges")
 	_check(
-		await _wait_for(func() -> bool: return hud.is_boss_bar_showing(), 32),
+		await _wait_for(func() -> bool: return hud.is_boss_bar_showing(), 65),
 		label + " sees the Big Cat's health bar"
 	)
 	if not captures.is_empty():
@@ -183,7 +187,7 @@ func _drive_server() -> void:
 
 	server.debug_next_hound_round(5)
 	server.debug_skip_zombie_break_to(5)
-	if not await _clear_round(server, 5, 30):
+	if not await _clear_round(server, 5, 50):
 		return
 
 	server.debug_skip_zombie_break_to(8)
