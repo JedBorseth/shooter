@@ -37,12 +37,25 @@
 //! boards; player bodies do not collide with zombies, so a player's
 //! prediction never runs into a zombie drawn where the server no longer has
 //! it.
+//!
+//! When the map loads, the horde bakes its navigation mesh
+//! (`net/zombie_nav.rs`) and links its pieces: each window one way from
+//! outside to in, open once bare, and each door both ways, open once
+//! bought. Zombies and hounds walk it (`shooter_sim::nav`), and an outside
+//! zombie walks to one of its window's three attack spots to tear the boards.
+//! A map that bakes no mesh keeps the straight chase.
+
+use std::time::Instant;
 
 use godot::classes::{
     CapsuleShape3D, CharacterBody3D, CollisionShape3D, Node3D, PhysicsRayQueryParameters3D,
 };
 use godot::prelude::*;
 use shooter_sim::big_cat::{self, Fight, Outcome, Surroundings};
+use shooter_sim::nav::links::thin_axis;
+use shooter_sim::nav::{
+    Budget, DoorSite, Gates, Layout, LinkIds, NavMesh, Pathing, Searcher, WindowSite, follow,
+};
 use shooter_sim::net::Tick;
 use shooter_sim::net::horde::HordeHistory;
 use shooter_sim::net::lag::Target;
@@ -52,7 +65,7 @@ use shooter_sim::net::protocol::{
 };
 use shooter_sim::rng;
 use shooter_sim::zombies::alt_ammo::{self, AltAmmo, Burn, Cooldowns};
-use shooter_sim::zombies::chase::{self, ChaseEvent, Chaser, Prey, Window, World};
+use shooter_sim::zombies::chase::{self, ChaseEvent, Chaser, Prey, Spots, Window, World};
 use shooter_sim::zombies::hounds;
 use shooter_sim::zombies::powerups::{self, DropContext, DropCycle};
 use shooter_sim::zombies::traps::{self, TrapState};
@@ -60,6 +73,7 @@ use shooter_sim::zombies::{self, Phase, PowerUp, RoundEvent, Rounds, ZombieRules
 use shooter_sim::{TICK_DT, Vec3};
 
 use super::machines::Machines;
+use super::zombie_nav::{self, ZombieNavDebug};
 use crate::convert::{to_godot, to_sim};
 use crate::target::WORLD_LAYER;
 use crate::zombie::BARRIER_LAYER;
@@ -231,7 +245,22 @@ struct MapWindow {
     node: Gd<Node3D>,
     position: Vec3,
     boards: u8,
+    /// Its barrier, the side its zombies come from, and its far side.
+    site: WindowSite,
 }
+
+/// The horde's navigation mesh, its links, and which are open.
+struct HordeNav {
+    mesh: NavMesh,
+    gates: Gates,
+    links: LinkIds,
+    searcher: Searcher,
+}
+
+/// Server ticks between redraws of `--zombie-nav-debug`'s drawing.
+const DEBUG_DRAW_TICKS: u32 = 6;
+/// Ticks the horde's cost is averaged over.
+const COST_WINDOW: usize = 600;
 
 struct Zombie {
     id: u8,
@@ -312,6 +341,15 @@ pub struct Horde {
     big_cat_due: Option<(f32, big_cat::Arrival)>,
     /// The round each game opens on (1 but for tests and playtests).
     start_round: u32,
+    /// The map's navigation mesh; `None` keeps the straight chase.
+    nav: Option<HordeNav>,
+    /// `--zombie-nav-debug`'s drawing, and ticks since it was redrawn.
+    debug: Option<Gd<ZombieNavDebug>>,
+    debug_ticks: u32,
+    /// The last [`COST_WINDOW`] ticks' cost of [`Self::step`] (µs).
+    costs: Vec<u32>,
+    /// Holds the rounds where they are: no spawns, no round end (tests).
+    pub hold_rounds: bool,
 }
 
 impl Horde {
@@ -328,6 +366,17 @@ impl Horde {
             spawns.len(),
             windows.len()
         );
+        let doors = map_doors(map);
+        let layout = Layout {
+            windows: windows.iter().map(|w| w.site).collect(),
+            doors: doors.iter().map(|d| door_site(&d.node)).collect(),
+        };
+        let nav = zombie_nav::bake_horde(map, &layout).map(|(mesh, links)| HordeNav {
+            mesh,
+            gates: Gates::default(),
+            links,
+            searcher: Searcher::new(),
+        });
         let mut horde = Self {
             rules: ZombieRules::default(),
             rounds: Rounds::new(FIRST_BREAK),
@@ -354,7 +403,7 @@ impl Horde {
             burns: Vec::new(),
             caught: Vec::new(),
             shocked: Vec::new(),
-            doors: map_doors(map),
+            doors,
             drops: Vec::new(),
             next_drop_id: 0,
             insta_kill_left: 0.0,
@@ -366,9 +415,105 @@ impl Horde {
             big_cat_schedule: big_cat::Schedule::new(0),
             big_cat_due: None,
             start_round: 1,
+            nav,
+            debug: None,
+            debug_ticks: 0,
+            costs: Vec::new(),
+            hold_rounds: false,
         };
         horde.reset();
         Some(horde)
+    }
+
+    /// Draws the mesh, its links, and every walker's path in the world
+    /// (`--zombie-nav-debug`). Returns whether there is a mesh to draw.
+    pub fn show_nav(&mut self) -> bool {
+        let Some(nav) = &self.nav else {
+            return false;
+        };
+        let mut debug = ZombieNavDebug::new_alloc();
+        debug.set_name("ZombieNavDebug");
+        self.parent.add_child(&debug);
+        debug.bind_mut().set_nav(&nav.mesh, &nav.gates);
+        self.debug = Some(debug);
+        true
+    }
+
+    /// Whether the map baked a navigation mesh.
+    pub fn has_nav(&self) -> bool {
+        self.nav.is_some()
+    }
+
+    /// The navigation mesh's polygons and links, and how many links are
+    /// open (0s when there is none).
+    pub fn nav_stats(&self) -> (usize, usize, usize) {
+        self.nav.as_ref().map_or((0, 0, 0), |n| {
+            let open = n
+                .mesh
+                .links
+                .iter()
+                .filter(|l| n.gates.passable(l.gate))
+                .count();
+            (n.mesh.polys.len(), n.mesh.links.len(), open)
+        })
+    }
+
+    /// Whether window `index` and door `index` got their links.
+    pub fn nav_links(&self) -> (Vec<bool>, Vec<bool>) {
+        self.nav.as_ref().map_or_else(Default::default, |n| {
+            (
+                n.links.windows.iter().map(Option::is_some).collect(),
+                n.links.doors.iter().map(Option::is_some).collect(),
+            )
+        })
+    }
+
+    /// The average and worst cost of a tick of the horde (µs) over the
+    /// last [`COST_WINDOW`] ticks.
+    pub fn cost(&self) -> (f32, u32) {
+        let worst = self.costs.iter().copied().max().unwrap_or(0);
+        let mean = self.costs.iter().map(|&c| c as f32).sum::<f32>() / self.costs.len().max(1) as f32;
+        (mean, worst)
+    }
+
+    /// Opens or shuts each link to match the windows' boards and the
+    /// doors; when any changes, every walker re-paths.
+    fn sync_gates(&mut self) {
+        let Some(nav) = &mut self.nav else {
+            return;
+        };
+        let mut gates = Gates::default();
+        for (i, w) in self.windows.iter().enumerate() {
+            gates.set_window(i, w.boards == 0);
+        }
+        for (i, d) in self.doors.iter().enumerate() {
+            gates.set_door(i, d.open);
+        }
+        if gates != nav.gates {
+            nav.gates = gates;
+            for zombie in &mut self.zombies {
+                zombie.chaser.walker.follower.invalidate();
+            }
+        }
+    }
+
+    /// Redraws `--zombie-nav-debug`'s drawing every few ticks.
+    fn draw_nav(&mut self) {
+        let (Some(debug), Some(nav)) = (&mut self.debug, &self.nav) else {
+            return;
+        };
+        self.debug_ticks += 1;
+        if self.debug_ticks < DEBUG_DRAW_TICKS {
+            return;
+        }
+        self.debug_ticks = 0;
+        let paths: Vec<_> = self
+            .zombies
+            .iter()
+            .filter(|z| z.alive)
+            .map(|z| (z.feet(), z.chaser.path().to_vec()))
+            .collect();
+        debug.bind_mut().update(&nav.gates, &paths);
     }
 
     /// A fresh game: no zombies, every window boarded, only the starting
@@ -396,6 +541,9 @@ impl Horde {
         self.shocked.clear();
         self.open_zones = vec![String::new()];
         self.gates.clear();
+        if let Some(nav) = &mut self.nav {
+            nav.gates = Gates::default();
+        }
         self.history.clear();
         self.drop_cycle = DropCycle::new(rng::hash(self.games, 0x504f_5745));
         self.earned = 0;
@@ -536,12 +684,25 @@ impl Horde {
 
     /// Runs one tick: the round, spawns, and every zombie.
     pub fn step(&mut self, players: &[HordePlayer]) {
+        let started = Instant::now();
+        self.step_inner(players);
+        let cost = started.elapsed().as_micros().min(u128::from(u32::MAX)) as u32;
+        if self.costs.len() >= COST_WINDOW {
+            self.costs.remove(0);
+        }
+        self.costs.push(cost);
+        self.draw_nav();
+    }
+
+    fn step_inner(&mut self, players: &[HordePlayer]) {
         let dt = TICK_DT;
         let mut out = std::mem::take(&mut self.pending);
         let mut events = std::mem::take(&mut self.events);
         events.clear();
         self.rounds.players = players.len().max(1) as u32;
-        self.rounds.step(&self.rules, dt, &mut events);
+        if !self.hold_rounds {
+            self.rounds.step(&self.rules, dt, &mut events);
+        }
         for event in &events {
             match *event {
                 RoundEvent::RoundStarted { round, .. } => {
@@ -599,21 +760,55 @@ impl Horde {
                 position: p.feet,
             })
             .collect();
+        self.sync_gates();
+        let pathed = self.nav.is_some();
         let mut windows: Vec<Window> = self
             .windows
             .iter()
             .map(|w| Window {
                 position: w.position,
                 boards: w.boards,
+                spots: pathed.then(|| Spots {
+                    spots: w.site.attack_spots(),
+                    wait: w.site.wait_spot(),
+                }),
             })
             .collect();
         let over = self.over();
+        // What every walker shares this tick: where the bodies stand, the
+        // zigzag points they head for, the spots they hold, and the
+        // searches left.
+        let living: Vec<&Zombie> = self.zombies.iter().filter(|z| z.alive).collect();
+        let crowd: Vec<Vec3> = living.iter().map(|z| z.feet()).collect();
+        let claimed: Vec<Vec3> = living
+            .iter()
+            .filter_map(|z| z.chaser.walker.follower.claim())
+            .collect();
+        let mut held: Vec<(usize, u8)> = living
+            .iter()
+            .filter_map(|z| z.chaser.window.zip(z.chaser.spot))
+            .collect();
+        drop(living);
+        let mut budget = Budget::per_tick();
+        let clock = self.clock;
+        let mut pathing = self.nav.as_mut().map(|n| Pathing {
+            mesh: &n.mesh,
+            gates: &n.gates,
+            claimed: &claimed,
+            crowd: &crowd,
+            searcher: &mut n.searcher,
+            budget: &mut budget,
+            clock,
+        });
         for zombie in &mut self.zombies {
             if !zombie.alive {
                 zombie.dead_for += dt;
                 continue;
             }
             let at = zombie.feet();
+            if pathed {
+                zombie.chaser.claim_spot(at, &windows, &mut held);
+            }
             let world = World {
                 prey: if over { &[] } else { &prey },
                 gates: &self.gates,
@@ -624,7 +819,9 @@ impl Horde {
             } else {
                 &self.rules
             };
-            let plan = zombie.chaser.plan(rules, at, &world, dt);
+            let plan = zombie
+                .chaser
+                .plan(rules, at, &world, pathing.as_mut(), dt);
             match plan.event {
                 Some(ChaseEvent::Swung) => zombie.swings = zombie.swings.wrapping_add(1),
                 Some(ChaseEvent::Struck(player)) if zombie.hound => out.push(HordeEvent::Bitten {
@@ -1355,14 +1552,14 @@ impl Horde {
         {
             cat.chaser.waypoint = None;
         }
-        let chaser = cat.chaser;
+        let waypoint = cat.chaser.waypoint;
         let step = cat.fight.step(
             at,
             &Surroundings {
                 prey,
                 windows: &*windows,
             },
-            |target| chaser.steering_target(target),
+            |target| waypoint.unwrap_or(target),
             line_of_sight,
             dt,
         );
@@ -1678,9 +1875,50 @@ impl Horde {
             .collect();
         let pool = if far.is_empty() { open } else { far };
         let point = pool[rng::hash(round, index) as usize % pool.len()].clone();
-        let Some(id) = self.free_id() else {
-            return;
-        };
+        let seed = rng::hash(round.wrapping_mul(31), index);
+        self.spawn_from(point, seed, health, speed, players);
+    }
+
+    /// Spawns a zombie at spawn point `spawn` walking at `speed` (tests and
+    /// benches), whatever its zone. Returns its id.
+    pub fn spawn_at(&mut self, spawn: usize, speed: f32, players: &[HordePlayer]) -> Option<u8> {
+        let point = self.spawns.get(spawn)?.clone();
+        let seed = rng::hash(0x7465_7374, self.next_id.into());
+        let health = zombies::zombie_health(self.rounds.round.max(1));
+        self.spawn_from(point, seed, health, speed, players)
+    }
+
+    /// Strikes a hound down at `at` now (tests and benches). Returns its id.
+    pub fn spawn_hound_at(&mut self, at: Vec3, players: &[HordePlayer]) -> Option<u8> {
+        self.spawn_hound(at, hounds::hound_health(1), players);
+        self.zombies.last().filter(|z| z.hound).map(|z| z.id)
+    }
+
+    /// Every zombie spawn point: feet, zone, and window (tests).
+    pub fn spawn_points(&self) -> Vec<(Vec3, String, Option<usize>)> {
+        self.spawns
+            .iter()
+            .map(|s| (s.position, s.zone.clone(), s.window))
+            .collect()
+    }
+
+    /// Every hound spot: feet and zone (tests).
+    pub fn hound_points(&self) -> Vec<(Vec3, String)> {
+        self.hound_spawns
+            .iter()
+            .map(|h| (h.position, h.zone.clone()))
+            .collect()
+    }
+
+    fn spawn_from(
+        &mut self,
+        point: SpawnPoint,
+        seed: u32,
+        health: f32,
+        speed: f32,
+        players: &[HordePlayer],
+    ) -> Option<u8> {
+        let id = self.free_id()?;
         let face = players
             .iter()
             .filter(|p| p.standing)
@@ -1690,8 +1928,8 @@ impl Horde {
                     .total_cmp(&b.distance(point.position))
             })
             .map_or(0.0, |target| chase::yaw_of(target - point.position));
-        let seed = rng::hash(round.wrapping_mul(31), index);
-        let mut chaser = Chaser::new(speed * chase::speed_factor(seed), face);
+        let mut chaser = Chaser::new(speed * chase::speed_factor(seed), face)
+            .walking(rng::hash(seed, 0x5041_5448), follow::ZOMBIE);
         chaser.waypoint = point.via;
         chaser.window = point.window;
         let mut body = build_body(id, CAPSULE_HEIGHT);
@@ -1711,6 +1949,7 @@ impl Horde {
             hit_heading: 0,
             hit_part: 0,
         });
+        Some(id)
     }
 
     /// Where the `index`th hound of the round is struck down: a hound spot
@@ -1773,7 +2012,8 @@ impl Horde {
             .map(|p| p.feet)
             .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
             .map_or(0.0, |target| chase::yaw_of(target - at));
-        let chaser = Chaser::new(self.hound_rules.run_speed, face);
+        let seed = rng::hash(u32::from(id), self.clock.to_bits());
+        let chaser = Chaser::new(self.hound_rules.run_speed, face).walking(seed, follow::HOUND);
         let mut body = build_body(id, HOUND_CAPSULE_HEIGHT);
         body.set_name(&format!("Hound{id}"));
         self.parent.add_child(&body);
@@ -1888,6 +2128,53 @@ fn map_doors(map: &Gd<Node>) -> Vec<MapDoor> {
         .collect()
 }
 
+/// Where a door's link crosses it: through its collider's thinner side,
+/// from its centre at the floor; across its facing when it has no box.
+fn door_site(node: &Gd<Node3D>) -> DoorSite {
+    let floor = to_sim(node.get_global_position());
+    match zombie_nav::shapes_box(&node.clone().upcast()) {
+        Some((lo, hi)) => {
+            let (across, depth) = thin_axis(hi - lo);
+            let mid = (lo + hi) * 0.5;
+            DoorSite {
+                centre: Vec3::new(mid.x, floor.y, mid.z),
+                across,
+                depth,
+            }
+        }
+        None => DoorSite {
+            centre: floor,
+            across: to_sim(node.get_global_basis().col_c()),
+            depth: 0.5,
+        },
+    }
+}
+
+/// The map's windows and doors as the navigation mesh links them, in the
+/// order the server numbers them.
+pub fn map_layout(map: &Gd<Node>) -> Layout {
+    Layout {
+        windows: map_spawns(map).1.iter().map(|w| w.site).collect(),
+        doors: map_doors(map).iter().map(|d| door_site(&d.node)).collect(),
+    }
+}
+
+/// The map's zombie spawns (feet, zone, and the window each comes
+/// through) and hound spots (feet, zone), for the navigation tests'
+/// fixture.
+pub fn map_spawn_points(map: &Gd<Node>) -> (Vec<(Vec3, String, Option<usize>)>, Vec<(Vec3, String)>) {
+    let spawns = map_spawns(map)
+        .0
+        .into_iter()
+        .map(|s| (s.position, s.zone, s.window))
+        .collect();
+    let hounds = map_hound_spawns(map)
+        .into_iter()
+        .map(|h| (h.position, h.zone))
+        .collect();
+    (spawns, hounds)
+}
+
 /// The map's boarded windows, in the order the server numbers them
 /// (`ZombiesEvent::Boards`).
 pub fn map_windows(map: &Gd<Node>) -> Vec<Gd<Node3D>> {
@@ -1953,10 +2240,16 @@ fn map_spawns(map: &Gd<Node>) -> (Vec<SpawnPoint>, Vec<MapWindow>) {
             {
                 Some(index) => index,
                 None => {
+                    let position = to_sim(barrier.get_global_position());
                     windows.push(MapWindow {
-                        position: to_sim(barrier.get_global_position()),
+                        position,
                         node: barrier,
                         boards: WINDOW_BOARDS,
+                        site: WindowSite {
+                            barrier: position,
+                            outside: to_sim(node.get_global_position()),
+                            inside: via,
+                        },
                     });
                     windows.len() - 1
                 }

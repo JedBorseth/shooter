@@ -262,6 +262,11 @@ pub struct NetServer {
     /// servers that should just run). Zombies still waits for a survivor.
     #[export]
     auto_start: bool,
+    /// Zombies: draw the horde's navigation mesh, its links, and every
+    /// walker's path in the world (`--zombie-nav-debug`); with a window, an
+    /// overhead camera looks down on it.
+    #[export]
+    zombie_nav_debug: bool,
     /// The game: "tdm" (Team Deathmatch), "ctf" (Capture the Flag),
     /// "hardpoint", "dom" (Domination), "gungame", or "snd" (Search and
     /// Destroy).
@@ -1855,6 +1860,125 @@ impl NetServer {
         }
     }
 
+    /// Zombies: the navigation mesh: "polygons", "links", "open_links", and
+    /// whether each window and door got its link ("window_links",
+    /// "door_links"); empty when the map baked none.
+    #[func]
+    fn zombie_nav(&self) -> VarDictionary {
+        let Some(horde) = self.horde.as_ref().filter(|h| h.has_nav()) else {
+            return VarDictionary::new();
+        };
+        let (polygons, links, open) = horde.nav_stats();
+        let (windows, doors) = horde.nav_links();
+        let flags = |v: Vec<bool>| v.into_iter().collect::<Array<bool>>();
+        vdict! {
+            "polygons" => polygons as i64,
+            "links" => links as i64,
+            "open_links" => open as i64,
+            "window_links" => &flags(windows),
+            "door_links" => &flags(doors),
+        }
+    }
+
+    /// Zombies: the horde's cost per server tick over the last 600 ticks,
+    /// in microseconds: x the average, y the worst (benches).
+    #[func]
+    fn horde_cost(&self) -> Vector2 {
+        self.horde.as_ref().map_or(Vector2::ZERO, |h| {
+            let (mean, worst) = h.cost();
+            Vector2::new(mean, worst as f32)
+        })
+    }
+
+    /// Zombies: holds the rounds where they are, with no spawns and no
+    /// round end, or lets them run again (tests).
+    #[func]
+    fn debug_hold_zombie_rounds(&mut self, hold: bool) {
+        if let Some(horde) = &mut self.horde {
+            horde.hold_rounds = hold;
+        }
+    }
+
+    /// Zombies: every zombie spawn point's "position", "zone", and
+    /// "window" (-1 for none) (tests).
+    #[func]
+    fn zombie_spawn_points(&self) -> Array<VarDictionary> {
+        let Some(horde) = &self.horde else {
+            return Array::new();
+        };
+        horde
+            .spawn_points()
+            .into_iter()
+            .map(|(at, zone, window)| {
+                vdict! {
+                    "position" => to_godot(at),
+                    "zone" => &GString::from(zone.as_str()),
+                    "window" => window.map_or(-1, |w| w as i64),
+                }
+            })
+            .collect()
+    }
+
+    /// Zombies: every hound spot's "position" and "zone" (tests).
+    #[func]
+    fn hound_spots(&self) -> Array<VarDictionary> {
+        let Some(horde) = &self.horde else {
+            return Array::new();
+        };
+        horde
+            .hound_points()
+            .into_iter()
+            .map(|(at, zone)| {
+                vdict! {
+                    "position" => to_godot(at),
+                    "zone" => &GString::from(zone.as_str()),
+                }
+            })
+            .collect()
+    }
+
+    /// Zombies: spawns a zombie at spawn point `spawn` walking at `speed`
+    /// m/s, whatever its zone; its id, or -1 (tests and benches).
+    #[func]
+    fn debug_spawn_zombie(&mut self, spawn: i32, speed: f32) -> i32 {
+        let players = self.horde_players();
+        let (Some(horde), Ok(spawn)) = (&mut self.horde, usize::try_from(spawn)) else {
+            return -1;
+        };
+        horde
+            .spawn_at(spawn, speed, &players)
+            .map_or(-1, i32::from)
+    }
+
+    /// Zombies: a hound stands at `at` now; its id, or -1 (tests and
+    /// benches).
+    #[func]
+    fn debug_spawn_hound(&mut self, at: Vector3) -> i32 {
+        let players = self.horde_players();
+        let Some(horde) = &mut self.horde else {
+            return -1;
+        };
+        horde
+            .spawn_hound_at(to_sim(at), &players)
+            .map_or(-1, i32::from)
+    }
+
+    /// Zombies: opens door `index` as if bought, telling everyone (tests).
+    #[func]
+    fn debug_open_door(&mut self, index: i32) -> bool {
+        let (Some(horde), Ok(index)) = (&mut self.horde, usize::try_from(index)) else {
+            return false;
+        };
+        if !horde.open_door(index) {
+            return false;
+        }
+        self.broadcast_event(&GameEvent::Zombies(protocol::ZombiesEvent::Door {
+            door: index as u8,
+            open: true,
+        }));
+        true
+    }
+
     /// Zombies: moves zombie `id` to `at` (tests).
     #[func]
     fn debug_place_zombie(&mut self, id: i32, at: Vector3) {
@@ -2414,6 +2538,13 @@ impl NetServer {
                 && self.zombies_start_round > 1
             {
                 horde.set_start_round(self.zombies_start_round as u32);
+            }
+            if self.zombie_nav_debug
+                && let Some(horde) = &mut self.horde
+                && horde.show_nav()
+            {
+                godot_print!("server: drawing the zombie navigation mesh");
+                self.add_nav_camera(&map);
             }
         }
     }
@@ -3783,18 +3914,9 @@ impl NetServer {
         }
     }
 
-    /// Zombies: runs the horde one tick during a game, acts on what it did,
-    /// tells everyone when the round changes, and ends the game once every
-    /// player is down.
-    fn update_horde(&mut self) {
-        if !self.match_state.scoring() {
-            return;
-        }
-        let Some(horde) = &mut self.horde else {
-            return;
-        };
-        let players: Vec<HordePlayer> = self
-            .avatars
+    /// The players as the horde sees them this tick.
+    fn horde_players(&self) -> Vec<HordePlayer> {
+        self.avatars
             .iter()
             .map(|a| HordePlayer {
                 id: a.id,
@@ -3803,7 +3925,46 @@ impl NetServer {
                     && !a.predicted.state.downed
                     && self.tick >= a.zombies.ignored_until,
             })
-            .collect();
+            .collect()
+    }
+
+    /// `--zombie-nav-debug` with a window: an overhead camera over the
+    /// map's Zombies area, looking straight down on the drawing.
+    fn add_nav_camera(&mut self, map: &Gd<Node>) {
+        let headless = godot::classes::DisplayServer::singleton().get_name() == GString::from("headless");
+        if headless {
+            return;
+        }
+        let Some(area) = super::zombie_nav::zombies_bake_area(map) else {
+            return;
+        };
+        let mut camera = godot::classes::Camera3D::new_alloc();
+        camera.set_name("ZombieNavCamera");
+        camera.set_projection(godot::classes::camera_3d::ProjectionType::ORTHOGONAL);
+        camera.set_size(area.size.x.max(area.size.z) * 1.05);
+        camera.set_far(400.0);
+        self.base_mut().add_child(&camera);
+        let centre = area.position + area.size * 0.5;
+        camera.look_at_from_position_ex(
+            Vector3::new(centre.x, area.position.y + area.size.y + 60.0, centre.z),
+            centre,
+        )
+        .up(Vector3::FORWARD)
+        .done();
+        camera.make_current();
+    }
+
+    /// Zombies: runs the horde one tick during a game, acts on what it did,
+    /// tells everyone when the round changes, and ends the game once every
+    /// player is down.
+    fn update_horde(&mut self) {
+        if !self.match_state.scoring() {
+            return;
+        }
+        let players = self.horde_players();
+        let Some(horde) = &mut self.horde else {
+            return;
+        };
         horde.step(&players);
         self.drain_horde();
         self.update_crate();

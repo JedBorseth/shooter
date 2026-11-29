@@ -3,17 +3,25 @@
 //! zombie and moves the bodies with the engine's physics; it is engine-free
 //! so its rules can be tested here.
 //!
-//! There is no pathfinding on purpose: each tick the zombie heads straight
-//! for the nearest standing player, and the physics slides it along whatever
-//! is in the way. Two exceptions keep the straight lines from pinning zombies
-//! to walls once the map has more than one yard: a zombie spawned in a side
-//! yard first walks straight to that yard's gate (its waypoint), and a zombie
-//! that stops getting anywhere walks straight to the open gate that best
-//! leads to its target.
+//! On a map with a navigation mesh, a zombie walks it (`crate::nav`): its
+//! [`Walker`] follows a path to the nearest standing player through every
+//! open door and bare window, re-pathing on Black Ops III's cadence. A
+//! zombie that spawned outside first walks to a free attack spot at its
+//! window (up to three a window, the rest wait behind), tears the boards
+//! off, and climbs through.
+//!
+//! On a map with no mesh, the old straight chase stays: each tick the zombie
+//! heads straight for the nearest standing player and the physics slides it
+//! along whatever is in the way. A zombie spawned in a side yard first walks
+//! straight to that yard's gate (its waypoint), and a zombie that stops
+//! getting anywhere walks straight to the open gate that best leads to its
+//! target.
 
 use glam::Vec3;
 
 use super::{Attack, AttackEvent, ZombieRules, chase_direction, flat_distance};
+use crate::nav::links::ATTACK_SPOTS;
+use crate::nav::{FollowRules, Pathing, Walker, follow};
 use crate::hitbox::{Activity, HitboxPose};
 use crate::movement::Stance;
 use crate::rng;
@@ -41,6 +49,12 @@ pub const STAGGER_SECONDS: f32 = 0.5;
 pub const SPEED_JITTER: f32 = 0.08;
 /// Ground speed above which a zombie counts as walking, for its hit zones.
 pub const WALKING_SPEED: f32 = 0.3;
+/// A zombie's body radius (metres), as the server's capsule.
+pub const BODY_RADIUS: f32 = 0.3;
+/// An outside zombie takes a free attack spot once this close (metres) to
+/// its window or the point it waits at (Black Ops' `zombie_goto_entrance`
+/// goal radius, 128 units, rounded up).
+pub const SPOT_CLAIM_REACH: f32 = 4.0;
 
 /// A zombie standing still is drawn lower on bent knees and less far forward
 /// than one walking: its hit zones take this much of the walking hunch and
@@ -96,6 +110,16 @@ pub struct Window {
     pub position: Vec3,
     /// Boards still up.
     pub boards: u8,
+    /// Where zombies stand to tear at it, when the map has a mesh to walk
+    /// them there; `None`, any zombie within reach tears.
+    pub spots: Option<Spots>,
+}
+
+/// A window's attack spots, and where zombies wait when all are taken.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spots {
+    pub spots: [Vec3; ATTACK_SPOTS],
+    pub wait: Vec3,
 }
 
 /// What a zombie knows about the world this tick.
@@ -130,10 +154,11 @@ pub struct Plan {
 }
 
 /// One zombie's state of mind.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Chaser {
-    /// Ground speed (m/s), the round's gait times its own [`speed_factor`].
-    pub speed: f32,
+    /// Its way through the map's mesh, and its ground speed (m/s: the
+    /// round's gait times its own [`speed_factor`]).
+    pub walker: Walker,
     /// Facing (radians, 0 faces -Z).
     pub yaw: f32,
     pub attack: Attack,
@@ -141,22 +166,80 @@ pub struct Chaser {
     pub waypoint: Option<Vec3>,
     /// The window it must get through first, until it is through.
     pub window: Option<usize>,
+    /// The attack spot it holds at that window.
+    pub spot: Option<u8>,
+    /// Whether it walked the mesh this tick (else the straight chase).
+    pathed: bool,
     stuck_for: f32,
     tear_for: f32,
     stagger_for: f32,
 }
 
 impl Chaser {
+    /// A zombie walking at `speed`, facing `yaw`, that follows paths as
+    /// Black Ops III's zombies do.
     pub fn new(speed: f32, yaw: f32) -> Self {
         Self {
-            speed,
+            walker: Walker::new(0, follow::ZOMBIE, speed, BODY_RADIUS),
             yaw,
             attack: Attack::default(),
             waypoint: None,
             window: None,
+            spot: None,
+            pathed: false,
             stuck_for: 0.0,
             tear_for: 0.0,
             stagger_for: 0.0,
+        }
+    }
+
+    /// The same, following paths by `rules` (hounds take
+    /// [`follow::HOUND`]), its random draws hashed from `seed`.
+    pub fn walking(mut self, seed: u32, rules: FollowRules) -> Self {
+        self.walker = Walker::new(seed, rules, self.walker.speed, BODY_RADIUS);
+        self
+    }
+
+    /// Ground speed (m/s).
+    pub fn speed(&self) -> f32 {
+        self.walker.speed
+    }
+
+    /// The corners of its path still to walk (the debug draw).
+    pub fn path(&self) -> &[crate::nav::Corner] {
+        self.walker.follower.corners()
+    }
+
+    /// Takes a free attack spot at its window once close enough, while
+    /// boards are up; `held` lists every (window, spot) taken this tick,
+    /// and gets its claim. Lets go of it once the window is bare.
+    pub fn claim_spot(&mut self, at: Vec3, windows: &[Window], held: &mut Vec<(usize, u8)>) {
+        let Some(index) = self.window else {
+            self.spot = None;
+            return;
+        };
+        let Some(window) = windows.get(index) else {
+            return;
+        };
+        let Some(spots) = window.spots else {
+            return;
+        };
+        if window.boards == 0 {
+            self.spot = None;
+            return;
+        }
+        if self.spot.is_some() {
+            return;
+        }
+        let near = flat_distance(at, spots.wait) <= SPOT_CLAIM_REACH
+            || flat_distance(at, window.position) <= SPOT_CLAIM_REACH;
+        if !near {
+            return;
+        }
+        let free = (0..ATTACK_SPOTS as u8).find(|k| !held.contains(&(index, *k)));
+        if let Some(k) = free {
+            self.spot = Some(k);
+            held.push((index, k));
         }
     }
 
@@ -179,17 +262,52 @@ impl Chaser {
         self.window.is_some()
     }
 
-    /// The one point the movement step steers toward, once window handling
-    /// is done: the waypoint (a window's far side, or the gate a stuck zombie
-    /// heads for) if it has one, else its prey. This is the only place the
-    /// chase decides where to walk, so a path planner (navmesh paths) plugs
-    /// in here and nowhere else.
-    pub fn steering_target(&self, target: Vec3) -> Vec3 {
-        self.waypoint.unwrap_or(target)
+    /// Where it is going: its attack spot (or the point behind the spots
+    /// it waits at) while its window is boarded, else its waypoint (the
+    /// window's far side, or the gate a stuck zombie heads for), else its
+    /// prey.
+    fn goal(&self, world: &World, prey: Vec3) -> Vec3 {
+        if let Some(window) = self.window.and_then(|i| world.windows.get(i))
+            && window.boards > 0
+            && let Some(spots) = window.spots
+        {
+            return match self.spot {
+                Some(k) => spots.spots[usize::from(k)],
+                None => spots.wait,
+            };
+        }
+        self.waypoint.unwrap_or(prey)
+    }
+
+    /// The way to walk this tick, toward its [`Self::goal`]: along its path
+    /// on the map's mesh when there is one (`nav`), else straight at the
+    /// goal. This is the only place the chase decides where to walk.
+    fn steering_target(
+        &mut self,
+        at: Vec3,
+        world: &World,
+        prey: Vec3,
+        nav: Option<&mut Pathing>,
+    ) -> Vec3 {
+        let goal = self.goal(world, prey);
+        self.pathed = nav.is_some();
+        match nav {
+            Some(nav) => self.walker.heading(nav, at, goal).0,
+            None => chase_direction(at, goal),
+        }
     }
 
     /// Decides this tick: where to walk, whether to swing, tear, or strike.
-    pub fn plan(&mut self, rules: &ZombieRules, at: Vec3, world: &World, dt: f32) -> Plan {
+    /// `nav` is the map's mesh, when it has one.
+    pub fn plan(
+        &mut self,
+        rules: &ZombieRules,
+        at: Vec3,
+        world: &World,
+        nav: Option<&mut Pathing>,
+        dt: f32,
+    ) -> Plan {
+        self.pathed = false;
         if self.stagger_for > 0.0 {
             self.stagger_for -= dt;
             return Plan::default();
@@ -215,8 +333,7 @@ impl Chaser {
         }
         let mut velocity = Vec3::ZERO;
         if let Some(target) = target {
-            let goal = self.steering_target(target.position);
-            let direction = chase_direction(at, goal);
+            let direction = self.steering_target(at, world, target.position, nav);
             if direction != Vec3::ZERO {
                 let turn = TURN_RATE * dt;
                 self.yaw += wrap_angle(yaw_of(direction) - self.yaw).clamp(-turn, turn);
@@ -225,7 +342,7 @@ impl Chaser {
             // pushing into the player.
             let close = distance.is_some_and(|d| d <= rules.attack_reach * 0.8);
             if !self.attack.swinging() && !close {
-                velocity = direction * self.speed;
+                velocity = direction * self.walker.speed;
             }
         }
         Plan {
@@ -235,9 +352,11 @@ impl Chaser {
         }
     }
 
-    /// After the body moved: a zombie that wanted to walk but barely moved
-    /// for [`STUCK_SECONDS`] heads for the open gate on the shortest way to
-    /// its target (`goal`), then chases again.
+    /// After the body moved. On the mesh, a walker that barely moves
+    /// re-paths from where it stands ([`Walker::moved`]). Off it, a zombie
+    /// that wanted to walk but barely moved for [`STUCK_SECONDS`] heads for
+    /// the open gate on the shortest way to its target (`goal`), then
+    /// chases again.
     pub fn moved(
         &mut self,
         at: Vec3,
@@ -247,6 +366,11 @@ impl Chaser {
         gates: &[Vec3],
         dt: f32,
     ) {
+        if self.pathed {
+            self.walker.moved(wanted, moved, dt);
+            self.stuck_for = 0.0;
+            return;
+        }
         let want = Vec3::new(wanted.x, 0.0, wanted.z).length();
         let got = Vec3::new(moved.x, 0.0, moved.z).length();
         if want < 0.1 || got > want * 0.25 || self.waypoint.is_some() {
@@ -288,6 +412,10 @@ impl Chaser {
             return None;
         }
         if flat_distance(at, window.position) >= BARRIER_REACH {
+            return None;
+        }
+        // With attack spots, only the zombies holding one tear.
+        if window.spots.is_some() && self.spot.is_none() {
             return None;
         }
         let to = window.position - at;
@@ -348,7 +476,7 @@ mod tests {
         let mut at = Vec3::ZERO;
         let mut struck = None;
         for _ in 0..(10.0 / TICK_DT) as usize {
-            let plan = zombie.plan(&rules, at, &world(&prey, &[]), TICK_DT);
+            let plan = zombie.plan(&rules, at, &world(&prey, &[]), None, TICK_DT);
             assert_eq!(plan.target.map(|t| t.0), Some(2));
             if plan.velocity != Vec3::ZERO {
                 assert!(plan.velocity.normalize().dot(Vec3::NEG_Z) > 0.999);
@@ -368,7 +496,7 @@ mod tests {
     fn nobody_standing_means_nothing_to_chase() {
         let rules = ZombieRules::default();
         let mut zombie = Chaser::new(rules.walk_speed, 0.0);
-        let plan = zombie.plan(&rules, Vec3::ZERO, &world(&[], &[]), TICK_DT);
+        let plan = zombie.plan(&rules, Vec3::ZERO, &world(&[], &[]), None, TICK_DT);
         assert_eq!(plan, Plan::default());
     }
 
@@ -382,6 +510,7 @@ mod tests {
         let mut windows = [Window {
             position: Vec3::new(0.0, 0.0, -1.0),
             boards: 2,
+            spots: None,
         }];
         let mut zombie = Chaser::new(rules.walk_speed, 0.0);
         zombie.window = Some(0);
@@ -389,7 +518,7 @@ mod tests {
         let mut torn = 0;
         let mut seconds = 0.0;
         while windows[0].boards > 0 && seconds < 10.0 {
-            let plan = zombie.plan(&rules, Vec3::ZERO, &world(&prey, &windows), TICK_DT);
+            let plan = zombie.plan(&rules, Vec3::ZERO, &world(&prey, &windows), None, TICK_DT);
             assert_eq!(plan.velocity, Vec3::ZERO, "stands still to tear");
             if let Some(ChaseEvent::Tore(0)) = plan.event {
                 windows[0].boards -= 1;
@@ -400,7 +529,7 @@ mod tests {
         assert_eq!(torn, 2);
         assert!((seconds - 2.0 * TEAR_SECONDS).abs() < 0.05, "{seconds}");
         // Bare: it walks on to the window's far side, then chases.
-        let plan = zombie.plan(&rules, Vec3::ZERO, &world(&prey, &windows), TICK_DT);
+        let plan = zombie.plan(&rules, Vec3::ZERO, &world(&prey, &windows), None, TICK_DT);
         assert!(plan.velocity.z < 0.0);
         assert!(zombie.outside(), "outside until past the window");
         zombie.waypoint = None;
@@ -408,6 +537,7 @@ mod tests {
             &rules,
             Vec3::new(0.0, 0.0, -2.0),
             &world(&prey, &windows),
+            None,
             TICK_DT,
         );
         assert!(!zombie.outside());
@@ -426,7 +556,7 @@ mod tests {
         let mut still = 0;
         for _ in 0..(1.0 / TICK_DT) as usize {
             if zombie
-                .plan(&rules, Vec3::ZERO, &world(&prey, &[]), TICK_DT)
+                .plan(&rules, Vec3::ZERO, &world(&prey, &[]), None, TICK_DT)
                 .velocity
                 == Vec3::ZERO
             {
@@ -460,5 +590,132 @@ mod tests {
         let standing = hitbox_pose(Vec3::ZERO, 0.0, false);
         assert_eq!(walking.activity.hunch, 1.0);
         assert!(standing.activity.crouch.unwrap() > 0.0);
+    }
+
+    /// Outside (x 0..4), a wall with a window (x 4..6), inside (x 6..12),
+    /// and an inner wall inside (x 8..9, z 0..6) to walk round.
+    fn yard() -> (crate::nav::NavMesh, crate::nav::links::WindowSite) {
+        use crate::nav::links::{Layout, WindowSite};
+        let mut holes: Vec<(u32, u32)> = (0..10).flat_map(|z| [(4, z), (5, z)]).collect();
+        holes.extend((0..6).map(|z| (8, z)));
+        let mut mesh = crate::nav::NavMesh::build(&crate::nav::mesh::tests::grid(12, 10, &holes));
+        let site = WindowSite {
+            barrier: Vec3::new(5.0, 0.0, 2.5),
+            outside: Vec3::new(1.0, 0.0, 2.5),
+            inside: Some(Vec3::new(7.0, 0.0, 2.5)),
+        };
+        Layout {
+            windows: vec![site],
+            doors: vec![],
+        }
+        .link(&mut mesh);
+        (mesh, site)
+    }
+
+    #[test]
+    fn three_hold_the_spots_and_the_rest_wait_behind() {
+        let (_, site) = yard();
+        let windows = [Window {
+            position: site.barrier,
+            boards: 6,
+            spots: Some(Spots {
+                spots: site.attack_spots(),
+                wait: site.wait_spot(),
+            }),
+        }];
+        let mut held = Vec::new();
+        let mut zombies: Vec<Chaser> = (0..4)
+            .map(|_| {
+                let mut z = Chaser::new(1.4, 0.0);
+                z.window = Some(0);
+                z
+            })
+            .collect();
+        let far = Vec3::new(-10.0, 0.0, 2.5);
+        zombies[3].claim_spot(far, &windows, &mut held);
+        assert_eq!(zombies[3].spot, None, "too far off to claim");
+        for z in &mut zombies {
+            z.claim_spot(Vec3::new(2.0, 0.0, 2.5), &windows, &mut held);
+        }
+        let spots: Vec<Option<u8>> = zombies.iter().map(|z| z.spot).collect();
+        assert_eq!(spots, vec![Some(0), Some(1), Some(2), None]);
+        let world = World {
+            prey: &[],
+            gates: &[],
+            windows: &windows,
+        };
+        assert_eq!(zombies[0].goal(&world, far), site.attack_spots()[0]);
+        assert_eq!(zombies[3].goal(&world, far), site.wait_spot());
+    }
+
+    #[test]
+    fn walks_to_its_spot_tears_in_climbs_through_and_rounds_the_wall() {
+        use crate::nav::{Budget, Gates, Pathing, Searcher};
+        let (mesh, site) = yard();
+        let rules = ZombieRules::default();
+        let prey = [Prey {
+            id: 1,
+            position: Vec3::new(10.5, 0.0, 1.0),
+        }];
+        let mut windows = [Window {
+            position: site.barrier,
+            boards: 2,
+            spots: Some(Spots {
+                spots: site.attack_spots(),
+                wait: site.wait_spot(),
+            }),
+        }];
+        let mut gates = Gates::default();
+        let mut searcher = Searcher::new();
+        let mut zombie = Chaser::new(2.8, 0.0).walking(5, follow::ZOMBIE);
+        zombie.window = Some(0);
+        zombie.waypoint = site.inside;
+        let mut at = Vec3::new(0.5, 0.0, 8.5);
+        let mut held = Vec::new();
+        let mut struck = false;
+        let mut tore = 0;
+        for tick in 0..(40.0 / TICK_DT) as u32 {
+            gates.set_window(0, windows[0].boards == 0);
+            held.clear();
+            zombie.claim_spot(at, &windows, &mut held);
+            let mut budget = Budget::per_tick();
+            let mut nav = Pathing {
+                mesh: &mesh,
+                gates: &gates,
+                claimed: &[],
+                crowd: &[at],
+                searcher: &mut searcher,
+                budget: &mut budget,
+                clock: tick as f32 * TICK_DT,
+            };
+            let world = World {
+                prey: &prey,
+                gates: &[],
+                windows: &windows,
+            };
+            let plan = zombie.plan(&rules, at, &world, Some(&mut nav), TICK_DT);
+            match plan.event {
+                Some(ChaseEvent::Tore(0)) => {
+                    assert!(at.x < 4.0, "tears from outside, at {at}");
+                    windows[0].boards -= 1;
+                    tore += 1;
+                }
+                Some(ChaseEvent::Struck(1)) => {
+                    struck = true;
+                    break;
+                }
+                _ => {}
+            }
+            at += plan.velocity * TICK_DT;
+            // Never through the inner wall (this mesh has no margin round
+            // it, so a walker may shave its corner by the corner reach).
+            assert!(
+                !(at.x > 8.1 && at.x < 8.9 && at.z < 5.6),
+                "through the wall at {at}"
+            );
+        }
+        assert_eq!(tore, 2);
+        assert!(!zombie.outside(), "through the window");
+        assert!(struck, "reached the player, ended at {at}");
     }
 }

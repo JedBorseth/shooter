@@ -11,15 +11,17 @@
 //! players buy debris.
 
 use godot::classes::mesh::PrimitiveType;
+use std::time::Instant;
+
 use godot::classes::{
-    ClassDb, CollisionShape3D, Engine, IMeshInstance3D, ImmediateMesh, MeshInstance3D, Resource,
-    Shape3D, StandardMaterial3D, base_material_3d,
+    BoxShape3D, ClassDb, CollisionShape3D, Engine, IMeshInstance3D, ImmediateMesh, MeshInstance3D,
+    Resource, Shape3D, StandardMaterial3D, base_material_3d,
 };
 use godot::prelude::*;
 use shooter_sim::Vec3;
 use shooter_sim::nav::follow::{self, Context, FollowRules};
 use shooter_sim::nav::mesh::{NONE, flat};
-use shooter_sim::nav::{Budget, Corner, Follower, Gates, NavMesh, NavSoup, Searcher};
+use shooter_sim::nav::{Budget, Corner, Follower, Gates, Layout, LinkIds, NavMesh, NavSoup, Searcher};
 
 use super::bots::{AGENT_RADIUS, CELL_HEIGHT, CELL_SIZE, bake_area};
 use crate::body::PLAYER_BLOCK_LAYER;
@@ -78,6 +80,28 @@ pub fn bake(map: &Gd<Node>, area: Option<Aabb>) -> Option<NavSoup> {
     Some(soup)
 }
 
+/// Bakes a Zombies map for the horde and links its windows and doors
+/// (`layout`, numbered as the horde numbers them). `None` when the bake
+/// is empty: the horde keeps the straight chase.
+pub fn bake_horde(map: &Gd<Node>, layout: &Layout) -> Option<(NavMesh, LinkIds)> {
+    let started = Instant::now();
+    let soup = bake(map, zombies_bake_area(map))?;
+    let mut mesh = NavMesh::build(&soup);
+    let links = layout.link(&mut mesh);
+    let missing = links.windows.iter().chain(&links.doors).filter(|l| l.is_none()).count();
+    godot_print!(
+        "server: zombie navigation mesh baked in {:.2} s: {} polygons, {} pieces, {} links",
+        started.elapsed().as_secs_f32(),
+        mesh.polys.len(),
+        mesh.islands(),
+        mesh.links.len(),
+    );
+    if missing > 0 {
+        godot_warn!("zombies: {missing} windows or doors have an end off the navigation mesh");
+    }
+    Some((mesh, links))
+}
+
 /// A baked `NavigationMesh`'s vertices and polygons.
 pub fn soup_of(mesh: &mut Gd<Resource>) -> NavSoup {
     let vertices = mesh
@@ -131,9 +155,6 @@ pub fn zombies_bake_area(map: &Gd<Node>) -> Option<Aabb> {
     bake_area(points)
 }
 
-// The horde finds its windows' and debris' sizes with this once Zombies is
-// restored onto main.
-#[allow(dead_code)]
 /// The world box of a body's collision shapes, for a window's or a debris
 /// pile's size and the way through it.
 pub fn shapes_box(body: &Gd<Node>) -> Option<(Vec3, Vec3)> {
@@ -166,8 +187,11 @@ pub fn shapes_box(body: &Gd<Node>) -> Option<(Vec3, Vec3)> {
     any.then_some((lo, hi))
 }
 
-#[allow(dead_code)]
 fn shape_aabb(shape: &Gd<Shape3D>) -> Aabb {
+    if let Ok(cube) = shape.clone().try_cast::<BoxShape3D>() {
+        let size = cube.get_size();
+        return Aabb::new(-size * 0.5, size);
+    }
     let debug = shape.get_debug_mesh();
     debug.map_or(Aabb::default(), |m| m.get_aabb())
 }
@@ -229,24 +253,36 @@ impl ZombieNavDebug {
     /// count (0 when the bake failed).
     #[func]
     pub fn bake_map(&mut self, map: Gd<Node>) -> i64 {
-        let Some(soup) = bake(&map, zombies_bake_area(&map)) else {
+        let Some((mesh, _)) = bake_horde(&map, &super::horde::map_layout(&map)) else {
             return 0;
         };
-        let mesh = NavMesh::build(&soup);
         let count = mesh.polys.len() as i64;
         self.mesh = Some(mesh);
         self.redraw(&[], &[]);
         count
     }
 
-    /// Writes the last bake as a `NavSoup` text file (the sim tests'
-    /// fixtures). Returns whether it wrote.
+    /// Bakes `map` and writes it as a `NavSoup` text file (the sim tests'
+    /// fixture), with its windows and doors (`# window`, `# door`), zombie
+    /// spawns (`# spawn x y z zone window`), and hound spots (`# hound x y
+    /// z zone`), "-" for none. Returns whether it wrote.
     #[func]
     pub fn save_soup(&mut self, map: Gd<Node>, path: GString) -> bool {
         let Some(soup) = bake(&map, zombies_bake_area(&map)) else {
             return false;
         };
-        std::fs::write(path.to_string(), soup.to_text()).is_ok()
+        let mut text = soup.to_text();
+        text += &super::horde::map_layout(&map).to_text();
+        let (spawns, hounds) = super::horde::map_spawn_points(&map);
+        let zone = |z: &str| if z.is_empty() { "-".to_owned() } else { z.to_owned() };
+        for (at, z, window) in spawns {
+            let window = window.map_or("-".to_owned(), |w| w.to_string());
+            text += &format!("# spawn {} {} {} {} {window}\n", at.x, at.y, at.z, zone(&z));
+        }
+        for (at, z) in hounds {
+            text += &format!("# hound {} {} {} {}\n", at.x, at.y, at.z, zone(&z));
+        }
+        std::fs::write(path.to_string(), text).is_ok()
     }
 
     /// Walks a zombie from each of `starts` to `target` along the mesh as
@@ -292,11 +328,17 @@ impl ZombieNavDebug {
 }
 
 impl ZombieNavDebug {
-    /// The server's draw: its mesh, gates, and every walker's corners.
-    #[allow(dead_code)]
-    pub fn show(&mut self, mesh: &NavMesh, gates: &Gates, paths: &[(Vec3, Vec<Corner>)]) {
+    /// The server's drawing: its mesh, once.
+    pub fn set_nav(&mut self, mesh: &NavMesh, gates: &Gates) {
         self.mesh = Some(mesh.clone());
         self.gates = gates.clone();
+        self.redraw(&[], &[]);
+    }
+
+    /// Redraws with the links open as `gates` says and every walker's
+    /// corners still to walk, from its feet.
+    pub fn update(&mut self, gates: &Gates, paths: &[(Vec3, Vec<Corner>)]) {
+        self.gates.clone_from(gates);
         self.redraw(paths, &[]);
     }
 

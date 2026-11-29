@@ -22,6 +22,9 @@
 //! - [`follow`]: one walker's cached path, when it re-paths (Black Ops III's
 //!   `zombieUpdateGoal` cadence), its zigzag, its stuck check, and how many
 //!   searches the whole horde may run in one tick ([`Budget`]).
+//! - [`walker`]: the entry point for anything that walks the mesh: what the
+//!   horde shares each tick ([`Pathing`]) and one body's follower with its
+//!   own speed and radius ([`Walker`]).
 //!
 //! Everything is deterministic: the same mesh, gates, positions, and seeds
 //! give the same paths on every machine (no clock, no stateful randomness,
@@ -31,10 +34,13 @@ pub mod follow;
 pub mod links;
 pub mod mesh;
 pub mod search;
+pub mod walker;
 
 pub use follow::{Budget, FollowRules, Follower, Steer};
 pub use mesh::{Gate, Gates, Link, NavMesh, NavSoup};
+pub use links::{DoorSite, Layout, LinkIds, WindowSite};
 pub use search::{Corner, Route, Searcher};
+pub use walker::{Pathing, Walker};
 
 /// One Black Ops (Quake-lineage) world unit, in metres: an inch.
 pub const UNIT: f32 = 0.0254;
