@@ -9,10 +9,10 @@ Zombies matches while the round's zombies keep spawning.
   `shooter_sim::rng` and `shooter_sim::fmath`) and `big_cat_hitboxes` in
   `rust/sim/src/hitbox.rs`.
 - **Client view:** `rust/game/src/big_cat.rs` (`godot/scenes/zombies/big_cat.tscn`).
-  Loads `godot/assets/characters/big_cat/big_cat.glb` when present and falls
-  back to `godot/scenes/zombies/big_cat_placeholder.tscn` with identical
-  animations (`idle`, `walk`, `run`, `swipe`, `pounce`, `roar`, `hit`, `death`)
-  and sockets (`head`, `weak_spot`, `eye_L`, `eye_R`, `paw_FL`, `paw_FR`).
+  Draws `godot/assets/characters/big_cat/big_cat.glb` (`tools/build_big_cat.py`)
+  with its animations (`idle`, `walk`, `run`, `swipe`, `pounce`, `roar`, `hit`,
+  `death`) and its socket bones (`head`, `weak_spot`, `eye_L`, `eye_R`,
+  `paw_FL`, `paw_FR`).
 - **HUD:** `godot/scripts/ui/boss_health_bar.gd` (top-centre translucent plate
   matching `hud_paint.gd`, showing health, 7 fur-tier ticks, and fur armour /
   exposed weak-spot status).

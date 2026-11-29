@@ -1,10 +1,10 @@
 //! `BigCat`: client-side presentation of The Big Cat mid-round Zombies boss
 //! (`shooter_sim::big_cat`).
 //!
-//! Loads Codex's `res://assets/characters/big_cat/big_cat.glb` when present and
-//! falls back to `res://scenes/zombies/big_cat_placeholder.tscn` with the same
-//! animation names (`idle`, `walk`, `run`, `swipe`, `pounce`, `roar`, `hit`,
-//! `death`) and sockets (`head`, `eye_L`, `eye_R`, `paw_FL`, `paw_FR`).
+//! Draws `res://assets/characters/big_cat/big_cat.glb` (`tools/build_big_cat.py`)
+//! with its animations (`idle`, `walk`, `run`, `swipe`, `pounce`, `roar`,
+//! `hit`, `death`) and its socket bones (`head`, `weak_spot`, `eye_L`,
+//! `eye_R`, `paw_FL`, `paw_FR`), bound with `BoneAttachment3D`s.
 //!
 //! Drives:
 //! - giant four-legged hit zones (`HitboxRig` via `big_cat::hitbox_pose`) and
@@ -33,9 +33,8 @@ use crate::convert::to_sim;
 use crate::effects;
 use crate::hitbox_rig::HitboxRig;
 
-/// Final Blender model (Codex) and temporary placeholder scene.
+/// The model, built in Blender by `tools/build_big_cat.py`.
 const MODEL_GLB: &str = "res://assets/characters/big_cat/big_cat.glb";
-const PLACEHOLDER_SCENE: &str = "res://scenes/zombies/big_cat_placeholder.tscn";
 const TRAIL_SCRIPT: &str = "res://scripts/big_cat_trail.gd";
 const ARRIVAL_FX: &str = "res://scenes/effects/big_cat_arrival.tscn";
 const HIT_FX: &str = "res://scenes/effects/big_cat_hit.tscn";
@@ -95,7 +94,6 @@ pub struct BigCat {
     pounce_land_scene: Option<Gd<PackedScene>>,
     death_scene: Option<Gd<PackedScene>>,
     sfx: BossAudio,
-    using_placeholder: bool,
     yaw: f32,
     moved: Vector3,
     action: Action,
@@ -199,11 +197,6 @@ impl BigCat {
     #[func]
     pub fn mask_fraction(&self) -> f32 {
         self.mask_fraction
-    }
-
-    #[func]
-    pub fn using_placeholder(&self) -> bool {
-        self.using_placeholder
     }
 
     #[func]
@@ -329,14 +322,8 @@ impl BigCat {
 
 impl BigCat {
     fn load_model(&mut self) {
-        let mut loader = ResourceLoader::singleton();
-        let (path, placeholder) = if loader.exists(MODEL_GLB) {
-            (MODEL_GLB, false)
-        } else {
-            (PLACEHOLDER_SCENE, true)
-        };
-        self.using_placeholder = placeholder;
-        let Some(scene) = try_load::<PackedScene>(path).ok() else {
+        let Ok(scene) = try_load::<PackedScene>(MODEL_GLB) else {
+            godot_error!("big cat: {MODEL_GLB} did not load");
             return;
         };
         let Some(instance) = scene.instantiate() else {

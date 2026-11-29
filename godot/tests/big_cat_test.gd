@@ -1,6 +1,6 @@
 extends SceneTree
-## Headless integration test for The Big Cat boss client view, placeholder
-## rig, sockets, animations, hitboxes, visual effects, light flicker, and
+## Headless integration test for The Big Cat boss client view, its model
+## (`big_cat.glb`), sockets, animations, hitboxes, visual effects, light flicker, and
 ## HUD boss health bar. Exits non-zero on failure.
 
 const BOSS_SCENE := preload("res://scenes/zombies/big_cat.tscn")
@@ -36,12 +36,8 @@ func _run() -> void:
 
 	_check(boss.get_class() == "BigCat", "BigCat Rust class instantiated")
 	_check(boss.is_alive(), "boss starts alive")
-	var expected_placeholder := not ResourceLoader.exists(
-		"res://assets/characters/big_cat/big_cat.glb"
-	)
 	_check(
-		boss.using_placeholder() == expected_placeholder,
-		"model selection matches presence of big_cat.glb"
+		boss.get_node("Model").get_child_count() > 0, "big_cat.glb is drawn under Model"
 	)
 
 	var model: Node = boss.get_node("Model")
