@@ -30,7 +30,7 @@ camera_punch = Vector3(1.2, 0.3, 1.8)
 visible = false
 
 [node name="Muzzle" type="Marker3D" parent="."]
-position = Vector3(0.0000, -0.0700, -0.6100)
+position = Vector3(0.0000, -0.0820, -0.6100)
 
 [node name="Flash" type="MeshInstance3D" parent="Muzzle"]
 cast_shadow = 0
@@ -42,10 +42,10 @@ light_energy = 6.0
 omni_range = 10.0
 
 [node name="Ejection" type="Marker3D" parent="."]
-position = Vector3(0.0000, -0.0700, 0.5400)
+position = Vector3(0.0000, -0.0820, 0.5400)
 
 [node name="GripRight" type="Marker3D" parent="."]
-position = Vector3(0.0000, -0.1550, -0.0600)
+position = Vector3(0.0000, -0.1670, -0.0600)
 
 [node name="GripLeft" type="Marker3D" parent="."]
-position = Vector3(0.0000, -0.1000, -0.2500)
+position = Vector3(0.0000, -0.1120, -0.2500)

@@ -13,7 +13,7 @@ family, of its own design:
 - a rounded pistol grip with finger swells, its trigger and guard under
   the rear guard; the support hand holds the front guard from below;
 - a flip-up aperture rear sight and a post front sight on the tube's top,
-  their line 70 mm over the bore (clear of the heat guard under the eye);
+  their line 82 mm over the bore (clear of the heat guard under the eye);
 - the rocket (`Magazine`): an 85 mm warhead with a nose probe ahead of the
   muzzle, its motor and folded fins inside the tube. The same node flies as
   the rocket (`scenes/equipment/rocket.tscn` shows only it).
@@ -32,7 +32,12 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from weapon_shapes import bevel, box, group, join, lathe, side_profile
+from weapon_m870 import rounded
+from weapon_shapes import bevel, box, cut, cut_detail, detail, group, grooves, join, lathe, pin, screw, side_profile
+
+# Built twice: the game mesh and a high-detail twin baked onto it (see
+# weapon_shapes `HIGH`).
+HIGH_DETAIL = True
 
 TUBE_R = 0.0215
 TUBE_INNER = 0.0195
@@ -42,7 +47,7 @@ MUZZLE_Y = 0.63
 GUARDS = ((-0.12, 0.12), (0.17, 0.36))
 GUARD_R = 0.034
 # Sight line height over the bore, and the sights along it.
-SIGHT_Z = 0.070
+SIGHT_Z = 0.082
 REAR_SIGHT_Y = 0.02
 FRONT_SIGHT_Y = 0.50
 EYE = (REAR_SIGHT_Y, SIGHT_Z)
@@ -70,6 +75,24 @@ def tube() -> list:
     body = lathe("Tube", outline, 72, "Y")
     group(body, "steel")
     parts = [body]
+    # The venturi's throat and cone are sooted black by every launch: a
+    # thin liner just inside them.
+    soot = lathe("Soot", [
+        (REAR_Y - 0.1305, 0.0436), (REAR_Y - 0.05, 0.0286), (REAR_Y + 0.01, TUBE_INNER - 0.0003),
+        (REAR_Y + 0.06, TUBE_INNER - 0.0003), (REAR_Y + 0.06, TUBE_INNER - 0.0008), (REAR_Y + 0.01, TUBE_INNER - 0.0008),
+        (REAR_Y - 0.05, 0.0281), (REAR_Y - 0.1305, 0.0431),
+    ], 72, "Y")
+    parts.append(group(soot, "scorched"))
+    # The optic bracket on the tube's left, a dovetail rail on two lugs,
+    # its rivets.
+    bracket = side_profile("Bracket", [(0.035, -0.006), (0.115, -0.006), (0.115, 0.012), (0.035, 0.012)],
+                           -TUBE_R - 0.0075, -TUBE_R + 0.003)
+    bevel(bracket, 0.0012, 2)
+    bracket = cut(bracket, [box(f"Dovetail{k}", (-TUBE_R - 0.009, 0.033, z0), (-TUBE_R - 0.0055, 0.117, z1))
+                            for k, (z0, z1) in enumerate(((-0.0075, -0.003), (0.0075, 0.0135)))])
+    parts.append(group(bracket, "steel"))
+    parts += [group(p, "steel") for p in detail(lambda: [
+        pin(f"BracketRivet{y}", (-TUBE_R - 0.0075, y, 0.003), "-X", 0.0022, 0.0004) for y in (0.045, 0.105)])]
     # Bands at either end of each guard.
     for y0, y1 in GUARDS:
         for y in (y0 - 0.006, y1):
@@ -88,8 +111,11 @@ def tube() -> list:
                                         @ Matrix.Translation((-side * (GUARD_R + 0.0015), -(y + 0.003), 0.0)))
                 group(bolt, "bolt")
                 parts.append(bolt)
-        guard = lathe(f"Guard{y0}", [(y0, TUBE_R), (y0, GUARD_R - 0.003), (y0 + 0.01, GUARD_R),
-                                     (y1 - 0.01, GUARD_R), (y1, GUARD_R - 0.003), (y1, TUBE_R)], 64, "Y")
+        # Barrel-shaped: a little fuller in the middle, as turned guards are.
+        mid = (y0 + y1) / 2
+        guard = lathe(f"Guard{y0}", [(y0, TUBE_R), (y0, GUARD_R - 0.003), (y0 + 0.01, GUARD_R - 0.0008),
+                                     (mid, GUARD_R + 0.0012), (y1 - 0.01, GUARD_R - 0.0008), (y1, GUARD_R - 0.003),
+                                     (y1, TUBE_R)], 64, "Y")
         bevel(guard, 0.0015, 2)
         group(guard, "walnut")
         parts.append(guard)
@@ -106,7 +132,8 @@ def sights() -> list:
         group(base, "steel")
         parts.append(base)
     # Rear: a leaf up to an aperture ring round the sight line.
-    leaf = box("RearLeaf", (-0.0035, REAR_SIGHT_Y - 0.002, TUBE_R + 0.008), (0.0035, REAR_SIGHT_Y + 0.002, SIGHT_Z - 0.008))
+    leaf = box("RearLeaf", (-0.0024, REAR_SIGHT_Y - 0.0018, TUBE_R + 0.008), (0.0024, REAR_SIGHT_Y + 0.0018, SIGHT_Z - 0.0074))
+    leaf = cut(leaf, [box("LeafSlot", (-0.0011, REAR_SIGHT_Y - 0.003, TUBE_R + 0.016), (0.0011, REAR_SIGHT_Y + 0.003, SIGHT_Z - 0.016))])
     ring = lathe("RearRing", [(-0.002, 0.0034), (-0.002, 0.0075), (0.002, 0.0075), (0.002, 0.0034)], 32, "Y",
                  (0.0, REAR_SIGHT_Y, SIGHT_Z))
     # Front: a post whose tip is the sight line, between two ears.
@@ -124,7 +151,6 @@ def grips() -> tuple[list, object]:
     """The pistol grip with its guard and trigger."""
     # The grip's outline with rounded corners and three finger swells down
     # its front.
-    from weapon_m870 import rounded
     front = [(GRIP_Y + 0.008 - 0.004 * k, -0.06 - 0.02 * k, 0.008) for k in range(4)]
     swells = []
     for (y0, z0, r0), (y1, z1, r1) in zip(front, front[1:]):
@@ -148,33 +174,67 @@ def grips() -> tuple[list, object]:
     guard = boolean(guard, hole, "DIFFERENCE")
     bevel(guard, 0.0012, 2)
     group(guard, "steel")
-    housing = box("TriggerHousing", (-0.012, GRIP_Y - 0.010, -0.044), (0.012, GRIP_Y + 0.082, -TUBE_R + 0.004))
-    bevel(housing, 0.002, 2)
+    # The firing mechanism: a cast housing under the tube, sloped at both
+    # ends, its hammer's spur standing out behind, a cross-bolt safety, and
+    # the pins that hold it together.
+    housing = side_profile("TriggerHousing", rounded([
+        (GRIP_Y - 0.022, -TUBE_R + 0.004, 0.0), (GRIP_Y + 0.094, -TUBE_R + 0.004, 0.0),
+        (GRIP_Y + 0.082, -0.044, 0.004), (GRIP_Y - 0.008, -0.044, 0.004), (GRIP_Y - 0.022, -0.032, 0.004),
+    ], 0.0, steps=4), -0.0125, 0.0125)
+    bevel(housing, 0.0016, 2)
     group(housing, "steel")
+    hammer = side_profile("Hammer", rounded([(GRIP_Y - 0.020, -0.027, 0.0), (GRIP_Y - 0.032, -0.020, 0.002),
+                                             (GRIP_Y - 0.036, -0.024, 0.002), (GRIP_Y - 0.022, -0.034, 0.0)],
+                                            0.0, steps=3), -0.004, 0.004)
+    bevel(hammer, 0.0006, 1)
+    hammer = cut_detail(hammer, lambda: grooves("HammerSerr", 4, (0.0, GRIP_Y - 0.033, -0.0222), (-0.0012, 0.0, 0.0012),
+                                                (0.02, 0.0006, 0.0006)))
+    group(hammer, "steel")
+    safety = lathe("Safety", [(-0.0145, 0.0), (-0.0145, 0.0032), (0.0145, 0.0032), (0.0145, 0.0)], 20, "X",
+                   (0.0, GRIP_Y + 0.066, -0.034))
+    bevel(safety, 0.0005, 1)
+    group(safety, "steel")
+    housing_pins = [group(p, "steel") for p in detail(lambda: [
+        pin(f"MechPin{s}{y}", (s * 0.0125, y, -0.030), "X" if s > 0 else "-X", 0.0018, 0.0002)
+        for s in (-1.0, 1.0) for y in (GRIP_Y + 0.010, GRIP_Y + 0.040)])]
     trigger = side_profile("TriggerBlade", [
         (GRIP_Y + 0.044, -0.043), (GRIP_Y + 0.050, -0.043), (GRIP_Y + 0.048, -0.052),
         (GRIP_Y + 0.043, -0.060), (GRIP_Y + 0.038, -0.061), (GRIP_Y + 0.041, -0.052),
     ], -0.0028, 0.0028)
     bevel(trigger, 0.0008, 2)
     group(trigger, "steel")
-    return [grip, guard, housing], trigger
+    return [grip, guard, housing, hammer, safety] + housing_pins, trigger
 
 
 def rocket(name: str) -> object:
     """The rocket as loaded: its warhead ahead of the muzzle, a nose probe
     with its fuze, and the motor with its folded fins inside the tube."""
     w0 = WARHEAD_BACK
+    # Its body: a short ogive up from the tube, an 85 mm cylinder with the
+    # seam where the halves join, then a hard break into a straight cone.
     head = lathe(f"{name}Warhead", [
         (w0 - 0.04, 0.0), (w0 - 0.04, TUBE_INNER - 0.001), (w0, TUBE_INNER - 0.001),
-        (w0 + 0.005, 0.03), (w0 + 0.03, WARHEAD_R), (w0 + 0.12, WARHEAD_R),
-        (w0 + 0.20, 0.030), (w0 + 0.25, 0.0125), (w0 + 0.255, 0.0),
+        (w0 + 0.006, 0.029), (w0 + 0.022, 0.039), (w0 + 0.036, WARHEAD_R), (w0 + 0.105, WARHEAD_R),
+        (w0 + 0.108, WARHEAD_R - 0.0012), (w0 + 0.250, 0.0115), (w0 + 0.255, 0.0),
     ], 64, "Y")
-    bevel(head, 0.001, 1)
+    bevel(head, 0.0008, 1)
+    head = cut_detail(head, lambda: [lathe(f"{name}Seam", [(w0 + 0.066, WARHEAD_R - 0.0005), (w0 + 0.066, WARHEAD_R + 0.002),
+                                                            (w0 + 0.0675, WARHEAD_R + 0.002), (w0 + 0.0675, WARHEAD_R - 0.0005)],
+                                           64, "Y")])
     group(head, "warhead")
     probe = lathe(f"{name}Probe", [
         (w0 + 0.25, 0.0), (w0 + 0.25, 0.0085), (w0 + 0.33, 0.0060), (w0 + 0.34, 0.0068),
         (w0 + 0.355, 0.0068), (w0 + 0.36, 0.0),
     ], 24, "Y")
+
+    def knurl() -> list:
+        out = []
+        for k in range(18):
+            g = box(f"{name}Knurl{k}", (-0.0004, w0 + 0.341, 0.0062), (0.0004, w0 + 0.354, 0.0080))
+            g.data.transform(Matrix.Rotation(2.0 * np.pi * k / 18, 4, "Y"))
+            out.append(g)
+        return out
+    probe = cut_detail(probe, knurl)
     group(probe, "steel")
     motor = lathe(f"{name}Motor", [
         (w0 - 0.36, 0.0), (w0 - 0.36, 0.015), (w0 - 0.35, TUBE_INNER - 0.0015),
@@ -232,12 +292,14 @@ def build() -> tuple[dict, dict]:
 FINISH = {
     "default": "steel",
     "unwrap": True,
+    "scans": True,
+    "wear_gain": 2.2,
     "seam_fix": "edges",
     "wear_radius": 0.0032,
     "scratch_depth": 0.15,
     "zones": [
         {"zone": z, "parts": [z]}
-        for z in ("steel", "polymer", "fibreglass", "sight", "warhead", "walnut", "bolt")
+        for z in ("steel", "polymer", "fibreglass", "sight", "warhead", "walnut", "bolt", "scorched")
     ],
     "markings": [
         {"text": "RL-4  40 MM", "at": (0.43, 0.0), "size": 0.0062},
@@ -245,7 +307,7 @@ FINISH = {
     # The guards' grain runs straight along the tube (no stock to follow).
     "wood_stock_y": -10.0,
     # The warhead's stencil, yellow on olive, on its top and left (view
-    # space: the bore is 70 mm under the eye, the warhead's middle 0.7 m
+    # space: the bore is 82 mm under the eye, the warhead's middle 0.7 m
     # ahead of it).
     "stencils": [
         {"text": "HE  85 MM\nLOT 11-27", "around": "y", "axis": (0.0, -SIGHT_Z), "angle": a,

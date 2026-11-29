@@ -1,6 +1,6 @@
 {
-  "triangles": 17136,
-  "world_triangles": 2556,
+  "triangles": 19470,
+  "world_triangles": 2946,
   "nodes": [
     "Body",
     "Magazine",
@@ -13,22 +13,22 @@
   "markers": {
     "Muzzle": [
       0.0,
-      -0.07,
+      -0.082,
       -0.61
     ],
     "Ejection": [
       0.0,
-      -0.07,
+      -0.082,
       0.54
     ],
     "GripRight": [
       0.0,
-      -0.155,
+      -0.167,
       -0.06
     ],
     "GripLeft": [
       0.0,
-      -0.1,
+      -0.112,
       -0.25
     ]
   }
