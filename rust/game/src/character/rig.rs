@@ -1170,9 +1170,14 @@ impl SoldierRig {
                 };
                 set(tree, "walk/blend_position", position.to_variant());
                 set(tree, "walk_rate/scale", rate.to_variant());
-                // The shamble's upper body over every moving gait.
+                // The shamble's upper body over the walk and the jog; a
+                // sprinter has its own, reaching out in front
+                // (`Zombie_Sprint`).
                 let upper = if moving {
-                    (speed / ZOMBIE_WALK_SPEED).clamp(0.0, 1.0)
+                    let sprinting = ((speed - gait::JOG_SPEED)
+                        / (gait::SPRINT_SPEED - gait::JOG_SPEED))
+                        .clamp(0.0, 1.0);
+                    (speed / ZOMBIE_WALK_SPEED).clamp(0.0, 1.0) * (1.0 - sprinting)
                 } else {
                     0.0
                 };
@@ -1398,7 +1403,7 @@ impl SoldierRig {
         }
     }
 
-    /// A zombie's scratch attack (zombie rigs only).
+    /// A zombie's lunging swipe (zombie rigs only).
     pub fn attack(&mut self) {
         if let Some(tree) = &mut self.tree
             && self.zombie
@@ -1410,7 +1415,7 @@ impl SoldierRig {
         }
     }
 
-    /// A zombie rocks back from a heavy hit (`Hit_Knockback`; zombie rigs
+    /// A zombie rocks back from a heavy hit (`Zombie_Stagger`; zombie rigs
     /// only).
     pub fn stagger(&mut self) {
         if let Some(tree) = &mut self.tree
@@ -2459,9 +2464,10 @@ fn add_zombie_eyes(skeleton: &Gd<Skeleton3D>) {
     }
 }
 
-/// The zombie's animation graph: a shamble that blends into a jog and a run
-/// with speed, a one-shot scratch attack, and a stagger from heavy hits.
-/// Deaths are ragdolls.
+/// The zombie's animation graph: a shamble that blends into a jog and a
+/// sprinter's run with speed, a one-shot lunging swipe, and a stagger from
+/// heavy hits (the zombie clips in `gait.glb`, keyed by
+/// tools/build_gait_animations.py). Deaths are ragdolls.
 ///
 /// The moving loops start `phase` (0 to 1) of the way through.
 fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTree> {
@@ -2490,7 +2496,7 @@ fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTr
         ("ual2/Zombie_Idle", 0.0),
         ("ual2/Zombie_Walk_Fwd", ZOMBIE_WALK_SPEED),
         ("ual1/Jog_Fwd", gait::JOG_SPEED),
-        ("ual1/Sprint", gait::SPRINT_SPEED),
+        ("gait/Zombie_Sprint", gait::SPRINT_SPEED),
     ] {
         let point = name.rsplit('/').next().unwrap_or(name);
         // The idle keeps its own start: a zombie stands still only to swing
@@ -2505,10 +2511,11 @@ fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTr
             .done();
     }
     graph.add_node("walk", &walk.upcast::<AnimationNode>());
-    // A running zombie keeps the shamble's hunched back, lolling head, and
-    // hanging arms over the jog's and sprint's legs: it lurches rather than
-    // running like a man, as Black Ops' sprinters do, and its body stays
-    // where its hit zones are (fitted to the shamble; `chase::hitbox_pose`).
+    // A jogging zombie keeps the shamble's hunched back, lolling head, and
+    // hanging arms over the jog's legs: it lurches rather than running like
+    // a man, and its body stays where its hit zones are (fitted to the
+    // shamble; `chase::hitbox_pose`). At a sprint its own clip takes over,
+    // bent as far forward, arms thrown out in front as Black Ops' sprinters'.
     graph.add_node(
         "upper_clip",
         &looped("ual2/Zombie_Walk_Fwd").upcast::<AnimationNode>(),
@@ -2527,15 +2534,17 @@ fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTr
         "walk_rate",
         &AnimationNodeTimeScale::new_gd().upcast::<AnimationNode>(),
     );
-    let mut scratch = clip("ual2/Zombie_Scratch");
-    scratch.set_loop_mode(godot::classes::animation::LoopMode::NONE);
-    graph.add_node("attack_clip", &scratch.upcast::<AnimationNode>());
+    // A lunging swipe: it rakes down at the server's hit, 0.45 s in
+    // (`ZombieRules::attack_windup`).
+    let mut lunge = clip("gait/Zombie_Lunge");
+    lunge.set_loop_mode(godot::classes::animation::LoopMode::NONE);
+    graph.add_node("attack_clip", &lunge.upcast::<AnimationNode>());
     let mut attack = AnimationNodeOneShot::new_gd();
     attack.set_fadein_time(0.08);
     attack.set_fadeout_time(0.25);
     graph.add_node("attack", &attack.upcast::<AnimationNode>());
-    // A heavy hit rocks it back.
-    let mut knockback = clip("ual2/Hit_Knockback");
+    // A heavy hit snaps it back on buckling knees, then it lurches on.
+    let mut knockback = clip("gait/Zombie_Stagger");
     knockback.set_loop_mode(godot::classes::animation::LoopMode::NONE);
     graph.add_node("stagger_clip", &knockback.upcast::<AnimationNode>());
     let mut stagger = AnimationNodeOneShot::new_gd();

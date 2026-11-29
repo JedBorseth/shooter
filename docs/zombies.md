@@ -732,11 +732,22 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
 - **Zombies.** Five zombie bodies (`assets/characters/zombie*`) share the
   soldiers' rig. Far from the camera, they animate every second frame beyond
   18 m and every fourth beyond 32 m. A killed zombie falls as a ragdoll and
-  lies for 10 s. A running zombie keeps the shamble's hunched back, lolling
-  head, and hanging arms over the jog's and sprint's legs (`zombie_graph` in
+  lies for 10 s. A jogging zombie keeps the shamble's hunched back, lolling
+  head, and hanging arms over the jog's legs (`zombie_graph` in
   `rust/game/src/character/rig.rs`): it lurches at you rather than running
-  like a man, as Black Ops' sprinters do, and its body stays inside its hit
-  zones, which are fitted to the shamble.
+  like a man, and its body stays inside its hit zones, which are fitted to
+  the shamble. At a sprint it plays its own clip, as Black Ops' sprinters do:
+  the sprint's legs, the body bent well forward over them, the head craned up
+  to look ahead, and the arms thrown out in front, reaching and flailing on
+  the stride (`Zombie_Sprint`). Its attack is a lunging two-handed swipe
+  (`Zombie_Lunge`, 1 s): it rears back with an arm raised, throws its weight
+  forward on a short step and rakes down and across at the moment the
+  server's swing lands (0.45 s, `ZombieRules::attack_windup`), then
+  backhands with the other arm. A heavy hit staggers it (`Zombie_Stagger`):
+  it snaps back and twists, the head whips, the arms fly out, a foot steps
+  back on buckling knees, and it lurches on as the server's half-second
+  stagger ends. All three are keyed in `tools/build_gait_animations.py`
+  (the zombie section) into `gait.glb`.
 - **Decay.** Each body's rot is painted into its atlas (`add_decay` in
   `tools/blender_characters.py`, numbers per body in the zombie kits of
   `tools/build_character_assets.py`), after Black Ops III's zombies: skin
