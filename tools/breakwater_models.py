@@ -799,23 +799,37 @@ def pump_unit(b: Model, look="steel_blue", length=2.6):
 
 
 @model
-def switch_panel(b: Model, length=3.0, look="steel_grey"):
-    """A row of switchgear cabinets 2.2 m tall, facing +z."""
+def switch_panel(b: Model, length=3.0, look="steel_grey", seed=0):
+    """A row of switchgear cabinets 2.2 m tall, facing +z. Each cabinet's
+    front differs: some carry an LCD and indicator lamps, some analogue
+    meters and a selector switch."""
     hl = length / 2
+    rng = random.Random(seed * 31 + int(length * 10))
     b.box(-hl, hl, 0.0, 2.2, -0.3, 0.3, look, bevel=0.01)
     n = max(1, int(length / 0.8))
     for k in range(n):
         x = -hl + (k + 0.5) * length / n
         b.box(x - 0.36, x + 0.36, 0.1, 2.1, 0.3, 0.32, look, detail=True)
-        # A dim LCD with a few lit readouts, not a flat glowing square.
-        b.box(x - 0.12, x + 0.12, 1.5, 1.7, 0.32, 0.34, "screen_process", detail=True)
-        for j, (y, w, lk) in enumerate(((1.66, 0.18, "screen_header"), (1.6, 0.12, "screen_line"),
-                                        (1.55, 0.15, "screen_level"))):
-            b.box(x - 0.1, x - 0.1 + w, y - 0.008, y + 0.008, 0.34, 0.343, lk, detail=True)
+        if rng.random() < 0.55:
+            # A dim LCD with a few lit readouts, and indicator lamps.
+            b.box(x - 0.12, x + 0.12, 1.5, 1.7, 0.32, 0.34, "screen_process", detail=True)
+            for j, (y, lk) in enumerate(((1.66, "screen_header"), (1.6, "screen_line"), (1.55, "screen_level"))):
+                w = rng.uniform(0.08, 0.2)
+                b.box(x - 0.1, x - 0.1 + w, y - 0.008, y + 0.008, 0.34, 0.343, lk, detail=True)
+            lamps = rng.sample(["led_amber", "signal_red", "signal_walk", "lamp_day"], 3)
+        else:
+            # Two analogue meters (white dials with a needle) over a selector.
+            for j, xx in enumerate((x - 0.13, x + 0.13)):
+                b.box(xx - 0.09, xx + 0.09, 1.52, 1.7, 0.32, 0.335, "trim_black", detail=True)
+                b.box(xx - 0.075, xx + 0.075, 1.535, 1.685, 0.335, 0.338, "sign_white", detail=True)
+                b.box(xx - 0.003, xx + 0.003, 1.56, 1.66, 0.338, 0.341, "trim_black", detail=True)
+            b.cyl("z", 0.32, 0.37, (x, 1.42), 0.035, "trim_black", sides=8, detail=True)
+            lamps = rng.sample(["led_amber", "signal_red", "signal_walk"], 2) + ["trim_black"]
         b.box(x + 0.25, x + 0.29, 0.9, 1.2, 0.32, 0.36, "trim_black", detail=True)
         for j in range(3):
-            b.cyl("z", 0.32, 0.36, (x - 0.15 + j * 0.15, 1.3), 0.025, ("led_amber", "signal_red", "signal_walk")[j],
-                  sides=6, detail=True)
+            b.cyl("z", 0.32, 0.36, (x - 0.15 + j * 0.15, 1.3), 0.025, lamps[j], sides=6, detail=True)
+        b.box(x - 0.3, x - 0.12, 1.85, 1.92, 0.32, 0.323, "sign_white", detail=True)
+        b.box(x - 0.29, x - 0.13, 1.88, 1.89, 0.323, 0.325, "trim_black", detail=True)
         # The back: bolted rear covers with vent louvres and a rating plate.
         b.box(x - 0.36, x + 0.36, 0.1, 2.1, -0.32, -0.3, look, detail=True)
         for j in range(5):
@@ -1373,7 +1387,7 @@ def lathe(b: Model, look="steel_green"):
 
 
 @model
-def console(b: Model, length=3.0):
+def console(b: Model, length=3.0, seed=0):
     """A control-room operator desk facing -z (the operator sits at +z): a
     laminate top on cabinets with vents, a row of monitors on stands (thin
     bezels, dim process displays), keyboards with key rows, mice, a phone,
@@ -1402,16 +1416,35 @@ def console(b: Model, length=3.0):
 
         panel(-0.29, 0.29, 0.86, 1.2, -0.03, 0.0, "trim_black", detail=False)
         panel(-0.275, 0.275, 0.875, 1.185, 0.0, 0.004, "screen_process")
-        # A process display: a header bar, pipe runs, tank levels, alarms.
-        rng = random.Random(k * 13 + int(length * 10))
+        # Each screen shows one of three displays: line runs and tank
+        # levels, a trend chart, or a plant mimic (tanks and their pipes).
+        rng = random.Random(seed * 101 + k * 13 + int(length * 10))
         panel(-0.27, 0.27, 1.16, 1.18, 0.004, 0.006, "screen_header")
-        for j in range(3):
-            y = 0.92 + j * 0.07
-            panel(-0.24, rng.uniform(-0.05, 0.2), y, y + 0.006, 0.004, 0.006, "screen_line")
-        for j in range(3):
-            xx = 0.06 + j * 0.07
-            h = rng.uniform(0.05, 0.16)
-            panel(xx - 0.02, xx + 0.02, 0.9, 0.9 + h, 0.004, 0.006, "screen_level")
+        kind = rng.randrange(3)
+        if kind == 0:
+            for j in range(3):
+                y = 0.92 + j * 0.07
+                panel(-0.24, rng.uniform(-0.05, 0.2), y, y + 0.006, 0.004, 0.006, "screen_line")
+            for j in range(3):
+                xx = 0.06 + j * 0.07
+                h = rng.uniform(0.05, 0.16)
+                panel(xx - 0.02, xx + 0.02, 0.9, 0.9 + h, 0.004, 0.006, "screen_level")
+        elif kind == 1:
+            for lk, base in (("screen_line", 0.98), ("screen_level", 1.06)):
+                y = base
+                for j in range(10):
+                    x0 = -0.25 + j * 0.05
+                    y = min(1.14, max(0.9, y + rng.uniform(-0.025, 0.025)))
+                    panel(x0, x0 + 0.05, y, y + 0.005, 0.004, 0.006, lk)
+            panel(-0.25, 0.25, 0.9, 0.903, 0.004, 0.006, "screen_header")
+        else:
+            for j in range(3):
+                xx = -0.17 + j * 0.15
+                h = rng.uniform(0.04, 0.12)
+                panel(xx - 0.045, xx + 0.045, 0.93, 0.93 + h, 0.004, 0.006, "screen_level")
+                panel(xx - 0.05, xx + 0.05, 1.07, 1.075, 0.004, 0.006, "screen_header")
+                panel(xx - 0.003, xx + 0.003, 1.075, 1.12, 0.004, 0.006, "screen_line")
+            panel(-0.17, 0.13, 1.12, 1.126, 0.004, 0.006, "screen_line")
         if rng.random() < 0.35:
             panel(0.2, 0.25, 1.12, 1.15, 0.004, 0.007, "screen_alarm")
         panel(-0.03, 0.03, 0.76, 0.9, -0.06, -0.03, "steel_dark")

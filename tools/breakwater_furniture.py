@@ -261,3 +261,69 @@ def spill_kit(b: Model):
     b.box(-0.2, 0.2, 0.55, 0.8, 0.3, 0.305, "sign_white", detail=True)
     for x in (-0.25, 0.25):
         b.cyl("x", *sorted((x, x + (0.05 if x > 0 else -0.05))), (0.1, -0.3), 0.1, "trim_black", sides=10)
+
+
+@model
+def vending_machine(b: Model):
+    """A drinks vending machine: the cabinet, a lit glass front showing rows
+    of cans and bottles, the selection panel and the delivery flap."""
+    b.box(-0.45, 0.45, 0.0, 1.83, -0.4, 0.38, "steel_red", bevel=0.02)
+    b.box(-0.4, 0.15, 0.25, 1.75, 0.38, 0.385, "fridge_glow")
+    for k in range(6):
+        y = 0.35 + k * 0.24
+        b.box(-0.39, 0.14, y - 0.01, y, 0.385, 0.39, "chrome", detail=True)
+        for j in range(6):
+            x = -0.36 + j * 0.085
+            b.cyl("y", y, y + 0.12, (x, 0.33), 0.03, ("goods_green", "bin_blue", "valve_red", "plastic_white",
+                  "goods_green", "safety_yellow")[(j + k) % 6], sides=6, detail=True)
+    b.box(-0.41, 0.16, 0.24, 1.76, 0.39, 0.4, "glass_fridge")
+    b.box(0.19, 0.42, 1.0, 1.55, 0.38, 0.39, "trim_black")
+    for k in range(4):
+        b.box(0.22, 0.39, 1.05 + k * 0.1, 1.1 + k * 0.1, 0.39, 0.395, "key_grey", detail=True)
+    b.box(0.2, 0.4, 1.6, 1.68, 0.38, 0.39, "screen_line", detail=True)
+    b.box(-0.35, 0.1, 0.08, 0.22, 0.38, 0.395, "trim_black", detail=True)
+
+
+@model
+def sofa(b: Model, length=2.0):
+    """A two-seat staff-room sofa in dark vinyl: base, seat cushions, back,
+    and arms (its back at -z)."""
+    hl = length / 2
+    b.box(-hl, hl, 0.08, 0.4, -0.42, 0.4, "seat_fabric", bevel=0.04)
+    for x in (-hl / 2, hl / 2):
+        b.smooth_hull([(x + dx, y, z) for dx in (-hl / 2 + 0.03, hl / 2 - 0.03) for y in (0.4, 0.5)
+                       for z in (-0.25, 0.38)], "seat_fabric", levels=1)
+    b.smooth_hull([(x, y, z) for x in (-hl + 0.1, hl - 0.1) for y, z in ((0.4, -0.42), (0.9, -0.42),
+                   (0.4, -0.22), (0.85, -0.28))], "seat_fabric", levels=1)
+    for x in (-hl, hl - 0.16):
+        b.box(x, x + 0.16, 0.08, 0.62, -0.42, 0.4, "seat_fabric", bevel=0.04)
+    for x in (-hl + 0.05, hl - 0.05):
+        for z in (-0.35, 0.33):
+            b.box(x - 0.03, x + 0.03, 0.0, 0.08, z - 0.03, z + 0.03, "trim_black", detail=True)
+
+
+@model
+def desk(b: Model, length=1.6, depth=0.8):
+    """An office desk: a laminate top on steel legs, a modesty panel, and a
+    drawer pedestal (the user at +z)."""
+    hl, hd = length / 2, depth / 2
+    b.box(-hl, hl, 0.72, 0.75, -hd, hd, "worktop", bevel=0.008)
+    for x in (-hl + 0.04, hl - 0.04):
+        b.box(x - 0.03, x + 0.03, 0.0, 0.72, -hd + 0.04, hd - 0.04, "steel_grey")
+    b.box(-hl + 0.07, hl - 0.07, 0.3, 0.7, -hd + 0.03, -hd + 0.05, "steel_grey")
+    b.box(hl - 0.5, hl - 0.08, 0.02, 0.68, -hd + 0.06, hd - 0.06, "locker_grey", bevel=0.01)
+    for k in range(3):
+        y = 0.08 + k * 0.2
+        b.box(hl - 0.48, hl - 0.1, y, y + 0.18, hd - 0.06, hd - 0.055, "locker_grey", detail=True)
+        b.box(hl - 0.34, hl - 0.24, y + 0.13, y + 0.15, hd - 0.055, hd - 0.04, "chrome", detail=True)
+
+
+@model
+def meeting_table(b: Model, length=2.4, depth=1.1):
+    """A meeting table: a laminate top on two pedestal legs with feet."""
+    hl, hd = length / 2, depth / 2
+    b.box(-hl, hl, 0.71, 0.74, -hd, hd, "worktop", bevel=0.01)
+    for x in (-hl * 0.55, hl * 0.55):
+        b.box(x - 0.06, x + 0.06, 0.04, 0.71, -0.06, 0.06, "steel_grey")
+        b.box(x - 0.05, x + 0.05, 0.0, 0.04, -hd + 0.12, hd - 0.12, "steel_grey", bevel=0.01)
+    b.box(-hl * 0.55, hl * 0.55, 0.6, 0.66, -0.03, 0.03, "steel_grey", detail=True)
