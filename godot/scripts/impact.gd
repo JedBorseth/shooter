@@ -19,6 +19,10 @@ const Billows := preload("res://scripts/billows.gd")
 ## The puff each surface raises (`shaders/impact_dust.gdshader`): 0 fine
 ## dust, 1 a clumpier dirt burst; flesh raises 2, a blood mist.
 const DIRT_PUFF := ["dirt"]
+## Seconds the dust hangs per preset (Low, Medium, High): on High it drifts
+## and thins for longer, as Modern Warfare's does; Low and Medium keep it
+## short, since lingering puffs add fill in a firefight.
+const DUST_LIFETIME := [1.4, 1.4, 2.4]
 
 ## Per surface: spark colour and whether sparks fly (only metal: concrete,
 ## wood, dirt, and glass throw chips and dust, not sparks), dust colour,
@@ -142,6 +146,7 @@ func setup(
 		&"color", look["spark"]
 	)
 	(_dust.process_material as ParticleProcessMaterial).color = look["dust"]
+	_dust.lifetime = DUST_LIFETIME[_quality()]
 	_dust.amount_ratio = 1.0 if exit else clampf(float(look["dust_scale"]) / 1.6, 0.25, 1.0)
 	_dust.visible = puff
 	var debris := _debris.process_material as ShaderMaterial
@@ -158,3 +163,10 @@ func setup(
 	for emitter: GPUParticles3D in [_sparks, _dust, _debris]:
 		if emitter.visible:
 			emitter.restart()
+
+
+func _quality() -> int:
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings == null:
+		return 1
+	return clampi(int(settings.get(&"graphics_quality")), 0, 2)

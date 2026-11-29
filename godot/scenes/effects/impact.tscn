@@ -37,8 +37,8 @@ point_count = 2
 curve = SubResource("Curve_grow")
 
 [sub_resource type="Gradient" id="Gradient_fade"]
-offsets = PackedFloat32Array(0, 0.25, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.8, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.25, 0.65, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 0.4, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_fade"]
 gradient = SubResource("Gradient_fade")
@@ -49,9 +49,9 @@ particle_flag_align_y = true
 color = Color(0.55, 0.52, 0.48, 0.55)
 color_ramp = SubResource("Texture_fade")
 direction = Vector3(0, 1, 0)
-spread = 30.0
-initial_velocity_min = 0.6
-initial_velocity_max = 1.8
+spread = 18.0
+initial_velocity_min = 0.8
+initial_velocity_max = 2.2
 gravity = Vector3(0, -0.3, 0)
 damping_min = 1.5
 damping_max = 2.5
