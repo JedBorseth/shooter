@@ -350,8 +350,11 @@ pub struct Horde {
     /// `--zombie-nav-debug`'s drawing, and ticks since it was redrawn.
     debug: Option<Gd<ZombieNavDebug>>,
     debug_ticks: u32,
-    /// The last [`COST_WINDOW`] ticks' cost of [`Self::step`] (µs).
-    costs: Vec<u32>,
+    /// The last [`COST_WINDOW`] ticks' cost of [`Self::step`] (µs), and
+    /// of the zombies', hounds', and the Big Cat's minds in it (choosing where to walk,
+    /// paths included).
+    costs: Vec<(u32, u32)>,
+    thinking: std::time::Duration,
     /// Holds the rounds where they are: no spawns, no round end (tests).
     pub hold_rounds: bool,
 }
@@ -424,6 +427,7 @@ impl Horde {
             debug: None,
             debug_ticks: 0,
             costs: Vec::new(),
+            thinking: std::time::Duration::ZERO,
             hold_rounds: false,
         };
         horde.reset();
@@ -474,12 +478,15 @@ impl Horde {
     }
 
     /// The average and worst cost of a tick of the horde (µs) over the
-    /// last [`COST_WINDOW`] ticks.
-    pub fn cost(&self) -> (f32, u32) {
-        let worst = self.costs.iter().copied().max().unwrap_or(0);
+    /// last [`COST_WINDOW`] ticks, all of it and the zombies' and hounds'
+    /// minds alone (paths included): `[mean, worst, minds' mean, minds'
+    /// worst]`.
+    pub fn cost(&self) -> [f32; 4] {
+        let n = self.costs.len().max(1) as f32;
         let mean =
-            self.costs.iter().map(|&c| c as f32).sum::<f32>() / self.costs.len().max(1) as f32;
-        (mean, worst)
+            |f: fn(&(u32, u32)) -> u32| self.costs.iter().map(|c| f(c) as f32).sum::<f32>() / n;
+        let worst = |f: fn(&(u32, u32)) -> u32| self.costs.iter().map(f).max().unwrap_or(0) as f32;
+        [mean(|c| c.0), worst(|c| c.0), mean(|c| c.1), worst(|c| c.1)]
     }
 
     /// Opens or shuts each link to match the windows' boards and the
@@ -697,12 +704,14 @@ impl Horde {
     /// Runs one tick: the round, spawns, and every zombie.
     pub fn step(&mut self, players: &[HordePlayer]) {
         let started = Instant::now();
+        self.thinking = std::time::Duration::ZERO;
         self.step_inner(players);
-        let cost = started.elapsed().as_micros().min(u128::from(u32::MAX)) as u32;
+        let micros = |d: std::time::Duration| d.as_micros().min(u128::from(u32::MAX)) as u32;
         if self.costs.len() >= COST_WINDOW {
             self.costs.remove(0);
         }
-        self.costs.push(cost);
+        self.costs
+            .push((micros(started.elapsed()), micros(self.thinking)));
         self.draw_nav();
     }
 
@@ -831,7 +840,9 @@ impl Horde {
             } else {
                 &self.rules
             };
+            let thought = Instant::now();
             let plan = zombie.chaser.plan(rules, at, &world, pathing.as_mut(), dt);
+            self.thinking += thought.elapsed();
             match plan.event {
                 Some(ChaseEvent::Swung) => zombie.swings = zombie.swings.wrapping_add(1),
                 Some(ChaseEvent::Struck(player)) if zombie.hound => out.push(HordeEvent::Bitten {
@@ -889,6 +900,8 @@ impl Horde {
                 self.spawn_big_cat(arrival, players, &mut out);
             }
         }
+        // The boss's mind and path count with the horde's.
+        let thought = Instant::now();
         self.step_big_cat(
             if over { &[] } else { &prey },
             &mut windows,
@@ -899,6 +912,7 @@ impl Horde {
             &mut out,
             dt,
         );
+        self.thinking += thought.elapsed();
         for (index, window) in windows.iter().enumerate() {
             if self.windows[index].boards != window.boards {
                 self.set_boards(index, window.boards);

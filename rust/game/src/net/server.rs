@@ -1886,12 +1886,13 @@ impl NetServer {
     }
 
     /// Zombies: the horde's cost per server tick over the last 600 ticks,
-    /// in microseconds: x the average, y the worst (benches).
+    /// in microseconds: x the average and y the worst of all of it, z and w
+    /// of the zombies' and hounds' minds (paths included) alone (benches).
     #[func]
-    fn horde_cost(&self) -> Vector2 {
-        self.horde.as_ref().map_or(Vector2::ZERO, |h| {
-            let (mean, worst) = h.cost();
-            Vector2::new(mean, worst as f32)
+    fn horde_cost(&self) -> Vector4 {
+        self.horde.as_ref().map_or(Vector4::ZERO, |h| {
+            let [a, b, c, d] = h.cost();
+            Vector4::new(a, b, c, d)
         })
     }
 
