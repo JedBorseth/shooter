@@ -155,6 +155,7 @@ AK_COVER = {
     # shares of its colour variation, normal detail, roughness and
     # metallic; the source colour's ceiling (sRGB) and a tone on it.
     "blend": {"color": 0.6, "normal": 0.5, "rough": 0.85, "metal": 0.75},
+    "pack_normal": 0.4,
     "rim_max": 0.25,
     # Plain faces (`paint_cover`): |x| and |y| under, z above (view space,
     # metres from the rear sight's aiming point), and how squarely they
@@ -407,8 +408,10 @@ WEAPONS = {
         "fbx": CLASSIC / "AK47/SKM_AK47.fbx",
         "textures": [CLASSIC / f"AK47/T_AK47_{s}.png" for s in ("C", "N", "RMAO")],
         "normal_dx": True,
-        "wood_to": {"color": (0.075, 0.075, 0.072), "roughness": 0.64, "keep": 0.9,
-                    "scan": {"set": "Plastic012B", "tint": 0.9, "rough": 0.9, "normal": 1.2, "tile_px": 900}},
+        # A touch lighter than black and with a stronger moulded texture: as
+        # pure black with a faint stipple it read as one flat dark mass.
+        "wood_to": {"color": (0.092, 0.092, 0.088), "roughness": 0.62, "keep": 0.9,
+                    "scan": {"set": "Plastic012B", "tint": 1.1, "rough": 1.1, "normal": 1.8, "tile_px": 650}},
         "scale": 0.855,
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
@@ -1772,8 +1775,10 @@ def blend_cover(pack: tuple, painted: tuple, info: dict) -> tuple[np.ndarray, np
     base = base * (1.0 - m[..., None]) + mean * m[..., None]
     pn = pn * (1.0 - m[..., None]) + np.array([0.5, 0.5, 1.0], np.float32) * m[..., None]
     color = base * info["tone"] * (1.0 + (rel - 1.0) * blend["color"])[..., None]
-    # Whiteout blend of the two normal maps.
+    # Whiteout blend of the two normal maps, the pack's own at `pack_normal`
+    # strength: its broad bumps made the stamped cover read lumpy, like clay.
     a, b = pn * 2.0 - 1.0, fn * 2.0 - 1.0
+    a[..., :2] *= info.get("pack_normal", 1.0)
     normal = np.stack([a[..., 0] + b[..., 0] * blend["normal"], a[..., 1] + b[..., 1] * blend["normal"],
                        a[..., 2] * b[..., 2]], axis=2)
     normal = normal / np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-6) * 0.5 + 0.5
@@ -2833,6 +2838,8 @@ ATTACHMENT_FINISH = {
         "wear_radius": 0.0012,
         "scratch_depth": 0.08,
         "markings": [{"text": "SD-556  CAL 5.56", "at": (0.09, 0.0), "side": "-x", "size": 0.0045}],
+        # The front half of the can browns with heat, in clouds.
+        "heat": {"y": (0.07, 0.165), "color": (0.2, 0.16, 0.12), "strength": 0.75},
         "font": REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf",
     },
     "foregrip": {"default": "polymer", "zones": [{"zone": z, "parts": [z]} for z in ("polymer", "steel")],

@@ -1365,8 +1365,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
     # models, whose seams cut smooth surfaces, refill them.
     if finish.get("seam_fix") and finish.get("seam_fix") != "edges":
         normal = _refill_seams(normal, own > 0)
-    markings = stencils = handled = None
-    if finish.get("markings") or finish.get("stencils") or finish.get("handled"):
+    markings = stencils = handled = heat = None
+    if finish.get("markings") or finish.get("stencils") or finish.get("handled") or finish.get("heat"):
         n = Nodes(material)
         _position_material(n)
         position = _bake(targets, material, _new_image("Position", size), "EMIT", 1)
@@ -1377,6 +1377,11 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         if finish.get("markings"):
             markings = _markings(objects, finish, view_matrix, position[..., :3] - 1.0, covered)
         stencils = _stencils(finish, position[..., :3] - 1.0, covered, zones)
+        if finish.get("heat"):
+            # Heat discolouration along the part (`heat`: from, to along +Y,
+            # colour, strength), ramping up toward the hot end.
+            y0, y1 = finish["heat"]["y"]
+            heat = _smoothstep(y0, y1, position[..., 1] - 1.0) * covered
         if finish.get("handled"):
             handled = _handled(finish["handled"], position[..., :3] - 1.0, covered)
             log(f"  handled: {float((handled > 0.5).sum()) / max(int(covered.sum()), 1):.1%} of the surface")
@@ -1403,6 +1408,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "markings": markings,
         "stencils": stencils,
         "handled": handled,
+        "heat": heat,
+        "heat_spec": finish.get("heat"),
         "wood": wood,
         "scan": scan,
         "wear_gain": finish.get("wear_gain", 1.0),
@@ -1540,6 +1547,15 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     color = color * (1.0 - g[..., None]) + np.asarray(CARBON, np.float32) * g[..., None]
     rough = rough * (1.0 - g) + 0.82 * g
     metal = metal * (1.0 - 0.6 * g)
+    if maps.get("heat") is not None:
+        # Heat from firing browns and dulls the coat toward the hot end,
+        # in clouds rather than a band (the blotch noise), as a used
+        # suppressor's coat discolours.
+        spec = maps["heat_spec"]
+        k = np.clip(maps["heat"] * (0.55 + 0.9 * blotch) * spec["strength"], 0.0, 1.0)
+        k *= 1.0 - np.clip(wear * 2.0, 0.0, 1.0)
+        color = color * (1.0 - k[..., None]) + np.asarray(spec["color"], np.float32) * k[..., None]
+        rough = rough + 0.1 * k
     # Dust settles on faces that point up, thickest in the corners.
     dust = np.clip(up, 0.0, 1.0) ** 2 * _smoothstep(0.5, 0.85, blotch) * 0.12 * exposed
     color = color * (1.0 - dust[..., None]) + np.asarray(DUST, np.float32) * dust[..., None]
