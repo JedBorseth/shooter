@@ -183,18 +183,48 @@ and its number, so a round plays out the same way each time.
 
 ### The chase
 
-Zombies have no pathfinding, by project decision (`zombies/chase.rs`). Each
-tick, `Chaser::steering_target` selects the next point. A zombie heads straight for the nearest standing player, and the physics
-slides it along whatever is in the way. Two exceptions keep straight lines
-from pinning zombies to walls:
+Zombies, hounds, and The Big Cat walk a navigation mesh, as Black Ops' do. The owner
+reversed the old decision that zombies had no pathfinding (they walked
+straight at the nearest player and slid along walls) when Zombies came back
+on Warehouse in November 2026. The straight chase stays as the fallback on a
+map that bakes no mesh.
 
-- A zombie spawned in a side yard first walks to that yard's gate (its `via`
-  point).
-- A zombie that moves at under a quarter of its speed for 1 s walks to the
-  open gate on the shortest way to its target, then chases again.
+The rules are engine-free in `rust/sim/src/nav/` and `zombies/chase.rs`.
+Each tick, `Chaser::steering_target` is the one place a zombie decides where
+to walk: its `Walker` (`nav/walker.rs`) follows its path toward its goal.
+The goal is, in order:
+
+- its attack spot at its window while the window has boards up (or the
+  point behind the spots it waits at, when all three are taken);
+- its window's far side once the window is bare (the spawn's `via`);
+- the nearest standing player.
 
 Zombies ignore downed players, and ignore a player who has just been revived
 for 2 s.
+
+From Black Ops III's scripts in the community's t7-source dump
+(`scripts/zm/zm_behavior.gsc`, `_zm_spawner.gsc`, `_zm_blockers.gsc`,
+`_zm_ai_dogs.gsc`, `_zm_utility.gsc`). Black Ops units are inches.
+
+| Behaviour | Black Ops III | Here |
+| --- | --- | --- |
+| Entering the map | A zombie spawns outside and walks to its window's exterior goal (`zombie_goto_entrance`, goal radius 128), takes a free attack spot at the window (`get_attack_spot`), tears boards, climbs in (`barricade_enter`), then hunts | A window is a one-way link from outside to in, shut while any board is up. An outside zombie walks to a free attack spot once within 4 m, tears from there, then walks the link to the far side |
+| Attack spots | Up to three a window: the middle, then pairs either side (`blocker_attack_spots`) | Three, 0.7 m apart and 0.8 m out from the boards (`links::WindowSite::attack_spots`). Only a zombie holding one tears; the rest wait 2.2 m out until one frees (its holder died, or the window is bare) |
+| Whom it hunts | The nearest valid player, by straight-line distance (`get_closest_valid_player`, `arraygetclosest`) | Same |
+| Re-path cadence | Every 500 to 1000 ms, a fresh random wait each time (`zombieUpdateGoal`: `nextgoalupdate = gettime() + randomintrange(500, 1000)`) | `follow::ZOMBIE`, `repath_min` and `repath_max` |
+| Close in | Within 240 units (6.1 m, `zigzag_activation_distance`) it re-paths every think | Straight at the player when the mesh between is clear; otherwise a search at most every 50 ms (Black Ops' 20 Hz frame) while the player keeps moving |
+| End of a path | Re-path within 72 units (1.83 m) of the path's goal | `near_goal` |
+| Spreading out | Farther than 240 units, it zigzags (`do_randomized_zigzag_path`): the point 240 to 480 units (6.1 to 12.2 m) along the path, then a random mesh point up to 96 units (2.4 m) round it, skipping points others claimed (`positionquery_filter_inclaimedlocation`) | `Follower::plan`; claims are other zombies' zigzag points, 1 m apart. Zombies never zigzag past a window or door link. The bodies also lean sideways away from each other within 0.9 m (`Walker::heading`; Black Ops' `pushactors`) |
+| Hounds | Re-pick their enemy every 0.2 s and run the mesh to it, with no zigzag (`_zm_ai_dogs.gsc`) | `follow::HOUND` |
+| The Big Cat | Mid-round boss (Origins' Panzer Soldat) charges down the mesh with no zigzag, wider clearance for its body | `follow::BIG_CAT` (0.35 to 0.5 s re-path, 0.7 m walking radius with 0.325 m extra border clearance) |
+| Doors and debris | Shut, they block the mesh; bought, the zones join | A two-way link through each door, shut until bought. The line gate, which names two zones, is one link like any other |
+
+Two things are ours, not Black Ops': a stuck walker re-paths at once from
+where it stands, with no zigzag, after a second of making under a quarter of
+its speed (0.6 s for hounds). And a walker also re-paths once the player has
+moved 2 m (1 m for hounds), or a quarter of the way to it if that is more,
+without waiting for the cadence. When a window loses its last board or gets
+one back, or a door is bought, every walker re-paths.
 
 A zombie stops and swings once its target is within 1.3 m. The swing connects
 0.45 s later if the target is still within 1.9 m, and the next can start 1.2 s
@@ -208,13 +238,101 @@ Player bodies do not collide with zombies. That way, a player's prediction
 never runs into a zombie drawn where the server no longer has it. Black Ops
 lets zombies body-block players.
 
+#### The mesh
+
+The server bakes it when the map loads (`net/zombie_nav.rs`), with Godot's
+`NavigationServer3D` and the bots' settings (`net/bots.rs`): a 0.375 m agent
+(zombies are 0.3 m), 0.125 m by 0.1 m voxels, 1.8 m tall, 0.4 m climb (matching
+`body::step_up`'s 0.45 m step height, IW's 18-inch `STEPSIZE`), and 40° slopes.
+From the same parsed map colliders it also bakes a wider, taller mesh for The
+Big Cat (`0.75 m` agent radius, `2.7 m` tall) so the boss routes around narrow
+gaps and low stair undersides. Both count static colliders on the world layer
+and the player-blocker layer. So a window's player blocker and the zone
+dividers' clips cut the mesh, and the doors, baked shut, part it: every zone,
+and each yard zombies come in from (the substation pad, the Field, and the
+docks), is its own piece. Warehouse bakes in about 0.5 s into 2,268 horde
+polygons (and 1,350 boss polygons).
+
+`NavMesh::build` turns the bake's polygons into the sim's mesh. It welds the
+vertices the bake duplicates (each polygon gets its own copy of a shared
+edge), winds every polygon one way, and joins polygons across shared edges.
+It then files them in a 2 m grid for point lookups. `links::Layout` adds the
+window links (from the side the window's spawn is on, 0.8 m out, to the
+spawn's `via` inside) and the door links (through the thin side of the
+door's collider). The horde opens and shuts them (`Gates`) as boards come
+off and go back and as doors are bought.
+
+#### Searching and following
+
+- **A\*** (`search::Searcher`) runs over polygons and open links. It enters
+  each edge where the straight line toward the goal crosses it, so the
+  corridor stays taut across small triangles. Ties break on polygon index,
+  and the scratch space is reused between searches, so the same inputs give
+  the same path. A search stops after 4,096 expansions. If the goal is out
+  of reach (a shut door, a boarded window, a player off the mesh), the route
+  ends at the nearest reachable point and is marked partial: the zombie
+  comes as near as it can and waits there.
+- **String pulling** uses the simple stupid funnel algorithm, run in pieces
+  between links. Then a pass drops any corner with a clear straight line
+  past it.
+- **Following** (`follow::Follower`): a walker keeps its corners and cuts to
+  the next one only once it is in sight across the mesh. So it never leaves
+  the mesh rounding a corner.
+
+The horde gets 4 searches and 6,000 polygon expansions a tick
+(`follow::Budget`). A walker that wants a new path on a tick with none left
+keeps walking its old one. On Warehouse with 24 zombies, 8 hounds, and The Big
+Cat active together, the whole horde step averages ~730 µs per server tick
+(worst ~1.3 ms, well inside the 8.3 ms 120 Hz tick), of which ~43 µs is the
+engine-free A\* search and corner following.
+
+Anything else that hunts players through the map uses the same entry point:
+a `nav::Walker` (a follower with its own `FollowRules`, speed, and radius)
+and the horde's `nav::Pathing` for the tick. `Walker::velocity` gives the
+velocity to walk at; `Walker::moved` takes what the body made.
+
+#### Seeing it
+
+Run the server with `--zombie-nav-debug` to draw the mesh (its edges, the
+border bright), the links (green open, red shut, with arrowheads at the
+landing), and every walker's path (yellow), updated 20 times a second.
+Without `--headless`, an overhead camera looks down on it:
+
+```sh
+godot --path godot -- --server --mode zombies --map warehouse --zombie-nav-debug
+```
+
+![The navigation mesh, links, and paths on Warehouse](media/zombies-nav-debug.jpg)
+
+`ZombieNavDebug` is also a tool node. In the editor, add one to the open map
+and run the following through the MCP bridge's `godot_execute_gdscript`
+([editor-mcp.md](editor-mcp.md)), then look with `godot_render_view`:
+
+```gdscript
+var map := EditorInterface.get_edited_scene_root()
+var debug := ClassDB.instantiate("ZombieNavDebug")
+map.add_child(debug)
+debug.bake_map(map)
+debug.preview_paths(starts, target)  # zombies walked from each start
+```
+
+The sim's tests read Warehouse's bake from a text fixture
+(`rust/sim/tests/data/warehouse.navsoup`), with its windows, doors, spawns,
+and hound spots. Re-bake it whenever Warehouse's collision or Zombies layout
+changes:
+
+```sh
+godot --headless --path godot --script res://tools/bake_zombie_nav.gd
+```
+
 ### Windows
 
 The nine window spawns sit outside the walls, each tied to its window's
-barrier. A zombie from one walks to its window and tears off one of its six
-boards every 1.1 s. Once the window is bare, it climbs through and chases.
-Bullets pass between the boards. Players are kept inside by a separate
-blocker.
+barrier. A zombie from one walks to a free attack spot at its window (three
+a window; the rest wait behind) and tears off one of its six boards every
+1.1 s. Once the window is bare, every zombie at it climbs through and
+chases. Bullets pass between the boards. Players are kept inside by a
+separate blocker.
 
 To rebuild, look at a damaged window and hold use. One board goes up at once,
 then one a second (Black Ops III's `do_post_chunk_repair_delay`). Letting go
@@ -288,8 +406,8 @@ goes into its own slot, primary or sidearm, as every pickup does.
 Each rack has a chalk outline of its weapon's class on the wall above it,
 when that art is in the project.
 
-Clearing debris opens its zone's spawn points and gives stuck zombies a
-gate waypoint.
+Clearing debris opens its zone's spawn points and the door's link in the
+navigation mesh, so zombies path through it (see [The chase](#the-chase)).
 
 ## Power
 
@@ -484,7 +602,8 @@ Black Ops' dog rounds under our own name and look (`zombies/hounds.rs`).
 | Speed | 6.2 m/s: faster than any zombie, a little slower than a sprint (7.4) | `zombie_move_speed = "sprint"` |
 | End | The last hound killed leaves a Max Ammo where it fell | `dog_round_aftermath` |
 
-Hounds run straight at the nearest standing player like zombies, ignore downed
+Hounds run the navigation mesh to the nearest standing player like zombies,
+re-pathing every 0.2 s with no zigzag ([The chase](#the-chase)), ignore downed
 players, and never stagger. When killed, they flare cold and crumble to ash
 instead of falling as ragdolls, as Black Ops' hounds burst. The HUD calls the
 round "ROUND n  HOUNDS" and counts "HOUNDS LEFT".
@@ -609,8 +728,12 @@ The layout and lighting are described in [maps.md](maps.md).
 
 ## Tests
 
-- **Rust.** Unit tests sit beside each rule in `rust/sim/src/zombies.rs` and
-  `rust/sim/src/zombies/`.
+- **Rust.** Unit tests sit beside each rule in `rust/sim/src/zombies.rs`,
+  `rust/sim/src/zombies/`, and `rust/sim/src/nav/`.
+  `rust/sim/tests/nav_warehouse.rs` paths on Warehouse's real bake: every
+  zone its own piece with the doors shut, every spawn reaching a player in
+  every open zone for all 64 combinations of bought doors and never through
+  a shut one, and the horde's search budget.
 - **Godot.** The tests are `godot/tests/zombies_*_test.gd`:
   - `server`, `net`, and `local` cover the dedicated server, clients, and the
     title screen's local servers.
@@ -622,6 +745,10 @@ The layout and lighting are described in [maps.md](maps.md).
     the doors open, the start room sealed with them shut, each door opening
     only its zones, and every window's approach clear for a zombie.
   - `menu` covers title navigation and joining by address.
+  - `pathing` runs zombies and hounds on Warehouse's mesh with the real
+    bodies: from every spawn to a player in every zone with every door
+    bought, none stuck for 2 s; kept out by shut doors; and the horde's cost
+    a tick.
 - **Captures.** The `capture_zombies_*.gd` scripts take the screenshots.
   `capture_zombie_characters.gd` shoots the zombie and hound bodies in
   Warehouse's night lighting (by a fire, in moonlight, in shade; 2, 6, and

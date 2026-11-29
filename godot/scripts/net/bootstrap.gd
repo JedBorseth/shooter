@@ -11,6 +11,7 @@ extends Node
 ##            [--score-limit N] [--time-limit MINUTES] [--auto-start]
 ##            [--custom SETTINGS]
 ##            [--team-bots ALLIES,ENEMIES] [--team-bot-skill SKILL,SKILL]
+##            [--zombie-nav-debug]
 ##                                    run as a dedicated server (use with --headless);
 ##                                    with --bot-skill the bots play the match; without
 ##                                    it they are scripted targets, and --bot-damage
@@ -30,6 +31,9 @@ extends Node
 ##                                    --team-bots gives each team exactly that
 ##                                    many bots (players take no bot's place),
 ##                                    each at its --team-bot-skill.
+##                                    --zombie-nav-debug draws the horde's
+##                                    navigation mesh, links, and paths (with a
+##                                    window, from an overhead camera).
 ##   --connect HOST[:PORT] [--lag MS] [--jitter MS] [--loss PERCENT]
 ##                                    join a server; lag, jitter, and loss are
 ##                                    simulated in each direction for testing
@@ -340,6 +344,7 @@ func _start_server(options: Dictionary) -> void:
 	# Cat), and zombies that swing without harm.
 	server.zombies_start_round = int(options.get("zombies-round", 0))
 	server.zombies_harmless = options.has("zombies-harmless")
+	server.zombie_nav_debug = options.has("zombie-nav-debug")
 	server.custom_settings = String(options.get("custom", ""))
 	server.team_bots = "" if zombies else String(options.get("team-bots", ""))
 	server.team_bot_skill = String(options.get("team-bot-skill", ""))

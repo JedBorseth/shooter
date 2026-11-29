@@ -70,12 +70,17 @@ Revelations, `zm_zod_margwa.gsc`):
   compensation rewinds it with the zombies, but it is not one of the round's
   zombies: it does not count down the round, the round keeps spawning, and
   it can outlive the round (the Panzer's and Brutus's `ignore_enemy_count`).
-- **Movement.** It walks or runs at the nearest standing player, turning at
-  2.2 rad/s, and stands to swipe inside 3.5 m. Its walking body is 0.7 m in
-  radius (the drawn cat is 3.4 m across), so it fits the doors zombies use.
-  When it is stuck it heads for the open gate on the way, through the chase's
-  `Chaser::steering_target`; switch that to the navmesh follower (PR #507)
-  once it lands.
+- **Movement.** It walks or runs along a dedicated wider, taller navigation
+  mesh (`0.75 m` agent radius, `2.7 m` height, baked from the same parsed map
+  colliders as the horde's mesh) toward the nearest standing player
+  (`follow::BIG_CAT`: steady 0.35 to 0.5 s re-path cadence with no zigzag,
+  falling back to the horde's mesh with 0.325 m extra border clearance if no
+  boss mesh bakes), turning at 2.2 rad/s, and stands to swipe inside 3.5 m.
+  Its walking body is 0.7 m in radius and 2.6 m tall (the drawn cat is 3.4 m
+  across and 3.8 m at the shoulder), so it fits the doors zombies use while
+  routing around low ceilings and stair undersides. On a map with no mesh, it
+  falls back to walking straight at the player and heading for the open gate
+  on the way when stuck.
 - **Its blows.** The swipe and the pounce take 75% and 50% of full health
   (30% and 20% with Bulwark, as a hound's bite scales), a blow that would
   kill downs instead, and both throw the player (9 and 7 m/s out, 3.5 and

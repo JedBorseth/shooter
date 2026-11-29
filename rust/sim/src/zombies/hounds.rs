@@ -22,8 +22,9 @@
 //! - It bites for 40 of a player's 100 health (`meleedamage`), with a
 //!   longer reach than a zombie's swing (`ai_meleeRange` 100 units).
 //!
-//! Like zombies, hounds run straight at the nearest standing player: no
-//! pathfinding (a project decision).
+//! Like zombies, hounds hunt the nearest standing player along the map's
+//! navigation mesh, re-pathing every 0.2 s with no zigzag
+//! (`nav::follow::HOUND`).
 
 use glam::Vec3;
 
