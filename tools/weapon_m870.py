@@ -330,6 +330,8 @@ STOCK_OUTLINE = [
 ]
 # Where the grip is: its section is rounder and slimmer there.
 GRIP_Y = (-0.130, -0.020)
+# The grip cap's ends along the gun, under the grip's end.
+GRIP_CAP = (-0.121, -0.079)
 STOCK_BUTT = -0.2995
 STOCK_HALF = 0.0185
 
@@ -409,9 +411,31 @@ def stock(finish: str = "walnut") -> list:
     pad = cut_detail(pad, lambda: grooves("PadGroove", 9, (0.0, -0.3207, bottom + 0.012), (0.0, 0.0, 0.0115),
                                           (0.06, 0.003, 0.0026)))
     group(pad, "rubber")
+    # The grip cap: an oval plastic plate on the end of the pistol grip,
+    # following its underside, 2.5 mm proud, its rim rounded.
+    bm = bmesh.new()
+    rings = []
+    y0, y1 = GRIP_CAP
+    mid, length = (y0 + y1) / 2.0, (y1 - y0) / 2.0
+    for y in np.linspace(y0, y1, 13):
+        _, bottom = _stock_heights(outline, y)
+        u = (y - mid) / length
+        half = STOCK_HALF * 0.86 * 0.92 * np.sqrt(max(1.0 - u ** 8, 0.02))
+        ring = _stock_section(y, bottom + 0.004, bottom - 0.0025 * np.sqrt(max(1.0 - u ** 6, 0.05)), half, 24, 3.0)
+        rings.append([bm.verts.new(v) for v in ring])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(24):
+            n = (k + 1) % 24
+            bm.faces.new((r0[k], r0[n], r1[n], r1[k]))
+    bm.faces.new(tuple(reversed(rings[0])))
+    bm.faces.new(tuple(rings[-1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    cap = _link("GripCap", bm)
+    cap["organic"] = True
+    group(cap, "polymer")
     # The sling swivel's stud under the toe.
     stud = sling_swivel("StockSwivel", (0.0, -0.255, _stock_heights(outline, -0.255)[1] - 0.001), "-Z")
-    return [body, pad] + stud
+    return [body, pad, cap] + stud
 
 
 def sling_swivel(name: str, at, axis: str) -> list:
@@ -494,6 +518,10 @@ FINISH = {
     "wear_gain": 2.4,
     "wear_radius": 0.0032,
     "scratch_depth": 0.15,
+    # Texels where the eye is: the receiver and the pump at full density,
+    # the barrel's far end and the magazine tube's under side less, the
+    # stock (under the cheek, out of the picture) least.
+    "density": {"eye": (0.0, -0.05, 0.0), "near": 0.22, "floor": 0.35, "under": 0.55, "behind": (-0.02, 0.3)},
     "zones": [{"zone": z, "parts": [z]} for z in ("blued", "steel", "aluminium", "black_paint", "polymer", "rubber", "bolt",
                                                   "brass", "walnut")],
     # Baked from the high-detail twin, the normal map is right up to every

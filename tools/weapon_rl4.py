@@ -73,7 +73,7 @@ def tube() -> list:
         (REAR_Y + 0.01, TUBE_INNER), (REAR_Y - 0.05, 0.029), (REAR_Y - 0.13, 0.044),
     ]
     body = lathe("Tube", outline, 72, "Y")
-    group(body, "enamel")
+    group(body, "tube_enamel")
     parts = [body]
     # The venturi's throat and cone are sooted black by every launch: a
     # thin liner just inside them.
@@ -386,6 +386,11 @@ HANDLED = {"GripRight": 0.07, "GripLeft": 0.1}
 FINISH = {
     "default": "enamel",
     "unwrap": True,
+    # The next rocket wears the loaded one's texels, and the loaded
+    # rocket (its stencils, seen at the hip and every reload) gets twice
+    # the tube's density.
+    "same_uvs": {"MagazineSpare": "Magazine"},
+    "density": {"eye": (0.0, 0.0, 0.0), "near": 10.0, "floor": 1.0, "under": 0.7, "parts": {"Magazine": 2.0}},
     "scans": True,
     "wear_gain": 2.2,
     "seam_fix": "edges",
@@ -393,7 +398,7 @@ FINISH = {
     "scratch_depth": 0.15,
     "zones": [
         {"zone": z, "parts": [z]}
-        for z in ("enamel", "steel", "polymer", "fibreglass", "sight", "warhead", "walnut", "bolt", "scorched")
+        for z in ("enamel", "tube_enamel", "steel", "polymer", "fibreglass", "sight", "warhead", "walnut", "bolt", "scorched")
     ],
     "markings": [
         {"text": "RL-4  40 MM", "at": (0.43, 0.0), "size": 0.0062},

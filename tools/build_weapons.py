@@ -2881,7 +2881,7 @@ def build_optic(key: str):
     the M4A1 (tools/weapon_finish.py), into godot/assets/weapons/optics/."""
     reset()
     log(key)
-    finish = dict(weapon_optics.FINISH, markings=weapon_optics.MARKINGS[key],
+    finish = dict(weapon_optics.FINISH, **weapon_optics.FINISH_EXTRA[key], markings=weapon_optics.MARKINGS[key],
                   font=REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf")
     # Built twice, as the modelled guns are: the high-detail twin first.
     weapon_shapes.set_high(True)

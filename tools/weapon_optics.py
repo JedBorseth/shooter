@@ -60,6 +60,11 @@ WORLD_DECIMATE = 0.3
 ACOG_BORE = 0.0105
 ACOG_EYEPIECE = 0.034
 ACOG_RETICLE = 0.012
+# The light pipe on the ACOG's top: from, to along the sight line, its
+# radius, and its channel's width.
+FIBRE_Y = (0.031, 0.0462)
+FIBRE_R = 0.0015
+FIBRE_W = 0.0038
 REFLEX_LENS = 0.0118
 # Where each housing's foot meets the rail, below the sight line at size 1;
 # the game adds a riser under it when the rail sits lower.
@@ -94,6 +99,8 @@ def acog() -> dict[str, bpy.types.Object]:
     ], 48)
     bevel(tube, 0.0004)
     housing.append(tube)
+    # A knurled grip band round the eyepiece housing.
+    housing += ribs("EyeKnurl", 36, 0.0146, (rim + 0.002, -0.0215), 0.0008, 0.00035, "Y", (0.0, 0.0, 0.0))
 
     # The prism housing: a round top over a squared foot, with a raised rib
     # along the rear of the top.
@@ -111,7 +118,32 @@ def acog() -> dict[str, bpy.types.Object]:
     bore = lathe("Bore", [(-0.04, 0.0), (-0.04, ACOG_BORE), (-ACOG_RETICLE + 0.006, ACOG_BORE),
                           (-ACOG_RETICLE + 0.006, 0.0)], 48)
     prism = boolean(prism, bore, "DIFFERENCE")
+    # Machining: the light-pipe channel along the top ahead of the
+    # elevation turret, a lightening groove along each side of the foot,
+    # and the parting line where the forged top meets the foot.
+    channel = box("Channel", (-FIBRE_W / 2, FIBRE_Y[0] - 0.0012, 0.0128), (FIBRE_W / 2, FIBRE_Y[1] + 0.0012, 0.0175))
+    bevel(channel, 0.0003, 1)
+    prism = boolean(prism, channel, "DIFFERENCE")
+    prism = cut_detail(prism, lambda: [
+        box(f"SideGroove{side}", (side * 0.0145 - 0.0007, -0.011, -0.0152), (side * 0.0145 + 0.0007, 0.043, -0.0132))
+        for side in (-1.0, 1.0)
+    ] + [box("Parting", (-0.02, -0.0162, -0.0013), (0.02, 0.0475, -0.0009))])
     housing.append(prism)
+    # The fibre-optic light pipe in its channel, held by two clips: it
+    # gathers daylight to light the chevron, and glows its colour.
+    fibre = lathe("Fibre", [(FIBRE_Y[0], 0.0), (FIBRE_Y[0], FIBRE_R), (FIBRE_Y[1], FIBRE_R), (FIBRE_Y[1], 0.0)], 16,
+                  "Y", (0.0, 0.0, 0.0142))
+    group(fibre, "fibre")
+    clips = []
+    for y in (FIBRE_Y[0] + 0.003, FIBRE_Y[1] - 0.003):
+        clip = box(f"Clip{y}", (-FIBRE_W / 2 - 0.0006, y - 0.0012, 0.0136), (FIBRE_W / 2 + 0.0006, y + 0.0012, 0.0160))
+        clip = boolean(clip, lathe(f"ClipBore{y}", [(y - 0.003, 0.0), (y - 0.003, FIBRE_R + 0.0001),
+                                                     (y + 0.003, FIBRE_R + 0.0001), (y + 0.003, 0.0)], 16, "Y",
+                                    (0.0, 0.0, 0.0142)), "DIFFERENCE")
+        bevel(clip, 0.0003, 1)
+        group(clip, "bolt")
+        clips.append(clip)
+    housing += [fibre] + clips
 
     # Objective bell, with a recessed front lens face and a sunshade lip.
     bell = lathe("Bell", [
@@ -258,8 +290,13 @@ FINISH = {
     "zones": [
         {"zone": "rubber", "parts": ["rubber"]},
         {"zone": "steel", "parts": ["bolt"]},
+        {"zone": "fibre", "parts": ["fibre"]},
     ],
 }
+# Per-optic changes to FINISH. The red dot's hood ring faces the eye aimed,
+# and its full wear read as grey speckle round the window: keep its edges
+# barely worn.
+FINISH_EXTRA = {"acog": {}, "reddot": {"wear_gain": 0.45}}
 MARKINGS = {
     # The magnification on the left of the prism housing.
     "acog": [{"text": "2.5X", "at": (0.022, -0.0085), "size": 0.0050}],

@@ -423,6 +423,33 @@ FINISHES = {
         "bump": 0.00003,
         "tint": 0.012,
     },
+    # A launcher tube's stoved enamel (the RL-4's): the same black as
+    # `enamel` but smoother, so a long tube carries a sheen along its top
+    # instead of reading as matte paint.
+    "tube_enamel": {
+        "id": 30,
+        "color": (0.068, 0.068, 0.072),
+        "roughness": 0.29,
+        "metallic": 0.0,
+        "bare": ((0.42, 0.42, 0.43), 0.34, 1.0),
+        "wear": 1.25,
+        "grime": 0.8,
+        "bump": 0.00002,
+        "tint": 0.01,
+    },
+    # An optic's fibre-optic light pipe: clear red plastic that gathers
+    # daylight, so it reads bright and saturated even in shade.
+    "fibre": {
+        "id": 29,
+        "color": (0.86, 0.16, 0.07),
+        "roughness": 0.22,
+        "metallic": 0.0,
+        "bare": ((0.86, 0.16, 0.07), 0.22, 0.0),
+        "wear": 0.0,
+        "grime": 0.2,
+        "bump": 0.0,
+        "tint": 0.02,
+    },
     # A Kalashnikov's dust cover, rear sight block and leaf: stamped and
     # milled steel, blued to a blue-black satin. It wears grey on the edges
     # less readily than a pump's receiver (nothing rubs the sight's rims),
@@ -463,6 +490,7 @@ SCAN_DIR = Path.home() / ".cache/shooter-weapons/sources"
 SCANS = {
     # Powder coat / enamel: orange peel, a cloudy sheen.
     "enamel": {"set": "Metal028", "tile": 0.22, "tint": 0.3, "rough": 0.45, "bump": 0.00003},
+    "tube_enamel": {"set": "Metal028", "tile": 0.22, "tint": 0.2, "rough": 0.22, "bump": 0.00002},
     "black_paint": {"set": "Metal028", "tile": 0.22, "tint": 0.3, "rough": 0.5, "bump": 0.00003},
     # Glass-filled nylon: handling scuffs and fine scratches in the sheen.
     "polymer": {"set": "Plastic012B", "tile": 0.30, "tint": 0.45, "rough": 0.8, "bump": 0.00002},
@@ -471,7 +499,9 @@ SCANS = {
     "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.55, "bump": 0.00002},
     # Blued steel: fine scratches and polishing marks in the sheen.
     "ak_steel": {"set": "Metal038", "tile": 0.25, "tint": 0.2, "rough": 0.45, "bump": 0.00001},
-    "blued": {"set": "Metal038", "tile": 0.25, "tint": 0.2, "rough": 0.5, "bump": 0.00001},
+    # (Its roughness follows the scan only gently: a bigger swing sparkled
+    # as grain in the sun.)
+    "blued": {"set": "Metal038", "tile": 0.25, "tint": 0.12, "rough": 0.22, "bump": 0.000006},
     # Anodised aluminium: scratches through the oxide's sheen.
     "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
     "anodised_grey": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
@@ -1085,10 +1115,77 @@ def _stencils(finish: dict, position: np.ndarray, covered: np.ndarray, zones: np
     return out
 
 
-def unwrap(targets: list, size: int, margin: float = UV_MARGIN):
+def scale_islands(obj, density):
+    """Scales each UV island of `obj` about its middle by `density(centre,
+    normal)` (world space, area-weighted over the island): more texels where
+    the eye is close, fewer underneath."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.active
+    bm.faces.ensure_lookup_table()
+    parent = list(range(len(bm.faces)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for edge in bm.edges:
+        if len(edge.link_faces) != 2:
+            continue
+        a, b = edge.link_faces
+        la = {l.vert: l[uv].uv for l in a.loops if l.vert in edge.verts}
+        lb = {l.vert: l[uv].uv for l in b.loops if l.vert in edge.verts}
+        if all((la[v] - lb[v]).length < 1e-6 for v in edge.verts):
+            parent[find(a.index)] = find(b.index)
+    islands: dict = {}
+    for f in bm.faces:
+        islands.setdefault(find(f.index), []).append(f)
+    world = obj.matrix_world
+    turn = world.to_3x3()
+    for faces in islands.values():
+        area = sum(f.calc_area() for f in faces) or 1.0
+        normal = sum((f.normal * f.calc_area() for f in faces), Vector()) / area
+        centre = sum((f.calc_center_median() * f.calc_area() for f in faces), Vector()) / area
+        factor = density(world @ centre, (turn @ normal).normalized(), obj.name)
+        loops = [l for f in faces for l in f.loops]
+        mid = sum((l[uv].uv for l in loops), Vector((0.0, 0.0))) / len(loops)
+        for l in loops:
+            l[uv].uv = mid + (l[uv].uv - mid) * factor
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def eye_density(spec: dict):
+    """`finish["density"]`: islands near `eye` (placed space, metres) keep
+    full density, falling off as `near / distance` down to `floor`; those
+    whose middle lies behind `behind[0]` along the gun (a stock under the
+    cheek, a launcher's tail over the shoulder) at most `behind[1]`; those
+    within a `boost` band along the gun (y from, y to, gain) or of a node
+    named in `parts` (name: gain) more; faces
+    looking down get `under` of that."""
+    eye, near, floor, under = Vector(spec["eye"]), spec["near"], spec.get("floor", 0.35), spec.get("under", 0.6)
+    behind_y, behind = spec.get("behind", (-1e9, 1.0))
+
+    def density(centre, normal, name=""):
+        k = min(max(near / max((centre - eye).length, 1e-4), floor), 1.0)
+        k *= spec.get("parts", {}).get(name, 1.0)
+        if centre.y < behind_y:
+            k = min(k, behind)
+        for y0, y1, gain in spec.get("boost", []):
+            if y0 <= centre.y <= y1:
+                k *= gain
+        return k * (under if normal.z < -0.5 else 1.0)
+
+    return density
+
+
+def unwrap(targets: list, size: int, margin: float = UV_MARGIN, density=None):
     """New UVs at an even texel density: the source's are sheared in places
     (the M4A1's magazine well squeezes text to stripes), and nothing of its
-    own maps is kept. Angle-based islands, packed with rotation."""
+    own maps is kept. Angle-based islands, packed with rotation. With
+    `density` (`eye_density`), each island is scaled by it first."""
     bpy.ops.object.select_all(action="DESELECT")
     for obj in targets:
         obj.select_set(True)
@@ -1100,6 +1197,12 @@ def unwrap(targets: list, size: int, margin: float = UV_MARGIN):
     # 3 texels: 51%).
     bpy.ops.uv.smart_project(angle_limit=np.radians(60.0), island_margin=0.0, area_weight=0.0,
                              correct_aspect=True, scale_to_bounds=False)
+    if density is not None:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for obj in targets:
+            scale_islands(obj, density)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, rotate_method="ANY",
                             margin_method="FRACTION", margin=margin / size, shape_method="CONCAVE")
@@ -1193,8 +1296,20 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
             bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="FIXED", ngon_method="BEAUTY")
             bm.to_mesh(obj.data)
             bm.free()
+    # A copy of another part (a launcher's next rocket) takes that part's
+    # UVs and texels instead of islands of its own (`same_uvs`): it neither
+    # unwraps nor bakes.
+    copies = {objects[a]: objects[b] for a, b in finish.get("same_uvs", {}).items() if a in objects and b in objects}
+    targets = [obj for obj in targets if obj not in copies]
     if finish.get("unwrap"):
-        unwrap(targets, size, finish.get("uv_margin", UV_MARGIN))
+        unwrap(targets, size, finish.get("uv_margin", UV_MARGIN),
+               eye_density(finish["density"]) if "density" in finish else None)
+        for copy, source in copies.items():
+            assert len(copy.data.loops) == len(source.data.loops), copy.name
+            values = np.zeros(len(source.data.loops) * 2, np.float32)
+            source.data.uv_layers.active.data.foreach_get("uv", values)
+            layer = copy.data.uv_layers.active or copy.data.uv_layers.new(name=source.data.uv_layers.active.name)
+            layer.data.foreach_set("uv", values)
     if high:
         path_of = {obj: path for path, obj in objects.items()}
         _PAIRS = [(obj, high[path_of[obj]]) for obj in targets]

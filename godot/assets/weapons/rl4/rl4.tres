@@ -16,4 +16,4 @@ normal_texture = ExtResource("2_normal")
 ao_enabled = true
 ao_texture = ExtResource("3_orm")
 ao_light_affect = 0.3
-metadata/detail_repeat = 27.61
+metadata/detail_repeat = 21.71
