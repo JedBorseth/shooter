@@ -492,26 +492,50 @@ def cummerbund(body: gear.Body, name: str, z: float, sx: int, seed: int, **props
 
 def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
     """A padded shoulder strap from the front plate over the shoulder to the
-    back plate, bound along both edges with two lengthwise stitch channels."""
+    back plate, bound along both edges with two lengthwise stitch channels.
+
+    It lies on the trapezius, halfway from the neck to the shoulder, its inner
+    edge clear of the collar
+    (closer, it baked a dark blotch onto a balaclava's neck), and wraps the
+    shoulder's slope across its width: each point across it is cast onto the
+    body, then pulled halfway toward a straight line across, as a stiff
+    padded strap bridges small hollows but not the shoulder's fall."""
     k = 24
-    path = []
-    for i in range(k):
-        t = i / (k - 1)
-        ang = math.pi * t
-        x = sx * (0.09 + 0.012 * math.sin(ang))
+    width = 0.064
+    angs = np.linspace(0.0, math.pi, k)
+
+    def ray(u, ang):
+        x = sx * (0.115 + 0.008 * math.sin(ang)) + u
         origin = Vector((x, -math.cos(ang) * 0.6, top + 0.02 + math.sin(ang) * 0.6))
         target = Vector((x, 0.0, top - 0.05))
+        return origin, target
+
+    path = []
+    for ang in angs:
+        origin, target = ray(0.0, ang)
         hit = body.surface(origin, target - origin, None)
         path.append(hit + (origin - target).normalized() * 0.005)
     path = np.array([tuple(q) for q in path])
     seg = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     length = seg[-1]
-    width = 0.064
+
+    def cast(u, v):
+        ang = float(np.interp(v, seg, angs))
+        origin, target = ray(u, ang)
+        centre = Vector(tuple(np.stack([np.interp(v, seg, path[:, i]) for i in range(3)])))
+        hit = body.surface(origin, target - origin, None)
+        if hit is None:
+            return centre + Vector((u, 0.0, 0.0))
+        return hit + (origin - target).normalized() * 0.005
+
+    across = smooth_cast(cast, (-width / 2, width / 2), (0.0, length), 5, k)
 
     def pts_fn(U, V):
         # U across the strap, V along it.
+        wrapped = across(U, V)
         along = np.stack([np.interp(V, seg, path[:, i]) for i in range(3)], axis=-1)
-        return along + np.stack([U, np.zeros_like(U), np.zeros_like(U)], axis=-1)
+        flat = along + np.stack([U, np.zeros_like(U), np.zeros_like(U)], axis=-1)
+        return flat * 0.5 + wrapped * 0.5
 
     def detail(p, n, u, v, edge, rows):
         binding = 0.006
@@ -528,9 +552,23 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
         worn(rows, p, edge, seed)
         return off
 
-    centre = Vector((sx * 0.09, 0.0, top - 0.05))
-    return shell(f"shoulder_strap_{sx}", pts_fn, (-width / 2, width / 2), (0.0, length), 0.0, (4, 20), 0.014, 0.006,
-                 "vest", "strap", lambda c: c - centre, detail=detail, seed=seed, offset=1.0, **props)
+    centre = Vector((sx * 0.115, 0.0, top - 0.05))
+    props.pop("bones", None)
+    low = shell(f"shoulder_strap_{sx}", pts_fn, (-width / 2, width / 2), (0.0, length), 0.0, (5, 20), 0.014, 0.006,
+                "vest", "strap", lambda c: c - centre, detail=detail, seed=seed, offset=1.0, **props)
+    # The strap rides with the chest: only its crown over the trapezius takes
+    # a share of the collar bone. Weighted from the body (mostly the collar
+    # bone back there), its back half swung up off the shoulder blade as a
+    # raised arm turned the collar bone, and stood out as a slab.
+    chest = low.vertex_groups.new(name="DEF-spine.003")
+    collar = low.vertex_groups.new(name="DEF-shoulder." + ("L" if sx > 0 else "R"))
+    for v in low.data.vertices:
+        share = 0.45 * float(smoothstep(top + 0.02, top + 0.09, v.co.z))
+        chest.add([v.index], 1.0 - share, "REPLACE")
+        if share > 1e-4:
+            collar.add([v.index], share, "REPLACE")
+    low["prebound"] = True
+    return low
 
 
 # --- Pouches ------------------------------------------------------------------------------
@@ -761,7 +799,7 @@ def plate_carrier(body: gear.Body, chest_z: tuple[float, float]) -> list[bpy.typ
     rx = body.surface(Vector((0.6, -0.02, lo + 0.12)), Vector((-1, 0, 0))).x + 0.03
     out += radio("radio", Vector((rx, -0.0, lo + 0.1)), Matrix.Rotation(math.radians(90), 3, "Z"), bones=spine)
     # A tourniquet on the right shoulder strap, and the drag handle on the back.
-    out.append(gear.cylinder("tourniquet", Vector((-0.09, -0.135, hi - 0.03)), Vector((-0.09, -0.13, hi + 0.06)), 0.017, "webbing", "strap",
+    out.append(gear.cylinder("tourniquet", Vector((-0.115, -0.135, hi - 0.03)), Vector((-0.115, -0.13, hi + 0.06)), 0.017, "webbing", "strap",
                              segments=10, bones=spine))
     by = max(v.co.y for v in back.data.vertices)
     out.append(soft_box("drag_handle", Vector((0.0, by + 0.012, hi - 0.01)), (0.1, 0.02, 0.03), 0.006, "webbing", "strap",

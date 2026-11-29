@@ -535,6 +535,66 @@ def legs_by_side(obj, crotch: float):
     log(f"{obj.name}: legs weighted by side below {crotch:.2f} m ({len(np.unique(roots[low]))} pieces below the crotch)")
 
 
+def shin_rigid(obj, frames: dict, top: float, fade: float):
+    """Makes the cloth near the ankle follow the shin bone alone, up to `top`
+    metres above the ankle joint and easing back to its own weights over
+    `fade` above that: the trouser leg bloused over a boot moves with the
+    band that holds it (rigid to the shin), so it never slides inside the
+    band's top edge as the foot flexes."""
+    names, w = group_weights(obj)
+    co = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
+    for s, sign in (("L", 1.0), ("R", -1.0)):
+        bone = f"DEF-shin.{s}"
+        if bone not in names:
+            obj.vertex_groups.new(name=bone)
+            names.append(bone)
+            w = np.concatenate([w, np.zeros((len(w), 1))], axis=1)
+        ankle = np.array(tuple(frames[f"DEF-foot.{s}"][0]))
+        knee = np.array(tuple(frames[bone][0]))
+        up = (knee - ankle) / np.linalg.norm(knee - ankle)
+        h = (co - ankle) @ up
+        k = np.clip((top + fade - h) / fade, 0.0, 1.0) * ((co[:, 0] * sign) > 0) * (co[:, 2] < knee[2])
+        onehot = np.zeros(len(names))
+        onehot[names.index(bone)] = 1.0
+        w = w * (1.0 - k[:, None]) + onehot[None, :] * k[:, None]
+    for i, g in enumerate(obj.vertex_groups):
+        nz = np.nonzero(w[:, i] > 1e-4)[0]
+        zero = np.nonzero(w[:, i] <= 1e-4)[0]
+        if len(zero):
+            g.remove([int(v) for v in zero])
+        for v in nz:
+            g.add([int(v)], float(w[v, i]), "REPLACE")
+    log(f"{obj.name}: rigid to the shin up to {top:.2f} m above the ankle")
+
+
+def waist_on_hips(obj, start: float, full: float):
+    """Moves the thighs' weights to the hips above `start`, all of them above
+    `full`: the waistband follows the pelvis, as the belt over it does
+    (blender_vest.belt), and a raised thigh no longer pulls the front of the
+    waistband down off the shirt (it opened a hole there in the aim pose)."""
+    names, w = group_weights(obj)
+    if "DEF-hips" not in names:
+        obj.vertex_groups.new(name="DEF-hips")
+        names.append("DEF-hips")
+        w = np.concatenate([w, np.zeros((len(w), 1))], axis=1)
+    co = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
+    k = np.clip((co[:, 2] - start) / (full - start), 0.0, 1.0)
+    hips = names.index("DEF-hips")
+    for i, n in enumerate(names):
+        if n.startswith(("DEF-thigh.", "DEF-shin.")):
+            take = w[:, i] * k
+            w[:, i] -= take
+            w[:, hips] += take
+    for i, g in enumerate(obj.vertex_groups):
+        nz = np.nonzero(w[:, i] > 1e-4)[0]
+        zero = np.nonzero(w[:, i] <= 1e-4)[0]
+        if len(zero):
+            g.remove([int(v) for v in zero])
+        for v in nz:
+            g.add([int(v)], float(w[v, i]), "REPLACE")
+    log(f"{obj.name}: waist on the hips above {start:.2f} m")
+
+
 def keep_body_region(obj, bones: tuple[str, ...], threshold: float):
     """Deletes the body's vertices that mostly follow other bones: they are
     under clothes, and would only poke through them."""
@@ -1381,6 +1441,10 @@ def main():
                 transfer_weights(o, mannequin, allowed=tuple(o["bones"]), smooth=4 if o["role"] == "boots" else 0)
             if o.get("legs_by_side"):
                 legs_by_side(o, o["legs_by_side"])
+            if o.get("shin_rigid"):
+                shin_rigid(o, rest_frames(ual), *o["shin_rigid"])
+            if o.get("waist_on_hips"):
+                waist_on_hips(o, *o["waist_on_hips"])
             if o.get("unwrap"):
                 import blender_gear
 
