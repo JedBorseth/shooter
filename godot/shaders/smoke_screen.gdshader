@@ -78,6 +78,13 @@ uniform float cloud_radius = 5.0;
 uniform float variation = 0.0;
 /// How much of a billow's thinner parts the rim eats away (0 to 1).
 uniform float ragged = 0.0;
+/// Mip bias for the flipbook: above 0 softens each billow's lobes.
+uniform float soften = 0.0;
+/// How far each billow's own light is pulled toward an even middle grey (0
+/// to 1). A billow's thick middle shades itself and its thin rim glows, which
+/// outlines every ball in a bank; flattened, neighbouring billows blend into
+/// one body and the bank's shape comes from the cloud's rounding instead.
+uniform float flatten = 0.0;
 /// The ground the cloud popped on (world height), per cloud.
 instance uniform float ground_y = -1000.0;
 /// The cloud's centre (world), per cloud, for `rounding` and `ragged`.
@@ -156,13 +163,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 tex = texture(flipbook, UV);
-	vec4 tex_b = texture(flipbook_b, UV);
+	vec4 tex = texture(flipbook, UV, soften);
+	vec4 tex_b = texture(flipbook_b, UV, soften);
 	if (blend > 0.0) {
-		tex = mix(tex, texture(flipbook, next_uv), blend);
-		tex_b = mix(tex_b, texture(flipbook_b, next_uv), blend);
+		tex = mix(tex, texture(flipbook, next_uv, soften), blend);
+		tex_b = mix(tex_b, texture(flipbook_b, next_uv, soften), blend);
 	}
-	float mean = sixway_ambient(tex, tex_b);
+	float mean = mix(sixway_ambient(tex, tex_b), 0.38, flatten);
 #if SIXWAY_PIXEL
 	// The sky lights the billow by its mean response; light() adds each
 	// light through the six-way blend, relative to it.
@@ -171,7 +178,7 @@ void fragment() {
 	lit_mean = max(mean, 0.02);
 	ALBEDO = tint.rgb * mean * light_gain * shade;
 #else
-	float sun = sixway_light(tex, tex_b, normalize(sun_cell));
+	float sun = mix(sixway_light(tex, tex_b, normalize(sun_cell)), 0.38, flatten);
 	ALBEDO = tint.rgb * mix(mean, sun, sun_share) * light_gain * shade;
 #endif
 	ROUGHNESS = 1.0;
@@ -194,7 +201,7 @@ void fragment() {
 #if SIXWAY_PIXEL
 void light() {
 	vec3 l = vec3(dot(LIGHT.xy, cell_x), dot(LIGHT.xy, vec2(-cell_x.y, cell_x.x)), LIGHT.z);
-	float lit = sixway_light(lit_a, lit_b, normalize(l)) / lit_mean;
+	float lit = mix(sixway_light(lit_a, lit_b, normalize(l)) / lit_mean, 1.0, flatten);
 	DIFFUSE_LIGHT += lit * ATTENUATION * LIGHT_COLOR / PI;
 }
 #endif

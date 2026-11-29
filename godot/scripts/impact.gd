@@ -6,7 +6,9 @@ extends Node3D
 ## on metal a few short sparks, chosen by the surface that was hit (`surface`
 ## metadata on the collider). On flesh:
 ## dark, lit blood droplets thrown out along the round and back toward the
-## shooter, and a darker mist. Pooled and reused by `CombatEffects`
+## shooter, a red mist bursting back toward the shooter (drawn a quarter of a
+## metre toward the camera, so the body does not hide it), and a longer
+## spray of mist out along the round. Pooled and reused by `CombatEffects`
 ## (`rust/game/src/effects.rs`), which also keeps the bullet holes and blood
 ## spatter; the sound plays from the shot tracer's pooled voices
 ## (`bullets.rs`), not from here.
@@ -81,6 +83,7 @@ var _rough: Material
 @onready var _blood_exit: GPUParticles3D = $BloodExit
 @onready var _blood_back: GPUParticles3D = $BloodBack
 @onready var _mist: GPUParticles3D = $BloodMist
+@onready var _spray: GPUParticles3D = $BloodSpray
 
 
 func _ready() -> void:
@@ -118,11 +121,13 @@ func setup(
 
 	var dust_material := (_dust.draw_pass_1 as QuadMesh).material as ShaderMaterial
 	dust_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
-	var mist_material := (_mist.draw_pass_1 as QuadMesh).material as ShaderMaterial
-	mist_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
-	_mist.set_instance_shader_parameter(&"variant", 2.0)
+	for mist: GPUParticles3D in [_mist, _spray]:
+		var mist_material := (mist.draw_pass_1 as QuadMesh).material as ShaderMaterial
+		mist_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
+	for mist: GPUParticles3D in [_mist, _spray]:
+		mist.set_instance_shader_parameter(&"variant", 2.0)
 	_dust.set_instance_shader_parameter(&"variant", 1.0 if surface in DIRT_PUFF else 0.0)
-	for emitter: GPUParticles3D in [_blood_exit, _blood_back, _mist]:
+	for emitter: GPUParticles3D in [_blood_exit, _blood_back, _mist, _spray]:
 		emitter.visible = flesh
 		if flesh:
 			emitter.restart()
