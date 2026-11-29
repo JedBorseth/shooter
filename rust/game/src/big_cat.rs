@@ -22,7 +22,7 @@ use godot::classes::animation::LoopMode;
 use godot::classes::{
     AnimationPlayer, AudioStream, AudioStreamOggVorbis, AudioStreamPlayer, AudioStreamPlayer3D,
     BoneAttachment3D, GDScript, INode3D, Node, Node3D, OmniLight3D, PackedScene, ResourceLoader,
-    Skeleton3D,
+    Script, Skeleton3D,
 };
 use godot::prelude::*;
 use shooter_sim::big_cat::{self, Action};
@@ -210,7 +210,7 @@ impl BigCat {
     pub fn current_animation(&self) -> GString {
         self.anim
             .as_ref()
-            .map_or_else(GString::new, |a| a.get_current_animation().into())
+            .map_or_else(GString::new, |a| (&a.get_current_animation()).into())
     }
 
     /// Applies the latest server snapshot state for the boss.
@@ -329,7 +329,7 @@ impl BigCat {
 
 impl BigCat {
     fn load_model(&mut self) {
-        let loader = ResourceLoader::singleton();
+        let mut loader = ResourceLoader::singleton();
         let (path, placeholder) = if loader.exists(MODEL_GLB) {
             (MODEL_GLB, false)
         } else {
@@ -448,7 +448,7 @@ impl BigCat {
             return None;
         }
         let mut attach = BoneAttachment3D::new_alloc();
-        attach.set_name(&format!("Socket_{name}"));
+        attach.set_name(name);
         attach.set_bone_name(name);
         skeleton.add_child(&attach);
         Some(attach.upcast())
@@ -457,11 +457,12 @@ impl BigCat {
     fn attach_socket_vfx(&mut self) {
         let trail_script = try_load::<GDScript>(TRAIL_SCRIPT).ok();
         if let Some(script) = &trail_script {
+            let script_ref = script.clone().upcast::<Script>();
             for socket_name in ["eye_L", "eye_R"] {
                 if let Some(mut socket) = self.find_socket(socket_name) {
                     let mut trail = godot::classes::MeshInstance3D::new_alloc();
                     trail.set_name(&format!("Trail_{socket_name}"));
-                    trail.set_script(&script.clone().to_variant());
+                    trail.set_script(&script_ref);
                     trail.set(
                         "trail_color",
                         &Color::from_rgba(0.38, 0.88, 1.0, 0.9).to_variant(),
@@ -478,7 +479,7 @@ impl BigCat {
                 if let Some(mut socket) = self.find_socket(socket_name) {
                     let mut trail = godot::classes::MeshInstance3D::new_alloc();
                     trail.set_name(&format!("Trail_{socket_name}"));
-                    trail.set_script(&script.clone().to_variant());
+                    trail.set_script(&script_ref);
                     trail.set(
                         "trail_color",
                         &Color::from_rgba(0.75, 0.94, 1.0, 0.92).to_variant(),
@@ -492,6 +493,8 @@ impl BigCat {
                 }
             }
         }
+        // Ensure weak_spot bone socket is also bound when present on the skeleton.
+        let _ = self.find_socket("weak_spot");
         // Subtle shadowless icy-blue head light for the glowing eyes (Medium/High).
         if let Some(mut head) = self.find_socket("head") {
             let mut light = OmniLight3D::new_alloc();
@@ -518,25 +521,26 @@ impl BigCat {
                 play_3d(&mut self.sfx.arrival_roar);
             }
             Action::SwipeWindup => {
-                self.play_anim("swipe", 0.1, 0.85);
+                self.play_anim("swipe", 0.1, 1.0);
                 play_3d(&mut self.sfx.hiss);
             }
             Action::SwipeAct => {
+                self.ensure_phase_anim("swipe", 0.06, 1.0, 0.70);
                 self.set_paw_trails(true);
                 play_3d(&mut self.sfx.swipe_whoosh);
             }
             Action::PounceWindup => {
-                self.play_anim("pounce", 0.12, 0.8);
+                self.play_anim("pounce", 0.12, 1.0);
                 play_3d(&mut self.sfx.growl);
             }
             Action::PounceFlight => {
-                self.play_anim("pounce", 0.08, 1.25);
+                self.ensure_phase_anim("pounce", 0.08, 1.0, 1.10);
             }
             Action::RoarWindup => {
-                self.play_anim("roar", 0.12, 0.85);
+                self.play_anim("roar", 0.12, 1.0);
             }
             Action::RoarAct => {
-                self.play_anim("roar", 0.08, 1.0);
+                self.ensure_phase_anim("roar", 0.08, 1.0, 0.80);
                 self.on_yowl();
             }
             Action::Smash => {
@@ -577,7 +581,7 @@ impl BigCat {
                 (speed / big_cat::WALK_SPEED).clamp(0.6, 1.4)
             };
             self.ensure_loop_anim(clip, 0.18, pace);
-        } else {
+        } else if !self.playing_one_shot() {
             self.ensure_loop_anim("idle", 0.25, 1.0);
         }
     }
@@ -612,6 +616,33 @@ impl BigCat {
         }
         anim.set_speed_scale(speed);
         anim.play_ex().name(name).custom_blend(blend).done();
+    }
+
+    /// Continues an already-playing windup->strike clip without restarting it,
+    /// or seeks directly to `seek_seconds` when joining mid-action.
+    fn ensure_phase_anim(&mut self, name: &str, blend: f64, speed: f32, seek_seconds: f64) {
+        let Some(anim) = &mut self.anim else {
+            return;
+        };
+        if !anim.has_animation(name) {
+            return;
+        }
+        anim.set_speed_scale(speed);
+        if anim.get_current_animation() != name || !anim.is_playing() {
+            anim.play_ex().name(name).custom_blend(blend).done();
+            anim.seek_ex(seek_seconds).update(true).done();
+        }
+    }
+
+    fn playing_one_shot(&self) -> bool {
+        let Some(anim) = &self.anim else {
+            return false;
+        };
+        if !anim.is_playing() {
+            return false;
+        }
+        let cur = anim.get_current_animation();
+        cur == "swipe" || cur == "pounce" || cur == "roar" || cur == "hit"
     }
 
     fn ensure_loop_anim(&mut self, name: &str, blend: f64, speed: f32) {
@@ -677,7 +708,8 @@ impl BigCat {
         };
         let parent = self
             .base()
-            .get_tree()
+            .is_inside_tree()
+            .then(|| self.base().get_tree())
             .and_then(|t| t.get_current_scene())
             .or_else(|| self.base().get_parent());
         if let Some(mut parent) = parent {

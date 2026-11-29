@@ -252,6 +252,7 @@ impl SoldierFrame {
             },
             kneel: self.kneel(),
             slope: self.slope,
+            big_cat: false,
         }
     }
 

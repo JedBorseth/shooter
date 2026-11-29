@@ -75,6 +75,7 @@ fn zone_colour(zone: HitZone) -> Color {
 }
 
 struct Part {
+    zone: HitZone,
     body: Gd<StaticBody3D>,
     shape: Option<Gd<CapsuleShape3D>>,
     sphere_shape: Option<Gd<SphereShape3D>>,
@@ -309,6 +310,7 @@ impl HitboxRig {
         body.add_child(&mesh);
         self.base_mut().add_child(&body);
         Part {
+            zone: hb.zone,
             body,
             shape,
             sphere_shape,
@@ -320,6 +322,10 @@ impl HitboxRig {
 }
 
 fn place(part: &mut Part, hb: &Hitbox) {
+    if part.zone != hb.zone {
+        part.zone = hb.zone;
+        part.body.set_meta("hit_zone", &hb.zone.name().to_variant());
+    }
     let a = to_godot(hb.a);
     let b = to_godot(hb.b);
     let mid = (a + b) * 0.5;

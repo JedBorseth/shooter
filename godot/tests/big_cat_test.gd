@@ -45,7 +45,7 @@ func _run() -> void:
 	)
 
 	var model: Node = boss.get_node("Model")
-	for socket_name: String in ["head", "eye_L", "eye_R", "paw_FL", "paw_FR"]:
+	for socket_name: String in ["head", "weak_spot", "eye_L", "eye_R", "paw_FL", "paw_FR"]:
 		_check(
 			model.find_child(socket_name, true, false) != null,
 			"socket '%s' present on rig" % socket_name
@@ -71,7 +71,7 @@ func _run() -> void:
 	var hitboxes: Node = boss.get_node("Hitboxes")
 	var shapes: Array = hitboxes.call(&"shapes")
 	_check(shapes.size() == 13, "BigCat exposes 13 hit zones, got %d" % shapes.size())
-	if shapes.size() > 0:
+	if shapes.size() > 1:
 		var head: Array = shapes[0]
 		_check(String(head[0]) == "head", "index 0 is head weak spot")
 		var head_pos: Vector3 = head[1]
@@ -79,6 +79,11 @@ func _run() -> void:
 		_check(
 			head_pos.y > 3.0 and head_r > 0.5,
 			"head hitbox matches 3.8 m giant scale (y=%.2f, r=%.2f)" % [head_pos.y, head_r]
+		)
+		var snout_body: Node = hitboxes.get_child(1)
+		_check(
+			String(snout_body.get_meta(&"hit_zone", "")) == "head",
+			"snout hitbox body updates hit_zone metadata to head"
 		)
 
 	# Walk, run, swipe telegraph & strike, pounce, roar shockwave, hit, death.
@@ -92,16 +97,37 @@ func _run() -> void:
 
 	boss.net_apply(Vector3.ZERO, 0.0, Vector3.ZERO, 5, 0.95, 0.8)
 	_check(String(boss.current_animation()) == "swipe", "swipe windup plays swipe")
+	await _frames(4)
+	var swipe_t := anim.current_animation_position if anim != null else 0.0
 	boss.net_apply(Vector3.ZERO, 0.0, Vector3.ZERO, 6, 0.95, 0.8)
+	_check(
+		anim == null or anim.current_animation_position >= swipe_t,
+		"swipe act continues windup clip without resetting"
+	)
 	await _frames(3)
 
 	boss.net_apply(Vector3.ZERO, 0.0, Vector3.ZERO, 7, 0.9, 0.5)
 	_check(String(boss.current_animation()) == "pounce", "pounce windup plays pounce")
+	await _frames(4)
+	var pounce_t := anim.current_animation_position if anim != null else 0.0
+	boss.net_apply(Vector3.ZERO, 0.0, Vector3.ZERO, 8, 0.9, 0.5)
+	_check(
+		anim == null or anim.current_animation_position >= pounce_t,
+		"pounce flight continues windup clip without resetting"
+	)
 	boss.on_pounce_land()
 	await _frames(2)
 
+	boss.net_apply(Vector3.ZERO, 0.0, Vector3.ZERO, 9, 0.8, 0.0)
+	_check(String(boss.current_animation()) == "roar", "roar windup plays roar")
+	await _frames(4)
+	var roar_t := anim.current_animation_position if anim != null else 0.0
 	boss.net_apply(Vector3.ZERO, 0.0, Vector3.ZERO, 10, 0.8, 0.0)
 	_check(String(boss.current_animation()) == "roar", "roar act plays roar")
+	_check(
+		anim == null or anim.current_animation_position >= roar_t,
+		"roar act continues windup clip without resetting"
+	)
 	await _frames(2)
 	_check(
 		arena.find_child("BigCatShockwave", true, false) != null,
@@ -134,7 +160,7 @@ func _run() -> void:
 	await _frames(8)
 	_check(bool(bar.call(&"is_showing")), "boss health bar shows while boss is active")
 	bar.call(&"set_boss", "The Big Cat", 0.0, 0.0, false)
-	await _frames(30)
+	await _frames(45)
 	_check(not bool(bar.call(&"is_showing")), "boss health bar fades out after death")
 
 	# Boss death spawns collapse burst and disables alive flag.

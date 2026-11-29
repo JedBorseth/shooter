@@ -12,7 +12,7 @@ Zombies matches while the round's zombies keep spawning.
   Loads `godot/assets/characters/big_cat/big_cat.glb` when present and falls
   back to `godot/scenes/zombies/big_cat_placeholder.tscn` with identical
   animations (`idle`, `walk`, `run`, `swipe`, `pounce`, `roar`, `hit`, `death`)
-  and sockets (`head`, `eye_L`, `eye_R`, `paw_FL`, `paw_FR`).
+  and sockets (`head`, `weak_spot`, `eye_L`, `eye_R`, `paw_FL`, `paw_FR`).
 - **HUD:** `godot/scripts/ui/boss_health_bar.gd` (top-centre translucent plate
   matching `hud_paint.gd`, showing health, 7 fur-tier ticks, and fur armour /
   exposed weak-spot status).

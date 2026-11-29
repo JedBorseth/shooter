@@ -57,6 +57,11 @@ func _build_body() -> void:
 	head.position = Vector3(0.0, 0.7, -2.75)
 	body.add_child(head)
 
+	var weak_spot := Node3D.new()
+	weak_spot.name = "weak_spot"
+	weak_spot.position = Vector3(0.0, 0.25, -0.58)
+	head.add_child(weak_spot)
+
 	var skull := _sphere(0.72, cream_mat)
 	skull.name = "Skull"
 	head.add_child(skull)
@@ -115,8 +120,8 @@ func _build_animations() -> void:
 	add_child(player)
 	var lib := AnimationLibrary.new()
 	lib.add_animation(&"idle", _make_idle())
-	lib.add_animation(&"walk", _make_gait(1.1, 0.35, 0.08))
-	lib.add_animation(&"run", _make_gait(0.62, 0.65, 0.18))
+	lib.add_animation(&"walk", _make_gait(1.2, 0.35, 0.08))
+	lib.add_animation(&"run", _make_gait(0.8, 0.65, 0.18))
 	lib.add_animation(&"swipe", _make_swipe())
 	lib.add_animation(&"pounce", _make_pounce())
 	lib.add_animation(&"roar", _make_roar())
@@ -127,15 +132,15 @@ func _build_animations() -> void:
 
 func _make_idle() -> Animation:
 	var a := Animation.new()
-	a.length = 2.0
+	a.length = 3.2
 	a.loop_mode = Animation.LOOP_LINEAR
 	_pos_track(
 		a,
 		^"BodyPivot:position",
 		[
 			[0.0, Vector3(0.0, 2.95, 0.0)],
-			[1.0, Vector3(0.0, 3.04, 0.0)],
-			[2.0, Vector3(0.0, 2.95, 0.0)],
+			[1.6, Vector3(0.0, 3.04, 0.0)],
+			[3.2, Vector3(0.0, 2.95, 0.0)],
 		]
 	)
 	return a
@@ -166,16 +171,16 @@ func _make_gait(length: float, swing: float, bob: float) -> Animation:
 
 func _make_swipe() -> Animation:
 	var a := Animation.new()
-	a.length = 0.95
-	_rot_x_track(a, ^"LegFR:rotation:x", [[0.0, 0.0], [0.45, -1.35], [0.7, 0.95], [0.95, 0.0]])
+	a.length = 1.55
+	_rot_x_track(a, ^"LegFL:rotation:x", [[0.0, 0.0], [0.7, -1.35], [0.95, 0.95], [1.55, 0.0]])
 	_pos_track(
 		a,
 		^"BodyPivot:position",
 		[
 			[0.0, Vector3(0.0, 2.95, 0.0)],
-			[0.45, Vector3(0.0, 3.35, 0.3)],
-			[0.7, Vector3(0.0, 2.85, -0.35)],
-			[0.95, Vector3(0.0, 2.95, 0.0)],
+			[0.7, Vector3(0.0, 3.35, 0.3)],
+			[0.95, Vector3(0.0, 2.85, -0.35)],
+			[1.55, Vector3(0.0, 2.95, 0.0)],
 		]
 	)
 	return a
@@ -183,35 +188,35 @@ func _make_swipe() -> Animation:
 
 func _make_pounce() -> Animation:
 	var a := Animation.new()
-	a.length = 1.1
+	a.length = 2.9
 	_pos_track(
 		a,
 		^"BodyPivot:position",
 		[
 			[0.0, Vector3(0.0, 2.95, 0.0)],
-			[0.55, Vector3(0.0, 2.1, 0.45)],
-			[0.85, Vector3(0.0, 3.2, -0.4)],
-			[1.1, Vector3(0.0, 2.95, 0.0)],
+			[1.1, Vector3(0.0, 2.1, 0.45)],
+			[1.9, Vector3(0.0, 3.2, -0.4)],
+			[2.9, Vector3(0.0, 2.95, 0.0)],
 		]
 	)
-	_rot_x_track(a, ^"BodyPivot:rotation:x", [[0.0, 0.0], [0.55, 0.22], [0.85, -0.25], [1.1, 0.0]])
+	_rot_x_track(a, ^"BodyPivot:rotation:x", [[0.0, 0.0], [1.1, 0.22], [1.9, -0.25], [2.9, 0.0]])
 	return a
 
 
 func _make_roar() -> Animation:
 	var a := Animation.new()
-	a.length = 1.6
+	a.length = 2.6
 	_pos_track(
 		a,
 		^"BodyPivot:position",
 		[
 			[0.0, Vector3(0.0, 2.95, 0.0)],
-			[0.35, Vector3(0.0, 3.45, 0.25)],
-			[1.25, Vector3(0.0, 3.35, 0.1)],
-			[1.6, Vector3(0.0, 2.95, 0.0)],
+			[0.8, Vector3(0.0, 3.45, 0.25)],
+			[2.2, Vector3(0.0, 3.35, 0.1)],
+			[2.6, Vector3(0.0, 2.95, 0.0)],
 		]
 	)
-	_rot_x_track(a, ^"BodyPivot:rotation:x", [[0.0, 0.0], [0.35, 0.28], [1.25, 0.18], [1.6, 0.0]])
+	_rot_x_track(a, ^"BodyPivot:rotation:x", [[0.0, 0.0], [0.8, 0.28], [2.2, 0.18], [2.6, 0.0]])
 	return a
 
 
@@ -232,17 +237,17 @@ func _make_hit() -> Animation:
 
 func _make_death() -> Animation:
 	var a := Animation.new()
-	a.length = 2.0
+	a.length = 4.0
 	_pos_track(
 		a,
 		^"BodyPivot:position",
 		[
 			[0.0, Vector3(0.0, 2.95, 0.0)],
-			[1.1, Vector3(0.0, 1.05, 0.3)],
-			[2.0, Vector3(0.0, 0.9, 0.3)]
+			[1.6, Vector3(0.0, 1.05, 0.3)],
+			[4.0, Vector3(0.0, 0.9, 0.3)],
 		]
 	)
-	_rot_z_track(a, ^"BodyPivot:rotation:z", [[0.0, 0.0], [1.1, 1.35], [2.0, 1.48]])
+	_rot_z_track(a, ^"BodyPivot:rotation:z", [[0.0, 0.0], [1.6, 1.35], [4.0, 1.48]])
 	return a
 
 
