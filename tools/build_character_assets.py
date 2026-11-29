@@ -118,6 +118,10 @@ SOURCES = {
     ),
     "skins02": (f"{MH}/skins02/skins02_cc0.zip", "1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae"),
     "hands01": (f"{MH}/hands01/hands01_cc0.zip", "b874210dc3a9a179b73a3dd04976bc27521f47f985d106ce46fb45a480ee1701"),
+    # The zombies' cargo trousers, sweater, and ankle boots.
+    "pants01": (f"{MH}/pants01/pants01_cc0.zip", "e4e0ec60db34f279be291a83cfd7b342a7c5cf09bb7676682a5f39f4f6ac4ad9"),
+    "shirts01": (f"{MH}/shirts01/shirts01_cc0.zip", "a5a723b0e84a109bb190fcfeac7f1de4138d875da3e30fe5b3340eac9f38bcd3"),
+    "shoes01": (f"{MH}/shoes01/shoes01_cc0.zip", "ded3f70428505eabbf1f6d7b5f61196a7366ef20757103d276ad0ed336c35ada"),
     # A scanned plain-weave nylon (ambientCG, CC0): the plate carrier's and
     # pouches' weave, mottling, and roughness (tools/blender_hilo.py).
     "fabric075": ("https://ambientcg.com/get?file=Fabric075_2K-JPG.zip",
@@ -466,6 +470,8 @@ def asset_paths(src: dict[str, Path]) -> dict[str, str]:
         "eyes": sys_ / "eyes/low-poly/low-poly.mhclo",
         "skin_young_caucasian_male": sys_ / "skins/young_caucasian_male/young_caucasian_male.mhmat",
         # Civilian clothes and bodies for the zombies.
+        "cargo": src["pants01"] / "clothes/cortu_cargo_pants/cortu_cargo_pants.mhclo",
+        "shirt": src["shirts01"] / "clothes/toigo_fisherman_sweater/toigo_fisherman_sweater.mhclo",
         "overalls": sys_ / "clothes/male_worksuit01/male_worksuit01.mhclo",
         "jacket": sys_ / "clothes/male_casualsuit05/male_casualsuit05.mhclo",
         "tshirt": sys_ / "clothes/male_casualsuit06/male_casualsuit06.mhclo",

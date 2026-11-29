@@ -387,6 +387,9 @@ def shell(name, pts_fn, u_range, v_range, corner, res_low, thickness, bevel, rol
             gear.thicken(obj, thickness, bevel=min(bevel, thickness * 0.45), segments=2, offset=offset)
         out.append(obj)
     pair(out[0], out[1], cage=0.006, ray=0.014)
+    # Panels carry pouches, straps, and the radio: the short-range contact
+    # bake (blender_hilo.contact_shadow) sits each in a dark crease.
+    out[1]["contact"] = 1.6
     return out[0]
 
 
