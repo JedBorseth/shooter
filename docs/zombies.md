@@ -555,6 +555,17 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   soldiers' rig. Far from the camera, they animate every second frame beyond
   18 m and every fourth beyond 32 m. A killed zombie falls as a ragdoll and
   lies for 10 s.
+- **Eyes.** A zombie's eyes burn amber, as Black Ops' zombies' do (Black Ops
+  III's Shadows of Evil and The Giant: two hot points that read across a dark
+  map before the body does). The eyeballs glow in the character shader, and a
+  small camera-facing card sits on each one (`shaders/zombie_eye_glow.gdshader`,
+  placed on the body's own eyeballs by `add_zombie_eyes` in
+  `rust/game/src/character/rig.rs`): a hot core in a soft halo, pulled 3.5 cm
+  toward the camera so lids and brow do not swallow it, depth tested, and
+  never under about 3 pixels across, so a zombie's eyes still read at 15 to
+  30 m in the dark. They go out when it dies. Zombies also carry a faint warm
+  rim of the fire-lit sky (`palette.rs`), so a body in moonlight or shade
+  keeps its silhouette.
 - **Sound.** The OpenGameArt CC0 recordings supply zombie groans, attacks,
   and deaths. Everything else plays through hooks that wait for their files:
   one table, `SOUNDS` in `scripts/zombies_audio.gd` (with the same paths in
@@ -612,6 +623,11 @@ The layout and lighting are described in [maps.md](maps.md).
     only its zones, and every window's approach clear for a zombie.
   - `menu` covers title navigation and joining by address.
 - **Captures.** The `capture_zombies_*.gd` scripts take the screenshots.
+  `capture_zombie_characters.gd` shoots the zombie and hound bodies in
+  Warehouse's night lighting (by a fire, in moonlight, in shade; 2, 6, and
+  15 m; idle, walking, running, attacking, dying; a horde of 24), and its
+  `perf` set prints the GPU time of 24 zombies and 4 hounds on screen against
+  the same views empty.
 
 ## Reference
 
