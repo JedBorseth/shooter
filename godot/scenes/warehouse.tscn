@@ -54109,7 +54109,7 @@ distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
 [node name="SootWallStartE" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 43.9, 2.6, -16.5)
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 2.6, -16.5)
 size = Vector3(3.2, 0.42, 3.4)
 texture_albedo = ExtResource("fire_carbon")
 modulate = Color(1, 1, 1, 0.9)
@@ -54127,7 +54127,7 @@ distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
 [node name="SootWallHallW" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(0, 0, -1, -1, 0, 0, 0, 1, 0, -16.8, 2.5, 11.5)
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -16.8, 2.5, 11.5)
 size = Vector3(3.6, 0.42, 3.4)
 texture_albedo = ExtResource("fire_carbon")
 modulate = Color(1, 1, 1, 0.9)
@@ -54136,7 +54136,7 @@ distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
 [node name="SootWallHallE" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 43.9, 2.8, 19.5)
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 2.8, 19.5)
 size = Vector3(3.8, 0.42, 3.8)
 texture_albedo = ExtResource("fire_carbon")
 modulate = Color(1, 1, 1, 0.9)
@@ -54154,7 +54154,7 @@ distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
 [node name="SootWallFieldN" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, -7.5, 2.4, -26.4)
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -7.5, 2.4, -26.4)
 size = Vector3(4.2, 0.42, 3.8)
 texture_albedo = ExtResource("fire_carbon")
 modulate = Color(1, 1, 1, 0.9)
@@ -54381,7 +54381,7 @@ script = ExtResource("zl_12")
 art = "blood_handprints_decal_2"
 
 [node name="HandprintsDoorOffice" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 43.9, 1.4, -10.5)
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 1.4, -10.5)
 visible = false
 size = Vector3(1.2, 0.45, 1.2)
 distance_fade_enabled = true
@@ -54421,7 +54421,7 @@ script = ExtResource("zl_12")
 art = "claw_marks_decal_1"
 
 [node name="ClawMarksBayOne" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, -11.7, 1.5, 33)
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -11.7, 1.5, 33)
 visible = false
 size = Vector3(1.1, 0.45, 1.1)
 distance_fade_enabled = true
@@ -54441,7 +54441,7 @@ script = ExtResource("zl_12")
 art = "scorch_decal_1"
 
 [node name="SootArtProd" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(0, 0, -1, -1, 0, 0, 0, 1, 0, -16.8, 3, -8.8)
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -16.8, 3, -8.8)
 visible = false
 size = Vector3(3.6, 0.45, 3.6)
 distance_fade_enabled = true
@@ -54461,7 +54461,7 @@ script = ExtResource("zl_12")
 art = "graffiti_warning_1"
 
 [node name="GraffitiArt2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 43.9, 2, -4.5)
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 2, -4.5)
 visible = false
 size = Vector3(2.2, 0.45, 1.1)
 distance_fade_enabled = true
@@ -54471,7 +54471,7 @@ script = ExtResource("zl_12")
 art = "graffiti_warning_2"
 
 [node name="GraffitiArt3" type="Decal" parent="ZombiesLayout/Apocalypse/Decals"]
-transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, -4.5, 2.25, -26.44)
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -4.5, 2.25, -26.44)
 visible = false
 size = Vector3(2.4, 0.45, 1.2)
 distance_fade_enabled = true

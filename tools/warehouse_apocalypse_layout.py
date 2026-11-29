@@ -261,13 +261,13 @@ def _euler_transform(x: float, y: float, z: float, rx_deg: float, ry_deg: float,
     return "Transform3D(" + ", ".join(_fmt(v) for v in vals) + ")"
 
 
-# Decal UVs use screen right along local +X and screen up along local +Z.
-# Use a right-handed basis and project on both sides of the wall plane.
+# Transform3D serializes basis rows. Local +X is screen right, +Z is
+# down, and -Y projects into the wall.
 _WALL_DECAL_BASES = {
     "-z": (1, 0, 0, 0, 0, -1, 0, 1, 0),
-    "+z": (-1, 0, 0, 0, 0, 1, 0, 1, 0),
-    "+x": (0, 0, 1, 1, 0, 0, 0, 1, 0),
-    "-x": (0, 0, -1, -1, 0, 0, 0, 1, 0),
+    "+z": (-1, 0, 0, 0, 0, -1, 0, -1, 0),
+    "+x": (0, -1, 0, 0, 0, -1, 1, 0, 0),
+    "-x": (0, 1, 0, 0, 0, -1, -1, 0, 0),
 }
 
 
