@@ -463,7 +463,8 @@ METAL_SETS = {"painted_metal", "container", "corrugated", "tread_plate", "metal_
 NO_WEAR = {
     "rubber", "glass_car", "light_lens", "lens_amber", "tail_lens", "chrome", "plate", "trim_black", "adr_orange",
     "screen_process", "screen_header", "screen_line", "screen_level", "screen_alarm", "paper_white", "key_grey",
-    "rope_tan", "cable_orange", "plastic_white", "fender_black",
+    "rope_tan", "cable_orange", "plastic_white", "fender_black", "mirror_glass", "cab_trim", "cab_lining",
+    "seat_cab", "tape_red", "cap_blue", "cap_green", "cap_yellow",
 }
 
 # Wear levels: the material parameters of world_wear.gdshader. Light for

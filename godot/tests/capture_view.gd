@@ -15,6 +15,9 @@ extends SceneTree
 ## CAPTURE_SETTLE     Seconds to hold each view before saving, so eye
 ##                    adaptation (scripts/eye_adaptation.gd) settles as it
 ##                    would in play (default 0: 30 frames).
+## CAPTURE_FREEZE     Set to 1 to hold the exposure the first view settled
+##                    on for every later view (cube faces for a baked
+##                    reflection: tools/breakwater_reflection.py).
 
 const Benchmark := preload("res://tests/benchmark.gd")
 # MoveParams::eye_height(Standing) in rust/sim/src/movement.rs.
@@ -325,6 +328,11 @@ func _capture(camera: Camera3D, view: Dictionary) -> Error:
 	var until := Time.get_ticks_msec() + int(settle * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await process_frame
+	if OS.get_environment("CAPTURE_FREEZE") == "1":
+		for node in root.find_children("*", "Node", true, false):
+			var script: Script = node.get_script()
+			if script != null and script.resource_path.ends_with("eye_adaptation.gd"):
+				node.process_mode = Node.PROCESS_MODE_DISABLED
 	await RenderingServer.frame_post_draw
 	var path := _out.path_join(view.name + ".png")
 	var error := root.get_texture().get_image().save_png(path)

@@ -1,6 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://shaders/polished_alu.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/maps/breakwater/alu_reflection.png" id="2_refl"]
 
 [resource]
 shader = ExtResource("1_shader")
+shader_parameter/reflection = ExtResource("2_refl")

@@ -152,6 +152,22 @@ LOOKS: dict[str, dict] = {
     "cable_orange": _p((0.8, 0.35, 0.08), 0.6),
     "fitting_grey": _p((0.42, 0.43, 0.44), 0.5),
     "diffuser_lit": _g((0.95, 0.97, 1.0), 3.2),
+    # The road tanker (tools/breakwater_tanker.py): its cab glass (real
+    # glass: the interior shows through), cab interior trim, bumper, mirror
+    # glass, brushed aluminium (fuel tank, rails, couplers), dust caps, and
+    # the red contour tape.
+    "glass_cab": {"special": "glass", "color": (0.03, 0.045, 0.05), "alpha": 0.55},
+    "cab_trim": _p((0.15, 0.155, 0.16), 0.8), "cab_lining": _p((0.42, 0.42, 0.41), 0.9),
+    "seat_cab": _p((0.08, 0.08, 0.09), 0.85), "cab_bar": _p((0.11, 0.115, 0.12), 0.4),
+    "bumper_grey": _p((0.19, 0.195, 0.2), 0.55), "mirror_glass": _p((0.62, 0.64, 0.66), 0.04, 1),
+    "alu_brushed": _p((0.74, 0.75, 0.76), 0.35, 1),
+    "cap_blue": _p((0.08, 0.2, 0.6), 0.5), "cap_green": _p((0.1, 0.45, 0.15), 0.5),
+    "cap_yellow": _p((0.9, 0.75, 0.1), 0.5), "tape_red": _p((0.72, 0.05, 0.04), 0.35),
+    # An LED fitting's board and lenses round the hot optics: lit, not blown.
+    "led_board": _g((0.86, 0.9, 0.95), 0.45),
+    "led_lens": _g((0.9, 0.93, 0.97), 1.1),
+    # Wired safety glass in the island cabinets' doors (clear, a little green).
+    "glass_wired": {"special": "glass", "color": (0.55, 0.64, 0.62), "alpha": 0.2},
     "flood_lit": _g((1.0, 0.97, 0.9), 4.5),
     # The sea: its own shader (shaders/sea.gdshader).
     "sea": {"special": "sea"},
@@ -168,20 +184,6 @@ LOOKS: dict[str, dict] = {
 # boxes, tubes, and lathed wheels. A rigid road tanker (6x2, cab-over, an
 # oval aluminium barrel) after a European fuel distribution truck, and a
 # double-cab site pickup.
-
-
-def _ring(cx, cy, z, hw, hh, n=24, square=0.0):
-    """An oval cross-section ring at z: half-width hw, half-height hh; `square`
-    (0 to 1) pushes it toward a rounded rectangle (a road tanker's barrel)."""
-    pts = []
-    for i in range(n):
-        t = 2 * PI * (i + 0.5) / n
-        c, s = math.cos(t), math.sin(t)
-        k = 1.0 - square * 0.5
-        sx = math.copysign(abs(c) ** k, c)
-        sy = math.copysign(abs(s) ** k, s)
-        pts.append((cx + sx * hw, cy + sy * hh, z))
-    return pts
 
 
 def truck_wheel(b: Model, x, y, z, r, w, dual=False, rim="steel_grey"):
@@ -231,182 +233,6 @@ def _mudguard(b: Model, x0, x1, y, z, r, look="rubber"):
             for rr in (r + 0.07, r + 0.13):
                 pts += [(xx, y + math.sin(a) * rr, z + math.cos(a) * rr) for xx in (x0, x1)]
         b.hull(pts, look)
-
-
-def _cab_over(b: Model, z0, z1, look, hw=1.24, floor=0.95, top=3.15):
-    """A cab-over truck cab from z0 (back) to z1 (front): a rolled-edge
-    shell, a raked windscreen in a black surround, side glass in its doors,
-    door seams and handles, a grille, a bumper with lamps, steps, mirrors on
-    arms, a sun visor, and a roof beacon."""
-
-    def section(z, yb, yt, ws=1.0, tw=1.0):
-        w = hw * ws
-        return [(-0.96 * w, yb, z), (0.96 * w, yb, z), (w, yb + 0.1, z), (w, yt - 0.25, z),
-                (0.92 * w * tw, yt, z), (-0.92 * w * tw, yt, z), (-w, yt - 0.25, z), (-w, yb + 0.1, z)]
-
-    rake = 0.22
-    stations = [(z0, floor, top - 0.05, 0.97, 0.96), (z0 + 0.06, floor, top, 1.0, 1.0), (z1 - rake - 0.12, floor, top, 1.0, 1.0),
-                (z1 - rake * 0.3, floor, top - 0.55, 1.0, 0.99), (z1 - 0.04, floor, 1.9, 1.0, 1.0),
-                (z1, floor + 0.05, 1.8, 0.98, 0.98)]
-    verts, faces = loft([section(*st) for st in stations])
-    b.smooth(verts, faces, look, levels=2)
-    # The windscreen and its black surround, following the rake.
-    zs, ys = z1 - 0.02, 1.88
-    ze, ye = z1 - rake * 0.86, top - 0.2
-    for k, (look_, inset, proud) in enumerate((("trim_black", 0.0, 0.012), ("glass_car", 0.07, 0.02))):
-        b.hull([(s * (hw - 0.06 - inset), yy, zz + proud) for s in (-1, 1)
-                for yy, zz in ((ys + inset, zs - (inset * rake / (ye - ys))), (ye - inset, ze + (inset * rake / (ye - ys))))]
-               + [(s * (hw - 0.06 - inset), yy, zz) for s in (-1, 1)
-                  for yy, zz in ((ys + inset, zs - 0.03), (ye - inset, ze - 0.03))], look_, detail=k == 1)
-    b.box(-hw + 0.1, hw - 0.1, top - 0.14, top - 0.05, z1 - rake - 0.02, z1 - 0.05, "trim_black", bevel=0.02)
-    # Wipers parked along the screen's foot.
-    for x in (-0.55, 0.35):
-        b.tube([(x, ys + 0.04, zs + 0.03), (x + 0.6, ys + 0.08, zs + 0.02)], 0.01, "trim_black", sides=4)
-    # Doors: seams, side glass, handles, and the steps under them.
-    zd0, zd1 = z0 + 0.35, z1 - 0.55
-    for s in (-1, 1):
-        x = s * (hw + 0.004)
-        for zz in (zd0, zd1):
-            b.box(x - 0.004, x + 0.004, floor + 0.15, top - 0.3, zz - 0.006, zz + 0.006, "trim_black", detail=True)
-        b.box(x - 0.004, x + 0.004, floor + 0.15, floor + 0.162, zd0, zd1, "trim_black", detail=True)
-        b.box(x - 0.01, x + 0.01, 1.85, top - 0.35, zd0 + 0.08, zd1 - 0.12, "trim_black", detail=True)
-        b.box(x - 0.015, x + 0.015, 1.9, top - 0.4, zd0 + 0.12, zd1 - 0.16, "glass_car", detail=True)
-        b.box(x - 0.03 * (1 if s < 0 else -1), x + 0.0, 1.55, 1.6, zd0 + 0.12, zd0 + 0.32, "chrome", detail=True)
-        for k, y in enumerate((0.42, 0.72)):
-            b.box(s * (hw - 0.3 + k * 0.08), s * (hw - 0.02), y - 0.03, y, zd0 + 0.1, zd1 - 0.1, "tread_plate",
-                  bevel=0.01)
-        # Mirror arms from the A-pillar and the mirror heads.
-        b.tube([(s * (hw - 0.02), 2.4, z1 - 0.35), (s * (hw + 0.32), 2.55, z1 - 0.2)], 0.018, "trim_black", sides=5,
-               detail=False)
-        b.box(s * (hw + 0.26) - 0.09, s * (hw + 0.26) + 0.09, 2.15, 2.62, z1 - 0.26, z1 - 0.16, "trim_black",
-              bevel=0.02)
-        b.box(s * (hw + 0.26) - 0.075, s * (hw + 0.26) + 0.075, 2.18, 2.59, z1 - 0.27, z1 - 0.265, "chrome",
-              detail=True)
-        # Headlamps and indicators in the bumper corners.
-        b.box(s * (hw - 0.42) - 0.24, s * (hw - 0.42) + 0.24, 0.98, 1.16, z1 + 0.06, z1 + 0.1, "chrome", detail=True)
-        b.box(s * (hw - 0.42) - 0.21, s * (hw - 0.42) + 0.21, 1.0, 1.14, z1 + 0.1, z1 + 0.11, "light_lens",
-              detail=True)
-        b.box(s * (hw - 0.12) - 0.07, s * (hw - 0.12) + 0.07, 1.0, 1.14, z1 + 0.06, z1 + 0.1, "lens_amber",
-              detail=True)
-    # Grille: a black panel with slats under the screen.
-    b.box(-0.8, 0.8, 1.2, 1.78, z1 - 0.01, z1 + 0.025, "trim_black", bevel=0.01)
-    for k in range(6):
-        y = 1.26 + k * 0.085
-        b.box(-0.76, 0.76, y, y + 0.03, z1 + 0.025, z1 + 0.04, "steel_dark", detail=True)
-    b.box(-hw + 0.02, hw - 0.02, 0.6, 0.98, z1 - 0.15, z1 + 0.12, "steel_dark", bevel=0.04)
-    b.box(-0.25, 0.25, 0.68, 0.8, z1 + 0.12, z1 + 0.13, "plate", detail=True)
-    # Roof: an amber beacon bar and a clearance lamp row.
-    b.box(-0.5, 0.5, top, top + 0.06, z0 + 0.6, z0 + 0.8, "trim_black")
-    for x in (-0.38, 0.38):
-        b.cyl("y", top + 0.06, top + 0.2, (x, z0 + 0.7), 0.07, "lens_amber", sides=10, detail=True)
-    for x in (-0.6, -0.2, 0.2, 0.6):
-        b.box(x - 0.04, x + 0.04, top - 0.03, top + 0.02, z1 - rake - 0.1, z1 - rake - 0.04, "lens_amber",
-              detail=True)
-
-
-def _adr_plate(b: Model, z, facing, y=1.5, upper="33", lower="1203"):
-    """An orange ADR hazard plate (Kemler code over UN number)."""
-    b.box(-0.2, 0.2, y - 0.15, y + 0.15, z - 0.008, z + 0.008, "adr_orange", detail=True)
-    b.box(-0.2, 0.2, y - 0.005, y + 0.005, *sorted((z, z + facing * 0.012)), "trim_black", detail=True)
-    yaw = 0.0 if facing > 0 else PI
-    for body, yy in ((upper, y + 0.03), (lower, y - 0.12)):
-        if body:
-            b.text(body, 0.0, yy, z + facing * 0.012, yaw, 0.09, "trim_black", depth=0.002)
-
-
-@model
-def tanker_truck(b: Model, livery=0):
-    """A rigid fuel tanker, 10.2 m long and 2.5 m wide, its cab at +z: a
-    cab-over cab, an oval aluminium (or painted) barrel in five compartments
-    on a chassis with two rear axles, a walkway with a folding rail and the
-    compartment lids on top, the bottom-loading cabinet and hose tubes along
-    the sides, side guards, mudguards, a rear frame with lamps and ladder,
-    and ADR plates."""
-    cab_look = ("truck_white", "car_red", "car_blue")[livery % 3]
-    barrel = "tank_alu" if livery != 1 else "truck_white"
-    hw = 1.25
-    # Chassis rails, cross members, the fuel tank, air tanks, battery box.
-    for x in (-0.45, 0.45):
-        b.box(x - 0.05, x + 0.05, 0.72, 1.0, -4.95, 4.5, "steel_dark")
-    for z in (-4.6, -3.5, -1.0, 1.5, 3.0):
-        b.box(-0.45, 0.45, 0.78, 0.94, z - 0.05, z + 0.05, "steel_dark", detail=True)
-    b.cyl("z", 1.6, 2.5, (0.85, 0.9), 0.32, "steel_galv", sides=16)
-    b.box(-1.18, -0.6, 0.6, 1.15, 1.7, 2.4, "steel_dark", bevel=0.03)
-    for z in (0.2, -1.2):
-        b.cyl("z", z - 0.45, z + 0.45, (0.85, 0.7), 0.13, "steel_grey", sides=12, detail=True)
-    _cab_over(b, 2.55, 5.05, cab_look, hw=hw)
-    # The barrel: an oval, nearly rectangular section with rolled heads,
-    # compartment bands, and a white or aluminium finish.
-    cy, bh = 2.3, 0.98
-    rings = [_ring(0.0, cy, z, hw * k, bh * k, square=0.55) for z, k in
-             ((-4.98, 0.7), (-4.9, 0.94), (-4.78, 1.0), (2.18, 1.0), (2.3, 0.94), (2.38, 0.7))]
-    verts, faces = loft(rings)
-    b.smooth(verts, faces, barrel, levels=2)
-    for z in (-3.4, -2.0, -0.6, 0.8):
-        rv, rf = loft([_ring(0.0, cy, z + dz, hw * 1.012, bh * 1.015, square=0.55) for dz in (-0.03, 0.03)])
-        b.smooth(rv, rf, "steel_galv", levels=1, detail=True)
-    # Walkway, lids, the vapour line, and the folding rail on top.
-    top = cy + bh
-    b.box(-0.32, 0.32, top - 0.02, top + 0.03, -4.7, 2.1, "tread_plate")
-    for z in (-4.1, -2.7, -1.3, 0.1, 1.5):
-        b.cyl("y", top + 0.03, top + 0.13, (0.0, z), 0.28, "steel_galv", sides=16)
-        b.cyl("y", top + 0.13, top + 0.16, (0.0, z), 0.2, "steel_grey", sides=14, detail=True)
-        for k in range(4):
-            t = PI / 4 + k * PI / 2
-            b.box(math.cos(t) * 0.25 - 0.02, math.cos(t) * 0.25 + 0.02, top + 0.1, top + 0.18,
-                  z + math.sin(t) * 0.25 - 0.02, z + math.sin(t) * 0.25 + 0.02, "steel_dark", detail=True)
-    b.tube([(0.45, top + 0.02, -4.7), (0.45, top + 0.02, 2.05)], 0.05, "steel_galv", sides=8, detail=False)
-    for s in (-1, 1):
-        b.tube([(s * 0.62, top + 0.02, -4.6), (s * 0.62, top + 0.12, -4.5), (s * 0.62, top + 0.12, 1.9),
-                (s * 0.62, top + 0.02, 2.0)], 0.022, "safety_yellow", sides=6, detail=False)
-        for z in (-3.5, -1.5, 0.5):
-            b.box(s * 0.62 - 0.015, s * 0.62 + 0.015, top + 0.02, top + 0.12, z - 0.015, z + 0.015, "safety_yellow",
-                  detail=True)
-    # The bottom-loading cabinet behind the cab on the near side: its doors,
-    # API couplers in a row, and the vapour coupler.
-    for s in (-1, 1):
-        x = s * hw
-        b.box(*sorted((x, x - s * 0.5)), 0.6, 1.35, -1.6, 1.2, "steel_grey", bevel=0.02)
-        b.box(*sorted((x, x + s * 0.006)), 0.65, 1.3, -0.2, -0.19, "trim_black", detail=True)
-        b.box(*sorted((x, x + s * 0.006)), 0.95, 1.0, -1.55, 1.15, "trim_black", detail=True)
-        for k in range(5):
-            z = -1.35 + k * 0.5
-            b.cyl("x", *sorted((x, x + s * 0.07)), (0.85, z), 0.05, "steel_galv", sides=12, detail=True)
-            b.cyl("x", *sorted((x + s * 0.07, x + s * 0.09)), (0.85, z), 0.058,
-                  ("steel_dark", "steel_red", "steel_green", "steel_dark", "steel_blue")[k], sides=12, detail=True)
-        # Hose tubes along the sides under the barrel.
-        b.cyl("z", -4.6, -1.8, (s * (hw - 0.14), 1.2), 0.11, "steel_galv", sides=12)
-        b.cyl("z", -1.82, -1.75, (s * (hw - 0.14), 1.2), 0.12, "steel_dark", sides=12, detail=True)
-        # Side guard rails between the axles.
-        for y in (0.55, 0.85):
-            b.box(*sorted((x - s * 0.03, x - s * 0.08)), y - 0.04, y + 0.04, -2.3, -1.75, "steel_grey", bevel=0.01)
-        # Marker lamps along the side.
-        for z in (-4.4, -2.0, 0.4, 2.2):
-            b.box(*sorted((x, x + s * 0.02)), 0.95, 1.0, z - 0.05, z + 0.05, "lens_amber", detail=True)
-    # Wheels: the steered front axle, the driven and the tag axle behind.
-    truck_wheel(b, -hw + 0.18, 0.52, 3.85, 0.52, 0.32)
-    truck_wheel(b, hw - 0.18, 0.52, 3.85, 0.52, 0.32)
-    for z in (-2.8, -4.05):
-        truck_wheel(b, -hw + 0.18, 0.52, z, 0.52, 0.28, dual=True)
-        truck_wheel(b, hw - 0.18, 0.52, z, 0.52, 0.28, dual=True)
-    for s in (-1, 1):
-        _mudguard(b, *sorted((s * (hw - 0.02), s * (hw - 0.62))), 0.52, -3.42, 0.95)
-        b.box(*sorted((s * (hw - 0.05), s * (hw - 0.6))), 0.2, 0.75, -4.75, -4.72, "rubber", detail=True)
-    # The rear frame: bumper, lamp clusters, the ladder, and the plate.
-    b.box(-hw + 0.05, hw - 0.05, 0.45, 0.62, -5.12, -4.95, "steel_dark", bevel=0.02)
-    for s in (-1, 1):
-        x = s * (hw - 0.3)
-        b.box(x - 0.24, x + 0.24, 0.66, 0.84, -5.08, -4.98, "trim_black", bevel=0.01)
-        for k, lk in enumerate(("tail_lens", "lens_amber", "tail_lens", "light_lens")):
-            b.box(x - 0.22 + k * 0.11, x - 0.13 + k * 0.11, 0.69, 0.81, -5.1, -5.08, lk, detail=True)
-    for s in (-1, 1):
-        b.box(s * 0.27 - 0.022, s * 0.27 + 0.022, 0.62, top + 0.9, -5.12, -5.07, "pipe_silver")
-    for k in range(int((top + 0.3 - 0.8) / 0.32)):
-        y = 0.8 + k * 0.32
-        b.cyl("x", -0.25, 0.25, (y, -5.095), 0.016, "pipe_silver", sides=6, detail=True)
-    b.box(-0.26, 0.26, 0.3, 0.42, -5.13, -5.12, "plate", detail=True)
-    _adr_plate(b, -5.14, -1, y=1.05)
-    _adr_plate(b, 5.19, 1, y=0.68, upper="", lower="")
 
 
 @model
@@ -1037,13 +863,51 @@ def filing_cabinet(b: Model, drawers=4, look="locker_grey"):
 @model
 def canopy_flood(b: Model):
     """An LED canopy floodlight on the rack canopy's purlins (hung from y = 0):
-    a finned die-cast body, its lit lens facing down, on a bracket."""
+    a finned die-cast body on a bracket, and under it a lens frame round the
+    LED board: 5 x 3 optics, each a hot point in its own lens, on a dimly lit
+    board (one flat blown-out rectangle read as a placeholder)."""
     b.box(-0.04, 0.04, -0.14, 0.0, -0.18, 0.18, "fitting_grey", bevel=0.01)
     b.box(-0.32, 0.32, -0.24, -0.14, -0.22, 0.22, "fitting_grey", bevel=0.02)
     for k in range(7):
         x = -0.27 + k * 0.09
         b.box(x - 0.012, x + 0.012, -0.14, -0.1, -0.2, 0.2, "fitting_grey", detail=True)
-    b.box(-0.28, 0.28, -0.25, -0.24, -0.18, 0.18, "flood_lit")
+    # The lens frame (3 cm wide, 1.5 cm deep), the board, and the optics.
+    for z0, z1 in ((-0.2, -0.17), (0.17, 0.2)):
+        b.box(-0.3, 0.3, -0.256, -0.24, z0, z1, "fitting_grey")
+    for x0, x1 in ((-0.3, -0.27), (0.27, 0.3)):
+        b.box(x0, x1, -0.256, -0.24, -0.17, 0.17, "fitting_grey")
+    b.box(-0.27, 0.27, -0.246, -0.24, -0.17, 0.17, "led_board")
+    for i in range(5):
+        for k in range(3):
+            b.cyl("y", -0.252, -0.246, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.03, "led_lens", sides=10)
+            b.cyl("y", -0.2535, -0.252, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.012, "flood_lit", sides=8)
+
+
+@model
+def troffer(b: Model):
+    """A 1200 x 600 louvred ceiling luminaire laid in a suspended ceiling
+    (its face at y = 0, long axis along x): a white frame, two lamps behind a
+    grid of bright aluminium louvres (parabolic blades along and across), and
+    the reflector between them lit by the lamps."""
+    hl, hw = 0.6, 0.3
+    for z0, z1 in ((-hw, -hw + 0.025), (hw - 0.025, hw)):
+        b.box(-hl, hl, -0.018, 0.0, z0, z1, "fitting_white")
+    for x0, x1 in ((-hl, -hl + 0.025), (hl - 0.025, hl)):
+        b.box(x0, x1, -0.018, 0.0, -hw + 0.025, hw - 0.025, "fitting_white")
+    b.box(-hl + 0.025, hl - 0.025, -0.004, 0.0, -hw + 0.025, hw - 0.025, "led_board")
+    for z in (-0.13, 0.13):
+        b.box(-hl + 0.06, hl - 0.06, -0.016, -0.004, z - 0.018, z + 0.018, "diffuser_lit")
+    # Louvres: the long blades either side of each lamp and down the middle
+    # (V-section), and cross blades every 7.5 cm.
+    for z in (-0.2, 0.0, 0.2):
+        b.hull([(x, y, z + dz) for x in (-hl + 0.025, hl - 0.025)
+                for y, dz in ((-0.004, -0.022), (-0.004, 0.022), (-0.045, -0.002), (-0.045, 0.002))], "chrome",
+               detail=True)
+    for k in range(15):
+        x = -hl + 0.04 + k * 0.08
+        b.hull([(x + dx, y, z) for z in (-hw + 0.025, hw - 0.025)
+                for y, dx in ((-0.004, -0.012), (-0.004, 0.012), (-0.042, -0.0015), (-0.042, 0.0015))], "chrome",
+               detail=True)
 
 
 @model
@@ -1826,3 +1690,7 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
     b.hull(ring + [(0.0, h + r * 0.15, 0.0)], "tank_roof")
     b.cyl("y", h * 0.7, h * 0.7 + 0.2, (0.0, 0.0), r + 0.3, "steel_grey", sides=20)
     b.cyl("y", 0.0, 1.2, (0.0, 0.0), r + 3.0, "quay_edge", sides=20, cap=True)
+
+
+# The road tanker lives in its own module; importing it registers it.
+import breakwater_tanker  # noqa: E402,F401
