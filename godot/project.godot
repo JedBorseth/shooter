@@ -302,6 +302,10 @@ viewmodel_key_color={
 "type": "color",
 "value": Color(1, 1, 1, 1)
 }
+viewmodel_studio={
+"type": "color",
+"value": Color(0, 0, 0, 1)
+}
 viewmodel_detail={
 "type": "sampler2D",
 "value": "res://assets/weapons/shared/detail.png"

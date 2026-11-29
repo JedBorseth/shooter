@@ -467,6 +467,17 @@ func _check_viewmodel_key() -> void:
 		"the sky fills more under open sky than under a roof"
 	)
 	_check(ViewmodelLight.sky_strength(0.0, 0.0) > 0.0, "and a little under a roof")
+	var open_shade := ViewmodelLight.studio(Color.WHITE, 1.0, Color.WHITE, 2.0, 0.0, 1.0)
+	var roofed := ViewmodelLight.studio(Color.WHITE, 1.0, Color.WHITE, 2.0, 0.0, 0.0)
+	var sunlit := ViewmodelLight.studio(Color.WHITE, 1.0, Color.WHITE, 2.0, 1.0, 1.0)
+	_check(
+		roofed.r < open_shade.r and open_shade.r < sunlit.r,
+		"the studio highlights dim under a roof and brighten in the sun"
+	)
+	_check(
+		roofed.r > 0.0 and is_zero_approx(roofed.a), "a roof hides the sky but not the highlights"
+	)
+	_check(is_equal_approx(open_shade.a, 1.0), "open sky overhead")
 	var sky := ViewmodelLight.sky_direction(Vector3.FORWARD)
 	_check(sky.y > 0.7 and sky.z < 0.0, "the sky fills from above and ahead")
 	var shaded := ViewmodelLight.blend(key, Color.ORANGE, 0.0, sky, Color.SKY_BLUE, 1.0)

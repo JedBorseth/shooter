@@ -46,6 +46,14 @@ const SKY_SUN_SHARE := 0.4
 ## The lowest the key comes from, as the sine of its height above the horizon:
 ## a sun on the horizon still lights the weapon from a little above.
 const MIN_HEIGHT := 0.35
+## The weapon's studio specular (shaders/viewmodel_key.gdshaderinc): a
+## softbox overhead and a kicker from ahead, which the weapon reflects along
+## its top faces and bevels. Their strength follows the light the player
+## stands in: the map's sky light under open sky (STUDIO_SKY), a little under
+## a roof (STUDIO_ROOF), and more in sunlight (STUDIO_SUN of the sun).
+const STUDIO_SKY := 1.0
+const STUDIO_ROOF := 0.3
+const STUDIO_SUN := 0.35
 ## Rays toward the sun per second, and how fast the key follows them.
 const SUN_TESTS := 6.0
 const FOLLOW_RATE := 3.0
@@ -61,6 +69,7 @@ var _open := 1.0
 var _open_target := 1.0
 var _test_wait := 0.0
 var _strength := -1.0
+var _studio := Color(-1, -1, -1)
 
 
 func _init() -> void:
@@ -73,6 +82,7 @@ func _process(delta: float) -> void:
 	var camera := viewport.get_camera_3d() if viewport != null else null
 	if camera == null or not _find_sun():
 		_set_key(Vector3.UP, Color.BLACK, 0.0)
+		_set_studio(Color.BLACK)
 		return
 	var to_sun := _sun.global_basis.z.normalized()
 	var forward := -camera.global_basis.z.normalized()
@@ -109,6 +119,26 @@ func _process(delta: float) -> void:
 	# wraps round the weapon further than the sun.
 	var sky_share := sky / maxf(sun + sky, 1e-6)
 	_set_key(key[0], Color(key[1] as Color, sky_share), key[2])
+	_set_studio(studio(sky_color, sky_light, _sun.light_color, _sun.light_energy, _sunlit, _open))
+
+
+## The studio specular's colour times its strength: the sky's light, dimmed
+## under a roof, plus a share of the sun where the player stands in it. Its
+## alpha is how open the sky overhead is.
+static func studio(
+	sky_color: Color,
+	sky_light: float,
+	sun_color: Color,
+	sun_energy: float,
+	sunlit: float,
+	open: float
+) -> Color:
+	var sky := sky_light * lerpf(STUDIO_ROOF, STUDIO_SKY, open)
+	var sun := sun_energy * STUDIO_SUN * sunlit
+	var c := sky_color * sky + sun_color * sun
+	# The alpha is how much of the sky the weapon sees: under a roof it
+	# reflects the room, not the bright sky the renderer would give it.
+	return Color(c.r, c.g, c.b, open)
 
 
 ## Where the key comes from: the sun, swung round to the player's side of the
@@ -169,6 +199,13 @@ func _set_key(direction: Vector3, color: Color, strength: float) -> void:
 	var key := Vector4(direction.x, direction.y, direction.z, strength)
 	RenderingServer.global_shader_parameter_set(&"viewmodel_key", key)
 	RenderingServer.global_shader_parameter_set(&"viewmodel_key_color", color)
+
+
+func _set_studio(color: Color) -> void:
+	if color == _studio:
+		return
+	_studio = color
+	RenderingServer.global_shader_parameter_set(&"viewmodel_studio", color)
 
 
 func _hidden(from: Vector3, toward: Vector3) -> bool:
