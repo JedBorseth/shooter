@@ -275,6 +275,10 @@ func _show_power_up_icons() -> void:
 
 ## Down, reviving, or beside someone to revive.
 func _update_last_stand() -> void:
+	if _game_over.visible:
+		_last_stand.text = ""
+		_revive_bar.hide()
+		return
 	var info: Dictionary = _director.last_stand_info()
 	var text := ""
 	var revive_left: float = info.revive_left
@@ -395,6 +399,7 @@ func _on_game_over(round_number: int) -> void:
 		]
 	)
 	_game_over.show()
+	_update_last_stand()
 	# Nothing announced before the end stays over the results.
 	_banner_time = 0.0
 	_banner.text = ""

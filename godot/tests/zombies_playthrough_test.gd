@@ -182,6 +182,13 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	):
 		return
 	_check(_playing_cue(hud, "GameOver") != null, label + " plays the game-over sting")
+	_check(
+		(
+			(hud.get_node("LastStand") as Label).text.is_empty()
+			and not (hud.get_node("ReviveBar") as ProgressBar).visible
+		),
+		label + " clears the last-stand readout from the results"
+	)
 	var summary := hud.get_node("Results").find_child("Summary", true, false) as Label
 	_check(
 		(
