@@ -338,6 +338,30 @@ def taut_legs(p: np.ndarray, legs: list["Leg"], top: float, bottom: float, cap: 
     return out
 
 
+def taut_seat(p: np.ndarray, waist: float, cap: float) -> np.ndarray:
+    """How far each point at the back of a trouser shell moves back so the
+    seat spans the cleft between the buttocks, as cloth does, instead of
+    following it: in each 1 cm slice from just above the crotch to below
+    the waistband, the back's depth across the body is replaced by a string
+    pulled taut over it, by at most `cap`."""
+    out = np.zeros((len(p), 3))
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    mid = (np.abs(x) < 0.015) & (z > 0.6) & (z < waist)
+    crotch = float(z[mid].min()) if mid.any() else 0.82
+    lo, hi = crotch + 0.015, waist - 0.03
+    for z0 in np.arange(lo, hi, 0.01):
+        sl = (np.abs(z - z0) < 0.006) & (y > 0.0)
+        if sl.sum() < 4:
+            continue
+        idx = np.nonzero(sl)[0]
+        order = idx[np.argsort(x[idx])]
+        hull = upper_hull(x[order], y[order])
+        w = smoothstep(lo, lo + 0.04, z0) * smoothstep(hi, hi - 0.03, z0)
+        out[order, 1] = np.clip(hull - y[order], 0.0, cap) * w
+    log(f"trousers: seat taut by up to {float(out[:, 1].max()) * 1000:.0f} mm (crotch at {crotch:.3f} m)")
+    return out
+
+
 def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, collar: tuple[float, float], detail: bool,
                 waist: float = 1.07, parts: tuple[str, ...] = ("ease", "folds", "pose_folds", "torso_folds", "features")):
     """How far each point of the smoothed body moves out along its normal to
@@ -726,6 +750,9 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
         o["group"] = 0
         o["bones"] = BONES
     low["decimate"] = ratio
+    # The back of the shoulders follows the collar bones and the chest, not
+    # the arms (blender_characters.blades_on_shoulders).
+    low["blades_on_shoulders"] = (0.06, 0.5)
     # The shirt's folds and pocket stand further off the game mesh than a
     # glove's detail does: reach further when baking.
     high["kind"] = "shirt"
@@ -945,8 +972,8 @@ def cut_trousers(human, legs: list[Leg], waist: float):
 
 
 def drape_trousers(base, legs: list[Leg], waist: float, level: int, frames: int, seed: int, slack: float = 0.04,
-                   push: float = 0.06, reach: float = 0.15, bunch: float = 0.0, heavy: float = 40.0,
-                   taut: float = 0.04, fabric: dict | None = None):
+                   push: float = 0.0, reach: float = 0.15, bunch: float = 0.12, heavy: float = 40.0,
+                   taut: float = 0.03, seat: float = 0.02, fabric: dict | None = None):
     """The trousers' shell `level` times subdivided, eased out and settled by
     the cloth solver (blender_cloth): held at the waistband under the belt,
     below the band that blouses them over the boots, and on the inner
@@ -962,6 +989,8 @@ def drape_trousers(base, legs: list[Leg], waist: float, level: int, frames: int,
     n = hl.vertex_normals(d.rest)
     ease, _ = trouser_shape(p, n, legs, waist, detail=False, parts=("ease",))
     start = p + n * ease[:, None]
+    if seat:
+        start = start + taut_seat(start, waist, seat)
     if taut:
         start = start + taut_legs(start, legs, 0.08, float(np.linalg.norm(legs[0].ankle - legs[0].hip)) - BOOT_HEIGHT, taut)
     goal = start.copy()

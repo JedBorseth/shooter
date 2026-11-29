@@ -55,6 +55,10 @@ class Fabric:
 
 # Poly-cotton ripstop (the combat shirt's sleeves, about 170 g/m2).
 RIPSTOP = Fabric(mass=0.3, tension=15, compression=15, shear=5, bending=60.0)
+# The first-person sleeves' ripstop on their 4-6 mm mesh: light and soft, so
+# it creases finely where the camera sees it close.
+FP_RIPSTOP = Fabric(mass=0.15, tension=15, compression=15, shear=5, bending=0.15, gravity=0.15, gap=0.003,
+                    self_gap=0.002, friction=8.0)
 # Heavier ripstop twill (combat trousers, about 230 g/m2).
 TWILL = Fabric(mass=0.45, tension=25, compression=25, shear=8, bending=30.0)
 
@@ -70,7 +74,7 @@ class Drape:
         self.sim = hl.duplicate(self.rest, f"{name}_drape")
         self.name = name
 
-    def run(self, start: np.ndarray, passes: list[dict], fabric: Fabric, seed: int):
+    def run(self, start: np.ndarray, passes: list[dict], fabric: Fabric, seed: int, collider=None):
         """Settles the cloth from the vertex positions `start`, in passes.
         Each pass has `free` (0-1: 0 pins a vertex), `slack` (how much longer
         and wider than it is at the pass's start the cloth is cut, as a
@@ -81,17 +85,20 @@ class Drape:
         forearm drives the sleeve's slack into stacked folds). Blender's cloth
         grows uniformly (its shrink vertex group and rest shape key have no
         effect in 4.3: measured), so more slack in one region is a later pass
-        that frees only that region."""
+        that frees only that region. The cloth collides with `collider`
+        (the unsimulated shell when not given)."""
         rng = np.random.default_rng(seed)
         n = hl.vertex_normals(self.rest)
         free_any = np.max([q["free"] for q in passes], axis=0)
         jitter = rng.normal(0.0, 0.0004, len(start)) * free_any
         hl.set_coords(self.sim, start + n * jitter[:, None])
         obj = self.sim
-        collider = hl.duplicate(self.rest, f"{self.name}_collider")
-        for g in list(collider.vertex_groups):
-            collider.vertex_groups.remove(g)
-        collider.modifiers.new("collision", "COLLISION")
+        own = collider is None
+        if own:
+            collider = hl.duplicate(self.rest, f"{self.name}_collider")
+            for g in list(collider.vertex_groups):
+                collider.vertex_groups.remove(g)
+        col = collider.modifiers.new("collision", "COLLISION")
         collider.collision.thickness_outer = fabric.gap
         collider.collision.thickness_inner = 0.02
         collider.collision.cloth_friction = fabric.friction
@@ -156,7 +163,10 @@ class Drape:
                 f"{frames} frames{', pins moved' if goal is not None else ''}: moved up to "
                 f"{moved.max() * 1000:.0f} mm (mean of the free {moved[free > 0.5].mean() * 1000:.1f} mm)")
         scene.gravity = (0.0, 0.0, -9.81)
-        bpy.data.objects.remove(collider)
+        if own:
+            bpy.data.objects.remove(collider)
+        else:
+            collider.modifiers.remove(col)
 
     def at(self, levels: int, name: str):
         """The settled cloth subdivided `levels` more times (a new object),

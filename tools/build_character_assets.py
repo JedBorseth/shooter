@@ -692,7 +692,7 @@ KITS = {
             # (tools/blender_cloth.py; fixed settings and seed).
             "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.16,
                                "drape": {"level": 1, "frames": 60, "seed": 1}},
-                     "trousers": {"waist": 1.07, "ratio": 0.42, "drape": {"level": 1, "frames": 90, "seed": 1}},
+                     "trousers": {"waist": 1.07, "ratio": 0.4, "drape": {"level": 1, "frames": 90, "seed": 1}},
                      "boots": {"faces": 1150},
                      "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
             "body_decimate": 0.32,
