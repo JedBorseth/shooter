@@ -54,6 +54,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import weapon_attachments
 import weapon_finish
+import weapon_m4_detail
 import weapon_m4_sight
 import weapon_m870
 import weapon_rl4
@@ -161,6 +162,9 @@ WEAPONS = {
         # The folding rear sight is modelled (tools/weapon_m4_sight.py): its
         # leaf carries the 4.6 mm close-range aperture in a raised ring.
         "rebuild": "m4_sight",
+        # The lower receiver's pins, bolt catch and magazine release are
+        # modelled (tools/weapon_m4_detail.py): the pack has none.
+        "detail": "m4",
         "sight_edits": [
             {"kind": "widen", "front": True, "at": 0.0, "depth": 0.004,
              "z": (-0.006, 0.0005), "half": (0.00073, 0.0012), "keep": 0.0022},
@@ -204,6 +208,8 @@ WEAPONS = {
             "handled_markers": {"GripRight": 0.06, "GripLeft": 0.1},
             "bore": (-0.0008, 0.0209),
             "zones": [
+                # The modelled pins and controls (weapon_m4_detail).
+                {"zone": "steel", "parts": ["Pins"]},
                 # The pack's own metallic map marks the grip and stock.
                 {"zone": "polymer", "source_metal_below": 0.5},
                 {"zone": "bolt", "parts": ["Ejector_2"]},
@@ -2172,6 +2178,8 @@ def build(key: str):
     edit_sights(source, spec)
     if spec.get("rebuild") == "m4_sight":
         source.obj = weapon_m4_sight.apply(source.obj)
+    if spec.get("detail") == "m4":
+        source.obj = weapon_m4_detail.apply(source.obj)
     if "military" in spec:
         militarize(source, spec)
     if "finish" in spec:

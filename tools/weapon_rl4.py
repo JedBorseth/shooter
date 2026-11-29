@@ -122,25 +122,90 @@ def tube() -> list:
     return parts
 
 
+def front_profile(name: str, outline, y0: float, y1: float):
+    """An outline of (x, z) points extruded along the tube from y0 to y1."""
+    obj = side_profile(name, [(-x, z) for x, z in outline], y0, y1)
+    # side_profile extrudes along X: turn it a quarter round Z.
+    obj.data.transform(Matrix.Rotation(np.pi / 2, 4, "Z"))
+    return obj
+
+
 def sights() -> list:
-    """A rear aperture on a flip-up leaf and a front post, both on bases
-    clamped to the tube's top."""
+    """A flip-up aperture leaf on a hinge, and a post inside a protector,
+    each on a base clamped to the tube's top, as a launcher's battle sights
+    are: pressed and machined steel plates, not wires."""
     parts = []
-    for y, height in ((REAR_SIGHT_Y, SIGHT_Z), (FRONT_SIGHT_Y, SIGHT_Z)):
-        base = box(f"SightBase{y}", (-0.009, y - 0.016, TUBE_R - 0.003), (0.009, y + 0.016, TUBE_R + 0.008))
+    # The rear sight stands on the rear heat guard: a steel clamp band round
+    # the guard carries its saddle, so nothing comes up through the wood.
+    floor = {REAR_SIGHT_Y: GUARD_R + 0.003, FRONT_SIGHT_Y: TUBE_R}
+    clamp = lathe("RearClamp", [(REAR_SIGHT_Y - 0.013, GUARD_R - 0.002), (REAR_SIGHT_Y - 0.013, GUARD_R + 0.0032),
+                                (REAR_SIGHT_Y - 0.011, GUARD_R + 0.0042), (REAR_SIGHT_Y + 0.011, GUARD_R + 0.0042),
+                                (REAR_SIGHT_Y + 0.013, GUARD_R + 0.0032), (REAR_SIGHT_Y + 0.013, GUARD_R - 0.002)],
+                  64, "Y")
+    bevel(clamp, 0.0006, 1)
+    group(clamp, "enamel")
+    parts.append(clamp)
+    # The clamp closes under the guard with a pinch bolt through two ears.
+    ears = side_profile("ClampEars", rounded([
+        (REAR_SIGHT_Y - 0.010, -GUARD_R + 0.002, 0.0), (REAR_SIGHT_Y + 0.010, -GUARD_R + 0.002, 0.0),
+        (REAR_SIGHT_Y + 0.010, -GUARD_R - 0.010, 0.003), (REAR_SIGHT_Y - 0.010, -GUARD_R - 0.010, 0.003),
+    ], 0.0, steps=3), -0.006, 0.006)
+    ears = cut(ears, [box("ClampSlot", (-0.0012, REAR_SIGHT_Y - 0.012, -GUARD_R - 0.012),
+                          (0.0012, REAR_SIGHT_Y + 0.012, -GUARD_R + 0.004))])
+    bevel(ears, 0.0008, 2)
+    parts.append(group(ears, "enamel"))
+    parts += [group(p, "bolt") for p in detail(lambda: [
+        screw("ClampBolt", (0.006, REAR_SIGHT_Y, -GUARD_R - 0.0055), "X", 0.0028, 0.0012),
+        screw("ClampNut", (-0.006, REAR_SIGHT_Y, -GUARD_R - 0.0055), "-X", 0.0028, 0.0018)])]
+    for y, length in ((REAR_SIGHT_Y, 0.014), (FRONT_SIGHT_Y, 0.018)):
+        # A saddle with sloped ends, wider than the parts on it, and its
+        # clamp screws either side.
+        z0 = floor[y]
+        base = side_profile(f"SightBase{y}", rounded([
+            (y - length, z0 - 0.003, 0.0), (y + length, z0 - 0.003, 0.0),
+            (y + length - 0.004, z0 + 0.008, 0.002), (y - length + 0.004, z0 + 0.008, 0.002),
+        ], 0.0, steps=3), -0.0105, 0.0105)
         bevel(base, 0.0012, 2)
         group(base, "enamel")
         parts.append(base)
-    # Rear: a leaf up to an aperture ring round the sight line.
-    leaf = box("RearLeaf", (-0.0024, REAR_SIGHT_Y - 0.0018, TUBE_R + 0.008), (0.0024, REAR_SIGHT_Y + 0.0018, SIGHT_Z - 0.0074))
-    leaf = cut(leaf, [box("LeafSlot", (-0.0011, REAR_SIGHT_Y - 0.003, TUBE_R + 0.016), (0.0011, REAR_SIGHT_Y + 0.003, SIGHT_Z - 0.016))])
-    ring = lathe("RearRing", [(-0.002, 0.0034), (-0.002, 0.0075), (0.002, 0.0075), (0.002, 0.0034)], 32, "Y",
+        parts += [group(p, "bolt") for p in detail(lambda: [
+            screw(f"SightScrew{y}{s}", (s * 0.0105, y + d, z0 + 0.0025), "X" if s > 0 else "-X", 0.0018, 0.0004)
+            for s in (-1.0, 1.0) for d in (-length * 0.55, length * 0.55)])]
+    # Rear: a hinge barrel across the base, and a leaf 14 mm wide at its foot
+    # tapering to the aperture ring, a window cut through its middle.
+    hinge = lathe("RearHinge", [(-0.0085, 0.0), (-0.0085, 0.0032), (0.0085, 0.0032), (0.0085, 0.0)], 24, "X",
+                  (0.0, REAR_SIGHT_Y + 0.003, GUARD_R + 0.013))
+    bevel(hinge, 0.0005, 1)
+    group(hinge, "sight")
+    parts.append(hinge)
+    top = SIGHT_Z - 0.0072
+    leaf = front_profile("RearLeaf", rounded([
+        (-0.007, GUARD_R + 0.012, 0.001), (0.007, GUARD_R + 0.012, 0.001), (0.0042, top, 0.0015),
+        (-0.0042, top, 0.0015),
+    ], 0.0, steps=3), REAR_SIGHT_Y - 0.0012, REAR_SIGHT_Y + 0.0012)
+    window = front_profile("LeafWindow", rounded([
+        (-0.0026, GUARD_R + 0.020, 0.001), (0.0026, GUARD_R + 0.020, 0.001), (0.0016, top - 0.008, 0.001),
+        (-0.0016, top - 0.008, 0.001),
+    ], 0.0, steps=3), REAR_SIGHT_Y - 0.004, REAR_SIGHT_Y + 0.004)
+    leaf = cut(leaf, [window])
+    # Range marks pressed into its rear face either side of the window.
+    leaf = cut_detail(leaf, lambda: [
+        box(f"RangeMark{k}{s}", (s * 0.0045 - 0.0011, REAR_SIGHT_Y - 0.0016, GUARD_R + 0.022 + k * 0.006),
+            (s * 0.0045 + 0.0011, REAR_SIGHT_Y - 0.0008, GUARD_R + 0.0225 + k * 0.006))
+        for k in range(3) for s in (-1.0, 1.0)])
+    ring = lathe("RearRing", [(-0.002, 0.0034), (-0.002, 0.0078), (0.002, 0.0078), (0.002, 0.0034)], 40, "Y",
                  (0.0, REAR_SIGHT_Y, SIGHT_Z))
-    # Front: a post whose tip is the sight line, between two ears.
-    post = box("FrontPost", (-0.0011, FRONT_SIGHT_Y - 0.0015, TUBE_R + 0.008), (0.0011, FRONT_SIGHT_Y + 0.0015, SIGHT_Z))
-    ears = [box(f"Ear{s}", (s * 0.0075 - 0.0012, FRONT_SIGHT_Y - 0.003, TUBE_R + 0.008),
-                (s * 0.0075 + 0.0012, FRONT_SIGHT_Y + 0.003, SIGHT_Z + 0.002)) for s in (-1.0, 1.0)]
-    for p in [leaf, ring, post] + ears:
+    # Front: a tapered post whose tip is the sight line, inside a U-shaped
+    # protector with rounded ears.
+    post = front_profile("FrontPost", [
+        (-0.0018, TUBE_R + 0.008), (0.0018, TUBE_R + 0.008), (0.0011, SIGHT_Z), (-0.0011, SIGHT_Z),
+    ], FRONT_SIGHT_Y - 0.0015, FRONT_SIGHT_Y + 0.0015)
+    outer = [(-0.0095, TUBE_R + 0.008, 0.0), (0.0095, TUBE_R + 0.008, 0.0), (0.0095, SIGHT_Z + 0.002, 0.003),
+             (0.0062, SIGHT_Z + 0.002, 0.0012), (0.0062, TUBE_R + 0.014, 0.003), (-0.0062, TUBE_R + 0.014, 0.003),
+             (-0.0062, SIGHT_Z + 0.002, 0.0012), (-0.0095, SIGHT_Z + 0.002, 0.003)]
+    protector = front_profile("Protector", rounded(outer, 0.0, steps=4), FRONT_SIGHT_Y - 0.0035,
+                              FRONT_SIGHT_Y + 0.0035)
+    for p in (leaf, ring, post, protector):
         bevel(p, 0.0004, 1)
         group(p, "sight")
         parts.append(p)
@@ -222,6 +287,31 @@ def rocket(name: str) -> object:
                                                             (w0 + 0.0675, WARHEAD_R + 0.002), (w0 + 0.0675, WARHEAD_R - 0.0005)],
                                            64, "Y")])
     group(head, "warhead")
+    # The crimp band where the cone is rolled onto the body, a steel collar
+    # round the fuze's foot at the cone's tip, and the screws holding the
+    # body's base ring.
+    band = lathe(f"{name}Band", [(w0 + 0.100, WARHEAD_R - 0.001), (w0 + 0.100, WARHEAD_R + 0.0008),
+                                 (w0 + 0.109, WARHEAD_R + 0.0008), (w0 + 0.111, WARHEAD_R - 0.0016),
+                                 (w0 + 0.111, WARHEAD_R - 0.004)], 64, "Y")
+    group(band, "warhead")
+    base_ring = lathe(f"{name}BaseRing", [(w0 + 0.034, WARHEAD_R - 0.004), (w0 + 0.034, WARHEAD_R + 0.0006),
+                                          (w0 + 0.043, WARHEAD_R + 0.0006), (w0 + 0.044, WARHEAD_R - 0.001)],
+                      64, "Y")
+    group(base_ring, "warhead")
+    collar = lathe(f"{name}Collar", [(w0 + 0.236, 0.0), (w0 + 0.236, 0.0128), (w0 + 0.252, 0.0108),
+                                     (w0 + 0.256, 0.0092), (w0 + 0.256, 0.0)], 32, "Y")
+    bevel(collar, 0.0005, 1)
+    group(collar, "steel")
+
+    def base_screws() -> list:
+        out = []
+        for k in range(6):
+            sc = screw(f"{name}BaseScrew{k}", (0.0, w0 + 0.0385, WARHEAD_R + 0.0006), "Z", 0.0017, 0.0004,
+                       slot="slot")
+            sc.data.transform(Matrix.Rotation(2.0 * np.pi * k / 6 + 0.3, 4, "Y"))
+            out.append(group(sc, "steel"))
+        return out
+    extras = [band, base_ring, collar] + detail(base_screws)
     probe = lathe(f"{name}Probe", [
         (w0 + 0.25, 0.0), (w0 + 0.25, 0.0085), (w0 + 0.33, 0.0060), (w0 + 0.34, 0.0068),
         (w0 + 0.355, 0.0068), (w0 + 0.36, 0.0),
@@ -248,7 +338,7 @@ def rocket(name: str) -> object:
         fin.data.transform(Matrix.Rotation(a, 4, "Y"))
         group(fin, "enamel")
         fins.append(fin)
-    return join(name, [head, probe, motor] + fins)
+    return join(name, [head, probe, motor] + fins + extras)
 
 
 def build() -> tuple[dict, dict]:

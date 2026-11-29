@@ -87,11 +87,11 @@ const vec3 VIEWMODEL_STRIP = vec3(0.8, 0.25, 0.55);
 const float VIEWMODEL_STRIP_POWER = 0.6;
 const float VIEWMODEL_STRIP_SHARP = 8.0;
 const float VIEWMODEL_SOFTBOX_POWER = 0.9;
-const float VIEWMODEL_KICKER_POWER = 0.7;
+const float VIEWMODEL_KICKER_POWER = 0.45;
 // The lights' sharpness as spherical Gaussians (a softbox ~25 degrees across,
-// the kicker ~12).
+// the kicker ~9, so only edges and bevels catch it, not a whole flat).
 const float VIEWMODEL_SOFTBOX_SHARP = 30.0;
-const float VIEWMODEL_KICKER_SHARP = 90.0;
+const float VIEWMODEL_KICKER_SHARP = 150.0;
 
 // Karis's analytic fit of the split-sum environment BRDF.
 vec3 viewmodel_env_brdf(vec3 f0, float roughness, float nv) {

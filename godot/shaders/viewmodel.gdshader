@@ -82,10 +82,14 @@ void fragment() {
 			// Scratched, rougher spots read a touch lighter.
 			ALBEDO *= 1.0 + detail.z * amount * DETAIL_TONE;
 		}
-		// Dark finishes (black paint, bluing, anodising, bare steel) a touch
+		// Dark grey finishes (black paint, bluing, anodising) a touch
 		// glossier, so the weapon's highlights tighten where the finish has
 		// any sheen; wood and coloured paint keep the maps' roughness.
-		float dark = 1.0 - smoothstep(0.03, 0.09, dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722)));
+		// Dark and grey (walnut is as dark as bluing, but brown).
+		float top = max(max(ALBEDO.r, ALBEDO.g), max(ALBEDO.b, 1e-4));
+		float chroma = (top - min(min(ALBEDO.r, ALBEDO.g), ALBEDO.b)) / top;
+		float dark = (1.0 - smoothstep(0.03, 0.09, dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722))))
+				* (1.0 - smoothstep(0.35, 0.6, chroma));
 		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * ROUGHNESS * 1.1, GLOSS_REMAP * dark);
 		studio_share = mix(STUDIO_LIGHT_FINISH, 1.0, dark);
 		n = viewmodel_key_normal(NORMAL_MAP, 1.0, NORMAL, TANGENT, BINORMAL);
