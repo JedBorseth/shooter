@@ -1,0 +1,255 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.3.47",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "BurntCrate"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "name": "CharredCrateWood",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.085,
+          0.07,
+          0.06,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.96,
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1
+        }
+      },
+      "occlusionTexture": {
+        "index": 1,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 2,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "ScorchedCrateWood",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.22,
+          0.16,
+          0.11,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.92,
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1
+        }
+      },
+      "occlusionTexture": {
+        "index": 1,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 2,
+        "scale": 0.75
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "BurntCrate",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 4,
+            "NORMAL": 5,
+            "TEXCOORD_0": 6
+          },
+          "indices": 7,
+          "material": 1
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 360,
+      "max": [
+        0.5496870279312134,
+        0.8317143321037292,
+        0.4099999964237213
+      ],
+      "min": [
+        -0.5300000309944153,
+        -0.0036546289920806885,
+        -0.43232810497283936
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 360,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 360,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 540,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 120,
+      "max": [
+        0.5299999713897705,
+        0.504385232925415,
+        0.4099999964237213
+      ],
+      "min": [
+        -0.5299999713897705,
+        0.03999999910593033,
+        -0.4099999964237213
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 120,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 120,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5123,
+      "count": 180,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 4320,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4320,
+      "byteOffset": 4320,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2880,
+      "byteOffset": 8640,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1080,
+      "byteOffset": 11520,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1440,
+      "byteOffset": 12600,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1440,
+      "byteOffset": 14040,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 960,
+      "byteOffset": 15480,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 360,
+      "byteOffset": 16440,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 16800,
+      "uri": "burnt_crate.bin"
+    }
+  ],
+  "images": [
+    {
+      "uri": "../../textures/planks/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/planks/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/planks/normal.jpg",
+      "mimeType": "image/jpeg"
+    }
+  ],
+  "textures": [
+    {
+      "source": 0
+    },
+    {
+      "source": 1
+    },
+    {
+      "source": 2
+    }
+  ]
+}

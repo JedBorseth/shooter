@@ -1,0 +1,160 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.3.47",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "CollapsedRoofPanel"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "name": "CharredRoofDeck",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.11,
+          0.1,
+          0.095,
+          1.0
+        ],
+        "metallicFactor": 0.25,
+        "roughnessFactor": 0.9,
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1
+        }
+      },
+      "occlusionTexture": {
+        "index": 1,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 2,
+        "scale": 0.75
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "CollapsedRoofPanel",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 2200,
+      "max": [
+        1.7999999523162842,
+        0.29850178956985474,
+        0.8999999761581421
+      ],
+      "min": [
+        -1.7999999523162842,
+        0.019999999552965164,
+        -0.8999999761581421
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2200,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2200,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 2424,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 26400,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 26400,
+      "byteOffset": 26400,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 17600,
+      "byteOffset": 52800,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4848,
+      "byteOffset": 70400,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 75248,
+      "uri": "collapsed_roof_panel.bin"
+    }
+  ],
+  "images": [
+    {
+      "uri": "../../textures/corrugated/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/corrugated/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/corrugated/normal.jpg",
+      "mimeType": "image/jpeg"
+    }
+  ],
+  "textures": [
+    {
+      "source": 0
+    },
+    {
+      "source": 1
+    },
+    {
+      "source": 2
+    }
+  ]
+}

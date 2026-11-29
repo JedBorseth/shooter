@@ -98,19 +98,54 @@ The map marks its parts as named nodes the server finds:
 
 The machines' scenes are in `scenes/zombies/`.
 
-### Night
+### Night and apocalyptic fire
 
-Zombies plays Warehouse at night (`materials/warehouse/warehouse_environment.tres`,
-`shaders/night_sky.gdshader`): a deep blue sky with stars and a sodium glow
-on the horizon behind the land's silhouette, moonlight over the yards and
-through the roof's breach (baked, so it costs nothing at runtime), ground
-fog and volumetric haze that the lamps cut beams through. The day's
-high-bays are out of the bake but for a few dim sodium night lamps. Work
-lamps on stands flicker over the start room, Production, the Stock Hall, and
-the Field. When the power comes on, a dozen high-bays strike up one after
-another outwards from the switch, each stuttering before it holds
-(`scripts/zombies_power_lights.gd`), as Black Ops' maps light up when the
-power is restored.
+Zombies plays Warehouse as a burned, firelit, abandoned wasteland at night,
+after Treyarch's Black Ops I–III Zombies atmosphere (Nacht der Untoten,
+Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
+(`materials/warehouse/warehouse_environment.tres`, `shaders/night_sky.gdshader`,
+`tools/warehouse_apocalypse_layout.py`, `scripts/warehouse_fire.gd`,
+`scripts/warehouse_apocalypse.gd`):
+
+- **Sky and air.** A dark smoke-choked night sky lit from below by uneven
+  orange-red horizon fire sectors behind the land's silhouette, sparse stars
+  peeking through ash clouds, a veiled moon, dark fire-tinted height and
+  volumetric fog (volumetric on High only), camera-local falling ash and
+  cinders, and occasional distant horizon flashes and fireballs (visual only;
+  no sky cubemap redraws).
+- **Fires and dark exterior.** Twenty burning fires (burning barrels, the
+  burning Field sedan and delivery truck, burning tyre and debris piles,
+  flames licking out of the collapsed roof breach, and distant wasteland
+  plumes) combine upright flipbook flames (`shaders/map_fire_flame.gdshader`,
+  without a depth-buffer copy), vertex-lit rising smoke columns, drifting
+  embers, High-only heat shimmer (`shaders/heat_haze.gdshader`), and a strict
+  budget of nine shadowless flickering warm `OmniLight3D`s (five on Low).
+  Seventeen static bake-only fire lights (`ZombiesLayout/BakedFireLights`)
+  bake warm firelight bounce into the lightmap, while dim baked moonlight
+  (`0.18`), darkened exterior ground (`warehouse_yard_backdrop.gdshader`),
+  and soot-darkened upper glazing keep the exterior genuinely dark at night.
+- **Burned and bloody dressing.** Reproducible Blender variants
+  (`tools/build_warehouse_apocalypse_props.py` into
+  `assets/props/warehouse_apocalypse/`) and catalog props dress every zone
+  with charred fallen roof beams, buckled corrugated roof panels, burnt
+  pallets and crates, ash piles, overturned metal shelving, dead broken
+  hanging fixtures, rusted barrels, concrete barricades, covered bodies,
+  MultiMesh-scattered singed papers, charred debris chunks, and dead weeds,
+  plus floor scorch marks, wall soot plumes, blood pools, blood smears and
+  drag trails around the windows and doors, and original scrawled warnings.
+  Requested ChatGPT textures for dedicated claw marks, handprints, scorch,
+  and graffiti decals are tracked in
+  `godot/assets/textures/zombies/TEXTURE_REQUESTS.md`.
+- **Power-on transition.** Unpowered ceiling LED fixtures start dark, and four
+  dim amber emergency lamps flicker beside the fires. When the power switch is
+  thrown, a dozen high-bays strike up one after another outwards from the
+  switch, each stuttering before it holds (`scripts/zombies_power_lights.gd`),
+  and the ceiling LED panels come back on, as Black Ops' maps light up when
+  power is restored.
+
+![Warehouse before and after the apocalyptic fire pass](media/warehouse-fire-before-after.jpg)
+
+![Roof breach flames, Production burning aisle, and power-off vs power-on lighting](media/warehouse-fire-highlights.jpg)
 
 ## Controls
 

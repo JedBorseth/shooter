@@ -38,6 +38,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import warehouse_apocalypse_layout as apoc  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SCENE = ROOT / "godot/scenes/warehouse.tscn"
 PROPS = "res://assets/props/warehouse_photo/"
@@ -206,19 +209,14 @@ FENCE = ("DockFence", 18.5, HALL_Y, 31.0, 180, 0.5)
 
 PLAYER_STARTS = [(36.5, -13.8, -90), (38.5, -14.2, -90), (36.5, -8.2, -90), (38.5, -8.6, -90)]
 
-# Live lights. Work lights are on from the start and flicker; power lights
+# Live lights. Work lights are dim flickering amber emergency lamps on from
+# the start (shadowless; firelight carries the primary warm mood); power lights
 # come on with the power, from the switch outwards.
 WORK_LIGHTS = [
-    (30.0, 7.6, -12.0),
-    (24.0, 7.6, -18.0),
-    (40.0, 7.6, -9.0),
+    (34.0, 7.6, -11.0),
     (-6.0, 7.6, -14.0),
-    (8.0, 7.6, -20.0),
-    (6.0, 7.6, 14.0),
     (-10.0, 7.6, 24.0),
     (28.0, 7.6, 22.0),
-    (-24.0, 5.0, -30.0),
-    (-8.0, 5.0, 38.0),
 ]
 POWER_LIGHTS = [
     (37.0, 8.0, -6.0),
@@ -242,7 +240,7 @@ CHALK = {"m870": "shotgun", "sg12": "shotgun", "dm7": "sniper_rifle", "pdw9": "s
 # Grime and blood (optional art): (art, x, y, z, facing) where facing is the
 # way the decal projects: "down" onto the floor, or "-z", "+x", ... onto a wall.
 DECALS = [
-    ("grime_wall_decal_1", 28.8, 2.2, -25.9, "-z", 2.6),
+    ("grime_wall_decal_1", 22.8, 2.2, -25.9, "-z", 2.6),
     ("grime_wall_decal_2", 43.9, 2.4, -3.5, "+x", 3.0),
     ("grime_wall_decal_1", -16.7, 2.0, 18.0, "-x", 3.0),
     ("blood_smear_decal_1", 19.0, 0.0, -24.4, "down", 1.6),
@@ -251,12 +249,13 @@ DECALS = [
     ("blood_smear_decal_2", 30.6, 0.0, -24.6, "down", 1.4),
 ]
 
-# Night: moonlight over the yards and through the roof's breach, baked (it
-# costs nothing at runtime). The day's high-bays go out of the bake but for
-# a few dim sodium lamps, one in NIGHT_LAMP_EVERY.
-MOON = dict(color="Color(0.6, 0.7, 1, 1)", energy=0.55, pitch=-38.0, yaw=-60.0)
+# Night: dim smoky moonlight over the yards and through the roof's breach,
+# baked (costs nothing at runtime) so the exterior stays genuinely DARK.
+# The day's high-bays go out of the bake except for a few very dim deep-amber
+# lamps, letting the baked firelights dominate the warm bounce.
+MOON = dict(color="Color(0.55, 0.62, 0.78, 1)", energy=0.18, pitch=-38.0, yaw=-60.0)
 NIGHT_LAMP_EVERY = 4
-NIGHT_LAMP = dict(color="Color(1, 0.62, 0.32, 1)", energy=3.2)
+NIGHT_LAMP = dict(color="Color(1, 0.5, 0.2, 1)", energy=1.6)
 
 # Divider pieces (model, width along the line, depth, height); the wall
 # uses them in turn.
@@ -736,18 +735,22 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
     for i, (x, y, z) in enumerate(WORK_LIGHTS):
         b.node(f"Work{i}", f"{root}/WorkLights", "SpotLight3D", props=[
             f"transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, {fmt(x)}, {fmt(y)}, {fmt(z)})",
-            "light_color = Color(1, 0.78, 0.52, 1)",
-            "light_energy = 9.0",
-            "light_volumetric_fog_energy = 1.4",
-            "light_specular = 0.4",
+            "light_color = Color(1, 0.68, 0.36, 1)",
+            "light_energy = 4.8",
+            "light_volumetric_fog_energy = 1.2",
+            "light_specular = 0.35",
             "light_bake_mode = 1",
-            "shadow_enabled = %s" % ("true" if i < 2 else "false"),
-            "spot_range = 16.0",
-            "spot_angle = 62.0",
-            "spot_attenuation = 1.1",
+            "shadow_enabled = false",
+            "spot_range = 14.5",
+            "spot_angle = 58.0",
+            "spot_attenuation = 1.15",
+            "distance_fade_enabled = true",
+            "distance_fade_begin = 32.0",
+            "distance_fade_length = 8.0",
             f"script = ExtResource(\"{fx}\")",
             'kind = "flicker"',
         ])
+    apoc.emit(b, root, art_decal, report)
     power_lights = b.ext("Script", "res://scripts/zombies_power_lights.gd")
     b.node("PowerLights", root, "Node3D", props=[f'script = ExtResource("{power_lights}")'])
     for i, (x, y, z) in enumerate(POWER_LIGHTS):
@@ -821,6 +824,7 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
     scene = re.sub(r"\n{3,}", "\n\n", scene)
     scene = cut_north_wall(scene)
     scene = night_lamps(scene)
+    scene = apocalypse_scene_tweaks(scene)
     return scene, report
 
 
@@ -851,6 +855,65 @@ def night_lamps(scene: str) -> str:
         return re.sub(r"light_bake_mode = \d", "light_bake_mode = 0", block)
 
     return re.sub(r'\[node name="(\w+)" type="(?:Spot|Omni)Light3D" parent="PhotoPass/Lighting/BakedLights"[^\n]*\]\n(?:[^\[\n][^\n]*\n)*', lamp, scene)
+
+
+def apocalypse_scene_tweaks(scene: str) -> str:
+    """Removes daylight holdovers so Warehouse stays dark, smoky, and firelit
+    both in the baked lightmap and on every graphics preset."""
+    # Disable daylight BreachSun so High never floods the exterior with sun.
+    def kill_breach_sun(m):
+        block = m.group(0)
+        block = re.sub(r' groups=\["graphics_high_only"\]', "", block)
+        block = re.sub(r"light_energy = [0-9.]+", "light_energy = 0.0", block)
+        block = re.sub(r"light_bake_mode = \d", "light_bake_mode = 0", block)
+        block = re.sub(r"shadow_enabled = true", "shadow_enabled = false", block)
+        return block
+
+    scene = re.sub(
+        r'\[node name="BreachSun" type="DirectionalLight3D"[^\n]*\]\n(?:[^\[\n][^\n]*\n)*',
+        kill_breach_sun,
+        scene,
+    )
+
+    # Dim leftover daytime HighBay09/53 and disable their expensive shadow maps.
+    def dim_highbay(m):
+        block = m.group(0)
+        block = re.sub(r"light_color = Color\([^)]*\)", "light_color = Color(1, 0.56, 0.24, 1)", block)
+        block = re.sub(r"light_energy = [0-9.]+", "light_energy = 2.4", block)
+        block = re.sub(r"shadow_enabled = true", "shadow_enabled = false", block)
+        return block
+
+    scene = re.sub(
+        r'\[node name="HighBay(?:09|53)" type="SpotLight3D" parent="PhotoPass/Lighting"[^\n]*\]\n(?:[^\[\n][^\n]*\n)*',
+        dim_highbay,
+        scene,
+    )
+
+    # Tint BreachHaze FogMaterial to smoky warm amber-charcoal.
+    def tint_haze(m):
+        block = m.group(0)
+        block = re.sub(r"density = [0-9.]+", "density = 0.045", block)
+        block = re.sub(r"albedo = Color\([^)]*\)", "albedo = Color(0.28, 0.16, 0.1, 1)", block)
+        return block
+
+    scene = re.sub(
+        r'\[sub_resource type="FogMaterial" id="FogMaterial_3tvoq"\]\n(?:[^\[\n][^\n]*\n)*',
+        tint_haze,
+        scene,
+    )
+
+    # Start unpowered LED panels dark in scene too (warehouse_apocalypse.gd restores on power).
+    def dim_led(m):
+        block = m.group(0)
+        block = re.sub(r"emission_energy_multiplier = [0-9.]+", "emission_energy_multiplier = 0.0", block)
+        return block
+
+    scene = re.sub(
+        r'\[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0ldau"\]\n(?:[^\[\n][^\n]*\n)*',
+        dim_led,
+        scene,
+    )
+    return scene
 
 
 def claim_front(b: Builder, x, z, yaw, width, depth, front):

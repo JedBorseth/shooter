@@ -1,25 +1,26 @@
 shader_type sky;
-// Warehouse's night for Zombies: a deep blue sky that lifts to a sodium glow
-// low on the horizon (the town beyond the fences), a field of small stars,
-// the moon's disc where the map's moonlight comes from, and the day's
-// horizon strip (tools/build_horizon.py --warehouse) as a dark silhouette
-// against the glow. Procedural: no textures but the strip.
+// Warehouse's apocalyptic fire night sky for Zombies: a dark smoke-choked sky
+// lit from below by an uneven orange-red glow from distant fires along the
+// horizon, ragged backlit ash cloud banks, sparse stars peeking through breaks
+// in the smoke, a hazy dim moon, and the horizon strip as a dark silhouette.
+// Static (no TIME): avoids redrawing the sky radiance cubemap every frame.
 
-uniform vec3 zenith : source_color = vec3(0.004, 0.007, 0.018);
-uniform vec3 upper : source_color = vec3(0.012, 0.02, 0.045);
-uniform vec3 glow : source_color = vec3(0.1, 0.065, 0.045);
-uniform vec3 ground : source_color = vec3(0.006, 0.006, 0.008);
-uniform float glow_height = 0.12;
-uniform float stars = 0.9;
+uniform vec3 zenith : source_color = vec3(0.003, 0.003, 0.007);
+uniform vec3 upper : source_color = vec3(0.015, 0.011, 0.017);
+uniform vec3 glow : source_color = vec3(0.32, 0.068, 0.014);
+uniform vec3 hot_glow : source_color = vec3(0.55, 0.14, 0.025);
+uniform vec3 ground : source_color = vec3(0.005, 0.003, 0.003);
+uniform float glow_height = 0.17;
+uniform float stars = 0.35;
 uniform float moon_radius = 0.022;
-uniform float moon_energy = 6.0;
+uniform float moon_energy = 2.6;
 
 uniform sampler2D horizon : source_color, filter_linear_mipmap, hint_default_transparent;
 uniform float strip_min = -0.0610865;
 uniform float strip_span = 0.3436117;
 uniform float sky_turn = 0.0;
-// The silhouette's lit fraction: the land is barely seen against the glow.
-uniform float land_light = 0.05;
+// Silhouette lit fraction: keep distant land dark against the firelit horizon.
+uniform float land_light = 0.025;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -27,37 +28,88 @@ float hash(vec3 p) {
 	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
+float hash2(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1030));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+
+float vnoise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash2(i);
+	float b = hash2(i + vec2(1.0, 0.0));
+	float c = hash2(i + vec2(0.0, 1.0));
+	float d = hash2(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	float up = dir.y;
-	vec3 col = mix(upper, zenith, smoothstep(0.1, 0.9, up));
-	col = mix(col, glow, exp(-max(up, 0.0) / glow_height) * step(-0.02, up));
+	float az = atan(dir.x, dir.z);
+
+	// Base smoky night gradient.
+	vec3 col = mix(upper, zenith, smoothstep(0.08, 0.85, up));
+
+	// Uneven distant fire sectors around the horizon so burning districts pulse hotter.
+	float sector = 0.55
+		+ 0.35 * sin(az * 2.0 + 0.9)
+		+ 0.25 * cos(az * 3.0 - 1.4)
+		+ 0.20 * sin(az * 5.0 + 2.3);
+	sector = clamp(sector, 0.25, 1.25);
+
+	float h_band = exp(-max(up, 0.0) / (glow_height * (0.75 + 0.35 * sector))) * step(-0.04, up);
+	vec3 fire_horizon = mix(glow, hot_glow, smoothstep(0.65, 1.2, sector));
+	col += fire_horizon * h_band * (0.7 + 0.5 * sector);
+
+	// Ragged smoke and ash cloud deck backlit by the distant fires (cheap 2D dome projection).
+	float smoke = 0.0;
+	if (up > -0.02) {
+		vec2 dome = dir.xz / (max(up, 0.04) + 0.35) * 2.2;
+		float n1 = vnoise2(dome);
+		float n2 = vnoise2(dome * 2.15 + vec2(3.7, 5.1));
+		smoke = smoothstep(0.30, 0.78, n1 * 0.65 + n2 * 0.35);
+		// Underside of low smoke catches warm ember-orange scatter; thick tops go dark charcoal.
+		vec3 cloud_col = mix(vec3(0.008, 0.007, 0.009), fire_horizon * 0.65, h_band * 0.85);
+		col = mix(col, cloud_col, smoke * smoothstep(-0.02, 0.14, up) * 0.72);
+	}
+
 	col = mix(col, ground, smoothstep(0.0, -0.08, up));
-	if (!AT_CUBEMAP_PASS && up > 0.05) {
-		// Stars: one cell in many holds one.
+
+	if (!AT_CUBEMAP_PASS && up > 0.08) {
+		// Sparse stars peeking through thinner breaks in the smoke.
 		vec3 cell = floor(dir * 260.0);
 		float h = hash(cell);
-		if (h > 0.9965) {
+		if (h > 0.9968) {
 			vec3 centre = (cell + 0.5) / 260.0;
 			float d = length(dir - normalize(centre)) * 260.0;
-			// No twinkle: a sky that reads TIME is redrawn, with its radiance,
-			// every frame.
-			col += vec3(0.8, 0.85, 1.0) * stars * smoothstep(0.6, 0.0, d) * smoothstep(0.05, 0.3, up) * (h - 0.9965) * 300.0;
+			float clear_sky = 1.0 - smoke * 0.82;
+			col += vec3(0.85, 0.82, 0.88) * stars * clear_sky
+				* smoothstep(0.6, 0.0, d) * smoothstep(0.08, 0.35, up) * (h - 0.9968) * 280.0;
 		}
 	}
+
 	if (LIGHT0_ENABLED) {
 		float c = dot(dir, LIGHT0_DIRECTION);
-		float disc = smoothstep(cos(moon_radius * 1.15), cos(moon_radius), c);
-		float halo = pow(max(c, 0.0), 300.0) * 0.06 + pow(max(c, 0.0), 30.0) * 0.012;
-		col += LIGHT0_COLOR * moon_energy * disc + LIGHT0_COLOR * halo;
+		float disc = smoothstep(cos(moon_radius * 1.2), cos(moon_radius), c);
+		float halo = pow(max(c, 0.0), 180.0) * 0.08 + pow(max(c, 0.0), 22.0) * 0.022;
+		// Smoke veils the moon into a pale eerie ember-grey glow.
+		vec3 moon_col = mix(LIGHT0_COLOR, vec3(0.95, 0.72, 0.52), 0.35);
+		float veil = 1.0 - smoke * 0.55;
+		col += moon_col * moon_energy * disc * veil + moon_col * halo * (0.6 + 0.4 * smoke);
 	}
+
 	float el = asin(clamp(up, -1.0, 1.0));
 	float v = (el - strip_min) / strip_span;
 	if (v < 0.99 && v > 0.0 && !AT_CUBEMAP_PASS) {
-		float az = atan(dir.x, dir.z) + sky_turn;
-		vec2 uv = vec2(fract(0.5 - az / TAU), 1.0 - max(v, 0.012));
+		float az_s = az + sky_turn;
+		vec2 uv = vec2(fract(0.5 - az_s / TAU), 1.0 - max(v, 0.012));
 		vec4 land = texture(horizon, uv);
-		col = mix(col, land.rgb * land_light, land.a);
+		// Dark silhouette with a faint warm fire underglow on distant structures.
+		vec3 sil = land.rgb * land_light + fire_horizon * 0.035 * smoothstep(0.0, 0.3, 1.0 - v);
+		col = mix(col, sil, land.a);
 	}
 	COLOR = col;
 }
