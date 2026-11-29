@@ -188,11 +188,13 @@ const POST_BELOW := 0.001
 const POST_SIDE := 0.0006
 const POST_DEPTH := 0.0025
 ## Aimed on the irons, no part of the weapon comes nearer the eye than this
-## along the sight line (m) within `EYE_CLEAR_SIDE` of it, or the near plane
-## (0.03 m) slices it open, as it did the AK's dust cover when the eye sat
-## over it.
-const EYE_CLEAR_AHEAD := 0.04
-const EYE_CLEAR_SIDE := 0.035
+## along the sight line (m) within `EYE_CLEAR_SIDE` of it, ahead or behind, or
+## the weapon's near plane (`IRON_NEAR` in viewmodel.rs, 4 mm on irons) slices
+## it open, as the camera's 3 cm plane once did the AK's dust cover. The cover
+## may run back under the eye (12 mm below the line): from there it lies
+## outside the frame until it is far enough ahead to be whole.
+const EYE_CLEAR_AHEAD := 0.012
+const EYE_CLEAR_SIDE := 0.01
 
 ## Least share of sampled texels whose normal leans off flat, and of
 ## neighbouring samples whose brightness steps, for a weapon's maps to count
@@ -323,10 +325,10 @@ func _check_view(key: String, view: Node3D) -> void:
 
 
 ## Looks down the sights from where the eye is when aimed on them (the view
-## sits at `ads_position` from the camera, `iron_eye_back` further on irons).
+## sits at `ads_position` from the camera).
 func _check_sight_picture(key: String, view: Node3D, front_z: float) -> void:
 	var tris := _view_triangles(view)
-	var eye := -(view.get("ads_position") as Vector3) + Vector3(0.0, 0.0, view.get("iron_eye_back"))
+	var eye := -(view.get("ads_position") as Vector3)
 	var nearest := INF
 	var behind_ok := key in SHOULDERED
 	for i in tris.size():

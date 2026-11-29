@@ -78,11 +78,9 @@ pub struct FpArms {
     /// The scale the body is drawn at now.
     drawn_scale: f32,
 
-    /// Where the body sits now, from `body_offset`: the aimed weapon's
-    /// shift (`set_body_shift`) plus the throw's, by how far the support
-    /// hand has left the weapon for it.
+    /// Where the body sits now, from `body_offset`: the throw's shift, by
+    /// how far the support hand has left the weapon for it.
     shift: Vector3,
-    aim_shift: Vector3,
     throw_blend: f32,
 
     #[init(node = "Model")]
@@ -540,17 +538,9 @@ impl FpArms {
         show_at(self.cutters.as_mut(), at);
     }
 
-    /// Moves the body from `body_offset` by `shift` (view space, m), as the
-    /// aimed weapon or a throw asks; the shoulders go with it.
-    pub fn set_body_shift(&mut self, shift: Vector3) {
-        self.aim_shift = shift;
-        self.place_body();
-    }
-
-    /// Puts the body at `body_offset` plus the aimed weapon's and the
-    /// throw's shifts.
+    /// Puts the body at `body_offset` plus the throw's shift.
     fn place_body(&mut self) {
-        let shift = self.aim_shift + self.throw_shift * self.throw_blend;
+        let shift = self.throw_shift * self.throw_blend;
         let scale = self.scale + (self.throw_scale - self.scale) * self.throw_blend;
         if shift.distance_squared_to(self.shift) < 1e-10 && (scale - self.drawn_scale).abs() < 1e-6
         {

@@ -245,8 +245,24 @@ fn tracer_head_mesh() -> Option<Gd<Mesh>> {
 }
 
 /// The vertical FOV the first-person weapon is drawn with
-/// (`viewmodel_projection.gdshaderinc`).
-const VIEWMODEL_FOV: f32 = 55.0;
+/// (`viewmodel_projection.gdshaderinc`), away from iron sights.
+pub const VIEWMODEL_FOV: f32 = 55.0;
+
+thread_local! {
+    /// The vertical FOV the first-person weapon is drawn with now: narrower
+    /// aimed on some iron sights (`WeaponView::iron_fov`).
+    static DRAWN_FOV: std::cell::Cell<f32> = const { std::cell::Cell::new(VIEWMODEL_FOV) };
+}
+
+/// Sets the vertical FOV the first-person weapon is drawn with now (the
+/// `viewmodel_fov` shader global follows it).
+pub fn set_viewmodel_fov(fov: f32) {
+    DRAWN_FOV.set(fov);
+}
+
+fn viewmodel_fov() -> f32 {
+    DRAWN_FOV.get()
+}
 
 /// Where something drawn with the first-person weapon's projection at
 /// `point`, moving at `velocity`, appears in the world camera's view: the
@@ -258,7 +274,7 @@ pub fn viewmodel_to_world(
     point: Vector3,
     velocity: Vector3,
 ) -> (Vector3, Vector3) {
-    let scale = (camera_fov.to_radians() * 0.5).tan() / (VIEWMODEL_FOV.to_radians() * 0.5).tan();
+    let scale = (camera_fov.to_radians() * 0.5).tan() / (viewmodel_fov().to_radians() * 0.5).tan();
     let inverse = camera.affine_inverse();
     let view = inverse * point;
     let motion = inverse.basis * velocity;
@@ -273,7 +289,7 @@ pub fn viewmodel_to_world(
 /// [`viewmodel_to_world`] the other way. The first-person hands reach for a
 /// ladder's rungs here.
 pub fn world_to_viewmodel(camera: Transform3D, camera_fov: f32, point: Vector3) -> Vector3 {
-    let scale = (camera_fov.to_radians() * 0.5).tan() / (VIEWMODEL_FOV.to_radians() * 0.5).tan();
+    let scale = (camera_fov.to_radians() * 0.5).tan() / (viewmodel_fov().to_radians() * 0.5).tan();
     let view = camera.affine_inverse() * point;
     camera * Vector3::new(view.x / scale, view.y / scale, view.z)
 }
