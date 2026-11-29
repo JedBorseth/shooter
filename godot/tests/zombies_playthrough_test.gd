@@ -122,9 +122,9 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	await process_frame
 	_check((hud.get_node("Points") as Label).text == "500", label + " shows the score")
 	_check(hud.get_node("RoundArt").get_child_count() == 1, label + " shows the round-1 tally")
-	_check(_cue_playing(hud, "RoundStart"), label + " plays the round-start sting")
+	_check(_playing_cue(hud, "RoundStart") != null, label + " plays the round-start sting")
 	_check(
-		await _wait_for(func() -> bool: return _cue_playing(hud, "RoundEnd"), 25),
+		await _wait_for(func() -> bool: return _playing_cue(hud, "RoundEnd") != null, 25),
 		label + " plays the round-end sting"
 	)
 	_check(
@@ -132,7 +132,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		label + " enters a hound round"
 	)
 	_check(director.power_on(), label + " receives the switch state")
-	_check(_cue_playing(hud, "Power") or _cue_loaded(hud, "Power"), label + " hears the power")
+	_check(_cue_loaded(hud, "Power"), label + " hears the power")
 	var lights := get_first_node_in_group("zombies_power_lights")
 	_check(lights != null and lights.is_powered(), label + " energizes Warehouse's lights")
 	var jingles := {}
@@ -145,14 +145,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	for drink: String in expected:
 		_check(jingles.has(drink), label + " receives the " + drink + " jingle cue")
 	await _observe_hound_setup(hud, label)
-	_check(
-		await _wait_for(func() -> bool: return _world_cue_playing(director, "HoundArrival"), 12),
-		label + " plays the hound lightning cue"
-	)
-	_check(
-		await _wait_for(func() -> bool: return _world_cue_playing(director, "HoundGrowl"), 5),
-		label + " plays the first hound's growl"
-	)
+	await _observe_hound_arrival(director, label)
 	var held := 1 if label == "Co-op friend" else 4
 	var shown: PackedStringArray = hud.get_node("Drinks").held()
 	_check(shown.size() == held, label + " shows its %d purchased drink badges" % held)
@@ -161,7 +154,9 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		label + " sees the Big Cat's health bar"
 	)
 	_check(
-		await _wait_for(func() -> bool: return _world_cue_playing(director, "SfxArrivalSting"), 1),
+		await _wait_for(
+			func() -> bool: return _playing_world_cue(director, "SfxArrivalSting") != null, 1
+		),
 		label + " plays the Big Cat's arrival sting"
 	)
 	_check(
@@ -186,7 +181,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		await _wait_for(hud.is_game_over_shown, 15), label + " shows the game-over results"
 	):
 		return
-	_check(_cue_playing(hud, "GameOver"), label + " plays the game-over sting")
+	_check(_playing_cue(hud, "GameOver") != null, label + " plays the game-over sting")
 	var summary := hud.get_node("Results").find_child("Summary", true, false) as Label
 	_check(
 		(
@@ -212,6 +207,24 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	)
 	_check(director.points() == 500, label + " resets points on restart")
 	_check(not director.power_on(), label + " resets the power switch")
+
+
+func _observe_hound_arrival(director: Node, label: String) -> void:
+	var started := await _wait_for(
+		func() -> bool: return _playing_world_cue(director, "HoundArrival") != null, 12
+	)
+	if not _check(started, label + " plays the hound lightning cue"):
+		return
+	var lightning: WeakRef = weakref(_playing_world_cue(director, "HoundArrival"))
+	_check(
+		await _wait_for(
+			func() -> bool: return _playing_world_cue(director, "HoundGrowl") != null, 5
+		),
+		label + " plays the first hound's growl"
+	)
+	await create_timer(0.8).timeout
+	var cue := lightning.get_ref() as AudioStreamPlayer3D
+	_check(cue != null and cue.playing, label + " keeps playing thunder after the flash")
 
 
 func _observe_hound_setup(hud: Node, label: String) -> void:
@@ -458,16 +471,19 @@ func _cue_loaded(hud: Node, cue: String) -> bool:
 	return (audio is AudioStreamPlayer or audio is AudioStreamPlayer3D) and audio.stream != null
 
 
-func _cue_playing(parent: Node, cue: String) -> bool:
+func _playing_cue(parent: Node, cue: String) -> Node:
 	var audio := parent.get_node_or_null(cue)
-	return (audio is AudioStreamPlayer or audio is AudioStreamPlayer3D) and audio.playing
+	if (audio is AudioStreamPlayer or audio is AudioStreamPlayer3D) and audio.playing:
+		return audio
+	return null
 
 
-func _world_cue_playing(director: Node, cue: String) -> bool:
+func _playing_world_cue(director: Node, cue: String) -> Node:
 	for actor in director.get_children():
-		if _cue_playing(actor, cue):
-			return true
-	return false
+		var audio := _playing_cue(actor, cue)
+		if audio != null:
+			return audio
+	return null
 
 
 func _wait_for(condition: Callable, seconds: float) -> bool:

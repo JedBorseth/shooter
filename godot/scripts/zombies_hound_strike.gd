@@ -18,6 +18,7 @@ const BOLT_HEIGHT := 40.0
 var _age := 0.0
 var _light: OmniLight3D
 var _bolt: MeshInstance3D
+var _sound: AudioStreamPlayer3D
 
 
 func _ready() -> void:
@@ -53,12 +54,20 @@ func _process(delta: float) -> void:
 		var flicker := 0.5 + 0.5 * sin(_age * 53.0) * sin(_age * 31.0)
 		_light.light_energy = build * 2.5 * flicker
 		return
+	if _sound == null:
+		_sound = Audio.cue(self, "HoundArrival")
 	var t := (_age - CRACKLE) / BOLT
 	if t >= 1.0:
-		queue_free()
+		# The flash is brief. The positional thunder keeps playing at the
+		# strike until its recording ends.
+		_light.hide()
+		_bolt.hide()
+		set_process(false)
+		if _sound.playing:
+			_sound.finished.connect(queue_free, CONNECT_ONE_SHOT)
+		else:
+			queue_free()
 		return
-	if _age - delta < CRACKLE:
-		Audio.cue(self, "HoundArrival")
 	_bolt.visible = t < 0.6 and fmod(t * 6.0, 1.0) < 0.75
 	_light.omni_range = 14.0
 	_light.light_energy = 12.0 * (1.0 - t)

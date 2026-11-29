@@ -649,8 +649,8 @@ animated in Blender, drawn by `rust/game/src/hound.rs`): a gaunt, hairless,
 ash-grey hound, long in the leg, with a ridge of bone spurs, bared teeth, and
 cold blue-white eyes, where Black Ops' burn orange. Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
-(`scripts/zombies_hound_strike.gd`). There is no fog change for the round, and
-hound spots are spread over every zone and only used once their zone is open.
+(`scripts/zombies_hound_strike.gd`). The positional thunder continues
+after the flash fades. There is no fog change for the round, and hound spots are spread over every zone and only used once their zone is open.
 
 ## The Big Cat
 
