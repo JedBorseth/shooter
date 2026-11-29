@@ -642,6 +642,12 @@ def sleeve(human, frames: dict, side: str, ease: float = 0.012, slack: float = 0
         o["material"] = "sleeve"
         o["group"] = 0
         o["bones"] = [f"DEF-upper_arm.{side}", f"DEF-forearm.{side}", f"DEF-shoulder.{side}"]
+    # The game sleeve is the cloth decimated, which moves its sharp folds by
+    # more than a glove's reach: rays reach further, as the shirt's do (with
+    # the glove's 4.5 mm, they missed near the cuff and left the albedo and
+    # occlusion black there).
+    high["cage"] = 0.004
+    high["ray"] = 0.01
     log(f"sleeve {side}: {len(obj.data.polygons)} faces, high {len(high.data.polygons)}")
     return obj, high
 
