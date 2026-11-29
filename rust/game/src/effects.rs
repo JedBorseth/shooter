@@ -147,10 +147,10 @@ pub const BUDGETS: [Budget; 3] = [
 /// The bullet hole set per impact look (`Surface::impact_key`): each has
 /// four variants (`tools/build_combat_fx.py`).
 const HOLE_CLASSES: [&str; 5] = ["concrete", "metal", "wood", "glass", "dirt"];
-/// A bullet hole decal's width (metres): a hole about 1 cm across in a
-/// crater about 7 cm across and a soot ring round it. Exit holes blow out
-/// wider.
-const HOLE_SIZE: f32 = 0.16;
+/// A bullet hole decal's width (metres): a hole about 1.5 cm across in a
+/// crater about 11 cm across, a ring of pale powder and a soot ring round it.
+/// Exit holes blow out wider.
+const HOLE_SIZE: f32 = 0.2;
 const EXIT_HOLE_SCALE: f32 = 1.5;
 /// A hole in glass is drawn this many times larger, for the spider web of
 /// cracks round it (`tools/build_combat_fx.py`: GLASS_SCALE).

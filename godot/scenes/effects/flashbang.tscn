@@ -16,6 +16,9 @@ shader = ExtResource("5_burst_shader")
 shader_parameter/flipbook = ExtResource("5_flash")
 shader_parameter/flipbook_b = ExtResource("5b_flash")
 shader_parameter/glow_energy = 22.0
+shader_parameter/smoke_tint = Color(0.86, 0.86, 0.85, 1)
+shader_parameter/light_gain = 2.9
+shader_parameter/smoke_opacity = 0.65
 
 [sub_resource type="QuadMesh" id="Mesh_burst"]
 material = SubResource("Mat_burst")

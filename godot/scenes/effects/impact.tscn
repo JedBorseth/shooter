@@ -20,8 +20,8 @@ spread = 70.0
 initial_velocity_min = 3.0
 initial_velocity_max = 11.0
 gravity = Vector3(0, -12, 0)
-damping_min = 1.0
-damping_max = 3.0
+damping_min = 2.0
+damping_max = 5.0
 scale_min = 0.5
 scale_max = 1.2
 
@@ -29,7 +29,7 @@ scale_max = 1.2
 resource_local_to_scene = true
 render_priority = 1
 shader = ExtResource("2_spark")
-shader_parameter/energy = 4.5
+shader_parameter/energy = 3.2
 
 [sub_resource type="QuadMesh" id="Mesh_spark"]
 resource_local_to_scene = true
@@ -244,6 +244,8 @@ shader_parameter/flipbook_b = ExtResource("4b_puff")
 shader_parameter/light_gain = 1.8
 shader_parameter/pull = 0.25
 shader_parameter/stretch_along = 1.3
+shader_parameter/min_view = 0.03
+shader_parameter/quad_size = 0.7
 
 [sub_resource type="QuadMesh" id="Mesh_mist"]
 material = SubResource("Mat_mist")
@@ -256,6 +258,8 @@ shader_parameter/flipbook_b = ExtResource("4b_puff")
 shader_parameter/light_gain = 1.8
 shader_parameter/pull = 0.1
 shader_parameter/stretch_along = 1.8
+shader_parameter/min_view = 0.03
+shader_parameter/quad_size = 0.35
 
 [sub_resource type="QuadMesh" id="Mesh_spray"]
 material = SubResource("Mat_spray")
@@ -267,7 +271,7 @@ script = ExtResource("1_script")
 [node name="Sparks" type="GPUParticles3D" parent="."]
 emitting = false
 amount = 24
-lifetime = 0.32
+lifetime = 0.26
 one_shot = true
 explosiveness = 1.0
 process_material = SubResource("Process_sparks")
