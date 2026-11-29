@@ -4,7 +4,6 @@
 //! the client (for prediction) and on the dedicated server (as the authority),
 //! and can be unit-tested without the engine.
 
-pub mod big_cat;
 pub mod bot;
 pub mod care_package;
 pub mod chat;

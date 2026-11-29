@@ -3,9 +3,10 @@
 Instantiate `res://assets/characters/big_cat/big_cat.glb` at ground level.
 The rig is in metres with **−Z forward** and **+Y up** in Godot. In the rest
 pose it is about 3.8 m at the shoulder, 7.0 m from nose to rump, and 5.6 m to
-the ear tufts. One skinned mesh carries 24,286 triangles before import LOD
+the ear tufts. One skinned mesh carries 25,716 triangles before import LOD
 reduction. Its surfaces are `BigCatCoat` (normal-mapped atlas),
-`BigCatFurCards` (two-sided alpha scissor), and `BigCatIris` (emissive).
+`BigCatFurCards` (two-sided alpha scissor), `BigCatIris` (emissive), and
+`BigCatWetGore` (normal-mapped tissue with lower roughness).
 
 ## Animations
 

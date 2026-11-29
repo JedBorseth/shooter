@@ -28,6 +28,7 @@ GUTTER = 8
 SWATCHES = (
     ("coat", "matted", "face", "point"),
     ("nose", "ear", "mouth", "ivory"),
+    ("skin", "wound", "blood_fur"),
 )
 
 
@@ -40,7 +41,7 @@ def periodic(image):
 
 
 def atlas(swatches, *, normal=False):
-    packed = Image.new("RGB", (4 * TILE, 2 * TILE))
+    packed = Image.new("RGB", (4 * TILE, 4 * TILE))
     for row, names in enumerate(SWATCHES):
         for column, name in enumerate(names):
             tile = swatches[name]
@@ -122,6 +123,11 @@ def main():
     face = Image.composite(caramel, silver, warm)
     face = ImageEnhance.Brightness(face).enhance(0.76)
     face = Image.composite(ImageEnhance.Brightness(caramel).enhance(0.91), face, warm)
+    # Match the rear skull tint where the two charts meet around the temples.
+    mask = Image.new("L", face.size)
+    ImageDraw.Draw(mask).ellipse((41, 41, TILE - 41, TILE - 41), fill=255)
+    face = Image.composite(face, Image.new("RGB", face.size, (86, 91, 93)),
+                           mask.filter(ImageFilter.GaussianBlur(21)))
     # Dried gore belongs around the mouth, not over the identifying forehead M.
     blood = soft_mask(face.size, (72, 330, 442, 510), 22)
     blood_layer = Image.new("RGB", face.size)
@@ -140,6 +146,9 @@ def main():
     ear = Image.blend(ear, ImageOps.colorize(ImageOps.grayscale(ear), "#25282a", "#8a8580"), 0.66)
     mouth = ImageEnhance.Brightness(ImageEnhance.Color(mouth).enhance(1.16)).enhance(0.69)
     nose = ImageEnhance.Brightness(ImageEnhance.Color(nose).enhance(0.63)).enhance(0.75)
+    # Keep the card edges transparent, including where the source tuft reaches
+    # the crop boundary. The geometry overlaps at the feathered roots.
+    alpha = ImageChops.multiply(alpha, soft_mask(tuft.size, (19, 28, TILE - 19, TILE - 26), 8))
     # Dilate naturally dark root tones into transparent strand edges.
     tuft_rgb = ImageEnhance.Color(tuft).enhance(0.62)
     tuft_rgb = ImageEnhance.Brightness(tuft_rgb).enhance(0.78)
@@ -147,16 +156,27 @@ def main():
     tuft_rgb.putalpha(alpha)
     tuft = tuft_rgb
 
+    skin = periodic(square(source("mangy_skin")))
+    blood_fur = periodic(square(source("coagulated_fur")))
+    wound = ImageEnhance.Brightness(mouth).enhance(0.73)
+    composite_decal(wound, decal("rib_wound"), (0, 0, TILE, TILE))
+
     swatches = {
         "coat": coat, "matted": matted, "face": face, "point": point,
         "nose": nose, "ear": ear, "mouth": mouth,
+        "skin": skin, "wound": wound, "blood_fur": blood_fur,
         "ivory": Image.blend(point, Image.new("RGB", point.size, (224, 202, 137)), 0.84),
     }
     atlas(swatches).save(TEXTURES / "coat_albedo.png", optimize=True)
     atlas(swatches, normal=True).save(TEXTURES / "coat_normal.png", optimize=True)
-    tuft.save(TEXTURES / "tuft_alpha.png", optimize=True)
-    iris = ImageOps.colorize(ImageOps.grayscale(square(source("eye"), 256)), "#061526", "#a5efff")
-    iris = Image.blend(square(source("eye"), 256), iris, 0.68)
+    coagulated_tuft = Image.blend(blood_fur, tuft.convert("RGB"), 0.17)
+    coagulated_tuft.putalpha(alpha)
+    cards = Image.new("RGBA", (2 * TILE, TILE))
+    cards.paste(tuft, (0, 0))
+    cards.paste(coagulated_tuft, (TILE, 0))
+    cards.save(TEXTURES / "tuft_alpha.png", optimize=True)
+    iris = ImageOps.colorize(ImageOps.grayscale(square(source("eye"), 256)), "#041326", "#3cbcff")
+    iris = Image.blend(square(source("eye"), 256), iris, 0.86)
     iris.save(TEXTURES / "iris_albedo.png", optimize=True)
 
 

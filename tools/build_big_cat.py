@@ -34,6 +34,7 @@ RNG = random.Random(483)
 ATLAS = {
     "coat": (0, 0), "matted": (1, 0), "face": (2, 0), "point": (3, 0),
     "nose": (0, 1), "ear": (1, 1), "mouth": (2, 1), "ivory": (3, 1),
+    "skin": (0, 2), "wound": (1, 2), "blood_fur": (2, 2),
 }
 
 # Rest contacts are at z=0, on each paw's broad pad. A four-link hind
@@ -58,7 +59,7 @@ def atlas_uv(tile, uv):
     column, row = ATLAS[tile]
     u, v = uv
     return ((column * 512 + 8 + 496 * u) / 2048,
-            1 - (row * 512 + 8 + 496 * (1 - v)) / 1024)
+            1 - (row * 512 + 8 + 496 * (1 - v)) / 2048)
 
 
 def smoothstep(t):
@@ -159,7 +160,7 @@ class CatMesh:
                 self.face((origin, *edge), ((0.51, 0.5), (0.48, 0.47), (0.52, 0.47)), tile)
 
     def patch(self, center, across, up, depth, tile, bone, *, sides=32, rings=8,
-              shape=None, uv_map=None, tint=None, material=0):
+              shape=None, uv_map=None, tint=None, material=0, rim=None):
         """A convex or custom radial surface facing across × up."""
         center, across, up = map(Vector, (center, across, up))
         facing = across.cross(up).normalized()
@@ -175,7 +176,9 @@ class CatMesh:
                 else:
                     xyz += facing * (math.sqrt(max(0.0, 1 - r * r)) * depth)
                 uv = uv_map(u, v, r) if uv_map else ((u + 1) / 2, (v + 1) / 2)
-                ring.append((self.point(xyz, bone, tint(u, v, r) if tint else WHITE), uv))
+                index = (rim[j][0] if i == rings and rim is not None
+                         else self.point(xyz, bone, tint(u, v, r) if tint else WHITE))
+                ring.append((index, uv))
             disk.append(ring)
         for i in range(rings):
             for j in range(sides):
@@ -184,7 +187,9 @@ class CatMesh:
                            if i else [disk[0][0], disk[1][j], disk[1][k]])
                 self.face([e[0] for e in entries], [e[1] for e in entries], tile, material)
 
-    def oval(self, center, width, length, height, tile, bone, *, sides=20):
+        return disk[-1]
+
+    def oval(self, center, width, length, height, tile, bone, *, sides=20, style=None):
         center = Vector(center)
         profiles = []
         for row in range(5):
@@ -192,9 +197,9 @@ class CatMesh:
             radial = max(0.025, math.cos(angle))
             profiles.append((center + Y * (math.sin(angle) * length),
                              (width * radial, height * radial), bone))
-        self.loft(profiles, tile, sides=sides, steps=2)
+        self.loft(profiles, tile, sides=sides, steps=2, style=style)
 
-    def tuft(self, origin, direction, across, width, bone, color):
+    def tuft(self, origin, direction, across, width, bone, color, *, bloodied=False):
         """Bow the generated alpha cluster over three strips for parallax."""
         origin, direction, across = map(Vector, (origin, direction, across))
         across = across.normalized() * width / 2
@@ -205,11 +210,13 @@ class CatMesh:
             center = origin + direction * t + bulge * (0.064 * direction.length * math.sin(t * math.pi))
             span = across * (0.66 + 0.34 * math.sin(t * math.pi * 0.8))
             strips.append([self.point(center + span * x, bone, color) for x in (-1, 0, 1)])
+        offset = 0.5 if bloodied else 0.0
+        uvs = [offset + (8 + 248 * k) / 1024 for k in range(3)]
         for j in range(3):
             for k in range(2):
                 self.face((strips[j][k], strips[j][k + 1], strips[j + 1][k + 1], strips[j + 1][k]),
-                          ((k / 2, j / 3), ((k + 1) / 2, j / 3),
-                           ((k + 1) / 2, (j + 1) / 3), (k / 2, (j + 1) / 3)),
+                          ((uvs[k], j / 3), (uvs[k + 1], j / 3),
+                           (uvs[k + 1], (j + 1) / 3), (uvs[k], (j + 1) / 3)),
                           material=1)
 
     def object(self, rig, materials):
@@ -289,8 +296,12 @@ def body(mesh):
         ], "coat", sides=16, steps=1, style=lambda t, angle: (
             tuple(1 - scale * smoothstep((t - 0.46) / 0.57) for scale in (0.38, 0.40, 0.44)),
             1 + 0.045 * math.cos(angle * 5 + 11 * t)))
-        mesh.oval((wrist[0], wrist[1] + 0.18, 0.28),
-                  0.68, 0.78 if fore else 0.70, 0.29, "matted", c, sides=12)
+        mesh.oval((wrist[0], wrist[1] + 0.13, 0.27),
+                  0.59, 0.66 if fore else 0.60, 0.29, "coat", c, sides=16)
+        for toe in range(4):
+            spread = toe - 1.5
+            mesh.oval((wrist[0] + 0.28 * spread, wrist[1] + 0.49 - 0.055 * abs(spread), 0.22),
+                      0.20, 0.32, 0.21, "blood_fur", c, sides=10)
         # Some claws end in blunt, dark broken stumps rather than toy-like tips.
         for toe in range(4):
             x = wrist[0] + (toe - 1.5) * 0.27
@@ -300,7 +311,10 @@ def body(mesh):
                        ((x, y + (0.05 if broken else 0.18), 0.115), (0.050, 0.045), c),
                        ((x, y + (0.10 if broken else 0.30), 0.080 if broken else 0.045),
                         (0.048 if broken else 0.004, 0.037 if broken else 0.005), c)],
-                      "ivory", sides=6, steps=1)
+                      "ivory", sides=6, steps=1,
+                      style=lambda t, angle: (
+                          (0.44, 0.32, 0.24) if broken else (0.85, 0.74, 0.61),
+                          1 + (0.17 * t * math.cos(2 * angle) if broken else 0)))
 
     mesh.loft([(TAIL[0], (0.40, 0.39), "tail_1"),
                (TAIL[1], (0.61, 0.64), "tail_2"),
@@ -314,31 +328,24 @@ def face_depth(x, z, r):
         return math.exp(-((x - cx) / wx) ** 2 - ((z - cz) / wz) ** 2)
 
     x = abs(x)
-    depth = 2.74 + 0.39 * math.sqrt(max(0, 1 - r * r))
-    depth += 0.47 * mound(0, 3.48, 0.30, 0.39)       # caramel nose bridge
-    depth += 0.16 * mound(0.33, 3.35, 0.29, 0.22)   # whisker pads
-    depth += 0.23 * mound(0.51, 4.12, 0.34, 0.19)   # overhanging predatory brow
-    depth -= 0.25 * mound(EYE_X, EYE_Z, 0.35, 0.18)  # sunken orbital recess
-    depth -= 0.21 * mound(0.72, 3.54, 0.28, 0.28)   # gaunt cheek hollow
-    depth -= 0.10 * mound(0.85, 3.84, 0.22, 0.32)   # pinched temple
-    return depth
+    volume = 2.81 + 0.48 * math.sqrt(max(0, 1 - r * r))
+    relief = 0.44 * mound(0, 3.48, 0.31, 0.39)       # nose bridge
+    relief += 0.32 * mound(0.32, 3.35, 0.24, 0.21)   # whisker pads
+    relief += 0.25 * mound(0.51, 4.11, 0.35, 0.17)   # brow
+    relief -= 0.32 * mound(EYE_X, EYE_Z, 0.34, 0.16)  # orbital recess
+    relief -= 0.12 * mound(0.73, 3.55, 0.29, 0.29)   # cheek hollow
+    return volume + relief * smoothstep((1 - r) / 0.24)
 
 
 def build_face(mesh):
-    # Use the same perimeter for both halves of the head. The occiput and
-    # face meet under the cheek fur, with no exposed edge in profile.
-    mesh.patch((0, 2.81, 3.75), (1.11, 0, 0), (0, 0, 0.94), 1.08,
-               "point", "head", sides=40, rings=4,
-               tint=lambda u, v, r: (0.82, 0.86, 0.87))
-
-    def face_shape(pos, u, v, r):
-        pos.y = mix(face_depth(pos.x, pos.z, r), 2.81, smoothstep((r - 0.89) / 0.11))
-        return pos
-
-    mesh.patch((0, 2.81, 3.75), (-1.11, 0, 0), (0, 0, 0.94), 0, "face", "head",
-               sides=48, rings=15, shape=face_shape,
-               uv_map=lambda u, v, r: (0.5 + 0.479 * u, 0.48 + 0.466 * v),
-               tint=lambda u, v, r: (0.93, 0.97, 1.0))
+    # Share rim vertices so the skull shades continuously around the temple.
+    front = mesh.patch((0, 2.81, 3.75), (-1.11, 0, 0), (0, 0, 0.94), 0, "face", "head",
+                       sides=48, rings=20, shape=lambda p, u, v, r: Vector(
+                           (p.x, face_depth(p.x, p.z, r), p.z)),
+                       uv_map=lambda u, v, r: (0.5 + 0.485 * u, 0.5 + 0.485 * v))
+    mesh.patch((0, 2.81, 3.75), (1.11, 0, 0), (0, 0, 0.94), 1.14,
+               "point", "head", sides=48, rings=12,
+               rim=[front[(24 - j) % 48] for j in range(48)])
 
     # A permanent snarl leaves a black-red mouth open behind long yellow fangs.
     mesh.patch((0, 3.48, 3.12), (-0.64, 0, 0), (0, 0, 0.36), -0.24,
@@ -371,15 +378,6 @@ def build_face(mesh):
                    shape=almond, material=2, sides=28, rings=5,
                    uv_map=lambda u, v, r: (0.5 + 0.464 * u, 0.5 + 0.455 * v))
 
-        def whisker_pad(pos, u, v, r):
-            pos.y += 0.28 * math.sqrt(max(0, 1 - r * r))
-            return pos
-
-        mesh.patch((side * 0.33, 3.36, 3.36), (-0.35, 0.14 * side, -0.020 * side),
-                   (0.015, -0.09, 0.24), 0, "face", "head", rings=6, sides=24,
-                   shape=whisker_pad,
-                   uv_map=lambda u, v, r: (0.5 - side * 0.105 + 0.14 * u, 0.17 + 0.111 * v),
-                   tint=lambda u, v, r: (1.35, 0.91, 0.52))
         # Upper sabre-like canines and smaller opposing teeth remain exposed.
         for z, end, bone, length in ((3.38, 2.60, "head", 0.78), (2.91, 3.14, "jaw", -0.23)):
             mesh.loft([((side * 0.39, 3.54, z), (0.105, 0.094), bone),
@@ -407,37 +405,30 @@ def build_face(mesh):
                         (0.002, 0.002), "head")], "coat", sides=4, steps=2)
 
         ear = f"ear_{label}"
-        mesh.loft([((side * 0.70, 2.63, 4.28), (0.43, 0.35), ear),
-                   ((side * 0.78, 2.70, 4.51), (0.42, 0.28), ear),
-                   ((side * 0.88, 2.72, 4.78), (0.29, 0.18), ear),
-                   ((side * 1.04, 2.70, 5.09), (0.14, 0.11), ear),
-                   ((side * 1.15, 2.67, 5.33), (0.005, 0.009), ear)],
-                  "point", sides=18, steps=2, style=lambda t, angle: (
-                      (0.82, 0.87, 0.90),
-                      1 - 0.56 * math.exp(-((t - 0.64) / 0.085) ** 2)
-                      * max(0, math.sin(angle + (0.80 if side > 0 else -0.80)))))
+        def ear_profile(t, angle):
+            front = max(0, math.sin(angle))
+            inner = front ** 5 * math.sin(math.pi * t) ** 2
+            notch = math.exp(-((t - 0.67) / 0.095) ** 2) * max(0, side * math.cos(angle)) ** 4
+            color = tuple(mix(dark, pale, inner) for dark, pale in
+                          ((0.66, 1.91), (0.70, 1.70), (0.73, 1.49)))
+            return color, 1 - 0.39 * inner - 0.51 * notch
 
-        def inner_ear(pos, u, v, r):
-            pos.x = side * (0.85 + 0.23 * v) - 0.38 * u * (0.69 - 0.46 * v)
-            pos.y += 0.081 * (1 - v) + 0.018 * r * r
-            return pos
-
-        mesh.patch((side * 0.87, 2.82, 4.76), (-0.39, 0, 0), (0, 0, 0.49), 0,
-                   "ear", ear, sides=20, rings=4, shape=inner_ear,
-                   tint=lambda u, v, r: (0.73, 0.78, 0.79))
-        mesh.patch((side * 1.01, 2.84, 4.91), (-0.105, 0, 0.10), (0.014, 0, 0.025),
-                   0.008, "mouth", ear, sides=14, rings=2, material=3,
-                   tint=lambda u, v, r: (0.51, 0.24, 0.22))
+        mesh.loft([((side * 0.66, 2.58, 4.24), (0.43, 0.39), ear),
+                   ((side * 0.74, 2.63, 4.50), (0.41, 0.34), ear),
+                   ((side * 0.86, 2.61, 4.80), (0.30, 0.28), ear),
+                   ((side * 0.99, 2.56, 5.08), (0.17, 0.17), ear),
+                   ((side * 1.13, 2.53, 5.30), (0.013, 0.024), ear)],
+                  "point", sides=24, steps=4, style=ear_profile)
 
     def nose_shape(pos, u, v, r):
         pos.x *= 0.78 + 0.47 * v
         pos.y += 0.15 * math.sqrt(max(0, 1 - r * r)) + 0.07 * v
         return pos
 
-    mesh.patch((0, 3.65, 3.40), (-0.29, 0, 0), (0, 0, 0.147), 0,
+    mesh.patch((0, 3.74, 3.40), (-0.29, 0, 0), (0, 0, 0.147), 0,
                "nose", "head", sides=24, rings=5, shape=nose_shape)
     for s in (-1, 1):
-        mesh.patch((s * 0.142, 3.745, 3.399), (-0.064, 0.030 * s, 0), (0, 0, 0.025),
+        mesh.patch((s * 0.142, 3.835, 3.399), (-0.064, 0.030 * s, 0), (0, 0, 0.025),
                    0.012, "mouth", "head", sides=14, rings=3,
                    tint=lambda u, v, r: (0.14, 0.12, 0.12))
 
@@ -481,12 +472,12 @@ def body_fur_and_wounds(mesh):
                 continue
             if root.x < -0.95 and -0.65 < root.y < 0.20 and root.z > 3.20:
                 continue
-            direction = radial * RNG.uniform(0.42, 0.66) + Vector((0, -0.38, -0.16))
-            tint = RNG.uniform(0.72, 0.99)
+            direction = radial * RNG.uniform(0.23, 0.43) + Vector((0, -0.57, -0.23))
+            tint = RNG.uniform(0.76, 0.88)
             dirty = RNG.random() < 0.29
-            color = (tint * (0.71 if dirty else 1.0),
-                     tint * (0.67 if dirty else 0.98),
-                     tint * (0.62 if dirty else 0.93))
+            color = (tint * (0.88 if dirty else 1.0),
+                     tint * (0.83 if dirty else 0.98),
+                     tint * (0.79 if dirty else 0.93))
             mesh.tuft(root, direction, radial.cross(Y), RNG.uniform(0.65, 1.02), bone, color)
 
     for tag, (hip, knee, wrist, parent) in LEGS.items():
@@ -507,25 +498,29 @@ def body_fur_and_wounds(mesh):
                 angle = TAU * (index + row * 0.37) / 10 + RNG.uniform(-0.09, 0.09)
                 radial = Vector((math.cos(angle), math.sin(angle), 0))
                 origin = root_center + radial * radius * 0.91
-                direction = radial * RNG.uniform(0.26, 0.42) + Vector((0, -0.12, -0.31))
+                direction = radial * RNG.uniform(0.13, 0.28) + Vector((0, -0.10, -0.38))
                 tint = RNG.uniform(0.61, 0.93)
                 if row == 3:
-                    color = (tint * 0.79, tint * 0.40, tint * 0.32)
+                    color = (tint, tint * 0.87, tint * 0.78)
                 else:
                     color = (tint, tint * 0.95, tint * 0.87)
-                mesh.tuft(origin, direction, radial.cross(Z), RNG.uniform(0.50, 0.78), weights, color)
+                mesh.tuft(origin, direction, radial.cross(Z), RNG.uniform(0.47, 0.68), weights, color,
+                          bloodied=row == 3)
         # Toe fur rolls over the top of the broad pads instead of leaving a
         # smooth boot-shaped paw under the shaggy ankle.
-        for toe in range(7):
-            spread = (toe - 3) / 3
-            origin = (wrist[0] + spread * 0.52, wrist[1] + 0.18 + RNG.uniform(-0.06, 0.06), 0.50)
-            mesh.tuft(origin, (spread * 0.14, 0.46, -0.17), (1, 0.05 * spread, 0),
-                      RNG.uniform(0.38, 0.53), foot, (0.56, 0.22, 0.15))
+        for row in range(3):
+            for toe in range(7):
+                spread = (toe - 3) / 3
+                origin = (wrist[0] + spread * (0.48 - 0.04 * row),
+                          wrist[1] + 0.14 + 0.17 * row + RNG.uniform(-0.04, 0.04),
+                          0.52 - 0.04 * row - 0.07 * abs(spread))
+                mesh.tuft(origin, (spread * 0.17, 0.34, -0.23), (1, 0.05 * spread, 0),
+                          RNG.uniform(0.27, 0.41), foot, (0.79, 0.72, 0.70), bloodied=True)
 
     # Scarred grey skin replaces fur in irregular islands; the largest opens
     # into a dark wound with four readable, broken arcs of rib.
     mesh.patch((-1.36, -0.15, 3.39), (0, -0.43, 0), (0, 0, 0.35), 0.035,
-               "ear", "spine", sides=28, rings=3,
+               "skin", "spine", sides=28, rings=3,
                tint=lambda u, v, r: (0.65, 0.69, 0.68))
 
     def ragged_skin(pos, u, v, r):
@@ -536,7 +531,7 @@ def body_fur_and_wounds(mesh):
         return pos
 
     mesh.patch((1.39, -0.72, 2.91), (0, 1.04, 0), (0, 0, 0.84), 0.025,
-               "ear", "spine", sides=36, rings=4, shape=ragged_skin,
+               "skin", "spine", sides=36, rings=4, shape=ragged_skin,
                tint=lambda u, v, r: (0.55, 0.48, 0.44))
 
     def wound(pos, u, v, r):
@@ -545,8 +540,8 @@ def body_fur_and_wounds(mesh):
         return pos
 
     mesh.patch((1.44, -0.72, 2.91), (0, 0.89, 0), (0, 0, 0.70), 0,
-               "mouth", "spine", sides=36, rings=5, shape=wound, material=3,
-               tint=lambda u, v, r: (0.35 + 0.32 * r, 0.16 + 0.16 * r, 0.13 + 0.12 * r))
+               "wound", "spine", sides=36, rings=5, shape=wound, material=3,
+               tint=lambda u, v, r: (0.75 + 0.20 * r, 0.66 + 0.24 * r, 0.62 + 0.22 * r))
     for rib in range(4):
         y = -1.30 + rib * 0.40
         sections = []
@@ -565,7 +560,7 @@ def body_fur_and_wounds(mesh):
                   2.91 + 0.78 * math.sin(angle) * radius)
         mesh.tuft(origin, (0.17, 0.35 * math.cos(angle), 0.28 * math.sin(angle)),
                   (0, -math.sin(angle), math.cos(angle)), RNG.uniform(0.28, 0.43),
-                  "spine", (0.44, 0.30, 0.25))
+                  "spine", (0.73, 0.66, 0.62), bloodied=True)
 
 
 def fur_cards(mesh):
@@ -577,14 +572,14 @@ def fur_cards(mesh):
             x, z = math.cos(theta), math.sin(theta)
             high = smoothstep((z + 0.32) / 0.73)
             y = 1.28 + ring * 0.24 + RNG.uniform(-0.11, 0.11)
-            origin = (x * (1.30 - 0.055 * ring), y, 2.88 + z * (1.06 - ring * 0.035))
+            origin = (x * (1.24 - 0.055 * ring), y, 2.88 + z * (1.01 - ring * 0.035))
             direction = (x * (0.55 - 0.12 * high), (0.25 + 0.10 * ring) * (1 - high) - 0.27 * high,
                          z * 0.29 - (0.42 + 0.065 * ring) * (1 - high))
             tint = 0.83 + ring * 0.030 + RNG.uniform(-0.06, 0.08)
-            color = ((tint * 0.77, tint * 0.37, tint * 0.29) if ring < 2 and z < -0.18
+            color = ((tint, tint * 0.86, tint * 0.80) if ring < 2 and z < -0.18
                      else (tint, tint * 0.97, tint * 0.91))
             mesh.tuft(origin, direction, (-z, 0.16 * x, x), RNG.uniform(0.62, 0.98),
-                      "chest" if ring < 2 else "neck", color)
+                      "chest" if ring < 2 else "neck", color, bloodied=ring < 2 and z < -0.18)
 
     # Fill the front of the bib with shorter locks so the upper ruff flows
     # into the longer fringe beneath it.
@@ -603,28 +598,28 @@ def fur_cards(mesh):
             x = s * (0.25 + i * 0.10)
             mesh.tuft((x, 3.02 - 0.05 * i, 3.15 + 0.05 * i),
                       (s * 0.13, 0.26, -0.38), (1, 0.12 * s, 0),
-                      0.28, "head", (0.55, 0.24, 0.19))
+                      0.28, "head", (0.86, 0.80, 0.72), bloodied=True)
         for i in range(21):
             t = i / 20
             z = 3.30 + t * 1.04
             x = s * (0.87 + 0.14 * math.sin(t * math.pi))
-            y = 2.59 + RNG.uniform(-0.38, 0.25)
+            y = 2.79 + RNG.uniform(-0.30, 0.29)
             tint = 0.65 + 0.19 * (1 - t) + RNG.uniform(-0.12, 0.12)
-            mesh.tuft((x, y, z), (s * (0.44 + RNG.random() * 0.20), -0.22,
-                                  -0.39 + 0.26 * t), (s * 0.44, RNG.uniform(-0.65, 0.65), 1),
+            mesh.tuft((x, y, z), (s * (0.21 + RNG.random() * 0.13), -0.26,
+                                  -0.48 + 0.26 * t), (s * 0.44, RNG.uniform(-0.65, 0.65), 1),
                       RNG.uniform(0.28, 0.46), "head", (tint, tint * 0.93, tint * 0.86))
         for i in range(6):
             t = i / 5
-            mesh.tuft((s * (0.72 + 0.32 * t), 2.90 - 0.16 * t, 4.41 + 0.68 * t),
+            mesh.tuft((s * (0.72 + 0.32 * t), 2.88 - 0.2 * t, 4.41 + 0.68 * t),
                       (s * 0.26, 0.09, 0.49 - 0.18 * t), (1, 0.18 * s, -0.5 * s),
                       0.25 - 0.10 * t, f"ear_{label}", (0.89, 0.82, 0.75))
         for i in range(8):
             t = i / 7
-            mesh.tuft((s * (0.73 + 0.34 * t), 2.55, 4.38 + 0.75 * t),
+            mesh.tuft((s * (0.73 + 0.34 * t), 2.43, 4.38 + 0.75 * t),
                       (s * 0.28, -0.08, 0.31), (0, 1, -0.25 * s),
                       0.25, f"ear_{label}", (0.40, 0.45, 0.48))
         for i in range(3):
-            mesh.tuft((s * 1.12, 2.66 + (i - 1) * 0.068, 5.18 - i * 0.03),
+            mesh.tuft((s * 1.12, 2.55 + (i - 1) * 0.068, 5.18 - i * 0.03),
                       (s * 0.19, -0.065, 0.42 - i * 0.04), (1, 0.55 * (i - 1), 0),
                       0.24, f"ear_{label}", (0.39, 0.34, 0.30))
 
@@ -638,7 +633,7 @@ def fur_cards(mesh):
             angle = TAU * (i % 8 + t * 0.67) / 8
             radial = across * math.cos(angle) + up * math.sin(angle)
             center = a.lerp(b, t) + radial * ((0.49, 0.63, 0.70, 0.43)[segment] * (1 - 0.59 * t if segment == 3 else 1))
-            direction = forward * (0.46 + RNG.random() * 0.26) + radial * (0.30 + RNG.random() * 0.18)
+            direction = forward * (0.46 + RNG.random() * 0.26) + radial * (0.16 + RNG.random() * 0.15)
             tint, _ = tail_style((segment + t) / 4, angle)
             tint = tuple(0.75 * channel for channel in tint)
             bone = joint_weights(f"tail_{segment + 1}", f"tail_{min(4, segment + 2)}", smoothstep(t))
@@ -687,7 +682,7 @@ def make_materials():
             links.new(threshold.outputs[0], bsdf.inputs["Alpha"])
         if glow:
             links.new(base.outputs["Color"], bsdf.inputs["Emission Color"])
-            bsdf.inputs["Emission Strength"].default_value = 8.5
+            bsdf.inputs["Emission Strength"].default_value = 17.0
         if normal:
             normal_map = nodes.new("ShaderNodeNormalMap")
             normal_map.inputs["Strength"].default_value = 0.58
@@ -1051,7 +1046,7 @@ def render_studio(rig, directory):
     camera.data.type = "ORTHO"
     camera.data.clip_end = 200
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 48
+    scene.cycles.samples = 36
     scene.cycles.use_denoising = False
     scene.cycles.max_bounces = 5
     scene.cycles.transparent_max_bounces = 8
@@ -1061,6 +1056,17 @@ def render_studio(rig, directory):
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 6
     directory.mkdir(parents=True, exist_ok=True)
+    scene.use_nodes = True
+    compositor = scene.node_tree
+    compositor.nodes.clear()
+    layers = compositor.nodes.new("CompositorNodeRLayers")
+    bloom = compositor.nodes.new("CompositorNodeGlare")
+    bloom.glare_type = "FOG_GLOW"
+    bloom.quality = "HIGH"
+    bloom.threshold = 2.2
+    output = compositor.nodes.new("CompositorNodeComposite")
+    compositor.links.new(layers.outputs["Image"], bloom.inputs["Image"])
+    compositor.links.new(bloom.outputs["Image"], output.inputs["Image"])
     views = (
         ("front", (0, 15, 5.0), (0, 0.3, 2.48), 7.7, (900, 920)),
         ("three-quarter", (9.5, 13.1, 6.2), (0.2, -0.6, 2.48), 11.2, (1200, 900)),

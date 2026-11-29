@@ -1,11 +1,8 @@
-# Pending Big Cat texture requests
+# Big Cat texture requests
 
-These details should be **generated with ChatGPT**, as required by the owner.
-They are intentionally not painted procedurally in this pass. The current GLB
-uses recoloured ChatGPT skin/mouth swatches and modelled wound/rib geometry as
-placeholders. Generate each image at 1024 × 1024 or higher, save the original
-under `generated/`, then composite it into the atlas in
-`tools/prepare_big_cat_textures.py`.
+Generated with the built-in ChatGPT image model. The original images are under
+`generated/` and `tools/prepare_big_cat_textures.py` composites all three into
+the runtime textures. Exact prompts are also recorded in [PROMPTS.md](PROMPTS.md).
 
 ## `generated/mangy_skin.png`
 
