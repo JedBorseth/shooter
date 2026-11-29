@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/models/forge/forge.gltf" id="1_body"]
 [ext_resource type="PackedScene" path="res://assets/models/forge_lit/forge_lit.gltf" id="2_lit"]
+[ext_resource type="Script" path="res://scripts/zombies_art_decal.gd" id="9_art"]
 
 [sub_resource type="BoxShape3D" id="Shape_body"]
 size = Vector3(2.0, 2.0, 1.2)
@@ -25,3 +26,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 1.1)
 light_color = Color(1, 0.6, 0.3, 1)
 light_energy = 1.2
 omni_range = 3.5
+
+[node name="Art" type="Decal" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.3, 1.02)
+visible = false
+size = Vector3(2.06, 0.4, 2.6)
+script = ExtResource("9_art")
+art = "forge_albedo"
+normal_art = "forge_normal"

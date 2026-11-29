@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	if _age - delta < CRACKLE:
-		Audio.cue(self, "HoundArrival", "hound_arrival")
+		Audio.cue(self, "HoundArrival")
 	_bolt.visible = t < 0.6 and fmod(t * 6.0, 1.0) < 0.75
 	_light.omni_range = 14.0
 	_light.light_energy = 12.0 * (1.0 - t)

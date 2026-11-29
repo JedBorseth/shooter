@@ -368,6 +368,14 @@ impl HordeView {
                 bleeds_out_at,
             } => {
                 let downed = bleeds_out_at.is_some();
+                let was_downed = self.downed.contains(&player);
+                if me == Some(player) && downed != was_downed {
+                    self.hud_cue(if downed {
+                        "LastStandDown"
+                    } else {
+                        "LastStandRevive"
+                    });
+                }
                 self.downed.retain(|id| *id != player);
                 if downed {
                     self.downed.push(player);
@@ -376,7 +384,13 @@ impl HordeView {
             ZombiesEvent::Power { on } => {
                 self.director.bind_mut().net_power(on);
                 if let Some(lever) = &mut self.power_switch {
+                    // The map-wide clunk only when it comes on, not when a
+                    // joining player is told it already is.
+                    let was_on = lever.call("is_on", &[]).booleanize();
                     lever.call("set_on", &[on.to_variant()]);
+                    if on && !was_on {
+                        self.hud_cue("Power");
+                    }
                 }
                 for machine in &mut self.drink_machines {
                     machine.call("set_powered", &[on.to_variant()]);

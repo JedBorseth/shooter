@@ -12,12 +12,23 @@ const Audio := preload("res://scripts/zombies_audio.gd")
 const Glyphs := preload("res://scripts/ui/glyphs.gd")
 
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
+## Hand-drawn art, used when present: chalk tallies for rounds 1 to 5, a strip
+## of ten digits (0 to 9, equal cells) for later rounds, and each power-up's
+## emblem (`powerups/<key>.png`; the nuke's is `kaboom`).
+const TALLY_ART := "res://assets/ui/zombies/round_tally_%d.png"
+const DIGITS_ART := "res://assets/ui/zombies/round_digits.png"
+const POWER_UP_ART := "res://assets/ui/zombies/powerups/%s.png"
+const ROUND_ART_HEIGHT := 112.0
 const FONT_PATH := "res://assets/fonts/BarlowCondensed-SemiBold.ttf"
 const BLOOD := Color(0.62, 0.05, 0.03)
 const POINTS_COLOR := Color(1.0, 0.86, 0.45)
 const SPEND_COLOR := Color(0.95, 0.4, 0.3)
 const POWER_UP_COLOR := Color(0.55, 1.0, 0.45)
 const DOWN_COLOR := Color(1.0, 0.45, 0.3)
+## When the gulps and the toss fall in the drink's 2.3 s
+## (`weapon::DRINK_SECONDS`, matched to `viewmodel::drink_hands`).
+const DRINK_GULPS: Array[float] = [0.75, 1.1, 1.45]
+const DRINK_SMASH := 2.05
 ## Seconds each "+N" popup floats.
 const POPUP_TIME := 0.9
 const MAX_POPUPS := 8
@@ -34,7 +45,12 @@ var _left_label: Label
 var _banner: Label
 var _banner_time := 0.0
 var _power_ups: Label
-var _sounds := {}
+## The round drawn in chalk when the art is there (else `_round_label`).
+var _round_art: HBoxContainer
+## Emblems of the power-ups running now, and of the one just picked up.
+var _power_up_icons: HBoxContainer
+var _banner_icon: TextureRect
+var _power_up_kinds: PackedStringArray = []
 var _round_flash := 0.0
 ## Each popup: {"label": Label, "age": float}.
 var _popups: Array[Dictionary] = []
@@ -53,6 +69,12 @@ func _ready() -> void:
 	_round_label = _label(110, BLOOD)
 	_round_label.name = "Round"
 	_place(_round_label, Vector2(0, 1), Rect2(36, -300, 400, 130))
+	_round_art = HBoxContainer.new()
+	_round_art.name = "RoundArt"
+	_round_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_round_art.add_theme_constant_override("separation", -10)
+	add_child(_round_art)
+	_place(_round_art, Vector2(0, 1), Rect2(36, -292, 400, ROUND_ART_HEIGHT))
 	_points_label = _label(44, POINTS_COLOR)
 	_points_label.name = "Points"
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -68,6 +90,19 @@ func _ready() -> void:
 	_power_ups.name = "PowerUps"
 	_power_ups.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_power_ups, Vector2(0.5, 1), Rect2(-300, -170, 600, 40))
+	_power_up_icons = HBoxContainer.new()
+	_power_up_icons.name = "PowerUpIcons"
+	_power_up_icons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_power_up_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_power_up_icons)
+	_place(_power_up_icons, Vector2(0.5, 1), Rect2(-300, -230, 600, 56))
+	_banner_icon = TextureRect.new()
+	_banner_icon.name = "BannerIcon"
+	_banner_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banner_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_banner_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_banner_icon)
+	_place(_banner_icon, Vector2(0.5, 0), Rect2(-48, 14, 96, 96))
 	_last_stand = _label(34, DOWN_COLOR)
 	_last_stand.name = "LastStand"
 	_last_stand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -89,25 +124,19 @@ func _ready() -> void:
 	# The HUD's pieces follow the HUD size and opacity settings, each scaled
 	# about the screen corner or edge it hangs from. The banner fades itself.
 	for piece: Control in [
-		_round_label, _points_label, _left_label, _power_ups, _drinks, _last_stand, _revive_bar
+		_round_label,
+		_round_art,
+		_points_label,
+		_left_label,
+		_power_ups,
+		_power_up_icons,
+		_drinks,
+		_last_stand,
+		_revive_bar
 	]:
 		Settings.fit_hud(piece)
 	Settings.fit_hud(_banner, true)
-	for cue: String in [
-		"RoundStart",
-		"RoundEnd",
-		"GameOver",
-		"Purchase",
-		"Denied",
-		"PowerUpPickup",
-		"PowerUpExpire",
-		"Drink"
-	]:
-		var player := AudioStreamPlayer.new()
-		player.name = cue
-		player.bus = &"UI"
-		add_child(player)
-		_sounds[cue] = player
+	Settings.fit_hud(_banner_icon, true)
 	if _director == null:
 		return
 	_director.round_started.connect(_on_round_started)
@@ -116,7 +145,7 @@ func _ready() -> void:
 	_director.points_spent.connect(_on_spent)
 	_director.power_up_collected.connect(_on_power_up)
 	_director.game_over.connect(_on_game_over)
-	_round_label.text = _tally(_director.round())
+	_show_round(_director.round())
 	_show_banner("GET READY", 3.0)
 
 
@@ -132,6 +161,7 @@ func _process(delta: float) -> void:
 	# Flash white when a round starts, then settle back to blood red.
 	var flash := absf(sin(_round_flash * 14.0)) * minf(_round_flash, 1.0)
 	_round_label.add_theme_color_override("font_color", BLOOD.lerp(Color.WHITE, flash))
+	_round_art.modulate = Color.WHITE.lerp(Color(1.6, 1.6, 1.6), flash)
 	_points_label.text = str(_director.points())
 	if _director.is_fighting():
 		var what := "HOUNDS" if _director.hound_round() else "ZOMBIES"
@@ -148,10 +178,12 @@ func _process(delta: float) -> void:
 	if _director.fire_sale_left() > 0.0:
 		active.append("FIRE SALE  %d" % ceili(_director.fire_sale_left()))
 	_power_ups.text = "     ".join(active)
+	_show_power_up_icons()
 
 	_update_last_stand()
 	_banner_time = maxf(_banner_time - delta, 0.0)
 	_banner.modulate.a = clampf(_banner_time / 0.6, 0.0, 1.0)
+	_banner_icon.modulate.a = _banner.modulate.a
 
 	for popup in _popups:
 		popup.age += delta
@@ -172,6 +204,67 @@ func _tally(round_number: int) -> String:
 	if round_number <= 5:
 		return "I".repeat(round_number)
 	return str(round_number)
+
+
+## Shows round `round_number`: chalk art when it is there (tallies to 5,
+## digits after), else the label's text.
+func _show_round(round_number: int) -> void:
+	_round_label.text = _tally(round_number)
+	for child in _round_art.get_children():
+		child.queue_free()
+	var pieces: Array[Texture2D] = []
+	if round_number >= 1 and round_number <= 5 and ResourceLoader.exists(TALLY_ART % round_number):
+		pieces.append(load(TALLY_ART % round_number) as Texture2D)
+	elif round_number > 5 and ResourceLoader.exists(DIGITS_ART):
+		var strip := load(DIGITS_ART) as Texture2D
+		var cell := strip.get_width() / 10.0
+		for digit in str(round_number):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = strip
+			atlas.region = Rect2(int(digit) * cell, 0.0, cell, strip.get_height())
+			pieces.append(atlas)
+	for texture in pieces:
+		var rect := TextureRect.new()
+		rect.texture = texture
+		rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		rect.custom_minimum_size = Vector2(0, ROUND_ART_HEIGHT)
+		rect.modulate = Color(0.85, 0.12, 0.08)
+		_round_art.add_child(rect)
+	# The label stays for its text (tests, and a fallback), hidden under art.
+	_round_label.visible = pieces.is_empty()
+
+
+## The emblem of power-up `kind`, if there is one.
+func _power_up_art(kind: String) -> Texture2D:
+	var path := POWER_UP_ART % ("kaboom" if kind == "nuke" else kind)
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## An emblem for each power-up running now.
+func _show_power_up_icons() -> void:
+	var kinds: PackedStringArray = []
+	if _director.insta_kill_left() > 0.0:
+		kinds.append("insta_kill")
+	if _director.double_points_left() > 0.0:
+		kinds.append("double_points")
+	if _director.fire_sale_left() > 0.0:
+		kinds.append("fire_sale")
+	if kinds == _power_up_kinds:
+		return
+	_power_up_kinds = kinds
+	for child in _power_up_icons.get_children():
+		child.queue_free()
+	for kind in kinds:
+		var art := _power_up_art(kind)
+		if art == null:
+			continue
+		var rect := TextureRect.new()
+		rect.texture = art
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rect.custom_minimum_size = Vector2(52, 52)
+		_power_up_icons.add_child(rect)
 
 
 ## Down, reviving, or beside someone to revive.
@@ -204,23 +297,24 @@ func _on_round_started(round_number: int) -> void:
 			_player.set_input_enabled(true)
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	play_cue("RoundStart")
-	_round_label.text = _tally(round_number)
+	_show_round(round_number)
 	_round_flash = 2.0
 	# A hound round says so (Black Ops' dog round announcement).
 	var hounds: bool = _director.hound_round()
 	_show_banner("ROUND %d  HOUNDS" % round_number if hounds else "ROUND %d" % round_number, 2.5)
 
 
+## Plays a HUD cue from Zombies' sound table (`scripts/zombies_audio.gd`).
+## "Drink" plays the bottle's sequence over the drink's 2.3 s: the cap, three
+## gulps, and the bottle tossed away.
 func play_cue(cue: String) -> void:
-	var player := _sounds.get(cue) as AudioStreamPlayer
-	if player == null:
+	if cue == "Drink":
+		Audio.ui(self, "DrinkCap")
+		for at: float in DRINK_GULPS:
+			get_tree().create_timer(at).timeout.connect(Audio.ui.bind(self, "DrinkGulp"))
+		get_tree().create_timer(DRINK_SMASH).timeout.connect(Audio.ui.bind(self, "DrinkSmash"))
 		return
-	if player.stream == null:
-		var path := Audio.DIRECTORY + cue.to_snake_case() + ".ogg"
-		if ResourceLoader.exists(path):
-			player.stream = load(path) as AudioStream
-	if player.stream != null:
-		player.play()
+	Audio.ui(self, cue)
 
 
 func _on_round_cleared(round_number: int) -> void:
@@ -247,8 +341,9 @@ func _on_spent(points: int, _total: int) -> void:
 	_popups.append({"label": popup, "age": 0.0})
 
 
-func _on_power_up(_kind: String, label: String) -> void:
-	play_cue("PowerUpPickup")
+func _on_power_up(kind: String, label: String) -> void:
+	play_cue("Nuke" if kind == "nuke" else "PowerUpPickup")
+	_banner_icon.texture = _power_up_art(kind)
 	_banner.add_theme_color_override("font_color", POWER_UP_COLOR)
 	_show_banner(label, 2.5)
 

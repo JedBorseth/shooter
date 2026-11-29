@@ -195,14 +195,23 @@ impl MysteryCrate {
             let mut node = self.base().clone().upcast::<Node3D>();
             match phase {
                 CratePhase::Cycling => {
-                    crate::audio::zombies_cue(&mut node, "CrateOpen", "crate_open");
-                    crate::audio::zombies_cue(&mut node, "CrateSpin", "crate_spin");
+                    crate::audio::zombies_cue(&mut node, "CrateOpen", "crate/lid_open");
+                    crate::audio::zombies_cue(&mut node, "CrateSpin", "crate/spin");
                 }
-                CratePhase::Duck => crate::audio::zombies_cue(&mut node, "CrateMove", "crate_move"),
+                CratePhase::Offering => {
+                    crate::audio::zombies_cue(&mut node, "CrateReveal", "crate/reveal");
+                }
+                CratePhase::Duck => {
+                    crate::audio::zombies_cue(&mut node, "CrateLaugh", "crate/laugh");
+                }
                 CratePhase::Idle
                     if matches!(self.phase, CratePhase::Offering | CratePhase::Cycling) =>
                 {
-                    crate::audio::zombies_cue(&mut node, "CrateClose", "crate_close");
+                    crate::audio::zombies_cue(&mut node, "CrateClose", "crate/lid_close");
+                }
+                // Landing at a new spot after a move.
+                CratePhase::Idle if self.phase == CratePhase::Hidden => {
+                    crate::audio::zombies_cue(&mut node, "CrateThud", "crate/thud");
                 }
                 _ => {}
             }

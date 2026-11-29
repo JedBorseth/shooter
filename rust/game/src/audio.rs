@@ -60,7 +60,10 @@ fn find(loader: &mut Gd<ResourceLoader>, stem: &str) -> Option<String> {
         .find(|path| loader.exists(path))
 }
 
-/// Plays a positioned Zombies cue if a stream is assigned or present on disk.
+/// Plays a positioned Zombies cue if a stream is assigned or present on disk:
+/// `asset` is the file's stem under `res://assets/audio/zombies/` (the table
+/// in `scripts/zombies_audio.gd`), and numbered files (`<stem>_1.ogg`, ...)
+/// are variations. A missing file leaves the cue silent.
 pub fn zombies_cue(parent: &mut Gd<Node3D>, cue: &str, asset: &str) {
     use godot::classes::AudioStreamPlayer3D;
 

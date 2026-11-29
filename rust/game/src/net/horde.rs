@@ -17,7 +17,11 @@
 //! Doors are `Doors`' children with a `zone` and a `price`
 //! (`scripts/zombies_door.gd`): opening one (the server decides when a
 //! player buys it) adds its zone's spawn points, and its position becomes a
-//! gate stuck zombies head for. Kills drop power-ups (`zombies::PowerUp`)
+//! gate stuck zombies head for. A door between two closed zones names both,
+//! comma-separated ("production,hall"), and opens both, as a Black Ops door
+//! activates the zones on either side. Hound spots (`HoundSpawns`) take an
+//! optional `zone` metadata too, so a strike never lands behind a closed
+//! door. Kills drop power-ups (`zombies::PowerUp`)
 //! that any standing player picks up for the whole team.
 //!
 //! Zombie bodies collide with the map, each other, players, and window
@@ -125,6 +129,12 @@ pub struct ZombieHurt {
     pub position: Vec3,
 }
 
+/// A hound spot and the zone it stands in.
+struct HoundSpot {
+    position: Vec3,
+    zone: String,
+}
+
 #[derive(Clone)]
 struct SpawnPoint {
     position: Vec3,
@@ -135,7 +145,8 @@ struct SpawnPoint {
 
 struct MapDoor {
     node: Gd<Node3D>,
-    zone: String,
+    /// Every zone it opens.
+    zones: Vec<String>,
     price: u32,
     /// Where the zone meets the rest of the map.
     gate: Vec3,
@@ -205,7 +216,7 @@ pub struct Horde {
     /// Where hounds can be struck down (`HoundSpawns`), the last one used,
     /// and the strikes whose hound has yet to stand there (where, seconds
     /// left, its health).
-    hound_spawns: Vec<Vec3>,
+    hound_spawns: Vec<HoundSpot>,
     last_hound_spawn: Option<usize>,
     strikes: Vec<(Vec3, f32, f32)>,
     hound_rules: ZombieRules,
@@ -938,8 +949,10 @@ impl Horde {
         door.open = true;
         door.node
             .call("set_open", &[true.to_variant(), false.to_variant()]);
-        if !self.open_zones.contains(&door.zone) {
-            self.open_zones.push(door.zone.clone());
+        for zone in &door.zones {
+            if !self.open_zones.contains(zone) {
+                self.open_zones.push(zone.clone());
+            }
         }
         self.gates.push(door.gate);
         true
@@ -1193,7 +1206,12 @@ impl Horde {
     /// used, as Black Ops' `dog_spawn_factory_logic` picks; any other spot
     /// when none is in that ring.
     fn hound_spot(&mut self, index: u32, players: &[HordePlayer]) -> Vec3 {
-        if self.hound_spawns.is_empty() {
+        // Only spots in open zones: a strike behind a closed door would
+        // leave its hound with no way in.
+        let open: Vec<usize> = (0..self.hound_spawns.len())
+            .filter(|&i| self.open_zones.contains(&self.hound_spawns[i].zone))
+            .collect();
+        if open.is_empty() {
             // No hound spots: through a window's far side, or a spawn.
             return self
                 .spawns
@@ -1209,15 +1227,15 @@ impl Horde {
             .collect();
         // The player it hunts: each in turn.
         let hunted = (!standing.is_empty()).then(|| standing[index as usize % standing.len()]);
-        let count = self.hound_spawns.len();
+        let count = open.len();
         let start = rng::hash(self.rounds.round, index) as usize % count;
         let mut pick = None;
         for k in 0..count {
-            let i = (start + k) % count;
+            let i = open[(start + k) % count];
             if Some(i) == self.last_hound_spawn && count > 1 {
                 continue;
             }
-            let spot = self.hound_spawns[i];
+            let spot = self.hound_spawns[i].position;
             let fits = hunted.is_none_or(|p| {
                 let d = zombies::flat_distance(spot, p);
                 (hounds::SPAWN_MIN_DISTANCE..=hounds::SPAWN_MAX_DISTANCE).contains(&d)
@@ -1227,9 +1245,9 @@ impl Horde {
                 break;
             }
         }
-        let i = pick.unwrap_or(start);
+        let i = pick.unwrap_or(open[start]);
         self.last_hound_spawn = Some(i);
-        self.hound_spawns[i]
+        self.hound_spawns[i].position
     }
 
     /// A hound stands at `at`, facing the nearest standing player.
@@ -1324,7 +1342,7 @@ fn map_doors(map: &Gd<Node>) -> Vec<MapDoor> {
             }
             let price = node.get("price").try_to::<i64>().unwrap_or(0).max(0) as u32;
             Some(MapDoor {
-                zone: zone.to_string(),
+                zones: door_zones(&zone.to_string()),
                 price,
                 gate: to_sim(node.get_global_position()),
                 node,
@@ -1340,8 +1358,14 @@ pub fn map_windows(map: &Gd<Node>) -> Vec<Gd<Node3D>> {
     map_spawns(map).1.into_iter().map(|w| w.node).collect()
 }
 
-/// The map's hound spots: `HoundSpawns`' children, inside the play area.
-fn map_hound_spawns(map: &Gd<Node>) -> Vec<Vec3> {
+/// The zones a door's `zone` names: one, or several comma-separated.
+fn door_zones(zone: &str) -> Vec<String> {
+    zone.split(',').map(|z| z.trim().to_owned()).collect()
+}
+
+/// The map's hound spots: `HoundSpawns`' children, inside the play area,
+/// each with the zone it stands in (`zone` metadata, empty for the start).
+fn map_hound_spawns(map: &Gd<Node>) -> Vec<HoundSpot> {
     let Some(parent) = map.get_node_or_null("HoundSpawns") else {
         return Vec::new();
     };
@@ -1349,7 +1373,14 @@ fn map_hound_spawns(map: &Gd<Node>) -> Vec<Vec3> {
         .get_children()
         .iter_shared()
         .filter_map(|child| child.try_cast::<Node3D>().ok())
-        .map(|node| to_sim(node.get_global_position()))
+        .map(|node| HoundSpot {
+            position: to_sim(node.get_global_position()),
+            zone: node
+                .get_meta_ex("zone")
+                .default(&"".to_variant())
+                .done()
+                .to_string(),
+        })
         .collect()
 }
 

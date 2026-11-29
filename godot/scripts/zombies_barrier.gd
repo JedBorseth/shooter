@@ -14,6 +14,8 @@ const Audio := preload("res://scripts/zombies_audio.gd")
 const BOARDS := 6
 const BARRIER_LAYER := 1 << 5
 const INTERACT_LAYER := 1 << 3
+const BOARDS_ART := "res://assets/textures/zombies/barrier_boards_albedo.png"
+const BOARDS_NORMAL := "res://assets/textures/zombies/barrier_boards_normal.png"
 
 var _boards := BOARDS
 var _rest: Array[Transform3D] = []
@@ -25,6 +27,26 @@ func _ready() -> void:
 	collision_mask = 0
 	for plank: Node3D in _planks:
 		_rest.append(plank.transform)
+	_dress_boards()
+
+
+## Puts the painted board art on the planks when it is in the project
+## (`assets/textures/zombies/barrier_boards_*.png`); else they keep their own.
+func _dress_boards() -> void:
+	if not ResourceLoader.exists(BOARDS_ART):
+		return
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(BOARDS_ART) as Texture2D
+	if ResourceLoader.exists(BOARDS_NORMAL):
+		material.normal_enabled = true
+		material.normal_texture = load(BOARDS_NORMAL) as Texture2D
+	material.roughness = 0.85
+	for plank: Node in _planks:
+		for mesh: MeshInstance3D in plank.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.get_surface_override_material_count():
+				var current := mesh.mesh.surface_get_material(surface)
+				if current != null and String(current.resource_name).begins_with("planks"):
+					mesh.set_surface_override_material(surface, material)
 
 
 ## Boards still up.
@@ -42,7 +64,7 @@ func tear() -> bool:
 	tween.tween_property(plank, "position", plank.position + Vector3(0, -0.9, -0.6), 0.25)
 	tween.parallel().tween_property(plank, "rotation:z", plank.rotation.z + 0.9, 0.25)
 	tween.tween_callback(plank.hide)
-	Audio.cue(self, "BarrierTear", "barrier_tear")
+	Audio.cue(self, "BarrierTear")
 	_update_collision()
 	return true
 
@@ -78,7 +100,7 @@ func show_boards(count: int) -> void:
 		plank.transform = _rest[_boards]
 		plank.show()
 		_boards += 1
-		Audio.cue(self, "BarrierRebuild", "barrier_rebuild")
+		Audio.cue(self, "BarrierRebuild")
 	_update_collision()
 
 

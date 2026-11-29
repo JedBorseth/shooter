@@ -43,9 +43,14 @@ func set_on(on: bool) -> void:
 	_on = on
 	_lamps.visible = on
 	var angle := deg_to_rad(THROW) if on else 0.0
-	if not on or not is_inside_tree():
+	if not is_inside_tree():
+		_lever.rotation.x = angle
+		return
+	# The map's lamps come on from here outwards (or go out for a new game).
+	get_tree().call_group(&"zombies_power_lights", "set_powered", on, global_position, on)
+	if not on:
 		_lever.rotation.x = angle
 		return
 	var tween := create_tween()
 	tween.tween_property(_lever, "rotation:x", angle, THROW_SECONDS).set_ease(Tween.EASE_IN)
-	Audio.cue(self, "PowerSwitch", "power_switch")
+	Audio.cue(self, "Lever")

@@ -170,12 +170,13 @@ impl Forge {
         seconds: f32,
     ) {
         if phase != self.phase {
-            if phase == ForgePhase::Working {
-                crate::audio::zombies_cue(
-                    &mut self.base().clone().upcast(),
-                    "ForgeWork",
-                    "forge_work",
-                );
+            let cue = match phase {
+                ForgePhase::Working => Some(("ForgeWork", "world/forge_whir")),
+                ForgePhase::Offering => Some(("ForgeDone", "world/forge_ding")),
+                ForgePhase::Idle => None,
+            };
+            if let Some((cue, asset)) = cue {
+                crate::audio::zombies_cue(&mut self.base().clone().upcast(), cue, asset);
             }
             let length = match phase {
                 ForgePhase::Working => forge::WORK_SECONDS,

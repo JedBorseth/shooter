@@ -39,8 +39,8 @@ var _light: OmniLight3D
 ## Builds the token for a power-up key such as "max_ammo".
 func setup(power_up: String) -> void:
 	kind = power_up
-	Audio.cue(self, "PowerUpSpawn", "powerup_spawn")
-	Audio.cue(self, "PowerUpLoop", "powerup_loop", true)
+	Audio.cue(self, "PowerUpSpawn")
+	Audio.cue(self, "PowerUpLoop", "", true)
 	_token = Node3D.new()
 	add_child(_token)
 	var scene := MODELS.get(kind, MODELS["max_ammo"]) as PackedScene

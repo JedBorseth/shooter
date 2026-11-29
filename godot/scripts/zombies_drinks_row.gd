@@ -2,8 +2,11 @@ extends Control
 ## The drinks this player holds, as a row of small badges in the corner of
 ## the Zombies HUD, in the order bought. Each is its machine's colour with a
 ## simple glyph: a shield (Bulwark), a cross (Second Wind), a magazine
-## (Quickload), a round (Hair Trigger), and chevrons (Long Stride).
+## (Quickload), a round (Hair Trigger), and chevrons (Long Stride). When a
+## drink's badge art is in `assets/ui/zombies/perks/<key>.png`, that is drawn
+## instead.
 
+const ART := "res://assets/ui/zombies/perks/%s.png"
 const SIZE := 38.0
 const GAP := 8.0
 const COLOURS := {
@@ -17,6 +20,8 @@ const COLOURS := {
 var player: Node
 ## Held drinks in the order they were bought.
 var _held: PackedStringArray = []
+## Badge art by drink key (null where there is none).
+var _art := {}
 
 
 func _ready() -> void:
@@ -49,6 +54,10 @@ func _draw() -> void:
 		var key := _held[i]
 		var colour: Color = COLOURS.get(key, Color.WHITE)
 		var rect := Rect2(i * (SIZE + GAP), 0.0, SIZE, SIZE)
+		var art := _badge(key)
+		if art != null:
+			draw_texture_rect(art, rect.grow(SIZE * 0.08), false)
+			continue
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(0.05, 0.06, 0.07, 0.72)
 		box.border_color = colour
@@ -114,3 +123,11 @@ func _glyph(key: String, c: Vector2, r: float, colour: Color) -> void:
 					colour,
 					3.0
 				)
+
+
+## The badge art for drink `key`, if there is any.
+func _badge(key: String) -> Texture2D:
+	if not _art.has(key):
+		var path := ART % key
+		_art[key] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _art[key]

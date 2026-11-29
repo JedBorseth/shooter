@@ -63,6 +63,8 @@ impl INode3D for Hound {
             .as_ref()
             .and_then(|m| m.find_child_ex("AnimationPlayer").owned(false).done())
             .and_then(|n| n.try_cast::<AnimationPlayer>().ok());
+        // It arrives snarling.
+        crate::audio::zombies_cue(&mut self.base().clone(), "HoundGrowl", "hounds/growl");
         if let Some(anim) = &mut self.anim {
             for name in ["run", "idle"] {
                 if let Some(mut animation) = anim.get_animation(name) {
@@ -154,6 +156,7 @@ impl Hound {
     /// The server's hound bit (or snapped at nothing).
     #[func]
     pub fn net_swing(&mut self) {
+        crate::audio::zombies_cue(&mut self.base().clone(), "HoundBark", "hounds/bark");
         if let Some(anim) = &mut self.anim {
             anim.set_speed_scale(1.0);
             anim.play_ex().name("bite").custom_blend(0.08).done();

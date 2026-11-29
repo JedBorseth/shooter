@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/mystery_crate/mystery_crate.gltf" id="1_body"]
 [ext_resource type="PackedScene" path="res://assets/models/mystery_crate_lid/mystery_crate_lid.gltf" id="2_lid"]
 [ext_resource type="PackedScene" path="res://assets/models/mystery_duck/mystery_duck.gltf" id="3_duck"]
+[ext_resource type="Script" path="res://scripts/zombies_art_decal.gd" id="9_art"]
 
 [sub_resource type="BoxShape3D" id="Shape_crate"]
 size = Vector3(1.6, 0.85, 0.8)
@@ -33,3 +34,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.9)
 light_color = Color(1, 0.86, 0.55, 1)
 light_energy = 0.6
 omni_range = 3.5
+
+[node name="Art" type="Decal" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.37, 0.42)
+visible = false
+size = Vector3(1.66, 0.3, 0.72)
+script = ExtResource("9_art")
+art = "crate_albedo"
+normal_art = "crate_normal"

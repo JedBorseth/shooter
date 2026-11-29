@@ -62,7 +62,7 @@ func set_powered(powered: bool) -> void:
 ## The trap is in `phase` ("idle", "active", "cooling") for `seconds` more.
 func show_phase(phase: String, seconds: float) -> void:
 	if phase == "active" and _phase != phase:
-		Audio.cue(self, "FenceZap", "fence_zap")
+		Audio.cue(self, "FenceZap")
 	_phase = phase
 	_left = seconds
 	var on := phase == "active"
