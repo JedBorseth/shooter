@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test of Zombies' sound and art hooks: the sound table names
-## exactly the files the Zombies audio set ships and every stream is imported (`scripts/zombies_audio.gd`),
+## the shipped files (`scripts/zombies_audio.gd`), every stream imports,
 ## a cue whose file is missing is silent and raises no error, and the
 ## machines carry their optional-art decals, hidden while the art is missing.
 ## godot --headless --path godot --script res://tests/zombies_hooks_test.gd

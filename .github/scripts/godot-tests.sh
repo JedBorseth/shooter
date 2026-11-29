@@ -27,7 +27,7 @@ set -uo pipefail
 # Tests that start another Godot process, directly or through the game's local
 # match (Net.start_local_match). Put a new one here unless it qualifies for
 # REALTIME_OWN_PORT.
-REALTIME=(join_server_test local_pause_test zombies_local_test)
+REALTIME=(join_server_test local_pause_test zombies_local_test zombies_playthrough_test)
 # Real-time tests whose server takes a port from the test's process id
 # (30000 + pid % 20000) with no query port (--query-port -1), and that use
 # no fixed port.
