@@ -144,6 +144,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 	expected.append("second_wind")
 	for drink: String in expected:
 		_check(jingles.has(drink), label + " receives the " + drink + " jingle cue")
+	await _observe_hound_setup(hud, label)
 	var held := 1 if label == "Co-op friend" else 4
 	var shown: PackedStringArray = hud.get_node("Drinks").held()
 	_check(shown.size() == held, label + " shows its %d purchased drink badges" % held)
@@ -159,6 +160,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		),
 		label + " sees a round-12 horde"
 	)
+	_check(hud.get_node("RoundArt").get_child_count() == 2, label + " draws both round digits")
 	if not captures.is_empty():
 		var player := current_scene.get_node("Player") as FpsPlayer
 		player.set_look(0, -0.08)
@@ -193,6 +195,25 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		label + " restarts on round 1 and clears the results"
 	)
 	_check(director.points() == 500, label + " resets points on restart")
+	_check(not director.power_on(), label + " resets the power switch")
+
+
+func _observe_hound_setup(hud: Node, label: String) -> void:
+	var icons := hud.get_node("PowerUpIcons")
+	_check(
+		await _wait_for(func() -> bool: return icons.get_child_count() == 3, 6),
+		label + " shows all three timed power-up icons"
+	)
+	_check(_cue_loaded(hud, "PowerUpPickup"), label + " receives the power-up pickup cue")
+	var doors := current_scene.get_node("Doors")
+	for index in doors.get_child_count():
+		var door := doors.get_child(index)
+		var cue := "DoorOpen" if door.kind == "shutter" else "DebrisClear"
+		_check(_cue_loaded(door, cue), "%s plays door %s's cue" % [label, door.name])
+	var trap := current_scene.get_node("Traps").get_child(0)
+	_check(_cue_loaded(trap, "FenceZap"), label + " receives the trap zap cue")
+	var window := current_scene.get_node("Barriers").get_child(0)
+	_check(_cue_loaded(window, "BarrierRebuild"), label + " receives the board repair cue")
 
 
 func _drive_server() -> void:
@@ -207,6 +228,7 @@ func _drive_server() -> void:
 
 	server.debug_next_hound_round(5)
 	server.debug_skip_zombie_break_to(5)
+	await _set_up_hound_round(server)
 	if not await _clear_round(server, 5, 50):
 		return
 
@@ -240,6 +262,20 @@ func _drive_server() -> void:
 		server.debug_down(id)
 	# The host owns this process and cleans it up after both clients see the reset.
 	await create_timer(45).timeout
+
+
+func _set_up_hound_round(server: NetServer) -> void:
+	await create_timer(0.5).timeout
+	var buyer := server.player_ids()[0]
+	for door in server.door_count():
+		server.debug_use(buyer, "door", door, true)
+	server.debug_use(buyer, "trap", 0, true)
+	server.debug_set_boards(0, 0)
+	await physics_frame
+	server.debug_use(buyer, "window", 0, true)
+	for kind in ["insta_kill", "double_points", "fire_sale"]:
+		server.debug_drop_power_up(kind, server.player_position(buyer))
+		await create_timer(0.2).timeout
 
 
 func _first_round(server: NetServer) -> bool:
@@ -399,8 +435,8 @@ func _joined(net: Node) -> bool:
 
 
 func _cue_loaded(hud: Node, cue: String) -> bool:
-	var audio := hud.get_node_or_null(cue) as AudioStreamPlayer
-	return audio != null and audio.stream != null
+	var audio := hud.get_node_or_null(cue)
+	return (audio is AudioStreamPlayer or audio is AudioStreamPlayer3D) and audio.stream != null
 
 
 func _cue_playing(parent: Node, cue: String) -> bool:
