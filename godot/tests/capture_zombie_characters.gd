@@ -9,10 +9,14 @@ extends SceneTree
 ##     --audio-driver Dummy --script res://tests/capture_zombie_characters.gd
 ## CAPTURE_PRESET picks the graphics preset (0 Low, 1 Medium, 2 High; default
 ## 1). CAPTURE_SETS limits the sets (comma-separated: bodies, zombie, hound,
-## horde, scout; all but scout by default).
+## horde, scout, bigcat, zones; all but scout, bigcat, and zones by default).
+## `bigcat` shoots the Big Cat by a fire, in moonlight, in the Stock Hall's
+## shade with the power off and on, and its face; `zones` stands zombies
+## ahead of the player's eye in every zone, with the power off and on.
 
 const ZOMBIE := preload("res://scenes/zombies/zombie.tscn")
 const HOUND := preload("res://scenes/zombies/hound.tscn")
+const BIG_CAT := preload("res://scenes/zombies/big_cat.tscn")
 const BODIES := 5
 
 ## Stages: where the subject stands and the direction (yaw, radians, 0 looks
@@ -25,6 +29,27 @@ const STAGES := {
 	"shade": [Vector3(20.0, 0.0, 10.0), 1.57],
 }
 const DISTANCES := [2.0, 6.0, 15.0]
+## The Big Cat's stages: where it stands and the yaw the camera looks along
+## (as `STAGES`). "fire" is the Field's burning sedan, "moon" the open Field,
+## "shade" the Stock Hall's racking under the roof.
+const CAT_STAGES := {
+	"fire": [Vector3(-24.0, 0.05, -26.0), -0.64],
+	"moon": [Vector3(-36.0, 0.05, -42.0), 2.36],
+	"shade": [Vector3(20.0, 0.0, 12.0), 1.57],
+}
+## One eye per zone, as the map viewer names them: where the player's feet
+## stand and the heading looked along (degrees, 0 is -Z, 90 is +X).
+const ZONE_VIEWS := {
+	"office": [Vector3(36.5, 0.0, -13.8), -40.0],
+	"production": [Vector3(12.0, 0.0, -13.0), -90.0],
+	"hall_aisle": [Vector3(34.0, 0.0, 16.0), -90.0],
+	"hall_breach": [Vector3(13.0, 0.0, 12.0), 0.0],
+	"hall_west": [Vector3(-12.0, 0.0, 6.0), 180.0],
+	"hall_south": [Vector3(2.0, 0.0, 28.0), 90.0],
+	"docks": [Vector3(32.0, -1.25, 40.0), -90.0],
+	"field_west": [Vector3(-28.0, 0.05, -40.0), 90.0],
+	"field_north": [Vector3(6.0, 0.05, -34.0), -90.0],
+}
 
 var _out := OS.get_environment("CAPTURE_DIR")
 var _sets := OS.get_environment("CAPTURE_SETS")
@@ -72,11 +97,26 @@ func _run() -> void:
 		await _horde()
 	if _wants("perf", false):
 		await _perf()
+	# Zones first: the Big Cat's last stage turns the power on.
+	if _wants("zones", false):
+		await _zones()
+	if _wants("bigcat", false):
+		await _big_cat()
 	settings.reset_to_defaults()
 	DirAccess.remove_absolute(
 		ProjectSettings.globalize_path("user://capture_zombie_characters.cfg")
 	)
 	quit(0)
+
+
+## Turns the power on at once: the drinks and the high-bays it brings on.
+func _power_on() -> void:
+	var machines := _arena.get_node_or_null("DrinkMachines")
+	if machines != null:
+		for machine: Node in machines.get_children():
+			machine.call("set_powered", true)
+	for lights: Node in _arena.find_children("PowerLights", "", true, false):
+		lights.call("set_powered", true, Vector3.ZERO, false)
 
 
 func _hide_hud(node: Node) -> void:
@@ -446,3 +486,71 @@ func _seconds(s: float) -> void:
 	var until := Time.get_ticks_msec() + int(s * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await process_frame
+
+
+## The Big Cat at 10 and 18 m by a fire, in moonlight, and in shade, front
+## and three-quarter, then in shade with the power on, and its face.
+func _big_cat() -> void:
+	var cat := BIG_CAT.instantiate() as Node3D
+	_arena.add_child(cat)
+	var stages := CAT_STAGES.duplicate()
+	stages["power"] = CAT_STAGES["shade"]
+	for stage: String in ["fire", "moon", "shade", "power"]:
+		if stage == "power":
+			_power_on()
+			await _seconds(0.5)
+		var at := _floor(stages[stage][0])
+		var yaw: float = stages[stage][1]
+		cat.call("net_apply", at, yaw + PI, Vector3.ZERO, 2, 1.0, 1.0)
+		await _frames(20)
+		for d: float in [10.0, 18.0]:
+			_frame(at, yaw, d, 1.68)
+			_camera.fov = 50.0
+			_camera.look_at(at + Vector3.UP * 2.6)
+			await _shot("bigcat_%s_%dm" % [stage, int(d)])
+		cat.call("net_apply", at, yaw + PI + 0.75, Vector3.ZERO, 2, 1.0, 1.0)
+		await _frames(10)
+		_frame(at, yaw, 11.0, 1.68)
+		_camera.fov = 50.0
+		_camera.look_at(at + Vector3.UP * 2.4)
+		await _shot("bigcat_%s_three_quarter" % stage)
+		if stage == "fire":
+			cat.call("net_apply", at, yaw + PI, Vector3.ZERO, 2, 1.0, 1.0)
+			await _frames(10)
+			var head := _bone(cat, "head")
+			var back := Vector3(sin(yaw), 0, cos(yaw))
+			_camera.fov = 40.0
+			_camera.global_position = head + back * 5.0 + Vector3.DOWN * 1.2
+			_camera.look_at(head + Vector3.DOWN * 0.4)
+			await _shot("bigcat_fire_face")
+	cat.queue_free()
+	await _frames(3)
+
+
+## In every zone, power off then on: the view from the player's eye with a
+## zombie walking in at 6, 12 and 20 m ahead.
+func _zones() -> void:
+	for power: String in ["off", "on"]:
+		if power == "on":
+			_power_on()
+			await _seconds(0.5)
+		for zone: String in ZONE_VIEWS:
+			var feet: Vector3 = ZONE_VIEWS[zone][0]
+			var heading := deg_to_rad(ZONE_VIEWS[zone][1])
+			var ahead := Vector3(sin(heading), 0, -cos(heading))
+			var side := ahead.cross(Vector3.UP)
+			var zombies: Array[Node3D] = []
+			for i in 3:
+				var d: float = [6.0, 12.0, 20.0][i]
+				var spot := _floor(feet + ahead * d + side * (i - 1) * 1.4 + Vector3.UP * 0.5)
+				zombies.append(_zombie(spot, atan2(-ahead.x, -ahead.z)))
+			for f in 30:
+				_walk_all(zombies)
+				await process_frame
+			_camera.fov = 59.0
+			_camera.global_position = feet + Vector3.UP * 1.68
+			_camera.look_at(_camera.global_position + ahead)
+			await _shot("zone_%s_power_%s" % [zone, power])
+			for zombie in zombies:
+				zombie.queue_free()
+			await _frames(2)

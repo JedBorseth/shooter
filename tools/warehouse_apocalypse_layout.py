@@ -20,8 +20,10 @@ PHOTO_PROPS = "res://assets/props/warehouse_photo/"
 # ---------------------------------------------------------------------------
 # Fires: (name, kind, x, y, z, use_light, energy_scale, keep_on_low, baked_energy, baked_range)
 # Strict live light budget: 8 shadowless flickering OmniLights total (5 on Low).
-# Every non-distant fire also gets a static BakedFireLight (freed at runtime)
-# so warm fire bounce reads in the baked LightmapGI.
+# Every non-distant fire also gets a BakedFireLight (freed at runtime) so warm
+# fire bounce reads in the baked LightmapGI. A fire with a live light bakes
+# only its bounce (dynamic); one without bakes its direct light too (static),
+# so it still throws a warm pool on the floor round it.
 # ---------------------------------------------------------------------------
 FIRES = [
     # Shift Office (start room)
@@ -324,7 +326,7 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
                     "light_color = Color(1, 0.44, 0.14, 1)",
                     f"light_energy = {_fmt(b_energy)}",
                     "light_indirect_energy = 1.6",
-                    "light_bake_mode = 2",
+                    f"light_bake_mode = {2 if use_light else 1}",
                     "shadow_enabled = false",
                     f"omni_range = {_fmt(b_range)}",
                     "omni_attenuation = 1.35",

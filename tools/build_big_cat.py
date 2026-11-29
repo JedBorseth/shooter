@@ -1114,6 +1114,12 @@ def main():
         export_format="GLB",
         use_selection=True,
         export_tangents=True,
+        # The coat's tint (cream, silver-grey, the dark points, the matted and
+        # bloodied tufts) lives in the CoatTint colour attribute, multiplied
+        # into the albedo. "MATERIAL" only exports a colour attribute that
+        # feeds Base Color directly, which the multiply does not, so the
+        # tint was dropped and the game drew the bare pale atlas.
+        export_vertex_color="ACTIVE",
         export_all_vertex_colors=False,
         export_animation_mode="NLA_TRACKS",
         export_force_sampling=True,
