@@ -502,7 +502,7 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
         origin = Vector((x, -math.cos(ang) * 0.6, top + 0.02 + math.sin(ang) * 0.6))
         target = Vector((x, 0.0, top - 0.05))
         hit = body.surface(origin, target - origin, None)
-        path.append(hit + (origin - target).normalized() * 0.009)
+        path.append(hit + (origin - target).normalized() * 0.005)
     path = np.array([tuple(q) for q in path])
     seg = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     length = seg[-1]
@@ -529,7 +529,7 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
         return off
 
     centre = Vector((sx * 0.09, 0.0, top - 0.05))
-    return shell(f"shoulder_strap_{sx}", pts_fn, (-width / 2, width / 2), (0.0, length), 0.0, (4, 20), 0.02, 0.006,
+    return shell(f"shoulder_strap_{sx}", pts_fn, (-width / 2, width / 2), (0.0, length), 0.0, (4, 20), 0.014, 0.006,
                  "vest", "strap", lambda c: c - centre, detail=detail, seed=seed, offset=1.0, **props)
 
 
@@ -798,7 +798,9 @@ def belt(body: gear.Body, z: float) -> list[bpy.types.Object]:
         a = u / 0.17
         dvec = Vector((math.sin(a), math.cos(a), 0.0))
         centre = Vector((0.0, 0.0, v))
-        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.003
+        # The top edge sits on the waistband, so no gap shows from above.
+        lift = min(max((v - (z - height / 2)) / height, 0.0), 1.0)
+        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * (0.003 - 0.005 * lift)
 
     def detail(p, n, u, v, edge, rows):
         binding = 0.0055

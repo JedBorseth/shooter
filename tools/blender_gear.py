@@ -614,8 +614,11 @@ def face_cover(pieces: list, kind: str, group: int) -> bpy.types.Object:
     bm.to_mesh(obj.data)
     bm.free()
     # A softer shape than the face under it, standing off by the knit's thickness.
+    # Knit bridges the face's small forms: the ears, the lips, and the
+    # sides of the nose soften under it (a light smooth left them showing
+    # through, as if painted on).
     sm = obj.modifiers.new("smooth", "CORRECTIVE_SMOOTH")
-    sm.iterations = 10
+    sm.iterations = 30
     sm.use_only_smooth = True
     sm.use_pin_boundary = True
     apply_modifiers(obj)
@@ -623,6 +626,18 @@ def face_cover(pieces: list, kind: str, group: int) -> bpy.types.Object:
     disp.strength = 0.0045
     disp.mid_level = 0.0
     apply_modifiers(obj)
+    # Slack knit bunches in soft rings round the neck, below the jaw.
+    me = obj.data
+    co = np.array([tuple(v.co) for v in me.vertices])
+    no = np.array([tuple(v.normal) for v in me.vertices])
+    z0 = float(co[:, 2].min())
+    h = co[:, 2] - z0
+    neck = np.clip(1.0 - h / 0.085, 0.0, 1.0) * np.clip(h / 0.012, 0.0, 1.0)
+    wobble = np.sin(np.arctan2(co[:, 0], co[:, 1]) * 3.0 + 1.3) * 0.004
+    rings = 0.5 + 0.5 * np.sin(2 * math.pi * (h + wobble) / 0.021)
+    co += no * (0.0024 * rings * neck)[:, None]
+    for v, c in zip(me.vertices, co):
+        v.co = Vector(c)
     # Cut from the face's triangles, each open edge steps in a sawtooth over
     # the nose and cheeks.
     smooth_boundary(obj)

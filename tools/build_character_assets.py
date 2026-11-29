@@ -502,8 +502,9 @@ MATERIALS = {
     "strap": {"colour": GREY, "detail": {"kind": "strap", "strength": 0.4, "distance": 0.001}, "roughness": 0.66},
     "velcro": {"colour": (0.45, 0.45, 0.45), "detail": {"kind": "velcro", "strength": 0.4, "distance": 0.001}, "roughness": 0.95},
     "band": {"colour": GREY, "detail": {"kind": "strap", "strength": 0.3, "distance": 0.0008, "fade": 0.1}, "roughness": 0.6},
+    # Face coverings: a fine knit, bunched in soft folds round the neck.
     "knit": {"colour": GREY, "detail": {"kind": "knit", "strength": 0.12, "distance": 0.0008, "cavity": 0.1, "fade": 0.15, "fine": 0.3},
-             "roughness": 0.95},
+             "folds": {"scale": 26.0, "stretch": 3.0, "strength": 0.45, "distance": 0.002}, "roughness": 0.95},
     "plastic": {"colour": GREY, "detail": {"kind": "grit", "scale": 300, "strength": 0.15, "distance": 0.0006}, "roughness": 0.55},
     # Boot soles: near-black rubber with a lugged tread.
     "sole": {"colour": (0.04, 0.038, 0.036), "detail": {"kind": "lugs", "strength": 0.7, "distance": 0.0025, "cavity": 0.3, "fade": 0.1},
