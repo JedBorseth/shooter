@@ -202,7 +202,7 @@ func _check_old_drop(director: Node, hud: Node, dropped_at: int) -> void:
 	_check(token != null, "the joining client receives the old power-up")
 	if token == null:
 		return
-	var drop := weakref(token)
+	var drop: WeakRef = weakref(token)
 	var blinking := func() -> bool:
 		var view := drop.get_ref() as Node3D
 		return view != null and not view.visible
