@@ -971,9 +971,9 @@ def cut_trousers(human, legs: list[Leg], waist: float):
     return base
 
 
-def drape_trousers(base, legs: list[Leg], waist: float, level: int, frames: int, seed: int, slack: float = 0.04,
-                   push: float = 0.0, reach: float = 0.15, bunch: float = 0.12, heavy: float = 40.0,
-                   taut: float = 0.03, seat: float = 0.02, fabric: dict | None = None):
+def drape_trousers(base, legs: list[Leg], waist: float, level: int, frames: int, seed: int, slack: float = 0.03,
+                   push: float = 0.0, reach: float = 0.15, bunch: float = 0.1, heavy: float = 40.0,
+                   taut: float = 0.03, seat: float = 0.02, ease_scale: float = 0.6, fabric: dict | None = None):
     """The trousers' shell `level` times subdivided, eased out and settled by
     the cloth solver (blender_cloth): held at the waistband under the belt,
     below the band that blouses them over the boots, and on the inner
@@ -988,7 +988,9 @@ def drape_trousers(base, legs: list[Leg], waist: float, level: int, frames: int,
     p = hl.coords(d.rest)
     n = hl.vertex_normals(d.rest)
     ease, _ = trouser_shape(p, n, legs, waist, detail=False, parts=("ease",))
-    start = p + n * ease[:, None]
+    # The straightened legs and the cloth's slack loosen the trousers already:
+    # less ease keeps them inside the hit zones (hitbox_fit_test).
+    start = p + n * (ease * ease_scale)[:, None]
     if seat:
         start = start + taut_seat(start, waist, seat)
     if taut:
