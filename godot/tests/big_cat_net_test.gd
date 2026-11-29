@@ -109,6 +109,10 @@ func _run() -> void:
 	client.player_name = "Tester"
 	main.add_child(client)
 	_check(await _wait_for(client.is_joined, 60.0), "a client joins mid-fight")
+	_check(
+		not _server.player_alive(client.player_id()),
+		"the joining survivor watches until the next round"
+	)
 	var drawn := [null]
 	_check(
 		await _wait_for(func() -> bool: return _drawn_cat(director, drawn), 10.0),
@@ -161,7 +165,28 @@ func _run() -> void:
 		await _wait_for(func() -> bool: return not _cat_in_play(), 6.0),
 		"it is gone after its collapse"
 	)
+	await _check_joiner_spawns(client, player)
 	_finish()
+
+
+func _check_joiner_spawns(client: NetClient, player: FpsPlayer) -> void:
+	var deadline := Time.get_ticks_msec() + 45_000
+	while _server.zombies_round() == 8 and Time.get_ticks_msec() < deadline:
+		for zombie: Dictionary in _server.zombies_alive():
+			_server.debug_kill_zombie(int(zombie["id"]))
+		await physics_frame
+	_check(_server.zombies_round() == 9, "the round advances after clearing the horde")
+	_server.debug_skip_zombie_break()
+	_check(
+		await _wait_for(
+			func() -> bool: return _server.player_alive(client.player_id()) and player.is_alive(),
+			8.0
+		),
+		"the joining survivor spawns for the next fight"
+	)
+	_check(
+		_server.player_points(client.player_id()) == 1500, "the round-9 spawn grants 1500 points"
+	)
 
 
 func _check_old_drop(director: Node, hud: Node, dropped_at: int) -> void:

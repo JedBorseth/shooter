@@ -773,6 +773,10 @@ The layout and lighting are described in [maps.md](maps.md).
 - **Godot.** The tests are `godot/tests/zombies_*_test.gd`:
   - `server`, `net`, and `local` cover the dedicated server, clients, and the
     title screen's local servers.
+  - `playthrough` runs the title-screen Solo and Host Co-op routes in real
+    time. The friend uses Join Server by address. The dedicated test driver
+    skips breaks and clears waves so both routes can reach round 12 and
+    exercise the results and restart in CI.
   - `drinks`, `crate`, `forge`, `hounds`, and `trap` cover the machines.
   - `big_cat_test` covers The Big Cat's view and effects, and
     `big_cat_net_test` its fight on the server and a client joining it.
@@ -785,7 +789,9 @@ The layout and lighting are described in [maps.md](maps.md).
     bodies: from every spawn to a player in every zone with every door
     bought, none stuck for 2 s; kept out by shut doors; and the horde's cost
     a tick.
-- **Captures.** The `capture_zombies_*.gd` scripts take the screenshots.
+- **Captures.** To capture the live checkpoints, run
+  `CAPTURE_DIR=/tmp/zombies godot --path godot --script res://tests/zombies_playthrough_test.gd`
+  on a display. The `capture_zombies_*.gd` scripts take the fixture screenshots.
   `capture_zombie_characters.gd` shoots the zombie and hound bodies in
   Warehouse's night lighting (by a fire, in moonlight, in shade; 2, 6, and
   15 m; idle, walking, running, attacking, dying; a horde of 24), and its

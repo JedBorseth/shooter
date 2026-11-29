@@ -64,6 +64,10 @@ func _run() -> void:
 	# A cue with no file is silent, and nothing breaks.
 	var holder := Node3D.new()
 	root.add_child(holder)
+	for cue: String in Audio.SOUNDS:
+		var sound := Audio.cue(holder, cue)
+		_check(sound.playing, "%s starts playback with its shipped stream" % cue)
+		sound.stop()
 	var player := Audio.cue(holder, "NoSuchCue", "world/no_such_sound")
 	_check(player != null and player.stream == null, "a missing file leaves the cue silent")
 	_check(not player.playing, "and it does not play")
@@ -71,7 +75,9 @@ func _run() -> void:
 	_check(flat != null and flat.stream == null, "a missing HUD cue is silent too")
 
 	for key: String in DRINKS:
-		_check(Audio.stream(Audio.JINGLE % key) != null, "Godot imports the %s jingle" % key)
+		var jingle := Audio.cue(holder, "Jingle_" + key, Audio.JINGLE % key)
+		_check(jingle.playing, "the %s jingle starts playback" % key)
+		jingle.stop()
 		var machine := (
 			(load("res://scenes/zombies/drink_machine.tscn") as PackedScene).instantiate()
 		)
