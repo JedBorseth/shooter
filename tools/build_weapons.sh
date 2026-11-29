@@ -14,6 +14,9 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 python3 -I "$repo/tools/fetch_weapon_sources.py"
 blender -b --python "$repo/tools/build_weapons.py" -- "$@"
+# The shared micro-detail tile and each material's repeat of it.
+blender -b --python "$repo/tools/weapon_detail.py"
+python3 "$repo/tools/weapon_detail.py" --stamp
 godot --headless --editor --path "$repo/godot" --import >/dev/null 2>&1 || true
 uv run "$repo/tools/build_textures.py" --fix-imports
 godot --headless --editor --path "$repo/godot" --import >/dev/null 2>&1 || true

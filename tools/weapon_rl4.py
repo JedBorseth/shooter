@@ -6,7 +6,7 @@ Black Ops 2's RPG is a reusable shoulder tube that fires a rocket whose
 warhead stands out of the muzzle, wider than the tube. This is one of that
 family, of its own design:
 
-- a 40 mm steel tube, 1.05 m long, flaring at the back into a venturi that
+- a 40 mm steel tube in black enamel, 1.05 m long, flaring at the back into a venturi that
   stands out behind the shoulder;
 - two lacquered walnut heat guards round the middle, where the hands and
   the cheek go, each held by bolts through its bands;
@@ -73,7 +73,7 @@ def tube() -> list:
         (REAR_Y + 0.01, TUBE_INNER), (REAR_Y - 0.05, 0.029), (REAR_Y - 0.13, 0.044),
     ]
     body = lathe("Tube", outline, 72, "Y")
-    group(body, "steel")
+    group(body, "enamel")
     parts = [body]
     # The venturi's throat and cone are sooted black by every launch: a
     # thin liner just inside them.
@@ -90,8 +90,8 @@ def tube() -> list:
     bevel(bracket, 0.0012, 2)
     bracket = cut(bracket, [box(f"Dovetail{k}", (-TUBE_R - 0.009, 0.033, z0), (-TUBE_R - 0.0055, 0.117, z1))
                             for k, (z0, z1) in enumerate(((-0.0075, -0.003), (0.0075, 0.0135)))])
-    parts.append(group(bracket, "steel"))
-    parts += [group(p, "steel") for p in detail(lambda: [
+    parts.append(group(bracket, "enamel"))
+    parts += [group(p, "enamel") for p in detail(lambda: [
         pin(f"BracketRivet{y}", (-TUBE_R - 0.0075, y, 0.003), "-X", 0.0022, 0.0004) for y in (0.045, 0.105)])]
     # Bands at either end of each guard.
     for y0, y1 in GUARDS:
@@ -99,7 +99,7 @@ def tube() -> list:
             band = lathe(f"Band{y}", [(y, 0.0), (y, GUARD_R + 0.002), (y + 0.006, GUARD_R + 0.002),
                                       (y + 0.006, 0.0)], 64, "Y")
             bevel(band, 0.0006, 1)
-            group(band, "steel")
+            group(band, "enamel")
             parts.append(band)
             # Two bolt heads through each band, either side.
             for side in (-1.0, 1.0):
@@ -129,7 +129,7 @@ def sights() -> list:
     for y, height in ((REAR_SIGHT_Y, SIGHT_Z), (FRONT_SIGHT_Y, SIGHT_Z)):
         base = box(f"SightBase{y}", (-0.009, y - 0.016, TUBE_R - 0.003), (0.009, y + 0.016, TUBE_R + 0.008))
         bevel(base, 0.0012, 2)
-        group(base, "steel")
+        group(base, "enamel")
         parts.append(base)
     # Rear: a leaf up to an aperture ring round the sight line.
     leaf = box("RearLeaf", (-0.0024, REAR_SIGHT_Y - 0.0018, TUBE_R + 0.008), (0.0024, REAR_SIGHT_Y + 0.0018, SIGHT_Z - 0.0074))
@@ -173,7 +173,7 @@ def grips() -> tuple[list, object]:
     from weapon_shapes import boolean
     guard = boolean(guard, hole, "DIFFERENCE")
     bevel(guard, 0.0012, 2)
-    group(guard, "steel")
+    group(guard, "enamel")
     # The firing mechanism: a cast housing under the tube, sloped at both
     # ends, its hammer's spur standing out behind, a cross-bolt safety, and
     # the pins that hold it together.
@@ -182,19 +182,19 @@ def grips() -> tuple[list, object]:
         (GRIP_Y + 0.082, -0.044, 0.004), (GRIP_Y - 0.008, -0.044, 0.004), (GRIP_Y - 0.022, -0.032, 0.004),
     ], 0.0, steps=4), -0.0125, 0.0125)
     bevel(housing, 0.0016, 2)
-    group(housing, "steel")
+    group(housing, "enamel")
     hammer = side_profile("Hammer", rounded([(GRIP_Y - 0.020, -0.027, 0.0), (GRIP_Y - 0.032, -0.020, 0.002),
                                              (GRIP_Y - 0.036, -0.024, 0.002), (GRIP_Y - 0.022, -0.034, 0.0)],
                                             0.0, steps=3), -0.004, 0.004)
     bevel(hammer, 0.0006, 1)
     hammer = cut_detail(hammer, lambda: grooves("HammerSerr", 4, (0.0, GRIP_Y - 0.033, -0.0222), (-0.0012, 0.0, 0.0012),
                                                 (0.02, 0.0006, 0.0006)))
-    group(hammer, "steel")
+    group(hammer, "enamel")
     safety = lathe("Safety", [(-0.0145, 0.0), (-0.0145, 0.0032), (0.0145, 0.0032), (0.0145, 0.0)], 20, "X",
                    (0.0, GRIP_Y + 0.066, -0.034))
     bevel(safety, 0.0005, 1)
-    group(safety, "steel")
-    housing_pins = [group(p, "steel") for p in detail(lambda: [
+    group(safety, "enamel")
+    housing_pins = [group(p, "enamel") for p in detail(lambda: [
         pin(f"MechPin{s}{y}", (s * 0.0125, y, -0.030), "X" if s > 0 else "-X", 0.0018, 0.0002)
         for s in (-1.0, 1.0) for y in (GRIP_Y + 0.010, GRIP_Y + 0.040)])]
     trigger = side_profile("TriggerBlade", [
@@ -202,7 +202,7 @@ def grips() -> tuple[list, object]:
         (GRIP_Y + 0.043, -0.060), (GRIP_Y + 0.038, -0.061), (GRIP_Y + 0.041, -0.052),
     ], -0.0028, 0.0028)
     bevel(trigger, 0.0008, 2)
-    group(trigger, "steel")
+    group(trigger, "enamel")
     return [grip, guard, housing, hammer, safety] + housing_pins, trigger
 
 
@@ -235,18 +235,18 @@ def rocket(name: str) -> object:
             out.append(g)
         return out
     probe = cut_detail(probe, knurl)
-    group(probe, "steel")
+    group(probe, "enamel")
     motor = lathe(f"{name}Motor", [
         (w0 - 0.36, 0.0), (w0 - 0.36, 0.015), (w0 - 0.35, TUBE_INNER - 0.0015),
         (w0 - 0.04, TUBE_INNER - 0.0015), (w0 - 0.04, 0.0),
     ], 24, "Y")
-    group(motor, "steel")
+    group(motor, "enamel")
     fins = []
     for k in range(4):
         a = np.pi / 4 + k * np.pi / 2
         fin = box(f"{name}Fin{k}", (-0.0008, w0 - 0.35, 0.004), (0.0008, w0 - 0.30, TUBE_INNER - 0.002))
         fin.data.transform(Matrix.Rotation(a, 4, "Y"))
-        group(fin, "steel")
+        group(fin, "enamel")
         fins.append(fin)
     return join(name, [head, probe, motor] + fins)
 
@@ -289,8 +289,12 @@ def build() -> tuple[dict, dict]:
     return nodes, markers
 
 
+# Where hands hold it (`weapon_finish` `handled`): the firing hand on the
+# grip and trigger, the support hand under the front heat guard.
+HANDLED = {"GripRight": 0.07, "GripLeft": 0.1}
+
 FINISH = {
-    "default": "steel",
+    "default": "enamel",
     "unwrap": True,
     "scans": True,
     "wear_gain": 2.2,
@@ -299,7 +303,7 @@ FINISH = {
     "scratch_depth": 0.15,
     "zones": [
         {"zone": z, "parts": [z]}
-        for z in ("steel", "polymer", "fibreglass", "sight", "warhead", "walnut", "bolt", "scorched")
+        for z in ("enamel", "steel", "polymer", "fibreglass", "sight", "warhead", "walnut", "bolt", "scorched")
     ],
     "markings": [
         {"text": "RL-4  40 MM", "at": (0.43, 0.0), "size": 0.0062},

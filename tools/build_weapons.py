@@ -124,6 +124,14 @@ AK_SIGHT_EDITS = [
      "z": (-0.0038, 0.0005), "half": (0.00083, 0.0017), "keep": 0.0035},
 ]
 
+# Where the M14 pack's atlas carries its placeholder serial (texels, from the
+# top-left of the 2048 px image), and the plain paint 120 texels to its left
+# that covers it (`erase`).
+M14_SERIAL = (1108, 1192, 1204, 1214, -120, 0)
+
+# The brightest worn steel on the AK pattern's atlas (sRGB).
+AK_BARE_MAX = 0.42
+
 # The middle of the AK atlas's dust cover (UV, v up): worn blued steel.
 AK_COVER_FINISH = (0.27, 0.445)
 # The source atlases' texel density, in UV per metre (about 4.5 texels/mm at
@@ -192,6 +200,8 @@ WEAPONS = {
             "unwrap": True,
             # Seams must not read as chips (weapon_finish `_refill_seams`).
             "seam_fix": "edges",
+            # Hands round the pistol grip and along the handguard.
+            "handled_markers": {"GripRight": 0.06, "GripLeft": 0.1},
             "bore": (-0.0008, 0.0209),
             "zones": [
                 # The pack's own metallic map marks the grip and stock.
@@ -255,6 +265,10 @@ WEAPONS = {
         "scale": 0.855,
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
+        # The pack paints a bright worn rim round every edge, which reads as
+        # chalk once the rear sight fills the aimed picture: worn steel
+        # stays darker (AK_BARE_MAX).
+        "bare_max": AK_BARE_MAX,
         "parts": {
             "MAGAZINE": "Magazine",
             "BULLET": "Magazine/Rounds",
@@ -295,6 +309,10 @@ WEAPONS = {
         "stretch": {"from": -0.56, "by": -0.205},
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.8773, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
+        # The pack paints a bright worn rim round every edge, which reads as
+        # chalk once the rear sight fills the aimed picture: worn steel
+        # stays darker (AK_BARE_MAX).
+        "bare_max": AK_BARE_MAX,
         "drum": {"tower": "MAGAZINE", "rounds": "7.62x39"},
         "bipod": {"at": -0.80},
         "parts": {
@@ -344,6 +362,10 @@ WEAPONS = {
         "scale": 0.855,
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
+        # The pack paints a bright worn rim round every edge, which reads as
+        # chalk once the rear sight fills the aimed picture: worn steel
+        # stays darker (AK_BARE_MAX).
+        "bare_max": AK_BARE_MAX,
         "parts": {
             "MAGAZINE": "Magazine",
             "BULLET": "Magazine/Rounds",
@@ -518,6 +540,9 @@ WEAPONS = {
         "scene": "br3",
         "fbx": CLASSIC / "M14/SKM_M14.fbx",
         "textures": [CLASSIC / f"M14/T_M14_{s}.png" for s in ("C", "N", "RMAO")],
+        # The pack's placeholder serial ("11254789VN") on the receiver's
+        # left side: painted over with the plain coat beside it.
+        "erase": [M14_SERIAL],
         "normal_dx": True,
         # An M14 is 1118 mm long; 7.62x51 mm rounds.
         "scale": 1.02,
@@ -564,6 +589,9 @@ WEAPONS = {
         # olive glass-fibre (`wood_to`).
         "fbx": CLASSIC / "M14/SKM_M14.fbx",
         "textures": [CLASSIC / f"M14/T_M14_{s}.png" for s in ("C", "N", "RMAO")],
+        # The pack's placeholder serial ("11254789VN") on the receiver's
+        # left side: painted over with the plain coat beside it.
+        "erase": [M14_SERIAL],
         "normal_dx": True,
         "wood_to": {"color": (0.27, 0.285, 0.215), "roughness": 0.74, "keep": 0.7, "flatten": 0.85,
                     "scan": {"set": "Metal028", "tint": 0.5, "rough": 0.6, "normal": 0.8, "tile_px": 900}},
@@ -1753,6 +1781,23 @@ def refinish_wood(
     return color.astype(np.float32), normal.astype(np.float32), orm
 
 
+def erase(pixels: np.ndarray, patch: tuple, feather: int = 3):
+    """Paints over a box of the atlas with a clean patch of the same face:
+    `patch` is (x0, y0, x1, y1, dx, dy) in texels of the TEXTURE_SIZE image
+    from its top-left corner, the box and how far away its source lies. The
+    copy blends in over `feather` texels at its edges: a pack's placeholder
+    marking on a plain painted face."""
+    x0, y0, x1, y1, dx, dy = patch
+    size = pixels.shape[0]
+    # Rows are stored from the bottom.
+    r0, r1 = size - y1, size - y0
+    source = pixels[r0 - dy : r1 - dy, x0 + dx : x1 + dx].copy()
+    ys = np.minimum(np.arange(r1 - r0), np.arange(r1 - r0)[::-1])
+    xs = np.minimum(np.arange(x1 - x0), np.arange(x1 - x0)[::-1])
+    weight = np.clip(np.minimum(ys[:, None], xs[None, :]) / feather, 0.0, 1.0)[..., None]
+    pixels[r0:r1, x0:x1] = pixels[r0:r1, x0:x1] * (1.0 - weight) + source * weight
+
+
 def build_textures(key: str, spec: dict, out: Path, mask=None):
     textures = spec["textures"]
     if isinstance(textures, list) and len(textures) == 1:
@@ -1790,11 +1835,14 @@ def build_textures(key: str, spec: dict, out: Path, mask=None):
         orm = np.stack([rmao[..., 2], rmao[..., 0], rmao[..., 1]], axis=2)
     if "wood_to" in spec:
         color, normal, orm = refinish_wood(color, normal, orm, spec["wood_to"])
+    for patch in spec.get("erase", []):
+        for maps in (color, normal, orm):
+            erase(maps, patch)
     # Weapon steel is blued, parkerised, or worn, never polished: below
     # this roughness bare edges read as chrome in first person.
     metal = orm[..., 2] > 0.5
     orm[..., 1] = np.where(metal, np.maximum(orm[..., 1], METAL_ROUGHNESS_MIN), orm[..., 1])
-    color = np.where(metal[..., None], np.minimum(color, BARE_STEEL_MAX), color)
+    color = np.where(metal[..., None], np.minimum(color, spec.get("bare_max", BARE_STEEL_MAX)), color)
     if mask is not None:
         color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
     log("  roughness mean", float(orm[..., 1].mean()), "metal mean", float(orm[..., 2].mean()),
@@ -2050,6 +2098,9 @@ def build_modelled(key: str):
             weapon_finish.assign_zones_by_part(obj, finish)
         log(f"  high-detail twin: {sum(len(o.data.polygons) for o in high.values())} faces")
     objects, points = tool.build()
+    # Hands hold it round its grip markers (`HANDLED` in the tool: each
+    # marker's reach in metres).
+    finish["handled"] = [(tuple(points[name]), reach) for name, reach in getattr(tool, "HANDLED", {}).items()]
     for obj in objects.values():
         weapon_finish.assign_zones(obj, finish, None)
     bpy.context.view_layer.update()
@@ -2148,6 +2199,12 @@ def build(key: str):
             cartridge_uvs(obj, row=spec.get("cartridge", 0))
     painted = None
     if "finish" in spec:
+        # Hands hold it round its grip markers (`handled`: each marker's
+        # reach in metres), in the placed parts' space.
+        spec["finish"]["handled"] = [
+            (tuple(source_point(spec, source, spec["markers"][name])), reach)
+            for name, reach in spec["finish"].get("handled_markers", {}).items()
+        ]
         bpy.context.view_layer.update()
         painted = weapon_finish.paint(objects, spec, to_view(spec), TEXTURE_SIZE)
         for obj in objects.values():

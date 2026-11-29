@@ -2330,6 +2330,11 @@ fn viewmodel_material(
             material.set_shader_parameter("use_maps", &true.to_variant());
             material.set_shader_parameter("normal_texture", &normal.to_variant());
             material.set_shader_parameter("orm_texture", &orm.to_variant());
+            // The tiling micro-detail's scale for this atlas
+            // (tools/weapon_detail.py writes it into the material).
+            if standard.has_meta("detail_repeat") {
+                material.set_shader_parameter("detail_repeat", &standard.get_meta("detail_repeat"));
+            }
         }
     }
     material
