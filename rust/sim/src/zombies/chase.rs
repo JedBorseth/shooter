@@ -20,10 +20,10 @@
 use glam::Vec3;
 
 use super::{Attack, AttackEvent, ZombieRules, chase_direction, flat_distance};
-use crate::nav::links::ATTACK_SPOTS;
-use crate::nav::{FollowRules, Pathing, Walker, follow};
 use crate::hitbox::{Activity, HitboxPose};
 use crate::movement::Stance;
+use crate::nav::links::ATTACK_SPOTS;
+use crate::nav::{FollowRules, Pathing, Walker, follow};
 use crate::rng;
 
 /// Radians per second the body turns toward where it walks (the walk itself

@@ -201,7 +201,8 @@ impl Layout {
         for line in text.lines() {
             if let Some(rest) = line.strip_prefix("# window ") {
                 let n = numbers(rest)?;
-                let at = |i: usize| -> Option<Vec3> { Some(Vec3::new(n[i]?, n[i + 1]?, n[i + 2]?)) };
+                let at =
+                    |i: usize| -> Option<Vec3> { Some(Vec3::new(n[i]?, n[i + 1]?, n[i + 2]?)) };
                 if n.len() != 9 {
                     return Err(format!("window: {line}"));
                 }

@@ -37,8 +37,8 @@ pub mod search;
 pub mod walker;
 
 pub use follow::{Budget, FollowRules, Follower, Steer};
-pub use mesh::{Gate, Gates, Link, NavMesh, NavSoup};
 pub use links::{DoorSite, Layout, LinkIds, WindowSite};
+pub use mesh::{Gate, Gates, Link, NavMesh, NavSoup};
 pub use search::{Corner, Route, Searcher};
 pub use walker::{Pathing, Walker};
 

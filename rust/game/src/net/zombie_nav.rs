@@ -21,7 +21,9 @@ use godot::prelude::*;
 use shooter_sim::Vec3;
 use shooter_sim::nav::follow::{self, Context, FollowRules};
 use shooter_sim::nav::mesh::{NONE, flat};
-use shooter_sim::nav::{Budget, Corner, Follower, Gates, Layout, LinkIds, NavMesh, NavSoup, Searcher};
+use shooter_sim::nav::{
+    Budget, Corner, Follower, Gates, Layout, LinkIds, NavMesh, NavSoup, Searcher,
+};
 
 use super::bots::{AGENT_RADIUS, CELL_HEIGHT, CELL_SIZE, bake_area};
 use crate::body::PLAYER_BLOCK_LAYER;
@@ -88,7 +90,12 @@ pub fn bake_horde(map: &Gd<Node>, layout: &Layout) -> Option<(NavMesh, LinkIds)>
     let soup = bake(map, zombies_bake_area(map))?;
     let mut mesh = NavMesh::build(&soup);
     let links = layout.link(&mut mesh);
-    let missing = links.windows.iter().chain(&links.doors).filter(|l| l.is_none()).count();
+    let missing = links
+        .windows
+        .iter()
+        .chain(&links.doors)
+        .filter(|l| l.is_none())
+        .count();
     godot_print!(
         "server: zombie navigation mesh baked in {:.2} s: {} polygons, {} pieces, {} links",
         started.elapsed().as_secs_f32(),
@@ -274,7 +281,13 @@ impl ZombieNavDebug {
         let mut text = soup.to_text();
         text += &super::horde::map_layout(&map).to_text();
         let (spawns, hounds) = super::horde::map_spawn_points(&map);
-        let zone = |z: &str| if z.is_empty() { "-".to_owned() } else { z.to_owned() };
+        let zone = |z: &str| {
+            if z.is_empty() {
+                "-".to_owned()
+            } else {
+                z.to_owned()
+            }
+        };
         for (at, z, window) in spawns {
             let window = window.map_or("-".to_owned(), |w| w.to_string());
             text += &format!("# spawn {} {} {} {} {window}\n", at.x, at.y, at.z, zone(&z));

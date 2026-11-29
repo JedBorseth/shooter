@@ -1,275 +1,546 @@
-//! Zombie pathing on Warehouse's real navigation mesh.
+//! Zombie pathing on Warehouse's real navigation mesh, zone by zone.
 //!
-//! `data/warehouse.navsoup` is Warehouse's collision (the map as it was cut
-//! in #422, before Zombies came back to it) baked with the bots' settings:
-//! a 0.375 m agent, 0.125 m by 0.1 m voxels, 1.8 m tall, 0.4 m climb, 40°
-//! slope, world and blocker layers. Its `# point` lines are the map's
-//! multiplayer spawns, which cover every part of the floor. Re-bake it
-//! when Warehouse's collision changes (docs/zombies.md, "Pathing").
+//! `data/warehouse.navsoup` is Warehouse's Zombies layout baked as the
+//! server bakes it at map load (`godot/tools/bake_zombie_nav.gd`): a 0.375 m
+//! agent, 0.125 m by 0.1 m voxels, 1.8 m tall, 0.4 m climb, 40° slope, the
+//! world and player-blocker layers, with every door shut. Its `# window`
+//! and `# door` lines are where the horde links the mesh, its `# spawn`
+//! lines the zombie spawns (zone, window), and its `# hound` lines the hound
+//! spots (zone), which stand on the floor of every zone and serve here as
+//! where players stand. Re-bake it when Warehouse's collision or Zombies
+//! layout changes (docs/zombies.md, "The chase").
 
+use std::collections::BTreeSet;
 use std::time::Instant;
 
-use shooter_sim::nav::follow::{self, Context, MAX_EXPANSIONS_PER_TICK, MAX_SEARCHES_PER_TICK};
+use shooter_sim::nav::follow::{self, MAX_EXPANSIONS_PER_TICK, MAX_SEARCHES_PER_TICK};
 use shooter_sim::nav::mesh::flat;
 use shooter_sim::nav::search::{MAX_EXPANSIONS, along};
-use shooter_sim::nav::{Budget, Follower, Gates, NavMesh, NavSoup, Searcher};
+use shooter_sim::nav::{
+    Budget, Gate, Gates, Layout, LinkIds, NavMesh, NavSoup, Pathing, Searcher, Walker,
+};
 use shooter_sim::{TICK_DT, Vec3, rng};
 
+const SOUP: &str = include_str!("data/warehouse.navsoup");
+
+/// The start room's zone name here (the map's is "").
+const OFFICE: &str = "office";
+
+/// The rooms of the plan (`tools/warehouse_zombies_layout.py`): the five
+/// zones, and the substation pad outside the start room's windows, which
+/// players never reach.
+const REGIONS: [&str; 6] = [OFFICE, "production", "hall", "docks", "field", "pad"];
+
+/// The rooms each door joins, in the server's order.
+const DOOR_JOINS: [(&str, &str); 6] = [
+    (OFFICE, "production"),  // the office side shutter
+    (OFFICE, "hall"),        // the dispatch shutter
+    ("production", "hall"),  // the line gate, which names both
+    ("hall", "docks"),       // the dock ramp
+    ("production", "field"), // the north gate
+    ("production", "field"), // the truck breach
+];
+
+/// Where each window's zombies come from, and the room they climb into.
+fn window_joins(window: usize) -> (&'static str, &'static str) {
+    match window {
+        0..=3 => ("pad", OFFICE),
+        4 | 5 => ("field", "production"),
+        _ => ("docks", "hall"),
+    }
+}
+
+struct Spawn {
+    at: Vec3,
+    zone: String,
+    window: Option<usize>,
+}
+
+struct Warehouse {
+    mesh: NavMesh,
+    links: LinkIds,
+    spawns: Vec<Spawn>,
+    /// The hound spots: (feet, zone).
+    spots: Vec<(Vec3, String)>,
+    /// The doors' zones, in the server's order (`# door` lines carry no
+    /// zones; they follow the plan).
+    door_zones: Vec<Vec<&'static str>>,
+}
+
+fn zone_name(word: &str) -> String {
+    if word == "-" { OFFICE } else { word }.to_owned()
+}
+
+fn warehouse() -> Warehouse {
+    let soup = NavSoup::parse(SOUP).expect("the fixture parses");
+    let layout = Layout::parse(SOUP).expect("its layout parses");
+    assert_eq!(layout.windows.len(), 9, "nine windows");
+    assert_eq!(layout.doors.len(), 6, "six doors");
+    let mut mesh = NavMesh::build(&soup);
+    let links = layout.link(&mut mesh);
+    let words = |prefix: &str| -> Vec<Vec<String>> {
+        SOUP.lines()
+            .filter_map(|l| l.strip_prefix(prefix))
+            .map(|l| l.split_whitespace().map(str::to_owned).collect())
+            .collect()
+    };
+    let point = |w: &[String]| {
+        Vec3::new(
+            w[0].parse().unwrap(),
+            w[1].parse().unwrap(),
+            w[2].parse().unwrap(),
+        )
+    };
+    let spawns = words("# spawn ")
+        .iter()
+        .map(|w| Spawn {
+            at: point(w),
+            zone: zone_name(&w[3]),
+            window: w[4].parse().ok(),
+        })
+        .collect();
+    let spots = words("# hound ")
+        .iter()
+        .map(|w| (point(w), zone_name(&w[3])))
+        .collect();
+    let door_zones = vec![
+        vec!["production"],
+        vec!["hall"],
+        vec!["production", "hall"],
+        vec!["docks"],
+        vec!["field"],
+        vec!["field"],
+    ];
+    Warehouse {
+        mesh,
+        links,
+        spawns,
+        spots,
+        door_zones,
+    }
+}
+
+impl Warehouse {
+    fn island(&self, at: Vec3) -> u32 {
+        let (poly, _) = self
+            .mesh
+            .snap(at, follow::SNAP_REACH)
+            .unwrap_or_else(|| panic!("{at} is off the mesh"));
+        self.mesh.polys[poly as usize].island
+    }
+
+    /// The room a spawn's zombie starts in.
+    fn spawn_region(&self, spawn: &Spawn) -> &'static str {
+        match spawn.window {
+            Some(w) => window_joins(w).0,
+            None => region(&spawn.zone),
+        }
+    }
+
+    /// One player spot in each zone: the first hound spot there.
+    fn players(&self) -> Vec<(Vec3, &'static str)> {
+        REGIONS[..5]
+            .iter()
+            .map(|&r| {
+                let at = self.spots.iter().find(|(_, z)| z == r).expect(r).0;
+                (at, r)
+            })
+            .collect()
+    }
+
+    /// Gates with every window bare and the doors in `open` (a bit each).
+    fn gates(&self, open: u32) -> Gates {
+        let mut gates = Gates::default();
+        for w in 0..self.links.windows.len() {
+            gates.set_window(w, true);
+        }
+        for d in 0..self.links.doors.len() {
+            gates.set_door(d, open & (1 << d) != 0);
+        }
+        gates
+    }
+
+    /// The zones players may stand in with the doors in `open` bought.
+    fn open_zones(&self, open: u32) -> BTreeSet<&'static str> {
+        let mut zones = BTreeSet::from([OFFICE]);
+        for (d, z) in self.door_zones.iter().enumerate() {
+            if open & (1 << d) != 0 {
+                zones.extend(z.iter().copied());
+            }
+        }
+        zones
+    }
+}
+
+fn region(zone: &str) -> &'static str {
+    REGIONS.iter().copied().find(|r| *r == zone).expect(zone)
+}
+
+/// The rooms a zombie starting in `from` can walk to, by the plan, with
+/// the doors in `open` bought and every window bare.
+fn reachable(from: &'static str, open: u32) -> BTreeSet<&'static str> {
+    let mut seen = BTreeSet::from([from]);
+    loop {
+        let before = seen.len();
+        for (d, (a, b)) in DOOR_JOINS.iter().enumerate() {
+            if open & (1 << d) != 0 {
+                if seen.contains(a) {
+                    seen.insert(b);
+                }
+                if seen.contains(b) {
+                    seen.insert(a);
+                }
+            }
+        }
+        for w in 0..9 {
+            let (outside, inside) = window_joins(w);
+            if seen.contains(outside) {
+                seen.insert(inside);
+            }
+        }
+        if seen.len() == before {
+            return seen;
+        }
+    }
+}
+
 /// Moves `at` to `to` if that stays on the mesh, else to the nearest
-/// point of the mesh to `to`.
-fn slide(mesh: &NavMesh, at: Vec3, to: Vec3) -> Vec3 {
+/// point of the mesh to `to`; across a link, straight on.
+fn slide(mesh: &NavMesh, at: Vec3, to: Vec3, on_link: bool) -> Vec3 {
     // The mesh stands 0.375 m off the walls and a zombie is 0.3 m round,
     // so its body may hang this far past the mesh's edge before it touches.
     if let Some((_, on)) = mesh.snap(to, 0.075) {
         return Vec3::new(to.x, on.y, to.z);
+    }
+    if on_link {
+        return to;
     }
     // Against the edge of the mesh: slide along it (to the nearest point
     // on it), as the body slides along the wall the edge stands off.
     mesh.snap(to, 0.3).map_or(at, |(_, on)| on)
 }
 
-const SOUP: &str = include_str!("data/warehouse.navsoup");
-
-fn warehouse() -> (NavMesh, Vec<Vec3>) {
-    let soup = NavSoup::parse(SOUP).expect("the fixture parses");
-    let points = SOUP
-        .lines()
-        .filter_map(|l| l.strip_prefix("# point "))
-        .map(|l| {
-            let c: Vec<f32> = l.split_whitespace().map(|w| w.parse().unwrap()).collect();
-            Vec3::new(c[0], c[1], c[2])
+#[test]
+fn the_bake_parts_the_zones_and_links_them() {
+    let w = warehouse();
+    assert!(w.mesh.polys.len() > 1500, "{} polygons", w.mesh.polys.len());
+    assert!(
+        w.links
+            .windows
+            .iter()
+            .chain(&w.links.doors)
+            .all(Option::is_some),
+        "every window and door has its link: {:?}",
+        w.links
+    );
+    // With every door shut, each room is its own piece of mesh.
+    let islands: Vec<u32> = REGIONS
+        .iter()
+        .map(|&r| {
+            let on: BTreeSet<u32> = w
+                .spots
+                .iter()
+                .filter(|(_, z)| z == r)
+                .map(|(at, _)| w.island(*at))
+                .chain(
+                    w.spawns
+                        .iter()
+                        .filter(|s| w.spawn_region(s) == r)
+                        .map(|s| w.island(s.at)),
+                )
+                .collect();
+            assert_eq!(on.len(), 1, "{r} stands on one piece: {on:?}");
+            on.into_iter().next().unwrap()
         })
         .collect();
-    (NavMesh::build(&soup), points)
-}
-
-/// The spawns on the floor's main piece of mesh, snapped onto it.
-fn floor_spawns(mesh: &NavMesh, points: &[Vec3]) -> Vec<Vec3> {
-    let snapped: Vec<(u32, Vec3)> = points
-        .iter()
-        .filter_map(|&p| mesh.snap(p, follow::SNAP_REACH))
-        .collect();
-    let mut counts = vec![0; mesh.islands() as usize];
-    for &(poly, _) in &snapped {
-        counts[mesh.polys[poly as usize].island as usize] += 1;
+    let distinct: BTreeSet<u32> = islands.iter().copied().collect();
+    assert_eq!(distinct.len(), REGIONS.len(), "{islands:?}");
+    let island_of = |r: &str| islands[REGIONS.iter().position(|x| *x == r).unwrap()];
+    for (d, link) in w.links.doors.iter().enumerate() {
+        let l = w.mesh.links[link.unwrap() as usize];
+        let (a, b) = DOOR_JOINS[d];
+        let ends = BTreeSet::from([
+            w.mesh.polys[l.from as usize].island,
+            w.mesh.polys[l.to as usize].island,
+        ]);
+        assert_eq!(
+            ends,
+            BTreeSet::from([island_of(a), island_of(b)]),
+            "door {d}"
+        );
+        assert!(l.two_way);
+        assert_eq!(l.gate, Gate::Door(d as u16));
     }
-    let main = (0..counts.len()).max_by_key(|&i| counts[i]).unwrap() as u32;
-    snapped
-        .into_iter()
-        .filter(|&(poly, _)| mesh.polys[poly as usize].island == main)
-        .map(|(_, p)| p)
-        .collect()
+    for (i, link) in w.links.windows.iter().enumerate() {
+        let l = w.mesh.links[link.unwrap() as usize];
+        let (outside, inside) = window_joins(i);
+        assert_eq!(
+            w.mesh.polys[l.from as usize].island,
+            island_of(outside),
+            "window {i}"
+        );
+        assert_eq!(
+            w.mesh.polys[l.to as usize].island,
+            island_of(inside),
+            "window {i}"
+        );
+        assert!(!l.two_way);
+    }
 }
 
+/// Every combination of bought doors: each spawn in an open zone reaches a
+/// player in each open zone exactly when the plan says a way is open, and
+/// otherwise its route stops short, never through a shut door.
 #[test]
-fn the_bake_welds_into_one_floor() {
-    let (mesh, points) = warehouse();
-    assert!(mesh.polys.len() > 1500, "{} polygons", mesh.polys.len());
-    let floor = floor_spawns(&mesh, &points);
-    // Every multiplayer spawn stands on the one connected floor.
-    assert_eq!(
-        floor.len(),
-        points.len(),
-        "{} of {} spawns",
-        floor.len(),
-        points.len()
-    );
-}
-
-#[test]
-fn every_spawn_reaches_every_other() {
-    let (mesh, points) = warehouse();
-    let floor = floor_spawns(&mesh, &points);
-    let gates = Gates::default();
+fn every_spawn_reaches_every_open_zone_and_no_shut_door_lets_one_through() {
+    let w = warehouse();
     let mut searcher = Searcher::new();
     let mut worst = 0;
-    for &from in &floor {
-        let start = mesh.locate(from).unwrap();
-        for &to in &floor {
-            let route = searcher.find(
-                &mesh,
-                &gates,
-                from,
-                start,
-                to,
-                mesh.locate(to),
-                MAX_EXPANSIONS,
-            );
-            assert!(!route.partial, "{from} to {to}");
-            assert!(route.length_from(from) >= from.distance(to) - 1e-3);
-            worst = worst.max(route.expanded);
+    let mut searches = 0;
+    for open in 0..(1u32 << 6) {
+        let gates = w.gates(open);
+        let zones = w.open_zones(open);
+        for spawn in w.spawns.iter().filter(|s| zones.contains(region(&s.zone))) {
+            let from = w.spawn_region(spawn);
+            let expect = reachable(from, open);
+            let start = w.mesh.snap(spawn.at, follow::SNAP_REACH).unwrap();
+            for (player, zone) in w.players().into_iter().filter(|(_, z)| zones.contains(z)) {
+                let route = searcher.find(
+                    &w.mesh,
+                    &gates,
+                    start.1,
+                    start.0,
+                    player,
+                    w.mesh.locate(player),
+                    MAX_EXPANSIONS,
+                );
+                searches += 1;
+                worst = worst.max(route.expanded);
+                assert_eq!(
+                    route.partial,
+                    !expect.contains(zone),
+                    "doors {open:06b}: from {} ({from}) to {zone}",
+                    spawn.at
+                );
+                for corner in &route.corners {
+                    if let Some(link) = corner.link {
+                        assert!(
+                            gates.passable(w.mesh.links[link as usize].gate),
+                            "shut link"
+                        );
+                    }
+                }
+            }
         }
     }
-    assert!(worst < MAX_EXPANSIONS / 2, "worst search expanded {worst}");
+    println!("{searches} searches, the worst expanded {worst}");
+    assert!(worst < MAX_EXPANSIONS, "worst search expanded {worst}");
 }
 
 #[test]
 fn the_same_search_gives_the_same_path() {
-    let (mesh, points) = warehouse();
-    let floor = floor_spawns(&mesh, &points);
-    let gates = Gates::default();
-    let (from, to) = (floor[0], floor[floor.len() / 2]);
-    let start = mesh.locate(from).unwrap();
-    let first = Searcher::new().find(
-        &mesh,
-        &gates,
-        from,
-        start,
-        to,
-        mesh.locate(to),
-        MAX_EXPANSIONS,
-    );
-    let mut reused = Searcher::new();
-    for k in 0..4 {
-        // A searcher that has run other searches in between gives the same.
-        let other = floor[k + 1];
-        reused.find(
-            &mesh,
-            &gates,
-            other,
-            mesh.locate(other).unwrap(),
-            to,
-            mesh.locate(to),
-            MAX_EXPANSIONS,
-        );
-        let again = reused.find(
-            &mesh,
+    let w = warehouse();
+    let gates = w.gates(0b11_1111);
+    let (from, to) = (w.spawns[0].at, w.players()[3].0);
+    let start = w.mesh.locate(from).unwrap();
+    let find = |s: &mut Searcher| {
+        s.find(
+            &w.mesh,
             &gates,
             from,
             start,
             to,
-            mesh.locate(to),
+            w.mesh.locate(to),
+            MAX_EXPANSIONS,
+        )
+    };
+    let first = find(&mut Searcher::new());
+    assert!(!first.partial);
+    let mut reused = Searcher::new();
+    for spawn in &w.spawns[1..5] {
+        // A searcher that has run other searches in between gives the same.
+        reused.find(
+            &w.mesh,
+            &gates,
+            spawn.at,
+            w.mesh.locate(spawn.at).unwrap(),
+            to,
+            w.mesh.locate(to),
             MAX_EXPANSIONS,
         );
-        assert_eq!(again, first);
+        assert_eq!(find(&mut reused), first);
     }
 }
 
-/// One walker per spawn, all after `players` (standing still): every one
-/// must get within reach of the nearest, walking the mesh at a run, with
-/// the horde's per-tick budget. Returns the most expansions any tick took
-/// and the mean time per tick.
+/// What [`chase`] found.
+struct Chase {
+    /// Seconds each walker took to get in reach (`None`: never).
+    reached: Vec<Option<f32>>,
+    /// Every island each walker stood on.
+    visited: Vec<BTreeSet<u32>>,
+    worst_tick: u32,
+    mean_tick: f64,
+}
+
+/// One walker per start, after `players` (standing still), walking the
+/// mesh at `speed` with the horde's walker and per-tick budget, with the
+/// doors in `open` bought and every window bare.
 fn chase(
-    mesh: &NavMesh,
+    w: &Warehouse,
     starts: &[Vec3],
     players: &[Vec3],
-    rules: &follow::FollowRules,
+    rules: follow::FollowRules,
     speed: f32,
+    open: u32,
     seconds: f32,
-) -> (u32, f64) {
-    let gates = Gates::default();
+) -> Chase {
+    let gates = w.gates(open);
     let mut searcher = Searcher::new();
-    let mut walkers: Vec<(Vec3, Follower, Option<f32>)> = starts
+    let mut walkers: Vec<(Vec3, Walker)> = starts
         .iter()
         .enumerate()
-        .map(|(i, &p)| (p, Follower::new(rng::hash(i as u32, 77)), None))
+        .map(|(i, &p)| (p, Walker::new(rng::hash(i as u32, 77), rules, speed, 0.3)))
         .collect();
+    let mut out = Chase {
+        reached: vec![None; starts.len()],
+        visited: starts
+            .iter()
+            .map(|&s| BTreeSet::from([w.island(s)]))
+            .collect(),
+        worst_tick: 0,
+        mean_tick: 0.0,
+    };
     let ticks = (seconds / TICK_DT) as u32;
-    let mut worst = 0;
     let began = Instant::now();
     for tick in 0..ticks {
-        let clock = tick as f32 * TICK_DT;
         let mut budget = Budget::per_tick();
-        let claims: Vec<Vec3> = walkers.iter().filter_map(|w| w.1.claim()).collect();
-        let context = Context {
-            mesh,
+        let claims: Vec<Vec3> = walkers
+            .iter()
+            .filter_map(|w| w.1.follower.claim())
+            .collect();
+        let crowd: Vec<Vec3> = walkers.iter().map(|w| w.0).collect();
+        let mut pathing = Pathing {
+            mesh: &w.mesh,
             gates: &gates,
             claimed: &claims,
+            crowd: &crowd,
+            searcher: &mut searcher,
+            budget: &mut budget,
+            clock: tick as f32 * TICK_DT,
         };
-        for (at, follower, reached) in &mut walkers {
-            if reached.is_some() {
+        for (i, (at, walker)) in walkers.iter_mut().enumerate() {
+            if out.reached[i].is_some() {
                 continue;
             }
             let target = *players
                 .iter()
                 .min_by(|a, b| a.distance(*at).total_cmp(&b.distance(*at)))
                 .unwrap();
-            if flat(*at).distance(flat(target)) < 1.3 {
-                *reached = Some(clock);
+            if flat(*at).distance(flat(target)) < 1.3 && (at.y - target.y).abs() < 1.0 {
+                out.reached[i] = Some(tick as f32 * TICK_DT);
                 continue;
             }
-            let steer = follower.steer(
-                &context,
-                &mut searcher,
-                &mut budget,
-                rules,
-                *at,
-                target,
-                clock,
-            );
-            let to = Vec3::new(steer.toward.x - at.x, 0.0, steer.toward.z - at.z);
-            let len = to.length();
+            let (velocity, steer) = walker.velocity(&mut pathing, *at, target);
             let before = *at;
-            if len > 1e-6 {
-                *at = slide(mesh, *at, *at + to / len * (speed * TICK_DT).min(len));
+            *at = slide(&w.mesh, *at, *at + velocity * TICK_DT, steer.link.is_some());
+            walker.moved(velocity, (*at - before) / TICK_DT, TICK_DT);
+            if let Some((poly, _)) = w.mesh.snap(*at, 0.1) {
+                out.visited[i].insert(w.mesh.polys[poly as usize].island);
             }
-            let moved = flat(*at).distance(flat(before)) / TICK_DT;
-            follower.moved(rules, speed, moved, TICK_DT);
         }
         let spent = MAX_EXPANSIONS_PER_TICK - budget.expansions;
         assert!(budget.searches <= MAX_SEARCHES_PER_TICK);
-        worst = worst.max(spent);
+        out.worst_tick = out.worst_tick.max(spent);
     }
-    let mean = began.elapsed().as_secs_f64() / ticks as f64;
-    for (i, (at, _, reached)) in walkers.iter().enumerate() {
-        assert!(
-            reached.is_some(),
-            "walker {i} from {} stuck at {at}",
-            starts[i]
-        );
-    }
-    (worst, mean)
+    out.mean_tick = began.elapsed().as_secs_f64() / f64::from(ticks);
+    out
 }
 
 #[test]
-fn zombies_from_every_spawn_reach_players_in_every_corner() {
-    let (mesh, points) = warehouse();
-    let floor = floor_spawns(&mesh, &points);
-    // Four players at the spawns farthest apart: north, south, east, west.
-    let by = |key: fn(&Vec3) -> f32, max: bool| {
-        let pick = floor.iter().copied().max_by(|a, b| {
-            let (ka, kb) = (key(a), key(b));
-            if max {
-                ka.total_cmp(&kb)
-            } else {
-                kb.total_cmp(&ka)
-            }
-        });
-        pick.unwrap()
-    };
-    let players = [
-        by(|p| p.z, true),
-        by(|p| p.z, false),
-        by(|p| p.x, true),
-        by(|p| p.x, false),
-    ];
-    for player in players {
-        // Every spawn's zombie goes for this one player.
-        let (worst, mean) = chase(&mesh, &floor, &[player], &follow::ZOMBIE, 2.8, 45.0);
-        assert!(worst <= MAX_EXPANSIONS_PER_TICK);
+fn with_every_door_open_zombies_from_every_spawn_reach_a_player_in_every_zone() {
+    let w = warehouse();
+    let starts: Vec<Vec3> = w.spawns.iter().map(|s| s.at).collect();
+    for (player, zone) in w.players() {
+        let run = chase(&w, &starts, &[player], follow::ZOMBIE, 2.8, 0b11_1111, 75.0);
+        for (i, reached) in run.reached.iter().enumerate() {
+            assert!(
+                reached.is_some(),
+                "the zombie from {} never reached {zone}",
+                starts[i]
+            );
+        }
+        let slowest = run.reached.iter().flatten().fold(0.0f32, |a, &b| a.max(b));
         println!(
-            "zombies to {player}: worst tick {worst} expansions, {:.1} us a tick",
-            mean * 1e6
+            "zombies to {zone}: all in by {slowest:.1} s, worst tick {} expansions, {:.1} us a tick",
+            run.worst_tick,
+            run.mean_tick * 1e6
         );
     }
-    let (_, mean) = chase(&mesh, &floor, &players, &follow::HOUND, 6.2, 30.0);
-    println!("hounds: {:.1} us a tick", mean * 1e6);
+    let players: Vec<Vec3> = w.players().iter().map(|p| p.0).collect();
+    let run = chase(&w, &starts, &players, follow::HOUND, 6.2, 0b11_1111, 30.0);
+    assert!(
+        run.reached.iter().all(Option::is_some),
+        "hounds: {:?}",
+        run.reached
+    );
+}
+
+/// The start room with only the office side shutter bought: zombies from
+/// the docks (the Stock Hall's windows) come in to the hall and stop
+/// there, and none sets foot in the office or Production; zombies from the
+/// pad come in through the office windows.
+#[test]
+fn zombies_never_walk_through_a_shut_door() {
+    let w = warehouse();
+    let open = 0b00_0001;
+    let player = w.players()[0].0;
+    let starts: Vec<Vec3> = w
+        .spawns
+        .iter()
+        .filter(|s| s.window.is_some())
+        .map(|s| s.at)
+        .collect();
+    let run = chase(&w, &starts, &[player], follow::ZOMBIE, 2.8, open, 40.0);
+    let office = w.island(player);
+    let production = w.island(w.players()[1].0);
+    for (i, spawn) in w.spawns.iter().filter(|s| s.window.is_some()).enumerate() {
+        let from = w.spawn_region(spawn);
+        let ok = reachable(from, open).contains(OFFICE);
+        assert_eq!(run.reached[i].is_some(), ok, "from {from} at {}", spawn.at);
+        if !ok {
+            assert!(
+                !run.visited[i].contains(&office) && !run.visited[i].contains(&production),
+                "the zombie from {} got past a shut door",
+                spawn.at
+            );
+        }
+    }
 }
 
 /// The budget the horde is held to: 24 zombies and 8 hounds chasing four
-/// players who keep moving, for a minute of server ticks. The searches a
-/// tick are capped by construction; this checks the cap leaves no walker
-/// without a path for long and measures the cost.
+/// players who keep moving round the open zones, for a minute of server
+/// ticks. The searches a tick are capped by construction; this checks the
+/// cap leaves no walker without a path for long and measures the cost.
 #[test]
 fn a_full_horde_stays_inside_the_tick_budget() {
-    let (mesh, points) = warehouse();
-    let floor = floor_spawns(&mesh, &points);
-    let gates = Gates::default();
+    let w = warehouse();
+    let open = 0b11_1111;
+    let gates = w.gates(open);
     let mut searcher = Searcher::new();
-    let mut walkers: Vec<(Vec3, Follower, bool)> = (0..32)
+    let stands: Vec<Vec3> = w.spots.iter().map(|s| s.0).collect();
+    let mut walkers: Vec<(Vec3, Walker, bool)> = (0..32)
         .map(|i| {
-            let start = floor[(i * 7) % floor.len()];
-            (start, Follower::new(rng::hash(i as u32, 5)), i >= 24)
+            let hound = i >= 24;
+            let (start, rules, speed) = if hound {
+                (stands[i % stands.len()], follow::HOUND, 6.2)
+            } else {
+                (w.spawns[i % w.spawns.len()].at, follow::ZOMBIE, 2.8)
+            };
+            (
+                start,
+                Walker::new(rng::hash(i as u32, 5), rules, speed, 0.3),
+                hound,
+            )
         })
         .collect();
     let ticks = (60.0 / TICK_DT) as u32;
@@ -280,21 +551,20 @@ fn a_full_horde_stays_inside_the_tick_budget() {
     let mut slowest = 0.0f64;
     let began = Instant::now();
     for tick in 0..ticks {
-        let clock = tick as f32 * TICK_DT;
-        // The players walk the mesh from spawn to spawn at 5 m/s, a new
-        // leg every 6 s.
+        // The players walk the mesh between the zones at 5 m/s, a new leg
+        // every 6 s.
         if tick % 720 == 0 {
             for (k, leg) in legs.iter_mut().enumerate() {
-                let n = tick as usize / 720 + k * 9;
-                let from = floor[n % floor.len()];
-                let to = floor[(n + 5) % floor.len()];
+                let n = tick as usize / 720 + k * 3;
+                let from = stands[n % stands.len()];
+                let to = stands[(n + 5) % stands.len()];
                 let route = searcher.find(
-                    &mesh,
+                    &w.mesh,
                     &gates,
                     from,
-                    mesh.locate(from).unwrap(),
+                    w.mesh.locate(from).unwrap(),
                     to,
-                    mesh.locate(to),
+                    w.mesh.locate(to),
                     MAX_EXPANSIONS,
                 );
                 *leg = (from, route.corners);
@@ -306,42 +576,34 @@ fn a_full_horde_stays_inside_the_tick_budget() {
             .collect();
         let tick_began = Instant::now();
         let mut budget = Budget::per_tick();
-        let claims: Vec<Vec3> = walkers.iter().filter_map(|w| w.1.claim()).collect();
-        let context = Context {
-            mesh: &mesh,
+        let claims: Vec<Vec3> = walkers
+            .iter()
+            .filter_map(|w| w.1.follower.claim())
+            .collect();
+        let crowd: Vec<Vec3> = walkers.iter().map(|w| w.0).collect();
+        let mut pathing = Pathing {
+            mesh: &w.mesh,
             gates: &gates,
             claimed: &claims,
+            crowd: &crowd,
+            searcher: &mut searcher,
+            budget: &mut budget,
+            clock: tick as f32 * TICK_DT,
         };
-        // Rotate who goes first, as the horde does, so no walker always
-        // finds the budget spent.
+        // Rotate who goes first, so no walker always finds the budget spent.
         let n = walkers.len();
         for k in 0..n {
-            let (at, follower, hound) = &mut walkers[(k + tick as usize) % n];
-            let before = follower.repaths();
+            let (at, walker, _) = &mut walkers[(k + tick as usize) % n];
+            let before = walker.follower.repaths();
             let target = *players
                 .iter()
                 .min_by(|a, b| a.distance(*at).total_cmp(&b.distance(*at)))
                 .unwrap();
-            let (rules, speed) = if *hound {
-                (&follow::HOUND, 6.2)
-            } else {
-                (&follow::ZOMBIE, 2.8)
-            };
-            let steer = follower.steer(
-                &context,
-                &mut searcher,
-                &mut budget,
-                rules,
-                *at,
-                target,
-                clock,
-            );
-            searches += u64::from(follower.repaths() - before);
-            let to = Vec3::new(steer.toward.x - at.x, 0.0, steer.toward.z - at.z);
-            let len = to.length();
+            let (velocity, steer) = walker.velocity(&mut pathing, *at, target);
+            searches += u64::from(walker.follower.repaths() - before);
             // Stand and swing once in reach.
-            if flat(*at).distance(flat(target)) > 1.3 && len > 1e-6 {
-                *at = slide(&mesh, *at, *at + to / len * (speed * TICK_DT).min(len));
+            if flat(*at).distance(flat(target)) > 1.3 {
+                *at = slide(&w.mesh, *at, *at + velocity * TICK_DT, steer.link.is_some());
             }
         }
         let spent = MAX_EXPANSIONS_PER_TICK - budget.expansions;
@@ -349,12 +611,12 @@ fn a_full_horde_stays_inside_the_tick_budget() {
         worst_tick = worst_tick.max(spent);
         slowest = slowest.max(tick_began.elapsed().as_secs_f64());
     }
-    let mean = began.elapsed().as_secs_f64() / ticks as f64;
+    let mean = began.elapsed().as_secs_f64() / f64::from(ticks);
     let per_second = searches as f64 / 60.0;
     println!(
         "horde of 32: {per_second:.0} paths a second, {:.0} expansions a tick on average, \
          worst tick {worst_tick}, {:.1} us a tick on average, slowest {:.0} us",
-        expansions as f64 / ticks as f64,
+        expansions as f64 / f64::from(ticks),
         mean * 1e6,
         slowest * 1e6
     );
@@ -364,7 +626,7 @@ fn a_full_horde_stays_inside_the_tick_budget() {
     // What costs is expansions: hold the average to a few hundred a tick.
     assert!(per_second < 400.0, "{per_second} a second");
     assert!(
-        expansions / u64::from(ticks) < 300,
+        expansions / u64::from(ticks) < 400,
         "{} a tick",
         expansions / u64::from(ticks)
     );

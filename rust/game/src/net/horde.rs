@@ -472,7 +472,8 @@ impl Horde {
     /// last [`COST_WINDOW`] ticks.
     pub fn cost(&self) -> (f32, u32) {
         let worst = self.costs.iter().copied().max().unwrap_or(0);
-        let mean = self.costs.iter().map(|&c| c as f32).sum::<f32>() / self.costs.len().max(1) as f32;
+        let mean =
+            self.costs.iter().map(|&c| c as f32).sum::<f32>() / self.costs.len().max(1) as f32;
         (mean, worst)
     }
 
@@ -819,9 +820,7 @@ impl Horde {
             } else {
                 &self.rules
             };
-            let plan = zombie
-                .chaser
-                .plan(rules, at, &world, pathing.as_mut(), dt);
+            let plan = zombie.chaser.plan(rules, at, &world, pathing.as_mut(), dt);
             match plan.event {
                 Some(ChaseEvent::Swung) => zombie.swings = zombie.swings.wrapping_add(1),
                 Some(ChaseEvent::Struck(player)) if zombie.hound => out.push(HordeEvent::Bitten {
@@ -1150,6 +1149,12 @@ impl Horde {
             by,
             nuked,
         });
+    }
+
+    /// Kills zombie `id` outright, paying nobody and dropping nothing
+    /// (tests).
+    pub fn remove(&mut self, id: u8) -> bool {
+        self.kill(id, Vec3::Y).is_some()
     }
 
     /// Kills zombie `id` outright, as a Nuke does: no drop.
@@ -2159,10 +2164,12 @@ pub fn map_layout(map: &Gd<Node>) -> Layout {
     }
 }
 
-/// The map's zombie spawns (feet, zone, and the window each comes
-/// through) and hound spots (feet, zone), for the navigation tests'
+/// A zombie spawn's feet, zone, and the window it comes through.
+pub type FixtureSpawn = (Vec3, String, Option<usize>);
+
+/// The map's zombie spawns and hound spots (feet, zone), for the navigation tests'
 /// fixture.
-pub fn map_spawn_points(map: &Gd<Node>) -> (Vec<(Vec3, String, Option<usize>)>, Vec<(Vec3, String)>) {
+pub fn map_spawn_points(map: &Gd<Node>) -> (Vec<FixtureSpawn>, Vec<(Vec3, String)>) {
     let spawns = map_spawns(map)
         .0
         .into_iter()

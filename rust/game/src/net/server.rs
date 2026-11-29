@@ -1945,9 +1945,7 @@ impl NetServer {
         let (Some(horde), Ok(spawn)) = (&mut self.horde, usize::try_from(spawn)) else {
             return -1;
         };
-        horde
-            .spawn_at(spawn, speed, &players)
-            .map_or(-1, i32::from)
+        horde.spawn_at(spawn, speed, &players).map_or(-1, i32::from)
     }
 
     /// Zombies: a hound stands at `at` now; its id, or -1 (tests and
@@ -1961,6 +1959,16 @@ impl NetServer {
         horde
             .spawn_hound_at(to_sim(at), &players)
             .map_or(-1, i32::from)
+    }
+
+    /// Zombies: kills zombie `id` outright, paying nobody and dropping
+    /// nothing (tests).
+    #[func]
+    fn debug_kill_zombie(&mut self, id: i32) -> bool {
+        let (Some(horde), Ok(id)) = (&mut self.horde, u8::try_from(id)) else {
+            return false;
+        };
+        horde.remove(id)
     }
 
     /// Zombies: opens door `index` as if bought, telling everyone (tests).
@@ -3931,7 +3939,7 @@ impl NetServer {
     /// `--zombie-nav-debug` with a window: an overhead camera over the
     /// map's Zombies area, looking straight down on the drawing.
     fn add_nav_camera(&mut self, map: &Gd<Node>) {
-        let headless = godot::classes::DisplayServer::singleton().get_name() == GString::from("headless");
+        let headless = godot::classes::DisplayServer::singleton().get_name() == "headless";
         if headless {
             return;
         }
@@ -3945,12 +3953,13 @@ impl NetServer {
         camera.set_far(400.0);
         self.base_mut().add_child(&camera);
         let centre = area.position + area.size * 0.5;
-        camera.look_at_from_position_ex(
-            Vector3::new(centre.x, area.position.y + area.size.y + 60.0, centre.z),
-            centre,
-        )
-        .up(Vector3::FORWARD)
-        .done();
+        camera
+            .look_at_from_position_ex(
+                Vector3::new(centre.x, area.position.y + area.size.y + 60.0, centre.z),
+                centre,
+            )
+            .up(Vector3::FORWARD)
+            .done();
         camera.make_current();
     }
 
