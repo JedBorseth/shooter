@@ -121,6 +121,10 @@ jobs:
         run: |
           test -f tools/test_server_export_filter.py
           python -m unittest discover -s tools -p "test_server_export_filter.py" -v
+      - name: Map viewer tests
+        run: |
+          test -f tools/test_map_viewer.py
+          python -m unittest discover -s tools -p "test_map_viewer.py" -v
       # The standalone Blender models: built, current, and no primitive meshes
       # standing in for them.
       - name: Model tests
