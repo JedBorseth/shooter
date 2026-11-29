@@ -12,7 +12,7 @@
 
 use godot::classes::{INode3D, Node3D, PackedScene};
 use godot::prelude::*;
-use shooter_sim::zombies::{self, Phase, PowerUp, Rounds};
+use shooter_sim::zombies::{Phase, PowerUp, Rounds};
 
 use crate::zombie::Zombie;
 
@@ -342,7 +342,7 @@ impl ZombieDirector {
     }
 
     /// A kill dropped power-up `id` of `kind` at `at`.
-    pub fn net_drop(&mut self, id: u8, kind: PowerUp, at: Vector3) {
+    pub fn net_drop(&mut self, id: u8, kind: PowerUp, at: Vector3, left: f32) {
         let Some(node) = self
             .power_up_scene
             .as_ref()
@@ -355,10 +355,11 @@ impl ZombieDirector {
         self.base_mut().add_child(&node);
         node.set_global_position(at + Vector3::UP * 0.9);
         node.call("setup", &[GString::from(kind.key()).to_variant()]);
+        node.call("set_time_left", &[left.to_variant()]);
         self.drops.push(Drop {
             kind,
             node,
-            left: zombies::POWER_UP_LIFETIME,
+            left,
             id,
         });
         self.signals()

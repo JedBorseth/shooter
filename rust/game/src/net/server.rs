@@ -4086,7 +4086,12 @@ impl NetServer {
                 }
                 HordeEvent::PowerUpDropped { id, kind, at } => {
                     self.broadcast_event(&GameEvent::Zombies(
-                        protocol::ZombiesEvent::PowerUpDropped { id, kind, at },
+                        protocol::ZombiesEvent::PowerUpDropped {
+                            id,
+                            kind,
+                            at,
+                            remaining_ticks: (zombies::POWER_UP_LIFETIME * TICK_RATE as f32) as u16,
+                        },
                     ));
                 }
                 HordeEvent::PowerUpExpired { id } => {

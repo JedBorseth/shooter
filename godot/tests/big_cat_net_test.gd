@@ -20,6 +20,7 @@ const BOT := 200
 ## Loaded at run time: a preload compiles the map's scripts before the
 ## autoloads they name exist.
 const WAREHOUSE_PATH := "res://scenes/warehouse.tscn"
+const TEST_DROP := Vector3(0, 100, 0)
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -60,6 +61,10 @@ func _run() -> void:
 		"round 8 is on"
 	)
 	_check(_server.zombies_round() == 8, "round 8, got %d" % _server.zombies_round())
+	# Age this token during the boss arrival so the joining client should
+	# see a blinking drop instead of a new one.
+	var dropped_at := Time.get_ticks_msec()
+	_server.debug_drop_power_up("double_points", TEST_DROP)
 	var state: Dictionary = _server.big_cat_state()
 	var due := float(state.get("due_in", -1.0))
 	_check(due > 8.0 and due <= 15.0, "it is due 10 to 15 s into round 8 (%.1f s left)" % due)
@@ -90,7 +95,8 @@ func _run() -> void:
 		"the round keeps spawning zombies while it lives"
 	)
 
-	# A player joins mid-fight.
+	# A player joins mid-fight, after the drop enters its blink window.
+	await _wait_for(func() -> bool: return Time.get_ticks_msec() - dropped_at >= 16000, 17)
 	var main: Node = _warehouse.instantiate()
 	root.add_child(main)
 	var player := main.get_node("Player") as FpsPlayer
@@ -133,6 +139,7 @@ func _run() -> void:
 	var boss_bar := hud.get_node("BossBar") as Control
 	_check(boss_bar.size.x > 0.0 and boss_bar.size.y > 0.0, "the boss bar has a drawable area")
 
+	await _check_old_drop(director, hud, dropped_at)
 	await _damage(id)
 	if cat != null:
 		_check(
@@ -154,6 +161,33 @@ func _run() -> void:
 		"it is gone after its collapse"
 	)
 	_finish()
+
+
+func _check_old_drop(director: Node, hud: Node, dropped_at: int) -> void:
+	var token: Node3D
+	var deadline := Time.get_ticks_msec() + 3 * 1000
+	while token == null and Time.get_ticks_msec() < deadline:
+		for child in director.get_children():
+			var view := child as Node3D
+			if view != null and view.global_position.distance_to(TEST_DROP) < 2.0:
+				token = view
+				break
+		await process_frame
+	_check(token != null, "the joining client receives the old power-up")
+	if token == null:
+		return
+	_check(
+		await _wait_for(func() -> bool: return is_instance_valid(token) and not token.visible, 1.1),
+		"the old power-up already blinks on the joining client"
+	)
+	_check(
+		await _wait_for(func() -> bool: return not is_instance_valid(token), 13.0),
+		"the old drop expires on the client"
+	)
+	var lived := float(Time.get_ticks_msec() - dropped_at) / 1000.0
+	_check(lived >= 25.5 and lived <= 28.0, "the drop lasts about 26.5 s (%.2f)" % lived)
+	var expire := hud.get_node_or_null("PowerUpExpire") as AudioStreamPlayer
+	_check(expire != null and expire.playing, "the client plays the expiry cue")
 
 
 ## The fur, the mask, and the weak spot.

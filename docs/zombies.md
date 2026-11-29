@@ -612,6 +612,10 @@ Each token is its own Blender model (`tools/gear_models.py`, shown by
 carpenter's tote with a saw standing in it, and a price tag stamped "10". The
 token spins and bobs with its name above it.
 
+A player joining while a drop is on the ground receives its remaining
+lifetime. The client uses the same 15 s steady period and 11.5 s blink
+sequence, so an old drop can already be blinking when they join.
+
 A crate travelling between spots when a Fire Sale starts lands at once. Black
 Ops instead holds it hidden until the sale ends.
 
