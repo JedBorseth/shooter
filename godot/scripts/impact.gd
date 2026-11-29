@@ -1,13 +1,15 @@
 extends Node3D
-## Bullet impact: chips of the surface (modelled chips,
-## `assets/effects/chip.glb`, each surface its own shape: concrete spalls,
-## wood splinters, glass shards that glint, dirt clods, tinted like the
-## surface), a soft dust puff, and
-## on metal a few short sparks, chosen by the surface that was hit (`surface`
-## metadata on the collider). On flesh:
-## dark, lit blood droplets thrown out along the round and back toward the
-## shooter, a red mist bursting back toward the shooter (drawn a quarter of a
-## metre toward the camera, so the body does not hide it), and a longer
+## Bullet impact: a burst of dust and grit shot straight out of the surface
+## (`shaders/impact_jet.gdshader`, its own rendered flipbook per surface),
+## fast grit flecks (`shaders/grit.gdshader`), chips of the surface (modelled
+## chips, `assets/effects/chip.glb`, each surface its own shape: concrete
+## spalls, wood splinters, glass shards that glint, dirt clods, tinted like
+## the surface), a soft dust puff that hangs, and on metal a shower of
+## sparks, chosen by the surface that was hit (`surface` metadata on the
+## collider). On flesh: a spray of mist and droplets fanned out of the exit
+## side, dark, lit blood droplets thrown out along the round and back toward
+## the shooter, a red mist bursting back toward the shooter (drawn a quarter
+## of a metre toward the camera, so the body does not hide it), and a longer
 ## spray of mist out along the round. Pooled and reused by `CombatEffects`
 ## (`rust/game/src/effects.rs`), which also keeps the bullet holes and blood
 ## spatter; the sound plays from the shot tracer's pooled voices
@@ -23,20 +25,39 @@ const DIRT_PUFF := ["dirt"]
 ## and thins for longer, as Modern Warfare's does; Low and Medium keep it
 ## short, since lingering puffs add fill in a firefight.
 const DUST_LIFETIME := [1.4, 1.4, 2.4]
+## Seconds a surface's burst (`Jet`) plays, and a hit's blood spray.
+const JET_LIFETIME := 0.75
+const BLOOD_JET_LIFETIME := 0.42
+## The blood spray's colour (lit, so brighter than the blood itself) and its
+## size against the burst's quad.
+const BLOOD_JET_COLOR := Color(0.34, 0.03, 0.022, 0.75)
+const BLOOD_JET_SCALE := 0.65
 
 ## Per surface: spark colour and whether sparks fly (only metal: concrete,
 ## wood, dirt, and glass throw chips and dust, not sparks), dust colour,
 ## the colour of the chips knocked off (close to the surface's own, so a
 ## pale concrete wall sheds pale grey chips, not dark cubes), and dust amount.
+## `jet` is the burst shot out of the surface (`shaders/impact_jet.gdshader`:
+## 0 concrete, 1 wood, 2 dirt, 3 metal), drawn `jet_scale` times its quad;
+## `grit` how many of the fast flecks fly (a share of the emitter's), in
+## `grit_color`. As Modern Warfare's: grey dust and grit off concrete, pale
+## fibrous dust and splinters off wood, a heavy spurt of soil off dirt, a
+## shower of sparks and only a whiff of dust off metal, and glittering
+## shards with a little white powder off glass.
 const SURFACES := {
 	"concrete":
 	{
 		"spark": Color(1, 0.75, 0.4),
-		"dust": Color(0.62, 0.59, 0.54, 0.6),
+		"dust": Color(0.62, 0.6, 0.55, 0.6),
 		"sparks": false,
 		"debris": Color(0.6, 0.58, 0.54),
 		"chip": "Chip",
-		"dust_scale": 1.0
+		"dust_scale": 1.0,
+		"jet": 0,
+		"jet_color": Color(0.64, 0.62, 0.57, 0.85),
+		"jet_scale": 1.0,
+		"grit": 1.0,
+		"grit_color": Color(0.36, 0.35, 0.33),
 	},
 	"metal":
 	{
@@ -45,16 +66,26 @@ const SURFACES := {
 		"sparks": true,
 		"debris": Color(0.3, 0.3, 0.32),
 		"chip": "Chip",
-		"dust_scale": 0.4
+		"dust_scale": 0.4,
+		"jet": 3,
+		"jet_color": Color(0.5, 0.49, 0.47, 0.5),
+		"jet_scale": 0.55,
+		"grit": 0.0,
+		"grit_color": Color(0.2, 0.2, 0.2),
 	},
 	"wood":
 	{
 		"spark": Color(0.55, 0.4, 0.25),
-		"dust": Color(0.62, 0.55, 0.45, 0.6),
+		"dust": Color(0.64, 0.59, 0.51, 0.55),
 		"sparks": false,
 		"debris": Color(0.62, 0.48, 0.3),
 		"chip": "ChipWood",
-		"dust_scale": 1.2
+		"dust_scale": 1.2,
+		"jet": 1,
+		"jet_color": Color(0.68, 0.62, 0.53, 0.8),
+		"jet_scale": 0.85,
+		"grit": 0.6,
+		"grit_color": Color(0.55, 0.42, 0.27),
 	},
 	"dirt":
 	{
@@ -63,16 +94,26 @@ const SURFACES := {
 		"sparks": false,
 		"debris": Color(0.32, 0.26, 0.2),
 		"chip": "ChipDirt",
-		"dust_scale": 1.6
+		"dust_scale": 1.6,
+		"jet": 2,
+		"jet_color": Color(0.46, 0.39, 0.3, 0.95),
+		"jet_scale": 1.25,
+		"grit": 1.0,
+		"grit_color": Color(0.24, 0.19, 0.14),
 	},
 	"glass":
 	{
 		"spark": Color(0.85, 0.92, 1.0),
-		"dust": Color(0.8, 0.85, 0.9, 0.25),
+		"dust": Color(0.78, 0.8, 0.82, 0.15),
 		"sparks": false,
 		"debris": Color(0.5, 0.58, 0.56),
 		"chip": "ChipGlass",
-		"dust_scale": 0.3
+		"dust_scale": 0.3,
+		"jet": 0,
+		"jet_color": Color(0.78, 0.8, 0.82, 0.3),
+		"jet_scale": 0.6,
+		"grit": 0.0,
+		"grit_color": Color(0.8, 0.85, 0.88),
 	},
 }
 
@@ -84,6 +125,8 @@ var _rough: Material
 @onready var _sparks: GPUParticles3D = $Sparks
 @onready var _dust: GPUParticles3D = $Dust
 @onready var _debris: GPUParticles3D = $Debris
+@onready var _jet: GPUParticles3D = $Jet
+@onready var _grit: GPUParticles3D = $Grit
 @onready var _blood_exit: GPUParticles3D = $BloodExit
 @onready var _blood_back: GPUParticles3D = $BloodBack
 @onready var _mist: GPUParticles3D = $BloodMist
@@ -123,8 +166,9 @@ func setup(
 	var x := reference.cross(up).normalized()
 	global_basis = Basis(x, up, x.cross(up))
 
-	var dust_material := (_dust.draw_pass_1 as QuadMesh).material as ShaderMaterial
-	dust_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
+	for cloud: GPUParticles3D in [_dust, _jet]:
+		var cloud_material := (cloud.draw_pass_1 as QuadMesh).material as ShaderMaterial
+		cloud_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
 	for mist: GPUParticles3D in [_mist, _spray]:
 		var mist_material := (mist.draw_pass_1 as QuadMesh).material as ShaderMaterial
 		mist_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
@@ -135,11 +179,31 @@ func setup(
 		emitter.visible = flesh
 		if flesh:
 			emitter.restart()
-	_sparks.visible = false
-	_dust.visible = false
-	_debris.visible = false
+	for emitter: GPUParticles3D in [_sparks, _dust, _debris, _jet, _grit]:
+		emitter.visible = false
 	if flesh:
+		# The spray out of the exit side: a sharp cone of mist and droplets
+		# along the round, gone in under half a second.
+		# Three of them fanned out of the exit side, so from behind the round
+		# (the shooter's view) the spray bursts out round the hit instead
+		# of pointing away end-on; drawn a quarter of a metre toward the
+		# camera, so the body does not hide it.
+		_jet.visible = true
+		_jet.lifetime = BLOOD_JET_LIFETIME
+		_jet.amount_ratio = 1.0
+		_jet.set_instance_shader_parameter(&"variant", 4.0)
+		_jet.set_instance_shader_parameter(&"pull", 0.25)
+		var spray := _jet.process_material as ParticleProcessMaterial
+		spray.spread = 40.0
+		spray.color = BLOOD_JET_COLOR
+		spray.scale_min = 0.85 * BLOOD_JET_SCALE
+		spray.scale_max = 1.15 * BLOOD_JET_SCALE
+		_jet.restart()
 		return
+	_jet.lifetime = JET_LIFETIME
+	_jet.amount_ratio = 1.0 / 3.0
+	_jet.set_instance_shader_parameter(&"pull", 0.04)
+	(_jet.process_material as ParticleProcessMaterial).spread = 6.0
 
 	var look: Dictionary = SURFACES.get(surface, SURFACES["concrete"])
 	(_sparks.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter(
@@ -149,6 +213,15 @@ func setup(
 	_dust.lifetime = DUST_LIFETIME[_quality()]
 	_dust.amount_ratio = 1.0 if exit else clampf(float(look["dust_scale"]) / 1.6, 0.25, 1.0)
 	_dust.visible = puff
+	_jet.visible = puff
+	_jet.set_instance_shader_parameter(&"variant", float(look["jet"]))
+	(_jet.process_material as ParticleProcessMaterial).color = look["jet_color"]
+	var jet_scale := float(look["jet_scale"]) * (1.3 if exit else 1.0)
+	(_jet.process_material as ParticleProcessMaterial).scale_min = 0.85 * jet_scale
+	(_jet.process_material as ParticleProcessMaterial).scale_max = 1.15 * jet_scale
+	_grit.visible = float(look["grit"]) > 0.0
+	_grit.amount_ratio = float(look["grit"])
+	(_grit.process_material as ParticleProcessMaterial).color = look["grit_color"]
 	var debris := _debris.process_material as ShaderMaterial
 	debris.set_shader_parameter(&"floor_y", floor_y)
 	debris.set_shader_parameter(&"base_color", look["debris"])
@@ -160,7 +233,7 @@ func setup(
 	# Metal rings and sparks; it does not chip.
 	_debris.visible = surface != "metal"
 	_sparks.visible = look["sparks"]
-	for emitter: GPUParticles3D in [_sparks, _dust, _debris]:
+	for emitter: GPUParticles3D in [_sparks, _dust, _debris, _jet, _grit]:
 		if emitter.visible:
 			emitter.restart()
 

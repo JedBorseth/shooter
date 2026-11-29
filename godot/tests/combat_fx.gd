@@ -22,8 +22,8 @@ extends SceneTree
 ##   FX_PRESETS  comma list of low, medium, high (default: all three).
 ##   FX_FRAMES   frames measured per preset (default 360).
 ##   FX_OUT      JSON results file (firefight, optional).
-##   FX_ONLY     comma list of capture parts: blood, surfaces, tracers,
-##               explosion, fire, firefight (default: all but fire, which
+##   FX_ONLY     comma list of capture parts: blood, surfaces, persurface,
+##               tracers, explosion, fire, firefight (default: all but fire, which
 ##               nothing in the game starts any more).
 ##   FX_MAP      breakwater (default: the north yard's building wall) or
 ##               testing (the Testing Area's cover wall, while it lasts).
@@ -51,6 +51,7 @@ const MAPS := {
 		"shift": 0.7,
 		"mirror": true,
 		"surfaces_shift": 1.5,
+		"blood_shift": -1.6,
 	},
 }
 ## The player's feet, looking down -Z at the cover wall (its face at z = -1.6).
@@ -66,6 +67,8 @@ const SHOOTERS: Array[Vector3] = [
 const AIM_YAW := 0.09
 const AIM_PITCH := -0.06
 
+## The per-surface capture's first column, in the layout's x.
+var _ps_x := -18.4
 var _out := OS.get_environment("FX_DIR")
 var _player: FpsPlayer
 var _settings: Node
@@ -332,6 +335,8 @@ func _capture() -> void:
 				await _shot("%s_surfaces_%03d" % [preset, frames])
 			for i in _soldiers.size():
 				_soldiers[i].global_position = _w(TARGETS[i])
+		if effects != null and _wants("persurface"):
+			await _per_surface(preset, effects)
 		# Tracers from other shooters (a bolt rifle: every round is one): across
 		# the view at 15 m and 45 m, and one passing close to the camera. On
 		# the Testing Area they fly past the low cover wall; elsewhere the
@@ -531,9 +536,13 @@ func _bench() -> void:
 ## spray leaves the far side and lands on the wall).
 func _blood(preset: String) -> void:
 	var dummy := _soldiers[0]
-	var chest := _w(TARGETS[0] + Vector3(0, 1.3, 0))
+	# Moved along the wall (`blood_shift`) so solid wall stands a metre
+	# behind the dummy, for the spatter, not a doorway.
+	var shift := _right * float(MAPS[_map].get("blood_shift", 0.0))
+	dummy.global_position = _w(TARGETS[0]) + shift
+	var chest := _w(TARGETS[0] + Vector3(0, 1.3, 0)) + shift
 	var ranges := {
-		"": _w(STAND), "_15m": _clear_stand(chest, 15.0), "_30m": _clear_stand(chest, 30.0)
+		"": _w(STAND) + shift, "_15m": _clear_stand(chest, 15.0), "_30m": _clear_stand(chest, 30.0)
 	}
 	for label: String in ranges:
 		var feet: Vector3 = ranges[label]
@@ -550,8 +559,8 @@ func _blood(preset: String) -> void:
 			await _stay(feet, chest, 40)
 	Input.action_release("aim")
 	var tracer := get_first_node_in_group("shot_tracer")
-	var side := _w(Vector3(-11.2, 0.1, 2.2))
-	var eye := _w(STAND) + Vector3.UP * 1.6
+	var side := _w(Vector3(-11.2, 0.1, 2.2)) + shift
+	var eye := _w(STAND) + shift + Vector3.UP * 1.6
 	for frames: int in [2, 5, 10, 20, 40]:
 		if tracer != null:
 			tracer.trace_test_shot("m4", eye, (chest - eye).normalized())
@@ -559,6 +568,53 @@ func _blood(preset: String) -> void:
 		await _shot("%s_blood_side_%02d" % [preset, frames])
 		await _stay(side, chest, 60)
 	await _shot("%s_blood_after" % preset)
+	dummy.global_position = _w(TARGETS[0])
+
+
+## Each surface's impact on its own, side by side (concrete, metal, wood,
+## glass, dirt), 0.5 m apart along the plain stretch of wall:
+## two rounds into the wall and one into the ground below, struck at once.
+## Seen from 3 m off at about 45 degrees (so a puff thrown out of the wall
+## shows side-on) and from about 10 m in front, at 0.03 to 1.2 s.
+func _per_surface(preset: String, effects: Node) -> void:
+	if OS.get_environment("FX_PS_X").is_valid_float():
+		_ps_x = float(OS.get_environment("FX_PS_X"))
+	var looks := ["concrete", "metal", "wood", "glass", "dirt"]
+	var shift := _right * float(MAPS[_map].get("surfaces_shift", 0.0))
+	var space := (current_scene as Node3D).get_world_3d().direct_space_state
+	var middle := _w(Vector3(_ps_x + 1.0, 1.1, -1.6)) + shift
+	for i in _soldiers.size():
+		_soldiers[i].global_position = _w(STAND + Vector3(i * 2.0 - 1.0, 0, 8))
+	var views := {
+		"near": _w(Vector3(_ps_x + 4.2, 0.1, 2.2)) + shift, "far": _clear_stand(middle, 10.0)
+	}
+	for view: String in views:
+		var feet: Vector3 = views[view]
+		await _stay(feet, middle, 30)
+		for frames: int in [2, 6, 14, 30, 70]:
+			for column in looks.size():
+				var x := _ps_x + column * 0.5
+				for height: float in [0.9, 1.4]:
+					effects.impact(
+						_w(Vector3(x, height, -1.6)) + shift, _normal, looks[column], true
+					)
+				var above := _w(Vector3(x, 1.0, -0.9)) + shift
+				var down := space.intersect_ray(
+					PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 3.0)
+				)
+				if not down.is_empty():
+					effects.impact(down["position"], down["normal"], looks[column], true)
+			# Turned right and down a little, so the hits sit clear of the gun.
+			await _stay(
+				feet,
+				middle,
+				frames,
+				Vector2(-0.3, -0.15) if view == "near" else Vector2(-0.1, -0.05)
+			)
+			await _shot("%s_persurface_%s_%03d" % [preset, view, frames])
+			await _stay(feet, middle, 150)
+	for i in _soldiers.size():
+		_soldiers[i].global_position = _w(TARGETS[i])
 
 
 ## Feet on the ground about `distance` metres from `target`, out in front of
