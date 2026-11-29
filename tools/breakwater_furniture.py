@@ -293,8 +293,7 @@ def sofa(b: Model, length=2.0):
     for x in (-hl / 2, hl / 2):
         b.smooth_hull([(x + dx, y, z) for dx in (-hl / 2 + 0.03, hl / 2 - 0.03) for y in (0.4, 0.5)
                        for z in (-0.25, 0.38)], "seat_fabric", levels=1)
-    b.smooth_hull([(x, y, z) for x in (-hl + 0.1, hl - 0.1) for y, z in ((0.4, -0.42), (0.9, -0.42),
-                   (0.4, -0.22), (0.85, -0.28))], "seat_fabric", levels=1)
+    b.box(-hl + 0.12, hl - 0.12, 0.38, 0.86, -0.42, -0.2, "seat_fabric", bevel=0.05)
     for x in (-hl, hl - 0.16):
         b.box(x, x + 0.16, 0.08, 0.62, -0.42, 0.4, "seat_fabric", bevel=0.04)
     for x in (-hl + 0.05, hl - 0.05):
