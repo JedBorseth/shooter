@@ -40,13 +40,14 @@ const CAT_STAGES := {
 ## One eye per zone, as the map viewer names them: where the player's feet
 ## stand and the heading looked along (degrees, 0 is -Z, 90 is +X).
 const ZONE_VIEWS := {
-	"office": [Vector3(38.0, 0.0, -11.0), -90.0],
+	"office": [Vector3(36.5, 0.0, -13.8), -40.0],
 	"production": [Vector3(12.0, 0.0, -13.0), -90.0],
 	"hall_aisle": [Vector3(34.0, 0.0, 16.0), -90.0],
-	"hall_breach": [Vector3(13.0, 0.0, 3.0), 180.0],
+	"hall_breach": [Vector3(13.0, 0.0, 12.0), 0.0],
 	"hall_west": [Vector3(-12.0, 0.0, 6.0), 180.0],
+	"hall_south": [Vector3(2.0, 0.0, 28.0), 90.0],
 	"docks": [Vector3(32.0, -1.25, 40.0), -90.0],
-	"field_west": [Vector3(-30.0, 0.05, -12.0), 0.0],
+	"field_west": [Vector3(-28.0, 0.05, -40.0), 90.0],
 	"field_north": [Vector3(6.0, 0.05, -34.0), -90.0],
 }
 
@@ -96,10 +97,11 @@ func _run() -> void:
 		await _horde()
 	if _wants("perf", false):
 		await _perf()
-	if _wants("bigcat", false):
-		await _big_cat()
+	# Zones first: the Big Cat's last stage turns the power on.
 	if _wants("zones", false):
 		await _zones()
+	if _wants("bigcat", false):
+		await _big_cat()
 	settings.reset_to_defaults()
 	DirAccess.remove_absolute(
 		ProjectSettings.globalize_path("user://capture_zombie_characters.cfg")

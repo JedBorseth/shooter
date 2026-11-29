@@ -255,18 +255,19 @@ DECALS = [
 # Black Ops' night maps keep a cool floor of moonlight under the fires.
 # The day's high-bays go out of the bake except for a few very dim deep-amber
 # lamps, letting the baked firelights dominate the warm bounce.
-MOON = dict(color="Color(0.55, 0.64, 0.84, 1)", energy=0.34, pitch=-38.0, yaw=-60.0)
+MOON = dict(color="Color(0.55, 0.64, 0.84, 1)", energy=0.7, pitch=-38.0, yaw=-60.0)
 # Cool moonlight spilling into the halls through the smoke-holed roof and the
 # high glazing: wide, soft, baked spots under the roof where the fires do not
 # reach, so a zombie's silhouette and the floor ahead read everywhere.
-MOON_SPILL = dict(color="Color(0.5, 0.6, 0.84, 1)", energy=0.9, range=17.0, angle=72.0, height=7.6)
+MOON_SPILL = dict(color="Color(0.5, 0.6, 0.84, 1)", energy=4.0, range=20.0, angle=75.0, attenuation=0.5, height=7.6)
 MOON_SPILLS = [
     # Production.
-    (0.0, -12.0), (-12.0, -5.0), (9.0, -21.0), (-12.0, -21.0),
-    # The start room.
-    (29.0, -5.0), (40.0, -21.0),
+    (0.0, -12.0), (-12.0, -5.0), (9.0, -21.0), (-12.0, -21.0), (-2.0, -22.0), (-3.0, -4.0),
+    # The start room (clear of the office block's roof).
+    (29.0, -5.0), (31.0, -14.0),
     # The Stock Hall, round its two fires.
-    (-10.0, 8.0), (-10.0, 25.0), (1.0, 18.0), (18.0, 28.0), (38.0, 5.0), (21.0, 14.0), (40.0, 28.0),
+    (-10.0, 8.0), (-6.0, 22.0), (1.0, 18.0), (18.0, 28.0), (38.0, 5.0), (21.0, 14.0), (40.0, 28.0),
+    (8.0, 29.0), (28.0, 23.0), (-12.0, 30.0),
 ]
 NIGHT_LAMP_EVERY = 4
 NIGHT_LAMP = dict(color="Color(1, 0.5, 0.2, 1)", energy=1.6)
@@ -755,7 +756,7 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
             "shadow_enabled = true",
             f"spot_range = {fmt(MOON_SPILL['range'])}",
             f"spot_angle = {fmt(MOON_SPILL['angle'])}",
-            "spot_attenuation = 0.7",
+            f"spot_attenuation = {fmt(MOON_SPILL['attenuation'])}",
             "spot_angle_attenuation = 0.6",
         ])
     fx = b.ext("Script", "res://scripts/warehouse_fx.gd")

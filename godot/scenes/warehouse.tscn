@@ -52382,7 +52382,7 @@ script = ExtResource("135_lkc8b")
 
 [node name="LightmapGI" type="LightmapGI" parent="." unique_id=1764300951]
 quality = 0
-bounce_indirect_energy = 0.6
+bounce_indirect_energy = 0.9
 texel_scale = 0.7
 max_texture_size = 4096
 generate_probes_subdiv = 3
@@ -53351,7 +53351,7 @@ art = "blood_smear_decal_2"
 [node name="Moon" type="DirectionalLight3D" parent="ZombiesLayout"]
 transform = Transform3D(0.5, 0.533178, -0.682437, 0, 0.788011, 0.615661, 0.866025, -0.307831, 0.394005, 0, 30, 0)
 light_color = Color(0.55, 0.64, 0.84, 1)
-light_energy = 0.34
+light_energy = 0.7
 light_angular_distance = 0.5
 light_bake_mode = 1
 shadow_enabled = true
@@ -53362,157 +53362,217 @@ sky_mode = 0
 [node name="Spill0" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 7.6, -12)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill1" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -12, 7.6, -5)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill2" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 9, 7.6, -21)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill3" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -12, 7.6, -21)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill4" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 29, 7.6, -5)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -2, 7.6, -22)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill5" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 40, 7.6, -21)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -3, 7.6, -4)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill6" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -10, 7.6, 8)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 29, 7.6, -5)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill7" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -10, 7.6, 25)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 31, 7.6, -14)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill8" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1, 7.6, 18)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -10, 7.6, 8)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill9" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 18, 7.6, 28)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -6, 7.6, 22)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill10" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 38, 7.6, 5)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1, 7.6, 18)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill11" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 21, 7.6, 14)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 18, 7.6, 28)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="Spill12" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 40, 7.6, 28)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 38, 7.6, 5)
 light_color = Color(0.5, 0.6, 0.84, 1)
-light_energy = 0.9
+light_energy = 4
 light_specular = 0.0
 light_bake_mode = 1
 shadow_enabled = true
-spot_range = 17
-spot_angle = 72
-spot_attenuation = 0.7
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
+spot_angle_attenuation = 0.6
+
+[node name="Spill13" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 21, 7.6, 14)
+light_color = Color(0.5, 0.6, 0.84, 1)
+light_energy = 4
+light_specular = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
+spot_angle_attenuation = 0.6
+
+[node name="Spill14" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 40, 7.6, 28)
+light_color = Color(0.5, 0.6, 0.84, 1)
+light_energy = 4
+light_specular = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
+spot_angle_attenuation = 0.6
+
+[node name="Spill15" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 8, 7.6, 29)
+light_color = Color(0.5, 0.6, 0.84, 1)
+light_energy = 4
+light_specular = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
+spot_angle_attenuation = 0.6
+
+[node name="Spill16" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 28, 7.6, 23)
+light_color = Color(0.5, 0.6, 0.84, 1)
+light_energy = 4
+light_specular = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
+spot_angle_attenuation = 0.6
+
+[node name="Spill17" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -12, 7.6, 30)
+light_color = Color(0.5, 0.6, 0.84, 1)
+light_energy = 4
+light_specular = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 20
+spot_angle = 75
+spot_attenuation = 0.5
 spot_angle_attenuation = 0.6
 
 [node name="WorkLights" type="Node3D" parent="ZombiesLayout"]
