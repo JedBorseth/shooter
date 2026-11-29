@@ -140,11 +140,13 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		var jingle := machine.get_node_or_null("PerkJingle") as AudioStreamPlayer3D
 		if jingle != null and jingle.stream != null:
 			jingles[machine.drink] = true
-	for drink: String in DRINKS:
+	var expected := PackedStringArray(DRINKS.keys())
+	expected.append("second_wind")
+	for drink: String in expected:
 		_check(jingles.has(drink), label + " receives the " + drink + " jingle cue")
-	if label != "Co-op friend":
-		var shown: PackedStringArray = hud.get_node("Drinks").held()
-		_check(shown.size() == 4, label + " shows four purchased drink badges")
+	var held := 1 if label == "Co-op friend" else 4
+	var shown: PackedStringArray = hud.get_node("Drinks").held()
+	_check(shown.size() == held, label + " shows its %d purchased drink badges" % held)
 	_check(
 		await _wait_for(func() -> bool: return hud.is_boss_bar_showing(), 65),
 		label + " sees the Big Cat's health bar"
@@ -164,6 +166,7 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		await _capture(captures, "round-12")
 	_check(await _wait_for(hud.is_game_over_shown, 15), label + " shows the game-over results")
 	_check(_cue_playing(hud, "GameOver"), label + " plays the game-over sting")
+	_check(hud.get_node("Drinks").held().is_empty(), label + " loses its drink badges on down")
 	if not captures.is_empty():
 		await _capture(captures, "game-over")
 	_check(
@@ -233,18 +236,61 @@ func _first_round(server: NetServer) -> bool:
 	):
 		return false
 	await create_timer(1).timeout
-	_check_power_and_drinks(server)
+	var survivors := server.player_ids()
+	if survivors.size() == 1:
+		await _solo_second_wind(server, survivors[0])
+		_check_power_and_drinks(server)
+	else:
+		await _coop_second_wind(server, survivors[0], survivors[1])
+		_check_power_and_drinks(server, true)
 	return _failures == 0 and await _clear_round(server, 1, 25)
 
 
-func _check_power_and_drinks(server: NetServer) -> void:
+func _solo_second_wind(server: NetServer, buyer: int) -> void:
+	server.debug_use(buyer, "drink", server.drink_machine_for("second_wind"), true)
+	_check(server.player_points(buyer) == 0, "Solo buys Second Wind for 500 before power")
+	var started := Time.get_ticks_msec()
+	server.debug_down(buyer)
+	_check(server.player_downed(buyer), "Solo enters last stand with Second Wind")
+	_check(
+		await _wait_for(func() -> bool: return not server.player_downed(buyer), 14),
+		"Solo gets up without a teammate"
+	)
+	var elapsed := Time.get_ticks_msec() - started
+	_check(elapsed >= 9500 and elapsed <= 13000, "Solo self-revives in about 10 s")
+	_check(server.player_drinks(buyer).is_empty(), "Second Wind is lost on down")
+
+
+func _coop_second_wind(server: NetServer, host: int, friend: int) -> void:
+	server.debug_add_points(friend, 1000)
+	var machine := server.drink_machine_for("second_wind")
+	server.debug_use(friend, "drink", machine, true)
+	_check(server.player_points(friend) == 1500, "Co-op requires power for Second Wind")
+	server.debug_use(host, "power", 0, true)
+	server.debug_use(friend, "drink", machine, true)
+	_check(server.player_points(friend) == 0, "Co-op pays 1500 for Second Wind")
+	server.debug_down(host)
+	server.debug_teleport(friend, server.player_position(host) + Vector3(1, 0, 0))
+	var started := Time.get_ticks_msec()
+	server.debug_interact(friend, true)
+	_check(
+		await _wait_for(func() -> bool: return not server.player_downed(host), 3),
+		"Second Wind revives a teammate"
+	)
+	server.debug_interact(friend, false)
+	var elapsed := Time.get_ticks_msec() - started
+	_check(elapsed >= 1300 and elapsed <= 2400, "Co-op Second Wind revives in about 1.5 s")
+
+
+func _check_power_and_drinks(server: NetServer, already_powered := false) -> void:
 	var buyer := server.player_ids()[0]
 	server.debug_add_points(buyer, 20000)
 	var total: int = server.player_points(buyer)
-	_check(not server.power_on(), "The switch starts off")
-	server.debug_use(buyer, "drink", server.drink_machine_for("bulwark"), true)
-	_check(server.player_points(buyer) == total, "Unpowered Bulwark does not charge")
-	server.debug_use(buyer, "power", 0, true)
+	if not already_powered:
+		_check(not server.power_on(), "The switch starts off")
+		server.debug_use(buyer, "drink", server.drink_machine_for("bulwark"), true)
+		_check(server.player_points(buyer) == total, "Unpowered Bulwark does not charge")
+		server.debug_use(buyer, "power", 0, true)
 	_check(server.power_on() and server.player_points(buyer) == total, "Power is free")
 	for drink: String in DRINKS:
 		total -= DRINKS[drink]
