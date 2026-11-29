@@ -5,7 +5,8 @@ Everything in the tables under "CC0 assets" is CC0 (public domain): either downl
 These are not CC0, and each has its own section or row below:
 
 - the Barlow and Chakra Petch fonts (SIL Open Font License 1.1);
-- the add-ons in `godot/addons/` (MIT and Apache-2.0).
+- the add-ons in `godot/addons/` (MIT and Apache-2.0);
+- two layers of the Big Cat boss's sounds (CC BY 3.0, in the "Audio with attribution" section).
 
 MPFB 2 (MakeHuman for Blender, GPL-3.0) is used only as a build tool by `tools/build_character_assets.py`; none of its code ships.
 
@@ -104,6 +105,7 @@ MPFB 2 (MakeHuman for Blender, GPL-3.0) is used only as a build tool by `tools/b
 | Zombies-mode music from OpenGameArt, all CC0, cut from longer tracks and loudness-normalised by `godot/assets/audio/zombies/SOURCES.md`: The 9th Circle by joth (the game-over cue), Retro Tunes by thefrenchdodo (`retrobossfight-loopable` and `romanticchill-loopable`, the Bulwark and Second Wind perk jingles), Lasso Lady (seamless loop) by congusbongus (the Hair Trigger perk jingle), Happy Adventure (Loop) by tinyworlds (the Long Stride perk jingle), and 5 Chiptunes (Action) by Juhani Junkala (the Quickload perk jingle) | `audio/zombies/music/*`, `audio/zombies/perks/*` | [OpenGameArt](https://opengameart.org/content/the-9th-circle), [OpenGameArt](https://opengameart.org/content/retro-tunes), [OpenGameArt](https://opengameart.org/content/lasso-lady-seamless-loop), [OpenGameArt](https://opengameart.org/content/happy-adventure-loop), [OpenGameArt](https://opengameart.org/content/5-chiptunes-action) | CC0 |
 | Zombies-mode stingers and the mystery crate's music box from Freesound, all CC0: Spooky Sting by nomiqbomi (round start), HorrorSting by shelbyshark (round end), and Eerie music box hits by waveplaySFX (the crate spin) | `audio/zombies/music/{round_start,round_end}.ogg`, `audio/zombies/crate/spin.ogg` | [Freesound](https://freesound.org/s/578370/), [Freesound](https://freesound.org/s/512517/), [Freesound](https://freesound.org/s/546170/) | CC0 |
 | Zombies-mode effects from Freesound, all CC0, cut, cleaned, mono, and loudness-normalised (every file, its source, its pinned SHA-256, and what was done to it are listed in `audio/zombies/SOURCES.md`): drinking (Kinoton's bottle cap, Defaultv's gulp, kyles' bottle smash); the mystery crate (BlondPanda's lid creak, Qvantor's shine chime, ApeinCave's lid close, Ultima_cj0628's creepy laugh, bouncyballblue's thud); power-ups (adh.dreaming's shimmer, DiamondSoul's sparkle loop, lalazzylee1's pickup, SamsterBirdies' warning beep, bevibeldesign's nuke explosion); points (Zott820's cash register, Qvantor's 8-bit error buzz); barriers (cribbler and loganzsound's wood rips, sgrowe's and L.i.Z.e.L.l.E_+'s hammer on wood); the world (Briarheart02's rubble shifting, kyles' cellar door, Autobot8299's industrial lever, kyles' breaker switch, el_boss' Tesla tower zap, moogleoftheages' machine whir, randbsoundbites' metal ding, insaind's deep heartbeat, bertiehs' gasp); and the hounds (jackieAZ's monster growl, kwahmah_02's and qubodup's dog barks, cognito perceptu's thunder crack) | `audio/zombies/{crate,powerups,points,barriers,world,hounds}/*` | [Freesound](https://freesound.org) | CC0 |
+| Freesound, Wikimedia Commons, and OpenGameArt recordings, layered, pitched down 3–7 semitones, and levelled by `tools/build_big_cat_audio.py` (whose SOURCES dict pins every download by SHA-256; `audio/zombies/big_cat/SOURCES.md` lists the takes): Zabuhailo's cat hiss, schots's angry tiger, Zagzav12's lion, the National Park Service's Yellowstone grizzly, Independent.nu's 35 wooden cracks/hits/destructions and break-crunch impacts, qubodup's bamboo-stick swooshes and meat impacts, pyranostudios's air whoosh, and Kerzoven's purr loop | `audio/zombies/big_cat/{hiss_1,hiss_2,growl_2,swipe_whoosh_1,swipe_whoosh_2,footstep_1..4,pounce_land,smash_wood,purr_loop}.ogg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Cat_hissing_-_Zabuhailo.wav), [OpenGameArt](https://opengameart.org/content/35-wooden-crackshitsdestructions), [OpenGameArt](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes), [OpenGameArt](https://opengameart.org/content/impact), [OpenGameArt](https://opengameart.org/content/cat-purr-meow) | CC0 |
 
 ### Interface
 
@@ -111,6 +113,15 @@ MPFB 2 (MakeHuman for Blender, GPL-3.0) is used only as a build tool by `tools/b
 | --- | --- | --- | --- |
 | Input Prompts 1.5A by Kenney (Xbox Series, PlayStation Series, and Keyboard & Mouse vector glyphs; the d-pad's and mouse's highlights recoloured to the UI's yellow accent) | `ui/glyphs/{xbox,playstation,mouse}/*.svg` (licence in `ui/glyphs/LICENSE.txt`) | [Kenney](https://kenney.nl/assets/input-prompts) | CC0 |
 | Perk icons and the menu arrow, drawn as SVG line icons for this project | `ui/perks/*.svg`, `ui/icons/arrow_right.svg` | This repository | CC0 |
+
+## Audio with attribution
+
+The Big Cat boss's voice is built from these CC BY recordings, cut and pitched down by `tools/build_big_cat_audio.py` (full details, including SHA-256 of every download, in `audio/zombies/big_cat/SOURCES.md`):
+
+| Asset | Files | Source | License |
+| --- | --- | --- | --- |
+| SteveSmith's upset-cat recordings (Cat SFX), cut and pitched down 3–7 semitones under lion and tiger layers by `tools/build_big_cat_audio.py` | `audio/zombies/big_cat/{arrival_roar,growl_1,growl_3,yowl,hurt_1..3,death}.ogg` | [OpenGameArt](https://opengameart.org/content/cat-sfx) | CC BY 3.0 |
+| Mystery Sting by Kevin MacLeod, cut to 8 s and faded by `tools/build_big_cat_audio.py` | `audio/zombies/big_cat/arrival_sting.ogg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mystery_Sting_%28ISRC_USUAN1100430%29.mp3) | CC BY 3.0 |
 
 ## Fonts
 
