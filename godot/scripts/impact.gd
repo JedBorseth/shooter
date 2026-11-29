@@ -124,6 +124,11 @@ const SURFACES := {
 ## Glass shards: smooth and glossy, so they glint as they tumble; the other
 ## chips keep the scene's rough, vertex-coloured material.
 static var _glass: StandardMaterial3D
+## The puff's and the burst's materials as the scene has them; on High each
+## is swapped for a copy that fades where it meets a wall or the floor
+## (`SOFT_EDGE`, made by `billows.gd`).
+static var _dust_base: ShaderMaterial
+static var _jet_base: ShaderMaterial
 var _rough: Material
 
 @onready var _sparks: GPUParticles3D = $Sparks
@@ -140,6 +145,9 @@ var _rough: Material
 func _ready() -> void:
 	_debris.draw_pass_1 = EXPLOSION.chip_mesh()
 	_rough = _debris.material_override
+	if _dust_base == null:
+		_dust_base = (_dust.draw_pass_1 as QuadMesh).material as ShaderMaterial
+		_jet_base = (_jet.draw_pass_1 as QuadMesh).material as ShaderMaterial
 	if _glass == null:
 		_glass = StandardMaterial3D.new()
 		_glass.vertex_color_use_as_albedo = true
@@ -170,9 +178,9 @@ func setup(
 	var x := reference.cross(up).normalized()
 	global_basis = Basis(x, up, x.cross(up))
 
-	for cloud: GPUParticles3D in [_dust, _jet]:
-		var cloud_material := (cloud.draw_pass_1 as QuadMesh).material as ShaderMaterial
-		cloud_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
+	var soft := _quality() > 1
+	(_dust.draw_pass_1 as QuadMesh).material = Billows.material(_dust_base, 1, soft, self)
+	(_jet.draw_pass_1 as QuadMesh).material = Billows.material(_jet_base, 1, soft, self)
 	for mist: GPUParticles3D in [_mist, _spray]:
 		var mist_material := (mist.draw_pass_1 as QuadMesh).material as ShaderMaterial
 		mist_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
@@ -199,7 +207,7 @@ func setup(
 		_jet.set_instance_shader_parameter(&"pull", 0.25)
 		_jet.set_instance_shader_parameter(&"min_view", BLOOD_MIN_VIEW)
 		var spray := _jet.process_material as ParticleProcessMaterial
-		spray.spread = 40.0
+		spray.spread = 25.0
 		spray.color = BLOOD_JET_COLOR
 		spray.scale_min = 0.85 * BLOOD_JET_SCALE
 		spray.scale_max = 1.15 * BLOOD_JET_SCALE

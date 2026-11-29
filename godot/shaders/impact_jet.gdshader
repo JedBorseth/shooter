@@ -15,6 +15,17 @@ render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, vertex
 
 #include "res://shaders/sixway.gdshaderinc"
 
+// 1 fades the quad out over its last `soft_depth` metres in front of
+// whatever is behind it, so a puff that drifts into a wall or the floor shows
+// no hard line where it cuts in. It reads the depth buffer for every pixel,
+// so only High uses it, from a copy of this shader with the line rewritten
+// (`scripts/billows.gd`, from `impact.gd`); keep the line's form.
+#define SOFT_EDGE 0
+#if SOFT_EDGE
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform float soft_depth = 0.1;
+#endif
+
 uniform sampler2D flipbook : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D flipbook_b : source_color, filter_linear_mipmap, repeat_disable;
 /// How far the normals tip from the camera toward the sky (0 to 1).
@@ -92,4 +103,9 @@ void fragment() {
 	// never shows the cell's straight edge.
 	float rim = (1.0 - smoothstep(0.4, 0.5, abs(cell_uv.x - 0.5))) * smoothstep(0.0, 0.08, cell_uv.y);
 	ALPHA = COLOR.a * a.a * side_on * rim * thin;
+#if SOFT_EDGE
+	float raw = texture(depth_tex, SCREEN_UV).r;
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
+	ALPHA *= clamp((VERTEX.z - behind.z / behind.w) / soft_depth, 0.0, 1.0);
+#endif
 }

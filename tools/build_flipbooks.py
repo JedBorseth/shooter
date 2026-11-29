@@ -1200,8 +1200,17 @@ def dust_ring_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     swell = n.noise(n.vmath("ADD", xyz(n, n.math("DIVIDE", x, n.math("MAXIMUM", rho, 0.05)),
                                      n.math("DIVIDE", y, n.math("MAXIMUM", rho, 0.05)), 0.0), off()), 1.6, 3.0)
     swell = smooth(n, swell, 0.3, 0.7)
+    # And its own height: the tube rolls higher on some bearings than
+    # others, so seen side-on the band's top is a ragged skyline of billows,
+    # not a ruler-straight edge.
+    rise = n.noise(n.vmath("ADD", xyz(n, n.math("DIVIDE", x, n.math("MAXIMUM", rho, 0.05)),
+                                    n.math("DIVIDE", y, n.math("MAXIMUM", rho, 0.05)), 0.3), off()), 3.2, 4.0)
+    rise = smooth(n, rise, 0.25, 0.75)
+    dz = n.math("MULTIPLY", n.math("SUBTRACT", above, n.math("MULTIPLY", lift, n.math("ADD", 0.55, n.math("MULTIPLY", rise, 0.9)))),
+                n.math("DIVIDE", 0.85, n.math("ADD", 0.6, n.math("MULTIPLY", rise, 0.8))))
+    d = n.math("DIVIDE", n.vmath("LENGTH", xyz(n, dr, dz, 0.0)), n.math("MAXIMUM", tube, 0.01))
     shape = n.math("SUBTRACT", n.math("ADD", 0.75, n.math("MULTIPLY", swell, 0.5)), d)
-    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", lobes, 2.0), 0.7))
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", lobes, 2.0), 0.9))
     shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", small, 2.0), 0.25))
     shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", wisp, 0.5), 0.5))
     body = clamp01(n, n.math("DIVIDE", shape, 0.15))
