@@ -6,17 +6,21 @@ extends Node3D
 ##   show flame) under a short orange core (from its
 ##   burning frames on, at a bounded brightness) that is gone in about half a
 ##   second;
-## - jets of dark dirt and dust thrown up out of the ground in a fan
-##   (`shaders/dirt_burst.gdshader`, a Blender-rendered flipbook), tearing into
-##   clumps and thinning;
+## - jets of dark soil thrown up out of the ground in a fan
+##   (`shaders/dirt_burst.gdshader`, a Blender-rendered six-way flipbook lit
+##   by the sun), fanning into plumes that tear into clods and thin to dust;
 ## - a brown-grey column of dust and smoke that rises 3 to 6 m and hangs for
-##   about ten seconds, thinning as it drifts, and a ring of dust rolled out
-##   along the ground (billows from the smoke grenade's flipbook);
-## - chips of rubble (`assets/effects/chip.glb`) thrown high, landing and
-##   resting on the floor;
+##   about ten seconds, thinning as it drifts, a ring of dust punched out
+##   along the ground in the first few tenths of a second, and a wide, faint
+##   haze that spreads and lingers for about fourteen seconds (billows from
+##   the smoke grenade's flipbook);
+## - chips of rubble and fist-sized clods of dirt (`assets/effects/chip.glb`)
+##   thrown high on arcs, the clods shedding dust behind them as they fly,
+##   landing and resting on the floor;
 ## - a few short sparks and a flash of warm light that lights the ground and
 ##   walls round it for about a fifth of a second.
-## About 28 quads and 48 chips on High (Medium 22 and 30), fewer on Low and Medium (`DETAIL`).
+## About 36 quads, 48 chips and 14 clods with up to 64 dust puffs on High
+## (Medium 27, 30, 12 and 32), fewer on Low (`DETAIL`).
 ## Pooled and placed by `CombatEffects.explosion` (`rust/game/src/effects.rs`),
 ## which also leaves the scorch mark and shakes the camera; the bang plays
 ## from whoever calls it.
@@ -27,13 +31,17 @@ const FLASH_ENERGY := 18.0
 const CHIP_MODEL := "res://assets/effects/chip.glb"
 const Billows := preload("res://scripts/billows.gd")
 ## Per preset (Low, Medium, High): dirt jets, dust billows rising, dust
-## billows rolled along the ground, and chips. The large, soft quads cost per
-## pixel they cover, so Low draws fewer of them.
+## billows rolled along the ground, lingering haze, chips, clods, and the
+## clods' dust puffs. The large, soft quads cost per pixel they cover, so Low
+## draws fewer of them.
 const DETAIL := {
 	&"Dirt": [5, 6, 9],
 	&"Column": [5, 6, 7],
-	&"Ring": [6, 7, 7],
+	&"Ring": [6, 9, 10],
+	&"Haze": [1, 2, 3],
 	&"Debris": [24, 30, 48],
+	&"Clods": [8, 12, 14],
+	&"ClodTrail": [0, 32, 64],
 }
 
 ## The chip meshes, by node name in the model, each taken once and shared by
@@ -43,11 +51,14 @@ static var _chips: Dictionary[String, Mesh] = {}
 ## soft-edged form (High: faded where they meet a wall), shared by every
 ## explosion.
 static var _billows_hard: ShaderMaterial
+## The haze's thinner billows, likewise.
+static var _haze_hard: ShaderMaterial
 
 var _flash_left := 0.0
 
-@onready
-var _emitters: Array[GPUParticles3D] = [$Fireball, $Core, $Dirt, $Column, $Ring, $Debris, $Sparks]
+@onready var _emitters: Array[GPUParticles3D] = [
+	$Fireball, $Core, $Dirt, $Column, $Ring, $Haze, $Debris, $Clods, $Sparks
+]
 @onready var _flash: OmniLight3D = $Flash
 
 
@@ -75,11 +86,12 @@ func setup(normal: Vector3 = Vector3.UP, floor_y := -1000.0, size := 1.0) -> voi
 	var reference := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.99 else Vector3.RIGHT
 	var x := reference.cross(up).normalized()
 	global_basis = Basis(x, up, x.cross(up)).scaled(Vector3.ONE * size)
-	($Debris.process_material as ShaderMaterial).set_shader_parameter(&"floor_y", floor_y)
+	for chips: GPUParticles3D in [$Debris, $Clods]:
+		(chips.process_material as ShaderMaterial).set_shader_parameter(&"floor_y", floor_y)
 	# Dirt and dust fade in above the ground the blast went off on (or just
 	# below the blast when there is no floor under it).
 	var ground := floor_y if floor_y > -999.0 else global_position.y - 0.3
-	for emitter: GPUParticles3D in [$Dirt, $Column, $Ring]:
+	for emitter: GPUParticles3D in [$Dirt, $Column, $Ring, $Haze, $ClodTrail]:
 		emitter.set_instance_shader_parameter(&"ground_y", ground)
 	var quality := _quality()
 	_soften_billows(quality > 1)
@@ -88,6 +100,8 @@ func setup(normal: Vector3 = Vector3.UP, floor_y := -1000.0, size := 1.0) -> voi
 		emitter.amount_ratio = float(DETAIL[emitter_name][quality]) / float(emitter.amount)
 	for emitter in _emitters:
 		emitter.restart()
+	# The clods' trail emits only what the clods hand it, but must be on.
+	$ClodTrail.emitting = true
 	_flash.visible = true
 	_flash.light_energy = FLASH_ENERGY
 	_flash_left = FLASH_TIME
@@ -96,6 +110,7 @@ func setup(normal: Vector3 = Vector3.UP, floor_y := -1000.0, size := 1.0) -> voi
 
 func _ready() -> void:
 	$Debris.draw_pass_1 = chip_mesh()
+	$Clods.draw_pass_1 = chip_mesh("ChipDirt")
 	set_process(false)
 
 
@@ -109,7 +124,14 @@ func _soften_billows(soft: bool) -> void:
 		_billows_hard = column_mesh.material as ShaderMaterial
 	var material := Billows.material(_billows_hard, 2 if soft else 1, soft, self)
 	column_mesh.material = material
-	($Ring.draw_pass_1 as QuadMesh).material = material
+	for emitter: GPUParticles3D in [$Ring, $ClodTrail]:
+		(emitter.draw_pass_1 as QuadMesh).material = material
+	var haze_mesh := $Haze.draw_pass_1 as QuadMesh
+	if _haze_hard == null:
+		_haze_hard = haze_mesh.material as ShaderMaterial
+	haze_mesh.material = Billows.material(_haze_hard, 2 if soft else 1, soft, self)
+	var dirt := ($Dirt.draw_pass_1 as QuadMesh).material as ShaderMaterial
+	dirt.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
 
 
 func _quality() -> int:

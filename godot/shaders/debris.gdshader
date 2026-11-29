@@ -5,7 +5,9 @@
 // through it, then shrink away at the end of their life. Each chip gets its
 // own shape (a different stretch on each axis of the one chip mesh) and its
 // own shade of `base_color`, the colour of what was hit (COLOR, for a
-// material that takes the vertex colour as albedo).
+// material that takes the vertex colour as albedo). With `trail_rate` above
+// 0, each chip in flight drops puffs of dust behind it into the emitter's
+// sub-emitter (a frag's clods).
 shader_type particles;
 render_mode disable_force;
 
@@ -23,6 +25,10 @@ uniform float friction = 0.55;
 /// The chips' colour, and how far each one's brightness wanders from it.
 uniform vec4 base_color : source_color = vec4(0.5, 0.5, 0.5, 1.0);
 uniform float color_jitter = 0.35;
+/// Dust puffs a second each flying chip drops into the sub-emitter (0: none).
+uniform float trail_rate = 0.0;
+/// Seconds after the throw the trail stops (the dust has been shed).
+uniform float trail_time = 0.9;
 
 float hash(uint x) {
 	x ^= x >> 16u;
@@ -85,6 +91,11 @@ void process() {
 		VELOCITY.y -= gravity * DELTA;
 		CUSTOM.y += CUSTOM.x * DELTA;
 		vec3 next = position + VELOCITY * DELTA;
+		if (trail_rate > 0.0 && USERDATA1.x < trail_time
+			&& hash(seed + uint(USERDATA1.x * 977.0) * 13u) < trail_rate * DELTA) {
+			emit_subparticle(mat4(vec4(1, 0, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0, 1, 0), vec4(position, 1.0)),
+				VELOCITY * 0.1, vec4(1.0), vec4(0.0), FLAG_EMIT_POSITION | FLAG_EMIT_VELOCITY);
+		}
 		if (next.y < floor_y && VELOCITY.y < 0.0) {
 			VELOCITY.y = -VELOCITY.y * bounce;
 			VELOCITY.xz *= friction;
