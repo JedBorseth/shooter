@@ -48,5 +48,5 @@ results newest first, with requester, worktree, time, and images.
 ## Limits
 
 - Requires a display (DISPLAY=:10) and the Godot binary.
-- If the worktree's Rust extension is missing, cargo build runs first.
+- If the worktree's Rust extension is missing, cargo build runs first; if its assets were never imported (a fresh checkout), `godot --headless --import` runs first. Both count against the time limit, so the first render of a new checkout is slow.
 - Service runs one request at a time.

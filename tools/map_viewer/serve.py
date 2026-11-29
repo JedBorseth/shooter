@@ -79,6 +79,12 @@ def rust_lib_missing(worktree):
     ).exists()
 
 
+def imports_missing(worktree):
+    """A fresh checkout has no imported assets, and the capture cannot load them."""
+    imported = Path(worktree) / "godot" / ".godot" / "imported"
+    return not imported.is_dir() or not any(imported.iterdir())
+
+
 def process_request(req_path):
     req_id = req_path.stem
     data = json.loads(req_path.read_text())
@@ -113,6 +119,18 @@ def process_request(req_path):
                 )
             except Exception as exc:  # noqa: BLE001
                 lf.write("cargo build failed: %s\n" % exc)
+        if imports_missing(worktree):
+            lf.write("Assets not imported; running godot --import...\n")
+            lf.flush()
+            try:
+                subprocess.run(
+                    [GODOT, "--headless", "--path", "%s/godot" % worktree, "--import"],
+                    stdout=lf,
+                    stderr=subprocess.STDOUT,
+                    timeout=TIME_LIMIT,
+                )
+            except Exception as exc:  # noqa: BLE001
+                lf.write("godot --import failed: %s\n" % exc)
         lf.write("starting capture\n")
         lf.flush()
 
