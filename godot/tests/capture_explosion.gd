@@ -26,7 +26,7 @@ const MOMENTS := {
 	"explosion": [2, 5, 9, 15, 24, 40, 70, 120, 200, 320, 600, 780],
 	"charge": [2, 6, 12, 24, 45, 90, 180, 360, 600],
 	"smoke": [20, 60, 150, 300, 600, 900],
-	"flash": [1, 3, 6, 10, 20, 40, 90],
+	"flash": [1, 3, 6, 10, 20, 40, 90, 150, 240],
 }
 ## Per map and light: the scene, the player's feet, yaw, pitch, and where the
 ## blast goes off. Breakwater's sun views look across the north yard at a
