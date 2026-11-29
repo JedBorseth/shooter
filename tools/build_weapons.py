@@ -339,7 +339,8 @@ WEAPONS = {
         "fbx": CLASSIC / "AK47/SKM_AK47.fbx",
         "textures": [CLASSIC / f"AK47/T_AK47_{s}.png" for s in ("C", "N", "RMAO")],
         "normal_dx": True,
-        "wood_to": {"color": (0.075, 0.075, 0.072), "roughness": 0.64, "keep": 0.9},
+        "wood_to": {"color": (0.075, 0.075, 0.072), "roughness": 0.64, "keep": 0.9,
+                    "scan": {"set": "Plastic012B", "tint": 0.9, "rough": 0.9, "normal": 1.2, "tile_px": 900}},
         "scale": 0.855,
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
@@ -564,7 +565,8 @@ WEAPONS = {
         "fbx": CLASSIC / "M14/SKM_M14.fbx",
         "textures": [CLASSIC / f"M14/T_M14_{s}.png" for s in ("C", "N", "RMAO")],
         "normal_dx": True,
-        "wood_to": {"color": (0.27, 0.285, 0.215), "roughness": 0.74, "keep": 0.7, "flatten": 0.85},
+        "wood_to": {"color": (0.27, 0.285, 0.215), "roughness": 0.74, "keep": 0.7, "flatten": 0.85,
+                    "scan": {"set": "Metal028", "tint": 0.5, "rough": 0.6, "normal": 0.8, "tile_px": 900}},
         "scale": 1.02,
         "cartridge": 0,
         # The scope's axis, 28 mm over the receiver mount (medium rings):
@@ -1238,6 +1240,28 @@ def add_drum(source: Source, spec: dict):
         local = Matrix.Rotation(np.pi / 2, 4, "Z") @ v.co
         v.co = convert((-half + local.x, cy + local.y, cz + local.z))
     box(bm, uv, (-half - 0.016, -0.004 + cy, cz - 0.004), (-half - 0.010, 0.034 + cy, cz + 0.004), convert, 0.0015)
+    # Stiffening ribs pressed out of both faces, radiating from the hub
+    # band to the outer band, and rivets round the hub: a stamped drum is
+    # never a smooth disc.
+    for side in (-1.0, 1.0):
+        face_x = side * (half - 0.0025)
+        for k in range(10):
+            a = 2.0 * np.pi * k / 10 + 0.15
+
+            def radial(p, a=a):
+                y, z = p[1] - cy, p[2] - cz
+                return convert((p[0], cy + y * np.cos(a) - z * np.sin(a), cz + y * np.sin(a) + z * np.cos(a)))
+            # Wide and low, its edges rolled, as a pressing leaves them.
+            x0, x1 = sorted((face_x - side * 0.0004, face_x + side * 0.0011))
+            box(bm, uv, (x0, cy - 0.0034, cz + 0.024), (x1, cy + 0.0034, cz + 0.066), radial, 0.0010)
+        for k in range(6):
+            a = 2.0 * np.pi * k / 6
+            y, z = cy + 0.0195 * np.cos(a), cz + 0.0195 * np.sin(a)
+            dome = revolve(bm, [(0.0, 0.0), (0.0, 0.0022), (0.0006, 0.0019), (0.0011, 0.0010), (0.0013, 0.0)], 12, uv)
+            for v in [v for ring in dome for v in ring]:
+                # Built along +Y: turn it to stand out of the face.
+                lx, ly, lz = v.co.x, v.co.y, v.co.z
+                v.co = convert((face_x + side * ly, y + lx, z + lz))
     # Painted on its own maps (`paint_part`): it is a separate stamping in
     # black enamel, not part of the rifle's atlas.
     add_part(source, bm, "DRUM", "Drum")
@@ -1703,6 +1727,27 @@ def refinish_wood(
     flat = np.array([0.5, 0.5, 1.0], np.float32)
     calm = soft[..., None] * finish.get("flatten", 0.8)
     normal = normal * (1.0 - calm) + flat * calm
+    if "scan" in finish:
+        # A real surface for the new finish (a CC0 scan, `weapon_finish.SCANS`'
+        # sets), tiled over the atlas at about its real scale: moulded
+        # polymer's stipple and scuffs, a glass-fibre gelcoat's speckle.
+        spec = finish["scan"]
+        tile = spec.get("tile_px", 1400)
+        maps = {}
+        for kind in ("Color", "Roughness", "NormalGL"):
+            px = load_pixels(weapon_finish._scan_path(spec["set"], kind), kind == "Color")[..., :3]
+            # The scan repeats every `tile` atlas texels.
+            rows = (np.arange(color.shape[0]) * px.shape[0] // tile) % px.shape[0]
+            cols = (np.arange(color.shape[1]) * px.shape[1] // tile) % px.shape[1]
+            maps[kind] = px[rows[:, None], cols[None, :]]
+        slum = maps["Color"] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+        rel = np.clip(slum / max(float(slum.mean()), 1e-4) - 1.0, -1.0, 1.0)
+        color = color * (1.0 + spec.get("tint", 0.4) * rel * soft)[..., None]
+        sr = maps["Roughness"][..., 0]
+        orm[..., 1] = np.clip(orm[..., 1] + spec.get("rough", 0.5) * (sr - float(sr.mean())) * soft, 0.05, 1.0)
+        tilt = (maps["NormalGL"] - 0.5) * 2.0
+        normal = normal + np.concatenate([tilt[..., :2] * 0.5 * spec.get("normal", 0.6), np.zeros_like(tilt[..., :1])],
+                                         axis=2) * soft[..., None]
     normal = (normal - 0.5) / np.maximum(np.linalg.norm(normal - 0.5, axis=2, keepdims=True), 1e-6) * 0.5 + 0.5
     log(f"  refinished {wood.mean():.1%} of the texels from wood")
     return color.astype(np.float32), normal.astype(np.float32), orm
