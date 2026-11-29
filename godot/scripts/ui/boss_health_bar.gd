@@ -34,7 +34,7 @@ var _weak_flash := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -64,6 +64,7 @@ func is_showing() -> bool:
 
 func _process(delta: float) -> void:
 	var target := 1.0 if active else 0.0
+	var previous_alpha := _alpha
 	_alpha = move_toward(_alpha, target, delta * FADE_SPEED)
 	if _trail > health_fraction:
 		_trail = move_toward(_trail, health_fraction, delta * TRAIL_SPEED)
@@ -71,7 +72,7 @@ func _process(delta: float) -> void:
 		_trail = health_fraction
 	_hit_flash = maxf(_hit_flash - delta * 4.5, 0.0)
 	_weak_flash = maxf(_weak_flash - delta * 3.5, 0.0)
-	if _alpha > 0.001 or active:
+	if active or previous_alpha != _alpha:
 		queue_redraw()
 
 

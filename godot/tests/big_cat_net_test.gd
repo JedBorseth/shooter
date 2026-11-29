@@ -130,6 +130,8 @@ func _run() -> void:
 		await _wait_for(func() -> bool: return bool(hud.is_boss_bar_showing()), 3.0),
 		"the HUD's boss bar is up"
 	)
+	var boss_bar := hud.get_node("BossBar") as Control
+	_check(boss_bar.size.x > 0.0 and boss_bar.size.y > 0.0, "the boss bar has a drawable area")
 
 	await _damage(id)
 	if cat != null:
