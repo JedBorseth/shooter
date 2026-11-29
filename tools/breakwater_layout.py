@@ -789,8 +789,10 @@ def control_house(side: Side):
     crate_stack(-29.0, -17.5, m, base=WALK)
     place("table_chairs", -30.0, WALK, -7.0, 0.0, m)
     blocker(-30.6, -29.4, WALK, 0.78, -7.45, -6.55, m, "wood")
-    place("kitchen_counter", -32.3, WALK, -10.0, PI / 2, m)
-    blocker(-32.65, -32.0, WALK, 0.95, -12.0, -8.0, m, "wood")
+    place("kitchenette", -32.33, WALK, -10.0, PI / 2, m, length=3.2)
+    blocker(-32.65, -32.0, WALK, WALK + 0.9, -10.95, -8.4, m, "wood")
+    blocker(-32.65, -32.0, WALK, WALK + 1.75, -11.6, -10.95, m)
+    place("wall_tv", -21.36, WALK + 1.9, -4.4, -PI / 2, m)
     place("notice_board", -21.4, WALK + 1.4, -11.0, -PI / 2, m)
     extinguisher(-21.6, -4.0, -PI / 2, m)
     # Upstairs: the control room (Blue) or the test lab (Red), and the office.
@@ -1635,7 +1637,7 @@ def interiors(side: Side):
     # The mess: staff lockers, a microwave on the counter.
     place("locker_bank", -31.3, WALK, -13.63, 0.0, m, length=2.4, look="locker_grey" if not m else "locker_blue")
     blocker(-32.5, -30.1, WALK, WALK + 1.85, -13.88, -13.38, m)
-    prop("microwave", -32.3, WALK + 0.95, -9.2, PI / 2, m, scale=0.5)
+    prop("microwave", -32.3, WALK + 0.9, -10.75, PI / 2, m, scale=0.5)
     # Upstairs: filing cabinets in the office and the control room.
     for x in (-30.5, -29.9):
         place("filing_cabinet", x, up_floor, -26.34, 0.0, m)
@@ -1788,12 +1790,18 @@ def fit_out(side: Side):
     u = UPPER
     prop("office_desk", -25.0, u, -26.1, PI, m)
     blocker(-26.0, -24.0, u, u + 0.79, -26.65, -25.65, m, "wood")
-    prop("tv", -25.3, u + 0.79, -26.25, PI, m, scale=0.8)
-    prop("plastic_chair", -25.1, u, -25.1, 0.25, m)
+    place("desk_setup", -25.0, u + 0.79, -25.95, 0.0, m)
+    place("office_chair", -25.1, u, -25.05, PI + 0.25, m, turn=0.3)
     prop("office_desk", -32.15, u, -15.0, -PI / 2, m)
     blocker(-32.65, -31.65, u, u + 0.79, -16.0, -14.0, m, "wood")
-    prop("tv", -32.3, u + 0.79, -14.6, -PI / 2, m, scale=0.8)
-    prop("plastic_chair", -31.1, u, -15.3, PI / 2 + 0.3, m)
+    place("desk_setup", -32.0, u + 0.79, -15.0, PI / 2, m, screens=1)
+    place("office_chair", -31.15, u, -15.3, -PI / 2 + 0.3, m, turn=0.9)
+    # A printer and a plan chest of drawings, the site plan on the wall.
+    place("printer", -28.7, u, -26.3, 0.0, m)
+    blocker(-29.0, -28.4, u, u + 1.12, -26.65, -26.0, m)
+    place("plan_chest", -21.82, u, -25.6, -PI / 2, m)
+    blocker(-22.3, -21.35, u, u + 0.9, -26.25, -24.95, m)
+    place("notice", -32.64, u + 1.55, -19.6, PI / 2, m, w=1.3, h=0.85, look="paper_white")
     prop("steel_shelves", -32.4, u, -18.2, PI / 2, m)
     blocker(-32.65, -32.2, u, u + 1.8, -18.7, -17.7, m)
     for k, dy in enumerate((0.02, 0.62, 1.22)):
@@ -1825,6 +1833,30 @@ def fit_out(side: Side):
     prop("metal_rack", 8.35, WALK, -27.0, -PI / 2, m)
     blocker(8.05, 8.65, WALK, WALK + 1.9, -27.5, -26.5, m)
     place("notice_board", 8.65, WALK + 1.4, -24.6, -PI / 2, m)
+    # The control room: operators' chairs at the consoles, the overview
+    # screen on the west wall. (Red's lab: the same chairs at its benches.)
+    for x, z, turn in ((-29.6, -5.15, 0.2), (-27.4, -5.3, 1.1), (-25.4, -5.1, 2.3), (-28.4, -8.95, 0.7),
+                       (-26.6, -9.05, 1.6)):
+        place("office_chair", x, u, z, 0.15 * (x + 27.5), m, turn=turn)
+    place("wall_tv", -32.64, u + 1.75, -7.0, PI / 2, m, scale=1.6)
+    # Safety stations: first aid in the mess and switch room, an eyewash by
+    # the fire pumps, a single-line diagram in the switch room.
+    place("first_aid", -21.36, WALK + 1.5, -12.95, -PI / 2, m)
+    place("first_aid", -32.64, WALK + 1.6, -22.9, PI / 2, m)
+    place("first_aid", 8.64, WALK + 1.4, -30.0, -PI / 2, m, eyewash=True)
+    place("first_aid", -20.64, WALK + 1.5, 15.6, PI / 2, m)
+    place("notice", -32.64, WALK + 1.6, -17.0, PI / 2, m, w=0.9, h=0.62)
+    # The workshop: a pillar drill and a bench grinder by the south wall, a
+    # parts washer by the north door. The drum store: a pallet truck and a
+    # drum trolley.
+    place("pillar_drill", -30.6, WALK, 20.1, PI, m)
+    blocker(-30.85, -30.35, WALK, WALK + 1.8, 19.7, 20.65, m)
+    place("bench_grinder", -32.1, WALK, 18.4, PI / 2, m)
+    blocker(-32.3, -31.9, WALK, WALK + 1.1, 18.15, 18.65, m)
+    place("parts_washer", -29.6, WALK, 6.85, 0.0, m)
+    blocker(-30.05, -29.15, WALK, WALK + 1.1, 6.35, 7.2, m)
+    place("pallet_truck", -18.0, WALK, 12.6, 0.15, m)
+    place("drum_trolley", -20.45, WALK, 13.3, PI / 2, m)
     # The mess: a whiteboard rota and a clock over the table, a bin.
     whiteboard(-27.0, WALK + 1.45, -2.35, PI, m, w=1.4, h=0.9)
     wall_clock(-29.5, WALK + 2.55, -2.35, PI, m)

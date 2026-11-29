@@ -158,6 +158,8 @@ LOOKS: dict[str, dict] = {
     # glass, brushed aluminium (fuel tank, rails, couplers), dust caps, and
     # the red contour tape.
     "glass_cab": {"special": "glass", "color": (0.03, 0.045, 0.05), "alpha": 0.55},
+    # Room kit (tools/breakwater_furniture.py): chair fabric, kitchen worktop.
+    "seat_fabric": _p((0.1, 0.11, 0.13), 0.9), "worktop": _p((0.46, 0.44, 0.41), 0.45),
     "cab_trim": _p((0.15, 0.155, 0.16), 0.8), "cab_lining": _p((0.42, 0.42, 0.41), 0.9),
     "seat_cab": _p((0.08, 0.08, 0.09), 0.85), "cab_bar": _p((0.11, 0.115, 0.12), 0.4),
     "bumper_grey": _p((0.19, 0.195, 0.2), 0.55), "mirror_glass": _p((0.62, 0.64, 0.66), 0.04, 1),
@@ -1707,4 +1709,5 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
 
 
 # The road tanker lives in its own module; importing it registers it.
+import breakwater_furniture  # noqa: E402,F401
 import breakwater_tanker  # noqa: E402,F401
