@@ -143,6 +143,10 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   and the ceiling LED panels come back on, as Black Ops' maps light up when
   power is restored.
 
+![Warehouse before and after the apocalyptic fire pass](media/warehouse-fire-before-after.jpg)
+
+![Roof breach flames, Production burning aisle, and power-off vs power-on lighting](media/warehouse-fire-highlights.jpg)
+
 ## Controls
 
 The use key (F, or the gamepad's interact button) does everything in Zombies:
