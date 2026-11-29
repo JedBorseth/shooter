@@ -8,6 +8,7 @@ objectives is under "Map markers" there.
 | Map | Scene | Server key | Modes in the menu | Built from |
 | --- | --- | --- | --- | --- |
 | Breakwater | `scenes/breakwater.tscn` | `breakwater` | TDM, FFA, Gun Game, CTF, Domination, Hardpoint, Search and Destroy, Free Roam | `tools/breakwater_layout.py` |
+| Warehouse | `scenes/warehouse.tscn` | `warehouse` | Zombies | Restored factory scene with Zombies markers |
 | Testing Area | `scenes/main.tscn` | `arena` | Its own title-screen item, and the Map row of every match setup but Search and Destroy | `map_testing_area` in `tools/gear_models.py` |
 
 Breakwater is the one multiplayer map. The match setup's map row
@@ -17,6 +18,17 @@ Breakwater with no map row, and Free Roam loads Breakwater straight from the
 title screen. A dedicated server takes `--map breakwater|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
 minimap (`godot/assets/minimaps/`).
+
+## Warehouse
+
+A corrugated-box plant with a production hall, a south truck apron and a
+north Field. Dispatch starts inside the south loading wall. Its six
+boarded approaches use the loading bays, receiving and the west wall.
+The 750-point ramp debris opens the Docks. The 1250-point north debris
+opens the Field, where the power switch and forge sit across the lot.
+The hall retains Warehouse's baked lightmap, machinery, mezzanine,
+and area-specific ambience. See [Zombies](zombies.md) for prices, machine
+locations, and the server's named markers.
 
 ## Breakwater
 

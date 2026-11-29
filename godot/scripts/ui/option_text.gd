@@ -71,7 +71,7 @@ const DESCRIPTIONS := {
 	&"aim_assist":
 	(
 		"With a controller, slows your aim over an enemy and follows them as you move."
-		+ " Mouse aiming never gets aim assist."
+		+ " In Zombies, starting to aim also pulls toward a nearby zombie."
 	),
 	&"rumble": "Controller vibration for shots, hits, and explosions.",
 	&"button_prompts":
