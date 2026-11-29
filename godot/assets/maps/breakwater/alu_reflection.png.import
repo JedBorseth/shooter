@@ -2,6 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b1ou76fmv4x81"
+path.s3tc="res://.godot/imported/alu_reflection.png-c300c22b445a838f4353c003ca9d318d.s3tc.ctex"
+path.etc2="res://.godot/imported/alu_reflection.png-c300c22b445a838f4353c003ca9d318d.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -10,6 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/maps/breakwater/alu_reflection.png"
+dest_files=["res://.godot/imported/alu_reflection.png-c300c22b445a838f4353c003ca9d318d.s3tc.ctex", "res://.godot/imported/alu_reflection.png-c300c22b445a838f4353c003ca9d318d.etc2.ctex"]
 
 [params]
 
