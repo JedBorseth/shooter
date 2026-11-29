@@ -12,8 +12,8 @@ extends SceneTree
 ## - with every door bought and every window bare, a zombie from every spawn
 ##   reaches the player in each zone in turn, and hounds from every hound
 ##   spot reach them too, none stuck for more than 2 s on the way;
-## - a horde of 24 zombies and 8 hounds costs the server under 3 ms a tick
-##   (it prints the cost).
+## - a horde of 24 zombies and 8 hounds keeps its minds and paths under
+##   1 ms a server tick and all of it under 5 ms (it prints the costs).
 ## godot --headless --path godot --script res://tests/zombies_pathing_test.gd
 
 const BOT := 200
@@ -245,12 +245,18 @@ func _cost(spawns: Array[Dictionary], spots: Array[Dictionary]) -> void:
 	var cat_alive := _server.big_cat_state().has("id")
 	print(
 		(
-			"horde of %d + Big Cat (24 zombies, 8 hounds, 1 boss): %.0f us a tick on average, worst %.0f us"
-			% [_server.zombie_count(), cost.x, cost.y]
+			(
+				"horde of %d + Big Cat (24 zombies, 8 hounds, 1 boss): %.0f us a tick on average,"
+				+ " worst %.0f us; their minds and paths %.0f us on average, worst %.0f us"
+			)
+			% [_server.zombie_count(), cost.x, cost.y, cost.z, cost.w]
 		)
 	)
 	_check(_server.zombie_count() >= 30, "the horde stayed full: %d" % _server.zombie_count())
 	_check(cat_alive, "The Big Cat stayed active during the cost benchmark")
+	# The bodies' physics is most of it; the pathing is held to a small
+	# share of the 8.3 ms tick.
+	_check(cost.z < 1000.0, "minds and paths cost under 1 ms a tick: %.0f us" % cost.z)
 	_check(cost.x < 3000.0, "the horde costs under 3 ms a tick: %.0f us" % cost.x)
 	if cat_id >= 0:
 		_server.debug_kill_zombie(cat_id)
