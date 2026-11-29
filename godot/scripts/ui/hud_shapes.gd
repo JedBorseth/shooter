@@ -61,6 +61,18 @@ static func banner_points(
 	var middle := rect.get_center().y
 	var left := rect.position.x
 	var right := rect.end.x
+	# On the first frames of an opening banner the bevels meet, leaving
+	# a diamond. Include each corner once so it can be triangulated.
+	if point_left and point_right and depth * 2.0 >= rect.size.x - 0.001:
+		var centre := rect.get_center().x
+		return PackedVector2Array(
+			[
+				Vector2(left, middle),
+				Vector2(centre, top),
+				Vector2(right, middle),
+				Vector2(centre, bottom),
+			]
+		)
 	var points := PackedVector2Array()
 	if point_left:
 		points.append(Vector2(left, middle))
