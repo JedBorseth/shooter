@@ -278,9 +278,19 @@ impl Searcher {
                     };
                     portals.push((from, from));
                     funnel(&portals, &mut corners);
-                    if let Some(last) = corners.last_mut() {
+                    let landing = corners.len() >= 2 && corners[corners.len() - 2].link.is_some();
+                    if !landing
+                        && let Some(last) = corners.last_mut()
+                        && last.link.is_none()
+                    {
                         last.link = Some(link);
+                    } else {
+                        corners.push(Corner {
+                            at: from,
+                            link: Some(link),
+                        });
                     }
+                    corners.push(Corner { at: to, link: None });
                     portals.clear();
                     portals.push((to, to));
                 }
