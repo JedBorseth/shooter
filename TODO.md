@@ -43,9 +43,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 The Zombies work queue. Each task names its branch and PR, so any agent can pick one up after another stops on a usage limit: check out the branch, read the PR body and its last commits, and carry on. Delete a task here in the PR that finishes it. The order matters: a task waits on the ones it names.
 
-- [ ] **Shared map viewer.** A local service that renders any worktree's map with in-game lighting for agents (`tools/map_viewer/`, `docs/map-viewer.md`, spool at `/mnt/disk1/devbox/jedborseth/map-viewer/`). Being built; restart a stopped service with `tools/map_viewer/run.sh start`.
 - [ ] **Navmesh pathing wired in** Branch `t3/zombie-navmesh-pathfinding`, draft PR #507: the nav module and bake are done. Still to do: call the follower from the chase's steering target; window and door links opened live; the hound settings; regenerate `rust/sim/tests/data/warehouse.navsoup` from the new layout; a `--zombie-nav-debug` flag; a real-time Warehouse test.
-- [ ] **Warehouse on fire and apocalyptic.** Branch `zombies-warehouse-fire`: fires with flickering lights, smoke, embers, falling ash, a fire-glow night sky, burned and abandoned dressing, and blood. Re-bake, and keep Medium inside the frame-time gate.
 - [ ] **ChatGPT texture batch** (Codex, after the fire pass). Generate everything listed in `godot/assets/textures/zombies/TEXTURE_REQUESTS.md` and swap the stand-ins.
 - [ ] **Full playtest** (waits on all of the above). Solo and co-op from the title screen to round 12 or later: windows, doors, power, every drink and its jingle, the crate (including a move and a Fire Sale), the forge, the fence, every power-up, a hound round, the Big Cat, last stand and revives. Check the audio mix and the frame time. Fix what breaks.
 - [ ] Gemini Neon runs have stopped mid-task while "waiting" for builds. Brief them to run commands in the foreground, and commit and push often.
