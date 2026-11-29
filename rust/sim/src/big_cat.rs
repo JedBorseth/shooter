@@ -1169,7 +1169,7 @@ impl Fight {
         &mut self,
         at: Vec3,
         world: &Surroundings,
-        steer: impl Fn(Vec3) -> Vec3,
+        mut steer: impl FnMut(Vec3) -> Vec3,
         line_of_sight: impl Fn(Vec3, Vec3) -> bool,
         dt: f32,
     ) -> Step {

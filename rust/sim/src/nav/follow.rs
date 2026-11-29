@@ -58,6 +58,9 @@ const CLOSE_MOVED: f32 = 0.25;
 const LINK_LANE: f32 = 0.2;
 /// ...steering back onto it this far ahead.
 const LINK_LEAD: f32 = 0.5;
+/// A walker crossing a link finishes once within this of the landing
+/// (metres), so wide walkers still step all the way across the door gap.
+const LINK_ARRIVE: f32 = 0.35;
 /// Two zigzag points closer than this (metres) are one claim.
 pub const CLAIM_RADIUS: f32 = 1.0;
 
@@ -123,6 +126,10 @@ pub struct FollowRules {
     /// Seconds of moving under a quarter of the wanted speed before a
     /// re-path from where it stands.
     pub stuck_seconds: f32,
+    /// Extra clearance (metres) beyond the mesh's 0.375 m bake radius:
+    /// skips passages narrower than this and nudges corners inward so a
+    /// wider body (The Big Cat) swings clear of walls.
+    pub clearance: f32,
 }
 
 /// Black Ops III's zombies (`zm_behavior.gsc`).
@@ -138,6 +145,7 @@ pub const ZOMBIE: FollowRules = FollowRules {
     target_moved: 2.0,
     corner_reach: 0.35,
     stuck_seconds: 1.0,
+    clearance: 0.0,
 };
 
 /// Black Ops III's hounds (`_zm_ai_dogs.gsc`): a new look at the enemy
@@ -154,6 +162,26 @@ pub const HOUND: FollowRules = FollowRules {
     target_moved: 1.0,
     corner_reach: 0.45,
     stuck_seconds: 0.6,
+    clearance: 0.0,
+};
+
+/// The Big Cat boss: steady re-pathing with no zigzag (like Origins'
+/// Panzer Soldat), wider corner reach for its 0.7 m walking body, and
+/// 0.325 m extra border clearance (0.7 m - 0.375 m bake radius) so it
+/// avoids narrow gaps and swings clear of wall corners.
+pub const BIG_CAT: FollowRules = FollowRules {
+    repath_min: 0.35,
+    repath_max: 0.5,
+    zigzag: false,
+    close: 240.0 * UNIT,
+    zigzag_min: 0.0,
+    zigzag_max: 0.0,
+    zigzag_radius: 0.0,
+    near_goal: 72.0 * UNIT,
+    target_moved: 1.5,
+    corner_reach: 0.65,
+    stuck_seconds: 1.0,
+    clearance: 0.325,
 };
 
 /// What [`Follower::steer`] decided.
@@ -272,7 +300,7 @@ impl Follower {
     ) -> Steer {
         let mesh = context.mesh;
         if let Some(c) = self.crossing {
-            if flat(at).distance(flat(c.to)) > rules.corner_reach {
+            if flat(at).distance(flat(c.to)) > rules.corner_reach.min(LINK_ARRIVE) {
                 return Steer {
                     toward: on_line(c.from, c.to, at),
                     link: Some(c.link),
@@ -306,6 +334,10 @@ impl Follower {
             && let Some((goal_poly, _)) = goal
             && mesh.polys[start as usize].island == mesh.polys[goal_poly as usize].island
             && mesh.raycast(start, on, target).clear
+            && (rules.clearance <= 0.0
+                || mesh
+                    .nearest_border(on.lerp(target, 0.5), rules.clearance)
+                    .is_none())
         {
             // Close and nothing in the way: straight at it, as Black Ops
             // re-paths every think this near.
@@ -363,8 +395,17 @@ impl Follower {
                         reachable: !self.partial,
                     };
                 }
+                let toward = if rules.clearance > 0.0
+                    && corner.link.is_none()
+                    && self.next + 1 < self.corners.len()
+                    && let Some((poly, on_corner)) = mesh.snap(corner.at, SNAP_REACH)
+                {
+                    mesh.push_from_border(poly, on_corner, rules.clearance)
+                } else {
+                    corner.at
+                };
                 Steer {
-                    toward: corner.at,
+                    toward,
                     link: None,
                     reachable: !self.partial,
                 }
@@ -425,7 +466,16 @@ impl Follower {
             None => (None, target),
         };
         let draw = self.repaths.wrapping_mul(8);
-        let mut route = searcher.find(mesh, context.gates, at, start, goal_at, goal_poly, limit);
+        let mut route = searcher.find_with_clearance(
+            mesh,
+            context.gates,
+            at,
+            start,
+            goal_at,
+            goal_poly,
+            limit,
+            rules.clearance,
+        );
         budget.spend(route.expanded);
         self.zigzag = None;
         if rules.zigzag && !route.partial && !self.force {

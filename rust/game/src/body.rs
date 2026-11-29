@@ -374,7 +374,20 @@ fn blocking_wall(body: &Gd<CharacterBody3D>, motion: Vector3) -> Option<Vector3>
 /// Retry a blocked grounded move along a collision-tested up/forward/down path.
 /// The forward distance is one tick, nudged into the step when the move ran
 /// along it at an angle: no remount boost or wall climbing.
-fn step_up(body: &mut Gd<CharacterBody3D>, start: Transform3D, velocity: Vector3) -> f32 {
+pub(crate) fn step_up(
+    body: &mut Gd<CharacterBody3D>,
+    start: Transform3D,
+    velocity: Vector3,
+) -> f32 {
+    step_up_radius(body, start, velocity, 0.3)
+}
+
+pub(crate) fn step_up_radius(
+    body: &mut Gd<CharacterBody3D>,
+    start: Transform3D,
+    velocity: Vector3,
+    radius: f32,
+) -> f32 {
     const HEIGHT: f32 = STEP_HEIGHT;
     let motion = Vector3::new(velocity.x, 0.0, velocity.z) * TICK_DT;
     if motion.length_squared() < 0.000001 {
@@ -413,7 +426,7 @@ fn step_up(body: &mut Gd<CharacterBody3D>, start: Transform3D, velocity: Vector3
             hit.get("normal")?.try_to::<Vector3>().ok()?,
         ))
     };
-    let Some((top, normal)) = down(raised.origin + into * 0.37) else {
+    let Some((top, normal)) = down(raised.origin + into * (radius + 0.07)) else {
         return 0.0;
     };
     let mut rise = top.y + 0.001 - start.origin.y;

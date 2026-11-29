@@ -45,6 +45,7 @@ func _run() -> void:
 	_server.bots = 1
 	_server.mode = "zombies"
 	_server.auto_start = true
+	_server.zombies_harmless = true
 	root.add_child(_server)
 	_server.debug_hold_zombie_rounds(true)
 	_check(
@@ -77,6 +78,7 @@ func _run() -> void:
 	for zone: String in ["", "production", "hall", "docks", "field"]:
 		await _every_spawn_to(_spot_in(spots, zone), zone, spawns)
 	await _hounds(spots)
+	await _big_cat(spots)
 	await _cost(spawns, spots)
 	_finish()
 
@@ -167,15 +169,65 @@ func _hounds(spots: Array[Dictionary]) -> void:
 	_kill_all()
 
 
-## 24 zombies and 8 hounds after the player for 10 s, each one that gets
-## to them killed and sent again from a spawn, so the horde stays full.
+## The Big Cat walks the navigation mesh between zones (from the Field to the
+## Stock Hall, and from the Docks to the start room) without getting stuck.
+func _big_cat(spots: Array[Dictionary]) -> void:
+	for leg in [["field", "hall"], ["docks", ""]]:
+		var from := _spot_in(spots, leg[0])
+		var to := _spot_in(spots, leg[1])
+		_stand_at(to)
+		var id := _server.debug_spawn_big_cat(from)
+		_check(id >= 0, "The Big Cat spawns in %s" % leg[0])
+		var reached := false
+		var stuck := ""
+		var anchor_pos := from
+		var anchor_clock := 0.0
+		var dt := 1.0 / Engine.physics_ticks_per_second
+		var clock := 0.0
+		var frames := int(45.0 * Engine.physics_ticks_per_second)
+		for _frame in frames:
+			_server.debug_teleport(BOT, _stand)
+			var state: Dictionary = _server.big_cat_state()
+			if not state.has("id"):
+				break
+			var p: Vector3 = state["position"]
+			var action := int(state["action"])
+			if _flat(p, _stand) < 4.5 and absf(p.y - _stand.y) < 2.0:
+				reached = true
+				break
+			# Ignore arrival lightning / arrival roar / attack windups / pounce.
+			if action < 2 or action > 4:
+				anchor_pos = p
+				anchor_clock = clock
+			elif p.distance_to(anchor_pos) > 0.4:
+				anchor_pos = p
+				anchor_clock = clock
+			elif clock - anchor_clock > STUCK_SECONDS:
+				stuck = "Big Cat stuck at %s, path %s" % [p, state.get("path", [])]
+				break
+			clock += dt
+			await physics_frame
+		var dst := "the start room" if String(leg[1]).is_empty() else String(leg[1])
+		_check(
+			reached, "The Big Cat walks from %s to %s (%.1f s; %s)" % [leg[0], dst, clock, stuck]
+		)
+		_check(stuck.is_empty(), "The Big Cat does not get stuck: %s" % stuck)
+		if id >= 0:
+			_server.debug_kill_zombie(id)
+	_kill_all()
+
+
+## 24 zombies, 8 hounds, and The Big Cat after the player for 10 s, each
+## zombie or hound that gets to them killed and sent again from a spawn, so
+## the horde stays full.
 func _cost(spawns: Array[Dictionary], spots: Array[Dictionary]) -> void:
 	_stand_at(_spot_in(spots, "hall"))
 	for i in 24:
 		_server.debug_spawn_zombie(i % spawns.size(), [1.4, 2.8, 4.6][i % 3])
 	for i in 8:
 		_server.debug_spawn_hound(spots[i % spots.size()]["position"])
-	var frames := int(10.0 * Engine.physics_ticks_per_second)
+	var cat_id := _server.debug_spawn_big_cat(_spot_in(spots, "field"))
+	var frames := int(12.0 * Engine.physics_ticks_per_second)
 	var n := 0
 	for frame in frames:
 		_server.debug_teleport(BOT, _stand)
@@ -190,14 +242,18 @@ func _cost(spawns: Array[Dictionary], spots: Array[Dictionary]) -> void:
 				n += 1
 		await physics_frame
 	var cost := _server.horde_cost()
+	var cat_alive := _server.big_cat_state().has("id")
 	print(
 		(
-			"horde of %d (24 zombies, 8 hounds): %.0f us a tick on average, worst %.0f us"
+			"horde of %d + Big Cat (24 zombies, 8 hounds, 1 boss): %.0f us a tick on average, worst %.0f us"
 			% [_server.zombie_count(), cost.x, cost.y]
 		)
 	)
 	_check(_server.zombie_count() >= 30, "the horde stayed full: %d" % _server.zombie_count())
+	_check(cat_alive, "The Big Cat stayed active during the cost benchmark")
 	_check(cost.x < 3000.0, "the horde costs under 3 ms a tick: %.0f us" % cost.x)
+	if cat_id >= 0:
+		_server.debug_kill_zombie(cat_id)
 	_kill_all()
 
 

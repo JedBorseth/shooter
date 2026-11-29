@@ -183,7 +183,7 @@ and its number, so a round plays out the same way each time.
 
 ### The chase
 
-Zombies and hounds walk a navigation mesh, as Black Ops' do. The owner
+Zombies, hounds, and The Big Cat walk a navigation mesh, as Black Ops' do. The owner
 reversed the old decision that zombies had no pathfinding (they walked
 straight at the nearest player and slid along walls) when Zombies came back
 on Warehouse in November 2026. The straight chase stays as the fallback on a
@@ -216,6 +216,7 @@ From Black Ops III's scripts in the community's t7-source dump
 | End of a path | Re-path within 72 units (1.83 m) of the path's goal | `near_goal` |
 | Spreading out | Farther than 240 units, it zigzags (`do_randomized_zigzag_path`): the point 240 to 480 units (6.1 to 12.2 m) along the path, then a random mesh point up to 96 units (2.4 m) round it, skipping points others claimed (`positionquery_filter_inclaimedlocation`) | `Follower::plan`; claims are other zombies' zigzag points, 1 m apart. Zombies never zigzag past a window or door link. The bodies also lean sideways away from each other within 0.9 m (`Walker::heading`; Black Ops' `pushactors`) |
 | Hounds | Re-pick their enemy every 0.2 s and run the mesh to it, with no zigzag (`_zm_ai_dogs.gsc`) | `follow::HOUND` |
+| The Big Cat | Mid-round boss (Origins' Panzer Soldat) charges down the mesh with no zigzag, wider clearance for its body | `follow::BIG_CAT` (0.35 to 0.5 s re-path, 0.7 m walking radius with 0.325 m extra border clearance) |
 | Doors and debris | Shut, they block the mesh; bought, the zones join | A two-way link through each door, shut until bought. The line gate, which names two zones, is one link like any other |
 
 Two things are ours, not Black Ops': a stuck walker re-paths at once from
@@ -241,12 +242,16 @@ lets zombies body-block players.
 
 The server bakes it when the map loads (`net/zombie_nav.rs`), with Godot's
 `NavigationServer3D` and the bots' settings (`net/bots.rs`): a 0.375 m agent
-(zombies are 0.3 m), 0.125 m by 0.1 m voxels, 1.8 m tall, 0.4 m climb, and
-40° slopes. It counts static colliders on the world layer and the
-player-blocker layer. So a window's player blocker and the zone dividers'
-clips cut the mesh, and the doors, baked shut, part it: every zone, and each
-yard zombies come in from (the substation pad, the Field, and the docks), is
-its own piece. Warehouse bakes in about BAKE_TIME s into BAKE_POLYS polygons.
+(zombies are 0.3 m), 0.125 m by 0.1 m voxels, 1.8 m tall, 0.4 m climb (matching
+`body::step_up`'s 0.45 m step height, IW's 18-inch `STEPSIZE`), and 40° slopes.
+From the same parsed map colliders it also bakes a wider, taller mesh for The
+Big Cat (`0.75 m` agent radius, `2.7 m` tall) so the boss routes around narrow
+gaps and low stair undersides. Both count static colliders on the world layer
+and the player-blocker layer. So a window's player blocker and the zone
+dividers' clips cut the mesh, and the doors, baked shut, part it: every zone,
+and each yard zombies come in from (the substation pad, the Field, and the
+docks), is its own piece. Warehouse bakes in about 0.5 s into 2,268 horde
+polygons (and 1,350 boss polygons).
 
 `NavMesh::build` turns the bake's polygons into the sim's mesh. It welds the
 vertices the bake duplicates (each polygon gets its own copy of a shared
@@ -276,7 +281,10 @@ off and go back and as doors are bought.
 
 The horde gets 4 searches and 6,000 polygon expansions a tick
 (`follow::Budget`). A walker that wants a new path on a tick with none left
-keeps walking its old one. HORDE_COST
+keeps walking its old one. On Warehouse with 24 zombies, 8 hounds, and The Big
+Cat active together, the whole horde step averages ~836 µs per server tick
+(worst ~1.7 ms, well inside the 8.3 ms 120 Hz tick), of which ~57 µs is the
+engine-free A\* search and corner following.
 
 Anything else that hunts players through the map uses the same entry point:
 a `nav::Walker` (a follower with its own `FollowRules`, speed, and radius)

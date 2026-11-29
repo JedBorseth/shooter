@@ -33,10 +33,32 @@ use crate::target::WORLD_LAYER;
 /// The layers the bake counts: walls and floors, and the blockers that keep
 /// players in (a window's blocker cuts the mesh at the window).
 pub const BAKE_MASK: u32 = WORLD_LAYER | PLAYER_BLOCK_LAYER;
+/// Max vertical step a zombie's body can climb (matches [`crate::body::STEP_HEIGHT`]
+/// 0.45 m, classic IW 18 inches, and exact multiple of [`CELL_HEIGHT`] = 0.1 m).
+pub const MAX_CLIMB: f32 = 0.4;
+/// The Big Cat's navigation bake dimensions: its 0.7 m walking capsule plus
+/// a small margin, and its 2.6 m capsule height so it routes around low
+/// ceilings and stair undersides instead of ducking under them.
+pub const BOSS_AGENT_RADIUS: f32 = 0.75;
+pub const BOSS_AGENT_HEIGHT: f32 = 2.7;
+
+/// What [`bake_horde`] builds for a map: the horde's mesh (zombies and
+/// hounds), its window and door link ids, and a wider/taller boss mesh for
+/// The Big Cat baked from the same parsed geometry.
+pub struct HordeBake {
+    pub mesh: NavMesh,
+    pub links: LinkIds,
+    pub boss_mesh: Option<NavMesh>,
+}
 
 /// Bakes `map`'s static colliders on [`BAKE_MASK`] inside `area` into a
 /// [`NavSoup`]. The map must be in the tree.
 pub fn bake(map: &Gd<Node>, area: Option<Aabb>) -> Option<NavSoup> {
+    let (mut server, source) = parse_source(map, area)?;
+    bake_from_source(&mut server, &source, area, AGENT_RADIUS, 1.8)
+}
+
+fn parse_source(map: &Gd<Node>, area: Option<Aabb>) -> Option<(Gd<Object>, Gd<Resource>)> {
     // Godot's navigation classes are not in godot-rust's typed API (the
     // bots' bake calls them the same way).
     let mut server = Engine::singleton().get_singleton("NavigationServer3D")?;
@@ -45,20 +67,11 @@ pub fn bake(map: &Gd<Node>, area: Option<Aabb>) -> Option<NavSoup> {
         .instantiate("NavigationMesh")
         .try_to::<Gd<Resource>>()
         .ok()?;
-    let settings: [(&str, Variant); 8] = [
-        ("agent_radius", AGENT_RADIUS.to_variant()),
-        ("cell_size", CELL_SIZE.to_variant()),
-        ("cell_height", CELL_HEIGHT.to_variant()),
-        ("agent_height", 1.8.to_variant()),
-        ("agent_max_climb", 0.4.to_variant()),
-        ("agent_max_slope", 40.0.to_variant()),
-        // Static colliders only.
-        ("geometry_parsed_geometry_type", 1.to_variant()),
-        ("geometry_collision_mask", i64::from(BAKE_MASK).to_variant()),
-    ];
-    for (key, value) in settings {
-        mesh.set(key, &value);
-    }
+    mesh.set("geometry_parsed_geometry_type", &1.to_variant());
+    mesh.set(
+        "geometry_collision_mask",
+        &i64::from(BAKE_MASK).to_variant(),
+    );
     if let Some(area) = area {
         mesh.set("filter_baking_aabb", &area.to_variant());
     }
@@ -70,24 +83,61 @@ pub fn bake(map: &Gd<Node>, area: Option<Aabb>) -> Option<NavSoup> {
         "parse_source_geometry_data",
         &[mesh.to_variant(), source.to_variant(), map.to_variant()],
     );
+    Some((server, source))
+}
+
+fn bake_from_source(
+    server: &mut Gd<Object>,
+    source: &Gd<Resource>,
+    area: Option<Aabb>,
+    radius: f32,
+    height: f32,
+) -> Option<NavSoup> {
+    let db = ClassDb::singleton();
+    let mut mesh = db
+        .instantiate("NavigationMesh")
+        .try_to::<Gd<Resource>>()
+        .ok()?;
+    let settings: [(&str, Variant); 8] = [
+        ("agent_radius", radius.to_variant()),
+        ("cell_size", CELL_SIZE.to_variant()),
+        ("cell_height", CELL_HEIGHT.to_variant()),
+        ("agent_height", height.to_variant()),
+        ("agent_max_climb", MAX_CLIMB.to_variant()),
+        ("agent_max_slope", 40.0.to_variant()),
+        // Static colliders only.
+        ("geometry_parsed_geometry_type", 1.to_variant()),
+        ("geometry_collision_mask", i64::from(BAKE_MASK).to_variant()),
+    ];
+    for (key, value) in settings {
+        mesh.set(key, &value);
+    }
+    if let Some(area) = area {
+        mesh.set("filter_baking_aabb", &area.to_variant());
+    }
     server.call(
         "bake_from_source_geometry_data",
         &[mesh.to_variant(), source.to_variant()],
     );
     let soup = soup_of(&mut mesh);
     if soup.polygons.is_empty() {
-        godot_warn!("zombies: the navigation mesh is empty");
         return None;
     }
     Some(soup)
 }
 
 /// Bakes a Zombies map for the horde and links its windows and doors
-/// (`layout`, numbered as the horde numbers them). `None` when the bake
-/// is empty: the horde keeps the straight chase.
-pub fn bake_horde(map: &Gd<Node>, layout: &Layout) -> Option<(NavMesh, LinkIds)> {
+/// (`layout`, numbered as the horde numbers them). Also bakes a wider,
+/// taller mesh for The Big Cat from the same parsed colliders. `None` when
+/// the horde bake is empty: the horde keeps the straight chase.
+pub fn bake_horde(map: &Gd<Node>, layout: &Layout) -> Option<HordeBake> {
     let started = Instant::now();
-    let soup = bake(map, zombies_bake_area(map))?;
+    let area = zombies_bake_area(map);
+    let (mut server, source) = parse_source(map, area)?;
+    let Some(soup) = bake_from_source(&mut server, &source, area, AGENT_RADIUS, 1.8) else {
+        godot_warn!("zombies: the navigation mesh is empty");
+        return None;
+    };
     let mut mesh = NavMesh::build(&soup);
     let links = layout.link(&mut mesh);
     let missing = links
@@ -96,17 +146,35 @@ pub fn bake_horde(map: &Gd<Node>, layout: &Layout) -> Option<(NavMesh, LinkIds)>
         .chain(&links.doors)
         .filter(|l| l.is_none())
         .count();
+    let boss_mesh = bake_from_source(
+        &mut server,
+        &source,
+        area,
+        BOSS_AGENT_RADIUS,
+        BOSS_AGENT_HEIGHT,
+    )
+    .map(|boss_soup| {
+        let mut bm = NavMesh::build(&boss_soup);
+        layout.link(&mut bm);
+        bm
+    });
     godot_print!(
-        "server: zombie navigation mesh baked in {:.2} s: {} polygons, {} pieces, {} links",
+        "server: zombie navigation mesh baked in {:.2} s: {} polygons, {} pieces, {} links (boss: {} polygons, {} links)",
         started.elapsed().as_secs_f32(),
         mesh.polys.len(),
         mesh.islands(),
         mesh.links.len(),
+        boss_mesh.as_ref().map_or(0, |b| b.polys.len()),
+        boss_mesh.as_ref().map_or(0, |b| b.links.len()),
     );
     if missing > 0 {
         godot_warn!("zombies: {missing} windows or doors have an end off the navigation mesh");
     }
-    Some((mesh, links))
+    Some(HordeBake {
+        mesh,
+        links,
+        boss_mesh,
+    })
 }
 
 /// A baked `NavigationMesh`'s vertices and polygons.
@@ -260,11 +328,11 @@ impl ZombieNavDebug {
     /// count (0 when the bake failed).
     #[func]
     pub fn bake_map(&mut self, map: Gd<Node>) -> i64 {
-        let Some((mesh, _)) = bake_horde(&map, &super::horde::map_layout(&map)) else {
+        let Some(baked) = bake_horde(&map, &super::horde::map_layout(&map)) else {
             return 0;
         };
-        let count = mesh.polys.len() as i64;
-        self.mesh = Some(mesh);
+        let count = baked.mesh.polys.len() as i64;
+        self.mesh = Some(baked.mesh);
         self.redraw(&[], &[]);
         count
     }

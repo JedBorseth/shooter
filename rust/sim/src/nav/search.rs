@@ -144,6 +144,33 @@ impl Searcher {
         goal_poly: Option<u32>,
         max_expansions: u32,
     ) -> Route {
+        self.find_with_clearance(
+            mesh,
+            gates,
+            start,
+            start_poly,
+            goal,
+            goal_poly,
+            max_expansions,
+            0.0,
+        )
+    }
+
+    /// Like [`Self::find`], skipping internal edges that lack `clearance`
+    /// metres of room from the mesh's border edges (for walkers wider than
+    /// the bake's agent radius, such as The Big Cat).
+    #[allow(clippy::too_many_arguments)]
+    pub fn find_with_clearance(
+        &mut self,
+        mesh: &NavMesh,
+        gates: &Gates,
+        start: Vec3,
+        start_poly: u32,
+        goal: Vec3,
+        goal_poly: Option<u32>,
+        max_expansions: u32,
+        clearance: f32,
+    ) -> Route {
         self.reset(mesh.polys.len());
         let s = start_poly as usize;
         self.stamp[s] = self.generation;
@@ -189,6 +216,13 @@ impl Searcher {
                     continue;
                 }
                 let (a, b) = mesh.edge(poly, e);
+                if clearance > 0.0
+                    && poly != start_poly
+                    && Some(q) != goal_poly
+                    && !mesh.edge_clear(a, b, clearance)
+                {
+                    continue;
+                }
                 let entry = entry_point(here, goal, a, b);
                 self.relax(q, g + here.distance(entry), entry, Via::Edge(poly, e), goal);
             }
@@ -613,5 +647,34 @@ mod tests {
         ];
         assert_eq!(along(Vec3::ZERO, &corners, 5.0), Vec3::new(3.0, 0.0, 2.0));
         assert_eq!(along(Vec3::ZERO, &corners, 50.0), Vec3::new(3.0, 0.0, 4.0));
+    }
+
+    #[test]
+    fn clearance_skips_narrow_gaps_and_takes_a_wide_route() {
+        // Wall along x = 4 with a 1 m gap at z = 1..2 (too narrow for
+        // clearance 0.6) and a 3 m wide opening at z = 5..8.
+        let holes: Vec<(u32, u32)> = [0, 2, 3, 4].into_iter().map(|z| (4, z)).collect();
+        let mesh = NavMesh::build(&grid(9, 8, &holes));
+        let from = Vec3::new(1.5, 0.0, 1.5);
+        let to = Vec3::new(7.5, 0.0, 1.5);
+        let gates = Gates::default();
+        let mut searcher = Searcher::new();
+        let start = mesh.locate(from).unwrap();
+        let goal = mesh.locate(to);
+        // Zero clearance: straight through the 1 m gap at z = 1.5.
+        let narrow =
+            searcher.find_with_clearance(&mesh, &gates, from, start, to, goal, MAX_EXPANSIONS, 0.0);
+        assert!(!narrow.partial);
+        assert!(narrow.length_from(from) < 7.0, "{narrow:?}");
+        // Clearance 0.6 m: cannot fit through the 1 m gap (0.5 m to each side),
+        // so it routes down through the wide opening at z >= 5.
+        let wide =
+            searcher.find_with_clearance(&mesh, &gates, from, start, to, goal, MAX_EXPANSIONS, 0.6);
+        assert!(!wide.partial);
+        assert!(
+            wide.corners.iter().any(|c| c.at.z >= 4.9),
+            "expected detour through wide opening, got {:?}",
+            wide.corners
+        );
     }
 }

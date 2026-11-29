@@ -526,6 +526,188 @@ impl NavMesh {
         }
     }
 
+    /// Distance from `point` (in the ground plane) to the nearest border edge
+    /// (`neighbour == NONE`) within `reach` metres, and the horizontal unit
+    /// vector pointing away from that edge into the mesh. `None` when no
+    /// border edge lies within `reach`.
+    pub fn nearest_border(&self, point: Vec3, reach: f32) -> Option<(f32, Vec2)> {
+        if self.polys.is_empty() || reach <= 0.0 {
+            return None;
+        }
+        let at = flat(point);
+        let reach_sq = reach * reach;
+        let (c0, r0) = self.cell_of(at - Vec2::splat(reach));
+        let (c1, r1) = self.cell_of(at + Vec2::splat(reach));
+        let mut best: Option<(f32, Vec2)> = None;
+        for r in r0..=r1 {
+            for c in c0..=c1 {
+                for &p in &self.cells[r * self.columns + c] {
+                    let poly = &self.polys[p as usize];
+                    if (poly.centre.y - point.y).abs() > SNAP_HEIGHT {
+                        continue;
+                    }
+                    if at.clamp(poly.min, poly.max).distance_squared(at) > reach_sq {
+                        continue;
+                    }
+                    for (e, &n) in poly.neighbours.iter().enumerate() {
+                        if n != NONE {
+                            continue;
+                        }
+                        let (a, b) = self.edge(p, e);
+                        let (fa, fb) = (flat(a), flat(b));
+                        let q = closest_on_segment(fa, fb, at);
+                        let d = q.distance(at);
+                        if d < reach && best.is_none_or(|(bd, _)| d < bd) {
+                            let away = if d > 1e-5 {
+                                (at - q) / d
+                            } else {
+                                let edge = fb - fa;
+                                Vec2::new(-edge.y, edge.x).normalize_or_zero()
+                            };
+                            best = Some((d, away));
+                        }
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// Whether `point` is pinched between two opposing border edges whose
+    /// gap is narrower than `2 * clearance` metres (too narrow for a body
+    /// needing `clearance` metres beyond the bake's agent radius). A point
+    /// next to a single wall in an open room is not pinched.
+    pub fn pinched(&self, point: Vec3, clearance: f32) -> bool {
+        if self.polys.is_empty() || clearance <= 0.0 {
+            return false;
+        }
+        let width = 2.0 * clearance;
+        let width_sq = width * width;
+        let at = flat(point);
+        let (c0, r0) = self.cell_of(at - Vec2::splat(width));
+        let (c1, r1) = self.cell_of(at + Vec2::splat(width));
+        let mut borders: Vec<(f32, Vec2)> = Vec::new();
+        for r in r0..=r1 {
+            for c in c0..=c1 {
+                for &p in &self.cells[r * self.columns + c] {
+                    let poly = &self.polys[p as usize];
+                    if (poly.centre.y - point.y).abs() > SNAP_HEIGHT {
+                        continue;
+                    }
+                    if at.clamp(poly.min, poly.max).distance_squared(at) > width_sq {
+                        continue;
+                    }
+                    for (e, &n) in poly.neighbours.iter().enumerate() {
+                        if n != NONE {
+                            continue;
+                        }
+                        let (a, b) = self.edge(p, e);
+                        let (fa, fb) = (flat(a), flat(b));
+                        let q = closest_on_segment(fa, fb, at);
+                        let d = q.distance(at);
+                        if d >= width {
+                            continue;
+                        }
+                        let away = if d > 1e-5 {
+                            (at - q) / d
+                        } else {
+                            let edge = fb - fa;
+                            Vec2::new(-edge.y, edge.x).normalize_or_zero()
+                        };
+                        if borders
+                            .iter()
+                            .any(|&(od, oaway)| d + od < width && away.dot(oaway) < -0.2)
+                        {
+                            return true;
+                        }
+                        borders.push((d, away));
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Whether a body needing `clearance` metres of extra room beyond the
+    /// mesh's border edges can cross the shared edge `a`-`b`: true when any
+    /// sample point along the edge is not pinched between opposing borders.
+    pub fn edge_clear(&self, a: Vec3, b: Vec3, clearance: f32) -> bool {
+        if clearance <= 0.0 {
+            return true;
+        }
+        for t in [0.5, 0.25, 0.75] {
+            if !self.pinched(a.lerp(b, t), clearance) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Nudges `point` (on `poly`) inward by up to `margin` metres away from
+    /// any nearby border edges, keeping it on the mesh. Used by wide walkers
+    /// (The Big Cat) so they swing wide of wall corners instead of scraping
+    /// them.
+    pub fn push_from_border(&self, poly: u32, point: Vec3, margin: f32) -> Vec3 {
+        if self.polys.is_empty() || margin <= 0.0 {
+            return point;
+        }
+        let at = flat(point);
+        let margin_sq = margin * margin;
+        let (c0, r0) = self.cell_of(at - Vec2::splat(margin));
+        let (c1, r1) = self.cell_of(at + Vec2::splat(margin));
+        let mut seen = Vec::new();
+        let mut push = Vec2::ZERO;
+        for r in r0..=r1 {
+            for c in c0..=c1 {
+                for &p in &self.cells[r * self.columns + c] {
+                    if seen.contains(&p) {
+                        continue;
+                    }
+                    seen.push(p);
+                    let pl = &self.polys[p as usize];
+                    if (pl.centre.y - point.y).abs() > SNAP_HEIGHT {
+                        continue;
+                    }
+                    if at.clamp(pl.min, pl.max).distance_squared(at) > margin_sq {
+                        continue;
+                    }
+                    for (e, &n) in pl.neighbours.iter().enumerate() {
+                        if n != NONE {
+                            continue;
+                        }
+                        let (a, b) = self.edge(p, e);
+                        let (fa, fb) = (flat(a), flat(b));
+                        let q = closest_on_segment(fa, fb, at);
+                        let d = q.distance(at);
+                        if d < margin {
+                            let away = if d > 1e-5 {
+                                (at - q) / d
+                            } else {
+                                let edge = fb - fa;
+                                Vec2::new(-edge.y, edge.x).normalize_or_zero()
+                            };
+                            push += away * (margin - d);
+                        }
+                    }
+                }
+            }
+        }
+        let len = push.length();
+        if len < 1e-5 {
+            return point;
+        }
+        let offset = push / len * len.min(margin);
+        let want = point + Vec3::new(offset.x, 0.0, offset.y);
+        let hit = self.raycast(poly, point, want);
+        let reach = if hit.clear {
+            1.0
+        } else {
+            (hit.t - 0.1).max(0.0)
+        };
+        let moved = at.lerp(flat(want), reach);
+        Vec3::new(moved.x, self.height(hit.poly, moved), moved.y)
+    }
+
     /// Adds a link from near `start` to near `end` (each snapped to the mesh
     /// within `reach`), or `None` if either end is off the mesh.
     pub fn add_link(
@@ -780,5 +962,25 @@ pub(crate) mod tests {
         assert!(!gates.passable(Gate::Window(0)));
         gates.set_window(0, true);
         assert!(gates.passable(Gate::Window(0)));
+    }
+
+    #[test]
+    fn border_clearance_detects_narrow_gaps_and_pushes_corners_inward() {
+        // 5x5 mesh: a 1 m gap along (2, 2) between holes (2, 1) and (2, 3).
+        let mesh = NavMesh::build(&grid(5, 5, &[(2, 1), (2, 3)]));
+        // Middle of the 1 m gap: 0.5 m from the borders on either side.
+        let gap = Vec3::new(2.5, 0.0, 2.5);
+        assert!(mesh.nearest_border(gap, 0.4).is_none());
+        let (d, _) = mesh.nearest_border(gap, 0.6).expect("within 0.6 m");
+        assert!((d - 0.5).abs() < 1e-4, "{d}");
+        assert!(!mesh.edge_clear(Vec3::new(2.0, 0.0, 2.0), Vec3::new(2.0, 0.0, 3.0), 0.55));
+        assert!(mesh.edge_clear(Vec3::new(2.0, 0.0, 2.0), Vec3::new(2.0, 0.0, 3.0), 0.4));
+        // Point on the mesh's outer corner at (0.05, 0, 0.05) gets pushed
+        // inward toward the room while staying on the mesh.
+        let corner = Vec3::new(0.05, 0.0, 0.05);
+        let poly = mesh.locate(corner).unwrap();
+        let nudged = mesh.push_from_border(poly, corner, 0.35);
+        assert!(nudged.x > 0.25 && nudged.z > 0.25, "{nudged}");
+        assert!(mesh.locate(nudged).is_some());
     }
 }

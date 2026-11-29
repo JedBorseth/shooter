@@ -2431,11 +2431,24 @@ impl NetServer {
         }
     }
 
+    /// Zombies: spawns The Big Cat at `at` now; its id, or -1 (tests and
+    /// benches).
+    #[func]
+    fn debug_spawn_big_cat(&mut self, at: Vector3) -> i32 {
+        let players = self.horde_players();
+        let Some(horde) = &mut self.horde else {
+            return -1;
+        };
+        horde
+            .spawn_big_cat_at(to_sim(at), &players)
+            .map_or(-1, i32::from)
+    }
+
     /// Zombies: The Big Cat in play (tests), or an empty dictionary: its
     /// `id`, `position`, `yaw`, `health`, `max_health`, `masked`, `action`
-    /// (its snapshot code), `targetable`, `appearance`, and `target` (-1
-    /// for none); and always `next_round` and `due_in` (-1 when none is
-    /// due).
+    /// (its snapshot code), `targetable`, `appearance`, `target` (-1 for
+    /// none), and `path` (remaining corners); and always `next_round` and
+    /// `due_in` (-1 when none is due).
     #[func]
     fn big_cat_state(&self) -> VarDictionary {
         let Some(horde) = &self.horde else {
@@ -2454,6 +2467,14 @@ impl NetServer {
             out.set("masked", cat.masked);
             out.set("action", cat.action as u8 as i64);
             out.set("targetable", cat.targetable);
+            out.set(
+                "path",
+                &horde
+                    .big_cat_path()
+                    .into_iter()
+                    .map(to_godot)
+                    .collect::<PackedVector3Array>(),
+            );
             out.set("appearance", i64::from(cat.nth));
             out.set("target", cat.target.map_or(-1, i64::from));
         }

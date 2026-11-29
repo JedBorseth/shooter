@@ -500,6 +500,27 @@ fn with_every_door_open_zombies_from_every_spawn_reach_a_player_in_every_zone() 
         "hounds: {:?}",
         run.reached
     );
+    // The Big Cat spawns at hound spots inside open zones and walks the
+    // mesh with its wider clearance rules across every zone.
+    for (player, zone) in w.players() {
+        let run = chase(
+            &w,
+            &players,
+            &[player],
+            follow::BIG_CAT,
+            5.0,
+            0b11_1111,
+            60.0,
+        );
+        for (i, reached) in run.reached.iter().enumerate() {
+            assert!(
+                reached.is_some(),
+                "The Big Cat from {} never reached {zone}: ended at {}",
+                players[i],
+                run.ends[i]
+            );
+        }
+    }
 }
 
 /// The start room with only the office side shutter bought: zombies from
@@ -545,19 +566,27 @@ fn a_full_horde_stays_inside_the_tick_budget() {
     let gates = w.gates(open);
     let mut searcher = Searcher::new();
     let stands: Vec<Vec3> = w.spots.iter().map(|s| s.0).collect();
-    let mut walkers: Vec<(Vec3, Walker, bool)> = (0..32)
+    let mut walkers: Vec<(Vec3, Walker, bool)> = (0..33)
         .map(|i| {
-            let hound = i >= 24;
-            let (start, rules, speed) = if hound {
-                (stands[i % stands.len()], follow::HOUND, 6.2)
+            if i == 32 {
+                (
+                    stands[0],
+                    Walker::new(rng::hash(i as u32, 5), follow::BIG_CAT, 6.6, 0.7),
+                    false,
+                )
             } else {
-                (w.spawns[i % w.spawns.len()].at, follow::ZOMBIE, 2.8)
-            };
-            (
-                start,
-                Walker::new(rng::hash(i as u32, 5), rules, speed, 0.3),
-                hound,
-            )
+                let hound = i >= 24;
+                let (start, rules, speed) = if hound {
+                    (stands[i % stands.len()], follow::HOUND, 6.2)
+                } else {
+                    (w.spawns[i % w.spawns.len()].at, follow::ZOMBIE, 2.8)
+                };
+                (
+                    start,
+                    Walker::new(rng::hash(i as u32, 5), rules, speed, 0.3),
+                    hound,
+                )
+            }
         })
         .collect();
     let ticks = (60.0 / TICK_DT) as u32;
@@ -631,8 +660,9 @@ fn a_full_horde_stays_inside_the_tick_budget() {
     let mean = began.elapsed().as_secs_f64() / f64::from(ticks);
     let per_second = searches as f64 / 60.0;
     println!(
-        "horde of 32: {per_second:.0} paths a second, {:.0} expansions a tick on average, \
-         worst tick {worst_tick}, {:.1} us a tick on average, slowest {:.0} us",
+        "horde of 33 (24 zombies, 8 hounds, 1 Big Cat): {per_second:.0} paths a second, \
+         {:.0} expansions a tick on average, worst tick {worst_tick}, {:.1} us a tick on average, \
+         slowest {:.0} us",
         expansions as f64 / f64::from(ticks),
         mean * 1e6,
         slowest * 1e6

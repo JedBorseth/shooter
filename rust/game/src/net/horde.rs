@@ -54,7 +54,8 @@ use godot::prelude::*;
 use shooter_sim::big_cat::{self, Fight, Outcome, Surroundings};
 use shooter_sim::nav::links::thin_axis;
 use shooter_sim::nav::{
-    Budget, DoorSite, Gates, Layout, LinkIds, NavMesh, Pathing, Searcher, WindowSite, follow,
+    Budget, DoorSite, Gates, Layout, LinkIds, NavMesh, Pathing, Searcher, Walker, WindowSite,
+    follow,
 };
 use shooter_sim::net::Tick;
 use shooter_sim::net::horde::HordeHistory;
@@ -192,9 +193,10 @@ struct BigCatBody {
     id: u8,
     body: Gd<CharacterBody3D>,
     fight: Fight,
-    /// Its way round walls: the gate a stuck zombie heads for
-    /// ([`Chaser::steering_target`]). Swap for the navmesh follower when
-    /// it lands.
+    /// Walks the map's navigation mesh with its own speed, radius, and
+    /// border clearance (`follow::BIG_CAT`).
+    walker: Walker,
+    /// Fallback straight chase (gates when stuck) on a map with no mesh.
     chaser: Chaser,
     fall_speed: f32,
     /// Its body moved last tick, for the walk.
@@ -249,9 +251,11 @@ struct MapWindow {
     site: WindowSite,
 }
 
-/// The horde's navigation mesh, its links, and which are open.
+/// The horde's navigation mesh, its links, which are open, and the
+/// wider/taller boss mesh for The Big Cat.
 struct HordeNav {
     mesh: NavMesh,
+    boss_mesh: Option<NavMesh>,
     gates: Gates,
     links: LinkIds,
     searcher: Searcher,
@@ -371,10 +375,11 @@ impl Horde {
             windows: windows.iter().map(|w| w.site).collect(),
             doors: doors.iter().map(|d| door_site(&d.node)).collect(),
         };
-        let nav = zombie_nav::bake_horde(map, &layout).map(|(mesh, links)| HordeNav {
-            mesh,
+        let nav = zombie_nav::bake_horde(map, &layout).map(|baked| HordeNav {
+            mesh: baked.mesh,
+            boss_mesh: baked.boss_mesh,
             gates: Gates::default(),
-            links,
+            links: baked.links,
             searcher: Searcher::new(),
         });
         let mut horde = Self {
@@ -495,6 +500,9 @@ impl Horde {
             for zombie in &mut self.zombies {
                 zombie.chaser.walker.follower.invalidate();
             }
+            if let Some(cat) = &mut self.big_cat {
+                cat.walker.follower.invalidate();
+            }
         }
     }
 
@@ -508,12 +516,15 @@ impl Horde {
             return;
         }
         self.debug_ticks = 0;
-        let paths: Vec<_> = self
+        let mut paths: Vec<_> = self
             .zombies
             .iter()
             .filter(|z| z.alive)
             .map(|z| (z.feet(), z.chaser.path().to_vec()))
             .collect();
+        if let Some(cat) = self.big_cat.as_ref().filter(|c| c.fight.brain.alive()) {
+            paths.push((cat.feet(), cat.walker.follower.corners().to_vec()));
+        }
         debug.bind_mut().update(&nav.gates, &paths);
     }
 
@@ -850,13 +861,19 @@ impl Horde {
                 .and_then(|(id, _)| prey.iter().find(|p| p.id == id))
                 .map(|p| p.position);
             let body = &mut zombie.body;
-            if body.is_on_floor() {
+            let start = body.get_global_transform();
+            let grounded = body.is_on_floor();
+            if grounded {
                 zombie.fall_speed = 0.0;
             } else {
                 zombie.fall_speed += GRAVITY * dt;
             }
-            body.set_velocity(to_godot(plan.velocity) + Vector3::DOWN * zombie.fall_speed);
+            let velocity = to_godot(plan.velocity) + Vector3::DOWN * zombie.fall_speed;
+            body.set_velocity(velocity);
             body.move_and_slide();
+            if grounded {
+                crate::body::step_up(body, start, velocity);
+            }
             let moved = to_sim(body.get_velocity());
             zombie
                 .chaser
@@ -872,7 +889,16 @@ impl Horde {
                 self.spawn_big_cat(arrival, players, &mut out);
             }
         }
-        self.step_big_cat(if over { &[] } else { &prey }, &mut windows, &mut out, dt);
+        self.step_big_cat(
+            if over { &[] } else { &prey },
+            &mut windows,
+            &claimed,
+            &crowd,
+            &mut budget,
+            clock,
+            &mut out,
+            dt,
+        );
         for (index, window) in windows.iter().enumerate() {
             if self.windows[index].boards != window.boards {
                 self.set_boards(index, window.boards);
@@ -1154,6 +1180,12 @@ impl Horde {
     /// Kills zombie `id` outright, paying nobody and dropping nothing
     /// (tests).
     pub fn remove(&mut self, id: u8) -> bool {
+        if self.big_cat.as_ref().is_some_and(|c| c.id == id) {
+            if let Some(mut cat) = self.big_cat.take() {
+                cat.body.queue_free();
+            }
+            return true;
+        }
         self.kill(id, Vec3::Y).is_some()
     }
 
@@ -1474,6 +1506,26 @@ impl Horde {
         })
     }
 
+    /// Spawns The Big Cat at `at` now (tests and benches), returning its id.
+    pub fn spawn_big_cat_at(&mut self, at: Vec3, players: &[HordePlayer]) -> Option<u8> {
+        let arrival = big_cat::Arrival {
+            delay: 0.0,
+            health: big_cat::max_health(0, players.len().max(1) as u32),
+            nth: 1,
+        };
+        let mut out = Vec::new();
+        self.spawn_big_cat_ex(arrival, at, players, &mut out);
+        self.pending.extend(out);
+        self.big_cat.as_ref().map(|c| c.id)
+    }
+
+    /// The corners still ahead on The Big Cat's path (tests).
+    pub fn big_cat_path(&self) -> Vec<Vec3> {
+        self.big_cat.as_ref().map_or_else(Vec::new, |c| {
+            c.walker.follower.corners().iter().map(|c| c.at).collect()
+        })
+    }
+
     /// Lightning strikes at a hound spot in an open zone 10 to 25 m from a
     /// standing player (the hound's rule), and The Big Cat lands there.
     fn spawn_big_cat(
@@ -1482,10 +1534,20 @@ impl Horde {
         players: &[HordePlayer],
         out: &mut Vec<HordeEvent>,
     ) {
+        let at = self.hound_spot(1000 + arrival.nth, players);
+        self.spawn_big_cat_ex(arrival, at, players, out);
+    }
+
+    fn spawn_big_cat_ex(
+        &mut self,
+        arrival: big_cat::Arrival,
+        at: Vec3,
+        players: &[HordePlayer],
+        out: &mut Vec<HordeEvent>,
+    ) {
         if self.big_cat.is_some() {
             return;
         }
-        let at = self.hound_spot(1000 + arrival.nth, players);
         let Some(id) = self.free_id() else {
             return;
         };
@@ -1507,10 +1569,12 @@ impl Horde {
             arrival.nth,
             arrival.health
         );
+        let seed = rng::hash(u32::from(id), arrival.nth);
         self.big_cat = Some(BigCatBody {
             id,
             body,
             fight: Fight::new(arrival, face),
+            walker: Walker::new(seed, follow::BIG_CAT, big_cat::WALK_SPEED, BIG_CAT_RADIUS),
             chaser: Chaser::new(big_cat::WALK_SPEED, face),
             fall_speed: 0.0,
             moving: false,
@@ -1523,10 +1587,15 @@ impl Horde {
 
     /// Runs The Big Cat one tick: its fight, its body, and what its
     /// attacks did (boards go into `windows`).
+    #[allow(clippy::too_many_arguments)]
     fn step_big_cat(
         &mut self,
         prey: &[Prey],
         windows: &mut [Window],
+        claimed: &[Vec3],
+        crowd: &[Vec3],
+        budget: &mut Budget,
+        clock: f32,
         out: &mut Vec<HordeEvent>,
         dt: f32,
     ) {
@@ -1557,14 +1626,39 @@ impl Horde {
         {
             cat.chaser.waypoint = None;
         }
-        let waypoint = cat.chaser.waypoint;
+        let pathed = self.nav.is_some();
+        let has_boss_mesh = self.nav.as_ref().is_some_and(|n| n.boss_mesh.is_some());
+        let mut pathing = self.nav.as_mut().map(|n| Pathing {
+            mesh: n.boss_mesh.as_ref().unwrap_or(&n.mesh),
+            gates: &n.gates,
+            claimed,
+            crowd,
+            searcher: &mut n.searcher,
+            budget,
+            clock,
+        });
+        cat.walker.speed = cat.fight.brain.speed();
+        // When walking its own wider/taller boss mesh, clearance is already
+        // baked into the mesh; on a shared mesh, apply extra border clearance.
+        cat.walker.rules.clearance = if has_boss_mesh {
+            0.0
+        } else {
+            follow::BIG_CAT.clearance
+        };
+        let fallback_waypoint = cat.chaser.waypoint;
         let step = cat.fight.step(
             at,
             &Surroundings {
                 prey,
                 windows: &*windows,
             },
-            |target| waypoint.unwrap_or(target),
+            |target| match pathing.as_mut() {
+                Some(nav) => {
+                    nav.steer(&mut cat.walker.follower, &cat.walker.rules, at, target)
+                        .toward
+                }
+                None => fallback_waypoint.unwrap_or(target),
+            },
             line_of_sight,
             dt,
         );
@@ -1593,10 +1687,13 @@ impl Horde {
                         });
                     }
                 }
-                Outcome::Cue(big_cat::Event::PounceLanded) => out.push(HordeEvent::BigCatCue {
-                    cue: BigCatCue::PounceLanded,
-                    at: step.leap.unwrap_or(at),
-                }),
+                Outcome::Cue(big_cat::Event::PounceLanded) => {
+                    cat.walker.follower.invalidate();
+                    out.push(HordeEvent::BigCatCue {
+                        cue: BigCatCue::PounceLanded,
+                        at: step.leap.unwrap_or(at),
+                    });
+                }
                 Outcome::Cue(_) => {}
             }
         }
@@ -1611,13 +1708,19 @@ impl Horde {
             cat.fall_speed = 0.0;
             cat.moving = true;
         } else {
-            if body.is_on_floor() {
+            let start = body.get_global_transform();
+            let grounded = body.is_on_floor();
+            if grounded {
                 cat.fall_speed = 0.0;
             } else {
                 cat.fall_speed += GRAVITY * dt;
             }
-            body.set_velocity(to_godot(step.velocity) + Vector3::DOWN * cat.fall_speed);
+            let velocity = to_godot(step.velocity) + Vector3::DOWN * cat.fall_speed;
+            body.set_velocity(velocity);
             body.move_and_slide();
+            if grounded {
+                crate::body::step_up_radius(body, start, velocity, BIG_CAT_RADIUS);
+            }
             let moved = to_sim(body.get_velocity());
             cat.moving = Vec3::new(moved.x, 0.0, moved.z).length() > chase::WALKING_SPEED;
             let goal = cat
@@ -1626,8 +1729,12 @@ impl Horde {
                 .and_then(|id| prey.iter().find(|p| p.id == id))
                 .map(|p| p.position);
             let feet = cat.feet();
-            cat.chaser
-                .moved(feet, step.velocity, moved, goal, &self.gates, dt);
+            if pathed {
+                cat.walker.moved(step.velocity, moved, dt);
+            } else {
+                cat.chaser
+                    .moved(feet, step.velocity, moved, goal, &self.gates, dt);
+            }
         }
         if cat.fight.gone() {
             let mut body = cat.body.clone();

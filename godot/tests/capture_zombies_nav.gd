@@ -29,6 +29,7 @@ func _run() -> void:
 	server.bots = 1
 	server.mode = "zombies"
 	server.auto_start = true
+	server.zombies_harmless = true
 	server.zombie_nav_debug = true
 	root.add_child(server)
 	server.debug_hold_zombie_rounds(true)
@@ -44,7 +45,8 @@ func _run() -> void:
 	var spawns: Array[Dictionary] = server.zombie_spawn_points()
 	for i in spawns.size():
 		server.debug_spawn_zombie(i, 2.8)
-	for frame in 4 * Engine.physics_ticks_per_second:
+	server.debug_spawn_big_cat(Vector3(-26.0, 0.05, -32.0))
+	for frame in 5 * Engine.physics_ticks_per_second:
 		server.debug_teleport(BOT, stand)
 		await physics_frame
 	await _shot("zombies_nav_overhead")
