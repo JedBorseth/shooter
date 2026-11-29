@@ -124,6 +124,10 @@ const WORLD_SHADER_PATHS: Array[String] = [
 	"res://shaders/world_wear.gdshader",
 	"res://shaders/world_wear_extras.gdshader",
 ]
+## Map shaders that only take the close-up detail switch: Warehouse's tilt-up
+## walls draw their spalls and cracks (a ray march and a per-panel damage
+## layout, about 1 ms on Medium on the reference card) on High only.
+const DETAIL_SHADER_PATHS: Array[String] = ["res://shaders/warehouse_tiltup.gdshader"]
 ## Gun smoke (first- and third-person puffs), soft against the world on High.
 const SMOKE_SHADER_PATH := "res://shaders/muzzle_smoke.gdshader"
 
@@ -152,6 +156,7 @@ static var _wet_allowed := true
 ## moments no map is loaded (start-up, between maps), or the next load would
 ## read the files again and lose it.
 static var _world_shaders: Array[Shader] = []
+static var _detail_shaders: Array[Shader] = []
 static var _smoke_shader: Shader
 
 
@@ -161,6 +166,10 @@ static var _smoke_shader: Shader
 ## off, but its code would still slow every pixel (shaders/world.gdshaderinc).
 static func set_world_detail(level: int) -> void:
 	_set_world_define("WORLD_DETAIL", clampi(level, 0, 1))
+	if _detail_shaders.is_empty():
+		for path: String in DETAIL_SHADER_PATHS:
+			_detail_shaders.append(load(path) as Shader)
+	_set_define(_detail_shaders, "WORLD_DETAIL", clampi(level, 0, 1))
 
 
 ## The level `set_world_detail` last compiled in.

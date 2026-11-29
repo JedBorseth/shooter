@@ -42,15 +42,24 @@ written by `tools/warehouse_zombies_layout.py`:
 
 ```sh
 python3 tools/warehouse_zombies_layout.py
+python3 tools/warehouse_occluders.py
+uv run tools/warehouse_burn_masks.py
 tools/bake_lightmaps.sh res://scenes/warehouse.tscn
 godot --headless --path godot --script res://tests/zombies_layout_test.gd
 ```
 
-**Look.** Night: a procedural night sky (`shaders/night_sky.gdshader`) over the
-day's horizon strip as a silhouette, baked moonlight, fog and volumetric haze,
-a few sodium night lamps in the bake, flickering work lamps, and the
-high-bays the power switch brings on. The slab and tilt-up walls keep their
-shaders (`shaders/warehouse_floor.gdshader`, `shaders/warehouse_tiltup.gdshader`).
+**Look.** Night, burning: a procedural night sky (`shaders/night_sky.gdshader`)
+over the day's horizon strip as a silhouette, baked moonlight and firelight
+(both static lights in the bake, shadows and all), fog and volumetric haze,
+a few sodium night lamps and the work lights' floods in the bake, and the
+high-bays the power switch brings on ([zombies.md](zombies.md#night-and-apocalyptic-fire)).
+The slab and tilt-up walls keep their shaders
+(`shaders/warehouse_floor.gdshader`, `shaders/warehouse_tiltup.gdshader`; the
+walls' spalls and cracks draw on High only). `tools/warehouse_occluders.py`
+turns the shell's solid walls into occluders, so the yards and the hall hide
+each other. `scripts/warehouse.gd` must leave the scene alone when a tool
+re-saves it (the bake's first step does): it checks the
+`keep_baked_lights` meta, as `scripts/baked_lights.gd` does.
 
 ## Breakwater
 

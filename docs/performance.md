@@ -29,7 +29,13 @@ From `docs/perf/baseline.json`: GPU milliseconds averaged over each map's viewpo
 | Warehouse (Zombies, night) | GTX 1660 Ti | | 4.24 (4.48) | |
 
 Warehouse's rows are from the GTX 1660 Ti (rows with their own `adapter` in the
-baseline) and await a run on the reference card. Its night costs 0.35 ms over
+baseline). On the reference card (steady runs, best of two, 2026-11-29) it
+measures Low 3.78 (4.58), Medium 6.16 (7.36), High 10.13 (11.80): Medium's
+worst view, the catwalk over the Stock Hall, is still over the gate. It was
+Low 4.30 (5.04), Medium 8.18 (9.06), High 12.63 (14.23) before its occluders
+(`tools/warehouse_occluders.py`), SSAO off (the baked fire and moonlight carry
+its contact shading at night), the tilt-up walls' spalls and cracks on High
+only, and the floor clutter's 18 m draw range. Its night costs 0.35 ms over
 the daytime multiplayer Warehouse's 4.13 ms worst view on the same card (the
 live work lamps and the power's high-bays). The moon is baked and casts no live
 shadow (`scripts/warehouse.gd`): its cascades over the whole plant cost about
