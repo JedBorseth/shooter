@@ -440,7 +440,8 @@ func _show_banner(text: String, seconds: float) -> void:
 
 func _build_game_over() -> void:
 	_game_over = ColorRect.new()
-	_game_over.name = "GameOver"
+	# Keep the results panel distinct from the GameOver audio player.
+	_game_over.name = "Results"
 	(_game_over as ColorRect).color = Color(0.05, 0.0, 0.0, 0.72)
 	_game_over.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_game_over.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -456,6 +457,7 @@ func _build_game_over() -> void:
 	title.text = "GAME OVER"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary = _label(30, Color(0.9, 0.88, 0.84), column)
+	_summary.name = "Summary"
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER

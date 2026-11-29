@@ -164,9 +164,26 @@ func _observe_match(client: NetClient, label: String, captures := "") -> void:
 		player.set_look(0, -0.08)
 		await _wait_for(func() -> bool: return _nearby_zombies(player, director) >= 3, 9)
 		await _capture(captures, "round-12")
-	_check(await _wait_for(hud.is_game_over_shown, 15), label + " shows the game-over results")
+	if not _check(
+		await _wait_for(hud.is_game_over_shown, 15), label + " shows the game-over results"
+	):
+		return
 	_check(_cue_playing(hud, "GameOver"), label + " plays the game-over sting")
-	_check(hud.get_node("Drinks").held().is_empty(), label + " loses its drink badges on down")
+	var summary := hud.get_node("Results").find_child("Summary", true, false) as Label
+	_check(
+		(
+			(
+				"KILLS  %d     HEADSHOTS  %d     POINTS  %d"
+				% [director.kills(), director.headshots(), director.points()]
+			)
+			in summary.text
+		),
+		label + " shows its final kills, headshots, and points"
+	)
+	_check(
+		await _wait_for(func() -> bool: return hud.get_node("Drinks").held().is_empty(), 2),
+		label + " loses its drink badges on down"
+	)
 	if not captures.is_empty():
 		await _capture(captures, "game-over")
 	_check(
