@@ -39,6 +39,19 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] Confirm a custom-game choice: hardcore hides the score block.
 - [ ] Pistol attachments: the BP-9's file lists Red Dot, Suppressor, and Ext. Mag, but the class rules give a sidearm none (`rust/sim/src/class.rs`), so the editor greys them out. Allow them (Black Ops 2 lets pistols take attachments) or drop them from the file.
 
+## Zombies
+
+The Zombies work queue. Each task names its branch and PR, so any agent can pick one up after another stops on a usage limit: check out the branch, read the PR body and its last commits, and carry on. Delete a task here in the PR that finishes it. The order matters: a task waits on the ones it names.
+
+- [ ] **Warehouse zone layout and night look.** Branch `t3/zombies-warehouse-layout`, PR #520. Ready, waiting on CI to merge.
+- [ ] **Shared map viewer.** A local service that renders any worktree's map with in-game lighting for agents (`tools/map_viewer/`, `docs/map-viewer.md`, spool at `/mnt/disk1/devbox/jedborseth/map-viewer/`). Being built; restart a stopped service with `tools/map_viewer/run.sh start`.
+- [ ] **Navmesh pathing wired in** (waits on #520). Branch `t3/zombie-navmesh-pathfinding`, draft PR #507: the nav module and bake are done. Still to do: call the follower from the chase's steering target; window and door links opened live; the hound settings; regenerate `rust/sim/tests/data/warehouse.navsoup` from the new layout; a `--zombie-nav-debug` flag; a real-time Warehouse test.
+- [ ] **The Big Cat boss** (waits on #520; uses the pathing if it has landed). The art is on branch `zombies-big-cat-art` (PR #508), with ChatGPT textures still to make (`godot/assets/characters/big_cat/TEXTURE_REQUESTS.md`), plus a face, ears, glowing eyes, paws, and fur blending pass. The rules, effects, and HUD bar are on branch `t3/zombies-big-cat-boss` (draft PR #512). Still to do: wire it into the server horde, the protocol, the client, and Warehouse, then a real-time test of its spawn, weak spot, kill, and reward. The sounds are on main.
+- [ ] **Warehouse on fire and apocalyptic** (waits on #520). Branch `zombies-warehouse-fire`: fires with flickering lights, smoke, embers, falling ash, a fire-glow night sky, burned and abandoned dressing, and blood. Re-bake, and keep Medium inside the frame-time gate.
+- [ ] **ChatGPT texture batch** (Codex, after the fire pass). Generate everything listed in `godot/assets/textures/zombies/TEXTURE_REQUESTS.md` and swap the stand-ins.
+- [ ] **Full playtest** (waits on all of the above). Solo and co-op from the title screen to round 12 or later: windows, doors, power, every drink and its jingle, the crate (including a move and a Fire Sale), the forge, the fence, every power-up, a hound round, the Big Cat, last stand and revives. Check the audio mix and the frame time. Fix what breaks.
+- [ ] Gemini Neon runs have stopped mid-task while "waiting" for builds. Brief them to run commands in the foreground, and commit and push often.
+
 ## Weapons and equipment
 
 - [ ] Frag grenade sounds: pin, spoon, and bounces, and a close explosion (the blast plays the distant `explosion_far` takes today).
