@@ -27,6 +27,9 @@ const DEATH_SECONDS: f32 = 0.6;
 /// How far a hit knocks the drawn body back, and how fast it recovers.
 const FLINCH_DISTANCE: f32 = 0.12;
 const FLINCH_RECOVERY: f32 = 8.0;
+/// The death flare's light: enough to flash the floor round it, not so much
+/// that it washes the crumbling body flat grey.
+const FLARE_ENERGY: f32 = 2.5;
 /// The flare's colour, the hound's cold glow.
 const GLOW: Color = Color::from_rgb(0.55, 0.85, 1.0);
 
@@ -73,6 +76,7 @@ impl INode3D for Hound {
             }
             anim.play_ex().name("idle").done();
         }
+        self.add_eye_glow();
     }
 
     fn process(&mut self, delta: f64) {
@@ -180,9 +184,26 @@ impl Hound {
         if let Some(anim) = &mut self.anim {
             anim.pause();
         }
+        // Its eyes go out; the embers off its back stop.
+        if let Some(mut eyes) = self
+            .base()
+            .find_child_ex("Eyes")
+            .recursive(true)
+            .owned(false)
+            .done()
+            .and_then(|n| n.try_cast::<Node3D>().ok())
+        {
+            eyes.set_visible(false);
+        }
+        if let Some(mut embers) = self
+            .base()
+            .try_get_node_as::<godot::classes::GpuParticles3D>("Embers")
+        {
+            embers.set_emitting(false);
+        }
         let mut flare = OmniLight3D::new_alloc();
         flare.set_color(GLOW);
-        flare.set_param(godot::classes::light_3d::Param::ENERGY, 4.0);
+        flare.set_param(godot::classes::light_3d::Param::ENERGY, FLARE_ENERGY);
         flare.set_param(godot::classes::light_3d::Param::RANGE, 5.0);
         flare.set_position(Vector3::UP * 0.6);
         self.base_mut().add_child(&flare);
@@ -190,7 +211,56 @@ impl Hound {
     }
 }
 
+/// The hound's eyes in its skeleton's rest space (`tools/build_hound.py`:
+/// Blender (x, y, z) is Godot (x, z, -y)).
+const HOUND_EYES: [Vector3; 2] = [
+    Vector3::new(0.046, 0.802, -0.652),
+    Vector3::new(-0.046, 0.802, -0.652),
+];
+
 impl Hound {
+    /// Glow cards on the eyes (`shaders/zombie_eye_glow.gdshader`), as the
+    /// zombies have: they keep the eyes reading as two cold points at range,
+    /// which the hide's emission map cannot (it is 8-bit, shared with the
+    /// cracks).
+    fn add_eye_glow(&mut self) {
+        let Some(model) = &self.model else { return };
+        let Some(skeleton) = model
+            .find_children_ex("*")
+            .type_("Skeleton3D")
+            .recursive(true)
+            .owned(false)
+            .done()
+            .iter_shared()
+            .next()
+            .and_then(|n| n.try_cast::<godot::classes::Skeleton3D>().ok())
+        else {
+            return;
+        };
+        let head = skeleton.find_bone("head");
+        if head < 0 {
+            return;
+        }
+        let rest = skeleton.get_bone_global_rest(head);
+        let mut attachment = godot::classes::BoneAttachment3D::new_alloc();
+        attachment.set_name("Eyes");
+        attachment.set_bone_name("head");
+        skeleton.clone().upcast::<Node>().add_child(&attachment);
+        let mut card = godot::classes::QuadMesh::new_gd();
+        card.set_size(Vector2::new(1.0, 1.0));
+        card.set_material(&crate::character::palette::hound_eye_material());
+        for eye in HOUND_EYES {
+            let mut mesh = godot::classes::MeshInstance3D::new_alloc();
+            mesh.set_mesh(&card);
+            mesh.set_cast_shadows_setting(
+                godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
+            );
+            mesh.set_custom_aabb(Aabb::new(Vector3::splat(-0.5), Vector3::splat(1.0)));
+            mesh.set_position(rest.affine_inverse() * eye);
+            attachment.add_child(&mesh);
+        }
+    }
+
     /// A hit the server reported, travelling along `direction`.
     pub fn flinch_along(&mut self, direction: Vector3) {
         let flat = Vector3::new(direction.x, 0.0, direction.z).normalized_or_zero();
@@ -217,7 +287,10 @@ impl Hound {
             model.set_position(self.flinch + Vector3::DOWN * (t * 0.2));
         }
         if let Some(flare) = &mut self.flare {
-            flare.set_param(godot::classes::light_3d::Param::ENERGY, 4.0 * (1.0 - t));
+            flare.set_param(
+                godot::classes::light_3d::Param::ENERGY,
+                FLARE_ENERGY * (1.0 - t),
+            );
         }
         if t >= 1.0 {
             self.base_mut().queue_free();

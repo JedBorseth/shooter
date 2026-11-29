@@ -253,12 +253,14 @@ thread_local! {
     /// hands (`clip_first_person_lens`).
     static FIRST_PERSON_CLIP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
+    static HOUND_EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
 }
 
 /// Release engine objects before GDExtension shutdown, rather than at thread exit.
 pub fn clear_cache() {
     CHARACTER.with_borrow_mut(|cache| cache.clear());
     EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
+    HOUND_EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
 }
 
 const CHARACTER_SHADER: &str = "res://shaders/character.gdshader";
@@ -415,6 +417,26 @@ pub fn zombie_eye_material() -> Gd<ShaderMaterial> {
         .clone()
     })
 }
+
+/// A hound's eye glow: the zombies' glow cards in the hound's cold light.
+pub fn hound_eye_material() -> Gd<ShaderMaterial> {
+    HOUND_EYE_GLOW.with_borrow_mut(|eyes| {
+        eyes.get_or_insert_with(|| {
+            let mut m = ShaderMaterial::new_gd();
+            m.set_shader(&load::<Shader>("res://shaders/zombie_eye_glow.gdshader"));
+            m.set_shader_parameter("colour", &HOUND_EYE_COLOUR.to_variant());
+            m.set_shader_parameter("energy", &4.0_f32.to_variant());
+            // Set on the sides of a long skull: pulled further toward the
+            // camera so the brow and muzzle do not hide them head-on.
+            m.set_shader_parameter("pull", &0.07_f32.to_variant());
+            m
+        })
+        .clone()
+    })
+}
+
+/// The colour hounds' eyes burn (sRGB): the cold blue-white of their cracks.
+pub const HOUND_EYE_COLOUR: Color = Color::from_rgb(0.6, 0.82, 1.0);
 
 /// The colour zombies' eyes burn (sRGB): Black Ops' amber.
 pub const ZOMBIE_EYE_COLOUR: Color = Color::from_rgb(1.0, 0.62, 0.15);

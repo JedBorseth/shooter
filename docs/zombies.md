@@ -645,9 +645,21 @@ instead of falling as ragdolls, as Black Ops' hounds burst. The HUD calls the
 round "ROUND n  HOUNDS" and counts "HOUNDS LEFT".
 
 The hound is our own creature (`tools/build_hound.py`, built, rigged, and
-animated in Blender, drawn by `rust/game/src/hound.rs`): a gaunt, hairless,
-ash-grey hound, long in the leg, with a ridge of bone spurs, bared teeth, and
-cold blue-white eyes, where Black Ops' burn orange. Its strike is a cold light
+animated in Blender, drawn by `rust/game/src/hound.rs`), after Black Ops III's
+hellhounds (Shadows of Evil, The Giant): a starved, burned hound, all bone
+under a charred hide. Its ribs, spine, shoulder blades, hip bones, and knobbly
+joints stand out over a sunken belly and thin legs; the hide is burned black
+and cracked into plates (the crack network of a scanned dry-mud surface,
+ambientCG `Ground031`), and in patches along its back, neck, and flanks the
+cracks glow a cold blue-white from inside, where Black Ops' hounds burn
+orange, and cold embers drift up off its back (`Embers` in
+`scenes/zombies/hound.tscn`); its lips are burned back off bared teeth and
+dark gums, its jaw hangs open as it runs and snaps on a bite, its eyes burn
+the same cold light (with the zombies' glow cards, so they read at range),
+its ears are torn, and it runs on clawed paws. The body is sculpted at about
+2 mm detail and baked onto a game mesh of about 10,000 triangles with one
+2048 px atlas (albedo, normal, occlusion and roughness, glow). When it dies
+its eyes and embers go out as it flares and crumbles. Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
 (`scripts/zombies_hound_strike.gd`). The positional thunder continues
 after the flash fades. There is no fog change for the round, and hound spots are spread over every zone and only used once their zone is open.
