@@ -539,6 +539,13 @@ MATERIALS = {
     "civilian": {"detail": {"kind": "grain", "scale": 400, "strength": 0.15, "distance": 0.001}, "roughness": 0.92},
 }
 
+# Zombies' collars ride the chest above the first height (m), fully by the
+# second, and are cut off above the third, the neck's base (collar_on_chest in
+# tools/blender_characters.py): the shamble shrugs the shoulders and pitches
+# the neck forward, which swung a tall collar up behind the head as a pale
+# flap.
+COLLAR = [1.42, 1.5, 1.47]
+
 KITS = {
     "soldier": {
         "spec": {
@@ -675,7 +682,8 @@ KITS = {
             "skin": "skin_young_caucasian_male",
             "parts": [
                 {"asset": "cargo", "role": "pants", "material": "civilian", "subdiv": 1},
-                {"asset": "shirt", "role": "uniform", "material": "civilian", "tighten": 0.018, "decimate": 0.75},
+                {"asset": "shirt", "role": "uniform", "material": "civilian", "tighten": 0.018, "decimate": 0.75,
+                 "collar_on_chest": COLLAR},
                 {"asset": "boots", "role": "boots", "material": "civilian", "decimate": 0.4},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
@@ -705,7 +713,7 @@ KITS = {
                       "race": {"caucasian": 0.0, "african": 1.0, "asian": 0.0}},
             "skin": "skin_middleage_african_male",
             "parts": [
-                {"asset": "overalls", "role": "uniform", "material": "civilian"},
+                {"asset": "overalls", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
@@ -727,7 +735,7 @@ KITS = {
                       "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
             "skin": "skin_old_caucasian_male",
             "parts": [
-                {"asset": "jacket", "role": "uniform", "material": "civilian"},
+                {"asset": "jacket", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
@@ -749,7 +757,7 @@ KITS = {
                       "race": {"caucasian": 0.0, "african": 0.0, "asian": 1.0}},
             "skin": "skin_young_asian_male",
             "parts": [
-                {"asset": "tshirt", "role": "uniform", "material": "civilian"},
+                {"asset": "tshirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
@@ -773,7 +781,7 @@ KITS = {
                       "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
             "skin": "skin_middleage_caucasian_female",
             "parts": [
-                {"asset": "blouse_skirt", "role": "uniform", "material": "civilian"},
+                {"asset": "blouse_skirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
                 {"asset": "ankle_boots", "role": "boots", "material": "civilian", "decimate": 0.35},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],

@@ -80,6 +80,8 @@ uniform float zombie_eye_energy = 3.0;
 
 // Per character, so a crowd does not look cloned.
 instance uniform float variant = 0.0;
+// A zombie's burning eyes (0 once it is dead: rust/game/src/zombie.rs).
+instance uniform float eye_glow = 1.0;
 // Bit g set: part group g is not drawn (heads, masks, and kit variants).
 instance uniform int hidden_parts = 0;
 // The skin tone that goes with this soldier's head shape (palette.rs
@@ -121,6 +123,28 @@ void vertex() {
 	} else {
 		POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	}
+}
+
+// A zombie's clothes in their own colour: the body's garments turned round
+// the hue wheel, saturated, and darkened per zombie, so a horde of five bodies
+// reads as many people (Black Ops III draws each zombie from swapped heads,
+// torsos, and legs in several colourways).
+vec3 recolour(vec3 c, float seed) {
+	float angle = (fract(seed * 0.377) - 0.5) * 2.6;
+	float sat = 0.65 + 0.7 * fract(seed * 0.611);
+	float val = 0.7 + 0.45 * fract(seed * 0.239);
+	// Rotate in YIQ.
+	float y = dot(c, vec3(0.299, 0.587, 0.114));
+	float i = dot(c, vec3(0.596, -0.274, -0.322));
+	float q = dot(c, vec3(0.211, -0.523, 0.312));
+	float ca = cos(angle);
+	float sa = sin(angle);
+	vec2 iq = vec2(i * ca - q * sa, i * sa + q * ca) * sat;
+	vec3 rgb = vec3(
+		y + 0.956 * iq.x + 0.621 * iq.y,
+		y - 0.272 * iq.x - 0.647 * iq.y,
+		y - 1.106 * iq.x + 1.703 * iq.y);
+	return max(rgb, vec3(0.0)) * val;
 }
 
 float hash(vec2 p) {
@@ -172,24 +196,23 @@ void fragment() {
 			base *= mix(1.0, d.b, 0.3);
 			rough = clamp(rough + (1.0 - d.b) * 0.2, 0.0, 1.0);
 		}
-			if (zombie > 0.0) {
-			// Undead pallor: the skin's values are pressed together (dark
-			// skin lifted out of black, light skin dimmed) while painted
-			// hair, stubble, and wounds stay darker than the skin round
-			// them; the colour is drained a little, then tinted sickly and
-			// mottled.
+		if (zombie > 0.0) {
+			// The dead skin, veins, livor, and bruising are painted into each
+			// zombie body's atlas (add_decay in tools/blender_characters.py);
+			// this only tints each zombie a little greener or more purple and
+			// blotches it, keeping the painted values (an earlier pallor here
+			// pressed every skin value together and flattened the rot).
 			float rot = noise(UV * 40.0 + variant * 2.1);
-			vec3 sick = mix(vec3(0.62, 0.7, 0.55), vec3(0.75, 0.66, 0.6), fract(variant * 0.813));
-			float l = max(dot(base, LUMA), 1e-4);
-			float pale = min(0.3 * pow(l / 0.4, 0.6), 0.3);
-			vec3 drained = mix(base, vec3(l), 0.2) * (pale / l);
-			base = drained * sick / dot(sick, LUMA) * (1.0 - rot * 0.25);
+			vec3 sick = mix(vec3(0.9, 1.0, 0.86), vec3(1.0, 0.88, 0.96), fract(variant * 0.813));
+			base *= sick * (0.8 + 0.2 * (1.0 - rot));
 		}
 	} else if (zombie > 0.0 && role != EYES) {
-		// Filthy clothes: bright fabric is pressed down toward a worn
+		// Each zombie's garments in their own colour (shirt and trousers
+		// apart), then filthy: bright fabric is pressed down toward a worn
 		// value (a white shirt reads soiled grey, not lit), then dirt is
 		// worked in, heaviest as mud up the legs. How filthy varies per
 		// zombie.
+		base = recolour(base, variant + (role == PANTS ? 3.1 : 0.0));
 		float l = max(dot(base, LUMA), 1e-3);
 		base *= 1.0 / (1.0 + 3.0 * l);
 		float filthy = 0.6 + 0.6 * fract(variant * 0.531);
@@ -242,7 +265,7 @@ void fragment() {
 		// Burning eyes: a hot iris in a dark, bloodshot ball.
 		float iris = smoothstep(0.25, 0.05, dot(tex, LUMA));
 		ALBEDO = base * 0.15;
-		glow += zombie_eye_glow * zombie_eye_energy * (0.35 + 0.65 * iris);
+		glow += zombie_eye_glow * zombie_eye_energy * (0.35 + 0.65 * iris) * eye_glow;
 	}
 	if (rim_energy > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 6.0);

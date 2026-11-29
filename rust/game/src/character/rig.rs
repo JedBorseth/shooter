@@ -1170,6 +1170,13 @@ impl SoldierRig {
                 };
                 set(tree, "walk/blend_position", position.to_variant());
                 set(tree, "walk_rate/scale", rate.to_variant());
+                // The shamble's upper body over every moving gait.
+                let upper = if moving {
+                    (speed / ZOMBIE_WALK_SPEED).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                set(tree, "upper/blend_amount", upper.to_variant());
             } else {
                 // Turning in place borrows the walk loop at the current stride.
                 let (stand_position, walk) = if stand_position <= 0.0 && self.step > 0.0 {
@@ -2486,6 +2493,24 @@ fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTr
             .done();
     }
     graph.add_node("walk", &walk.upcast::<AnimationNode>());
+    // A running zombie keeps the shamble's hunched back, lolling head, and
+    // hanging arms over the jog's and sprint's legs: it lurches rather than
+    // running like a man, as Black Ops' sprinters do, and its body stays
+    // where its hit zones are (fitted to the shamble; `chase::hitbox_pose`).
+    graph.add_node(
+        "upper_clip",
+        &looped("ual2/Zombie_Walk_Fwd").upcast::<AnimationNode>(),
+    );
+    let mut upper = AnimationNodeBlend2::new_gd();
+    upper.set_filter_enabled(true);
+    for bone in ["Spine", "Chest", "UpperChest", "Neck", "Head"]
+        .into_iter()
+        .map(String::from)
+        .chain(arm_bones())
+    {
+        upper.set_filter_path(&NodePath::from(&format!("%GeneralSkeleton:{bone}")), true);
+    }
+    graph.add_node("upper", &upper.upcast::<AnimationNode>());
     graph.add_node(
         "walk_rate",
         &AnimationNodeTimeScale::new_gd().upcast::<AnimationNode>(),
@@ -2506,7 +2531,9 @@ fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTr
     stagger.set_fadeout_time(0.2);
     graph.add_node("stagger", &stagger.upcast::<AnimationNode>());
     for (to, port, from) in [
-        ("walk_rate", 0, "walk"),
+        ("upper", 0, "walk"),
+        ("upper", 1, "upper_clip"),
+        ("walk_rate", 0, "upper"),
         ("attack", 0, "walk_rate"),
         ("attack", 1, "attack_clip"),
         ("stagger", 0, "attack"),
