@@ -1757,7 +1757,7 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
     white cylinder), course seams, the wind girder, a cone roof with its edge
     rail, vents and a landing, a spiral stair's stringer and handrail up the
     shell, and the foundation ring."""
-    sides = 48
+    sides = 32
     rng = random.Random(round(r * 10 + h * 7))
     courses = [k * 2.4 for k in range(int(h / 2.4) + 1)] + [h]
     nseam = max(6, round(2 * PI * r / 9.0))
@@ -1794,7 +1794,7 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
     # The roof's edge rail and its posts.
     rd = r - 0.15
     b.tube([(math.cos(2 * PI * i / sides) * rd, h + 1.05, math.sin(2 * PI * i / sides) * rd)
-            for i in range(sides + 1)], 0.04, "pipe_silver", sides=4, detail=False)
+            for i in range(sides + 1)], 0.04, "pipe_silver", sides=3, detail=True)
     for i in range(0, sides, 2):
         t = 2 * PI * i / sides
         b.cyl("y", h, h + 1.05, (math.cos(t) * rd, math.sin(t) * rd), 0.03, "pipe_silver", sides=4, detail=True)
@@ -1802,26 +1802,26 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
     for d, t, rr in ((0.0, 0.0, 0.5), (r * 0.5, 1.1, 0.35), (r * 0.45, 3.6, 0.3)):
         x, z = math.cos(t) * d, math.sin(t) * d
         y = h + rise * (1 - d / r)
-        b.cyl("y", y - 0.1, y + 0.7, (x, z), rr, "steel_grey", sides=10)
-        b.cyl("y", y + 0.7, y + 0.85, (x, z), rr * 1.5, "steel_grey", sides=10)
+        b.cyl("y", y - 0.1, y + 0.7, (x, z), rr, "steel_grey", sides=8, detail=True)
+        b.cyl("y", y + 0.7, y + 0.85, (x, z), rr * 1.5, "steel_grey", sides=8, detail=True)
     # The spiral stair: its outer stringer and handrail, a full third of a
     # turn up the shell, with brackets back to it.
     turns, ro = 0.33, r + 0.9
     helix, rail = [], []
-    n = 24
+    n = 12
     for k in range(n + 1):
         f = k / n
         t = 1.2 + f * 2 * PI * turns
         y = f * h
         helix.append((math.cos(t) * ro, y, math.sin(t) * ro))
         rail.append((math.cos(t) * ro, y + 1.0, math.sin(t) * ro))
-        if k % 3 == 0:
+        if k % 2 == 0:
             b.tube([(math.cos(t) * (r + 0.02), max(0.0, y - 0.3), math.sin(t) * (r + 0.02)),
                     (math.cos(t) * ro, y, math.sin(t) * ro)], 0.06, "steel_dark", sides=4, detail=True)
             b.tube([(math.cos(t) * ro, y, math.sin(t) * ro), (math.cos(t) * ro, y + 1.0, math.sin(t) * ro)], 0.03,
                    "pipe_silver", sides=4, detail=True)
-    b.tube(helix, 0.1, "steel_dark", sides=5, detail=False)
-    b.tube(rail, 0.04, "pipe_silver", sides=4, detail=False)
+    b.tube(helix, 0.1, "steel_dark", sides=4, detail=False)
+    b.tube(rail, 0.04, "pipe_silver", sides=3, detail=False)
 
 
 # The road tanker lives in its own module; importing it registers it.
