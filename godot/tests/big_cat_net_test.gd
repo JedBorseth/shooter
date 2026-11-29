@@ -63,7 +63,7 @@ func _run() -> void:
 	_check(_server.zombies_round() == 8, "round 8, got %d" % _server.zombies_round())
 	# Age this token during the boss arrival so the joining client should
 	# see a blinking drop instead of a new one.
-	var dropped_at := Time.get_ticks_msec()
+	var dropped_at := _server.server_tick()
 	_server.debug_drop_power_up("double_points", TEST_DROP)
 	var state: Dictionary = _server.big_cat_state()
 	var due := float(state.get("due_in", -1.0))
@@ -96,7 +96,7 @@ func _run() -> void:
 	)
 
 	# A player joins mid-fight, after the drop enters its blink window.
-	await _wait_for(func() -> bool: return Time.get_ticks_msec() - dropped_at >= 16000, 17)
+	await _wait_for(func() -> bool: return _server.server_tick() - dropped_at >= 16 * 120, 22)
 	var main: Node = _warehouse.instantiate()
 	root.add_child(main)
 	var player := main.get_node("Player") as FpsPlayer
@@ -140,6 +140,7 @@ func _run() -> void:
 	_check(boss_bar.size.x > 0.0 and boss_bar.size.y > 0.0, "the boss bar has a drawable area")
 
 	await _check_old_drop(director, hud, dropped_at)
+	await _check_boss_swipe(id)
 	await _damage(id)
 	if cat != null:
 		_check(
@@ -184,10 +185,28 @@ func _check_old_drop(director: Node, hud: Node, dropped_at: int) -> void:
 		await _wait_for(func() -> bool: return not is_instance_valid(token), 13.0),
 		"the old drop expires on the client"
 	)
-	var lived := float(Time.get_ticks_msec() - dropped_at) / 1000.0
-	_check(lived >= 25.5 and lived <= 28.0, "the drop lasts about 26.5 s (%.2f)" % lived)
+	var lived := float(_server.server_tick() - dropped_at) / 120.0
+	_check(lived >= 26.4 and lived <= 27.0, "the drop lasts about 26.5 s (%.2f)" % lived)
 	var expire := hud.get_node_or_null("PowerUpExpire") as AudioStreamPlayer
 	_check(expire != null and expire.playing, "the client plays the expiry cue")
+
+
+func _check_boss_swipe(id: int) -> void:
+	# In the Field, clear of the ordinary zombies and the indoor dividers.
+	var at := Vector3(-26, 0.05, -32)
+	var yaw := float(_server.big_cat_state()["yaw"])
+	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
+	_server.debug_place_zombie(id, at)
+	_server.debug_teleport(BOT, at + 2.8 * forward)
+	var before := _server.player_health(BOT)
+	_server.zombies_harmless = false
+	_check(
+		await _wait_for(func() -> bool: return _server.player_health(BOT) < before, 8),
+		"The Big Cat's attack hits the survivor"
+	)
+	var damage := before - _server.player_health(BOT)
+	_check(is_equal_approx(damage, 75.0), "the swipe takes 75 health (%.1f)" % damage)
+	_server.zombies_harmless = true
 
 
 ## The fur, the mask, and the weak spot.
