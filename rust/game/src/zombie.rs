@@ -232,6 +232,19 @@ impl Zombie {
         }
         let point = self.base().get_global_position() + Vector3::UP * 1.2;
         self.flinch(direction, true, point, part, force);
+        // Its eyes go out as it dies, as Black Ops' zombies' do.
+        if let Some(mut eyes) = self
+            .rig
+            .clone()
+            .upcast::<Node>()
+            .find_child_ex("Eyes")
+            .recursive(true)
+            .owned(false)
+            .done()
+            .and_then(|n| n.try_cast::<Node3D>().ok())
+        {
+            eyes.set_visible(false);
+        }
     }
 }
 

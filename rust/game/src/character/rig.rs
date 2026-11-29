@@ -18,7 +18,9 @@ use godot::classes::{
     AnimationNodeBlendSpace1D, AnimationNodeBlendTree, AnimationNodeTimeSeek, AnimationRootNode,
     AnimationTree, INode3D, MeshInstance3D, Node3D, PhysicsRayQueryParameters3D, Skeleton3D,
 };
-use godot::classes::{AnimationNodeOneShot, AnimationNodeTimeScale, BoneAttachment3D, SphereMesh};
+use godot::classes::{
+    AnimationNodeOneShot, AnimationNodeTimeScale, BoneAttachment3D, Mesh, QuadMesh,
+};
 use godot::prelude::*;
 use shooter_sim::hitbox::Activity;
 use shooter_sim::hitbox::action;
@@ -2351,12 +2353,56 @@ const FAR_MARGIN: f32 = 1.0;
 /// mid range, where the lower levels of detail look the same.
 const ZOMBIE_LOD_BIAS: f32 = 0.2;
 
-/// Eye offsets from the head bone, in skeleton space (the model faces +Z there).
+/// Where the glow sits when a body's eyes cannot be found: offsets from the
+/// head bone, in skeleton space (the model faces +Z there).
 const EYE_SPREAD: f32 = 0.034;
 const EYE_UP: f32 = 0.075;
 const EYE_FORWARD: f32 = 0.095;
+/// `eyes` in the kits' palette roles (palette.rs ROLES), as the build tool
+/// writes it into UV2.x: (role + 0.5) / 16.
+const EYES_ROLE: f32 = 11.0;
 
-/// Two glowing eyes on the head bone.
+thread_local! {
+    /// Each body mesh's eye centres (rest pose, mesh space), left and right.
+    static EYE_CENTRES: std::cell::RefCell<std::collections::HashMap<Rid, Option<[Vector3; 2]>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// The centres of the left and right eyeballs of `mesh` at rest: the
+/// vertices of its `eyes` role, split by side.
+fn eye_centres(mesh: &Gd<Mesh>) -> Option<[Vector3; 2]> {
+    EYE_CENTRES.with_borrow_mut(|cache| {
+        *cache.entry(mesh.get_rid()).or_insert_with(|| {
+            if mesh.get_surface_count() < 1 {
+                return None;
+            }
+            let arrays = mesh.surface_get_arrays(0);
+            let positions = arrays
+                .get(godot::classes::mesh::ArrayType::VERTEX.ord() as usize)?
+                .try_to::<PackedVector3Array>()
+                .ok()?;
+            let roles = arrays
+                .get(godot::classes::mesh::ArrayType::TEX_UV2.ord() as usize)?
+                .try_to::<PackedVector2Array>()
+                .ok()?;
+            let mut sums = [(Vector3::ZERO, 0u32); 2];
+            for (p, uv) in positions.as_slice().iter().zip(roles.as_slice()) {
+                if (uv.x * 16.0).floor() == EYES_ROLE {
+                    let side = usize::from(p.x < 0.0);
+                    sums[side].0 += *p;
+                    sums[side].1 += 1;
+                }
+            }
+            if sums.iter().any(|(_, n)| *n == 0) {
+                return None;
+            }
+            Some(sums.map(|(sum, n)| sum / n as f32))
+        })
+    })
+}
+
+/// Two glowing eyes on the head bone, on the body's own eyeballs
+/// (`shaders/zombie_eye_glow.gdshader`).
 fn add_zombie_eyes(skeleton: &Gd<Skeleton3D>) {
     let head = skeleton.find_bone("Head");
     if head < 0 {
@@ -2364,24 +2410,32 @@ fn add_zombie_eyes(skeleton: &Gd<Skeleton3D>) {
         return;
     }
     let rest = skeleton.get_bone_global_rest(head);
+    let centres = skeleton
+        .try_get_node_as::<MeshInstance3D>("Body")
+        .and_then(|body| body.get_mesh())
+        .and_then(|mesh| eye_centres(&mesh));
+    let eyes = centres.unwrap_or_else(|| {
+        [-1.0, 1.0].map(|side| {
+            rest.origin + rest.basis * Vector3::new(side * EYE_SPREAD, EYE_UP, EYE_FORWARD)
+        })
+    });
     let mut attachment = BoneAttachment3D::new_alloc();
     attachment.set_name("Eyes");
     attachment.set_bone_name("Head");
     skeleton.clone().upcast::<Node>().add_child(&attachment);
-    let mut sphere = SphereMesh::new_gd();
-    sphere.set_radius(0.016);
-    sphere.set_height(0.026);
-    sphere.set_radial_segments(8);
-    sphere.set_rings(4);
-    sphere.set_material(&palette::zombie_eye_material());
-    for side in [-1.0, 1.0] {
-        let eye = Vector3::new(side * EYE_SPREAD, EYE_UP, EYE_FORWARD);
+    let mut card = QuadMesh::new_gd();
+    card.set_size(Vector2::new(1.0, 1.0));
+    card.set_material(&palette::zombie_eye_material());
+    for eye in eyes {
         let mut mesh = MeshInstance3D::new_alloc();
-        mesh.set_mesh(&sphere);
+        mesh.set_mesh(&card);
         mesh.set_cast_shadows_setting(
             godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
         );
-        mesh.set_position(rest.basis.inverse() * eye);
+        // The card grows on screen at range; keep it from being culled
+        // by its tiny bounds.
+        mesh.set_custom_aabb(Aabb::new(Vector3::splat(-0.5), Vector3::splat(1.0)));
+        mesh.set_position(rest.affine_inverse() * eye);
         attachment.add_child(&mesh);
     }
 }

@@ -73,6 +73,10 @@ uniform float skin_detail_scale = 0.0;
 uniform float skin_detail_strength = 1.2;
 // 1 for zombies: sickly skin, grime, and blood.
 uniform float zombie = 0.0;
+// A zombie's eyeballs burn this colour (the glow cards on them carry the
+// bloom; rust/game/src/character/rig.rs add_zombie_eyes).
+uniform vec3 zombie_eye_glow : source_color = vec3(1.0, 0.62, 0.15);
+uniform float zombie_eye_energy = 3.0;
 
 // Per character, so a crowd does not look cloned.
 instance uniform float variant = 0.0;
@@ -233,6 +237,12 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (((emissive_roles >> role) & 1) != 0) {
 		glow = palette[role].rgb * emission_energy;
+	}
+	if (zombie > 0.0 && role == EYES) {
+		// Burning eyes: a hot iris in a dark, bloodshot ball.
+		float iris = smoothstep(0.25, 0.05, dot(tex, LUMA));
+		ALBEDO = base * 0.15;
+		glow += zombie_eye_glow * zombie_eye_energy * (0.35 + 0.65 * iris);
 	}
 	if (rim_energy > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 6.0);

@@ -15,8 +15,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use godot::classes::StandardMaterial3D;
-use godot::classes::base_material_3d::{Feature, ShadingMode};
 use godot::classes::{Shader, ShaderMaterial, Texture2D};
 use godot::prelude::*;
 
@@ -254,11 +252,13 @@ thread_local! {
     /// Whether first-person materials cut a magnified optic's lens out of the
     /// hands (`clip_first_person_lens`).
     static FIRST_PERSON_CLIP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
 }
 
 /// Release engine objects before GDExtension shutdown, rather than at thread exit.
 pub fn clear_cache() {
     CHARACTER.with_borrow_mut(|cache| cache.clear());
+    EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
 }
 
 const CHARACTER_SHADER: &str = "res://shaders/character.gdshader";
@@ -367,7 +367,9 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
     let (rim, energy) = match team {
         Team::Allies => (Color::from_rgb(0.55, 0.7, 0.9), 0.05),
         Team::Enemies => (Color::from_rgb(0.9, 0.45, 0.3), 0.07),
-        Team::Zombies => (Color::from_rgb(0.5, 0.55, 0.4), 0.03),
+        // Zombies: the fire-glow sky's warm edge, so a body in moonlight or
+        // shade still separates from the dark (its eyes do the rest).
+        Team::Zombies => (Color::from_rgb(0.8, 0.52, 0.4), 0.08),
     };
     if !viewmodel {
         m.set_shader_parameter("rim_colour", &rim.to_variant());
@@ -400,16 +402,22 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
     m
 }
 
-/// A zombie's glowing eyes: unshaded and bright enough to bloom.
-pub fn zombie_eye_material() -> Gd<StandardMaterial3D> {
-    let mut m = StandardMaterial3D::new_gd();
-    m.set_shading_mode(ShadingMode::UNSHADED);
-    m.set_albedo(Color::from_rgb(1.0, 0.62, 0.15));
-    m.set_feature(Feature::EMISSION, true);
-    m.set_emission(Color::from_rgb(1.0, 0.5, 0.08));
-    m.set_emission_energy_multiplier(6.0);
-    m
+/// A zombie's eye glow (`shaders/zombie_eye_glow.gdshader`): one material
+/// every zombie's eyes share, so they batch.
+pub fn zombie_eye_material() -> Gd<ShaderMaterial> {
+    EYE_GLOW.with_borrow_mut(|eyes| {
+        eyes.get_or_insert_with(|| {
+            let mut m = ShaderMaterial::new_gd();
+            m.set_shader(&load::<Shader>("res://shaders/zombie_eye_glow.gdshader"));
+            m.set_shader_parameter("colour", &ZOMBIE_EYE_COLOUR.to_variant());
+            m
+        })
+        .clone()
+    })
 }
+
+/// The colour zombies' eyes burn (sRGB): Black Ops' amber.
+pub const ZOMBIE_EYE_COLOUR: Color = Color::from_rgb(1.0, 0.62, 0.15);
 
 #[cfg(test)]
 mod tests {
