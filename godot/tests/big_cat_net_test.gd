@@ -17,11 +17,14 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/big_cat_net_test.gd
 
 const BOT := 200
-const WAREHOUSE := preload("res://scenes/warehouse.tscn")
+## Loaded at run time: a preload compiles the map's scripts before the
+## autoloads they name exist.
+const WAREHOUSE_PATH := "res://scenes/warehouse.tscn"
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
 var _server: NetServer
+var _warehouse: PackedScene
 
 
 func _initialize() -> void:
@@ -29,6 +32,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_warehouse = load(WAREHOUSE_PATH) as PackedScene
 	# The server's map lives in its own physics world, out of the client's way.
 	var world := SubViewport.new()
 	world.own_world_3d = true
@@ -36,7 +40,7 @@ func _run() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	root.add_child(world)
 	_server = (load("res://scenes/server.tscn") as PackedScene).instantiate() as NetServer
-	_server.map_scene = WAREHOUSE
+	_server.map_scene = _warehouse
 	_server.map_name = "Warehouse"
 	_server.port = _port
 	_server.query_port = -1
@@ -87,7 +91,7 @@ func _run() -> void:
 	)
 
 	# A player joins mid-fight.
-	var main: Node = WAREHOUSE.instantiate()
+	var main: Node = _warehouse.instantiate()
 	root.add_child(main)
 	var player := main.get_node("Player") as FpsPlayer
 	var director := main.get_node("Director")
