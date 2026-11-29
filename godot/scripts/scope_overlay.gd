@@ -12,6 +12,8 @@ const OPEN_TO := 0.85
 ## The reticle fades in over the last part of the raise.
 const RETICLE_FROM := 0.6
 const LENS := preload("res://shaders/scope.gdshader")
+## The light the lens catches, added over the picture (shaders/scope_glint.gdshader).
+const GLINT := preload("res://shaders/scope_glint.gdshader")
 ## Radius of the lens, as a fraction of the screen height.
 const RADIUS := 0.46
 ## How far the eye seems to move in the lens per radian of sway or recoil, and
@@ -25,6 +27,8 @@ var player: Node = null
 
 var _lens := ColorRect.new()
 var _material := ShaderMaterial.new()
+var _glint := ColorRect.new()
+var _glint_material := ShaderMaterial.new()
 var _eye := Vector2.ZERO
 var _last_look := Vector2.ZERO
 var _was_visible := false
@@ -39,6 +43,13 @@ func _ready() -> void:
 	_lens.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lens.show_behind_parent = true
 	add_child(_lens)
+	_glint_material.shader = GLINT
+	_glint_material.set_shader_parameter(&"radius", RADIUS)
+	_glint.material = _glint_material
+	_glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glint.show_behind_parent = true
+	add_child(_glint)
 
 
 func _process(delta: float) -> void:
@@ -49,6 +60,7 @@ func _process(delta: float) -> void:
 		return
 	_open = smoothstep(OPEN_FROM, OPEN_TO, scope)
 	_material.set_shader_parameter(&"open", _open)
+	_glint_material.set_shader_parameter(&"open", _open)
 	# Where the shots go against where the eye looks: sway and recoil move the
 	# scope off the eye, and turning makes it lag behind.
 	var aim: Vector3 = player.aim_angles()
@@ -63,6 +75,7 @@ func _process(delta: float) -> void:
 	target = Vector2(-target.x, -target.y).limit_length(0.6)
 	_eye = _eye.lerp(target, 1.0 - exp(-SETTLE * delta))
 	_material.set_shader_parameter(&"eye", _eye)
+	_glint_material.set_shader_parameter(&"eye", _eye)
 	queue_redraw()
 
 

@@ -520,8 +520,10 @@ FINISH = {
     "scratch_depth": 0.15,
     # Texels where the eye is: the receiver and the pump at full density,
     # the barrel's far end and the magazine tube's under side less, the
-    # stock (under the cheek, out of the picture) least.
-    "density": {"eye": (0.0, -0.05, 0.0), "near": 0.22, "floor": 0.35, "under": 0.55, "behind": (-0.02, 0.3)},
+    # stock behind the receiver (under the cheek, out of the picture)
+    # least. The eye sits 66 mm ahead of the receiver's rear, which the
+    # aimed picture looks straight down at, so the cut is behind that.
+    "density": {"eye": (0.0, -0.05, 0.0), "near": 0.22, "floor": 0.35, "under": 0.55, "behind": (-0.075, 0.3)},
     "zones": [{"zone": z, "parts": [z]} for z in ("blued", "steel", "aluminium", "black_paint", "polymer", "rubber", "bolt",
                                                   "brass", "walnut")],
     # Baked from the high-detail twin, the normal map is right up to every
