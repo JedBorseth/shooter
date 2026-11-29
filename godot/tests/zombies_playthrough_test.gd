@@ -216,7 +216,7 @@ func _drive_server() -> void:
 		"The Big Cat arrives in round 8"
 	):
 		return
-	await create_timer(3).timeout
+	await create_timer(6).timeout
 	var cat_id: int = server.big_cat_state()["id"]
 	server.debug_hurt_zombie(server.player_ids()[0], cat_id, 1.0e6, true)
 	if not await _clear_round(server, 8, 50):
@@ -349,21 +349,36 @@ func _nearby_zombies(player: FpsPlayer, director: Node) -> int:
 
 
 func _capture_boss(director: Node, path: String) -> void:
-	await create_timer(2.0).timeout
 	for child in director.get_children():
 		if child.get_class() != "BigCat":
 			continue
 		var cat := child as Node3D
+		var model := cat.get_node("Model") as Node3D
+		if not await _wait_for(func() -> bool: return model.visible, 3):
+			return
+		var focus := cat.global_position + Vector3.UP * 1.8
+		var from := _boss_camera_position(cat, focus)
 		var previous := root.get_camera_3d()
 		var camera := Camera3D.new()
 		current_scene.add_child(camera)
 		camera.make_current()
-		camera.global_position = cat.to_global(Vector3(4.5, 2.2, -7.5))
-		camera.look_at(cat.global_position + Vector3.UP * 1.8)
+		camera.global_position = from
+		camera.look_at(focus)
 		await _capture(path, "big-cat")
 		previous.make_current()
 		camera.queue_free()
 		return
+
+
+func _boss_camera_position(cat: Node3D, focus: Vector3) -> Vector3:
+	var space := cat.get_world_3d().direct_space_state
+	for yaw: float in [-0.6, 0.6, -1.4, 1.4, -2.5, 2.5, PI]:
+		var offset := Vector3(0, 2.6, -6).rotated(Vector3.UP, yaw)
+		var from := cat.to_global(offset)
+		var ray := PhysicsRayQueryParameters3D.create(focus, from, 1)
+		if space.intersect_ray(ray).is_empty():
+			return from
+	return cat.to_global(Vector3(2.8, 2.8, -3.8))
 
 
 func _capture(path: String, name: String) -> void:
