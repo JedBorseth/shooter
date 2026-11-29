@@ -519,8 +519,11 @@ def _barrel(b: Model, barrel):
             pts.append((math.copysign(abs(c) ** e, c) * hw * k, cy + math.copysign(abs(s) ** e, s) * bh * k, z))
         return pts
 
-    rings = [ring(z, k) for z, k in ((-5.0, 0.55), (-4.96, 0.82), (-4.88, 0.96), (-4.79, 1.0), (2.18, 1.0),
-                                     (2.28, 0.96), (2.36, 0.82), (2.4, 0.55))]
+    # Dished heads: rings down to a small cap at each end, so a mirror
+    # finish shows no fan of normals round one big subdivided cap.
+    rings = [ring(z, k) for z, k in ((-5.035, 0.08), (-5.03, 0.3), (-5.015, 0.55), (-4.97, 0.8), (-4.89, 0.95),
+                                     (-4.79, 1.0), (2.18, 1.0), (2.28, 0.95), (2.36, 0.8), (2.405, 0.55),
+                                     (2.42, 0.3), (2.425, 0.08))]
     verts, faces = loft(rings)
     b.smooth(verts, faces, barrel, levels=1)
     coarse = getattr(b, "coarse", False)
@@ -541,10 +544,11 @@ def _barrel(b: Model, barrel):
             z = -4.65 + k * 0.31
             if z > 2.0:
                 break
-            b.box(s * hw * 0.978, s * hw * 0.992, cy - 0.3, cy - 0.25, z, z + 0.24, "tape_red", detail=True)
+            b.box(*sorted((s * hw * 0.975, s * hw * 0.9885)), cy - 0.3, cy - 0.25, z, z + 0.24, "tape_red",
+                  detail=True)
     # Top: the walkway between rollover rails, the manlids, the vapour line.
     top = cy + bh
-    b.box(-0.3, 0.3, top - 0.02, top + 0.03, -4.7, 2.1, "tread_plate")
+    b.box(-0.3, 0.3, top - 0.02, top + 0.03, -4.55, 2.0, "tread_plate")
     for s in (-1, 1):
         b.box(s * 0.72 - 0.02, s * 0.72 + 0.02, top - 0.08, top + 0.16, -4.75, 2.12, "alu_brushed", bevel=0.008)
         for z in (-4.4, -2.7, -1.3, 0.1, 1.5):

@@ -317,6 +317,9 @@ def extinguisher(x, z, yaw, m, base=WALK):
 # middle, the plain surface at the rim, so the edges melt into it. They bake
 # into the lightmap with the surface and cost nothing per pixel (no decals).
 RUST = (0.42, 0.2, 0.09)
+# Rust run on the black hull: darker, so it reads as rust on black paint, not
+# a glowing orange stripe.
+HULL_RUST = (0.24, 0.12, 0.06)
 STAIN_GAIN = 1.45
 DIRT = (0.2, 0.19, 0.17)
 OIL = (0.025, 0.025, 0.022)
@@ -786,7 +789,10 @@ def control_house(side: Side):
     blocker(-29.0, -25.0, WALK, 2.35, -26.65, -26.0, m)
     place("switch_panel", -32.3, WALK, -20.0, PI / 2, m, length=3.0, look="steel_grey")
     blocker(-32.65, -32.0, WALK, 2.35, -21.5, -18.5, m)
-    crate_stack(-29.0, -17.5, m, base=WALK)
+    # Spare cable on drums in the switch room.
+    place("cable_reel", -28.4, WALK, -16.9, PI / 2, m)
+    place("cable_reel", -28.4, WALK, -18.2, PI / 2 + 0.1, m)
+    blocker(-29.0, -27.8, WALK, WALK + 1.5, -18.95, -16.15, m, "wood")
     place("table_chairs", -30.0, WALK, -7.0, 0.0, m)
     blocker(-30.6, -29.4, WALK, 0.78, -7.45, -6.55, m, "wood")
     place("kitchenette", -32.33, WALK, -10.0, PI / 2, m, length=3.2)
@@ -813,7 +819,8 @@ def control_house(side: Side):
     blocker(-30.6, -29.4, UPPER, UPPER + 0.78, -20.45, -19.55, m, "wood")
     place("wardrobe", -32.3, UPPER, -24.0, PI / 2, m)
     blocker(-32.65, -31.95, UPPER, UPPER + 2.0, -24.8, -23.2, m, "wood")
-    crate_stack(-26.0, -16.0, m, base=UPPER)
+    place("water_cooler", -26.0, UPPER, -12.4, PI, m)
+    blocker(-26.25, -25.75, UPPER, UPPER + 1.45, -12.65, -12.12, m)
     # The roof: plant and an antenna mast.
     r = 7.65
     for x, z in ((-30.0, -20.0), (-25.0, -9.0)):
@@ -827,10 +834,6 @@ def _tile_centre(x, z, x0, z0):
     """The centre of the suspended-ceiling tile (0.6 m along x, 1.2 m along z,
     laid from x0, z0: see _tiles) nearest (x, z), where a light panel sits."""
     return x0 + (math.floor((x - x0) / 0.6) + 0.5) * 0.6, z0 + (math.floor((z - z0) / 1.2) + 0.5) * 1.2
-
-
-def crate_stack(x0, z0, m, base=STREET):
-    K.crate_stack(x0, z0, m, base)
 
 
 # --- The meter shed (Red: the foam store), the substation, the transformer compound ----------
@@ -1952,11 +1955,11 @@ def weathering(side: Side):
         if rng.random() < 0.65:
             length = rng.uniform(1.0, 5.0)
             streak(x, SEA + 7.3, -40.5, 0.0, rng.uniform(0.18, 0.45), length, "hull_black", m,
-                   w=rng.uniform(0.2, 0.6))
+                   color=HULL_RUST, w=rng.uniform(0.2, 0.6))
             turned_box(x, -40.47, 0.12, 0.03, 0.0, SEA + 7.25, SEA + 7.4, "trim_black", None, m, detail=True)
         x += rng.uniform(3.0, 11.0)
     for x in (-44.0, -24.0):
-        streak(x, SEA + 7.2, -40.5, 0.0, 0.7, 4.2, "hull_black", m, w=0.65, seed=3)
+        streak(x, SEA + 7.2, -40.5, 0.0, 0.7, 4.2, "hull_black", m, color=HULL_RUST, w=0.55, seed=3)
     # Scuffs on the hull where it rides against the quay's fenders.
     for x in range(-40, -21, 5):
         band((x - 0.2, -40.48), (x + 1.2, -40.48), 0.0, SEA + 0.1, SEA + 1.9, "hull_black", m,
