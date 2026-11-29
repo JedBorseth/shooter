@@ -218,7 +218,13 @@ impl HordeView {
                                             b.health_fraction(),
                                         ))
                                 });
-                                node.on_hit(point, -direction, bare && head, false, i64::from(shed));
+                                node.on_hit(
+                                    point,
+                                    -direction,
+                                    bare && head,
+                                    false,
+                                    i64::from(shed),
+                                );
                             }
                         }
                         PuppetNode::Zombie(node) => {
@@ -343,8 +349,7 @@ impl HordeView {
             BigCatCue::MaskTorn => {
                 self.hud_call("notify_boss_hit", &[true.to_variant()]);
                 if let Some(mut cat) = cat {
-                    cat.bind_mut()
-                        .on_hit(at, Vector3::UP, true, true, 0);
+                    cat.bind_mut().on_hit(at, Vector3::UP, true, true, 0);
                 }
             }
             BigCatCue::FurShed => {

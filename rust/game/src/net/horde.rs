@@ -42,10 +42,10 @@ use godot::classes::{
     CapsuleShape3D, CharacterBody3D, CollisionShape3D, Node3D, PhysicsRayQueryParameters3D,
 };
 use godot::prelude::*;
+use shooter_sim::big_cat::{self, Fight, Outcome, Surroundings};
 use shooter_sim::net::Tick;
 use shooter_sim::net::horde::HordeHistory;
 use shooter_sim::net::lag::Target;
-use shooter_sim::big_cat::{self, Fight, Outcome, Surroundings};
 use shooter_sim::net::protocol::{
     self, BigCatCue, BigCatView, MAX_ZOMBIES, ZOMBIE_SEND_TICKS, ZombieView, ZombiesEvent,
     ZombiesPhase,
@@ -310,6 +310,8 @@ pub struct Horde {
     big_cat: Option<BigCatBody>,
     big_cat_schedule: big_cat::Schedule,
     big_cat_due: Option<(f32, big_cat::Arrival)>,
+    /// The round each game opens on (1 but for tests and playtests).
+    start_round: u32,
 }
 
 impl Horde {
@@ -363,6 +365,7 @@ impl Horde {
             big_cat: None,
             big_cat_schedule: big_cat::Schedule::new(0),
             big_cat_due: None,
+            start_round: 1,
         };
         horde.reset();
         Some(horde)
@@ -383,6 +386,7 @@ impl Horde {
         self.big_cat_schedule = big_cat::Schedule::new(rng::hash(self.games, 0x4249_4743));
         self.big_cat_due = None;
         self.rounds = Rounds::new(FIRST_BREAK).with_hounds(rng::hash(self.games, 0x484f_554e));
+        self.open_on(self.start_round);
         self.strikes.clear();
         self.last_hound_spawn = None;
         self.clock = 0.0;
@@ -413,6 +417,28 @@ impl Horde {
                 .node
                 .call("set_boards", &[i64::from(WINDOW_BOARDS).to_variant()]);
         }
+    }
+
+    /// Every game opens on round `round` (tests and playtests: 8 meets
+    /// The Big Cat), after the usual break; this one too if it has not
+    /// begun.
+    pub fn set_start_round(&mut self, round: u32) {
+        self.start_round = round.max(1);
+        if self.rounds.phase == Phase::Break && self.rounds.round <= 1 {
+            self.open_on(self.start_round);
+        }
+    }
+
+    /// The coming break leads into round `round`; hound rounds skipped
+    /// past come after it.
+    fn open_on(&mut self, round: u32) {
+        if round <= 1 {
+            return;
+        }
+        let next = self.rounds.next_hound_round().unwrap_or(0);
+        self.rounds.round = round;
+        self.rounds
+            .set_next_hound_round(if next < round { round + 1 } else { next });
     }
 
     /// Ends the game: everyone is down.
@@ -523,7 +549,10 @@ impl Horde {
                     out.push(HordeEvent::RoundStarted(round));
                     // Not on a hound round: it waits for the next.
                     if !self.rounds.hound_round() {
-                        let alive = self.big_cat.as_ref().is_some_and(|c| c.fight.health.alive());
+                        let alive = self
+                            .big_cat
+                            .as_ref()
+                            .is_some_and(|c| c.fight.health.alive());
                         if let Some(arrival) =
                             self.big_cat_schedule
                                 .round_started(round, self.rounds.players, alive)
@@ -1005,6 +1034,11 @@ impl Horde {
         self.drops.len()
     }
 
+    /// The kinds of the power-ups lying on the ground, oldest first (tests).
+    pub fn drop_kinds(&self) -> Vec<&'static str> {
+        self.drops.iter().map(|d| d.kind.key()).collect()
+    }
+
     /// The door whose collider is `node`, if it is one.
     pub fn door_of(&self, node: &Gd<Node>) -> Option<usize> {
         self.doors
@@ -1126,7 +1160,9 @@ impl Horde {
         self.history
             .sample_all(tick)
             .into_iter()
-            .filter(|s| self.zombies.iter().any(|z| z.id == s.id && z.alive) || self.cat_hittable(s.id))
+            .filter(|s| {
+                self.zombies.iter().any(|z| z.id == s.id && z.alive) || self.cat_hittable(s.id)
+            })
             .filter_map(|s| {
                 Some(Target {
                     id: s.id,
@@ -1436,9 +1472,7 @@ impl Horde {
         cat.hits = cat.hits.wrapping_add(1);
         cat.hit_heading = protocol::heading_to_u8(direction.x, direction.z);
         cat.hit_part = hit.to_u8();
-        let head = feet
-            + Vec3::Y * 3.5
-            + big_cat::forward_from_yaw(cat.fight.yaw) * 3.5;
+        let head = feet + Vec3::Y * 3.5 + big_cat::forward_from_yaw(cat.fight.yaw) * 3.5;
         if wound.killed {
             cat.body.set_collision_layer(0);
             cat.body.set_collision_mask(WORLD_LAYER);

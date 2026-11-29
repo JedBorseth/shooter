@@ -36,9 +36,7 @@ func _run() -> void:
 
 	_check(boss.get_class() == "BigCat", "BigCat Rust class instantiated")
 	_check(boss.is_alive(), "boss starts alive")
-	_check(
-		boss.get_node("Model").get_child_count() > 0, "big_cat.glb is drawn under Model"
-	)
+	_check(boss.get_node("Model").get_child_count() > 0, "big_cat.glb is drawn under Model")
 
 	var model: Node = boss.get_node("Model")
 	for socket_name: String in ["head", "weak_spot", "eye_L", "eye_R", "paw_FL", "paw_FR"]:

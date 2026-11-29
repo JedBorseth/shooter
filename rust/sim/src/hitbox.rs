@@ -843,12 +843,7 @@ pub fn big_cat_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
         // Index 2: the chest and shoulders.
         shape(HitZone::Chest, (0.0, 2.95, 0.1), (0.0, 3.05, 1.75), 1.0),
         // Index 3: the middle of the body.
-        shape(
-            HitZone::Stomach,
-            (0.0, 2.9, -1.1),
-            (0.0, 2.95, 0.1),
-            0.95,
-        ),
+        shape(HitZone::Stomach, (0.0, 2.9, -1.1), (0.0, 2.95, 0.1), 0.95),
         fl_upper,
         fl_lower,
         fr_upper,
@@ -858,12 +853,7 @@ pub fn big_cat_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
         hr_upper,
         hr_lower,
         // Index 12: the haunches and rump.
-        shape(
-            HitZone::Stomach,
-            (0.0, 2.9, -2.6),
-            (0.0, 2.9, -1.1),
-            1.0,
-        ),
+        shape(HitZone::Stomach, (0.0, 2.9, -2.6), (0.0, 2.9, -1.1), 1.0),
     ]
 }
 

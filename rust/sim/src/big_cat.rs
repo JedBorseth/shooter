@@ -1201,9 +1201,8 @@ impl Fight {
             distance,
             in_front: target.is_some_and(|p| in_front(forward, p.position - at)),
             line_of_sight: in_range
-                && target.is_some_and(|p| {
-                    line_of_sight(at + Vec3::Y * 2.5, p.position + Vec3::Y * 1.2)
-                }),
+                && target
+                    .is_some_and(|p| line_of_sight(at + Vec3::Y * 2.5, p.position + Vec3::Y * 1.2)),
             near,
             at_barrier: barrier.is_some(),
         };
@@ -1825,7 +1824,12 @@ mod tests {
             fight.step(Vec3::ZERO, &world, |t| t, |_, _| true, DT);
         }
         assert!(fight.targetable());
-        assert!(fight.hurt(hit(500.0, Zone::Body, Source::Bullet), &mut out).dealt > 0.0);
+        assert!(
+            fight
+                .hurt(hit(500.0, Zone::Body, Source::Bullet), &mut out)
+                .dealt
+                > 0.0
+        );
     }
 
     #[test]

@@ -121,7 +121,6 @@ use super::bots::{
     ObjectiveKind, RadarDot, THROW_CHECKS_PER_TICK, bake_area,
 };
 use super::horde::{Horde, HordeEvent, HordePlayer};
-use shooter_sim::big_cat::Source as BigCatSource;
 use super::machines::CrateChange;
 use super::match_log::{MatchLog, RoundLog};
 use super::query::QueryResponder;
@@ -134,6 +133,7 @@ use crate::penetration;
 use crate::pickup::{INTERACT_LAYER, WeaponPickup};
 use crate::profile;
 use crate::target::WORLD_LAYER;
+use shooter_sim::big_cat::Source as BigCatSource;
 
 /// Map nodes that only make sense on a client, or only offline: the local
 /// player and its UI, practice targets, and the sentry turret (it would damage
@@ -294,6 +294,10 @@ pub struct NetServer {
     /// its players up through a long round.
     #[export]
     zombies_harmless: bool,
+    /// Zombies: the round each game opens on (above 1 for tests and
+    /// playtests: 8 brings The Big Cat).
+    #[export]
+    zombies_start_round: i32,
     /// The host's custom game settings, in the text form
     /// `shooter_sim::custom::Settings::parse` reads ("hardcore=on,ff=reflect");
     /// empty for the normal rules.
@@ -2156,6 +2160,7 @@ impl NetServer {
         let (insta, double) = horde.timers();
         vdict! {
             "on_ground" => horde.drops_on_ground() as i64,
+            "kinds" => horde.drop_kinds().join(","),
             "insta_kill" => insta,
             "double_points" => double,
             "fire_sale" => horde.fire_sale_left(),
@@ -2405,6 +2410,11 @@ impl NetServer {
         if self.game == Mode::Zombies {
             let parent = self.base().clone().upcast::<Node3D>();
             self.horde = Horde::new(&map, parent);
+            if let Some(horde) = &mut self.horde
+                && self.zombies_start_round > 1
+            {
+                horde.set_start_round(self.zombies_start_round as u32);
+            }
         }
     }
 
@@ -4941,7 +4951,13 @@ impl NetServer {
     /// weak-spot hit marks as a headshot) and its rewards. Hits on it pay
     /// nothing (the Panzer's and Brutus's `no_damage_points`); tearing its
     /// fur mask pays the tearer, and the kill pays the killer and everyone.
-    fn big_cat_hurt(&mut self, attacker: u8, shot: u32, id: u8, wound: shooter_sim::big_cat::Wound) {
+    fn big_cat_hurt(
+        &mut self,
+        attacker: u8,
+        shot: u32,
+        id: u8,
+        wound: shooter_sim::big_cat::Wound,
+    ) {
         use shooter_sim::big_cat;
         if wound.dealt <= 0.0 && !wound.killed {
             return;
