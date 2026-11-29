@@ -1,12 +1,12 @@
-// Map fire flames: upright billboarded flipbook tongues (Unity Labs' SmallFlame01,
-// CC0), glowing in HDR so the fire cores bloom. Unlike combat fire_flame.gdshader,
+// Map fire flames: upright billboarded tongues from Warehouse's oil-fire flipbook,
+// glowing in HDR so the fire cores bloom. Unlike combat fire_flame.gdshader,
 // this avoids reading hint_depth_texture so always-on map fires never trigger a
 // full-screen depth copy on Low/Medium; base and top softness come from UV fade
 // evaluated in fragment().
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
 
-uniform sampler2D flipbook : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D flipbook : source_color, filter_linear, repeat_disable;
 uniform int frames_across = 8;
 uniform int frames_down = 4;
 uniform float speed = 22.0;

@@ -21,6 +21,8 @@ Rules for every character, prop, and map:
 
 The Warehouse asset pack follows Black Ops II and III Zombies with bold color-coded vending signs, compact perk badges, and green pickup highlights. Original enamel emblems and mid-century industrial finishes carry across the HUD and the machines. Dry red chalk distinguishes the round counter from the pickup icons. The [generation record](../godot/assets/textures/zombies/PROMPTS.md) lists the prompts and processing for the pack.
 
+The burned Warehouse pass uses the contrast between firelit landmarks and smoke-darkened rooms seen in Black Ops III's Zombies Chronicles, with the close-up surface wear of Modern Warfare (2019). Low-contrast ash, concrete and timber keep combat silhouettes readable. Decals show original survivor warnings, drag marks and soot around existing points of interest. [Call of Duty Zombies Chronicles](https://www.callofduty.com/zombieschronicles)
+
 ## World surfaces
 
 ![Slamcity (a map since cut) and the Testing Area without (left) and with (right) the PBR world textures](media/world-textures.jpg)

@@ -4,8 +4,7 @@
     blender -b --python tools/build_warehouse_apocalypse_props.py
 
 Writes glTF scenes to godot/assets/props/warehouse_apocalypse/ and rewrites
-their image URIs to reference the repo's existing CC0 PBR scans under
-godot/assets/textures/ (no new or duplicated raster textures).
+their image URIs to reference shared textures under godot/assets/textures/.
 """
 
 from __future__ import annotations
@@ -74,27 +73,42 @@ def make_pbr_material(
     else:
         nt.links.new(mix_tint.outputs["Result"], bsdf.inputs["Base Color"])
 
-    if not albedo_override:
-        norm_path = TEXTURES / tex_set / "normal.jpg"
-        if norm_path.exists():
-            tex_n = nt.nodes.new("ShaderNodeTexImage")
-            tex_n.image = bpy.data.images.load(str(norm_path), check_existing=True)
-            tex_n.image.colorspace_settings.name = "Non-Color"
-            nmap = nt.nodes.new("ShaderNodeNormalMap")
-            nmap.inputs["Strength"].default_value = 0.7
-            nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
-            nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    norm_path = TEXTURES / tex_set / "normal.jpg"
+    if albedo_override:
+        norm_path = alb_path.with_name(alb_path.stem.removesuffix("_albedo") + "_normal.png")
+    if norm_path.exists():
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        tex_n.image = bpy.data.images.load(str(norm_path), check_existing=True)
+        tex_n.image.colorspace_settings.name = "Non-Color"
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.inputs["Strength"].default_value = 0.7
+        nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        mat["repo_normal"] = str(norm_path.relative_to(TEXTURES))
 
     # Store metadata for post-export glTF URI rewrite & exact baseColorFactor.
     mat["repo_albedo"] = str(alb_path.relative_to(TEXTURES))
-    if not albedo_override and (TEXTURES / tex_set / "normal.jpg").exists():
-        mat["repo_normal"] = f"{tex_set}/normal.jpg"
     if not albedo_override and (TEXTURES / tex_set / "orm.jpg").exists():
         mat["repo_orm"] = f"{tex_set}/orm.jpg"
     mat["repo_tint"] = list(tint)
     mat["repo_rough"] = rough_mult
     mat["repo_metal"] = metallic
     return mat
+
+
+def make_fire_damage_material(
+    name: str,
+    texture: str,
+    tint: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    roughness: float = 0.96,
+) -> bpy.types.Material:
+    return make_pbr_material(
+        name,
+        "zombies",
+        tint,
+        rough_mult=roughness,
+        albedo_override=f"zombies/{texture}_albedo.png",
+    )
 
 
 def box_uv(bm: bmesh.types.BMesh, scale: float = 1.0) -> None:
@@ -292,8 +306,8 @@ def build_collapsed_roof_panel() -> None:
 def build_burnt_pallet() -> None:
     """Charred, half-smashed wooden warehouse pallet (~1.2 x 1.0 x 0.14 m)."""
     clear_scene()
-    mat_char = make_pbr_material("CharredWood", "planks", (0.09, 0.075, 0.065), rough_mult=0.96, metallic=0.0)
-    mat_scorch = make_pbr_material("ScorchedWood", "planks", (0.20, 0.15, 0.11), rough_mult=0.92, metallic=0.0)
+    mat_char = make_fire_damage_material("CharredWood", "charred_wood")
+    mat_scorch = make_fire_damage_material("ScorchedWood", "charred_wood", (1.0, 0.92, 0.82), roughness=0.92)
 
     bm = bmesh.new()
     rng = random.Random(204)
@@ -338,8 +352,8 @@ def build_burnt_pallet() -> None:
 def build_burnt_crate() -> None:
     """Charred, stove-in wooden stock crate (~1.1 x 0.85 x 0.82 m)."""
     clear_scene()
-    mat_char = make_pbr_material("CharredCrateWood", "planks", (0.085, 0.07, 0.06), rough_mult=0.96, metallic=0.0)
-    mat_scorch = make_pbr_material("ScorchedCrateWood", "planks", (0.22, 0.16, 0.11), rough_mult=0.92, metallic=0.0)
+    mat_char = make_fire_damage_material("CharredCrateWood", "charred_wood")
+    mat_scorch = make_fire_damage_material("ScorchedCrateWood", "charred_wood", (1.0, 0.92, 0.82), roughness=0.92)
 
     bm = bmesh.new()
     w, d, h = 1.06, 0.82, 0.78
@@ -380,8 +394,8 @@ def build_burnt_crate() -> None:
 def build_ash_pile() -> None:
     """Low sculpted ash & cinder mound (~2.4 x 2.0 x 0.22 m) with charred timber chunks."""
     clear_scene()
-    mat_ash = make_pbr_material("AshMound", "gravel", (0.14, 0.135, 0.13), rough_mult=0.98, metallic=0.0)
-    mat_char = make_pbr_material("AshCharWood", "planks", (0.06, 0.05, 0.045), rough_mult=0.98, metallic=0.0)
+    mat_ash = make_fire_damage_material("AshMound", "ash_ground", roughness=0.98)
+    mat_char = make_fire_damage_material("AshCharWood", "charred_wood", (0.75, 0.72, 0.68), roughness=0.98)
 
     bm = bmesh.new()
     rings = 5
@@ -590,7 +604,7 @@ def build_scattered_paper() -> None:
 def build_charred_debris_chunk() -> None:
     """Small jagged charred wood/rubble chunk (~0.32 x 0.14 x 0.11 m) for MultiMesh scatter."""
     clear_scene()
-    mat_char = make_pbr_material("CharredChunk", "planks", (0.09, 0.08, 0.075), rough_mult=0.96, metallic=0.0)
+    mat_char = make_fire_damage_material("CharredChunk", "charred_wood")
 
     bm = bmesh.new()
     ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.14)
