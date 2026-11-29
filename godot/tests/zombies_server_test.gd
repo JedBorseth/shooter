@@ -21,6 +21,10 @@ extends SceneTree
 
 const BOT := 200
 const MATE := 201
+const DOOR_PRICES := [750, 1000, 1000, 1250, 1500, 1500]
+const WALL_PRICES := {
+	"m870": 500, "dm7": 500, "pdw9": 1000, "ak47": 1200, "kr12": 1200, "sg12": 1500
+}
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -69,6 +73,11 @@ func _run() -> void:
 		"a headshot kill pays 100, got %d" % _server.player_points(BOT)
 	)
 	_check(_server.player_kills(BOT) == 1, "the kill counts, got %d" % _server.player_kills(BOT))
+
+	var second := await _a_zombie()
+	if _check(second >= 0, "another zombie spawns"):
+		_server.debug_hurt_zombie(BOT, second, 500.0, false)
+		_check(_server.player_points(BOT) == 670, "a body-shot kill pays 60")
 
 	await _economy()
 	await _last_stand()
@@ -122,7 +131,6 @@ func _economy() -> void:
 		_server.player_points(BOT) == points - 750,
 		"the door cost 750, %d -> %d" % [points, _server.player_points(BOT)]
 	)
-
 	var window := -1
 	for i in _server.window_count():
 		if _server.window_boards(i) < 6:
@@ -144,6 +152,24 @@ func _economy() -> void:
 			)
 		)
 		_check(_server.player_points(BOT) == points + 20, "each board pays 10")
+
+	_server.debug_add_points(BOT, 25000)
+	# Purchase the line gate before the dispatch shutter to cover the
+	# two-zone opening when one of the zones is still closed.
+	for door: int in [2, 1, 3, 4, 5]:
+		points = _server.player_points(BOT)
+		_server.debug_use(BOT, "door", door, true)
+		_check(_server.door_open(door), "door %d opens" % door)
+		_check(_server.player_points(BOT) == points - DOOR_PRICES[door], "door %d price" % door)
+	for weapon: String in WALL_PRICES:
+		var price: int = WALL_PRICES[weapon]
+		points = _server.player_points(BOT)
+		_check(_server.debug_buy_wall_weapon(BOT, weapon, price), "buy wall " + weapon)
+		_check(_server.player_weapon(BOT) == weapon, "equip wall " + weapon)
+		_check(_server.player_points(BOT) == points - price, "wall " + weapon + " costs full price")
+		points = _server.player_points(BOT)
+		_check(_server.debug_buy_wall_weapon(BOT, weapon, price), "buy ammo for " + weapon)
+		_check(_server.player_points(BOT) == points - price / 2, "ammo costs half for " + weapon)
 
 	# The Carpenter: every window whole again, then 200 points each.
 	for i in _server.window_count():
@@ -303,12 +329,13 @@ func _wait_for(condition: Callable, seconds: float) -> bool:
 	return bool(condition.call())
 
 
-func _check(ok: bool, what: String) -> void:
+func _check(ok: bool, what: String) -> bool:
 	if ok:
 		print("ok    ", what)
 	else:
 		_failures += 1
 		push_error("FAIL  " + what)
+	return ok
 
 
 func _finish() -> void:
