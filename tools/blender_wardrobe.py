@@ -191,17 +191,57 @@ def close_grid(a: np.ndarray, reach_t: int, reach_h: int) -> np.ndarray:
     return sweep(sweep(a, np.maximum), np.minimum)
 
 
+def close_limb(co: np.ndarray, origin: np.ndarray, axis: np.ndarray, t, theta, rho, src, on, w, reach: float, cap: float,
+               length: float, slots: int = 32) -> np.ndarray:
+    """Points `on` a limb pushed out to a closing of the limb's radius in its
+    own coordinates (distance `t` along `axis` from `origin`, angle `theta`
+    round it): the largest radius within `reach` along the limb and three
+    slots round it, then the smallest of those, so every hollow narrower than
+    the window fills (by at most `cap`, blended in by `w`) while the bulges
+    stay as they are. Only the points in `src` set the radius."""
+    step = 0.01
+    rows = int((length + 0.1) / step) + 1
+    ti = np.clip(((t + 0.05) / step).astype(int), 0, rows - 1)
+    hi = ((theta + math.pi) / (2 * math.pi) * slots).astype(int) % slots
+    env = np.full((rows, slots), -1.0)
+    np.maximum.at(env, (ti[src], hi[src]), rho[src])
+    # Empty cells take their row's mean radius.
+    for r in range(rows):
+        row = env[r]
+        if (row < 0).all():
+            continue
+        row[row < 0] = row[row >= 0].mean()
+    filled = (env >= 0).any(axis=1)
+    first, last = np.argmax(filled), len(filled) - 1 - np.argmax(filled[::-1])
+    env[:first] = env[first]
+    env[last + 1:] = env[last]
+    closed = close_grid(env, int(round(reach / 2 / step)), 3)
+    closed = grid_blur(grid_blur(closed, 3, 0, False), 2, 1, True)
+    # Bilinear lookup at each point.
+    ft = np.clip((t + 0.05) / step - 0.5, 0, rows - 1.001)
+    fh = (theta + math.pi) / (2 * math.pi) * slots - 0.5
+    t0 = np.floor(ft).astype(int)
+    h0 = np.floor(fh).astype(int)
+    at, ah = ft - t0, fh - h0
+    t1 = np.minimum(t0 + 1, rows - 1)
+    h0w, h1w = h0 % slots, (h0 + 1) % slots
+    r_env = (closed[t0, h0w] * (1 - at) * (1 - ah) + closed[t1, h0w] * at * (1 - ah)
+             + closed[t0, h1w] * (1 - at) * ah + closed[t1, h1w] * at * ah)
+    push = w * np.minimum(np.maximum(r_env - rho, 0.0), cap)
+    radial = (co - origin - np.outer(t, axis)) / np.maximum(rho, 1e-6)[:, None]
+    moved = origin + np.outer(t, axis) + radial * (rho + push)[:, None]
+    out = co.copy()
+    out[on] = moved[on]
+    return out, push
+
+
 def loosen_sleeves(base, arms: list["Arm"], reach: float = 0.05, cap: float = 0.009):
     """A sleeve is a tube of cloth: it bridges the hollows between the muscles
     (the dip above the elbow, the grooves between biceps and triceps and
-    along the forearm) instead of following them. Each sleeve's surface is
-    pushed out to a closing of the arm's radius, in the arm's own coordinates
-    (distance along it and the angle around it): every hollow narrower than
-    about `reach` along the arm is filled, by at most `cap`, while the
-    bulges stay as they are, so the sleeve does not balloon. It keeps the
-    body's shape at the raglan seam and joins the closing down the upper arm."""
+    along the forearm) instead of following them (`close_limb`), so the
+    sleeve does not balloon either. It keeps the body's shape at the raglan
+    seam and joins the closing down the upper arm."""
     co = hl.coords(base)
-    out = co.copy()
     x, z = co[:, 0], co[:, 2]
     seam_x = np.minimum(0.075 + (1.505 - z) * 0.62, 0.19)
     for arm in arms:
@@ -210,43 +250,29 @@ def loosen_sleeves(base, arms: list["Arm"], reach: float = 0.05, cap: float = 0.
         # Only the arm itself sets the radius (not the shoulder and chest
         # around its root).
         src = on & (t > 0.04)
-        step, slots = 0.01, 32
-        rows = int((arm.cut + 0.1) / step) + 1
-        ti = np.clip(((t + 0.05) / step).astype(int), 0, rows - 1)
-        hi = ((theta + math.pi) / (2 * math.pi) * slots).astype(int) % slots
-        env = np.full((rows, slots), -1.0)
-        np.maximum.at(env, (ti[src], hi[src]), rho[src])
-        # Empty cells take their row's mean radius.
-        for r in range(rows):
-            row = env[r]
-            if (row < 0).all():
-                continue
-            row[row < 0] = row[row >= 0].mean()
-        filled = (env >= 0).any(axis=1)
-        first, last = np.argmax(filled), len(filled) - 1 - np.argmax(filled[::-1])
-        env[:first] = env[first]
-        env[last + 1:] = env[last]
-        closed = close_grid(env, int(round(reach / 2 / step)), 3)
-        closed = grid_blur(grid_blur(closed, 3, 0, False), 2, 1, True)
-        # Bilinear lookup at each vertex.
-        ft = np.clip((t + 0.05) / step - 0.5, 0, rows - 1.001)
-        fh = (theta + math.pi) / (2 * math.pi) * slots - 0.5
-        t0 = np.floor(ft).astype(int)
-        h0 = np.floor(fh).astype(int)
-        at, ah = ft - t0, fh - h0
-        t1 = np.minimum(t0 + 1, rows - 1)
-        h0w, h1w = h0 % slots, (h0 + 1) % slots
-        r_env = (closed[t0, h0w] * (1 - at) * (1 - ah) + closed[t1, h0w] * at * (1 - ah)
-                 + closed[t0, h1w] * (1 - at) * ah + closed[t1, h1w] * at * ah)
-        w = smoothstep(0.02, 0.1, t) * on
-        push = np.minimum(np.maximum(r_env - rho, 0.0), cap)
-        new_rho = rho + w * push
-        radial = (co - arm.shoulder - np.outer(t, arm.axis)) / np.maximum(rho, 1e-6)[:, None]
-        moved = arm.shoulder + np.outer(t, arm.axis) + radial * new_rho[:, None]
-        out[on] = moved[on]
-        log(f"sleeve {arm.side}: hollows filled up to {float((w * push)[on].max()) * 1000:.0f} mm, "
-            f"mean {float((w * push)[on & (t > 0.1)].mean()) * 1000:.1f} mm")
-    hl.set_coords(base, out)
+        co, push = close_limb(co, arm.shoulder, arm.axis, t, theta, rho, src, on, smoothstep(0.02, 0.1, t) * on, reach, cap, arm.cut)
+        log(f"sleeve {arm.side}: hollows filled up to {float(push[on].max()) * 1000:.0f} mm, "
+            f"mean {float(push[on & (t > 0.1)].mean()) * 1000:.1f} mm")
+    hl.set_coords(base, co)
+
+
+def loosen_legs(base, legs: list["Leg"], reach: float = 0.18, cap: float = 0.014):
+    """Trouser legs are tubes of cloth too: they bridge the fold under the
+    seat, the hollows round the knee, and the dip of the shin instead of
+    clinging to them like leggings (`close_limb`). From below the crotch to
+    above the boot; the inner thigh is left as it is (the legs must not
+    meet)."""
+    co = hl.coords(base)
+    for leg in legs:
+        t, theta, rho = leg.coords(co)
+        length = float(np.linalg.norm(leg.ankle - leg.hip))
+        on = ((co[:, 0] * leg.sign) > 0.0) & (t > 0.0) & (t < length) & (rho > 1e-4) & (rho < 0.2)
+        inner = smoothstep(0.3, 0.9, -np.sin(theta))
+        w = smoothstep(0.05, 0.14, t) * smoothstep(length - 0.12, length - 0.2, t) * (1.0 - inner) * on
+        co, push = close_limb(co, leg.hip, leg.axis, t, theta, rho, on & (t > 0.06), on, w, reach, cap, length)
+        log(f"trouser leg {leg.side}: hollows filled up to {float(push[on].max()) * 1000:.0f} mm, "
+            f"mean {float(push[on & (t > 0.1)].mean()) * 1000:.1f} mm")
+    hl.set_coords(base, co)
 
 
 def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, collar: tuple[float, float], detail: bool,
@@ -382,7 +408,11 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
         # the armpit.
         under = smoothstep(0.2, 0.9, -np.cos(theta)) * smoothstep(0.02, 0.08, t) * smoothstep(arm.elbow - 0.02, arm.elbow - 0.09, t) * on_arm
         twist = crease((t * 0.85 + rho * theta * 0.5) * 2 * math.pi / 0.05 + noise2(p, 0.1) * 1.4)
-        disp += under * twist * (0.0035 + 0.0008 * fine)
+        # Not under the team band (blender_gear.arm_bands, 64% of the way to
+        # the elbow): the band holds the cloth flat, and folds there poked
+        # through it.
+        band = 1.0 - bump(t, arm.elbow * 0.64, 0.035)
+        disp += under * twist * (0.0035 + 0.0008 * fine) * band
         # The forearm's slack: long soft folds along the underside.
         fore = smoothstep(0.2, 0.9, -np.cos(theta)) * smoothstep(arm.elbow + 0.03, arm.elbow + 0.08, t) * smoothstep(0.09, 0.14, from_cut) * on_arm
         disp += fore * crease(rho * theta * 2 * math.pi / 0.045 + t * 18 + noise2(p, 0.12) * 1.6) * (0.0028 + 0.0006 * fine)
@@ -797,6 +827,7 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     near = legs_z & (np.abs(co[:, 0]) < 0.004)
     co[near, 0] = np.where(co[near, 0] >= 0, 0.004, -0.004)
     hl.set_coords(base, co)
+    loosen_legs(base, legs)
     low = hl.duplicate(base, "trousers")
     hl.subdivide(low, 1)
     p, n = hl.coords(low), hl.vertex_normals(low)
@@ -837,7 +868,9 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     # The waistband follows the pelvis under the belt.
     low["waist_on_hips"] = (waist - 0.12, waist - 0.06)
     high["kind"] = "trousers"
-    high["contact"] = 2.0
+    # Softer than the shirt's: the seat's cleft took the deeper contact as a
+    # dark crease above the belt.
+    high["contact"] = 1.3
     # The thighs touch in the rest pose the occlusion is baked in.
     high["ao_floor"] = 0.6
     high["ao_floor_region"] = (0.1, 0.5, 0.97)

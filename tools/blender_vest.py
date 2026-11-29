@@ -799,8 +799,15 @@ def plate_carrier(body: gear.Body, chest_z: tuple[float, float]) -> list[bpy.typ
     rx = body.surface(Vector((0.6, -0.02, lo + 0.12)), Vector((-1, 0, 0))).x + 0.03
     out += radio("radio", Vector((rx, -0.0, lo + 0.1)), Matrix.Rotation(math.radians(90), 3, "Z"), bones=spine)
     # A tourniquet on the right shoulder strap, and the drag handle on the back.
-    out.append(gear.cylinder("tourniquet", Vector((-0.115, -0.135, hi - 0.03)), Vector((-0.115, -0.13, hi + 0.06)), 0.017, "webbing", "strap",
-                             segments=10, bones=spine))
+    # Laid on the strap's face (cast onto the strap itself), so it never
+    # floats off it.
+    strap = next(o for o in out if o.name == "shoulder_strap_-1")
+    on_strap = gear.Body([strap])
+    ends = []
+    for z in (hi - 0.05, hi + 0.025):
+        hit = on_strap.surface(Vector((-0.115, -0.6, z)), Vector((0, 1, 0)), Vector((-0.115, -0.13, z)))
+        ends.append(hit + Vector((0, -0.019, 0)))
+    out.append(gear.cylinder("tourniquet", ends[0], ends[1], 0.017, "webbing", "strap", segments=10, bones=spine))
     by = max(v.co.y for v in back.data.vertices)
     out.append(soft_box("drag_handle", Vector((0.0, by + 0.012, hi - 0.01)), (0.1, 0.02, 0.03), 0.006, "webbing", "strap",
                         frame=Matrix.Rotation(math.pi, 3, "Z"), detail=pouch_detail(40), cuts=(3, 1, 2), seed=40, bones=spine))
