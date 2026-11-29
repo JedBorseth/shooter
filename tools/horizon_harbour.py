@@ -183,14 +183,19 @@ class Batch:
             face.normal_flip()
         self._paint([face], rgb)
 
-    def ribbon(self, points: list[Vector], z0: float, z1: float, rgb) -> None:
+    def ribbon(self, points: list[Vector], z0: float, z1: float, rgb, outward: Vector) -> None:
         """A smooth vertical band along a polyline (Blender frame, on the
-        ground), from z0 to z1."""
+        ground), from z0 to z1, facing `outward`. A band whose faces point
+        the other way shades as a back face: near black, a drawn line at a
+        kilometre."""
         low = [self.bm.verts.new(p + Vector((0, 0, z0))) for p in points]
         high = [self.bm.verts.new(p + Vector((0, 0, z1))) for p in points]
         faces = []
         for i in range(len(points) - 1):
             f = self.bm.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
+            f.normal_update()
+            if f.normal.dot(outward) < 0.0:
+                f.normal_flip()
             f.smooth = True
             faces.append(f)
         self._paint(faces, rgb)
@@ -601,13 +606,21 @@ def quay_walls(b: Batch, far: float) -> None:
                 line.append(p)
                 x += 8.0
             for y0, y1, rgb in (
-                # The wet tide band: darker than the dry face, not black (at a
-                # few hundred metres a black band reads as a drawn line).
-                (SEA - 1.0, SEA + 0.6, (0.2, 0.2, 0.18)),
-                (SEA + 0.6, -0.1, (0.4, 0.39, 0.36)),
+                # The wet tide band: a little darker than the dry face, and
+                # thin, so the shaded north quays do not end in a black band.
+                (SEA - 1.0, SEA + 0.25, (0.3, 0.3, 0.27)),
+                (SEA + 0.25, -0.1, (0.42, 0.41, 0.38)),
                 (-0.1, 0.25, (0.5, 0.49, 0.46)),
             ):
-                b.ribbon([G(p.x, p.y) for p in line], y0, y1, rgb)
+                b.ribbon([G(p.x, p.y) for p in line], y0, y1, rgb, G(0.0, side))
+        # The mole's cut end facing the map. Seen from the map, a ray down to a
+        # quay's waterline crosses the mole's top level at about 0.44 of its
+        # length, inside the clear radius, so it slipped under the slab and
+        # found the unlit back of the quay walls: a black line under the far
+        # skyline. This face catches those rays as lit concrete.
+        ends = [Vector((sign_x * CLEAR, z)) for z in np.linspace(-mole_halfwidth(sign_x * CLEAR),
+                                                                  mole_halfwidth(sign_x * CLEAR), 48)]
+        b.ribbon([G(p.x, p.y) for p in ends], SEA - 1.0, 0.25, (0.42, 0.41, 0.38), G(-sign_x, 0.0))
 
 
 def port(rng: random.Random, far: float) -> Batch:

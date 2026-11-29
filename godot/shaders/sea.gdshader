@@ -16,6 +16,12 @@ uniform sampler2D chop : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float swell_size = 34.0;
 uniform float chop_size = 7.0;
 uniform float strength : hint_range(0.0, 2.0) = 0.55;
+// Where this plane gives way to the open water the sky draws (day_sky.gdshader
+// `far_sea`, which is flat): half its width across the channel and how far out
+// it runs, in metres (tools/breakwater_layout.py `basin`). The swell fades to
+// flat over the last `edge_fade` metres, so the two meet without a line.
+uniform vec2 open_edge = vec2(165.0, 470.0);
+uniform float edge_fade = 90.0;
 
 varying vec3 world_pos;
 
@@ -33,7 +39,9 @@ void fragment() {
 	// the open water the sky draws (day_sky.gdshader `far_sea`, which has no
 	// swell) without a change of texture.
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
-	NORMAL_MAP_DEPTH = strength * (1.0 - 0.85 * smoothstep(120.0, 420.0, dist));
+	float to_edge = min(open_edge.x - abs(p.x), open_edge.y - abs(p.y));
+	NORMAL_MAP_DEPTH = strength * (1.0 - 0.85 * smoothstep(120.0, 420.0, dist))
+			* smoothstep(0.0, edge_fade, to_edge);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = mix(grazing_color, deep_color, facing);
 	ROUGHNESS = 0.07;
