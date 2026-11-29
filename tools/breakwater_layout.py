@@ -1134,11 +1134,11 @@ def meter_cabinet(u, s, k, m):
                            (w0 - 0.02, w0, h0, h1), (w1, w1 + 0.02, h0, h1)):
         rack_box(a0, a1, *vb(0.1, 0.112), y0, y1, "trim_black", None, m, detail=True)
     rack_box(w0, w1, *vb(0.092, 0.095), h0, h1, "glass_wired", None, m, detail=True)
-    for j in range(1, 9):
-        a = w0 + (w1 - w0) * j / 9
+    for j in range(1, 6):
+        a = w0 + (w1 - w0) * j / 6
         rack_box(a - 0.0012, a + 0.0012, *vb(0.0895, 0.0915), h0, h1, "steel_dark", None, m, detail=True)
-    for j in range(1, 13):
-        y = h0 + (h1 - h0) * j / 13
+    for j in range(1, 8):
+        y = h0 + (h1 - h0) * j / 8
         rack_box(w0, w1, *vb(0.0895, 0.0915), y - 0.0012, y + 0.0012, "steel_dark", None, m, detail=True)
     # The batch controller behind it.
     for a0, a1, y0, y1 in ((w0 - 0.02, w1 + 0.02, h0 - 0.02, h0), (w0 - 0.02, w1 + 0.02, h1, h1 + 0.02),

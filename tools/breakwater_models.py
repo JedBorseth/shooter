@@ -984,10 +984,13 @@ def canopy_flood(b: Model):
     for x0, x1 in ((-0.3, -0.27), (0.27, 0.3)):
         b.box(x0, x1, -0.256, -0.24, -0.17, 0.17, "fitting_grey")
     b.box(-0.27, 0.27, -0.246, -0.24, -0.17, 0.17, "led_board")
+    # Seen from 4 m and more below, square lenses read as the round ones
+    # (each optic: 24 triangles, not 64).
     for i in range(5):
         for k in range(3):
-            b.cyl("y", -0.252, -0.246, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.03, "led_lens", sides=10)
-            b.cyl("y", -0.2535, -0.252, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.012, "flood_lit", sides=8)
+            x, z = -0.2 + i * 0.1, -0.1 + k * 0.1
+            b.box(x - 0.028, x + 0.028, -0.252, -0.246, z - 0.028, z + 0.028, "led_lens")
+            b.box(x - 0.011, x + 0.011, -0.2535, -0.252, z - 0.011, z + 0.011, "flood_lit")
 
 
 @model
