@@ -181,6 +181,14 @@ const ACOG_SIZE: f32 = 1.2;
 /// aimed shot's shove (`ACOG_AIM_SHOVE`) never brings it inside the near
 /// plane (0.03 m).
 const ACOG_EYE_RELIEF: f32 = 0.045;
+/// The camera's near plane (m), which the weapon shares away from its irons.
+const CAMERA_NEAR: f32 = 0.03;
+/// The weapon's own near plane (m) aimed on iron sights. Call of Duty draws
+/// the viewmodel with a near plane of a few millimetres, so the eye can sit
+/// right over a long receiver (an AK's dust cover) without slicing it: the
+/// rear sight stays large and close, as in Black Ops 3's KN-44 or Modern
+/// Warfare's AK, and the receiver under the eye drops out of the frame.
+const IRON_NEAR: f32 = 0.004;
 /// Share of an aimed shot's shove toward the eye kept with an ACOG.
 const ACOG_AIM_SHOVE: f32 = 0.35;
 /// How much higher than a red dot an ACOG's mount stands, in metres.
@@ -527,12 +535,12 @@ pub struct WeaponView {
     #[export]
     #[init(val = Vector3::new(0.0, 0.0, -0.12))]
     ads_position: Vector3,
-    /// How much further back the eye sits on the iron sights than on an
-    /// optic (`ads_position`), in metres: a long receiver like the AK's puts
-    /// the cheek on the stock behind its dust cover, so the cover's end and
-    /// the rear notch sit in front of the eye, not around it.
+    /// Vertical FOV (degrees) the weapon is drawn with aimed on its iron
+    /// sights; 0 keeps the usual 55. Call of Duty narrows a weapon's own
+    /// FOV as it comes up to aim, so the rear sight and post fill more of
+    /// the frame and the hands and receiver sides drop out of it.
     #[export]
-    iron_eye_back: f32,
+    iron_fov: f32,
     /// A built-in riflescope's eyepiece (view space): `x` the depth of its
     /// back face along the sight line, `y` its glass's radius, in metres;
     /// zero for none. Raising it, the eye sees the zoomed world in the
@@ -2661,6 +2669,10 @@ pub struct ViewmodelRig {
     views: Vec<Gd<WeaponView>>,
     /// The `viewmodel_scope_lens` shader global last set.
     scope_lens: Vector4,
+    /// The `viewmodel_near` shader global last set (0 before the first).
+    near: f32,
+    /// The `viewmodel_fov` shader global last set (0 before the first).
+    fov: f32,
     /// Whether the arms draw with the lens cut out (an ACOG is fitted).
     lens_clip: bool,
     /// The player's arms, holding the active view.
@@ -3723,9 +3735,25 @@ impl ViewmodelRig {
         self.pickup_dip = (self.pickup_dip - dt * 2.5).max(0.0);
         let bump = smoothstep(self.cycle_kick) * 0.4 + smoothstep(self.pickup_dip) * 0.6;
 
-        let (hip, hip_rot, aim, sprint_pos, sprint_rot, pivot, cycle_pos, cycle_rot, iron_back) = {
+        let (
+            hip,
+            hip_rot,
+            aim,
+            sprint_pos,
+            sprint_rot,
+            pivot,
+            cycle_pos,
+            cycle_rot,
+            irons,
+            iron_fov,
+        ) = {
             let v = view.bind();
-            let iron_back = if v.on_irons() { v.iron_eye_back } else { 0.0 };
+            let irons = v.on_irons();
+            let iron_fov = if irons && v.iron_fov > 0.0 {
+                v.iron_fov
+            } else {
+                effects::VIEWMODEL_FOV
+            };
             // An ACOG puts the eye just behind its eyepiece.
             let aim = match v.eyepiece_z {
                 Some(eyepiece) => Vector3::new(
@@ -3733,7 +3761,6 @@ impl ViewmodelRig {
                     v.ads_position.y,
                     -ACOG_EYE_RELIEF - eyepiece,
                 ),
-                None if v.on_irons() => v.ads_position - Vector3::new(0.0, 0.0, v.iron_eye_back),
                 None => v.ads_position,
             };
             (
@@ -3745,9 +3772,27 @@ impl ViewmodelRig {
                 v.pivot,
                 v.cycle_position,
                 v.cycle_rotation,
-                iron_back,
+                irons,
+                iron_fov,
             )
         };
+        let fov = effects::VIEWMODEL_FOV + (iron_fov - effects::VIEWMODEL_FOV) * ads;
+        if (fov - self.fov).abs() > 1e-4 {
+            self.fov = fov;
+            effects::set_viewmodel_fov(fov);
+            godot::classes::RenderingServer::singleton()
+                .global_shader_parameter_set("viewmodel_fov", &fov.to_variant());
+        }
+        let near = if irons {
+            CAMERA_NEAR + (IRON_NEAR - CAMERA_NEAR) * ads
+        } else {
+            CAMERA_NEAR
+        };
+        if (near - self.near).abs() > 1e-5 {
+            self.near = near;
+            godot::classes::RenderingServer::singleton()
+                .global_shader_parameter_set("viewmodel_near", &near.to_variant());
+        }
         let (sprint_pos, sprint_rot, hip, hip_rot) = if kind.is_pistol() {
             (sprint_pos, sprint_rot, hip, hip_rot)
         } else {
@@ -3892,11 +3937,6 @@ impl ViewmodelRig {
                 }
                 _ => None,
             };
-            // Aimed further back on a long receiver's irons, the body comes
-            // back with the eye, so the arms keep their reach to the grips
-            // and the firing elbow stays low instead of folding up into view.
-            arms.bind_mut()
-                .set_body_shift(Vector3::new(0.0, 0.0, iron_back * ads));
             arms.bind_mut().show_charge(self.keypad_case);
             arms.bind_mut().show_cutters(self.cutters);
             arms.bind_mut().follow(hold, 0.0, None, item, throw, ladder);

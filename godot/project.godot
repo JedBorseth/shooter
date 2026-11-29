@@ -302,6 +302,14 @@ viewmodel_key_color={
 "type": "color",
 "value": Color(1, 1, 1, 1)
 }
+viewmodel_fov={
+"type": "float",
+"value": 55.0
+}
+viewmodel_near={
+"type": "float",
+"value": 0.03
+}
 viewmodel_scope_lens={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
