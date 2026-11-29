@@ -32,6 +32,9 @@ const LOCATE_BELOW: f32 = 2.0;
 /// Snapping to the mesh weighs height this much more than ground distance,
 /// so a point by a balcony snaps to the floor it stands on.
 const HEIGHT_WEIGHT: f32 = 3.0;
+/// And never snaps to a surface farther above or below than this (a
+/// roof over a window, a floor under a catwalk), however near it lies.
+const SNAP_HEIGHT: f32 = 2.5;
 
 /// A point in the ground plane.
 pub fn flat(p: Vec3) -> Vec2 {
@@ -431,6 +434,9 @@ impl NavMesh {
                     }
                     let q = self.closest_on_poly(p, at);
                     let y = self.height(p, q);
+                    if (point.y - y).abs() > SNAP_HEIGHT {
+                        continue;
+                    }
                     let score = q.distance(at) + (point.y - y).abs() * HEIGHT_WEIGHT;
                     if best.is_none_or(|(s, bp, _)| score < s || (score == s && p < bp)) {
                         best = Some((score, p, Vec3::new(q.x, y, q.y)));
@@ -675,6 +681,26 @@ pub(crate) mod tests {
             }
         }
         soup
+    }
+
+    #[test]
+    fn never_snaps_to_a_surface_far_overhead() {
+        // A floor (x 0..2) and, past a gap, a roof 9 m up (x 3..5).
+        let mut soup = grid(2, 2, &[]);
+        let base = soup.vertices.len() as u32;
+        soup.vertices.extend([
+            Vec3::new(3.0, 9.0, 0.0),
+            Vec3::new(5.0, 9.0, 0.0),
+            Vec3::new(5.0, 9.0, 2.0),
+            Vec3::new(3.0, 9.0, 2.0),
+        ]);
+        soup.polygons.push(vec![base, base + 2, base + 1]);
+        soup.polygons.push(vec![base, base + 3, base + 2]);
+        let mesh = NavMesh::build(&soup);
+        let (_, on) = mesh.snap(Vec3::new(2.9, 0.0, 1.0), 1.0).unwrap();
+        assert!(on.y.abs() < 1e-5 && on.x <= 2.0, "{on}");
+        assert!(mesh.snap(Vec3::new(3.05, 0.0, 1.0), 0.1).is_none());
+        assert!(mesh.snap(Vec3::new(3.05, 8.8, 1.0), 0.1).is_some());
     }
 
     #[test]

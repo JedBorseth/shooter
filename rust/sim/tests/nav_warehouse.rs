@@ -27,9 +27,19 @@ const SOUP: &str = include_str!("data/warehouse.navsoup");
 const OFFICE: &str = "office";
 
 /// The rooms of the plan (`tools/warehouse_zombies_layout.py`): the five
-/// zones, and the substation pad outside the start room's windows, which
-/// players never reach.
-const REGIONS: [&str; 6] = [OFFICE, "production", "hall", "docks", "field", "pad"];
+/// zones, and the pockets outside windows players never reach: the
+/// substation pad outside the start room, and the two trailers backed onto
+/// the Stock Hall.
+const REGIONS: [&str; 8] = [
+    OFFICE,
+    "production",
+    "hall",
+    "docks",
+    "field",
+    "pad",
+    "trailer west",
+    "trailer east",
+];
 
 /// The rooms each door joins, in the server's order.
 const DOOR_JOINS: [(&str, &str); 6] = [
@@ -46,7 +56,9 @@ fn window_joins(window: usize) -> (&'static str, &'static str) {
     match window {
         0..=3 => ("pad", OFFICE),
         4 | 5 => ("field", "production"),
-        _ => ("docks", "hall"),
+        6 => ("docks", "hall"),
+        7 => ("trailer west", "hall"),
+        _ => ("trailer east", "hall"),
     }
 }
 
@@ -378,6 +390,8 @@ struct Chase {
     reached: Vec<Option<f32>>,
     /// Every island each walker stood on.
     visited: Vec<BTreeSet<u32>>,
+    /// Where each ended.
+    ends: Vec<Vec3>,
     worst_tick: u32,
     mean_tick: f64,
 }
@@ -409,6 +423,7 @@ fn chase(
             .collect(),
         worst_tick: 0,
         mean_tick: 0.0,
+        ends: Vec::new(),
     };
     let ticks = (seconds / TICK_DT) as u32;
     let began = Instant::now();
@@ -453,6 +468,7 @@ fn chase(
         out.worst_tick = out.worst_tick.max(spent);
     }
     out.mean_tick = began.elapsed().as_secs_f64() / f64::from(ticks);
+    out.ends = walkers.iter().map(|w| w.0).collect();
     out
 }
 
@@ -465,8 +481,9 @@ fn with_every_door_open_zombies_from_every_spawn_reach_a_player_in_every_zone() 
         for (i, reached) in run.reached.iter().enumerate() {
             assert!(
                 reached.is_some(),
-                "the zombie from {} never reached {zone}",
-                starts[i]
+                "the zombie from {} never reached {zone}: it ended at {}",
+                starts[i],
+                run.ends[i]
             );
         }
         let slowest = run.reached.iter().flatten().fold(0.0f32, |a, &b| a.max(b));
