@@ -65,7 +65,10 @@ void fragment() {
 	float canopy = (abs(rack.x) < CANOPY.x && abs(rack.y) < CANOPY.y) ? 0.5 : 0.0;
 	float u = fract(atan(r.x, -r.z) / TAU + 1.0);
 	float v = clamp(acos(clamp(r.y, -1.0, 1.0)) / PI, 0.004, 0.996) * 0.5 + canopy;
-	vec3 seen = textureLod(reflection, vec2(u, v), rough * 9.0).rgb;
+	// Near straight up or down the panorama's columns converge to a point:
+	// blur there so the pole shows no seam or pinch.
+	float pole = smoothstep(0.9, 0.995, abs(r.y));
+	vec3 seen = textureLod(reflection, vec2(u, v), max(rough * 7.0, pole * 7.0)).rgb;
 
 	vec3 metal = metal_color * (0.92 + 0.08 * streak);
 	metal = mix(metal, film_color, film * 0.6);

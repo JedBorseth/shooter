@@ -317,6 +317,9 @@ def extinguisher(x, z, yaw, m, base=WALK):
 # middle, the plain surface at the rim, so the edges melt into it. They bake
 # into the lightmap with the surface and cost nothing per pixel (no decals).
 RUST = (0.42, 0.2, 0.09)
+# Rust run on the black hull: darker, so it reads as rust on black paint, not
+# a glowing orange stripe.
+HULL_RUST = (0.24, 0.12, 0.06)
 STAIN_GAIN = 1.45
 DIRT = (0.2, 0.19, 0.17)
 OIL = (0.025, 0.025, 0.022)
@@ -782,15 +785,27 @@ def control_house(side: Side):
             else:
                 place("batten", x, ceil, z, 0.0, m)
                 lamp_light(x, ceil - 0.3, z, 2.3, 8.0, m)
-    place("switch_panel", -27.0, WALK, -26.3, 0.0, m, length=4.0, look="steel_grey")
+    place("switch_panel", -27.0, WALK, -26.3, 0.0, m, length=4.0, look="steel_grey", seed=1)
     blocker(-29.0, -25.0, WALK, 2.35, -26.65, -26.0, m)
-    place("switch_panel", -32.3, WALK, -20.0, PI / 2, m, length=3.0, look="steel_grey")
+    place("switch_panel", -32.3, WALK, -20.0, PI / 2, m, length=3.0, look="steel_grey", seed=2)
     blocker(-32.65, -32.0, WALK, 2.35, -21.5, -18.5, m)
-    crate_stack(-29.0, -17.5, m, base=WALK)
+    # Spare cable on drums in the switch room.
+    place("cable_reel", -31.85, WALK, -15.95, PI / 2, m)
+    place("cable_reel", -31.85, WALK, -17.25, PI / 2 + 0.08, m)
+    blocker(-32.65, -31.1, WALK, WALK + 1.5, -17.85, -15.35, m, "wood")
     place("table_chairs", -30.0, WALK, -7.0, 0.0, m)
     blocker(-30.6, -29.4, WALK, 0.78, -7.45, -6.55, m, "wood")
-    place("kitchen_counter", -32.3, WALK, -10.0, PI / 2, m)
-    blocker(-32.65, -32.0, WALK, 0.95, -12.0, -8.0, m, "wood")
+    place("kitchenette", -32.33, WALK, -10.0, PI / 2, m, length=3.2)
+    blocker(-32.65, -32.0, WALK, WALK + 0.9, -10.95, -8.4, m, "wood")
+    blocker(-32.65, -32.0, WALK, WALK + 1.75, -11.6, -10.95, m)
+    place("wall_tv", -21.36, WALK + 1.9, -3.3, -PI / 2, m)
+    # A second table, a drinks machine, a sofa under the south window.
+    place("table_chairs", -26.5, WALK, -7.4, 0.3, m)
+    blocker(-27.1, -25.9, WALK, 0.78, -7.85, -6.95, m, "wood")
+    place("vending_machine", -21.8, WALK, -5.0, -PI / 2, m)
+    blocker(-22.2, -21.35, WALK, WALK + 1.83, -5.45, -4.55, m)
+    place("sofa", -24.0, WALK, -2.85, PI, m)
+    blocker(-25.0, -23.0, WALK, WALK + 0.6, -3.27, -2.35, m, "wood")
     place("notice_board", -21.4, WALK + 1.4, -11.0, -PI / 2, m)
     extinguisher(-21.6, -4.0, -PI / 2, m)
     # Upstairs: the control room (Blue) or the test lab (Red), and the office.
@@ -800,8 +815,8 @@ def control_house(side: Side):
             place("troffer", tx, 7.38 - 0.0085, tz, PI / 2, m)
             lamp_light(tx, 7.1, tz, 2.2, 8.0, m)
     if not m:
-        place("console", -27.5, UPPER, -4.2, PI, m, length=6.0)
-        place("console", -27.5, UPPER, -8.0, PI, m, length=4.0)
+        place("console", -27.5, UPPER, -4.2, PI, m, length=6.0, seed=1)
+        place("console", -27.5, UPPER, -8.0, PI, m, length=4.0, seed=2)
     else:
         place("lab_bench", -27.5, UPPER, -4.2, PI, m, length=6.0)
         place("lab_bench", -27.5, UPPER, -8.0, PI, m, length=4.0)
@@ -811,7 +826,8 @@ def control_house(side: Side):
     blocker(-30.6, -29.4, UPPER, UPPER + 0.78, -20.45, -19.55, m, "wood")
     place("wardrobe", -32.3, UPPER, -24.0, PI / 2, m)
     blocker(-32.65, -31.95, UPPER, UPPER + 2.0, -24.8, -23.2, m, "wood")
-    crate_stack(-26.0, -16.0, m, base=UPPER)
+    place("water_cooler", -26.0, UPPER, -12.4, PI, m)
+    blocker(-26.25, -25.75, UPPER, UPPER + 1.45, -12.65, -12.12, m)
     # The roof: plant and an antenna mast.
     r = 7.65
     for x, z in ((-30.0, -20.0), (-25.0, -9.0)):
@@ -825,10 +841,6 @@ def _tile_centre(x, z, x0, z0):
     """The centre of the suspended-ceiling tile (0.6 m along x, 1.2 m along z,
     laid from x0, z0: see _tiles) nearest (x, z), where a light panel sits."""
     return x0 + (math.floor((x - x0) / 0.6) + 0.5) * 0.6, z0 + (math.floor((z - z0) / 1.2) + 0.5) * 1.2
-
-
-def crate_stack(x0, z0, m, base=STREET):
-    K.crate_stack(x0, z0, m, base)
 
 
 # --- The meter shed (Red: the foam store), the substation, the transformer compound ----------
@@ -848,7 +860,7 @@ def meter_shed(side: Side):
     else:
         drums(-15.0, -11.2, 0.0, 4, m, WALK)
     blocker(-16.3, -13.7, WALK, 1.1, -11.9, -10.3, m)
-    place("switch_panel", -16.6, WALK, -4.0, PI / 2, m, length=2.4)
+    place("switch_panel", -16.6, WALK, -4.0, PI / 2, m, length=2.4, seed=3)
     blocker(-16.65, -16.0, WALK, 2.35, -5.2, -2.8, m)
 
 
@@ -901,10 +913,10 @@ def pump_house(side: Side):
     # The export pumps (east room): two sets and their control panel, as one block.
     for x in (4.4, 6.2):
         place("pump_unit", x, WALK, -29.3, 0.0, m, look=pump_look, length=3.2)
-    place("switch_panel", 5.25, WALK, -27.85, PI, m, length=3.4)
+    place("switch_panel", 5.25, WALK, -27.85, PI, m, length=3.4, seed=4)
     blocker(3.5, 7.0, WALK, 2.4, -31.0, -27.5, m)
     # Switch panels (west room).
-    place("switch_panel", -3.0, WALK, -33.5, 0.0, m, length=3.0)
+    place("switch_panel", -3.0, WALK, -33.5, 0.0, m, length=3.0, seed=5)
     blocker(-4.5, -1.5, WALK, 2.35, -34.5, -32.5, m)
     if m:
         place("foam_unit", 4.5, WALK, -34.2, 0.0, m)
@@ -1036,7 +1048,7 @@ def pump_shed(side: Side):
     blocker(-16.8, -14.2, WALK, 1.2, 15.4, 19.4, m)
     tube([(-14.2, 1.0, 16.0), (-12.0, 1.0, 16.0), (-12.0, 3.4, 16.0), (-20.6, 3.4, 16.0)], 0.12, "pipe_grey", m,
          sides=8, detail=False)
-    place("switch_panel", -20.6, WALK, 19.0, PI / 2, m, length=2.0)
+    place("switch_panel", -20.6, WALK, 19.0, PI / 2, m, length=2.0, seed=6)
     blocker(-20.65, -20.0, WALK, 2.35, 18.0, 20.0, m)
     place("batten", -15.0, 3.8, 17.5, PI / 2, m)
     lamp_light(-15.0, 3.5, 17.5, 3.0, 8.0, m)
@@ -1132,11 +1144,11 @@ def meter_cabinet(u, s, k, m):
                            (w0 - 0.02, w0, h0, h1), (w1, w1 + 0.02, h0, h1)):
         rack_box(a0, a1, *vb(0.1, 0.112), y0, y1, "trim_black", None, m, detail=True)
     rack_box(w0, w1, *vb(0.092, 0.095), h0, h1, "glass_wired", None, m, detail=True)
-    for j in range(1, 9):
-        a = w0 + (w1 - w0) * j / 9
+    for j in range(1, 6):
+        a = w0 + (w1 - w0) * j / 6
         rack_box(a - 0.0012, a + 0.0012, *vb(0.0895, 0.0915), h0, h1, "steel_dark", None, m, detail=True)
-    for j in range(1, 13):
-        y = h0 + (h1 - h0) * j / 13
+    for j in range(1, 8):
+        y = h0 + (h1 - h0) * j / 8
         rack_box(w0, w1, *vb(0.0895, 0.0915), y - 0.0012, y + 0.0012, "steel_dark", None, m, detail=True)
     # The batch controller behind it.
     for a0, a1, y0, y1 in ((w0 - 0.02, w1 + 0.02, h0 - 0.02, h0), (w0 - 0.02, w1 + 0.02, h1, h1 + 0.02),
@@ -1572,10 +1584,37 @@ def whiteboard(x, y, z, yaw, m, w=1.8, h=1.1):
                detail=True)
     cx, cz = local(x, z, yaw, 0.0, 0.032)
     turned_box(cx, cz, w / 2, 0.003, yaw, y - h / 2, y + h / 2, "sign_white", None, m, detail=True)
-    for k, (dx, ww) in enumerate(((-0.45, 0.5), (-0.3, 0.7), (0.2, 0.45), (-0.4, 0.35))):
-        bx, bz = local(x, z, yaw, dx * w / 1.8, 0.036)
-        turned_box(bx, bz, ww / 2, 0.002, yaw, y + 0.3 - k * 0.16, y + 0.32 - k * 0.16,
-                   ("sign_blue", "trim_black", "hazard_red", "trim_black")[k], None, m, detail=True)
+    # Writing: a heading, short lists in black, blue and red, a table drawn
+    # on the right, magnets, a sheet held up by two of them.
+    rng = random.Random(round(x * 10 + z))
+    lx0 = -w / 2 + 0.08
+    rows = [(0.0, 0.42, "sign_blue", 0.02)]
+    yy = h / 2 - 0.2
+    for g, col in enumerate(("trim_black", "sign_blue", "hazard_red")):
+        for k in range(rng.randint(2, 3)):
+            rows.append((yy, rng.uniform(0.12, 0.42), col, 0.012))
+            yy -= 0.06
+        yy -= 0.04
+    for k, (dy, ww, col, th) in enumerate(rows):
+        ry = y + h / 2 - 0.1 if k == 0 else y + dy
+        bx, bz = local(x, z, yaw, lx0 + ww / 2 + (0.0 if k == 0 else 0.04), 0.036)
+        turned_box(bx, bz, ww / 2, 0.002, yaw, ry - th / 2, ry + th / 2, col, None, m, detail=True)
+    gx0, gx1 = w * 0.08, w / 2 - 0.08
+    for j in range(4):
+        gy = y + h / 2 - 0.2 - j * 0.12
+        bx, bz = local(x, z, yaw, (gx0 + gx1) / 2, 0.036)
+        turned_box(bx, bz, (gx1 - gx0) / 2, 0.002, yaw, gy - 0.004, gy + 0.004, "trim_black", None, m, detail=True)
+    for j in range(3):
+        gx = gx0 + j * (gx1 - gx0) / 2
+        bx, bz = local(x, z, yaw, gx, 0.036)
+        turned_box(bx, bz, 0.004, 0.002, yaw, y + h / 2 - 0.56, y + h / 2 - 0.2, "trim_black", None, m, detail=True)
+    for j, (mx, my, col) in enumerate(((-0.25, -0.3, "hazard_red"), (0.1, -0.33, "sign_blue"),
+                                       (0.32, -0.3, "safety_yellow"))):
+        bx, bz = local(x, z, yaw, mx * w / 1.8, 0.04)
+        turned_box(bx, bz, 0.018, 0.006, yaw, y + my * h / 1.1 - 0.018, y + my * h / 1.1 + 0.018, col, None, m,
+                   detail=True)
+    bx, bz = local(x, z, yaw, 0.21 * w / 1.8, 0.037)
+    turned_box(bx, bz, 0.105, 0.002, yaw, y - h / 2 + 0.06, y - h / 2 + 0.36, "paper_white", None, m, detail=True)
     tx, tz = local(x, z, yaw, 0.0, 0.06)
     turned_box(tx, tz, w * 0.4, 0.04, yaw, y - h / 2 - 0.06, y - h / 2 - 0.03, "steel_galv", None, m, detail=True)
 
@@ -1635,7 +1674,7 @@ def interiors(side: Side):
     # The mess: staff lockers, a microwave on the counter.
     place("locker_bank", -31.3, WALK, -13.63, 0.0, m, length=2.4, look="locker_grey" if not m else "locker_blue")
     blocker(-32.5, -30.1, WALK, WALK + 1.85, -13.88, -13.38, m)
-    prop("microwave", -32.3, WALK + 0.95, -9.2, PI / 2, m, scale=0.5)
+    prop("microwave", -32.3, WALK + 0.9, -10.75, PI / 2, m, scale=0.5)
     # Upstairs: filing cabinets in the office and the control room.
     for x in (-30.5, -29.9):
         place("filing_cabinet", x, up_floor, -26.34, 0.0, m)
@@ -1710,6 +1749,30 @@ def _dado(axis, face, d, a0, a1, y, cuts, look, m, h=0.85):
                 deco(g0, g1, y0, y1, s0, s1, lk, m, detail=True, faces=sides)
 
 
+def _trunking(axis, face, d, a0, a1, y, cuts, m):
+    """White PVC trunking round a room at desk height (its foot at y), proud
+    of the wall face, with a double socket every 2.4 m; broken at doors."""
+    spans = [(a0, a1)]
+    for c0, c1 in cuts:
+        spans = [piece for s0, s1 in spans
+                 for piece in ((s0, min(s1, c0)), (max(s0, c1), s1)) if piece[1] - piece[0] > 0.3]
+    t0, t1 = sorted((face, face + d * 0.05))
+    p0, p1 = sorted((face + d * 0.05, face + d * 0.058))
+    for s0, s1 in spans:
+        if axis == "x":
+            deco(s0, s1, y, y + 0.11, t0, t1, "plastic_white", m, detail=True)
+        else:
+            deco(t0, t1, y, y + 0.11, s0, s1, "plastic_white", m, detail=True)
+        n = int((s1 - s0) / 2.4)
+        for k in range(n):
+            a = s0 + (k + 0.5) * (s1 - s0) / n
+            for da in (-0.045, 0.045):
+                if axis == "x":
+                    deco(a + da - 0.035, a + da + 0.035, y + 0.02, y + 0.09, p0, p1, "plastic_white", m, detail=True)
+                else:
+                    deco(p0, p1, y + 0.02, y + 0.09, a + da - 0.035, a + da + 0.035, "plastic_white", m, detail=True)
+
+
 def _tiles(x0, x1, z0, z1, y, m, seed):
     """A suspended ceiling: 1.2 x 0.6 m mineral tiles a shade apart, laid just
     under the plaster ceiling at y, and the T-bar grid between them."""
@@ -1759,6 +1822,16 @@ def fit_out(side: Side):
             ("x", -12.12, -1, wx0, wx1, up_doors), ("x", -11.88, 1, wx0, wx1, up_doors),
             ("x", wz1, -1, wx0, wx1, []), ("z", wx0, 1, -11.88, wz1, []), ("z", wx1, -1, -11.88, wz1, [])):
         _dado(axis, face, d, a0, a1, UPPER, cuts, dado, m)
+    # Trunking with sockets at desk height round the offices, the control
+    # room, the mess, and the switch room.
+    for axis, face, d, a0, a1, cuts, y in (
+            ("x", wz0, 1, wx0, wx1, [], UPPER + 0.95), ("z", wx0, 1, wz0, -12.12, [], UPPER + 0.95),
+            ("x", -12.12, -1, wx0, wx1, up_doors, UPPER + 0.95), ("x", -11.88, 1, wx0, wx1, up_doors, UPPER + 0.95),
+            ("z", wx0, 1, -11.88, wz1, [], UPPER + 0.95), ("z", wx1, -1, -11.88, wz1, [], UPPER + 0.95),
+            ("x", wz1, -1, wx0, wx1, [(-30.0, -28.4)], WALK + 0.95), ("z", wx1, -1, split_s, wz1, [(-8.0, -6.6)],
+                                                                      WALK + 0.95),
+            ("x", wz0, 1, wx0, wx1, [(-28.0, -26.4)], WALK + 0.95)):
+        _trunking(axis, face, d, a0, a1, y, cuts, m)
     # Suspended ceilings upstairs and in the mess (the switch room keeps its
     # open slab for the cable trays).
     _tiles(wx0, wx1, wz0, -12.12, 7.38, m, 11)
@@ -1788,12 +1861,29 @@ def fit_out(side: Side):
     u = UPPER
     prop("office_desk", -25.0, u, -26.1, PI, m)
     blocker(-26.0, -24.0, u, u + 0.79, -26.65, -25.65, m, "wood")
-    prop("tv", -25.3, u + 0.79, -26.25, PI, m, scale=0.8)
-    prop("plastic_chair", -25.1, u, -25.1, 0.25, m)
+    place("desk_setup", -25.0, u + 0.79, -25.95, 0.0, m)
+    place("office_chair", -25.1, u, -25.05, PI + 0.25, m, turn=0.3)
     prop("office_desk", -32.15, u, -15.0, -PI / 2, m)
     blocker(-32.65, -31.65, u, u + 0.79, -16.0, -14.0, m, "wood")
-    prop("tv", -32.3, u + 0.79, -14.6, -PI / 2, m, scale=0.8)
-    prop("plastic_chair", -31.1, u, -15.3, PI / 2 + 0.3, m)
+    place("desk_setup", -32.0, u + 0.79, -15.0, PI / 2, m, screens=1)
+    place("office_chair", -31.15, u, -15.3, -PI / 2 + 0.3, m, turn=0.9)
+    # A printer and a plan chest of drawings, the site plan on the wall.
+    # A pair of desks back to back, and the meeting table with its chairs.
+    for z, yaw in ((-23.4, 0.0), (-24.2, PI)):
+        place("desk", -28.4, u, z, yaw, m)
+        place("desk_setup", -28.4, u + 0.75, z + (0.05 if yaw == 0.0 else -0.05), yaw, m, screens=1 + (yaw > 0))
+        place("office_chair", -28.3, u, z + (0.75 if yaw == 0.0 else -0.75), yaw + PI + 0.2, m, turn=yaw)
+    blocker(-29.2, -27.6, u, u + 0.75, -24.6, -23.0, m, "wood")
+    place("meeting_table", -25.8, u, -19.0, 0.0, m)
+    blocker(-27.0, -24.6, u, u + 0.74, -19.55, -18.45, m, "wood")
+    for x in (-26.6, -25.8, -25.0):
+        for z, yaw in ((-20.05, 0.0), (-17.95, PI)):
+            place("office_chair", x, u, z, yaw + 0.15 * (x + 25.8), m, turn=x)
+    place("printer", -28.7, u, -26.3, 0.0, m)
+    blocker(-29.0, -28.4, u, u + 1.12, -26.65, -26.0, m)
+    place("plan_chest", -21.82, u, -25.6, -PI / 2, m)
+    blocker(-22.3, -21.35, u, u + 0.9, -26.25, -24.95, m)
+    place("notice", -32.64, u + 1.55, -19.6, PI / 2, m, w=1.3, h=0.85, look="paper_white")
     prop("steel_shelves", -32.4, u, -18.2, PI / 2, m)
     blocker(-32.65, -32.2, u, u + 1.8, -18.7, -17.7, m)
     for k, dy in enumerate((0.02, 0.62, 1.22)):
@@ -1825,6 +1915,32 @@ def fit_out(side: Side):
     prop("metal_rack", 8.35, WALK, -27.0, -PI / 2, m)
     blocker(8.05, 8.65, WALK, WALK + 1.9, -27.5, -26.5, m)
     place("notice_board", 8.65, WALK + 1.4, -24.6, -PI / 2, m)
+    # The control room: operators' chairs at the consoles, the overview
+    # screen on the west wall. (Red's lab: the same chairs at its benches.)
+    for x, z, turn in ((-29.6, -5.15, 0.2), (-27.4, -5.3, 1.1), (-25.4, -5.1, 2.3), (-28.4, -8.95, 0.7),
+                       (-26.6, -9.05, 1.6)):
+        place("office_chair", x, u, z, 0.15 * (x + 27.5), m, turn=turn)
+    place("wall_tv", -32.64, u + 1.75, -7.0, PI / 2, m, scale=1.6)
+    # Safety stations: first aid in the mess and switch room, an eyewash by
+    # the fire pumps, a single-line diagram in the switch room.
+    place("first_aid", -21.36, WALK + 1.5, -12.95, -PI / 2, m)
+    place("first_aid", -32.64, WALK + 1.6, -22.9, PI / 2, m)
+    place("first_aid", 8.64, WALK + 1.4, -30.0, -PI / 2, m, eyewash=True)
+    place("first_aid", -20.64, WALK + 1.5, 15.6, PI / 2, m)
+    place("notice", -30.8, WALK + 1.75, -14.13, PI, m, w=0.9, h=0.62)
+    # The workshop: a pillar drill and a bench grinder by the south wall, a
+    # parts washer by the north door. The drum store: a pallet truck and a
+    # drum trolley.
+    place("pillar_drill", -30.6, WALK, 20.1, PI, m)
+    blocker(-30.85, -30.35, WALK, WALK + 1.8, 19.7, 20.65, m)
+    place("bench_grinder", -32.1, WALK, 18.4, PI / 2, m)
+    blocker(-32.3, -31.9, WALK, WALK + 1.1, 18.15, 18.65, m)
+    place("parts_washer", -29.6, WALK, 6.85, 0.0, m)
+    blocker(-30.05, -29.15, WALK, WALK + 1.1, 6.35, 7.2, m)
+    place("pallet_truck", -18.0, WALK, 12.6, 0.15, m)
+    place("spill_kit", -13.85, WALK, 9.9, -PI / 2, m)
+    blocker(-14.25, -13.35, WALK, WALK + 1.0, 9.55, 10.25, m)
+    place("drum_trolley", -20.45, WALK, 13.3, PI / 2, m)
     # The mess: a whiteboard rota and a clock over the table, a bin.
     whiteboard(-27.0, WALK + 1.45, -2.35, PI, m, w=1.4, h=0.9)
     wall_clock(-29.5, WALK + 2.55, -2.35, PI, m)
@@ -1920,11 +2036,11 @@ def weathering(side: Side):
         if rng.random() < 0.65:
             length = rng.uniform(1.0, 5.0)
             streak(x, SEA + 7.3, -40.5, 0.0, rng.uniform(0.18, 0.45), length, "hull_black", m,
-                   w=rng.uniform(0.2, 0.6))
+                   color=HULL_RUST, w=rng.uniform(0.2, 0.6))
             turned_box(x, -40.47, 0.12, 0.03, 0.0, SEA + 7.25, SEA + 7.4, "trim_black", None, m, detail=True)
         x += rng.uniform(3.0, 11.0)
     for x in (-44.0, -24.0):
-        streak(x, SEA + 7.2, -40.5, 0.0, 0.7, 4.2, "hull_black", m, w=0.65, seed=3)
+        streak(x, SEA + 7.2, -40.5, 0.0, 0.7, 4.2, "hull_black", m, color=HULL_RUST, w=0.55, seed=3)
     # Scuffs on the hull where it rides against the quay's fenders.
     for x in range(-40, -21, 5):
         band((x - 0.2, -40.48), (x + 1.2, -40.48), 0.0, SEA + 0.1, SEA + 1.9, "hull_black", m,

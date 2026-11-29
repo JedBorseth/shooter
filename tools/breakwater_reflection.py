@@ -4,7 +4,7 @@ A mirror finish reads by what it reflects. The map has no reflection probes
 on Medium (a probe on High cost 0.45 ms and the barrels still read as a
 smear), so shaders/polished_alu.gdshader reflects a panorama baked from the
 map itself: two equirectangular views stacked in one texture,
-godot/assets/maps/breakwater/alu_reflection.png (1024 x 1024),
+godot/assets/maps/breakwater/alu_reflection.png (2048 x 2048),
 
 - top half: the truck yard, from beside the gate (the yard and lorry park
   tankers, and any tanker in the open);
@@ -20,7 +20,7 @@ capture; it holds the realism GPU lock if one is given in GPU_LOCK):
     python3 tools/breakwater_reflection.py            # capture and compose
     python3 tools/breakwater_reflection.py --compose  # compose existing faces
 
-Each view is six 90-degree faces at 512 x 512 taken with
+Each view is six 90-degree faces at 1024 x 1024 taken with
 godot/tests/capture_view.gd at the map's Medium look, with the exposure the
 first face settled on held for the rest (CAPTURE_FREEZE), so the two views
 keep their true brightness against each other. Faces are composed with
@@ -40,7 +40,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "godot/assets/maps/breakwater/alu_reflection.png"
 FACES_DIR = Path(os.environ.get("FACES_DIR", REPO / "godot/.godot/breakwater_reflection"))
-WIDTH = 1024
+WIDTH = 2048
 # Where each view is taken: feet position (the eye is 1.68 m above: 2.3 m,
 # a barrel's middle). The yard view stands clear of the yard's tanker; the
 # rack view in the bay's drive lane beside Blue's tanker.
@@ -55,7 +55,7 @@ def capture() -> None:
     env = dict(os.environ, CAPTURE_DIR=str(FACES_DIR), CAPTURE_PRESET="medium", CAPTURE_MAP="breakwater",
                CAPTURE_VIEWS=views, CAPTURE_SETTLE="4", CAPTURE_FREEZE="1")
     cmd = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", "godot", "--path", str(REPO / "godot"),
-           "--resolution", "512x512", "--audio-driver", "Dummy", "--script", "res://tests/capture_view.gd"]
+           "--resolution", "1024x1024", "--audio-driver", "Dummy", "--script", "res://tests/capture_view.gd"]
     if os.environ.get("GPU_LOCK"):
         cmd = ["flock", os.environ["GPU_LOCK"], *cmd]
     subprocess.run(cmd, env=env, check=True)
@@ -67,7 +67,7 @@ def _load(path: Path) -> np.ndarray:
     raw = subprocess.run(["convert", str(path), "-depth", "8", "rgb:-"], capture_output=True, check=True).stdout
     img = np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(np.float32)
     # Paint the crosshair out of the middle with the ring round it.
-    c, r = w // 2, 22
+    c, r = w // 2, max(22, w // 23)
     ring = np.concatenate([img[c - r - 4:c - r, c - r:c + r].reshape(-1, 3),
                            img[c + r:c + r + 4, c - r:c + r].reshape(-1, 3)])
     img[c - r:c + r, c - r:c + r] = np.median(ring, axis=0)

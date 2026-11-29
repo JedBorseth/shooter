@@ -157,7 +157,9 @@ LOOKS: dict[str, dict] = {
     # glass: the interior shows through), cab interior trim, bumper, mirror
     # glass, brushed aluminium (fuel tank, rails, couplers), dust caps, and
     # the red contour tape.
-    "glass_cab": {"special": "glass", "color": (0.03, 0.045, 0.05), "alpha": 0.55},
+    "glass_cab": {"special": "glass", "color": (0.05, 0.07, 0.075), "alpha": 0.4},
+    # Room kit (tools/breakwater_furniture.py): chair fabric, kitchen worktop.
+    "seat_fabric": _p((0.1, 0.11, 0.13), 0.9), "worktop": _p((0.46, 0.44, 0.41), 0.45),
     "cab_trim": _p((0.15, 0.155, 0.16), 0.8), "cab_lining": _p((0.42, 0.42, 0.41), 0.9),
     "seat_cab": _p((0.08, 0.08, 0.09), 0.85), "cab_bar": _p((0.11, 0.115, 0.12), 0.4),
     "bumper_grey": _p((0.19, 0.195, 0.2), 0.55), "mirror_glass": _p((0.62, 0.64, 0.66), 0.04, 1),
@@ -447,7 +449,7 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
         for i in range(n):
             ta, tb = 2 * PI * (i + 0.37 * bi) / n, 2 * PI * (i + 1 + 0.37 * bi) / n
             tone = rng.uniform(0.0, 0.14)
-            dark = 0.1 + 0.25 * (d1 / r) ** 3  # weathering darkens toward the rim
+            dark = 0.06 + 0.14 * (d1 / r) ** 3  # weathering darkens toward the rim
             verts, mix, faces = [], [], []
             m_ = max(2, int((tb - ta) / (2 * PI / 48)) + 1)
             for j in range(m_ + 1):
@@ -578,7 +580,7 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
         for off in (-0.35, 0.35):
             for dy in (0.04, 0.1):
                 pts.append((cw * d + vx * off, roof_y(d) + dy, sw * d + vz * off))
-    b.hull(pts, "grate")
+    b.hull(pts, "tread_plate")
     for off in (-0.42, 0.42):
         rail = [(cw * d + vx * off, roof_y(d) + 1.05, sw * d + vz * off) for d in (w0, w1)]
         b.tube(rail, 0.024, "pipe_silver", sides=6, detail=False)
@@ -589,7 +591,7 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
     # The gauging platform at the walkway's head, the gauge hatch on its
     # neck (lid, hinge, yellow lever), the float gauge's head at the rim.
     gx, gz = cw * (w1 - 0.4), sw * (w1 - 0.4)
-    b.cyl("y", roof_y(w1 - 0.4), roof_y(w1 - 0.4) + 0.12, (gx, gz), 0.55, "grate", sides=16)
+    b.cyl("y", roof_y(w1 - 0.4), roof_y(w1 - 0.4) + 0.12, (gx, gz), 0.55, "tread_plate", sides=16)
     b.cyl("y", roof_y(w1 - 0.4) + 0.12, roof_y(w1 - 0.4) + 0.45, (gx + vx * 0.25, gz + vz * 0.25), 0.1, "steel_grey",
           sides=12)
     b.cyl("y", roof_y(w1 - 0.4) + 0.45, roof_y(w1 - 0.4) + 0.5, (gx + vx * 0.25, gz + vz * 0.25), 0.13, "steel_grey",
@@ -797,23 +799,37 @@ def pump_unit(b: Model, look="steel_blue", length=2.6):
 
 
 @model
-def switch_panel(b: Model, length=3.0, look="steel_grey"):
-    """A row of switchgear cabinets 2.2 m tall, facing +z."""
+def switch_panel(b: Model, length=3.0, look="steel_grey", seed=0):
+    """A row of switchgear cabinets 2.2 m tall, facing +z. Each cabinet's
+    front differs: some carry an LCD and indicator lamps, some analogue
+    meters and a selector switch."""
     hl = length / 2
+    rng = random.Random(seed * 31 + int(length * 10))
     b.box(-hl, hl, 0.0, 2.2, -0.3, 0.3, look, bevel=0.01)
     n = max(1, int(length / 0.8))
     for k in range(n):
         x = -hl + (k + 0.5) * length / n
         b.box(x - 0.36, x + 0.36, 0.1, 2.1, 0.3, 0.32, look, detail=True)
-        # A dim LCD with a few lit readouts, not a flat glowing square.
-        b.box(x - 0.12, x + 0.12, 1.5, 1.7, 0.32, 0.34, "screen_process", detail=True)
-        for j, (y, w, lk) in enumerate(((1.66, 0.18, "screen_header"), (1.6, 0.12, "screen_line"),
-                                        (1.55, 0.15, "screen_level"))):
-            b.box(x - 0.1, x - 0.1 + w, y - 0.008, y + 0.008, 0.34, 0.343, lk, detail=True)
+        if rng.random() < 0.55:
+            # A dim LCD with a few lit readouts, and indicator lamps.
+            b.box(x - 0.12, x + 0.12, 1.5, 1.7, 0.32, 0.34, "screen_process", detail=True)
+            for j, (y, lk) in enumerate(((1.66, "screen_header"), (1.6, "screen_line"), (1.55, "screen_level"))):
+                w = rng.uniform(0.08, 0.2)
+                b.box(x - 0.1, x - 0.1 + w, y - 0.008, y + 0.008, 0.34, 0.343, lk, detail=True)
+            lamps = rng.sample(["led_amber", "signal_red", "signal_walk", "lamp_day"], 3)
+        else:
+            # Two analogue meters (white dials with a needle) over a selector.
+            for j, xx in enumerate((x - 0.13, x + 0.13)):
+                b.box(xx - 0.09, xx + 0.09, 1.52, 1.7, 0.32, 0.335, "trim_black", detail=True)
+                b.box(xx - 0.075, xx + 0.075, 1.535, 1.685, 0.335, 0.338, "sign_white", detail=True)
+                b.box(xx - 0.003, xx + 0.003, 1.56, 1.66, 0.338, 0.341, "trim_black", detail=True)
+            b.cyl("z", 0.32, 0.37, (x, 1.42), 0.035, "trim_black", sides=8, detail=True)
+            lamps = rng.sample(["led_amber", "signal_red", "signal_walk"], 2) + ["trim_black"]
         b.box(x + 0.25, x + 0.29, 0.9, 1.2, 0.32, 0.36, "trim_black", detail=True)
         for j in range(3):
-            b.cyl("z", 0.32, 0.36, (x - 0.15 + j * 0.15, 1.3), 0.025, ("led_amber", "signal_red", "signal_walk")[j],
-                  sides=6, detail=True)
+            b.cyl("z", 0.32, 0.36, (x - 0.15 + j * 0.15, 1.3), 0.025, lamps[j], sides=6, detail=True)
+        b.box(x - 0.3, x - 0.12, 1.85, 1.92, 0.32, 0.323, "sign_white", detail=True)
+        b.box(x - 0.29, x - 0.13, 1.88, 1.89, 0.323, 0.325, "trim_black", detail=True)
         # The back: bolted rear covers with vent louvres and a rating plate.
         b.box(x - 0.36, x + 0.36, 0.1, 2.1, -0.32, -0.3, look, detail=True)
         for j in range(5):
@@ -982,10 +998,13 @@ def canopy_flood(b: Model):
     for x0, x1 in ((-0.3, -0.27), (0.27, 0.3)):
         b.box(x0, x1, -0.256, -0.24, -0.17, 0.17, "fitting_grey")
     b.box(-0.27, 0.27, -0.246, -0.24, -0.17, 0.17, "led_board")
+    # Seen from 4 m and more below, square lenses read as the round ones
+    # (each optic: 24 triangles, not 64).
     for i in range(5):
         for k in range(3):
-            b.cyl("y", -0.252, -0.246, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.03, "led_lens", sides=10)
-            b.cyl("y", -0.2535, -0.252, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.012, "flood_lit", sides=8)
+            x, z = -0.2 + i * 0.1, -0.1 + k * 0.1
+            b.box(x - 0.028, x + 0.028, -0.252, -0.246, z - 0.028, z + 0.028, "led_lens")
+            b.box(x - 0.011, x + 0.011, -0.2535, -0.252, z - 0.011, z + 0.011, "flood_lit")
 
 
 @model
@@ -1351,11 +1370,24 @@ def lathe(b: Model, look="steel_green"):
     # Lead screw, feed rod, and the splash guard behind the bed.
     for y in (0.92, 0.82):
         b.cyl("x", -0.85, 1.45, (y, 0.29), 0.014, "steel_galv", sides=6, detail=True)
-    b.box(-0.85, 1.45, 1.02, 1.55, -0.45, -0.43, "steel_galv")
+    # The splash guard: a folded sheet with its top flange turned forward,
+    # stiffening ribs on its back, a coolant pipe over it to the tool, the
+    # chuck guard on its hinge, and a work lamp on a jointed arm.
+    b.box(-0.85, 1.45, 1.02, 1.45, -0.45, -0.435, "steel_galv")
+    b.box(-0.85, 1.45, 1.43, 1.46, -0.45, -0.36, "steel_galv")
+    for x in (-0.6, 0.0, 0.6, 1.2):
+        b.box(x - 0.015, x + 0.015, 1.02, 1.43, -0.48, -0.45, "steel_galv", detail=True)
+    b.tube([(-0.5, 1.45, -0.4), (-0.4, 1.5, -0.2), (-0.1, 1.35, 0.0), (-0.02, 1.27, 0.02)], 0.012, "trim_black",
+           sides=4, detail=True)
+    b.hull([(x, y, z) for x in (-0.8, -0.58) for y, z in ((1.3, -0.2), (1.52, -0.12), (1.52, 0.12), (1.3, 0.22))],
+           "safety_yellow", detail=False)
+    b.tube([(-1.45, 1.55, -0.2), (-1.4, 1.95, -0.3), (-1.0, 1.85, 0.0), (-0.9, 1.7, 0.05)], 0.015, "trim_black",
+           sides=5, detail=True)
+    b.cyl("y", 1.62, 1.72, (-0.9, 0.05), 0.06, "trim_black", sides=10, detail=True)
 
 
 @model
-def console(b: Model, length=3.0):
+def console(b: Model, length=3.0, seed=0):
     """A control-room operator desk facing -z (the operator sits at +z): a
     laminate top on cabinets with vents, a row of monitors on stands (thin
     bezels, dim process displays), keyboards with key rows, mice, a phone,
@@ -1384,16 +1416,35 @@ def console(b: Model, length=3.0):
 
         panel(-0.29, 0.29, 0.86, 1.2, -0.03, 0.0, "trim_black", detail=False)
         panel(-0.275, 0.275, 0.875, 1.185, 0.0, 0.004, "screen_process")
-        # A process display: a header bar, pipe runs, tank levels, alarms.
-        rng = random.Random(k * 13 + int(length * 10))
+        # Each screen shows one of three displays: line runs and tank
+        # levels, a trend chart, or a plant mimic (tanks and their pipes).
+        rng = random.Random(seed * 101 + k * 13 + int(length * 10))
         panel(-0.27, 0.27, 1.16, 1.18, 0.004, 0.006, "screen_header")
-        for j in range(3):
-            y = 0.92 + j * 0.07
-            panel(-0.24, rng.uniform(-0.05, 0.2), y, y + 0.006, 0.004, 0.006, "screen_line")
-        for j in range(3):
-            xx = 0.06 + j * 0.07
-            h = rng.uniform(0.05, 0.16)
-            panel(xx - 0.02, xx + 0.02, 0.9, 0.9 + h, 0.004, 0.006, "screen_level")
+        kind = rng.randrange(3)
+        if kind == 0:
+            for j in range(3):
+                y = 0.92 + j * 0.07
+                panel(-0.24, rng.uniform(-0.05, 0.2), y, y + 0.006, 0.004, 0.006, "screen_line")
+            for j in range(3):
+                xx = 0.06 + j * 0.07
+                h = rng.uniform(0.05, 0.16)
+                panel(xx - 0.02, xx + 0.02, 0.9, 0.9 + h, 0.004, 0.006, "screen_level")
+        elif kind == 1:
+            for lk, base in (("screen_line", 0.98), ("screen_level", 1.06)):
+                y = base
+                for j in range(10):
+                    x0 = -0.25 + j * 0.05
+                    y = min(1.14, max(0.9, y + rng.uniform(-0.025, 0.025)))
+                    panel(x0, x0 + 0.05, y, y + 0.005, 0.004, 0.006, lk)
+            panel(-0.25, 0.25, 0.9, 0.903, 0.004, 0.006, "screen_header")
+        else:
+            for j in range(3):
+                xx = -0.17 + j * 0.15
+                h = rng.uniform(0.04, 0.12)
+                panel(xx - 0.045, xx + 0.045, 0.93, 0.93 + h, 0.004, 0.006, "screen_level")
+                panel(xx - 0.05, xx + 0.05, 1.07, 1.075, 0.004, 0.006, "screen_header")
+                panel(xx - 0.003, xx + 0.003, 1.075, 1.12, 0.004, 0.006, "screen_line")
+            panel(-0.17, 0.13, 1.12, 1.126, 0.004, 0.006, "screen_line")
         if rng.random() < 0.35:
             panel(0.2, 0.25, 1.12, 1.15, 0.004, 0.007, "screen_alarm")
         panel(-0.03, 0.03, 0.76, 0.9, -0.06, -0.03, "steel_dark")
@@ -1673,8 +1724,11 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
     # The accommodation ladder down the quay side, to a platform and a short
     # gangway onto the quay.
     zl = hb + 0.75
-    b.hull([(-1.0, free + 0.1, zl - 0.45), (-1.0, free + 0.1, zl + 0.45), (-8.5, 2.7, zl - 0.45),
-            (-8.5, 2.7, zl + 0.45), (-1.0, free - 0.1, zl - 0.45), (-8.5, 2.5, zl + 0.45)], "steel_galv")
+    # Two side stringers with the treads between them (a solid slab read as
+    # a black ramp from the quay).
+    for z in (zl - 0.46, zl + 0.46):
+        b.hull([(x, y + dy, z + dz) for x, y in ((-1.0, free + 0.1), (-8.5, 2.7)) for dy in (-0.22, 0.06)
+                for dz in (-0.02, 0.02)], "steel_grey")
     for k in range(26):
         t = k / 25
         x, y = -1.0 + (-7.5) * t, free + 0.12 + (2.72 - free - 0.12) * t
@@ -1685,9 +1739,9 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
             t = k / 5
             b.cyl("y", 2.7 + (free + 0.1 - 2.7) * (1 - t), 3.7 + (free + 1.1 - 3.7) * (1 - t),
                   (-8.5 + 7.5 * (1 - t), z), 0.018, "ship_white", sides=4, detail=True)
-    b.box(-10.0, -8.5, 2.55, 2.7, zl - 0.5, zl + 0.5, "grate")
+    b.box(-10.0, -8.5, 2.55, 2.7, zl - 0.5, zl + 0.5, "tread_plate")
     b.hull([(-9.6, 2.7, zl + 0.4), (-8.9, 2.7, zl + 0.4), (-9.6, 2.3, 12.4), (-8.9, 2.3, 12.4),
-            (-9.6, 2.6, zl + 0.4), (-8.9, 2.2, 12.4)], "steel_galv")
+            (-9.6, 2.6, zl + 0.4), (-8.9, 2.2, 12.4)], "tread_plate")
     # The name at the bow.
     for z, s in ((hb + 0.03, 1), (-hb - 0.03, -1)):
         b.text("NORDSTRAND", hl - 18.0, free - 2.0, z, 0.0 if s > 0 else PI, 1.4, "ship_white", depth=0.05,
@@ -1698,13 +1752,78 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
 
 @model
 def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
-    """A big storage tank in the far tank farm: the shell, the roof, a girder."""
-    b.cyl("y", 0.0, h, (0.0, 0.0), r, look, sides=20)
-    ring = [(math.cos(2 * PI * i / 20) * r, h, math.sin(2 * PI * i / 20) * r) for i in range(20)]
-    b.hull(ring + [(0.0, h + r * 0.15, 0.0)], "tank_roof")
-    b.cyl("y", h * 0.7, h * 0.7 + 0.2, (0.0, 0.0), r + 0.3, "steel_grey", sides=20)
-    b.cyl("y", 0.0, 1.2, (0.0, 0.0), r + 3.0, "quay_edge", sides=20, cap=True)
+    """A big storage tank in the far tank farm, seen from 40 m and more: the
+    shell in 2.4 m courses of plates each a shade apart (it read as one flat
+    white cylinder), course seams, the wind girder, a cone roof with its edge
+    rail, vents and a landing, a spiral stair's stringer and handrail up the
+    shell, and the foundation ring."""
+    sides = 32
+    rng = random.Random(round(r * 10 + h * 7))
+    courses = [k * 2.4 for k in range(int(h / 2.4) + 1)] + [h]
+    nseam = max(6, round(2 * PI * r / 9.0))
+    seg = max(2, sides // nseam)
+    for k in range(len(courses) - 1):
+        y0, y1 = courses[k], min(courses[k + 1], h)
+        if y1 - y0 < 0.05:
+            continue
+        for i in range(nseam):
+            t0 = 2 * PI * (i + 0.5 * (k % 2)) / nseam
+            tone = rng.uniform(0.0, 0.12)
+            verts, mix, faces = [], [], []
+            for j in range(seg + 1):
+                t = t0 + (2 * PI / nseam) * j / seg
+                for y in (y0, y1):
+                    verts.append((math.cos(t) * r, y, math.sin(t) * r))
+                    dirt = 0.35 * max(0.0, 1.0 - y / 2.5)
+                    w = max(dirt, tone)
+                    col = (0.42, 0.39, 0.33) if dirt > tone else (0.6, 0.61, 0.6)
+                    mix.append((*col, w, 1.0 + dirt * 0.5))
+            for j in range(seg):
+                faces.append((2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2))
+            b._add({"kind": "shaded", "look": look, "verts": verts, "faces": faces, "mix": mix, "smooth": True},
+                   False)
+        if k > 0:
+            b.cyl("y", y0 - 0.03, y0 + 0.03, (0.0, 0.0), r + 0.02, look, sides=sides, detail=True, cap=False)
+    rise = r * 0.15
+    ring = [(math.cos(2 * PI * i / sides) * (r + 0.05), h, math.sin(2 * PI * i / sides) * (r + 0.05))
+            for i in range(sides)]
+    b.hull(ring + [(0.0, h + rise, 0.0)], "tank_roof")
+    b.cyl("y", h - 0.15, h + 0.05, (0.0, 0.0), r + 0.1, "steel_grey", sides=sides)
+    b.cyl("y", h * 0.7, h * 0.7 + 0.2, (0.0, 0.0), r + 0.45, "steel_grey", sides=sides)
+    b.cyl("y", 0.0, 1.2, (0.0, 0.0), r + 3.0, "quay_edge", sides=sides, cap=True)
+    # The roof's edge rail and its posts.
+    rd = r - 0.15
+    b.tube([(math.cos(2 * PI * i / sides) * rd, h + 1.05, math.sin(2 * PI * i / sides) * rd)
+            for i in range(sides + 1)], 0.04, "pipe_silver", sides=3, detail=True)
+    for i in range(0, sides, 2):
+        t = 2 * PI * i / sides
+        b.cyl("y", h, h + 1.05, (math.cos(t) * rd, math.sin(t) * rd), 0.03, "pipe_silver", sides=4, detail=True)
+    # Roof vents and the gauging platform near the rim.
+    for d, t, rr in ((0.0, 0.0, 0.5), (r * 0.5, 1.1, 0.35), (r * 0.45, 3.6, 0.3)):
+        x, z = math.cos(t) * d, math.sin(t) * d
+        y = h + rise * (1 - d / r)
+        b.cyl("y", y - 0.1, y + 0.7, (x, z), rr, "steel_grey", sides=8, detail=True)
+        b.cyl("y", y + 0.7, y + 0.85, (x, z), rr * 1.5, "steel_grey", sides=8, detail=True)
+    # The spiral stair: its outer stringer and handrail, a full third of a
+    # turn up the shell, with brackets back to it.
+    turns, ro = 0.33, r + 0.9
+    helix, rail = [], []
+    n = 12
+    for k in range(n + 1):
+        f = k / n
+        t = 1.2 + f * 2 * PI * turns
+        y = f * h
+        helix.append((math.cos(t) * ro, y, math.sin(t) * ro))
+        rail.append((math.cos(t) * ro, y + 1.0, math.sin(t) * ro))
+        if k % 2 == 0:
+            b.tube([(math.cos(t) * (r + 0.02), max(0.0, y - 0.3), math.sin(t) * (r + 0.02)),
+                    (math.cos(t) * ro, y, math.sin(t) * ro)], 0.06, "steel_dark", sides=4, detail=True)
+            b.tube([(math.cos(t) * ro, y, math.sin(t) * ro), (math.cos(t) * ro, y + 1.0, math.sin(t) * ro)], 0.03,
+                   "pipe_silver", sides=4, detail=True)
+    b.tube(helix, 0.1, "steel_dark", sides=4, detail=False)
+    b.tube(rail, 0.04, "pipe_silver", sides=3, detail=False)
 
 
 # The road tanker lives in its own module; importing it registers it.
+import breakwater_furniture  # noqa: E402,F401
 import breakwater_tanker  # noqa: E402,F401

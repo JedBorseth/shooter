@@ -237,7 +237,8 @@ def mesh_hash() -> str:
     tools = Path(__file__).resolve().parent
     data = json.dumps([L.PARTS, L.PLACED], sort_keys=True, default=list, separators=(",", ":"))
     digest = hashlib.sha256(data.encode())
-    for name in ("breakwater_models.py", "breakwater_tanker.py", "breakwater_ship.py", "slamcity_models.py",
+    for name in ("breakwater_models.py", "breakwater_tanker.py", "breakwater_ship.py", "breakwater_furniture.py",
+                 "slamcity_models.py",
                  "world_looks.py", "build_breakwater_city.py",
                  "build_slamcity_city.py", "world_wear.py"):
         digest.update((tools / name).read_bytes())
