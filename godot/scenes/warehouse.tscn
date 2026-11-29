@@ -1,4 +1,4 @@
-[gd_scene format=4 uid="uid://b1gfv14xfeyqq"]
+[gd_scene format=4 uid="uid://de8bk2im6q2sq"]
 
 [ext_resource type="Script" uid="uid://duk6g8nrm4bvn" path="res://scripts/warehouse.gd" id="1_7ejol"]
 [ext_resource type="Script" uid="uid://bchix0jpv46lx" path="res://addons/cyclops_level_builder/nodes/cyclops_block.gd" id="1_e0oh6"]
@@ -23564,55 +23564,55 @@ script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("Resource_dlw3j")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05w0" type="Node3D" parent="Shell" unique_id=1307544601]
+[node name="HallNorth05w0" type="Node3D" parent="Shell" unique_id=1308828555]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_0")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05l1" type="Node3D" parent="Shell" unique_id=1531455190]
+[node name="HallNorth05l1" type="Node3D" parent="Shell" unique_id=1495538747]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 2.75, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_1")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05w2" type="Node3D" parent="Shell" unique_id=1081394126]
+[node name="HallNorth05w2" type="Node3D" parent="Shell" unique_id=1255585310]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_2")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05l3" type="Node3D" parent="Shell" unique_id=1234607923]
+[node name="HallNorth05l3" type="Node3D" parent="Shell" unique_id=233826643]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.8, 2.75, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_3")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05w4" type="Node3D" parent="Shell" unique_id=1207836381]
+[node name="HallNorth05w4" type="Node3D" parent="Shell" unique_id=1284176603]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.8, 0, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_4")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05l5" type="Node3D" parent="Shell" unique_id=1236002727]
+[node name="HallNorth05l5" type="Node3D" parent="Shell" unique_id=608431996]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.6, 2.75, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_5")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05w6" type="Node3D" parent="Shell" unique_id=1055631410]
+[node name="HallNorth05w6" type="Node3D" parent="Shell" unique_id=386646893]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.6, 0, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_6")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05l7" type="Node3D" parent="Shell" unique_id=1514267518]
+[node name="HallNorth05l7" type="Node3D" parent="Shell" unique_id=90614609]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.2, 2.75, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_7")
 materials = Array[Material]([ExtResource("8_bymab")])
 
-[node name="HallNorth05w8" type="Node3D" parent="Shell" unique_id=1389514333]
+[node name="HallNorth05w8" type="Node3D" parent="Shell" unique_id=361688961]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.2, 0, -26.4)
 script = ExtResource("1_e0oh6")
 mesh_vector_data = SubResource("zw_mvd_8")
@@ -52278,433 +52278,433 @@ shape = SubResource("BoxShape3D_n3san")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 4.5, 42.9)
 shape = SubResource("BoxShape3D_mr12r")
 
-[node name="Occluders" type="OccluderInstance3D" parent="." unique_id=1234899196]
+[node name="Occluders" type="OccluderInstance3D" parent="." unique_id=704625139]
 occluder = SubResource("wo_walls")
 
-[node name="SpawnPoints" type="Node3D" parent="." unique_id=793540496]
+[node name="SpawnPoints" type="Node3D" parent="." unique_id=56632675]
 
-[node name="Survivor0" type="Marker3D" parent="SpawnPoints" unique_id=2015502954]
+[node name="Survivor0" type="Marker3D" parent="SpawnPoints" unique_id=59248713]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 36.5, 0.05, -13.8)
 
-[node name="Survivor1" type="Marker3D" parent="SpawnPoints" unique_id=2039809603]
+[node name="Survivor1" type="Marker3D" parent="SpawnPoints" unique_id=184581646]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 38.5, 0.05, -14.2)
 
-[node name="Survivor2" type="Marker3D" parent="SpawnPoints" unique_id=902634854]
+[node name="Survivor2" type="Marker3D" parent="SpawnPoints" unique_id=642879656]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 36.5, 0.05, -8.2)
 
-[node name="Survivor3" type="Marker3D" parent="SpawnPoints" unique_id=326475286]
+[node name="Survivor3" type="Marker3D" parent="SpawnPoints" unique_id=1445793582]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 38.5, 0.05, -8.6)
 
-[node name="ZombiesLayout" type="Node3D" parent="." unique_id=497623967]
+[node name="ZombiesLayout" type="Node3D" parent="." unique_id=1755845248]
 
-[node name="Dividers" type="Node3D" parent="ZombiesLayout" unique_id=768607700]
+[node name="Dividers" type="Node3D" parent="ZombiesLayout" unique_id=1602140428]
 
-[node name="OfficeWest" type="Node3D" parent="ZombiesLayout/Dividers" unique_id=2127892313]
+[node name="OfficeWest" type="Node3D" parent="ZombiesLayout/Dividers" unique_id=1737798922]
 
-[node name="Clip0" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=398738809]
+[node name="Clip0" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=604466665]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17.15, 2.5, -17.7)
 collision_layer = 96
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Clip0" unique_id=1570453537]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Clip0" unique_id=111104688]
 shape = SubResource("zl_box_1")
 
-[node name="Piece0_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1970658955]
+[node name="Piece0_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1167380973]
 transform = Transform3D(0.031411, 0, 0.999507, 0, 1, 0, -0.999507, 0, 0.031411, 17.15, 0, -24.8)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_0" unique_id=1853434724 instance=ExtResource("zl_1")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_0" unique_id=1373582426 instance=ExtResource("zl_1")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_0" unique_id=1104758927]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_0" unique_id=800637740]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.335, 0)
 shape = SubResource("zl_box_2")
 
-[node name="Piece0_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1009430172]
+[node name="Piece0_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1680989288]
 transform = Transform3D(0.010472, 0, 0.999945, 0, 1, 0, -0.999945, 0, 0.010472, 17.15, 0, -22.25)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_1" unique_id=275946825 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_1" unique_id=1229491112 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_1" unique_id=2024821258]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_1" unique_id=1911136108]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_3")
 
-[node name="Piece0_2" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=466402786]
+[node name="Piece0_2" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1791639136]
 transform = Transform3D(-0.010472, 0, 0.999945, 0, 1, 0, -0.999945, 0, -0.010472, 17.15, 0, -19.72)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_2" unique_id=800387862 instance=ExtResource("zl_3")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_2" unique_id=1093134653 instance=ExtResource("zl_3")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_2" unique_id=631205277]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_2" unique_id=2848902]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.455, 0)
 shape = SubResource("zl_box_4")
 
-[node name="Piece0_3" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=311869723]
+[node name="Piece0_3" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1343777540]
 transform = Transform3D(-0.031411, 0, 0.999507, 0, 1, 0, -0.999507, 0, -0.031411, 17.15, 0, -17.74)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_3" unique_id=794520219 instance=ExtResource("zl_4")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_3" unique_id=1970479271 instance=ExtResource("zl_4")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_3" unique_id=1082997348]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_3" unique_id=426750703]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.11, 0)
 shape = SubResource("zl_box_5")
 
-[node name="Piece0_4" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1316833543]
+[node name="Piece0_4" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=548311328]
 transform = Transform3D(0.020942, 0, 0.999781, 0, 1, 0, -0.999781, 0, 0.020942, 17.15, 0, -15.55)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_4" unique_id=1024171535 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_4" unique_id=1894790672 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_4" unique_id=1319462090]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_4" unique_id=2087896631]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_6")
 
-[node name="Piece0_5" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1873872557]
+[node name="Piece0_5" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=605998045]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17.15, 0, -12.82)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_5" unique_id=2025587778 instance=ExtResource("zl_5")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_5" unique_id=1349902847 instance=ExtResource("zl_5")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_5" unique_id=2127130666]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_5" unique_id=1755491906]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
 shape = SubResource("zl_box_7")
 
-[node name="Piece0_6" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=901508341]
+[node name="Piece0_6" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1070894192]
 transform = Transform3D(-0.020942, 0, 0.999781, 0, 1, 0, -0.999781, 0, -0.020942, 17.15, 0, -10.64)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_6" unique_id=1760541991 instance=ExtResource("zl_4")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_6" unique_id=617889690 instance=ExtResource("zl_4")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_6" unique_id=1556532888]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece0_6" unique_id=119223716]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.11, 0)
 shape = SubResource("zl_box_8")
 
-[node name="Plug0_1_-99" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1403862399]
+[node name="Plug0_1_-99" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=445132986]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17.15, 0, -9.96)
 metadata/surface = "wood"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Plug0_1_-99" unique_id=316993915 instance=ExtResource("zl_6")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Plug0_1_-99" unique_id=50125392 instance=ExtResource("zl_6")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Plug0_1_-99" unique_id=1219398031]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Plug0_1_-99" unique_id=750094170]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, 0)
 shape = SubResource("zl_box_9")
 
-[node name="Clip1" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1035306742]
+[node name="Clip1" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1757722331]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17.15, 2.5, -3.25)
 collision_layer = 96
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Clip1" unique_id=1798193735]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Clip1" unique_id=737174649]
 shape = SubResource("zl_box_10")
 
-[node name="Piece1_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=644807272]
+[node name="Piece1_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=1853231609]
 transform = Transform3D(0.031411, 0, 0.999507, 0, 1, 0, -0.999507, 0, 0.031411, 17.15, 0, -4.6)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_0" unique_id=2129372716 instance=ExtResource("zl_1")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_0" unique_id=1883330621 instance=ExtResource("zl_1")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_0" unique_id=1026660187]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_0" unique_id=379232824]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.335, 0)
 shape = SubResource("zl_box_11")
 
-[node name="Piece1_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=2097713574]
+[node name="Piece1_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/OfficeWest" unique_id=882163492]
 transform = Transform3D(0.010472, 0, 0.999945, 0, 1, 0, -0.999945, 0, 0.010472, 17.15, 0, -2.05)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_1" unique_id=1339617590 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_1" unique_id=984129502 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_1" unique_id=1740962476]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/OfficeWest/Piece1_1" unique_id=1232073132]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_12")
 
-[node name="HallLine" type="Node3D" parent="ZombiesLayout/Dividers" unique_id=960804676]
+[node name="HallLine" type="Node3D" parent="ZombiesLayout/Dividers" unique_id=1252196367]
 
-[node name="Clip0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=733251770]
+[node name="Clip0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1911540784]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 2.5, -0.5)
 collision_layer = 96
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Clip0" unique_id=1225384102]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Clip0" unique_id=764242053]
 shape = SubResource("zl_box_13")
 
-[node name="Piece0_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=792610126]
+[node name="Piece0_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=895037603]
 transform = Transform3D(0.999507, 0, -0.031411, 0, 1, 0, 0.031411, 0, 0.999507, -15.485, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_0" unique_id=2036452487 instance=ExtResource("zl_7")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_0" unique_id=410990366 instance=ExtResource("zl_7")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_0" unique_id=1002867349]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_0" unique_id=15895544]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.01, 0)
 shape = SubResource("zl_box_14")
 
-[node name="Piece0_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1239018632]
+[node name="Piece0_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1151423126]
 transform = Transform3D(0.999945, 0, -0.010472, 0, 1, 0, 0.010472, 0, 0.999945, -13.37, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_1" unique_id=575528948 instance=ExtResource("zl_4")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_1" unique_id=913192111 instance=ExtResource("zl_4")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_1" unique_id=1491369268]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_1" unique_id=1981379708]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.11, 0)
 shape = SubResource("zl_box_15")
 
-[node name="Piece0_2" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=87723724]
+[node name="Piece0_2" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1584671285]
 transform = Transform3D(0.999945, 0, 0.010472, 0, 1, 0, -0.010472, 0, 0.999945, -8.37, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_2" unique_id=1027789595 instance=ExtResource("zl_1")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_2" unique_id=1943215882 instance=ExtResource("zl_1")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_2" unique_id=1731915055]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_2" unique_id=1835428985]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.335, 0)
 shape = SubResource("zl_box_16")
 
-[node name="Piece0_3" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=674111061]
+[node name="Piece0_3" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1731870061]
 transform = Transform3D(0.999507, 0, 0.031411, 0, 1, 0, -0.031411, 0, 0.999507, -2.62, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_3" unique_id=790284592 instance=ExtResource("zl_8")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_3" unique_id=1872964277 instance=ExtResource("zl_8")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_3" unique_id=1276349702]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_3" unique_id=315923412]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, 0)
 shape = SubResource("zl_box_17")
 
-[node name="Piece0_4" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=299048233]
+[node name="Piece0_4" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=218902158]
 transform = Transform3D(0.999781, 0, -0.020942, 0, 1, 0, 0.020942, 0, 0.999781, 0.01, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_4" unique_id=1736598103 instance=ExtResource("zl_3")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece0_4" unique_id=1673846797 instance=ExtResource("zl_3")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_4" unique_id=376478939]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece0_4" unique_id=664885806]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.455, 0)
 shape = SubResource("zl_box_18")
 
-[node name="Plug0_2_-123" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1589123337]
+[node name="Plug0_2_-123" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=410071014]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12.31, 0, -0.5)
 metadata/surface = "wood"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_-123" unique_id=488136125 instance=ExtResource("zl_6")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_-123" unique_id=2069198628 instance=ExtResource("zl_6")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_-123" unique_id=947826798]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_-123" unique_id=119893598]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, 0)
 shape = SubResource("zl_box_19")
 
-[node name="Plug0_2_12" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=676460114]
+[node name="Plug0_2_12" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=465104334]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.24, 0, -0.5)
 metadata/surface = "wood"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_12" unique_id=602430307 instance=ExtResource("zl_6")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_12" unique_id=426150520 instance=ExtResource("zl_6")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_12" unique_id=1855781168]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Plug0_2_12" unique_id=1380321947]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, 0)
 shape = SubResource("zl_box_20")
 
-[node name="Clip1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=795840553]
+[node name="Clip1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1270886992]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.2, 2.5, -0.5)
 collision_layer = 96
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Clip1" unique_id=1337031013]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Clip1" unique_id=486643591]
 shape = SubResource("zl_box_21")
 
-[node name="Piece1_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1340729697]
+[node name="Piece1_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=2141652121]
 transform = Transform3D(0.999507, 0, -0.031411, 0, 1, 0, 0.031411, 0, 0.999507, 7.515, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_0" unique_id=451228581 instance=ExtResource("zl_7")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_0" unique_id=361258402 instance=ExtResource("zl_7")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_0" unique_id=1261717004]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_0" unique_id=1628998802]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.01, 0)
 shape = SubResource("zl_box_22")
 
-[node name="Piece1_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=2008270853]
+[node name="Piece1_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1411484497]
 transform = Transform3D(0.999945, 0, -0.010472, 0, 1, 0, 0.010472, 0, 0.999945, 10.18, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_1" unique_id=10005681 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_1" unique_id=1850496050 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_1" unique_id=1200349280]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_1" unique_id=864011267]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_23")
 
-[node name="Piece1_2" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1010094155]
+[node name="Piece1_2" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=570485286]
 transform = Transform3D(0.999945, 0, 0.010472, 0, 1, 0, -0.010472, 0, 0.999945, 12.73, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_2" unique_id=285771781 instance=ExtResource("zl_1")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_2" unique_id=2021295993 instance=ExtResource("zl_1")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_2" unique_id=2052259926]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_2" unique_id=1233701511]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.335, 0)
 shape = SubResource("zl_box_24")
 
-[node name="Piece1_3" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=985513542]
+[node name="Piece1_3" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=869979673]
 transform = Transform3D(0.999507, 0, 0.031411, 0, 1, 0, -0.031411, 0, 0.999507, 15.38, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_3" unique_id=1544570830 instance=ExtResource("zl_8")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_3" unique_id=360983810 instance=ExtResource("zl_8")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_3" unique_id=803025394]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_3" unique_id=84202417]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, 0)
 shape = SubResource("zl_box_25")
 
-[node name="Piece1_4" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=198028914]
+[node name="Piece1_4" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1687767101]
 transform = Transform3D(0.999781, 0, -0.020942, 0, 1, 0, 0.020942, 0, 0.999781, 18.01, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_4" unique_id=578935391 instance=ExtResource("zl_3")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_4" unique_id=1817840108 instance=ExtResource("zl_3")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_4" unique_id=592155774]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_4" unique_id=1697056300]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.455, 0)
 shape = SubResource("zl_box_26")
 
-[node name="Piece1_5" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1812926282]
+[node name="Piece1_5" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1586674463]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.99, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_5" unique_id=447270624 instance=ExtResource("zl_4")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_5" unique_id=1020082320 instance=ExtResource("zl_4")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_5" unique_id=434797715]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_5" unique_id=950659752]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.11, 0)
 shape = SubResource("zl_box_27")
 
-[node name="Piece1_6" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1577917150]
+[node name="Piece1_6" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1265707280]
 transform = Transform3D(0.999781, 0, 0.020942, 0, 1, 0, -0.020942, 0, 0.999781, 22.18, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_6" unique_id=559231694 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_6" unique_id=361950122 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_6" unique_id=2052804545]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_6" unique_id=1892823399]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_28")
 
-[node name="Piece1_7" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1351644369]
+[node name="Piece1_7" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=578230044]
 transform = Transform3D(0.999507, 0, -0.031411, 0, 1, 0, 0.031411, 0, 0.999507, 24.91, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_7" unique_id=1336307858 instance=ExtResource("zl_5")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_7" unique_id=1029603305 instance=ExtResource("zl_5")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_7" unique_id=568999774]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_7" unique_id=778003227]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
 shape = SubResource("zl_box_29")
 
-[node name="Piece1_8" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=371810811]
+[node name="Piece1_8" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=813181485]
 transform = Transform3D(0.999945, 0, -0.010472, 0, 1, 0, 0.010472, 0, 0.999945, 27.565, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_8" unique_id=1699968315 instance=ExtResource("zl_7")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_8" unique_id=1962813165 instance=ExtResource("zl_7")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_8" unique_id=92576918]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_8" unique_id=1738208668]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.01, 0)
 shape = SubResource("zl_box_30")
 
-[node name="Piece1_9" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=738250686]
+[node name="Piece1_9" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=127942575]
 transform = Transform3D(0.999945, 0, 0.010472, 0, 1, 0, -0.010472, 0, 0.999945, 30.23, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_9" unique_id=1734382601 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_9" unique_id=2110449824 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_9" unique_id=2029550099]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_9" unique_id=1104777204]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_31")
 
-[node name="Piece1_10" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=991891304]
+[node name="Piece1_10" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1204604252]
 transform = Transform3D(0.999507, 0, 0.031411, 0, 1, 0, -0.031411, 0, 0.999507, 32.78, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_10" unique_id=916434907 instance=ExtResource("zl_1")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece1_10" unique_id=310154363 instance=ExtResource("zl_1")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_10" unique_id=1302469866]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece1_10" unique_id=1547806376]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.335, 0)
 shape = SubResource("zl_box_32")
 
-[node name="Clip2" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1593685419]
+[node name="Clip2" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=609833986]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.9, 2.5, -0.5)
 collision_layer = 96
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Clip2" unique_id=1080970742]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Clip2" unique_id=783796891]
 shape = SubResource("zl_box_33")
 
-[node name="Piece2_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=263820193]
+[node name="Piece2_0" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=799372654]
 transform = Transform3D(0.999507, 0, -0.031411, 0, 1, 0, 0.031411, 0, 0.999507, 39.115, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece2_0" unique_id=570868110 instance=ExtResource("zl_7")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece2_0" unique_id=295476904 instance=ExtResource("zl_7")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece2_0" unique_id=1577805316]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece2_0" unique_id=216673831]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.01, 0)
 shape = SubResource("zl_box_34")
 
-[node name="Piece2_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1294729787]
+[node name="Piece2_1" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1648803503]
 transform = Transform3D(0.999945, 0, -0.010472, 0, 1, 0, 0.010472, 0, 0.999945, 41.78, 0, -0.5)
 metadata/surface = "cardboard"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece2_1" unique_id=563977752 instance=ExtResource("zl_2")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Piece2_1" unique_id=73262120 instance=ExtResource("zl_2")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece2_1" unique_id=1248024718]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Piece2_1" unique_id=384271141]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("zl_box_35")
 
-[node name="Plug2_1_435" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=43604240]
+[node name="Plug2_1_435" type="StaticBody3D" parent="ZombiesLayout/Dividers/HallLine" unique_id=1313053399]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 43.565, 0, -0.5)
 metadata/surface = "wood"
 
-[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Plug2_1_435" unique_id=1623991769 instance=ExtResource("zl_6")]
+[node name="Model" parent="ZombiesLayout/Dividers/HallLine/Plug2_1_435" unique_id=1643256457 instance=ExtResource("zl_6")]
 
-[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Plug2_1_435" unique_id=1752557381]
+[node name="Shape" type="CollisionShape3D" parent="ZombiesLayout/Dividers/HallLine/Plug2_1_435" unique_id=1240882858]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, 0)
 shape = SubResource("zl_box_36")
 
-[node name="Decals" type="Node3D" parent="ZombiesLayout" unique_id=1008753084]
+[node name="Decals" type="Node3D" parent="ZombiesLayout" unique_id=717552228]
 
-[node name="Decal0" type="Decal" parent="ZombiesLayout/Decals" unique_id=1773388108]
+[node name="Decal0" type="Decal" parent="ZombiesLayout/Decals" unique_id=996344077]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 22.8, 2.2, -25.9)
 size = Vector3(2.6, 0.8, 2.6)
 texture_albedo = ExtResource("175_k3i3x")
 script = ExtResource("zl_12")
 art = "grime_wall_decal_1"
 
-[node name="Decal1" type="Decal" parent="ZombiesLayout/Decals" unique_id=1845676081]
+[node name="Decal1" type="Decal" parent="ZombiesLayout/Decals" unique_id=645694583]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 43.9, 2.4, -3.5)
 size = Vector3(3, 0.8, 3)
 texture_albedo = ExtResource("177_bl2nx")
 script = ExtResource("zl_12")
 art = "grime_wall_decal_2"
 
-[node name="Decal2" type="Decal" parent="ZombiesLayout/Decals" unique_id=1595100130]
+[node name="Decal2" type="Decal" parent="ZombiesLayout/Decals" unique_id=104727350]
 transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, -16.7, 2, 18)
 size = Vector3(3, 0.8, 3)
 texture_albedo = ExtResource("175_k3i3x")
 script = ExtResource("zl_12")
 art = "grime_wall_decal_1"
 
-[node name="Decal3" type="Decal" parent="ZombiesLayout/Decals" unique_id=2034775460]
+[node name="Decal3" type="Decal" parent="ZombiesLayout/Decals" unique_id=924784930]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0, -24.4)
 size = Vector3(1.6, 0.8, 1.6)
 texture_albedo = ExtResource("zl_50")
 script = ExtResource("zl_12")
 art = "blood_smear_decal_1"
 
-[node name="Decal4" type="Decal" parent="ZombiesLayout/Decals" unique_id=331678311]
+[node name="Decal4" type="Decal" parent="ZombiesLayout/Decals" unique_id=908956306]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -24.4)
 size = Vector3(1.8, 0.8, 1.8)
 texture_albedo = ExtResource("zl_52")
 script = ExtResource("zl_12")
 art = "blood_smear_decal_2"
 
-[node name="Decal5" type="Decal" parent="ZombiesLayout/Decals" unique_id=1397956464]
+[node name="Decal5" type="Decal" parent="ZombiesLayout/Decals" unique_id=341363432]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.9, 0, 31.4)
 size = Vector3(1.6, 0.8, 1.6)
 texture_albedo = ExtResource("zl_51")
 script = ExtResource("zl_12")
 art = "blood_smear_decal_3"
 
-[node name="Decal6" type="Decal" parent="ZombiesLayout/Decals" unique_id=900778895]
+[node name="Decal6" type="Decal" parent="ZombiesLayout/Decals" unique_id=995678994]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.6, 0, -24.6)
 size = Vector3(1.4, 0.8, 1.4)
 texture_albedo = ExtResource("zl_52")
 script = ExtResource("zl_12")
 art = "blood_smear_decal_2"
 
-[node name="Moon" type="DirectionalLight3D" parent="ZombiesLayout" unique_id=1512323889]
+[node name="Moon" type="DirectionalLight3D" parent="ZombiesLayout" unique_id=409407268]
 transform = Transform3D(0.5, 0.533178, -0.682437, 0, 0.788011, 0.615661, 0.866025, -0.307831, 0.394005, 0, 30, 0)
 light_color = Color(0.55, 0.64, 0.84, 1)
 light_energy = 0.7
@@ -52712,10 +52712,10 @@ light_angular_distance = 0.5
 light_bake_mode = 1
 shadow_enabled = true
 
-[node name="MoonSpill" type="Node3D" parent="ZombiesLayout" unique_id=1765342531]
+[node name="MoonSpill" type="Node3D" parent="ZombiesLayout" unique_id=13625909]
 script = ExtResource("zl_27")
 
-[node name="Spill0" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1173239459]
+[node name="Spill0" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1577323123]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 7.6, -12)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52727,7 +52727,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill1" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=568598035]
+[node name="Spill1" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1833649987]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -12, 7.6, -5)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52739,7 +52739,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill2" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1794239280]
+[node name="Spill2" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=706277399]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 9, 7.6, -21)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52751,7 +52751,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill3" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1569774367]
+[node name="Spill3" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1063735026]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -12, 7.6, -21)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52763,7 +52763,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill4" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=182825415]
+[node name="Spill4" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1319601631]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -2, 7.6, -22)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52775,7 +52775,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill5" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1817848980]
+[node name="Spill5" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1946591926]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -3, 7.6, -4)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52787,7 +52787,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill6" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1017173463]
+[node name="Spill6" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1514185530]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 29, 7.6, -5)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52799,7 +52799,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill7" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1353012039]
+[node name="Spill7" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1451164193]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 31, 7.6, -14)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52811,7 +52811,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill8" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=31955424]
+[node name="Spill8" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=88140020]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -10, 7.6, 8)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52823,7 +52823,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill9" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=502929025]
+[node name="Spill9" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=292782756]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -6, 7.6, 22)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52835,7 +52835,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill10" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=833804839]
+[node name="Spill10" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=303217278]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1, 7.6, 18)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52847,7 +52847,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill11" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=902998728]
+[node name="Spill11" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=873780280]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 18, 7.6, 28)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52859,7 +52859,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill12" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=193742149]
+[node name="Spill12" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1371152187]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 38, 7.6, 5)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52871,7 +52871,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill13" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1865223828]
+[node name="Spill13" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1970514814]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 21, 7.6, 14)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52883,7 +52883,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill14" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=2062482136]
+[node name="Spill14" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=296073620]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 40, 7.6, 28)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52895,7 +52895,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill15" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=157159356]
+[node name="Spill15" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=618933986]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 8, 7.6, 29)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52907,7 +52907,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill16" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1748924044]
+[node name="Spill16" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1848374673]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 28, 7.6, 23)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52919,7 +52919,7 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Spill17" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=727831673]
+[node name="Spill17" type="SpotLight3D" parent="ZombiesLayout/MoonSpill" unique_id=1790120199]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -12, 7.6, 30)
 light_color = Color(0.5, 0.6, 0.84, 1)
 light_energy = 4.0
@@ -52931,28 +52931,28 @@ spot_attenuation = 0.5
 spot_angle = 75.0
 spot_angle_attenuation = 0.6
 
-[node name="Apocalypse" type="Node3D" parent="ZombiesLayout" unique_id=635547167]
+[node name="Apocalypse" type="Node3D" parent="ZombiesLayout" unique_id=1322773506]
 script = ExtResource("zl_25")
 
-[node name="Fires" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=66913512]
+[node name="Fires" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=264500154]
 
-[node name="StartBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1285030865]
+[node name="StartBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=304037584]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.2, 0.85, -18.2)
 script = ExtResource("zl_26")
 
-[node name="StartDebris" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=2021748006]
+[node name="StartDebris" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=811267384]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.2, 0.12, -16.5)
 script = ExtResource("zl_26")
 kind = "debris"
 light_energy_scale = 0.95
 keep_light_on_low = false
 
-[node name="PadBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1811211171]
+[node name="PadBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1966771441]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.85, -30.5)
 script = ExtResource("zl_26")
 light_energy_scale = 1.05
 
-[node name="PadDebris" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1461695723]
+[node name="PadDebris" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=2070825994]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.2, 0.12, -31.8)
 script = ExtResource("zl_26")
 kind = "debris"
@@ -52960,11 +52960,11 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="ProdBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=157331272]
+[node name="ProdBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1783120717]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.85, -18.5)
 script = ExtResource("zl_26")
 
-[node name="ProdForklift" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1625544500]
+[node name="ProdForklift" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=2138069725]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.05, 0.78, -8.7)
 script = ExtResource("zl_26")
 kind = "debris"
@@ -52972,13 +52972,13 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="BreachCore" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1669134536]
+[node name="BreachCore" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1920851721]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 0.22, 2.8)
 script = ExtResource("zl_26")
 kind = "debris"
 light_energy_scale = 1.15
 
-[node name="BreachRoofNorth" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1393533140]
+[node name="BreachRoofNorth" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1356724861]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.2, 9.55, -3)
 script = ExtResource("zl_26")
 kind = "roof_breach"
@@ -52986,7 +52986,7 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="BreachRoofWest" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=244770632]
+[node name="BreachRoofWest" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=39944536]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 9.55, 3.8)
 script = ExtResource("zl_26")
 kind = "roof_breach"
@@ -52994,7 +52994,7 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="BreachRoofEast" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=133789304]
+[node name="BreachRoofEast" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1360134901]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 9.55, 4.5)
 script = ExtResource("zl_26")
 kind = "roof_breach"
@@ -53002,17 +53002,17 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="HallBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=659059561]
+[node name="HallBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=404409018]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.8, 0.85, 19.5)
 script = ExtResource("zl_26")
 keep_light_on_low = false
 
-[node name="DockBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=466438001]
+[node name="DockBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1456193375]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, -0.4, 38.2)
 script = ExtResource("zl_26")
 light_energy_scale = 1.05
 
-[node name="DockDebris" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1920403168]
+[node name="DockDebris" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1212951998]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.8, -1.12, 38.8)
 script = ExtResource("zl_26")
 kind = "debris"
@@ -53020,19 +53020,19 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="FieldSedan" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=128953993]
+[node name="FieldSedan" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=2028334622]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.55, -35.8)
 script = ExtResource("zl_26")
 kind = "vehicle"
 light_energy_scale = 1.15
 
-[node name="FieldPowerBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=151455695]
+[node name="FieldPowerBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1356272117]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.8, 0.9, -24.8)
 script = ExtResource("zl_26")
 light_energy_scale = 1.1
 keep_light_on_low = false
 
-[node name="FieldTruck" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1850793124]
+[node name="FieldTruck" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=858763747]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.2, 0.85, -11.75)
 script = ExtResource("zl_26")
 kind = "vehicle"
@@ -53040,7 +53040,7 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="FieldTyres" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=10213666]
+[node name="FieldTyres" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=791273677]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 0.55, -31.1)
 script = ExtResource("zl_26")
 kind = "debris"
@@ -53048,7 +53048,7 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="DistantNW" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=359201904]
+[node name="DistantNW" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=37658225]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0, -58)
 script = ExtResource("zl_26")
 kind = "distant"
@@ -53056,7 +53056,7 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="DistantNE" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1372683907]
+[node name="DistantNE" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=31913190]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 68, 0, -52)
 script = ExtResource("zl_26")
 kind = "distant"
@@ -53064,7 +53064,7 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="DistantSW" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=36808413]
+[node name="DistantSW" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=1312461228]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, -1.25, 68)
 script = ExtResource("zl_26")
 kind = "distant"
@@ -53072,224 +53072,229 @@ use_light = false
 light_energy_scale = 0.0
 keep_light_on_low = false
 
-[node name="Props" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=267375416]
+[node name="BreachPlume" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=1538525736]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 9.2, 3.5)
+script = ExtResource("zl_24")
+kind = "plume"
 
-[node name="FireBarrelStart" parent="ZombiesLayout/Apocalypse/Props" unique_id=493259491 instance=ExtResource("zl_28")]
+[node name="Props" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=2108444691]
+
+[node name="FireBarrelStart" parent="ZombiesLayout/Apocalypse/Props" unique_id=1219784315 instance=ExtResource("zl_28")]
 transform = Transform3D(0.951623, 0, 0.443749, 0, 1.05, 0, -0.443749, 0, 0.951623, 33.2, 0, -18.2)
 
-[node name="FireBarrelPad" parent="ZombiesLayout/Apocalypse/Props" unique_id=975758174 instance=ExtResource("zl_28")]
+[node name="FireBarrelPad" parent="ZombiesLayout/Apocalypse/Props" unique_id=76848358 instance=ExtResource("zl_28")]
 transform = Transform3D(-0.359121, 0, 0.986677, 0, 1.05, 0, -0.986677, 0, -0.359121, 23, 0, -30.5)
 
-[node name="FireBarrelProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=12750431 instance=ExtResource("zl_28")]
+[node name="FireBarrelProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=242181291 instance=ExtResource("zl_28")]
 transform = Transform3D(0.804347, 0, -0.674927, 0, 1.05, 0, 0.674927, 0, 0.804347, -9, 0, -18.5)
 
-[node name="FireBarrelHall" parent="ZombiesLayout/Apocalypse/Props" unique_id=458886312 instance=ExtResource("zl_28")]
+[node name="FireBarrelHall" parent="ZombiesLayout/Apocalypse/Props" unique_id=1833196539 instance=ExtResource("zl_28")]
 transform = Transform3D(0.359121, 0, 0.986677, 0, 1.05, 0, -0.986677, 0, 0.359121, 29.8, 0, 19.5)
 
-[node name="FireBarrelDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=773337515 instance=ExtResource("zl_28")]
+[node name="FireBarrelDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=2065384594 instance=ExtResource("zl_28")]
 transform = Transform3D(-0.986677, 0, 0.359121, 0, 1.05, 0, -0.359121, 0, -0.986677, 10.5, -1.25, 38.2)
 
-[node name="FireBarrelFieldPower" parent="ZombiesLayout/Apocalypse/Props" unique_id=2134328595 instance=ExtResource("zl_28")]
+[node name="FireBarrelFieldPower" parent="ZombiesLayout/Apocalypse/Props" unique_id=2027064268 instance=ExtResource("zl_28")]
 transform = Transform3D(0.890451, 0, 0.556415, 0, 1.05, 0, -0.556415, 0, 0.890451, -29.8, 0.05, -24.8)
 
-[node name="RustedBarrel01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1036136104 instance=ExtResource("zl_29")]
+[node name="RustedBarrel01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1551567274 instance=ExtResource("zl_29")]
 transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 32.3, 0, -17.7)
 
-[node name="RustedBarrel02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1977555369 instance=ExtResource("zl_30")]
+[node name="RustedBarrel02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1420258195 instance=ExtResource("zl_30")]
 transform = Transform3D(0.788011, 0.615286, 0.021486, 0, 0.034899, -0.999391, -0.615661, 0.787531, 0.027501, 34.1, 0.3, -17.4)
 
-[node name="RustedBarrel03" parent="ZombiesLayout/Apocalypse/Props" unique_id=1515544149 instance=ExtResource("zl_29")]
+[node name="RustedBarrel03" parent="ZombiesLayout/Apocalypse/Props" unique_id=543713369 instance=ExtResource("zl_29")]
 transform = Transform3D(0.927184, -0.374607, 0, 0, 0, -1, 0.374607, 0.927184, 0, -9.9, 0.3, -18)
 
-[node name="RustedBarrel04" parent="ZombiesLayout/Apocalypse/Props" unique_id=880275750 instance=ExtResource("zl_29")]
+[node name="RustedBarrel04" parent="ZombiesLayout/Apocalypse/Props" unique_id=1902816470 instance=ExtResource("zl_29")]
 transform = Transform3D(0.642788, 0, 0.766044, 0, 1, 0, -0.766044, 0, 0.642788, 28.9, 0, 20.1)
 
-[node name="RustedBarrel05" parent="ZombiesLayout/Apocalypse/Props" unique_id=669707685 instance=ExtResource("zl_30")]
+[node name="RustedBarrel05" parent="ZombiesLayout/Apocalypse/Props" unique_id=1848922385 instance=ExtResource("zl_30")]
 transform = Transform3D(-0.573576, 0.818653, 0.028588, 0, 0.034899, -0.999391, -0.819152, -0.573227, -0.020018, 9.6, -0.95, 38.8)
 
-[node name="RustedBarrel06" parent="ZombiesLayout/Apocalypse/Props" unique_id=10857245 instance=ExtResource("zl_28")]
+[node name="RustedBarrel06" parent="ZombiesLayout/Apocalypse/Props" unique_id=1848743807 instance=ExtResource("zl_28")]
 transform = Transform3D(0.970296, 0, 0.241922, 0, 1, 0, -0.241922, 0, 0.970296, -28, 0.05, -24.5)
 
-[node name="CharredBeamBreach01" parent="ZombiesLayout/Apocalypse/Props" unique_id=385725915 instance=ExtResource("zl_31")]
+[node name="CharredBeamBreach01" parent="ZombiesLayout/Apocalypse/Props" unique_id=149588973 instance=ExtResource("zl_31")]
 transform = Transform3D(0.833696, 0.539942, 0.579581, -0.409713, 1.014075, -0.35537, -0.677928, 0.051138, 0.927523, 11.4, 0.9, 2.2)
 
-[node name="CharredBeamBreach02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1899138349 instance=ExtResource("zl_31")]
+[node name="CharredBeamBreach02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1981869920 instance=ExtResource("zl_31")]
 transform = Transform3D(0.568182, -0.145565, -0.930581, 0.152717, 1.086641, -0.076732, 0.929433, -0.089562, 0.581491, 9.2, 0.18, 4.4)
 
-[node name="CharredBeamRoof01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1911285538 instance=ExtResource("zl_31")]
+[node name="CharredBeamRoof01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1907526848 instance=ExtResource("zl_31")]
 transform = Transform3D(1.107649, 0.498258, 0.295554, -0.352876, 1.086042, -0.508421, -0.459447, 0.367086, 1.103021, 12.6, 8.2, -1.5)
 
-[node name="CharredBeamRoof02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1499587341 instance=ExtResource("zl_31")]
+[node name="CharredBeamRoof02" parent="ZombiesLayout/Apocalypse/Props" unique_id=181111318 instance=ExtResource("zl_31")]
 transform = Transform3D(0.129173, -0.454674, 1.10299, 0.310817, 1.083949, 0.410424, -1.151828, 0.24151, 0.234448, 8.4, 8.1, 4)
 
-[node name="CharredBeamProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=639092433 instance=ExtResource("zl_31")]
+[node name="CharredBeamProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=1396058560 instance=ExtResource("zl_31")]
 transform = Transform3D(0.639273, 0.029274, 0.70212, 0.065906, 0.942494, -0.099302, -0.699633, 0.115531, 0.632192, -14.2, 0.2, -9.8)
 
-[node name="CollapsedRoof01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1606929975 instance=ExtResource("zl_32")]
+[node name="CollapsedRoof01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1765067153 instance=ExtResource("zl_32")]
 transform = Transform3D(0.975733, 0.302382, 0.408057, -0.263524, 1.056938, -0.15309, -0.434166, 0.038039, 1.009977, 11.6, 0.15, 3.8)
 
-[node name="CollapsedRoof02" parent="ZombiesLayout/Apocalypse/Props" unique_id=278705684 instance=ExtResource("zl_32")]
+[node name="CollapsedRoof02" parent="ZombiesLayout/Apocalypse/Props" unique_id=28199622 instance=ExtResource("zl_32")]
 transform = Transform3D(-0.646927, 0.032762, 0.761848, 0.172697, 0.979413, 0.104528, -0.742739, 0.199191, -0.639266, 8.8, 0.12, 1.2)
 
-[node name="CollapsedRoof03" parent="ZombiesLayout/Apocalypse/Props" unique_id=578702176 instance=ExtResource("zl_32")]
+[node name="CollapsedRoof03" parent="ZombiesLayout/Apocalypse/Props" unique_id=31643281 instance=ExtResource("zl_32")]
 transform = Transform3D(1.053748, 0.413523, 0.202767, -0.252415, 0.942024, -0.609407, -0.385231, 0.513896, 0.953944, 14.5, 8.5, -2)
 
-[node name="CollapsedRoof04" parent="ZombiesLayout/Apocalypse/Props" unique_id=1571881107 instance=ExtResource("zl_32")]
+[node name="CollapsedRoof04" parent="ZombiesLayout/Apocalypse/Props" unique_id=996297001 instance=ExtResource("zl_32")]
 transform = Transform3D(-0.239623, -0.427236, 0.984911, 0.305517, 0.940284, 0.482208, -1.029194, 0.378595, -0.086169, 7.5, 8.5, 3.2)
 
-[node name="CollapsedRoofProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=762529898 instance=ExtResource("zl_32")]
+[node name="CollapsedRoofProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=1145082652 instance=ExtResource("zl_32")]
 transform = Transform3D(0.675713, -0.145881, -0.576307, 0.124779, 0.88785, -0.07844, 0.581242, -0.021009, 0.686816, -14.4, 0.12, -7.2)
 
-[node name="BurntPallet01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1576966155 instance=ExtResource("zl_33")]
+[node name="BurntPallet01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1164991649 instance=ExtResource("zl_33")]
 transform = Transform3D(0.998609, 0, 0.324468, 0, 1.05, 0, -0.324468, 0, 0.998609, 21, 0, -16.4)
 
-[node name="BurntPallet02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1162264541 instance=ExtResource("zl_33")]
+[node name="BurntPallet02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1294767127 instance=ExtResource("zl_33")]
 transform = Transform3D(0.392281, 0.245415, 0.886503, -0.136132, 0.968628, -0.207912, -0.909716, -0.039122, 0.413383, 21.5, 0.14, -16.8)
 
-[node name="BurntPallet03" parent="ZombiesLayout/Apocalypse/Props" unique_id=515365331 instance=ExtResource("zl_33")]
+[node name="BurntPallet03" parent="ZombiesLayout/Apocalypse/Props" unique_id=2066249415 instance=ExtResource("zl_33")]
 transform = Transform3D(0.823689, 0.016429, 0.728881, 0.113862, 1.083328, -0.15309, -0.72012, 0.190083, 0.809504, 10.6, 0.08, 2.6)
 
-[node name="BurntPallet04" parent="ZombiesLayout/Apocalypse/Props" unique_id=1699413826 instance=ExtResource("zl_33")]
+[node name="BurntPallet04" parent="ZombiesLayout/Apocalypse/Props" unique_id=1226140115 instance=ExtResource("zl_33")]
 transform = Transform3D(0.951623, 0, -0.443749, 0, 1.05, 0, 0.443749, 0, 0.951623, 33.4, 0, -31.8)
 
-[node name="BurntPallet05" parent="ZombiesLayout/Apocalypse/Props" unique_id=1397060980 instance=ExtResource("zl_33")]
+[node name="BurntPallet05" parent="ZombiesLayout/Apocalypse/Props" unique_id=247882118 instance=ExtResource("zl_33")]
 transform = Transform3D(0.909327, 0, 0.525, 0, 1.05, 0, -0.525, 0, 0.909327, -11.6, -1.25, 38.7)
 
-[node name="BurntPallet06" parent="ZombiesLayout/Apocalypse/Props" unique_id=2032716889 instance=ExtResource("zl_33")]
+[node name="BurntPallet06" parent="ZombiesLayout/Apocalypse/Props" unique_id=629904903 instance=ExtResource("zl_33")]
 transform = Transform3D(0.923626, -0.238771, -0.299838, 0.16849, 0.955555, -0.241922, 0.344276, 0.172926, 0.922806, -11.2, -1.12, 39.2)
 
-[node name="BurntPallet07" parent="ZombiesLayout/Apocalypse/Props" unique_id=215778703 instance=ExtResource("zl_33")]
+[node name="BurntPallet07" parent="ZombiesLayout/Apocalypse/Props" unique_id=1228683627 instance=ExtResource("zl_33")]
 transform = Transform3D(-0.422618, 0, 0.906308, 0, 1, 0, -0.906308, 0, -0.422618, 30.6, 0, 18.8)
 
-[node name="BurntPallet08" parent="ZombiesLayout/Apocalypse/Props" unique_id=1212759872 instance=ExtResource("zl_33")]
+[node name="BurntPallet08" parent="ZombiesLayout/Apocalypse/Props" unique_id=911712829 instance=ExtResource("zl_33")]
 transform = Transform3D(0.309017, 0.08289, 0.947437, 0, 0.996195, -0.087156, -0.951057, 0.026933, 0.307841, -8.2, 0, -19.2)
 
-[node name="BurntCrate01" parent="ZombiesLayout/Apocalypse/Props" unique_id=723884901 instance=ExtResource("zl_34")]
+[node name="BurntCrate01" parent="ZombiesLayout/Apocalypse/Props" unique_id=820745057 instance=ExtResource("zl_34")]
 transform = Transform3D(0.8388, 0, -0.445998, 0, 0.95, 0, 0.445998, 0, 0.8388, 21.9, 0, -15.7)
 
-[node name="BurntCrate02" parent="ZombiesLayout/Apocalypse/Props" unique_id=2040622021 instance=ExtResource("zl_34")]
+[node name="BurntCrate02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1149798631 instance=ExtResource("zl_34")]
 transform = Transform3D(0.646445, 0, 0.827411, 0, 1.05, 0, -0.827411, 0, 0.646445, 10, 0, 1.7)
 
-[node name="BurntCrate03" parent="ZombiesLayout/Apocalypse/Props" unique_id=917606458 instance=ExtResource("zl_34")]
+[node name="BurntCrate03" parent="ZombiesLayout/Apocalypse/Props" unique_id=1135760863 instance=ExtResource("zl_34")]
 transform = Transform3D(0.951057, 0, 0.309017, 0, 1, 0, -0.309017, 0, 0.951057, 32.5, 0, -32.2)
 
-[node name="BurntCrate04" parent="ZombiesLayout/Apocalypse/Props" unique_id=389829264 instance=ExtResource("zl_34")]
+[node name="BurntCrate04" parent="ZombiesLayout/Apocalypse/Props" unique_id=1205470921 instance=ExtResource("zl_34")]
 transform = Transform3D(0.275637, 0, 0.961262, 0, 1, 0, -0.961262, 0, 0.275637, -12.3, -1.25, 38.2)
 
-[node name="BurntCrate05" parent="ZombiesLayout/Apocalypse/Props" unique_id=247541290 instance=ExtResource("zl_34")]
+[node name="BurntCrate05" parent="ZombiesLayout/Apocalypse/Props" unique_id=1318802642 instance=ExtResource("zl_34")]
 transform = Transform3D(0.92924, 0, 0.197516, 0, 0.95, 0, -0.197516, 0, 0.92924, -10.5, 0.05, -35.2)
 
-[node name="BurntCrate06" parent="ZombiesLayout/Apocalypse/Props" unique_id=24240342 instance=ExtResource("zl_34")]
+[node name="BurntCrate06" parent="ZombiesLayout/Apocalypse/Props" unique_id=785592291 instance=ExtResource("zl_34")]
 transform = Transform3D(0.778194, 0, -0.544898, 0, 0.95, 0, 0.544898, 0, 0.778194, 30.5, 0, 20.6)
 
-[node name="AshPileBreach1" parent="ZombiesLayout/Apocalypse/Props" unique_id=710758043 instance=ExtResource("zl_35")]
+[node name="AshPileBreach1" parent="ZombiesLayout/Apocalypse/Props" unique_id=848195935 instance=ExtResource("zl_35")]
 transform = Transform3D(1.400592, 0, 0.375288, 0, 1.45, 0, -0.375288, 0, 1.400592, 10.4, 0, 2.8)
 
-[node name="AshPileBreach2" parent="ZombiesLayout/Apocalypse/Props" unique_id=1327312021 instance=ExtResource("zl_35")]
+[node name="AshPileBreach2" parent="ZombiesLayout/Apocalypse/Props" unique_id=998771046 instance=ExtResource("zl_35")]
 transform = Transform3D(-0.297642, 0, 1.110815, 0, 1.15, 0, -1.110815, 0, -0.297642, 12.2, 0, 4.4)
 
-[node name="AshPileStart1" parent="ZombiesLayout/Apocalypse/Props" unique_id=776033340 instance=ExtResource("zl_35")]
+[node name="AshPileStart1" parent="ZombiesLayout/Apocalypse/Props" unique_id=2095389756 instance=ExtResource("zl_35")]
 transform = Transform3D(0.842649, 0, 0.707066, 0, 1.1, 0, -0.707066, 0, 0.842649, 21.2, 0, -16.5)
 
-[node name="AshPileStart2" parent="ZombiesLayout/Apocalypse/Props" unique_id=2019453192 instance=ExtResource("zl_35")]
+[node name="AshPileStart2" parent="ZombiesLayout/Apocalypse/Props" unique_id=132850207 instance=ExtResource("zl_35")]
 transform = Transform3D(0.118297, 0, 0.841728, 0, 0.85, 0, -0.841728, 0, 0.118297, 33.2, 0, -18.2)
 
-[node name="AshPilePad" parent="ZombiesLayout/Apocalypse/Props" unique_id=68751521 instance=ExtResource("zl_35")]
+[node name="AshPilePad" parent="ZombiesLayout/Apocalypse/Props" unique_id=990509973 instance=ExtResource("zl_35")]
 transform = Transform3D(-1.132529, 0, -0.199695, 0, 1.15, 0, 0.199695, 0, -1.132529, 33.2, 0, -31.8)
 
-[node name="AshPileProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=177655339 instance=ExtResource("zl_35")]
+[node name="AshPileProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=248839772 instance=ExtResource("zl_35")]
 transform = Transform3D(0.516219, 0, -0.737237, 0, 0.9, 0, 0.737237, 0, 0.516219, -9, 0, -18.5)
 
-[node name="AshPileDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=545504402 instance=ExtResource("zl_35")]
+[node name="AshPileDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=1445477137 instance=ExtResource("zl_35")]
 transform = Transform3D(1.087569, 0, 0.507142, 0, 1.2, 0, -0.507142, 0, 1.087569, -11.8, -1.25, 38.8)
 
-[node name="AshPileSedan" parent="ZombiesLayout/Apocalypse/Props" unique_id=491520216 instance=ExtResource("zl_35")]
+[node name="AshPileSedan" parent="ZombiesLayout/Apocalypse/Props" unique_id=625188666 instance=ExtResource("zl_35")]
 transform = Transform3D(0.675, 0, 1.169134, 0, 1.35, 0, -1.169134, 0, 0.675, -8.5, 0.05, -35)
 
-[node name="AshPileTyres" parent="ZombiesLayout/Apocalypse/Props" unique_id=2127575246 instance=ExtResource("zl_35")]
+[node name="AshPileTyres" parent="ZombiesLayout/Apocalypse/Props" unique_id=855951194 instance=ExtResource("zl_35")]
 transform = Transform3D(-1.02394, 0, 0.716971, 0, 1.25, 0, -0.716971, 0, -1.02394, -30.6, 0.05, -30.5)
 
-[node name="OverturnedRackStart" parent="ZombiesLayout/Apocalypse/Props" unique_id=525823371 instance=ExtResource("zl_36")]
+[node name="OverturnedRackStart" parent="ZombiesLayout/Apocalypse/Props" unique_id=1304229014 instance=ExtResource("zl_36")]
 transform = Transform3D(0.882948, 0.469186, 0.016384, 0, 0.034899, -0.999391, -0.469472, 0.88241, 0.030814, 39.8, 0.3, -3.4)
 
-[node name="OverturnedRackProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=2054470497 instance=ExtResource("zl_37")]
+[node name="OverturnedRackProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=543915351 instance=ExtResource("zl_37")]
 transform = Transform3D(0.469472, -0.882813, -0.01541, 0, 0.017452, -0.999848, 0.882948, 0.4694, 0.008193, 12.2, 0.22, -23.6)
 
-[node name="OverturnedRackHall" parent="ZombiesLayout/Apocalypse/Props" unique_id=122989881 instance=ExtResource("zl_36")]
+[node name="OverturnedRackHall" parent="ZombiesLayout/Apocalypse/Props" unique_id=263553175 instance=ExtResource("zl_36")]
 transform = Transform3D(-0.788011, 0.615286, 0.021486, 0, 0.034899, -0.999391, -0.615661, -0.787531, -0.027501, 21.5, 0.3, 26.8)
 
-[node name="OverturnedRackField" parent="ZombiesLayout/Apocalypse/Props" unique_id=1402678037 instance=ExtResource("zl_37")]
+[node name="OverturnedRackField" parent="ZombiesLayout/Apocalypse/Props" unique_id=958930402 instance=ExtResource("zl_37")]
 transform = Transform3D(0.71934, 0.693706, 0.036356, 0, 0.052336, -0.99863, -0.694658, 0.718354, 0.037647, -22.5, 0.25, -34.2)
 
-[node name="BrokenFixture01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1354612618 instance=ExtResource("zl_38")]
+[node name="BrokenFixture01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1259872656 instance=ExtResource("zl_38")]
 transform = Transform3D(0.971208, -0.063384, 0.229644, 0.204838, 0.714357, -0.669131, -0.121636, 0.696905, 0.706773, 32, 6.9, -11.5)
 
-[node name="BrokenRod01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1553932160 instance=ExtResource("zl_39")]
+[node name="BrokenRod01" parent="ZombiesLayout/Apocalypse/Props" unique_id=155952820 instance=ExtResource("zl_39")]
 transform = Transform3D(2.094851, -0.128328, 0.659643, 0.297086, 2.113876, -0.532228, -0.602775, 0.595868, 2.030173, 32, 7.1, -11.5)
 
-[node name="BrokenFixture02" parent="ZombiesLayout/Apocalypse/Props" unique_id=890726260 instance=ExtResource("zl_38")]
+[node name="BrokenFixture02" parent="ZombiesLayout/Apocalypse/Props" unique_id=512420686 instance=ExtResource("zl_38")]
 transform = Transform3D(0.900011, -0.182675, 0.39574, -0.230631, 0.570831, 0.788011, -0.369851, -0.800488, 0.471624, 11.8, 6.4, 1.5)
 
-[node name="BrokenRod02" parent="ZombiesLayout/Apocalypse/Props" unique_id=862404752 instance=ExtResource("zl_39")]
+[node name="BrokenRod02" parent="ZombiesLayout/Apocalypse/Props" unique_id=84210806 instance=ExtResource("zl_39")]
 transform = Transform3D(2.051136, -0.16274, 1.589451, -0.429388, 2.43518, 0.803444, -1.538982, -0.896333, 1.894234, 11.8, 6.6, 1.5)
 
-[node name="BrokenFixture03" parent="ZombiesLayout/Apocalypse/Props" unique_id=394615176 instance=ExtResource("zl_38")]
+[node name="BrokenFixture03" parent="ZombiesLayout/Apocalypse/Props" unique_id=987245639 instance=ExtResource("zl_38")]
 transform = Transform3D(0.671617, -0.620729, -0.404508, 0.329057, 0.739074, -0.587785, 0.663817, 0.26166, 0.700629, 26, 6.8, 21)
 
-[node name="BrokenRod03" parent="ZombiesLayout/Apocalypse/Props" unique_id=1329402740 instance=ExtResource("zl_39")]
+[node name="BrokenRod03" parent="ZombiesLayout/Apocalypse/Props" unique_id=545117240 instance=ExtResource("zl_39")]
 transform = Transform3D(1.920079, -0.581349, -1.12487, 0.390663, 2.215561, -0.478197, 1.204442, 0.208144, 1.948332, 26, 7, 21)
 
-[node name="BrokenCaged01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1576243901 instance=ExtResource("zl_40")]
+[node name="BrokenCaged01" parent="ZombiesLayout/Apocalypse/Props" unique_id=1352041425 instance=ExtResource("zl_40")]
 transform = Transform3D(0.823947, 0.548076, 0.143961, -0.38921, 0.731997, -0.559193, -0.411859, 0.404714, 0.816443, 39.2, 6.7, -14.5)
 
-[node name="BrokenCaged02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1141007699 instance=ExtResource("zl_40")]
+[node name="BrokenCaged02" parent="ZombiesLayout/Apocalypse/Props" unique_id=1745058954 instance=ExtResource("zl_40")]
 transform = Transform3D(0.229509, -0.661266, 0.71418, 0.243509, 0.749443, 0.615661, -0.942353, 0.032609, 0.333028, -6.5, 6.6, -16)
 
-[node name="BarricadeField1" parent="ZombiesLayout/Apocalypse/Props" unique_id=1530370069 instance=ExtResource("zl_41")]
+[node name="BarricadeField1" parent="ZombiesLayout/Apocalypse/Props" unique_id=1357535656 instance=ExtResource("zl_41")]
 transform = Transform3D(0.970296, 0, 0.241922, 0, 1, 0, -0.241922, 0, 0.970296, -15.5, 0.05, -35.8)
 
-[node name="BarricadeField2" parent="ZombiesLayout/Apocalypse/Props" unique_id=194526116 instance=ExtResource("zl_42")]
+[node name="BarricadeField2" parent="ZombiesLayout/Apocalypse/Props" unique_id=927803194 instance=ExtResource("zl_42")]
 transform = Transform3D(0.990268, 0, -0.139173, 0, 1, 0, 0.139173, 0, 0.990268, -17.3, 0.05, -35.3)
 
-[node name="BarricadeField3" parent="ZombiesLayout/Apocalypse/Props" unique_id=94670795 instance=ExtResource("zl_41")]
+[node name="BarricadeField3" parent="ZombiesLayout/Apocalypse/Props" unique_id=1830439855 instance=ExtResource("zl_41")]
 transform = Transform3D(0.139173, 0, 0.990268, 0, 1, 0, -0.990268, 0, 0.139173, -28.8, 0.05, -20.5)
 
-[node name="BarricadeDock1" parent="ZombiesLayout/Apocalypse/Props" unique_id=1637717773 instance=ExtResource("zl_42")]
+[node name="BarricadeDock1" parent="ZombiesLayout/Apocalypse/Props" unique_id=766011267 instance=ExtResource("zl_42")]
 transform = Transform3D(0.961262, 0, -0.275637, 0, 1, 0, 0.275637, 0, 0.961262, 22, -1.25, 41.2)
 
-[node name="BarricadeDock2" parent="ZombiesLayout/Apocalypse/Props" unique_id=1683815071 instance=ExtResource("zl_41")]
+[node name="BarricadeDock2" parent="ZombiesLayout/Apocalypse/Props" unique_id=1497712379 instance=ExtResource("zl_41")]
 transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 23.8, -1.25, 41.5)
 
-[node name="BarricadePad1" parent="ZombiesLayout/Apocalypse/Props" unique_id=599914790 instance=ExtResource("zl_41")]
+[node name="BarricadePad1" parent="ZombiesLayout/Apocalypse/Props" unique_id=934873721 instance=ExtResource("zl_41")]
 transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, 29, 0, -30.8)
 
-[node name="BarricadeBags1" parent="ZombiesLayout/Apocalypse/Props" unique_id=2140672093 instance=ExtResource("zl_43")]
+[node name="BarricadeBags1" parent="ZombiesLayout/Apocalypse/Props" unique_id=1424354357 instance=ExtResource("zl_43")]
 transform = Transform3D(0.848528, 0, 0.848528, 0, 1.2, 0, -0.848528, 0, 0.848528, 28.4, 0, -30.1)
 
-[node name="BarricadeBags2" parent="ZombiesLayout/Apocalypse/Props" unique_id=389527480 instance=ExtResource("zl_43")]
+[node name="BarricadeBags2" parent="ZombiesLayout/Apocalypse/Props" unique_id=1153773138 instance=ExtResource("zl_43")]
 transform = Transform3D(1.159111, 0.032465, 0.308881, 0, 1.193426, -0.125434, -0.310583, 0.12116, 1.152761, 28.6, 0.22, -30.2)
 
-[node name="BurntSedanSouth" parent="ZombiesLayout/Apocalypse/Props" unique_id=1680866067 instance=ExtResource("zl_44")]
+[node name="BurntSedanSouth" parent="ZombiesLayout/Apocalypse/Props" unique_id=1292220343 instance=ExtResource("zl_44")]
 transform = Transform3D(-0.469472, 0, 0.882948, 0, 1, 0, -0.882948, 0, -0.469472, 38.5, -1.25, 46.2)
 
-[node name="CoveredBodyStart" parent="ZombiesLayout/Apocalypse/Props" unique_id=1789322237 instance=ExtResource("zl_45")]
+[node name="CoveredBodyStart" parent="ZombiesLayout/Apocalypse/Props" unique_id=1391644998 instance=ExtResource("zl_45")]
 transform = Transform3D(0.848048, 0, 0.529919, 0, 1, 0, -0.529919, 0, 0.848048, 35.8, 0, -19.2)
 
-[node name="CoveredBodyProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=1392506370 instance=ExtResource("zl_45")]
+[node name="CoveredBodyProd" parent="ZombiesLayout/Apocalypse/Props" unique_id=2016128485 instance=ExtResource("zl_45")]
 transform = Transform3D(0.669131, 0, -0.743145, 0, 1, 0, 0.743145, 0, 0.669131, -14.2, 0, -23.6)
 
-[node name="CoveredBodyHall" parent="ZombiesLayout/Apocalypse/Props" unique_id=68674723 instance=ExtResource("zl_45")]
+[node name="CoveredBodyHall" parent="ZombiesLayout/Apocalypse/Props" unique_id=415908758 instance=ExtResource("zl_45")]
 transform = Transform3D(-0.573576, 0, 0.819152, 0, 1, 0, -0.819152, 0, -0.573576, 15.2, 0, 7)
 
-[node name="CoveredBodyDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=468715983 instance=ExtResource("zl_45")]
+[node name="CoveredBodyDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=1300678142 instance=ExtResource("zl_45")]
 transform = Transform3D(0.951057, 0, 0.309017, 0, 1, 0, -0.309017, 0, 0.951057, -12.6, -1.25, 40.9)
 
-[node name="CoveredBodyField" parent="ZombiesLayout/Apocalypse/Props" unique_id=315103173 instance=ExtResource("zl_45")]
+[node name="CoveredBodyField" parent="ZombiesLayout/Apocalypse/Props" unique_id=20459071 instance=ExtResource("zl_45")]
 transform = Transform3D(0.309017, 0, -0.951057, 0, 1, 0, 0.951057, 0, 0.309017, -2.6, 0.05, -35)
 
-[node name="Decals" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=1770611993]
+[node name="Decals" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=2072756894]
 
-[node name="ScorchStartBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1636779656]
+[node name="ScorchStartBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1843453728]
 transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 33.2, 0, -18.2)
 size = Vector3(2.4, 0.42, 2.4)
 texture_albedo = ExtResource("zl_46")
@@ -53298,7 +53303,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchStartDebris" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=115599666]
+[node name="ScorchStartDebris" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=539797696]
 transform = Transform3D(0.669131, 0, 0.743145, 0, 1, 0, -0.743145, 0, 0.669131, 21.2, 0, -16.5)
 size = Vector3(3.4, 0.42, 3)
 texture_albedo = ExtResource("zl_47")
@@ -53307,7 +53312,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchPadBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1103647845]
+[node name="ScorchPadBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=723809702]
 transform = Transform3D(-0.087156, 0, 0.996195, 0, 1, 0, -0.996195, 0, -0.087156, 23, 0, -30.5)
 size = Vector3(2.6, 0.42, 2.6)
 texture_albedo = ExtResource("zl_46")
@@ -53316,7 +53321,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchPadDebris" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=486372213]
+[node name="ScorchPadDebris" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=262496868]
 transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, 33.2, 0, -31.8)
 size = Vector3(3.2, 0.42, 2.8)
 texture_albedo = ExtResource("zl_47")
@@ -53325,7 +53330,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchProdBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=606530426]
+[node name="ScorchProdBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1699572165]
 transform = Transform3D(-0.642788, 0, 0.766044, 0, 1, 0, -0.766044, 0, -0.642788, -9, 0, -18.5)
 size = Vector3(2.5, 0.42, 2.5)
 texture_albedo = ExtResource("zl_46")
@@ -53334,7 +53339,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchProdForklift" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=239383376]
+[node name="ScorchProdForklift" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=642028934]
 transform = Transform3D(0.927184, 0, 0.374607, 0, 1, 0, -0.374607, 0, 0.927184, -15, 0, -8.6)
 size = Vector3(3.6, 0.42, 3.4)
 texture_albedo = ExtResource("zl_47")
@@ -53343,7 +53348,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchBreach2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1185022875]
+[node name="ScorchBreach2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=857488870]
 transform = Transform3D(0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, 0.258819, 12.6, 0, 4.5)
 size = Vector3(3.8, 0.42, 3.4)
 texture_albedo = ExtResource("zl_47")
@@ -53352,7 +53357,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchHallBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=694063006]
+[node name="ScorchHallBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1883555896]
 transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 29.8, 0, 19.5)
 size = Vector3(2.6, 0.42, 2.6)
 texture_albedo = ExtResource("zl_46")
@@ -53361,7 +53366,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchDockBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1320741698]
+[node name="ScorchDockBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1333007486]
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 10.5, -1.25, 38.2)
 size = Vector3(2.8, 0.42, 2.8)
 texture_albedo = ExtResource("zl_46")
@@ -53370,7 +53375,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchDockDebris" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1791745974]
+[node name="ScorchDockDebris" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1394263025]
 transform = Transform3D(-0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, -0.34202, -11.8, -1.25, 38.8)
 size = Vector3(3.4, 0.42, 3)
 texture_albedo = ExtResource("zl_47")
@@ -53379,7 +53384,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchFieldSedan" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1455080673]
+[node name="ScorchFieldSedan" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=711017685]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.05, -35.8)
 size = Vector3(4.6, 0.42, 3.8)
 texture_albedo = ExtResource("zl_47")
@@ -53388,7 +53393,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="ScorchFieldPower" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1977877174]
+[node name="ScorchFieldPower" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=516926333]
 transform = Transform3D(0.743145, 0, 0.669131, 0, 1, 0, -0.669131, 0, 0.743145, -29.8, 0.05, -24.8)
 size = Vector3(2.6, 0.42, 2.6)
 texture_albedo = ExtResource("zl_46")
@@ -53397,7 +53402,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallStartN1" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=669605927]
+[node name="SootWallStartN1" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1951541856]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 21.8, 2.4, -26)
 size = Vector3(3.4, 0.42, 3.6)
 texture_albedo = ExtResource("zl_48")
@@ -53406,7 +53411,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallStartN2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=102711775]
+[node name="SootWallStartN2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=778783560]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 32.8, 2.8, -26)
 size = Vector3(3.6, 0.42, 3.4)
 texture_albedo = ExtResource("zl_48")
@@ -53415,7 +53420,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallStartE" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1619655667]
+[node name="SootWallStartE" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2071961299]
 transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 2.6, -16.5)
 size = Vector3(3.2, 0.42, 3.4)
 texture_albedo = ExtResource("zl_48")
@@ -53424,7 +53429,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallProdN" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1664773505]
+[node name="SootWallProdN" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2046245929]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -9, 2.6, -26)
 size = Vector3(3.8, 0.42, 3.6)
 texture_albedo = ExtResource("zl_48")
@@ -53433,7 +53438,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallHallW" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1114324792]
+[node name="SootWallHallW" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=286558075]
 transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -16.8, 2.5, 11.5)
 size = Vector3(3.6, 0.42, 3.4)
 texture_albedo = ExtResource("zl_48")
@@ -53442,7 +53447,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallHallE" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1461906904]
+[node name="SootWallHallE" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=837530473]
 transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 2.8, 19.5)
 size = Vector3(3.8, 0.42, 3.8)
 texture_albedo = ExtResource("zl_48")
@@ -53451,7 +53456,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallDockS" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=191450073]
+[node name="SootWallDockS" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=55066997]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 10.5, 0.9, 33.4)
 size = Vector3(3.6, 0.42, 3.2)
 texture_albedo = ExtResource("zl_48")
@@ -53460,7 +53465,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="SootWallFieldN" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=685966966]
+[node name="SootWallFieldN" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2000690267]
 transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -7.5, 2.4, -26.4)
 size = Vector3(4.2, 0.42, 3.8)
 texture_albedo = ExtResource("zl_48")
@@ -53469,7 +53474,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolStart" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1338748073]
+[node name="BloodPoolStart" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=828479755]
 transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, 35.8, 0, -19.2)
 size = Vector3(1.9, 0.42, 1.6)
 texture_albedo = ExtResource("zl_49")
@@ -53478,7 +53483,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolProd" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1587471728]
+[node name="BloodPoolProd" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1905344774]
 transform = Transform3D(0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, 0.34202, -14.2, 0, -23.6)
 size = Vector3(1.8, 0.42, 1.7)
 texture_albedo = ExtResource("zl_49")
@@ -53487,7 +53492,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolHall" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2065244045]
+[node name="BloodPoolHall" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=261943731]
 transform = Transform3D(-0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, -0.766044, 15.2, 0, 7)
 size = Vector3(2, 0.42, 1.8)
 texture_albedo = ExtResource("zl_49")
@@ -53496,7 +53501,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolDock" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=718200857]
+[node name="BloodPoolDock" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=880435315]
 transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -12.6, -1.25, 40.9)
 size = Vector3(1.9, 0.42, 1.6)
 texture_albedo = ExtResource("zl_49")
@@ -53505,7 +53510,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolField" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1960528950]
+[node name="BloodPoolField" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=107798131]
 transform = Transform3D(0.642788, 0, -0.766044, 0, 1, 0, 0.766044, 0, 0.642788, -2.6, 0.05, -35)
 size = Vector3(1.8, 0.42, 1.5)
 texture_albedo = ExtResource("zl_49")
@@ -53514,7 +53519,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolStartWin" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1988565153]
+[node name="BloodPoolStartWin" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1390508438]
 transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 26.8, 0, -24.5)
 size = Vector3(1.4, 0.42, 1.4)
 texture_albedo = ExtResource("zl_49")
@@ -53523,7 +53528,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodPoolDockRamp" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1447220140]
+[node name="BloodPoolDockRamp" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1769384268]
 transform = Transform3D(0.087156, 0, 0.996195, 0, 1, 0, -0.996195, 0, 0.087156, 18.5, 0, 31.6)
 size = Vector3(1.6, 0.42, 1.4)
 texture_albedo = ExtResource("zl_49")
@@ -53532,7 +53537,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDragPadWest" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1912730511]
+[node name="BloodDragPadWest" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=452945099]
 transform = Transform3D(0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, 0.258819, 19, 0, -24.3)
 size = Vector3(1.8, 0.42, 1.4)
 texture_albedo = ExtResource("zl_50")
@@ -53541,7 +53546,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodWallPadStair" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1359207876]
+[node name="BloodWallPadStair" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2101674065]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 25.5, 1.5, -26)
 size = Vector3(1.4, 0.42, 1.3)
 texture_albedo = ExtResource("zl_51")
@@ -53550,7 +53555,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDragPadMid" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=336441154]
+[node name="BloodDragPadMid" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=91620433]
 transform = Transform3D(0.034899, 0, 0.999391, 0, 1, 0, -0.999391, 0, 0.034899, 30.6, 0, -24.4)
 size = Vector3(1.9, 0.42, 1.1)
 texture_albedo = ExtResource("zl_52")
@@ -53559,7 +53564,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodWallPadEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=139564954]
+[node name="BloodWallPadEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1787075504]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 35.5, 1.4, -26)
 size = Vector3(1.5, 0.42, 1.3)
 texture_albedo = ExtResource("zl_51")
@@ -53568,7 +53573,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDragPadEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1068558617]
+[node name="BloodDragPadEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=607449113]
 transform = Transform3D(-0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, -0.258819, 34.2, 0, -24.2)
 size = Vector3(1.7, 0.42, 1.3)
 texture_albedo = ExtResource("zl_50")
@@ -53577,7 +53582,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodWallReceiving" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1873233573]
+[node name="BloodWallReceiving" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=266035603]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -10.2, 1.5, -26)
 size = Vector3(1.5, 0.42, 1.3)
 texture_albedo = ExtResource("zl_51")
@@ -53586,7 +53591,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDragWestPers" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=50919148]
+[node name="BloodDragWestPers" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1791837349]
 transform = Transform3D(0.996195, 0, 0.087156, 0, 1, 0, -0.087156, 0, 0.996195, -15.3, 0, -21.5)
 size = Vector3(1.8, 0.42, 1.1)
 texture_albedo = ExtResource("zl_52")
@@ -53595,7 +53600,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodWallWestPers" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1665357813]
+[node name="BloodWallWestPers" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2131685568]
 transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, -16.8, 1.6, -19.6)
 size = Vector3(1.5, 0.42, 1.3)
 texture_albedo = ExtResource("zl_51")
@@ -53604,7 +53609,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDragBayOne" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1138675012]
+[node name="BloodDragBayOne" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=666071550]
 transform = Transform3D(0.173648, 0, -0.984808, 0, 1, 0, 0.984808, 0, 0.173648, -13.2, 0, 31.3)
 size = Vector3(1.8, 0.42, 1.3)
 texture_albedo = ExtResource("zl_50")
@@ -53613,7 +53618,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDragTrailWest" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=848678603]
+[node name="BloodDragTrailWest" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=435990721]
 transform = Transform3D(-0.034899, 0, -0.999391, 0, 1, 0, 0.999391, 0, -0.034899, -4.25, 0, 31.2)
 size = Vector3(1.9, 0.42, 1.1)
 texture_albedo = ExtResource("zl_52")
@@ -53622,7 +53627,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodWallTrailEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=342136582]
+[node name="BloodWallTrailEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1421212576]
 transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, 32.4, 1.5, 33)
 size = Vector3(1.5, 0.42, 1.3)
 texture_albedo = ExtResource("zl_51")
@@ -53631,7 +53636,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDoorOffice" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=951778066]
+[node name="BloodDoorOffice" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1706445484]
 transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, 18.6, 0, -7.6)
 size = Vector3(1.7, 0.42, 1)
 texture_albedo = ExtResource("zl_52")
@@ -53640,7 +53645,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDoorDispatch" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1548192128]
+[node name="BloodDoorDispatch" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1604703037]
 transform = Transform3D(0.139173, 0, 0.990268, 0, 1, 0, -0.990268, 0, 0.139173, 36, 0, -2)
 size = Vector3(1.8, 0.42, 1.3)
 texture_albedo = ExtResource("zl_50")
@@ -53649,7 +53654,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDoorFieldGate" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=80295438]
+[node name="BloodDoorFieldGate" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2041054308]
 transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 11, 0, -24.5)
 size = Vector3(1.8, 0.42, 1.4)
 texture_albedo = ExtResource("zl_51")
@@ -53658,7 +53663,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="BloodDoorTruckBreach" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1764305846]
+[node name="BloodDoorTruckBreach" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=729015051]
 transform = Transform3D(0.994522, 0, -0.104528, 0, 1, 0, 0.104528, 0, 0.994522, -15.4, 0, -13.8)
 size = Vector3(1.7, 0.42, 1)
 texture_albedo = ExtResource("zl_52")
@@ -53667,7 +53672,7 @@ distance_fade_enabled = true
 distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
-[node name="HandprintsPadStair" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1299793410]
+[node name="HandprintsPadStair" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=325788480]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 25.4, 1.4, -26)
 size = Vector3(1.2, 0.45, 1.2)
 texture_albedo = ExtResource("202_ovhxp")
@@ -53677,7 +53682,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "blood_handprints_decal_1"
 
-[node name="HandprintsPadEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1895283926]
+[node name="HandprintsPadEast" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=631050663]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 35.6, 1.3, -26)
 size = Vector3(1.1, 0.45, 1.1)
 texture_albedo = ExtResource("203_j6u3j")
@@ -53687,7 +53692,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "blood_handprints_decal_2"
 
-[node name="HandprintsDoorOffice" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2002585894]
+[node name="HandprintsDoorOffice" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1601775073]
 transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 1.4, -10.5)
 size = Vector3(1.2, 0.45, 1.2)
 texture_albedo = ExtResource("202_ovhxp")
@@ -53697,7 +53702,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "blood_handprints_decal_1"
 
-[node name="ClawMarksPadWest" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=362391677]
+[node name="ClawMarksPadWest" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=681053895]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 20.3, 1.6, -26)
 size = Vector3(1.1, 0.45, 1.1)
 texture_albedo = ExtResource("204_whkvt")
@@ -53707,7 +53712,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "claw_marks_decal_1"
 
-[node name="ClawMarksPadMid" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1340292259]
+[node name="ClawMarksPadMid" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=874879732]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 29.3, 1.5, -26)
 size = Vector3(1, 0.45, 1)
 texture_albedo = ExtResource("205_js7a8")
@@ -53717,7 +53722,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "claw_marks_decal_2"
 
-[node name="ClawMarksReceiving" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=874284506]
+[node name="ClawMarksReceiving" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1916440546]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -13.7, 1.5, -26)
 size = Vector3(1.1, 0.45, 1.1)
 texture_albedo = ExtResource("204_whkvt")
@@ -53727,7 +53732,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "claw_marks_decal_1"
 
-[node name="ClawMarksBayOne" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1235042437]
+[node name="ClawMarksBayOne" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1504579061]
 transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -11.7, 1.5, 33)
 size = Vector3(1.1, 0.45, 1.1)
 texture_albedo = ExtResource("205_js7a8")
@@ -53737,7 +53742,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "claw_marks_decal_2"
 
-[node name="ScorchArtBreach" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1927932241]
+[node name="ScorchArtBreach" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=910947872]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 0, 2.8)
 size = Vector3(4.5, 0.45, 4.5)
 texture_albedo = ExtResource("zl_46")
@@ -53747,7 +53752,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "scorch_decal_1"
 
-[node name="SootArtProd" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=655621955]
+[node name="SootArtProd" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1340299738]
 transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -16.8, 3, -8.8)
 size = Vector3(3.6, 0.45, 3.6)
 texture_albedo = ExtResource("zl_48")
@@ -53757,7 +53762,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "soot_plume_wall_decal_1"
 
-[node name="GraffitiArt1" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1307041066]
+[node name="GraffitiArt1" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=979042348]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 28.6, 2.23, -26)
 size = Vector3(2, 0.45, 1)
 texture_albedo = ExtResource("206_6qamf")
@@ -53767,7 +53772,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "graffiti_warning_1"
 
-[node name="GraffitiArt2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1087287110]
+[node name="GraffitiArt2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=691587661]
 transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 43.9, 2, -4.5)
 size = Vector3(2.2, 0.45, 1.1)
 texture_albedo = ExtResource("207_th5wd")
@@ -53777,7 +53782,7 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "graffiti_warning_2"
 
-[node name="GraffitiArt3" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=555567289]
+[node name="GraffitiArt3" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1854461413]
 transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -4.5, 2.25, -26.44)
 size = Vector3(2.4, 0.45, 1.2)
 texture_albedo = ExtResource("208_xo2i2")
@@ -53787,9 +53792,9 @@ distance_fade_length = 6.0
 script = ExtResource("zl_12")
 art = "graffiti_warning_3"
 
-[node name="Warnings" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=1230383340]
+[node name="Warnings" type="Node3D" parent="ZombiesLayout/Apocalypse" unique_id=1225848819]
 
-[node name="WarnPower" type="Label3D" parent="ZombiesLayout/Apocalypse/Warnings" unique_id=126677498]
+[node name="WarnPower" type="Label3D" parent="ZombiesLayout/Apocalypse/Warnings" unique_id=380520166]
 transform = Transform3D(0.999507, -0.031411, 0, 0.031411, 0.999507, 0, 0, 0, 1, 13.8, 2.1, -25.96)
 pixel_size = 0.0046
 shaded = true
@@ -53801,7 +53806,7 @@ font = ExtResource("zl_53")
 font_size = 64
 outline_size = 6
 
-[node name="WarnFires" type="Label3D" parent="ZombiesLayout/Apocalypse/Warnings" unique_id=184794900]
+[node name="WarnFires" type="Label3D" parent="ZombiesLayout/Apocalypse/Warnings" unique_id=1720952782]
 transform = Transform3D(0, 0, 1, -0.034899, 0.999391, 0, -0.999391, -0.034899, 0, -16.76, 2.15, 5.2)
 shaded = true
 double_sided = false
@@ -53812,10 +53817,10 @@ font = ExtResource("zl_53")
 font_size = 64
 outline_size = 6
 
-[node name="BakedFireLights" type="Node3D" parent="ZombiesLayout" unique_id=321007080]
+[node name="BakedFireLights" type="Node3D" parent="ZombiesLayout" unique_id=1863809481]
 script = ExtResource("zl_27")
 
-[node name="BakedStartBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=2118129562]
+[node name="BakedStartBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=59245284]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.2, 1.6, -18.2)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 5.5
@@ -53823,7 +53828,7 @@ light_indirect_energy = 1.6
 omni_range = 11.5
 omni_attenuation = 1.35
 
-[node name="BakedStartDebris" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=213692423]
+[node name="BakedStartDebris" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1173218082]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.2, 0.87, -16.5)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
@@ -53831,7 +53836,7 @@ light_indirect_energy = 1.6
 omni_range = 13.0
 omni_attenuation = 1.35
 
-[node name="BakedPadBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=206618946]
+[node name="BakedPadBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1331098007]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.6, -30.5)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.0
@@ -53839,7 +53844,7 @@ light_indirect_energy = 1.6
 omni_range = 12.0
 omni_attenuation = 1.35
 
-[node name="BakedPadDebris" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=881185017]
+[node name="BakedPadDebris" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1286753574]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.2, 0.87, -31.8)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.0
@@ -53849,7 +53854,7 @@ shadow_enabled = true
 omni_range = 12.0
 omni_attenuation = 1.35
 
-[node name="BakedProdBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=796228091]
+[node name="BakedProdBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=2122064730]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.6, -18.5)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.0
@@ -53857,7 +53862,7 @@ light_indirect_energy = 1.6
 omni_range = 12.5
 omni_attenuation = 1.35
 
-[node name="BakedProdForklift" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=11540130]
+[node name="BakedProdForklift" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=860176040]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.05, 1.53, -8.7)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 5.5
@@ -53867,7 +53872,7 @@ shadow_enabled = true
 omni_range = 11.0
 omni_attenuation = 1.35
 
-[node name="BakedBreachCore" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1121738223]
+[node name="BakedBreachCore" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=684253733]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.4, 0.97, 2.8)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 9.0
@@ -53875,7 +53880,7 @@ light_indirect_energy = 1.6
 omni_range = 16.5
 omni_attenuation = 1.35
 
-[node name="BakedBreachRoofNorth" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1455898202]
+[node name="BakedBreachRoofNorth" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=977736312]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.2, 8.6, -3)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 7.5
@@ -53885,7 +53890,7 @@ shadow_enabled = true
 omni_range = 15.0
 omni_attenuation = 1.35
 
-[node name="BakedBreachRoofWest" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=2065463259]
+[node name="BakedBreachRoofWest" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=953316014]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8.6, 3.8)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 7.0
@@ -53895,7 +53900,7 @@ shadow_enabled = true
 omni_range = 14.5
 omni_attenuation = 1.35
 
-[node name="BakedBreachRoofEast" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=20613250]
+[node name="BakedBreachRoofEast" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=816054515]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 8.6, 4.5)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
@@ -53905,7 +53910,7 @@ shadow_enabled = true
 omni_range = 14.0
 omni_attenuation = 1.35
 
-[node name="BakedHallBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=325402003]
+[node name="BakedHallBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1280609782]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.8, 1.6, 19.5)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
@@ -53913,7 +53918,7 @@ light_indirect_energy = 1.6
 omni_range = 13.0
 omni_attenuation = 1.35
 
-[node name="BakedDockBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=835449539]
+[node name="BakedDockBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1152900799]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.35, 38.2)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
@@ -53921,7 +53926,7 @@ light_indirect_energy = 1.6
 omni_range = 13.0
 omni_attenuation = 1.35
 
-[node name="BakedDockDebris" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1374387509]
+[node name="BakedDockDebris" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1951157177]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.8, -0.37, 38.8)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.0
@@ -53931,7 +53936,7 @@ shadow_enabled = true
 omni_range = 12.0
 omni_attenuation = 1.35
 
-[node name="BakedFieldSedan" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=389130252]
+[node name="BakedFieldSedan" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1846319752]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 1.3, -35.8)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 8.5
@@ -53939,7 +53944,7 @@ light_indirect_energy = 1.6
 omni_range = 16.0
 omni_attenuation = 1.35
 
-[node name="BakedFieldPowerBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1887438737]
+[node name="BakedFieldPowerBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=2083238501]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.8, 1.65, -24.8)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
@@ -53947,7 +53952,7 @@ light_indirect_energy = 1.6
 omni_range = 13.0
 omni_attenuation = 1.35
 
-[node name="BakedFieldTruck" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=155185448]
+[node name="BakedFieldTruck" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1626881399]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.2, 1.6, -11.75)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 7.5
@@ -53957,7 +53962,7 @@ shadow_enabled = true
 omni_range = 15.0
 omni_attenuation = 1.35
 
-[node name="BakedFieldTyres" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=23544363]
+[node name="BakedFieldTyres" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=939331131]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 1.3, -31.1)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
@@ -53967,12 +53972,12 @@ shadow_enabled = true
 omni_range = 13.5
 omni_attenuation = 1.35
 
-[node name="WorkLights" type="Node3D" parent="ZombiesLayout" unique_id=1854159484]
+[node name="WorkLights" type="Node3D" parent="ZombiesLayout" unique_id=743490940]
 
-[node name="Floods" type="Node3D" parent="ZombiesLayout/WorkLights" unique_id=932617991]
+[node name="Floods" type="Node3D" parent="ZombiesLayout/WorkLights" unique_id=1528792932]
 script = ExtResource("zl_27")
 
-[node name="Flood0" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=103956530]
+[node name="Flood0" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=2029501392]
 transform = Transform3D(0, -0.309017, 0.951057, 0, 0.951057, 0.309017, -1, 0, 0, 1.6, 1.58, -9.5)
 light_color = Color(0.82, 0.9, 1, 1)
 light_energy = 5.0
@@ -53983,7 +53988,7 @@ shadow_enabled = true
 spot_range = 22.0
 spot_angle = 42.0
 
-[node name="Flood1" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=1373737488]
+[node name="Flood1" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=1859281155]
 transform = Transform3D(0.866025, 0.154508, -0.475528, 0, 0.951057, 0.309017, 0.5, -0.267617, 0.823639, -13.3, 1.58, -1.84641)
 light_color = Color(0.82, 0.9, 1, 1)
 light_energy = 5.0
@@ -53994,7 +53999,7 @@ shadow_enabled = true
 spot_range = 22.0
 spot_angle = 42.0
 
-[node name="Flood2" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=638942739]
+[node name="Flood2" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=1566616094]
 transform = Transform3D(0, -0.309017, 0.951057, 0, 0.951057, 0.309017, -1, 0, 0, 40.1, 1.58, 19.5)
 light_color = Color(0.82, 0.9, 1, 1)
 light_energy = 5.0
@@ -54005,7 +54010,7 @@ shadow_enabled = true
 spot_range = 22.0
 spot_angle = 42.0
 
-[node name="Flood3" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=608227397]
+[node name="Flood3" type="SpotLight3D" parent="ZombiesLayout/WorkLights/Floods" unique_id=2001606509]
 transform = Transform3D(0.819152, -0.177245, 0.545504, 0, 0.951057, 0.309017, -0.573576, -0.253132, 0.77906, 36.77057, 1.58, -2.527661)
 light_color = Color(0.82, 0.9, 1, 1)
 light_energy = 5.0
@@ -54016,22 +54021,22 @@ shadow_enabled = true
 spot_range = 22.0
 spot_angle = 42.0
 
-[node name="Tripod0" parent="ZombiesLayout/WorkLights" unique_id=1527341107 instance=ExtResource("zl_tripod")]
+[node name="Tripod0" parent="ZombiesLayout/WorkLights" unique_id=676427911 instance=ExtResource("zl_tripod")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 0, -9.5)
 
-[node name="Tripod1" parent="ZombiesLayout/WorkLights" unique_id=801863988 instance=ExtResource("zl_tripod")]
+[node name="Tripod1" parent="ZombiesLayout/WorkLights" unique_id=1578339811 instance=ExtResource("zl_tripod")]
 transform = Transform3D(-0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866025, -13.5, 0, -1.5)
 
-[node name="Tripod2" parent="ZombiesLayout/WorkLights" unique_id=1499963787 instance=ExtResource("zl_tripod")]
+[node name="Tripod2" parent="ZombiesLayout/WorkLights" unique_id=43822312 instance=ExtResource("zl_tripod")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 40.5, 0, 19.5)
 
-[node name="Tripod3" parent="ZombiesLayout/WorkLights" unique_id=778289840 instance=ExtResource("zl_tripod")]
+[node name="Tripod3" parent="ZombiesLayout/WorkLights" unique_id=1300425968 instance=ExtResource("zl_tripod")]
 transform = Transform3D(-0.819152, 0, -0.573576, 0, 1, 0, 0.573576, 0, -0.819152, 37, 0, -2.2)
 
-[node name="PowerLights" type="Node3D" parent="ZombiesLayout" unique_id=536447845]
+[node name="PowerLights" type="Node3D" parent="ZombiesLayout" unique_id=1924380935]
 script = ExtResource("zl_54")
 
-[node name="HighBay0" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1709817874]
+[node name="HighBay0" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=2068618435]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 37, 8, -6)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54045,7 +54050,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay1" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=345341774]
+[node name="HighBay1" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=286202723]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 22, 8, -12)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54059,7 +54064,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay2" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=2120133492]
+[node name="HighBay2" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1142626133]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 8, 8, -18)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54073,7 +54078,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay3" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=2050088108]
+[node name="HighBay3" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1556022662]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -8, 8, -18)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54087,7 +54092,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay4" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=243737782]
+[node name="HighBay4" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1392294191]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -8, 8, -6)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54101,7 +54106,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay5" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1739904638]
+[node name="HighBay5" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=2016057664]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 8, 8, -6)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54115,7 +54120,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay6" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1030789090]
+[node name="HighBay6" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=448109377]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -8, 8, 8)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54129,7 +54134,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay7" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=193945923]
+[node name="HighBay7" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=956409030]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 20, 8, 6)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54143,7 +54148,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay8" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=928310194]
+[node name="HighBay8" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1399077934]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 34, 8, 12)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54157,7 +54162,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay9" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=850229442]
+[node name="HighBay9" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=695583323]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -8, 8, 20)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54171,7 +54176,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay10" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=387152612]
+[node name="HighBay10" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=345760241]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 6, 8, 27)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54185,7 +54190,7 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="HighBay11" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=42032635]
+[node name="HighBay11" type="SpotLight3D" parent="ZombiesLayout/PowerLights" unique_id=1234891456]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 28, 8, 26)
 visible = false
 light_color = Color(0.86, 0.93, 1, 1)
@@ -54199,9 +54204,9 @@ spot_attenuation = 0.9
 spot_angle = 64.0
 metadata/energy = 9.0
 
-[node name="Doors" type="Node3D" parent="." unique_id=1641338227]
+[node name="Doors" type="Node3D" parent="." unique_id=998219905]
 
-[node name="OfficeSideDoor" parent="Doors" unique_id=187025807 instance=ExtResource("zl_9")]
+[node name="OfficeSideDoor" parent="Doors" unique_id=1019855256 instance=ExtResource("zl_9")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17.15, 0, -7.6)
 collision_layer = 9
 price = 750
@@ -54210,7 +54215,7 @@ description = "Open the shutter"
 kind = "shutter"
 width = 3.6
 
-[node name="DispatchShutter" parent="Doors" unique_id=1557753625 instance=ExtResource("zl_9")]
+[node name="DispatchShutter" parent="Doors" unique_id=382353748 instance=ExtResource("zl_9")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 36, 0, -0.5)
 collision_layer = 9
 zone = "hall"
@@ -54218,281 +54223,281 @@ description = "Open the shutter"
 kind = "shutter"
 width = 3.6
 
-[node name="LineGate" parent="Doors" unique_id=418363608 instance=ExtResource("zl_9")]
+[node name="LineGate" parent="Doors" unique_id=1985351120 instance=ExtResource("zl_9")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 0, -0.5)
 collision_layer = 9
 zone = "production,hall"
 width = 4.4
 
-[node name="DockRamp" parent="Doors" unique_id=676729749 instance=ExtResource("zl_9")]
+[node name="DockRamp" parent="Doors" unique_id=632898994 instance=ExtResource("zl_9")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 18.5, 0, 33.2)
 collision_layer = 9
 price = 1250
 zone = "docks"
 width = 4.0
 
-[node name="FieldGate" parent="Doors" unique_id=1386863829 instance=ExtResource("zl_9")]
+[node name="FieldGate" parent="Doors" unique_id=1524547056 instance=ExtResource("zl_9")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, -26.2)
 collision_layer = 9
 price = 1500
 zone = "field"
 width = 5.0
 
-[node name="TruckBreach" parent="Doors" unique_id=2037538113 instance=ExtResource("zl_9")]
+[node name="TruckBreach" parent="Doors" unique_id=446467616 instance=ExtResource("zl_9")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -17, 0, -13.78)
 collision_layer = 9
 price = 1500
 zone = "field"
 width = 1.7
 
-[node name="Barriers" type="Node3D" parent="." unique_id=264878715]
+[node name="Barriers" type="Node3D" parent="." unique_id=1959527070]
 
-[node name="PadWest" parent="Barriers" unique_id=1773161567 instance=ExtResource("zl_10")]
+[node name="PadWest" parent="Barriers" unique_id=1845684397 instance=ExtResource("zl_10")]
 transform = Transform3D(1, 0, 0, 0, 1.25, 0, 0, 0, 1, 19, 0, -26.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="PadStair" parent="Barriers" unique_id=591790869 instance=ExtResource("zl_10")]
+[node name="PadStair" parent="Barriers" unique_id=839340699 instance=ExtResource("zl_10")]
 transform = Transform3D(1, 0, 0, 0, 1.25, 0, 0, 0, 1, 26.8, 0, -26.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="PadMiddle" parent="Barriers" unique_id=747120461 instance=ExtResource("zl_10")]
+[node name="PadMiddle" parent="Barriers" unique_id=579987889 instance=ExtResource("zl_10")]
 transform = Transform3D(1, 0, 0, 0, 1.25, 0, 0, 0, 1, 30.6, 0, -26.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="PadEast" parent="Barriers" unique_id=1850296432 instance=ExtResource("zl_10")]
+[node name="PadEast" parent="Barriers" unique_id=154443913 instance=ExtResource("zl_10")]
 transform = Transform3D(1, 0, 0, 0, 1.25, 0, 0, 0, 1, 34.2, 0, -26.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="Receiving" parent="Barriers" unique_id=1189966346 instance=ExtResource("zl_10")]
+[node name="Receiving" parent="Barriers" unique_id=1835639084 instance=ExtResource("zl_10")]
 transform = Transform3D(1.5, 0, 0, 0, 1.25, 0, 0, 0, 1, -12, 0, -26.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="WestPersonnel" parent="Barriers" unique_id=243845413 instance=ExtResource("zl_10")]
+[node name="WestPersonnel" parent="Barriers" unique_id=1950575581 instance=ExtResource("zl_10")]
 transform = Transform3D(0, 0, 1, 0, 1.545455, 0, -1.5, 0, 0, -17, 0, -21.5)
 collision_layer = 40
 collision_mask = 0
 
-[node name="BayOne" parent="Barriers" unique_id=1461002314 instance=ExtResource("zl_10")]
+[node name="BayOne" parent="Barriers" unique_id=1979156148 instance=ExtResource("zl_10")]
 transform = Transform3D(-1.25, 0, 0, 0, 1.25, 0, 0, 0, -1, -13.25, 0, 33.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="TrailerWest" parent="Barriers" unique_id=502922341 instance=ExtResource("zl_10")]
+[node name="TrailerWest" parent="Barriers" unique_id=624260164 instance=ExtResource("zl_10")]
 transform = Transform3D(-1.25, 0, 0, 0, 1.227273, 0, 0, 0, -1, -4.25, 0, 33.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="TrailerEast" parent="Barriers" unique_id=123113681 instance=ExtResource("zl_10")]
+[node name="TrailerEast" parent="Barriers" unique_id=2118158118 instance=ExtResource("zl_10")]
 transform = Transform3D(-1.25, 0, 0, 0, 1.227273, 0, 0, 0, -1, 33.95, 0, 33.2)
 collision_layer = 40
 collision_mask = 0
 
-[node name="WindowBlockers" type="Node3D" parent="." unique_id=9118586]
+[node name="WindowBlockers" type="Node3D" parent="." unique_id=987083802]
 
-[node name="PadWest" type="StaticBody3D" parent="WindowBlockers" unique_id=11276751]
+[node name="PadWest" type="StaticBody3D" parent="WindowBlockers" unique_id=1654077826]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 1.9, -26.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadWest" unique_id=2015701579]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadWest" unique_id=545889176]
 shape = SubResource("zl_box_37")
 
-[node name="PadStair" type="StaticBody3D" parent="WindowBlockers" unique_id=1629468514]
+[node name="PadStair" type="StaticBody3D" parent="WindowBlockers" unique_id=265844752]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.8, 1.9, -26.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadStair" unique_id=1243915138]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadStair" unique_id=1739669887]
 shape = SubResource("zl_box_37")
 
-[node name="PadMiddle" type="StaticBody3D" parent="WindowBlockers" unique_id=1933138233]
+[node name="PadMiddle" type="StaticBody3D" parent="WindowBlockers" unique_id=1298463161]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.6, 1.9, -26.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadMiddle" unique_id=1314168827]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadMiddle" unique_id=1113214304]
 shape = SubResource("zl_box_37")
 
-[node name="PadEast" type="StaticBody3D" parent="WindowBlockers" unique_id=1857408819]
+[node name="PadEast" type="StaticBody3D" parent="WindowBlockers" unique_id=1534510713]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.2, 1.9, -26.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadEast" unique_id=1662341822]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/PadEast" unique_id=1904135626]
 shape = SubResource("zl_box_37")
 
-[node name="Receiving" type="StaticBody3D" parent="WindowBlockers" unique_id=883822380]
+[node name="Receiving" type="StaticBody3D" parent="WindowBlockers" unique_id=1929544685]
 transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.9, -26.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/Receiving" unique_id=1179331255]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/Receiving" unique_id=648967194]
 shape = SubResource("zl_box_37")
 
-[node name="WestPersonnel" type="StaticBody3D" parent="WindowBlockers" unique_id=1742865012]
+[node name="WestPersonnel" type="StaticBody3D" parent="WindowBlockers" unique_id=1088106304]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1.5, 0, 0, -17, 1.9, -21.5)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/WestPersonnel" unique_id=266495841]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/WestPersonnel" unique_id=2100173560]
 shape = SubResource("zl_box_37")
 
-[node name="BayOne" type="StaticBody3D" parent="WindowBlockers" unique_id=1292624456]
+[node name="BayOne" type="StaticBody3D" parent="WindowBlockers" unique_id=619133774]
 transform = Transform3D(-1.25, 0, 0, 0, 1, 0, 0, 0, -1, -13.25, 1.9, 33.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/BayOne" unique_id=1213443892]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/BayOne" unique_id=29772483]
 shape = SubResource("zl_box_37")
 
-[node name="TrailerWest" type="StaticBody3D" parent="WindowBlockers" unique_id=613188301]
+[node name="TrailerWest" type="StaticBody3D" parent="WindowBlockers" unique_id=1728445026]
 transform = Transform3D(-1.25, 0, 0, 0, 1, 0, 0, 0, -1, -4.25, 1.9, 33.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/TrailerWest" unique_id=93280521]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/TrailerWest" unique_id=1684340476]
 shape = SubResource("zl_box_37")
 
-[node name="TrailerEast" type="StaticBody3D" parent="WindowBlockers" unique_id=324455941]
+[node name="TrailerEast" type="StaticBody3D" parent="WindowBlockers" unique_id=1570835145]
 transform = Transform3D(-1.25, 0, 0, 0, 1, 0, 0, 0, -1, 33.95, 1.9, 33.2)
 collision_layer = 64
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/TrailerEast" unique_id=390054750]
+[node name="Shape" type="CollisionShape3D" parent="WindowBlockers/TrailerEast" unique_id=298965016]
 shape = SubResource("zl_box_37")
 
-[node name="Spawns" type="Node3D" parent="." unique_id=1285251082]
+[node name="Spawns" type="Node3D" parent="." unique_id=1946040486]
 
-[node name="PadWest" type="Marker3D" parent="Spawns" unique_id=1493383153]
+[node name="PadWest" type="Marker3D" parent="Spawns" unique_id=673468175]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0, -29.6)
 metadata/via = Vector3(19, 0, -24.9)
 metadata/barrier = NodePath("../../Barriers/PadWest")
 
-[node name="PadStair" type="Marker3D" parent="Spawns" unique_id=511006387]
+[node name="PadStair" type="Marker3D" parent="Spawns" unique_id=1401798993]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.8, 0, -29.6)
 metadata/via = Vector3(26.8, 0, -24.9)
 metadata/barrier = NodePath("../../Barriers/PadStair")
 
-[node name="PadMiddle" type="Marker3D" parent="Spawns" unique_id=2052028977]
+[node name="PadMiddle" type="Marker3D" parent="Spawns" unique_id=243599554]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.6, 0, -29.6)
 metadata/via = Vector3(30.6, 0, -24.9)
 metadata/barrier = NodePath("../../Barriers/PadMiddle")
 
-[node name="PadEast" type="Marker3D" parent="Spawns" unique_id=223754104]
+[node name="PadEast" type="Marker3D" parent="Spawns" unique_id=71869332]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.2, 0, -29.6)
 metadata/via = Vector3(34.2, 0, -24.9)
 metadata/barrier = NodePath("../../Barriers/PadEast")
 
-[node name="Receiving" type="Marker3D" parent="Spawns" unique_id=1342791925]
+[node name="Receiving" type="Marker3D" parent="Spawns" unique_id=428201942]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.05, -29.8)
 metadata/zone = "production"
 metadata/via = Vector3(-12, 0, -24.7)
 metadata/barrier = NodePath("../../Barriers/Receiving")
 
-[node name="WestPersonnel" type="Marker3D" parent="Spawns" unique_id=846893808]
+[node name="WestPersonnel" type="Marker3D" parent="Spawns" unique_id=813852201]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 0.05, -21.5)
 metadata/zone = "production"
 metadata/via = Vector3(-15.4, 0, -21.5)
 metadata/barrier = NodePath("../../Barriers/WestPersonnel")
 
-[node name="BayOne" type="Marker3D" parent="Spawns" unique_id=1204322478]
+[node name="BayOne" type="Marker3D" parent="Spawns" unique_id=1073572114]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.25, -0.05, 37)
 metadata/zone = "hall"
 metadata/via = Vector3(-13.25, 0, 31.4)
 metadata/barrier = NodePath("../../Barriers/BayOne")
 
-[node name="TrailerWest" type="Marker3D" parent="Spawns" unique_id=1607844186]
+[node name="TrailerWest" type="Marker3D" parent="Spawns" unique_id=178727453]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 0, 36)
 metadata/zone = "hall"
 metadata/via = Vector3(-4.25, 0, 31.4)
 metadata/barrier = NodePath("../../Barriers/TrailerWest")
 
-[node name="TrailerEast" type="Marker3D" parent="Spawns" unique_id=884046058]
+[node name="TrailerEast" type="Marker3D" parent="Spawns" unique_id=193343912]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.95, 0, 36)
 metadata/zone = "hall"
 metadata/via = Vector3(33.95, 0, 31.4)
 metadata/barrier = NodePath("../../Barriers/TrailerEast")
 
-[node name="DockWest" type="Marker3D" parent="Spawns" unique_id=293001589]
+[node name="DockWest" type="Marker3D" parent="Spawns" unique_id=1194881324]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, -1.25, 41)
 metadata/zone = "docks"
 
-[node name="DockMiddle" type="Marker3D" parent="Spawns" unique_id=1823160176]
+[node name="DockMiddle" type="Marker3D" parent="Spawns" unique_id=487585296]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -1.25, 41.5)
 metadata/zone = "docks"
 
-[node name="DockEast" type="Marker3D" parent="Spawns" unique_id=628302302]
+[node name="DockEast" type="Marker3D" parent="Spawns" unique_id=1912219315]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, -1.25, 40.5)
 metadata/zone = "docks"
 
-[node name="FieldNorthWest" type="Marker3D" parent="Spawns" unique_id=472310468]
+[node name="FieldNorthWest" type="Marker3D" parent="Spawns" unique_id=332618485]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.05, -35)
 metadata/zone = "field"
 
-[node name="FieldNorth" type="Marker3D" parent="Spawns" unique_id=1595261675]
+[node name="FieldNorth" type="Marker3D" parent="Spawns" unique_id=1102034011]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.05, -35.5)
 metadata/zone = "field"
 
-[node name="FieldWest" type="Marker3D" parent="Spawns" unique_id=200813410]
+[node name="FieldWest" type="Marker3D" parent="Spawns" unique_id=1891252229]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.05, -11)
 metadata/zone = "field"
 
-[node name="HoundSpawns" type="Node3D" parent="." unique_id=1796079852]
+[node name="HoundSpawns" type="Node3D" parent="." unique_id=1630073371]
 
-[node name="Office0" type="Marker3D" parent="HoundSpawns" unique_id=1209128970]
+[node name="Office0" type="Marker3D" parent="HoundSpawns" unique_id=347649748]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, 0, -10)
 
-[node name="Office1" type="Marker3D" parent="HoundSpawns" unique_id=923254801]
+[node name="Office1" type="Marker3D" parent="HoundSpawns" unique_id=1705246327]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.8, 0, -12.5)
 
-[node name="Production0" type="Marker3D" parent="HoundSpawns" unique_id=885106945]
+[node name="Production0" type="Marker3D" parent="HoundSpawns" unique_id=1489492784]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -20)
 metadata/zone = "production"
 
-[node name="Production1" type="Marker3D" parent="HoundSpawns" unique_id=1125593974]
+[node name="Production1" type="Marker3D" parent="HoundSpawns" unique_id=1494428195]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -6)
 metadata/zone = "production"
 
-[node name="Hall0" type="Marker3D" parent="HoundSpawns" unique_id=1256533848]
+[node name="Hall0" type="Marker3D" parent="HoundSpawns" unique_id=347721973]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 30)
 metadata/zone = "hall"
 
-[node name="Hall1" type="Marker3D" parent="HoundSpawns" unique_id=1378738207]
+[node name="Hall1" type="Marker3D" parent="HoundSpawns" unique_id=1879256825]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0, 10.5)
 metadata/zone = "hall"
 
-[node name="Hall2" type="Marker3D" parent="HoundSpawns" unique_id=25873195]
+[node name="Hall2" type="Marker3D" parent="HoundSpawns" unique_id=279893117]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 12)
 metadata/zone = "hall"
 
-[node name="Docks0" type="Marker3D" parent="HoundSpawns" unique_id=1201294415]
+[node name="Docks0" type="Marker3D" parent="HoundSpawns" unique_id=1895911101]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.25, 38)
 metadata/zone = "docks"
 
-[node name="Docks1" type="Marker3D" parent="HoundSpawns" unique_id=156547982]
+[node name="Docks1" type="Marker3D" parent="HoundSpawns" unique_id=1644207233]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, -1.25, 38)
 metadata/zone = "docks"
 
-[node name="Field0" type="Marker3D" parent="HoundSpawns" unique_id=888576656]
+[node name="Field0" type="Marker3D" parent="HoundSpawns" unique_id=356596284]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0.05, -32)
 metadata/zone = "field"
 
-[node name="Field1" type="Marker3D" parent="HoundSpawns" unique_id=1834323385]
+[node name="Field1" type="Marker3D" parent="HoundSpawns" unique_id=1187640546]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.05, -32)
 metadata/zone = "field"
 
-[node name="Field2" type="Marker3D" parent="HoundSpawns" unique_id=1214402328]
+[node name="Field2" type="Marker3D" parent="HoundSpawns" unique_id=1956679229]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0.05, -15)
 metadata/zone = "field"
 
-[node name="WallWeapons" type="Node3D" parent="." unique_id=52363080]
+[node name="WallWeapons" type="Node3D" parent="." unique_id=1136403505]
 
-[node name="Shotgun" parent="WallWeapons" unique_id=553335647 instance=ExtResource("zl_11")]
+[node name="Shotgun" parent="WallWeapons" unique_id=1472305018 instance=ExtResource("zl_11")]
 weapon = "m870"
 display_model = ExtResource("zl_13")
 display_scale = 0.15
@@ -54500,14 +54505,14 @@ price = 500
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.6, 0, -21.25)
 collision_layer = 9
 
-[node name="Chalk" type="Decal" parent="WallWeapons/Shotgun" unique_id=559749175]
+[node name="Chalk" type="Decal" parent="WallWeapons/Shotgun" unique_id=417001054]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.95, -0.3)
 size = Vector3(1.7, 0.9, 0.9)
 texture_albedo = ExtResource("187_v3xii")
 script = ExtResource("zl_12")
 art = "chalk_outline_shotgun"
 
-[node name="Marksman" parent="WallWeapons" unique_id=1270459921 instance=ExtResource("zl_11")]
+[node name="Marksman" parent="WallWeapons" unique_id=797634345 instance=ExtResource("zl_11")]
 weapon = "dm7"
 display_model = ExtResource("zl_14")
 display_scale = 0.15
@@ -54515,14 +54520,14 @@ price = 500
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 43.7, 0, -6.5)
 collision_layer = 9
 
-[node name="Chalk" type="Decal" parent="WallWeapons/Marksman" unique_id=1901486425]
+[node name="Chalk" type="Decal" parent="WallWeapons/Marksman" unique_id=1277626118]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.95, -0.3)
 size = Vector3(1.7, 0.9, 0.9)
 texture_albedo = ExtResource("189_pu166")
 script = ExtResource("zl_12")
 art = "chalk_outline_sniper_rifle"
 
-[node name="SMG" parent="WallWeapons" unique_id=1614968680 instance=ExtResource("zl_11")]
+[node name="SMG" parent="WallWeapons" unique_id=1690165239 instance=ExtResource("zl_11")]
 weapon = "pdw9"
 display_model = ExtResource("zl_15")
 display_scale = 0.15
@@ -54530,14 +54535,14 @@ price = 1000
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -25.75)
 collision_layer = 9
 
-[node name="Chalk" type="Decal" parent="WallWeapons/SMG" unique_id=892489343]
+[node name="Chalk" type="Decal" parent="WallWeapons/SMG" unique_id=680868341]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.95, -0.3)
 size = Vector3(1.7, 0.9, 0.9)
 texture_albedo = ExtResource("191_eccbb")
 script = ExtResource("zl_12")
 art = "chalk_outline_smg"
 
-[node name="Rifle" parent="WallWeapons" unique_id=1431778873 instance=ExtResource("zl_11")]
+[node name="Rifle" parent="WallWeapons" unique_id=121064558 instance=ExtResource("zl_11")]
 weapon = "ak47"
 display_model = ExtResource("zl_16")
 display_scale = 0.15
@@ -54545,14 +54550,14 @@ price = 1200
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -16.55, 0, 1.8)
 collision_layer = 9
 
-[node name="Chalk" type="Decal" parent="WallWeapons/Rifle" unique_id=2135189998]
+[node name="Chalk" type="Decal" parent="WallWeapons/Rifle" unique_id=1510088338]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.95, -0.3)
 size = Vector3(1.7, 0.9, 0.9)
 texture_albedo = ExtResource("193_brsjj")
 script = ExtResource("zl_12")
 art = "chalk_outline_rifle"
 
-[node name="BurstRifle" parent="WallWeapons" unique_id=1020924584 instance=ExtResource("zl_11")]
+[node name="BurstRifle" parent="WallWeapons" unique_id=1170458669 instance=ExtResource("zl_11")]
 weapon = "kr12"
 display_model = ExtResource("zl_17")
 display_scale = 0.15
@@ -54560,14 +54565,14 @@ price = 1200
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2, 0, -26.65)
 collision_layer = 9
 
-[node name="Chalk" type="Decal" parent="WallWeapons/BurstRifle" unique_id=1649869520]
+[node name="Chalk" type="Decal" parent="WallWeapons/BurstRifle" unique_id=1183531007]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.95, -0.3)
 size = Vector3(1.7, 0.9, 0.9)
 texture_albedo = ExtResource("193_brsjj")
 script = ExtResource("zl_12")
 art = "chalk_outline_rifle"
 
-[node name="AutoShotgun" parent="WallWeapons" unique_id=699121040 instance=ExtResource("zl_11")]
+[node name="AutoShotgun" parent="WallWeapons" unique_id=666224134 instance=ExtResource("zl_11")]
 weapon = "sg12"
 display_model = ExtResource("zl_18")
 display_scale = 0.15
@@ -54575,75 +54580,75 @@ price = 1500
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, -1.25, 33.65)
 collision_layer = 9
 
-[node name="Chalk" type="Decal" parent="WallWeapons/AutoShotgun" unique_id=1437646710]
+[node name="Chalk" type="Decal" parent="WallWeapons/AutoShotgun" unique_id=425725964]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.95, -0.3)
 size = Vector3(1.7, 0.9, 0.9)
 texture_albedo = ExtResource("187_v3xii")
 script = ExtResource("zl_12")
 art = "chalk_outline_shotgun"
 
-[node name="DrinkMachines" type="Node3D" parent="." unique_id=235128219]
+[node name="DrinkMachines" type="Node3D" parent="." unique_id=1395485357]
 
-[node name="SecondWind" parent="DrinkMachines" unique_id=1500847075 instance=ExtResource("zl_19")]
+[node name="SecondWind" parent="DrinkMachines" unique_id=1092593018 instance=ExtResource("zl_19")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 43.45, 0, -13)
 collision_layer = 9
 drink = "second_wind"
 
-[node name="Quickload" parent="DrinkMachines" unique_id=1192811480 instance=ExtResource("zl_19")]
+[node name="Quickload" parent="DrinkMachines" unique_id=173694384 instance=ExtResource("zl_19")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -25.45)
 collision_layer = 9
 drink = "quickload"
 
-[node name="Bulwark" parent="DrinkMachines" unique_id=1882867227 instance=ExtResource("zl_19")]
+[node name="Bulwark" parent="DrinkMachines" unique_id=1570844827 instance=ExtResource("zl_19")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -16.25, 0, 8)
 collision_layer = 9
 
-[node name="HairTrigger" parent="DrinkMachines" unique_id=550249726 instance=ExtResource("zl_19")]
+[node name="HairTrigger" parent="DrinkMachines" unique_id=1899236856 instance=ExtResource("zl_19")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, -1.25, 33.9)
 collision_layer = 9
 drink = "hair_trigger"
 
-[node name="LongStride" parent="DrinkMachines" unique_id=643986782 instance=ExtResource("zl_19")]
+[node name="LongStride" parent="DrinkMachines" unique_id=1095846070 instance=ExtResource("zl_19")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -33, 0.05, -18)
 collision_layer = 9
 drink = "long_stride"
 
-[node name="PowerSwitch" parent="." unique_id=224184158 instance=ExtResource("zl_20")]
+[node name="PowerSwitch" parent="." unique_id=1490609342 instance=ExtResource("zl_20")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -34.6, 0.05, -24)
 collision_layer = 9
 
-[node name="Forge" parent="." unique_id=862603359 instance=ExtResource("zl_21")]
+[node name="Forge" parent="." unique_id=651920042 instance=ExtResource("zl_21")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -15.6, -1.25, 39.5)
 collision_layer = 9
 
-[node name="MysteryCrates" type="Node3D" parent="." unique_id=2121329538]
+[node name="MysteryCrates" type="Node3D" parent="." unique_id=650519787]
 
-[node name="Office" parent="MysteryCrates" unique_id=315586624 instance=ExtResource("zl_22")]
+[node name="Office" parent="MysteryCrates" unique_id=1694413393 instance=ExtResource("zl_22")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 23.5, 0, -2.5)
 collision_layer = 0
 collision_mask = 0
 
-[node name="Hall" parent="MysteryCrates" unique_id=1737241793 instance=ExtResource("zl_22")]
+[node name="Hall" parent="MysteryCrates" unique_id=135821236 instance=ExtResource("zl_22")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 29.5)
 collision_layer = 0
 collision_mask = 0
 
-[node name="Docks" parent="MysteryCrates" unique_id=1802264208 instance=ExtResource("zl_22")]
+[node name="Docks" parent="MysteryCrates" unique_id=1285660105 instance=ExtResource("zl_22")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, -1.25, 39)
 collision_layer = 0
 collision_mask = 0
 
-[node name="Field" parent="MysteryCrates" unique_id=524909336 instance=ExtResource("zl_22")]
+[node name="Field" parent="MysteryCrates" unique_id=1597735981 instance=ExtResource("zl_22")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0.05, -33.5)
 collision_layer = 0
 collision_mask = 0
 
-[node name="Traps" type="Node3D" parent="." unique_id=500984494]
+[node name="Traps" type="Node3D" parent="." unique_id=2125480128]
 
-[node name="DockFence" parent="Traps" unique_id=1654243796 instance=ExtResource("zl_23")]
+[node name="DockFence" parent="Traps" unique_id=1744169986 instance=ExtResource("zl_23")]
 transform = Transform3D(-0.5, 0, 0, 0, 1, 0, 0, 0, -1, 18.5, 0, 31)
 collision_layer = 9
 
-[node name="Director" type="ZombieDirector" parent="." unique_id=1997169101]
+[node name="Director" type="ZombieDirector" parent="." unique_id=662140320]
 zombie_scene = ExtResource("zl_55")
 power_up_scene = ExtResource("zl_56")
