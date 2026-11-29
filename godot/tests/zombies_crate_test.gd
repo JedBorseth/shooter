@@ -40,7 +40,7 @@ func _run() -> void:
 		"the game starts"
 	)
 	var crate := _server.mystery_crate()
-	_check(int(crate.spots) == 3, "the arena has 3 crate spots, got %s" % crate.spots)
+	_check(int(crate.spots) == 4, "the arena has 4 crate spots, got %s" % crate.spots)
 	_check(int(crate.spot) == 0 and crate.phase == "idle", "it starts closed at the first")
 
 	_server.debug_use(BOT, "crate", 0, true)
@@ -107,7 +107,8 @@ func _run() -> void:
 
 
 func _fire_sale(home: int) -> void:
-	_check(_hidden_spots() == 2, "away from a sale, one crate")
+	var spots := int(_server.mystery_crate().spots)
+	_check(_hidden_spots() == spots - 1, "away from a sale, one crate")
 	_server.zombies_harmless = true
 	_server.debug_drop_power_up("fire_sale", _server.player_position(BOT))
 	_check(
@@ -116,7 +117,7 @@ func _fire_sale(home: int) -> void:
 	)
 	_check(_hidden_spots() == 0, "a crate at every spot")
 	_check(int(_server.mystery_crate().price) == 10, "10 points a spin")
-	var spare := (home + 1) % 3
+	var spare := (home + 1) % spots
 	# Spin a spare crate in the sale's last seconds.
 	await _wait_for(func() -> bool: return _server.power_ups()["fire_sale"] < 2.0, 30.0)
 	_clear_zombies()
@@ -125,12 +126,12 @@ func _fire_sale(home: int) -> void:
 	_check(_server.mystery_crate().phases[spare] == "cycling", "a spare crate opens")
 	_check(_server.player_points(BOT) == points - 10, "for 10")
 	await _wait_for(func() -> bool: return _server.power_ups()["fire_sale"] <= 0.0, 3.0)
-	_check(_hidden_spots() == 1, "when the sale ends the spare left idle goes")
+	_check(_hidden_spots() == spots - 2, "when the sale ends the idle spares go")
 	_check(_server.mystery_crate().phases[spare] == "cycling", "one still in use stays")
 	await _seconds(4.1)
 	_check(_server.mystery_crate().phases[spare] == "offering", "and holds a weapon out")
 	_server.debug_take_from_crate(BOT)
-	_check(_hidden_spots() == 2, "and goes once taken")
+	_check(_hidden_spots() == spots - 1, "and goes once taken")
 	_check(int(_server.mystery_crate().price) == 950, "back to 950")
 
 

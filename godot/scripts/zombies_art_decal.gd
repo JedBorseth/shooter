@@ -30,7 +30,9 @@ func _load() -> void:
 		visible = false
 		return
 	texture_albedo = load(path) as Texture2D
-	var normal := DIRECTORY + (normal_art if not normal_art.is_empty() else art + "_normal") + ".png"
+	var normal := (
+		DIRECTORY + (normal_art if not normal_art.is_empty() else art + "_normal") + ".png"
+	)
 	texture_normal = load(normal) as Texture2D if ResourceLoader.exists(normal) else null
 	visible = true
 

@@ -258,7 +258,7 @@ pub struct NetServer {
     #[init(val = 10.0)]
     time_limit_minutes: f32,
     /// Start matches without waiting for players to ready up (tests, and
-    /// servers that should just run).
+    /// servers that should just run). Zombies still waits for a survivor.
     #[export]
     auto_start: bool,
     /// The game: "tdm" (Team Deathmatch), "ctf" (Capture the Flag),
@@ -5949,7 +5949,10 @@ impl NetServer {
             self.recent_deaths.pop_front();
         }
         let humans: Vec<&ClientSlot> = self.clients.iter().filter(|c| c.player.is_some()).collect();
-        if humans.is_empty() && !self.auto_start {
+        // Solo uses auto-start to skip ready-up. Wait for the first survivor
+        // so a slow client load cannot turn the host into a late joiner.
+        let empty_zombies = self.game == Mode::Zombies && self.avatars.is_empty();
+        if humans.is_empty() && (!self.auto_start || empty_zombies) {
             if self.match_state.phase != Phase::Lobby {
                 self.match_state.reset();
                 self.round = None;

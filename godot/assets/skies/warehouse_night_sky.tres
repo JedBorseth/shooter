@@ -1,0 +1,13 @@
+[gd_resource type="Sky" format=3]
+
+[ext_resource type="Shader" path="res://shaders/night_sky.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://b75q4vans5oxb" path="res://assets/skies/warehouse_horizon.png" id="2_horizon"]
+
+[sub_resource type="ShaderMaterial" id="SkyMat"]
+shader = ExtResource("1_shader")
+shader_parameter/horizon = ExtResource("2_horizon")
+shader_parameter/sky_turn = -1.14
+
+[resource]
+sky_material = SubResource("SkyMat")
+radiance_size = 2

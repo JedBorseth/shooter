@@ -78,7 +78,12 @@ func _run() -> void:
 	for i in doors.size():
 		all_doors.append(i)
 	var everything := _flood(start, door_cells, all_doors)
-	print("cells %d fitting %d, reached with every door open %d" % [_fits.size(), _all_fitting().size(), everything.size()])
+	print(
+		(
+			"cells %d fitting %d, reached with every door open %d"
+			% [_fits.size(), _all_fitting().size(), everything.size()]
+		)
+	)
 	for target: Dictionary in _use_points():
 		_check(
 			everything.has(_key_near(target.at, everything)),
@@ -88,7 +93,13 @@ func _run() -> void:
 	var sealed := _flood(start, door_cells, [])
 	for zone: String in ZONE_PROBES:
 		var reached := sealed.has(_key_near(ZONE_PROBES[zone], sealed, 1.5))
-		_check(reached == (zone == ""), "with the doors shut, zone \"%s\" %s" % [zone, "is reachable" if zone == "" else "is sealed off"])
+		_check(
+			reached == (zone == ""),
+			(
+				'with the doors shut, zone "%s" %s'
+				% [zone, "is reachable" if zone == "" else "is sealed off"]
+			)
+		)
 	# Each door from the start room opens only its own zones.
 	for i in doors.size():
 		var opened := _flood(start, door_cells, [i])
@@ -101,7 +112,10 @@ func _run() -> void:
 			var reached := opened.has(_key_near(ZONE_PROBES[zone], opened, 1.5))
 			_check(
 				reached == zones.has(zone),
-				"door %s %s zone \"%s\"" % [doors[i].name, "opens" if zones.has(zone) else "keeps shut", zone]
+				(
+					'door %s %s zone "%s"'
+					% [doors[i].name, "opens" if zones.has(zone) else "keeps shut", zone]
+				)
 			)
 
 	_check_windows()
@@ -126,25 +140,37 @@ func _check_counts() -> void:
 		zones[_zone_of(node.global_position)].buy += 1
 	for zone: String in zones:
 		var z: Dictionary = zones[zone]
-		_check(z.spawns > 0, "zone \"%s\" has zombie spawns (%d)" % [zone, z.spawns])
-		_check(z.hounds > 0, "zone \"%s\" has a hound spot (%d)" % [zone, z.hounds])
-		_check(z.buy > 0, "zone \"%s\" has something to buy (%d)" % [zone, z.buy])
+		_check(z.spawns > 0, 'zone "%s" has zombie spawns (%d)' % [zone, z.spawns])
+		_check(z.hounds > 0, 'zone "%s" has a hound spot (%d)' % [zone, z.hounds])
+		_check(z.buy > 0, 'zone "%s" has something to buy (%d)' % [zone, z.buy])
 	var crate_zones := {}
 	for crate: Node3D in _scene.get_node("MysteryCrates").get_children():
 		crate_zones[_zone_of(crate.global_position)] = true
-	_check(crate_zones.size() >= 3, "the crate has spots in 3 zones or more, got %d" % crate_zones.size())
-	_check(_zone_of(_scene.get_node("MysteryCrates").get_child(0).global_position) == "", "the crate starts in the start room")
+	_check(
+		crate_zones.size() >= 3,
+		"the crate has spots in 3 zones or more, got %d" % crate_zones.size()
+	)
+	_check(
+		_zone_of(_scene.get_node("MysteryCrates").get_child(0).global_position) == "",
+		"the crate starts in the start room"
+	)
 	var start_weapons := 0
 	for rack: Node3D in _scene.get_node("WallWeapons").get_children():
 		if _zone_of(rack.global_position) == "":
 			start_weapons += 1
 	_check(start_weapons >= 2, "the start room has two wall weapons, got %d" % start_weapons)
-	_check(_zone_of((_scene.get_node("DrinkMachines/SecondWind") as Node3D).global_position) == "", "Second Wind is in the start room")
+	_check(
+		_zone_of((_scene.get_node("DrinkMachines/SecondWind") as Node3D).global_position) == "",
+		"Second Wind is in the start room"
+	)
 	var prices: Array[int] = []
 	for door: Node in _scene.get_node("Doors").get_children():
 		prices.append(int(door.get("price")))
 	prices.sort()
-	_check(prices[0] == 750 and prices[-1] >= 1500, "doors rise in price from 750, got %s" % str(prices))
+	_check(
+		prices[0] == 750 and prices[-1] >= 1500,
+		"doors rise in price from 750, got %s" % str(prices)
+	)
 
 
 ## Every machine and rack: nothing solid inside it, room to stand in front.
@@ -177,7 +203,9 @@ func _check_windows() -> void:
 			var down := PhysicsRayQueryParameters3D.create(
 				spawn.global_position + Vector3.UP, spawn.global_position + Vector3.DOWN * 2.0, 1
 			)
-			_check(not _space.intersect_ray(down).is_empty(), "spawn %s stands on floor" % spawn.name)
+			_check(
+				not _space.intersect_ray(down).is_empty(), "spawn %s stands on floor" % spawn.name
+			)
 			continue
 		var barrier := spawn.get_node(spawn.get_meta("barrier")) as Node3D
 		var via: Vector3 = spawn.get_meta("via")
@@ -195,7 +223,10 @@ func _check_windows() -> void:
 		var free: PackedFloat32Array = _space.cast_motion(query)
 		_check(
 			free.size() == 2 and free[0] >= 0.999,
-			"a zombie walks from %s's spawn through its window (%.0f%%)" % [spawn.name, (free[0] if free.size() else 0.0) * 100.0]
+			(
+				"a zombie walks from %s's spawn through its window (%.0f%%)"
+				% [spawn.name, (free[0] if free.size() else 0.0) * 100.0]
+			)
 		)
 
 
@@ -225,7 +256,13 @@ func _use_points() -> Array[Dictionary]:
 			ahead = 1.6
 		var forward := node.global_transform.basis.z.normalized()
 		forward.y = 0.0
-		out.append({"name": node.name, "node": node, "at": node.global_position + forward.normalized() * ahead})
+		out.append(
+			{
+				"name": node.name,
+				"node": node,
+				"at": node.global_position + forward.normalized() * ahead
+			}
+		)
 	return out
 
 
@@ -268,7 +305,9 @@ func _is_shell(node: Node) -> bool:
 
 ## Whether a standing player fits at `at` (feet on the floor below it).
 func _stands(at: Vector3, exclude: Array[RID]) -> bool:
-	var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.2, at + Vector3.DOWN * 1.5, 1)
+	var down := PhysicsRayQueryParameters3D.create(
+		at + Vector3.UP * 1.2, at + Vector3.DOWN * 1.5, 1
+	)
 	down.exclude = exclude
 	var hit := _space.intersect_ray(down)
 	if hit.is_empty():
@@ -304,7 +343,9 @@ func _sample() -> void:
 			var surfaces := []
 			var from := 8.8
 			for n in 5:
-				var ray := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -4.0, z), PLAYER_MASK)
+				var ray := PhysicsRayQueryParameters3D.create(
+					Vector3(x, from, z), Vector3(x, -4.0, z), PLAYER_MASK
+				)
 				var hit := _space.intersect_ray(ray)
 				if hit.is_empty():
 					break
@@ -313,7 +354,9 @@ func _sample() -> void:
 			_floor[k] = -99.0
 			_fits[k] = 0
 			for n in range(surfaces.size() - 1, -1, -1):
-				body.transform = Transform3D(Basis(), Vector3(x, surfaces[n] + 0.25 + 0.65 + 0.1, z))
+				body.transform = Transform3D(
+					Basis(), Vector3(x, surfaces[n] + 0.25 + 0.65 + 0.1, z)
+				)
 				if _space.intersect_shape(body, 1).is_empty():
 					_floor[k] = surfaces[n]
 					_fits[k] = 1

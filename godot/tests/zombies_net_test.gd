@@ -101,47 +101,58 @@ func _run() -> void:
 	_finish()
 
 
-## Aims at the nearest drawn zombie's chest and fires, until a hit pays.
+## Aims at a visible zombie and fires until the server awards hit points.
 func _shoot_until_paid(player: FpsPlayer, director: Node) -> bool:
-	for attempt in 40:
-		var target := _nearest_inside(player, director)
-		if target == null:
+	var deadline := Time.get_ticks_msec() + 30000
+	var shots := 0
+	Input.action_press("aim")
+	while not player.is_downed() and Time.get_ticks_msec() < deadline:
+		var eye := player.global_position + Vector3.UP * 1.68
+		var chest := _nearest_visible_chest(player, director, eye)
+		if chest == Vector3.INF:
 			await _wait_frames(30)
 			continue
-		var eye := player.global_position + Vector3.UP * 1.6
-		var chest := target.global_position + Vector3.UP * 1.2
 		var to := chest - eye
-		var yaw := atan2(-to.x, -to.z)
-		var pitch := atan2(to.y, Vector2(to.x, to.z).length())
-		player.set_look(yaw, pitch)
-		await _wait_frames(2)
+		player.set_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+		var magazine := player.magazine()
 		Input.action_press("fire")
 		await _wait_frames(3)
 		Input.action_release("fire")
-		if await _wait_for(func() -> bool: return director.points() > 500, 1.0):
+		shots += int(player.magazine() < magazine)
+		if await _wait_for(func() -> bool: return director.points() > 500, 0.2):
+			Input.action_release("aim")
 			return true
+	Input.action_release("aim")
+	print("Shots fired at visible zombies without payment: ", shots)
 	return false
 
 
-## The nearest living drawn zombie in the open (past its window), or null.
-func _nearest_inside(player: FpsPlayer, director: Node) -> Node3D:
-	var best: Node3D = null
+func _nearest_visible_chest(player: FpsPlayer, director: Node, eye: Vector3) -> Vector3:
+	var space := player.get_world_3d().direct_space_state
+	var best := Vector3.INF
+	var best_distance := INF
 	for zombie: Node3D in director.zombies():
 		if not zombie.is_alive():
 			continue
-		var at := zombie.global_position
-		# Keep targets on the factory floor, clear of the boarded approaches.
-		if at.x < -15.5 or at.x > 44.0 or at.z < -25.0 or at.z > 32.0:
+		var chest := _chest(zombie.get_node("Hitboxes") as HitboxRig)
+		var distance := eye.distance_squared_to(chest)
+		if distance >= best_distance:
 			continue
-		if (
-			best == null
-			or (
-				at.distance_to(player.global_position)
-				< best.global_position.distance_to(player.global_position)
-			)
-		):
-			best = zombie
+		# A shot can pass through the player-only window blocker, but the
+		# building and intact boards block the line of sight.
+		var ray := PhysicsRayQueryParameters3D.create(eye, chest, 1 | (1 << 5))
+		if space.intersect_ray(ray).is_empty():
+			best = chest
+			best_distance = distance
 	return best
+
+
+func _chest(hitboxes: HitboxRig) -> Vector3:
+	var shapes := hitboxes.shapes()
+	# Chest is after the head and neck, as in hitbox::CHEST_SHAPE.
+	if shapes.size() <= 2:
+		return Vector3.INF
+	return (shapes[2][1] + shapes[2][2]) * 0.5
 
 
 func _board_torn(main: Node) -> bool:

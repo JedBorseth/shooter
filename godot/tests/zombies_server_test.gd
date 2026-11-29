@@ -32,18 +32,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_server = (load("res://scenes/server.tscn") as PackedScene).instantiate() as NetServer
-	_server.map_scene = load("res://scenes/warehouse.tscn") as PackedScene
-	_server.map_name = "Warehouse"
-	_server.port = _port
-	_server.query_port = -1
-	_server.bots = 2
-	_server.mode = "zombies"
-	_server.auto_start = true
-	root.add_child(_server)
+	_start_server(0)
+	for tick in Engine.physics_ticks_per_second * 10:
+		await physics_frame
+	_check(_server.match_phase() == "lobby", "auto-start waits for the first survivor")
+	_server.free()
 
+	_start_server(2)
 	_check(_server.game_mode() == "zombies", "the server runs Zombies")
-	_check(_server.window_count() == 6, "the arena has 6 windows, got %d" % _server.window_count())
+	_check(_server.window_count() == 9, "the arena has 9 windows, got %d" % _server.window_count())
 	_check(
 		await _wait_for(func() -> bool: return _server.match_phase() == "playing", 15.0),
 		"the game starts"
@@ -100,9 +97,21 @@ func _run() -> void:
 	_finish()
 
 
+func _start_server(bots: int) -> void:
+	_server = (load("res://scenes/server.tscn") as PackedScene).instantiate() as NetServer
+	_server.map_scene = load("res://scenes/warehouse.tscn") as PackedScene
+	_server.map_name = "Warehouse"
+	_server.port = _port
+	_server.query_port = -1
+	_server.bots = bots
+	_server.mode = "zombies"
+	_server.auto_start = true
+	root.add_child(_server)
+
+
 func _economy() -> void:
 	var points := _server.player_points(BOT)
-	_check(_server.door_count() == 2, "the arena has 2 doors, got %d" % _server.door_count())
+	_check(_server.door_count() == 6, "the arena has 6 doors, got %d" % _server.door_count())
 	_server.debug_use(BOT, "door", 0, true)
 	_check(not _server.door_open(0), "a door needs its price (%d points)" % points)
 	_server.debug_add_points(BOT, 2000)

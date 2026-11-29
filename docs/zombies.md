@@ -25,7 +25,10 @@ and icons. There are no Call of Duty names, logos, or jingles in play.
 
 The title screen's **Zombies** page uses the game's own menu styling and
 Warehouse art. **Solo** starts a local dedicated server on loopback port
-27035, joins it, and skips ready-up. The pause menu pauses that server.
+27035 and skips ready-up. Round 1 waits for the first survivor to join, so
+loading Warehouse cannot make the host a late joiner. The pause menu pauses
+that server. [Black Ops 6 round-based Zombies](https://www.callofduty.com/guides/blackops6/zombies/call-of-duty-guides-black-ops-6-round-based-zombies-liberty-falls)
+starts solo players in the opening area with the early rounds still to play.
 **Host Co-op** starts a shared dedicated server on UDP 27027. Friends use
 **Join Server** and enter the host's address with port 27027. The client asks
 the server on UDP 27028 which map to load. Co-op waits for everyone to
@@ -42,17 +45,18 @@ new game counts down and starts by itself. **MAIN MENU** leaves.
 
 ## Warehouse
 
-Warehouse uses the existing corrugated-box plant and baked lighting.
-Dispatch, the starting area inside the hall, opens into two additional
-areas by purchase. The Docks gate costs 750 and the Field gate costs 1250.
-The Field has the power switch behind its entrance and the forge at the
-far side of the lot.
+Warehouse starts in the Shift Office of the corrugated-box plant. The
+750-point side shutter opens Production. The 1000-point dispatch shutter
+opens Stock Hall. The 1250-point ramp leads from Stock Hall to the Docks,
+and either 1500-point entrance opens the Field from Production.
 
 | Area | What is there |
 | --- | --- |
-| Hall and dispatch | Six boarded access points across the loading bays, receiving, and west wall. Dispatch has Second Wind, the M1911 and M870, and the first crate. |
-| Docks | Hair Trigger, Quickload, a PDW-9 rack, and a second crate spot. An electric fence covers the ramp. |
-| Field | Power switch, Bulwark, Long Stride, an AK-47 rack, a third crate spot, and the forge. |
+| Shift Office | Four boarded windows onto the substation pad, Second Wind, the M870 and DM-7 racks, and the starting crate spot. |
+| Production | Two boarded approaches from the Field, Quickload, the PDW-9 and KR-12 racks, and both Field entrances. |
+| Stock Hall | Three boarded approaches from the Docks, Bulwark, the AK-47 rack, a crate spot, and the ramp's electric fence. |
+| Docks | Hair Trigger, the SG-12 rack, a crate spot, and the forge. |
+| Field | The power switch, Long Stride, and the final crate spot. |
 
 The progression follows Black Ops round-based layouts with resources in
 the opening area, point-priced doors, and power deeper in the map. See
@@ -133,7 +137,7 @@ lets zombies body-block players.
 
 ### Windows
 
-The eight window spawns sit outside the walls, each tied to its window's
+The nine window spawns sit outside the walls, each tied to its window's
 barrier. A zombie from one walks to its window and tears off one of its six
 boards every 1.1 s. Once the window is bare, it climbs through and chases.
 Bullets pass between the boards. Players are kept inside by a separate
@@ -201,10 +205,12 @@ goes into its own slot, primary or sidearm, as every pickup does.
 
 | Weapon | Price | Where |
 | --- | --- | --- |
-| M1911 | 500 | Dispatch |
-| M870 | 900 | Dispatch |
-| PDW-9 | 1000 | Docks |
-| AK-47 | 1400 | Field |
+| M870 | 500 | Shift Office |
+| DM-7 | 500 | Shift Office |
+| PDW-9 | 1000 | Production |
+| KR-12 | 1200 | Production |
+| AK-47 | 1200 | Stock Hall |
+| SG-12 | 1500 | Docks |
 
 Clearing debris opens its zone's spawn points and gives stuck zombies a
 gate waypoint.
@@ -264,8 +270,8 @@ unlimited (a recorded decision).
 ## The mystery crate
 
 An olive supply crate with a die stencilled on it (`rust/game/src/mystery_crate.rs`,
-rules in `zombies/mystery.rs`). It stands at one of the map's three
-`MysteryCrates` spots: dispatch at the start, then the Docks and the Field. It needs no power.
+rules in `zombies/mystery.rs`). It starts in the Shift Office and can move
+to Stock Hall, the Docks, or the Field. It needs no power.
 
 | Rule | Here | Black Ops III (`_zm_magicbox.gsc`) |
 | --- | --- | --- |
@@ -289,7 +295,7 @@ as a free rack, and the server checks that it is.
 ## The forge
 
 The upgrade machine, Black Ops' Pack-a-Punch under our own look: a
-furnace-press in the Field, lit when the power is on
+furnace-press in the Docks, lit when the power is on
 (`rust/game/src/forge.rs`, rules in `zombies/forge.rs`).
 
 | Rule | Here | Black Ops III |
