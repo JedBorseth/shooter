@@ -20,6 +20,10 @@ A weapon opts in with a `finish` entry in its WEAPONS spec:
             {"text": "SAFE", "at": (y, z), "side": "-x", "size": 0.0052},
             ...
         ],
+        "handled": [                     # optional: where hands hold it
+            ((x, y, z), 0.06),           # a point (placed parts' space)
+            ...                          # and the hand's reach round it
+        ],
     }
 
 Rules match on the source bone or object a face belongs to (`parts`), its
@@ -41,11 +45,14 @@ How the maps are made:
    - masks: edge sharpness, how far a face points up (dust settles there),
      the zone, three seamless 3D noises (grain, blotches, scratches),
    - the surface's position, from which `_markings` finds the texels
-     under each marking's letters.
+     under each marking's letters and `compose` finds where hands hold
+     the weapon (`handled`).
 3. `compose` mixes each zone's finish (FINISHES) with those masks in numpy:
    coatings wear through to bare metal on exposed edges, carbon and grime
    gather in crevices, dust on top faces, and the markings show bare
-   aluminium through the anodising.
+   aluminium through the anodising. Where hands hold it, edges wear
+   through sooner, coatings polish smoother, flats rub thin, and wood and
+   leather darken with hand oil.
 
 All of it is deterministic: the noise is procedural and Cycles bakes with a
 fixed seed.
@@ -389,6 +396,20 @@ FINISHES = {
         "bump": 0.00003,
         "tint": 0.012,
     },
+    # Hot-salt blued steel (a service pump's receiver, barrel and magazine
+    # tube): blue-black, satin, a crisp highlight along every curve, worn
+    # to bright steel on edges and where hands rub.
+    "blued": {
+        "id": 27,
+        "color": (0.058, 0.062, 0.072),
+        "roughness": 0.36,
+        "metallic": 0.85,
+        "bare": ((0.5, 0.5, 0.52), 0.3, 1.0),
+        "wear": 1.0,
+        "grime": 0.8,
+        "bump": 0.00002,
+        "tint": 0.01,
+    },
     # Baked black enamel over a phosphated receiver (a Kalashnikov's): a
     # deeper black than polymer and glossier, worn to grey steel on edges.
     "enamel": {
@@ -432,6 +453,8 @@ SCANS = {
     # Phosphated steel: blotchy, oily, dirty.
     "steel": {"set": "Metal046B", "tile": 0.18, "tint": 0.4, "rough": 0.65, "bump": 0.00002},
     "bolt": {"set": "Metal046B", "tile": 0.18, "tint": 0.3, "rough": 0.55, "bump": 0.00002},
+    # Blued steel: fine scratches and polishing marks in the sheen.
+    "blued": {"set": "Metal038", "tile": 0.25, "tint": 0.2, "rough": 0.5, "bump": 0.00001},
     # Anodised aluminium: scratches through the oxide's sheen.
     "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
     "anodised_grey": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
@@ -1208,8 +1231,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
     # models, whose seams cut smooth surfaces, refill them.
     if finish.get("seam_fix") and finish.get("seam_fix") != "edges":
         normal = _refill_seams(normal, own > 0)
-    markings = stencils = None
-    if finish.get("markings") or finish.get("stencils"):
+    markings = stencils = handled = None
+    if finish.get("markings") or finish.get("stencils") or finish.get("handled"):
         n = Nodes(material)
         _position_material(n)
         position = _bake(targets, material, _new_image("Position", size), "EMIT", 1)
@@ -1220,6 +1243,9 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         if finish.get("markings"):
             markings = _markings(objects, finish, view_matrix, position[..., :3] - 1.0, covered)
         stencils = _stencils(finish, position[..., :3] - 1.0, covered, zones)
+        if finish.get("handled"):
+            handled = _handled(finish["handled"], position[..., :3] - 1.0, covered)
+            log(f"  handled: {float((handled > 0.5).sum()) / max(int(covered.sum()), 1):.1%} of the surface")
     if _PAIRS:
         _hide_from_rays(list(objects.values()), False)
         for _, twin in _PAIRS:
@@ -1242,6 +1268,7 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "normal": normal[..., :3],
         "markings": markings,
         "stencils": stencils,
+        "handled": handled,
         "wood": wood,
         "scan": scan,
         "wear_gain": finish.get("wear_gain", 1.0),
@@ -1255,7 +1282,27 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
     return maps
 
 
+def _handled(holds: list, position: np.ndarray, covered: np.ndarray) -> np.ndarray:
+    """How much each texel is handled, 0..1: full within half a hold's reach
+    of its point, fading out to the reach (a palm and fingers round a grip
+    or a forend)."""
+    out = np.zeros(position.shape[:2], np.float32)
+    for point, reach in holds:
+        d = np.linalg.norm(position - np.asarray(point, np.float32), axis=2)
+        out = np.maximum(out, 1.0 - _smoothstep(0.5 * reach, reach, d))
+    return out * covered
+
+
 # --- 3. Composition ---------------------------------------------------------
+
+
+# Where hands hold a weapon (`handled`): how much sooner edges wear through,
+# how far the flats rub through in patches, how much smoother it polishes,
+# and how much darker wood goes with hand oil.
+HELD_EDGE = 2.5
+HELD_RUB = 0.35
+HELD_POLISH = 0.2
+HELD_OIL = 0.32
 
 
 def _smoothstep(lo: float, hi: float, x: np.ndarray) -> np.ndarray:
@@ -1285,6 +1332,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     ao = _blur(np.clip(maps["ao"], 0.0, 1.0), zone > 0, 2)
     grain, blotch, scratch = maps["grain"], maps["blotch"], maps["scratch"]
     edge = np.clip(maps["edge"] * 4.0 * maps.get("wear_gain", 1.0), 0.0, 1.0)
+    held = maps["handled"] if maps.get("handled") is not None else np.zeros(shape, np.float32)
     up = maps["up"] * 2.0 - 1.0
     color = np.zeros(shape + (3,), np.float32)
     rough = np.full(shape, 0.6, np.float32)
@@ -1329,13 +1377,22 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         metal[m] = f["metallic"]
         # Wear: the edge mask broken up by blotches so it is patchy, not a
         # uniform outline.
-        wear[m] = _smoothstep(0.4, 0.8, edge[m] * (0.25 + 1.3 * blotch[m]) * f["wear"]) * exposed[m]
+        # Where hands hold it the edges wear through sooner, and the flats
+        # rub thin in patches (a pump's receiver sides, a grip's palm swell).
+        h = held[m]
+        wear[m] = _smoothstep(0.4, 0.8, edge[m] * (0.25 + 1.3 * blotch[m]) * f["wear"] * (1.0 + HELD_EDGE * h)) * exposed[m]
+        wear[m] = np.maximum(wear[m], HELD_RUB * h * f["wear"] * _smoothstep(0.5, 0.9, blotch[m]))
         # Fine scratches only burnish the coating: they show in reflections
         # (smoother, a touch lighter), not as bare metal.
         if name not in ("polymer", "rubber", "leather", "walnut"):
             rough[m] -= 0.14 * scratch[m]
             color[m] += 0.025 * scratch[m][:, None]
         grime[m] = cavity[m] * f["grime"] * (0.55 + 0.6 * blotch[m])
+        # Hands polish what they hold; wood and leather also darken with
+        # hand oil.
+        rough[m] -= HELD_POLISH * h
+        if f.get("wood") or name == "leather":
+            color[m] *= (1.0 - HELD_OIL * h)[:, None]
         bc, br, bm = f["bare"]
         bare_color[m] = np.asarray(bc, np.float32) * (0.9 + 0.2 * grain[m])[:, None]
         bare_rough[m] = br

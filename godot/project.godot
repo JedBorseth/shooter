@@ -302,6 +302,10 @@ viewmodel_key_color={
 "type": "color",
 "value": Color(1, 1, 1, 1)
 }
+viewmodel_detail={
+"type": "sampler2D",
+"value": "res://assets/weapons/shared/detail.png"
+}
 viewmodel_fov={
 "type": "float",
 "value": 55.0

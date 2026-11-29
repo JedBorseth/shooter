@@ -18,6 +18,18 @@ uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform bool use_maps = false;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_texture : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+// Tiling micro-detail for close-up surfaces (tools/weapon_detail.py): R and G
+// a stipple normal, B a roughness offset, all centred on 0.5. `detail_repeat`
+// is how many tiles span the material's UV square (its `detail_repeat`
+// metadata, so the tile is 5 cm on every weapon); 0 leaves it off.
+global uniform sampler2D viewmodel_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float detail_repeat = 0.0;
+// How strongly the detail shows on bare or coated metal, and on wood and
+// polymer (by the ORM map's metallic).
+const float DETAIL_METAL = 1.0;
+const float DETAIL_DIELECTRIC = 0.5;
+// How much the roughness detail lightens or darkens the colour.
+const float DETAIL_TONE = 0.8;
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 1.0;
 // Models coloured by their vertices (Blender gear, such as the charge).
@@ -51,6 +63,14 @@ void fragment() {
 		ROUGHNESS = orm.g;
 		METALLIC = orm.b;
 		NORMAL_MAP = texture(normal_texture, UV).rgb;
+		if (detail_repeat > 0.0) {
+			vec3 detail = texture(viewmodel_detail, UV * detail_repeat).rgb - 0.5;
+			float amount = mix(DETAIL_DIELECTRIC, DETAIL_METAL, orm.b);
+			NORMAL_MAP.xy += detail.xy * amount;
+			ROUGHNESS = clamp(ROUGHNESS + detail.z * amount, 0.05, 1.0);
+			// Scratched, rougher spots read a touch lighter.
+			ALBEDO *= 1.0 + detail.z * amount * DETAIL_TONE;
+		}
 		n = viewmodel_key_normal(NORMAL_MAP, 1.0, NORMAL, TANGENT, BINORMAL);
 	} else {
 		ROUGHNESS = roughness;
