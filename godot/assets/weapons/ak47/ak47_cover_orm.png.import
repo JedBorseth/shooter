@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgoejxcdctd7k"
-path.s3tc="res://.godot/imported/lsw6_normal.png-0006c60e35730fe38cbaaf3a435873d4.s3tc.ctex"
-path.etc2="res://.godot/imported/lsw6_normal.png-0006c60e35730fe38cbaaf3a435873d4.etc2.ctex"
+uid="uid://ph078nnsrnbf"
+path.s3tc="res://.godot/imported/ak47_cover_orm.png-dc43ae4bdefd69e807365fd08c079b3d.s3tc.ctex"
+path.etc2="res://.godot/imported/ak47_cover_orm.png-dc43ae4bdefd69e807365fd08c079b3d.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/weapons/lsw6/lsw6_normal.png"
-dest_files=["res://.godot/imported/lsw6_normal.png-0006c60e35730fe38cbaaf3a435873d4.s3tc.ctex", "res://.godot/imported/lsw6_normal.png-0006c60e35730fe38cbaaf3a435873d4.etc2.ctex"]
+source_file="res://assets/weapons/ak47/ak47_cover_orm.png"
+dest_files=["res://.godot/imported/ak47_cover_orm.png-dc43ae4bdefd69e807365fd08c079b3d.s3tc.ctex", "res://.godot/imported/ak47_cover_orm.png-dc43ae4bdefd69e807365fd08c079b3d.etc2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -38,5 +38,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=0
