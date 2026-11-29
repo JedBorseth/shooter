@@ -179,7 +179,11 @@ impl Chaser {
         self.window.is_some()
     }
 
-    /// Point the movement step steers toward after window handling.
+    /// The one point the movement step steers toward, once window handling
+    /// is done: the waypoint (a window's far side, or the gate a stuck zombie
+    /// heads for) if it has one, else its prey. This is the only place the
+    /// chase decides where to walk, so a path planner (navmesh paths) plugs
+    /// in here and nowhere else.
     fn steering_target(&self, target: Vec3) -> Vec3 {
         self.waypoint.unwrap_or(target)
     }

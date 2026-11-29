@@ -34,14 +34,15 @@ void sky() {
 	col = mix(col, glow, exp(-max(up, 0.0) / glow_height) * step(-0.02, up));
 	col = mix(col, ground, smoothstep(0.0, -0.08, up));
 	if (!AT_CUBEMAP_PASS && up > 0.05) {
-		// Stars: one cell in many holds one, twinkling a little.
+		// Stars: one cell in many holds one.
 		vec3 cell = floor(dir * 260.0);
 		float h = hash(cell);
 		if (h > 0.9965) {
 			vec3 centre = (cell + 0.5) / 260.0;
 			float d = length(dir - normalize(centre)) * 260.0;
-			float twinkle = 0.75 + 0.25 * sin(TIME * (1.5 + h * 4.0) + h * 40.0);
-			col += vec3(0.8, 0.85, 1.0) * stars * smoothstep(0.6, 0.0, d) * twinkle * smoothstep(0.05, 0.3, up) * (h - 0.9965) * 300.0;
+			// No twinkle: a sky that reads TIME is redrawn, with its radiance,
+			// every frame.
+			col += vec3(0.8, 0.85, 1.0) * stars * smoothstep(0.6, 0.0, d) * smoothstep(0.05, 0.3, up) * (h - 0.9965) * 300.0;
 		}
 	}
 	if (LIGHT0_ENABLED) {

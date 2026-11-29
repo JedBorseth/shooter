@@ -45,7 +45,8 @@ func _dress_boards() -> void:
 		for mesh: MeshInstance3D in plank.find_children("*", "MeshInstance3D", true, false):
 			for surface in mesh.get_surface_override_material_count():
 				var current := mesh.mesh.surface_get_material(surface)
-				if current != null and String(current.resource_name).begins_with("planks"):
+				# The planks' material is shared (`materials/models/planks_*.tres`).
+				if current != null and current.resource_path.get_file().begins_with("planks"):
 					mesh.set_surface_override_material(surface, material)
 
 
