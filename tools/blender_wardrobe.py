@@ -576,7 +576,10 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
     p, n = hl.coords(low), hl.vertex_normals(low)
     disp, _ = shirt_shape(p, n, arms, hem, collar, detail=False, waist=waist)
     hl.set_coords(low, p + n * disp[:, None])
-    hl.tuck_boundary(low, 0.004)
+    # A deep turned-in lip on every open edge: the collar stands off the
+    # neck, and a shallow lip let a view down past the turned head see
+    # through the shirt's inside.
+    hl.tuck_boundary(low, 0.009)
     hl.shade_smooth(low)
 
     high = hl.duplicate(base, "shirt_high")
@@ -585,7 +588,7 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
     disp, rows = shirt_shape(p, n, arms, hem, collar, detail=True, waist=waist)
     hl.set_coords(high, p + n * disp[:, None])
     hl.paint_panels(high, rows)
-    hl.tuck_boundary(high, 0.004)
+    hl.tuck_boundary(high, 0.009)
     hl.shade_smooth(high)
     bpy.data.objects.remove(base)
     for o in (low, high):
@@ -691,8 +694,8 @@ def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, d
         # Ease: loose down the thigh, a little less at the shin, and the
         # inner thigh kept close so the legs never meet.
         inner = smoothstep(0.3, 0.9, -np.sin(theta))
-        disp += on * smoothstep(0.02, 0.12, t) * (0.010 - 0.0085 * inner)
-        disp -= on * smoothstep(leg.knee + 0.05, leg.knee + 0.2, t) * 0.002
+        disp += on * smoothstep(0.02, 0.12, t) * (0.014 - 0.0125 * inner)
+        disp -= on * smoothstep(leg.knee + 0.05, leg.knee + 0.2, t) * 0.006
         # The cloth bags a little above the knee, where it is pushed up.
         disp += on * bump(t, leg.knee - 0.09, 0.05) * (1.0 - inner) * 0.003
 

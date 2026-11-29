@@ -582,7 +582,7 @@ KITS = {
             # (tools/blender_hilo.py), baked from their high-detail sources.
             "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.16},
                      "trousers": {"waist": 1.07, "ratio": 0.42}, "boots": {"faces": 1150},
-                     "gloves": True, "glove_ratio": 0.13, "glove_tuck": 0.005},
+                     "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
             "body_decimate": 0.32,
             # A close crop under the helmet and stubble on bare faces (paint_hair).
             "hair": {"colour": (0.12, 0.085, 0.06), "front": 0.05, "nape": 0.055, "density": 0.85, "stubble": 0.65},
