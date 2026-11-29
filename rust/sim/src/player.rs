@@ -195,6 +195,10 @@ pub struct PlayerState {
     /// Zombies: the drinks held ([`crate::zombies::drinks`]). The server
     /// sells and takes them; prediction follows their handling.
     pub drinks: crate::zombies::drinks::Drinks,
+    /// Zombies: seconds left of The Big Cat's yowl, which holds the player
+    /// to [`crate::big_cat::ROAR_SLOW`] of their speed. The server starts
+    /// it; prediction counts it down.
+    pub slowed: f32,
 }
 
 impl PlayerState {
@@ -213,6 +217,7 @@ impl PlayerState {
             downed: false,
             perks: Perks::NONE,
             drinks: crate::zombies::drinks::Drinks::NONE,
+            slowed: 0.0,
         }
     }
 
@@ -374,6 +379,8 @@ pub fn step(
     };
 
     state.since_damage += dt;
+    let slowed = state.slowed > 0.0;
+    state.slowed = (state.slowed - dt).max(0.0);
     if state.alive() && !state.downed && state.since_damage >= params.health.regen_delay {
         state.health = (state.health + params.health.regen_rate * dt).min(params.health.max_health);
     }
@@ -484,7 +491,12 @@ pub fn step(
             } else {
                 1.0
             }
-            * state.drinks.speed_scale(),
+            * state.drinks.speed_scale()
+            * if slowed {
+                crate::big_cat::ROAR_SLOW
+            } else {
+                1.0
+            },
         // Dexterity's sprint-out is shorter; the legs follow the gun.
         sprint_out_time: def.sprint_out_time / perks.handling().sprint_out,
         lunge,

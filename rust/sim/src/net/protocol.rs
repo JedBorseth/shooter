@@ -222,7 +222,10 @@ use crate::zombies::drinks::Drinks;
 // Version 95 dropped `roofed` from `StreakEvent::State`: no map is roofed
 // over now that Warehouse is gone.
 // Version 96 restores Zombies mode, horde deltas, co-op events, and downed and drink state.
-pub const PROTOCOL_VERSION: u16 = 96;
+// Version 97 added The Big Cat (`crate::big_cat`): `ZombieView::big_cat`
+// (its action, health, and fur mask), `ZombiesEvent::BigCat`, and the
+// yowl's slow in the predicted state (`PlayerState::slowed`).
+pub const PROTOCOL_VERSION: u16 = 97;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -801,6 +804,79 @@ pub struct ZombieView {
     /// where it landed and how hard ([`HitPart`]).
     pub hit_heading: u8,
     pub hit_part: u8,
+    /// The Big Cat ([`crate::big_cat`]), not a zombie: what it is doing and
+    /// how hurt it is.
+    pub big_cat: Option<BigCatView>,
+}
+
+/// The Big Cat as snapshots carry it, beside its [`ZombieView`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BigCatView {
+    /// Its [`crate::big_cat::Action`] code, which drives the animation, the
+    /// telegraph sounds, and the effects.
+    pub action: u8,
+    /// Health left in 1/255ths of full ([`crate::big_cat::health_to_u8`]).
+    pub health: u8,
+    /// Fur mask left in 1/255ths, 0 once torn ([`crate::big_cat::mask_to_u8`]).
+    pub mask: u8,
+}
+
+impl BigCatView {
+    pub fn action(&self) -> crate::big_cat::Action {
+        crate::big_cat::Action::from_u8(self.action)
+    }
+
+    pub fn health_fraction(&self) -> f32 {
+        f32::from(self.health) / 255.0
+    }
+
+    pub fn mask_fraction(&self) -> f32 {
+        f32::from(self.mask) / 255.0
+    }
+}
+
+/// What a [`ZombiesEvent::BigCat`] marks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BigCatCue {
+    /// The lightning strikes at `at`: it lands there
+    /// [`crate::big_cat::STRIKE_SECONDS`] later.
+    Arrival,
+    /// A pounce came down at `at`.
+    PounceLanded,
+    /// Its fur mask tore off: the head is bare.
+    MaskTorn,
+    /// A clump of fur came off as its health crossed a seventh.
+    FurShed,
+    /// It died at `at` (its Max Ammo drops there).
+    Killed,
+}
+
+impl BigCatCue {
+    const ALL: [BigCatCue; 5] = [
+        BigCatCue::Arrival,
+        BigCatCue::PounceLanded,
+        BigCatCue::MaskTorn,
+        BigCatCue::FurShed,
+        BigCatCue::Killed,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            BigCatCue::Arrival => "arrival",
+            BigCatCue::PounceLanded => "pounce_landed",
+            BigCatCue::MaskTorn => "mask_torn",
+            BigCatCue::FurShed => "fur_shed",
+            BigCatCue::Killed => "killed",
+        }
+    }
+
+    fn code(self) -> u32 {
+        Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as u32
+    }
+
+    fn from_code(code: u32) -> Option<Self> {
+        Self::ALL.get(code as usize).copied()
+    }
 }
 
 /// Counters in [`ZombieView`] wrap at this many.
@@ -958,6 +1034,9 @@ pub enum ZombiesEvent {
         until: Option<Tick>,
         sale: bool,
     },
+    /// To everyone: The Big Cat `cue`d at `at` (its state is in the
+    /// horde's snapshots, [`ZombieView::big_cat`]).
+    BigCat { cue: BigCatCue, at: Vec3 },
     /// To everyone, when it changes and on joining: the forge
     /// ([`crate::zombies::forge`]) is idle, working `weapon` (the upgrade)
     /// for player `by`, or holding it out to them, until server tick
@@ -2351,6 +2430,11 @@ fn write_zombies_event(w: &mut BitWriter, event: &ZombiesEvent) {
             w.bits(15, ZOMBIES_TAG_BITS);
             write_vec3(w, at);
         }
+        ZombiesEvent::BigCat { cue, at } => {
+            w.bits(20, ZOMBIES_TAG_BITS);
+            w.bits(cue.code(), 3);
+            write_vec3(w, at);
+        }
         ZombiesEvent::AltAmmo {
             player,
             weapon,
@@ -2537,6 +2621,10 @@ fn read_alt_ammo(r: &mut BitReader) -> DecodeResult<crate::zombies::alt_ammo::Al
 fn read_zombies_event(r: &mut BitReader) -> DecodeResult<ZombiesEvent> {
     Ok(match r.bits(ZOMBIES_TAG_BITS)? {
         19 => ZombiesEvent::Denied,
+        20 => ZombiesEvent::BigCat {
+            cue: BigCatCue::from_code(r.bits(3)?).ok_or(DecodeError::Invalid("big cat cue"))?,
+            at: read_vec3(r)?,
+        },
         0 => ZombiesEvent::Round {
             round: r.varint()?,
             phase: match r.bits(2)? {
@@ -3593,11 +3681,17 @@ fn write_zombie(w: &mut impl BitSink, z: &ZombieView) {
         | u32::from(hit) << 1
         | u32::from(z.swings & counter) << 2
         | u32::from(z.hits & counter) << (2 + ZOMBIE_COUNTER_BITS)
-        | u32::from(z.hound) << (2 + 2 * ZOMBIE_COUNTER_BITS);
-    w.bits(flags, 3 + 2 * ZOMBIE_COUNTER_BITS);
+        | u32::from(z.hound) << (2 + 2 * ZOMBIE_COUNTER_BITS)
+        | u32::from(z.big_cat.is_some()) << (3 + 2 * ZOMBIE_COUNTER_BITS);
+    w.bits(flags, 4 + 2 * ZOMBIE_COUNTER_BITS);
     if hit {
         w.u8(z.hit_heading);
         w.u8(z.hit_part);
+    }
+    if let Some(cat) = z.big_cat {
+        w.bits(u32::from(cat.action), 4);
+        w.u8(cat.health);
+        w.u8(cat.mask);
     }
 }
 
@@ -3608,15 +3702,25 @@ fn read_zombie(r: &mut impl BitSource, id: u8) -> DecodeResult<ZombieView> {
     }
     let yaw = r.u8()?;
     let counter = (1 << ZOMBIE_COUNTER_BITS) - 1;
-    let flags = r.bits(3 + 2 * ZOMBIE_COUNTER_BITS)?;
+    let flags = r.bits(4 + 2 * ZOMBIE_COUNTER_BITS)?;
     let alive = flags & 1 != 0;
     let hound = flags >> (2 + 2 * ZOMBIE_COUNTER_BITS) & 1 != 0;
+    let is_big_cat = flags >> (3 + 2 * ZOMBIE_COUNTER_BITS) & 1 != 0;
     let swings = ((flags >> 2) & counter) as u8;
     let hits = ((flags >> (2 + ZOMBIE_COUNTER_BITS)) & counter) as u8;
     let (hit_heading, hit_part) = if flags & 2 != 0 {
         (r.u8()?, r.u8()?)
     } else {
         (0, 0)
+    };
+    let big_cat = if is_big_cat {
+        Some(BigCatView {
+            action: r.bits(4)? as u8,
+            health: r.u8()?,
+            mask: r.u8()?,
+        })
+    } else {
+        None
     };
     Ok(ZombieView {
         id,
@@ -3628,6 +3732,7 @@ fn read_zombie(r: &mut impl BitSource, id: u8) -> DecodeResult<ZombieView> {
         hit_heading,
         hit_part,
         hound,
+        big_cat,
     })
 }
 
@@ -3913,6 +4018,11 @@ fn write_predicted(w: &mut impl BitSink, p: &Predicted) {
     w.bits(u32::from(s.drinks.bits()), Drinks::BITS);
     w.f32(s.health);
     w.f32(s.since_damage);
+    // The yowl's slow, only while it lasts.
+    w.bool(s.slowed > 0.0);
+    if s.slowed > 0.0 {
+        w.f32(s.slowed);
+    }
     w.f32(s.fall_speed);
     w.bool(s.airborne);
     w.bits(u32::from(s.perks.bits()), Perks::BITS);
@@ -3932,6 +4042,7 @@ fn read_predicted(r: &mut impl BitSource) -> DecodeResult<Predicted> {
         Drinks::from_bits(r.bits(Drinks::BITS)? as u8).ok_or(DecodeError::Invalid("drinks"))?;
     let health = r.f32()?;
     let since_damage = r.f32()?;
+    let slowed = if r.bool()? { r.f32()? } else { 0.0 };
     let fall_speed = r.f32()?;
     let airborne = r.bool()?;
     let perks = read_perks(r)?;
@@ -3952,6 +4063,7 @@ fn read_predicted(r: &mut impl BitSource) -> DecodeResult<Predicted> {
             downed,
             perks,
             drinks,
+            slowed,
         },
         position,
         on_floor,
@@ -4393,6 +4505,7 @@ fn read_activity(r: &mut BitReader) -> DecodeResult<Activity> {
             None
         },
         slope: f32::from(r.u8()? as i8) * 0.5_f32.to_radians(),
+        big_cat: false,
     })
 }
 
@@ -4469,6 +4582,8 @@ mod tests {
             drinks: Drinks::NONE
                 .with(crate::zombies::drinks::Drink::Quickload)
                 .with(crate::zombies::drinks::Drink::LongStride),
+            // Still slowed by a yowl when sampled at 60 ticks.
+            slowed: 5.0,
             ..PlayerState::default()
         };
         let mut events = Vec::new();
@@ -5923,6 +6038,7 @@ mod tests {
                             throw: Some(clock::from_u8(clock::to_u8(0.62))),
                             kneel: Some(clock::from_u8(clock::to_u8(0.4))),
                             slope: f32::from(PlayerView::slope_to_i8(-0.2)) * 0.5_f32.to_radians(),
+                            big_cat: false,
                             progress: Progress {
                                 stride: 0.25,
                                 reload: 51.0 / 255.0,
@@ -6333,7 +6449,13 @@ mod tests {
         hit.hit_heading = 200;
         hit.hit_part = 0x83;
         hit.hound = true;
-        let zombies = vec![ZombieView::new(1, Vec3::ZERO, 0.0, true), hit];
+        let mut cat = ZombieView::new(40, Vec3::new(2.0, 0.0, -3.0), -0.5, true);
+        cat.big_cat = Some(BigCatView {
+            action: crate::big_cat::Action::PounceFlight as u8,
+            health: 200,
+            mask: 0,
+        });
+        let zombies = vec![ZombieView::new(1, Vec3::ZERO, 0.0, true), hit, cat];
         let msg = ServerMessage::Snapshot(Snapshot {
             tick: 400,
             baseline: None,
@@ -6346,7 +6468,7 @@ mod tests {
         });
         let bytes = msg.encode(&[]);
         // A big horde stays small: about ten bytes a zombie.
-        assert!(bytes.len() < 40, "{} bytes", bytes.len());
+        assert!(bytes.len() < 55, "{} bytes", bytes.len());
         let ServerMessage::Snapshot(decoded) = ServerMessage::decode(&bytes, |_| None).unwrap()
         else {
             panic!("not a snapshot");
@@ -6389,6 +6511,14 @@ mod tests {
             }),
             GameEvent::Zombies(ZombiesEvent::HoundStrike {
                 at: Vec3::new(-4.0, 0.25, 12.5),
+            }),
+            GameEvent::Zombies(ZombiesEvent::BigCat {
+                cue: BigCatCue::Arrival,
+                at: Vec3::new(3.0, 0.5, -7.25),
+            }),
+            GameEvent::Zombies(ZombiesEvent::BigCat {
+                cue: BigCatCue::Killed,
+                at: Vec3::ZERO,
             }),
             GameEvent::Zombies(ZombiesEvent::AltAmmo {
                 player: 2,

@@ -10,6 +10,7 @@ extends Control
 
 const Audio := preload("res://scripts/zombies_audio.gd")
 const Glyphs := preload("res://scripts/ui/glyphs.gd")
+const BossBar := preload("res://scripts/ui/boss_health_bar.gd")
 
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 ## Hand-drawn art, used when present: chalk tallies for rounds 1 to 5, a strip
@@ -60,6 +61,8 @@ var _home: Button
 var _last_stand: Label
 var _revive_bar: ProgressBar
 var _drinks: Control
+## The boss bar (`boss_health_bar.gd`), top centre while The Big Cat lives.
+var _boss_bar: Control
 
 
 func _ready() -> void:
@@ -120,6 +123,9 @@ func _ready() -> void:
 	_drinks.player = _player
 	add_child(_drinks)
 	_place(_drinks, Vector2(0, 1), Rect2(40, -350, 260, 40))
+	_boss_bar = BossBar.new()
+	_boss_bar.name = "BossBar"
+	add_child(_boss_bar)
 	_build_game_over()
 	# The HUD's pieces follow the HUD size and opacity settings, each scaled
 	# about the screen corner or edge it hangs from. The banner fades itself.
@@ -315,6 +321,33 @@ func play_cue(cue: String) -> void:
 		get_tree().create_timer(DRINK_SMASH).timeout.connect(Audio.ui.bind(self, "DrinkSmash"))
 		return
 	Audio.ui(self, cue)
+
+
+## The boss bar follows a mid-round boss (the client calls this from each
+## snapshot that carries one): its name, health and fur mask left (0 to 1),
+## and whether it is in the fight.
+func set_boss(display_name: String, health: float, mask: float, active: bool) -> void:
+	_boss_bar.set_boss(display_name, health, mask, active)
+
+
+## Pulses the boss bar; `weak_spot` flashes it icy blue (its mask tore off).
+func notify_boss_hit(weak_spot: bool) -> void:
+	_boss_bar.notify_hit(weak_spot)
+
+
+## Whether the boss bar is on screen (tests).
+func is_boss_bar_showing() -> bool:
+	return _boss_bar.is_showing()
+
+
+## A boss's lightning strikes: its name goes up, as a round's does.
+func boss_arrived(display_name: String) -> void:
+	_show_banner(display_name.to_upper(), 3.0)
+	_banner.add_theme_color_override("font_color", BossBar.ICE_ACCENT)
+
+
+func boss_killed() -> void:
+	_boss_bar.notify_hit(false)
 
 
 func _on_round_cleared(round_number: int) -> void:

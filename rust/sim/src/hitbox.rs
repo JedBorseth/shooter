@@ -132,6 +132,10 @@ pub struct Activity {
     /// A Zombies hound ([`crate::zombies::hounds`]): four-legged hit zones
     /// ([`hound_hitboxes`]) instead of a person's. Snapshots never carry it.
     pub hound: bool,
+    /// The Zombies mid-round boss ([`crate::big_cat`]): giant four-legged cat
+    /// hit zones ([`big_cat_hitboxes`]) instead of a person's. Snapshots
+    /// never carry it.
+    pub big_cat: bool,
     /// How far along a grenade throw the body is (`PlayerView::throw`), if
     /// throwing: the support arm follows the grenade ([`action`]).
     pub throw: Option<f32>,
@@ -498,6 +502,9 @@ pub fn hitboxes(pose: &HitboxPose) -> [Hitbox; COUNT] {
     if activity.hound {
         return hound_hitboxes(pose.feet, pose.yaw);
     }
+    if activity.big_cat {
+        return big_cat_hitboxes(pose.feet, pose.yaw);
+    }
     let (right, forward) = gait::local_velocity(activity.velocity, pose.yaw);
     let speed = (right * right + forward * forward).sqrt();
     let base = base_pose(pose, speed);
@@ -794,6 +801,59 @@ pub fn hound_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
             (0.0, 0.56, -0.2),
             0.17,
         ),
+    ]
+}
+
+/// Giant four-legged hit zones for The Big Cat boss ([`crate::big_cat`]),
+/// fitted to the joints of its rig (`tools/build_big_cat.py`: the head at
+/// 2.7 m forward, the face and its `weak_spot` socket at 3.7 m, the
+/// shoulders over 1.6 m and the hips over -2.0 m, each leg 1.0 m out). Index
+/// 0 is a sphere over the face and eyes and index 1 the skull and jaw: both
+/// are the head weak spot. The other eleven are capsules, in the soldier
+/// layout's order so `HitboxRig` and the server's lag compensation share one
+/// fixed-size rig.
+pub fn big_cat_hitboxes(feet: Vec3, yaw: f32) -> [Hitbox; COUNT] {
+    let (s, c) = fmath::sin_cos(yaw);
+    // Body space: +X right, +Y up, forward along -Z.
+    let world = |x: f32, y: f32, forward: f32| {
+        let z = -forward;
+        feet + Vec3::new(x * c + z * s, y, -x * s + z * c)
+    };
+    let shape = |zone, a: (f32, f32, f32), b: (f32, f32, f32), radius| Hitbox {
+        zone,
+        a: world(a.0, a.1, a.2),
+        b: world(b.0, b.1, b.2),
+        radius,
+    };
+    let leg = |x: f32, forward: f32, zone, upper: f32, lower: f32| {
+        [
+            shape(zone, (x, 2.75, forward), (x, 1.6, forward), upper),
+            shape(zone, (x, 1.6, forward), (x, 0.25, forward), lower),
+        ]
+    };
+    let [fl_upper, fl_lower] = leg(-1.0, 1.6, HitZone::Arm, 0.42, 0.3);
+    let [fr_upper, fr_lower] = leg(1.0, 1.6, HitZone::Arm, 0.42, 0.3);
+    let [hl_upper, hl_lower] = leg(-1.0, -1.85, HitZone::Leg, 0.5, 0.32);
+    let [hr_upper, hr_lower] = leg(1.0, -1.85, HitZone::Leg, 0.5, 0.32);
+    [
+        // Index 0: the face and eyes (a == b: a sphere).
+        shape(HitZone::Head, (0.0, 3.5, 3.5), (0.0, 3.5, 3.5), 0.62),
+        // Index 1: the skull and jaw, behind and below the face.
+        shape(HitZone::Head, (0.0, 3.3, 2.55), (0.0, 3.0, 3.25), 0.5),
+        // Index 2: the chest and shoulders.
+        shape(HitZone::Chest, (0.0, 2.95, 0.1), (0.0, 3.05, 1.75), 1.0),
+        // Index 3: the middle of the body.
+        shape(HitZone::Stomach, (0.0, 2.9, -1.1), (0.0, 2.95, 0.1), 0.95),
+        fl_upper,
+        fl_lower,
+        fr_upper,
+        fr_lower,
+        hl_upper,
+        hl_lower,
+        hr_upper,
+        hr_lower,
+        // Index 12: the haunches and rump.
+        shape(HitZone::Stomach, (0.0, 2.9, -2.6), (0.0, 2.9, -1.1), 1.0),
     ]
 }
 

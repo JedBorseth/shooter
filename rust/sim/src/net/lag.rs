@@ -226,6 +226,7 @@ impl RemoteSample {
                     .charge_use
                     .map(|(kind, t)| hitbox::action::kneel(kind, t)),
                 slope: self.prone_slope,
+                big_cat: false,
             },
         })
     }
@@ -621,6 +622,7 @@ mod tests {
                 throw: None,
                 kneel: None,
                 slope: 0.0,
+                big_cat: false,
                 progress: Progress {
                     stride: 0.25,
                     reload: 0.2,

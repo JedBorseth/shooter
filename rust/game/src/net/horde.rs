@@ -24,18 +24,31 @@
 //! door. Kills drop power-ups (`zombies::PowerUp`)
 //! that any standing player picks up for the whole team.
 //!
+//! The Big Cat ([`shooter_sim::big_cat`]) comes partway into a round as
+//! Black Ops' Panzer Soldat does: first in round 8, 10 to 15 s in, struck
+//! down by lightning at a hound spot in an open zone. It has a body of its
+//! own beside the zombies', goes out in the same snapshots (flagged with
+//! [`BigCatView`]) so lag compensation rewinds it with them, and is not
+//! one of the round's zombies: the round keeps spawning while it lives, a
+//! Nuke and the traps leave it be (the Panzer's and Brutus's
+//! `ignore_nuke`), and it can outlive the round.
+//!
 //! Zombie bodies collide with the map, each other, players, and window
 //! boards; player bodies do not collide with zombies, so a player's
 //! prediction never runs into a zombie drawn where the server no longer has
 //! it.
 
-use godot::classes::{CapsuleShape3D, CharacterBody3D, CollisionShape3D, Node3D};
+use godot::classes::{
+    CapsuleShape3D, CharacterBody3D, CollisionShape3D, Node3D, PhysicsRayQueryParameters3D,
+};
 use godot::prelude::*;
+use shooter_sim::big_cat::{self, Fight, Outcome, Surroundings};
 use shooter_sim::net::Tick;
 use shooter_sim::net::horde::HordeHistory;
 use shooter_sim::net::lag::Target;
 use shooter_sim::net::protocol::{
-    self, MAX_ZOMBIES, ZOMBIE_SEND_TICKS, ZombieView, ZombiesEvent, ZombiesPhase,
+    self, BigCatCue, BigCatView, MAX_ZOMBIES, ZOMBIE_SEND_TICKS, ZombieView, ZombiesEvent,
+    ZombiesPhase,
 };
 use shooter_sim::rng;
 use shooter_sim::zombies::alt_ammo::{self, AltAmmo, Burn, Cooldowns};
@@ -73,6 +86,20 @@ pub const WINDOW_BOARDS: u8 = 6;
 /// Where a zombie's swing comes from, above its feet, for the damage
 /// direction.
 const STRIKE_HEIGHT: f32 = 1.3;
+/// The Big Cat's body for walking the map: narrower than the drawn cat
+/// (3.4 m across its fur), so it fits through the doors zombies use, as
+/// the Panzer's pathing does.
+const BIG_CAT_RADIUS: f32 = 0.7;
+const BIG_CAT_HEIGHT: f32 = 2.6;
+/// Where its paws strike from, above its feet, for the damage direction.
+const BIG_CAT_STRIKE_HEIGHT: f32 = 2.5;
+/// The spine the body's blast reach is measured to: from the rump to the
+/// face (metres forward of the feet), at its height and girth.
+const BIG_CAT_SPINE: (f32, f32) = (-2.6, 3.5);
+const BIG_CAT_SPINE_HEIGHT: f32 = 2.9;
+const BIG_CAT_GIRTH: f32 = 1.0;
+/// It is past a gate it walked to within this (it is bigger than a zombie).
+const BIG_CAT_WAYPOINT_REACH: f32 = 2.5;
 
 /// A player as the horde sees them this tick.
 #[derive(Clone, Copy, Debug)]
@@ -120,6 +147,21 @@ pub enum HordeEvent {
     CarpenterDone,
     /// A Fire Sale started or ended: the mystery crate's spots changed.
     CrateChanged,
+    /// The Big Cat's lightning strikes at `at`: it lands there shortly.
+    BigCatArrival { at: Vec3 },
+    /// The Big Cat's swipe or pounce landed on player `player`: `share` of
+    /// full health ([`big_cat::player_damage`]), thrown at `knockback`, from
+    /// `from`.
+    BigCatMauled {
+        player: u8,
+        share: f32,
+        knockback: Vec3,
+        from: Vec3,
+    },
+    /// The Big Cat's yowl caught player `player`.
+    BigCatSlowed { player: u8 },
+    /// Another moment of The Big Cat's that clients mark.
+    BigCatCue { cue: BigCatCue, at: Vec3 },
 }
 
 /// What a hit did to a zombie.
@@ -127,6 +169,31 @@ pub enum HordeEvent {
 pub struct ZombieHurt {
     pub killed: bool,
     pub position: Vec3,
+    /// What the hit did to The Big Cat, when it struck it.
+    pub big_cat: Option<big_cat::Wound>,
+}
+
+/// The Big Cat in play: its body and its fight.
+struct BigCatBody {
+    id: u8,
+    body: Gd<CharacterBody3D>,
+    fight: Fight,
+    /// Its way round walls: the gate a stuck zombie heads for
+    /// ([`Chaser::steering_target`]). Swap for the navmesh follower when
+    /// it lands.
+    chaser: Chaser,
+    fall_speed: f32,
+    /// Its body moved last tick, for the walk.
+    moving: bool,
+    hits: u8,
+    hit_heading: u8,
+    hit_part: u8,
+}
+
+impl BigCatBody {
+    fn feet(&self) -> Vec3 {
+        to_sim(self.body.get_global_position())
+    }
 }
 
 /// A hound spot and the zone it stands in.
@@ -238,6 +305,13 @@ pub struct Horde {
     pending: Vec<HordeEvent>,
     /// The power switch and the drink machines.
     pub machines: Machines,
+    /// The Big Cat in play, which rounds bring it, and one due this round
+    /// (seconds until it comes).
+    big_cat: Option<BigCatBody>,
+    big_cat_schedule: big_cat::Schedule,
+    big_cat_due: Option<(f32, big_cat::Arrival)>,
+    /// The round each game opens on (1 but for tests and playtests).
+    start_round: u32,
 }
 
 impl Horde {
@@ -288,6 +362,10 @@ impl Horde {
             fire_sale_left: 0.0,
             pending: Vec::new(),
             machines: Machines::new(map),
+            big_cat: None,
+            big_cat_schedule: big_cat::Schedule::new(0),
+            big_cat_due: None,
+            start_round: 1,
         };
         horde.reset();
         Some(horde)
@@ -300,8 +378,15 @@ impl Horde {
             let mut body = zombie.body;
             body.queue_free();
         }
+        if let Some(cat) = self.big_cat.take() {
+            let mut body = cat.body;
+            body.queue_free();
+        }
         self.games = self.games.wrapping_add(1);
+        self.big_cat_schedule = big_cat::Schedule::new(rng::hash(self.games, 0x4249_4743));
+        self.big_cat_due = None;
         self.rounds = Rounds::new(FIRST_BREAK).with_hounds(rng::hash(self.games, 0x484f_554e));
+        self.open_on(self.start_round);
         self.strikes.clear();
         self.last_hound_spawn = None;
         self.clock = 0.0;
@@ -332,6 +417,28 @@ impl Horde {
                 .node
                 .call("set_boards", &[i64::from(WINDOW_BOARDS).to_variant()]);
         }
+    }
+
+    /// Every game opens on round `round` (tests and playtests: 8 meets
+    /// The Big Cat), after the usual break; this one too if it has not
+    /// begun.
+    pub fn set_start_round(&mut self, round: u32) {
+        self.start_round = round.max(1);
+        if self.rounds.phase == Phase::Break && self.rounds.round <= 1 {
+            self.open_on(self.start_round);
+        }
+    }
+
+    /// The coming break leads into round `round`; hound rounds skipped
+    /// past come after it.
+    fn open_on(&mut self, round: u32) {
+        if round <= 1 {
+            return;
+        }
+        let next = self.rounds.next_hound_round().unwrap_or(0);
+        self.rounds.round = round;
+        self.rounds
+            .set_next_hound_round(if next < round { round + 1 } else { next });
     }
 
     /// Ends the game: everyone is down.
@@ -440,6 +547,19 @@ impl Horde {
                 RoundEvent::RoundStarted { round, .. } => {
                     self.drop_cycle.round_started();
                     out.push(HordeEvent::RoundStarted(round));
+                    // Not on a hound round: it waits for the next.
+                    if !self.rounds.hound_round() {
+                        let alive = self
+                            .big_cat
+                            .as_ref()
+                            .is_some_and(|c| c.fight.health.alive());
+                        if let Some(arrival) =
+                            self.big_cat_schedule
+                                .round_started(round, self.rounds.players, alive)
+                        {
+                            self.big_cat_due = Some((arrival.delay, arrival));
+                        }
+                    }
                 }
                 RoundEvent::RoundCleared { .. } => {}
                 RoundEvent::Spawn {
@@ -546,6 +666,17 @@ impl Horde {
                 .chaser
                 .moved(zombie.feet(), plan.velocity, moved, goal, &self.gates, dt);
         }
+        if self.rounds.phase == Phase::Fighting
+            && let Some((left, arrival)) = &mut self.big_cat_due
+        {
+            *left -= dt;
+            if *left <= 0.0 {
+                let arrival = *arrival;
+                self.big_cat_due = None;
+                self.spawn_big_cat(arrival, players, &mut out);
+            }
+        }
+        self.step_big_cat(if over { &[] } else { &prey }, &mut windows, &mut out, dt);
         for (index, window) in windows.iter().enumerate() {
             if self.windows[index].boards != window.boards {
                 self.set_boards(index, window.boards);
@@ -903,6 +1034,11 @@ impl Horde {
         self.drops.len()
     }
 
+    /// The kinds of the power-ups lying on the ground, oldest first (tests).
+    pub fn drop_kinds(&self) -> Vec<&'static str> {
+        self.drops.iter().map(|d| d.kind.key()).collect()
+    }
+
     /// The door whose collider is `node`, if it is one.
     pub fn door_of(&self, node: &Gd<Node>) -> Option<usize> {
         self.doors
@@ -991,18 +1127,28 @@ impl Horde {
             return None;
         }
         self.last_send = Some(tick);
-        let views: Vec<ZombieView> = self
-            .zombies
-            .iter()
-            .take(MAX_ZOMBIES)
-            .map(|z| ZombieView {
+        let cat = self.big_cat.as_ref().map(|c| ZombieView {
+            hits: c.hits,
+            hit_heading: c.hit_heading,
+            hit_part: c.hit_part,
+            big_cat: Some(BigCatView {
+                action: c.fight.action(c.moving) as u8,
+                health: big_cat::health_to_u8(&c.fight.health),
+                mask: big_cat::mask_to_u8(&c.fight.health),
+            }),
+            ..ZombieView::new(c.id, c.feet(), c.fight.yaw, c.fight.health.alive())
+        });
+        let views: Vec<ZombieView> = cat
+            .into_iter()
+            .chain(self.zombies.iter().map(|z| ZombieView {
                 swings: z.swings,
                 hits: z.hits,
                 hit_heading: z.hit_heading,
                 hit_part: z.hit_part,
                 hound: z.hound,
                 ..ZombieView::new(z.id, z.feet(), z.chaser.yaw, z.alive)
-            })
+            }))
+            .take(MAX_ZOMBIES)
             .collect();
         self.history.record(tick, views.clone());
         Some(views)
@@ -1014,7 +1160,9 @@ impl Horde {
         self.history
             .sample_all(tick)
             .into_iter()
-            .filter(|s| self.zombies.iter().any(|z| z.id == s.id && z.alive))
+            .filter(|s| {
+                self.zombies.iter().any(|z| z.id == s.id && z.alive) || self.cat_hittable(s.id)
+            })
             .filter_map(|s| {
                 Some(Target {
                     id: s.id,
@@ -1029,19 +1177,348 @@ impl Horde {
         self.history
             .sample_all(tick)
             .into_iter()
-            .filter(|s| s.alive && self.zombies.iter().any(|z| z.id == s.id && z.alive))
+            .filter(|s| {
+                s.alive
+                    && (self.zombies.iter().any(|z| z.id == s.id && z.alive)
+                        || self.cat_hittable(s.id))
+            })
             .map(|s| (s.id, s.position))
             .collect()
     }
 
     /// Living zombies within `radius` of `center`, with their feet now.
     pub fn near(&self, center: Vec3, radius: f32) -> Vec<(u8, Vec3)> {
-        self.zombies
+        let mut near: Vec<(u8, Vec3)> = self
+            .zombies
             .iter()
             .filter(|z| z.alive)
             .map(|z| (z.id, z.feet()))
             .filter(|(_, feet)| (*feet + Vec3::Y).distance(center) <= radius)
-            .collect()
+            .collect();
+        if let Some(cat) = self.big_cat.as_ref().filter(|c| c.fight.targetable())
+            && self.big_cat_distance(center).is_some_and(|d| d <= radius)
+        {
+            near.push((cat.id, cat.feet()));
+        }
+        near
+    }
+
+    /// How far `from` is from The Big Cat's body (its spine, less its
+    /// girth), for blasts, if it is in play.
+    pub fn big_cat_distance(&self, from: Vec3) -> Option<f32> {
+        let cat = self.big_cat.as_ref()?;
+        let feet = cat.feet();
+        let forward = big_cat::forward_from_yaw(cat.fight.yaw);
+        let up = Vec3::Y * BIG_CAT_SPINE_HEIGHT;
+        let a = feet + up + forward * BIG_CAT_SPINE.0;
+        let b = feet + up + forward * BIG_CAT_SPINE.1;
+        let ab = b - a;
+        let t = ((from - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+        Some(((a + ab * t).distance(from) - BIG_CAT_GIRTH).max(0.0))
+    }
+
+    /// Whether `id` is The Big Cat and shots can hit it now.
+    fn cat_hittable(&self, id: u8) -> bool {
+        self.big_cat
+            .as_ref()
+            .is_some_and(|c| c.id == id && c.fight.targetable())
+    }
+
+    /// Whether zombie `id` is The Big Cat.
+    pub fn is_big_cat(&self, id: u8) -> bool {
+        self.big_cat.as_ref().is_some_and(|c| c.id == id)
+    }
+
+    /// The Big Cat comes now, at full health for this game's next
+    /// appearance (tests and benches; it lands once the round is on).
+    pub fn force_big_cat(&mut self) {
+        let nth = self.big_cat_schedule.appearances();
+        self.big_cat_due = Some((
+            0.0,
+            big_cat::Arrival {
+                delay: 0.0,
+                health: big_cat::max_health(nth, self.rounds.players),
+                nth: nth + 1,
+            },
+        ));
+    }
+
+    /// The round of The Big Cat's next scheduled appearance.
+    pub fn big_cat_next_round(&self) -> u32 {
+        self.big_cat_schedule.next_round()
+    }
+
+    /// Seconds until The Big Cat due this round comes, if one is.
+    pub fn big_cat_due_in(&self) -> Option<f32> {
+        self.big_cat_due.map(|(left, _)| left)
+    }
+
+    /// The Big Cat in play, for tests and the debug overlay: its id, feet,
+    /// facing, health, full health, whether its mask is on, its action,
+    /// whether shots can hit it, and its appearance.
+    pub fn big_cat_state(&self) -> Option<BigCatState> {
+        let cat = self.big_cat.as_ref()?;
+        Some(BigCatState {
+            id: cat.id,
+            feet: cat.feet(),
+            yaw: cat.fight.yaw,
+            health: cat.fight.health.health,
+            max: cat.fight.health.max,
+            masked: cat.fight.health.masked(),
+            action: cat.fight.action(cat.moving),
+            targetable: cat.fight.targetable(),
+            nth: cat.fight.nth,
+            target: cat.fight.target,
+        })
+    }
+
+    /// Lightning strikes at a hound spot in an open zone 10 to 25 m from a
+    /// standing player (the hound's rule), and The Big Cat lands there.
+    fn spawn_big_cat(
+        &mut self,
+        arrival: big_cat::Arrival,
+        players: &[HordePlayer],
+        out: &mut Vec<HordeEvent>,
+    ) {
+        if self.big_cat.is_some() {
+            return;
+        }
+        let at = self.hound_spot(1000 + arrival.nth, players);
+        let Some(id) = self.free_id() else {
+            return;
+        };
+        let face = players
+            .iter()
+            .filter(|p| p.standing)
+            .map(|p| p.feet)
+            .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
+            .map_or(0.0, |target| chase::yaw_of(target - at));
+        let mut body = build_body_sized(id, BIG_CAT_RADIUS, BIG_CAT_HEIGHT);
+        body.set_name(&format!("BigCat{id}"));
+        // Nothing to bump into until it has landed.
+        body.set_collision_layer(0);
+        body.set_collision_mask(WORLD_LAYER);
+        self.parent.add_child(&body);
+        body.set_global_position(to_godot(at));
+        godot_print!(
+            "server: The Big Cat (appearance {}, {} health) strikes at {at}",
+            arrival.nth,
+            arrival.health
+        );
+        self.big_cat = Some(BigCatBody {
+            id,
+            body,
+            fight: Fight::new(arrival, face),
+            chaser: Chaser::new(big_cat::WALK_SPEED, face),
+            fall_speed: 0.0,
+            moving: false,
+            hits: 0,
+            hit_heading: 0,
+            hit_part: 0,
+        });
+        out.push(HordeEvent::BigCatArrival { at });
+    }
+
+    /// Runs The Big Cat one tick: its fight, its body, and what its
+    /// attacks did (boards go into `windows`).
+    fn step_big_cat(
+        &mut self,
+        prey: &[Prey],
+        windows: &mut [Window],
+        out: &mut Vec<HordeEvent>,
+        dt: f32,
+    ) {
+        let Some(cat) = &mut self.big_cat else {
+            return;
+        };
+        let at = cat.feet();
+        let was_landed = cat.fight.brain.landed();
+        let space = self
+            .parent
+            .get_world_3d()
+            .and_then(|w| w.get_direct_space_state());
+        let line_of_sight = |a: Vec3, b: Vec3| {
+            let Some(mut space) = space.clone() else {
+                return true;
+            };
+            let Some(mut query) = PhysicsRayQueryParameters3D::create(to_godot(a), to_godot(b))
+            else {
+                return true;
+            };
+            query.set_collision_mask(WORLD_LAYER);
+            space.intersect_ray(&query).is_empty()
+        };
+        if cat
+            .chaser
+            .waypoint
+            .is_some_and(|w| zombies::flat_distance(at, w) < BIG_CAT_WAYPOINT_REACH)
+        {
+            cat.chaser.waypoint = None;
+        }
+        let chaser = cat.chaser;
+        let step = cat.fight.step(
+            at,
+            &Surroundings {
+                prey,
+                windows: &*windows,
+            },
+            |target| chaser.steering_target(target),
+            line_of_sight,
+            dt,
+        );
+        for outcome in &step.outcomes {
+            match *outcome {
+                Outcome::Mauled {
+                    player,
+                    share,
+                    knockback,
+                    ..
+                } => out.push(HordeEvent::BigCatMauled {
+                    player,
+                    share,
+                    knockback,
+                    from: at + Vec3::Y * BIG_CAT_STRIKE_HEIGHT,
+                }),
+                Outcome::Slowed { player } => out.push(HordeEvent::BigCatSlowed { player }),
+                Outcome::Smashed { window } => {
+                    if let Some(w) = windows.get_mut(window)
+                        && w.boards > 0
+                    {
+                        w.boards = 0;
+                        out.push(HordeEvent::Boards {
+                            window: window as u8,
+                            boards: 0,
+                        });
+                    }
+                }
+                Outcome::Cue(big_cat::Event::PounceLanded) => out.push(HordeEvent::BigCatCue {
+                    cue: BigCatCue::PounceLanded,
+                    at: step.leap.unwrap_or(at),
+                }),
+                Outcome::Cue(_) => {}
+            }
+        }
+        if !was_landed && cat.fight.brain.landed() {
+            cat.body.set_collision_layer(ZOMBIE_LAYER);
+            cat.body
+                .set_collision_mask(WORLD_LAYER | PLAYER_LAYER | BARRIER_LAYER);
+        }
+        let body = &mut cat.body;
+        if let Some(leap) = step.leap {
+            body.set_global_position(to_godot(leap));
+            cat.fall_speed = 0.0;
+            cat.moving = true;
+        } else {
+            if body.is_on_floor() {
+                cat.fall_speed = 0.0;
+            } else {
+                cat.fall_speed += GRAVITY * dt;
+            }
+            body.set_velocity(to_godot(step.velocity) + Vector3::DOWN * cat.fall_speed);
+            body.move_and_slide();
+            let moved = to_sim(body.get_velocity());
+            cat.moving = Vec3::new(moved.x, 0.0, moved.z).length() > chase::WALKING_SPEED;
+            let goal = cat
+                .fight
+                .target
+                .and_then(|id| prey.iter().find(|p| p.id == id))
+                .map(|p| p.position);
+            let feet = cat.feet();
+            cat.chaser
+                .moved(feet, step.velocity, moved, goal, &self.gates, dt);
+        }
+        if cat.fight.gone() {
+            let mut body = cat.body.clone();
+            body.queue_free();
+            self.big_cat = None;
+        }
+    }
+
+    /// Applies a hit to The Big Cat: its fur and mask decide the damage,
+    /// tearing the mask and shedding fur are cues, and the kill drops a
+    /// Max Ammo where it falls.
+    fn hurt_big_cat(
+        &mut self,
+        damage: f32,
+        direction: Vec3,
+        part: Option<u8>,
+        source: big_cat::Source,
+    ) -> Option<ZombieHurt> {
+        let insta_kill = self.insta_kill_left > 0.0;
+        let cat = self.big_cat.as_mut()?;
+        if !cat.fight.targetable() {
+            return None;
+        }
+        let feet = cat.feet();
+        let zone = part
+            .and_then(|p| {
+                shooter_sim::hitbox::big_cat_hitboxes(feet, cat.fight.yaw)
+                    .get(usize::from(p))
+                    .map(|h| h.zone)
+            })
+            .map_or(big_cat::Zone::Body, big_cat::Zone::from_hitbox);
+        let mut outcomes = Vec::new();
+        let wound = cat.fight.hurt(
+            big_cat::Hit {
+                damage,
+                zone,
+                source,
+                insta_kill,
+            },
+            &mut outcomes,
+        );
+        let melee = source == big_cat::Source::Melee;
+        let hit = protocol::HitPart::new(part, wound.dealt.max(damage), melee);
+        cat.hits = cat.hits.wrapping_add(1);
+        cat.hit_heading = protocol::heading_to_u8(direction.x, direction.z);
+        cat.hit_part = hit.to_u8();
+        let head = feet + Vec3::Y * 3.5 + big_cat::forward_from_yaw(cat.fight.yaw) * 3.5;
+        if wound.killed {
+            cat.body.set_collision_layer(0);
+            cat.body.set_collision_mask(WORLD_LAYER);
+            godot_print!("server: The Big Cat is dead");
+        }
+        if wound.mask_torn {
+            self.pending.push(HordeEvent::BigCatCue {
+                cue: BigCatCue::MaskTorn,
+                at: head,
+            });
+        }
+        if wound.shed > 0 {
+            self.pending.push(HordeEvent::BigCatCue {
+                cue: BigCatCue::FurShed,
+                at: feet + Vec3::Y * BIG_CAT_SPINE_HEIGHT,
+            });
+        }
+        if wound.killed {
+            self.pending.push(HordeEvent::BigCatCue {
+                cue: BigCatCue::Killed,
+                at: feet,
+            });
+            // Keep the reward within reach when a shot kills it mid-pounce.
+            let ground = self
+                .parent
+                .get_world_3d()
+                .and_then(|world| world.get_direct_space_state())
+                .and_then(|mut space| {
+                    let ray = PhysicsRayQueryParameters3D::create_ex(
+                        to_godot(feet + Vec3::Y * 0.2),
+                        to_godot(feet - Vec3::Y * big_cat::POUNCE_APEX * 2.0),
+                    )
+                    .collision_mask(WORLD_LAYER)
+                    .done()?;
+                    let hit = space.intersect_ray(&ray).get("position")?;
+                    hit.try_to::<Vector3>().ok().map(to_sim)
+                })
+                .unwrap_or(feet);
+            // Its Max Ammo (`mechz_powerup_drop`), outside the drop cycle.
+            self.drop_power_up(PowerUp::MaxAmmo, ground);
+        }
+        Some(ZombieHurt {
+            killed: wound.killed,
+            position: feet,
+            big_cat: Some(wound),
+        })
     }
 
     /// Applies `damage` to zombie `id`: a hit travelling along `direction`
@@ -1054,7 +1531,35 @@ impl Horde {
         part: Option<u8>,
         melee: bool,
     ) -> Option<ZombieHurt> {
-        self.hurt_ex(id, damage, direction, part, melee, true)
+        let source = if melee {
+            big_cat::Source::Melee
+        } else {
+            big_cat::Source::Bullet
+        };
+        self.hurt_by(id, damage, direction, part, source)
+    }
+
+    /// [`Self::hurt`] by a `source` (a shotgun, a blast): The Big Cat's fur
+    /// takes each differently.
+    pub fn hurt_by(
+        &mut self,
+        id: u8,
+        damage: f32,
+        direction: Vec3,
+        part: Option<u8>,
+        source: big_cat::Source,
+    ) -> Option<ZombieHurt> {
+        if self.big_cat.as_ref().is_some_and(|c| c.id == id) {
+            return self.hurt_big_cat(damage, direction, part, source);
+        }
+        self.hurt_ex(
+            id,
+            damage,
+            direction,
+            part,
+            source == big_cat::Source::Melee,
+            true,
+        )
     }
 
     /// [`Self::hurt`], with whether a kill may drop a power-up.
@@ -1100,7 +1605,11 @@ impl Horde {
         } else if !hound && !melee && hit.force >= chase::STAGGER_FORCE {
             zombie.chaser.stagger();
         }
-        Some(ZombieHurt { killed, position })
+        Some(ZombieHurt {
+            killed,
+            position,
+            big_cat: None,
+        })
     }
 
     /// A zombie's health, if it is alive (tests).
@@ -1124,6 +1633,9 @@ impl Horde {
     pub fn place(&mut self, id: u8, at: Vec3) {
         if let Some(zombie) = self.zombies.iter_mut().find(|z| z.id == id) {
             zombie.body.set_global_position(to_godot(at));
+        }
+        if let Some(cat) = self.big_cat.as_mut().filter(|c| c.id == id) {
+            cat.body.set_global_position(to_godot(at));
         }
     }
 
@@ -1287,7 +1799,7 @@ impl Horde {
         for _ in 0..=u8::MAX {
             let id = self.next_id;
             self.next_id = self.next_id.wrapping_add(1);
-            if !self.zombies.iter().any(|z| z.id == id) {
+            if !self.zombies.iter().any(|z| z.id == id) && !self.is_big_cat(id) {
                 return Some(id);
             }
         }
@@ -1302,17 +1814,41 @@ impl Drop for Horde {
                 zombie.body.queue_free();
             }
         }
+        if let Some(cat) = &mut self.big_cat
+            && cat.body.is_instance_valid()
+        {
+            cat.body.queue_free();
+        }
     }
 }
 
+/// The Big Cat as tests and the debug overlay see it.
+#[derive(Clone, Copy, Debug)]
+pub struct BigCatState {
+    pub id: u8,
+    pub feet: Vec3,
+    pub yaw: f32,
+    pub health: f32,
+    pub max: f32,
+    pub masked: bool,
+    pub action: big_cat::Action,
+    pub targetable: bool,
+    pub nth: u32,
+    pub target: Option<u8>,
+}
+
 fn build_body(id: u8, height: f32) -> Gd<CharacterBody3D> {
+    build_body_sized(id, CAPSULE_RADIUS, height)
+}
+
+fn build_body_sized(id: u8, radius: f32, height: f32) -> Gd<CharacterBody3D> {
     let mut body = CharacterBody3D::new_alloc();
     body.set_name(&format!("Zombie{id}"));
     body.set_collision_layer(ZOMBIE_LAYER);
     body.set_collision_mask(WORLD_LAYER | ZOMBIE_LAYER | PLAYER_LAYER | BARRIER_LAYER);
     body.set_floor_snap_length(0.3);
     let mut capsule = CapsuleShape3D::new_gd();
-    capsule.set_radius(CAPSULE_RADIUS);
+    capsule.set_radius(radius);
     capsule.set_height(height);
     let mut shape = CollisionShape3D::new_alloc();
     shape.set_shape(&capsule);

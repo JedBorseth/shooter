@@ -12,16 +12,23 @@
 use godot::prelude::*;
 use shooter_sim::net::Tick;
 use shooter_sim::net::horde::HordeHistory;
-use shooter_sim::net::protocol::{self, ZombieView, ZombiesEvent, ZombiesPhase};
+use shooter_sim::net::protocol::{
+    self, BigCatCue, BigCatView, ZombieView, ZombiesEvent, ZombiesPhase,
+};
 use shooter_sim::zombies::mystery;
 
 use super::{horde, machines};
+use crate::big_cat::BigCat;
 use crate::convert::to_godot;
 use crate::hound::Hound;
 use crate::zombie::Zombie;
 
 /// The hound clients draw (`tools/build_hound.py`).
 const HOUND_SCENE: &str = "res://scenes/zombies/hound.tscn";
+/// The Big Cat clients draw (`godot/assets/characters/big_cat/big_cat.glb`).
+const BIG_CAT_SCENE: &str = "res://scenes/zombies/big_cat.tscn";
+/// Its name on the HUD's boss bar.
+const BIG_CAT_NAME: &str = shooter_sim::big_cat::NAME;
 /// The strike that brings a hound in (`scripts/zombies_hound_strike.gd`).
 const STRIKE_SCRIPT: &str = "res://scripts/zombies_hound_strike.gd";
 /// Alternate ammo going off (`scripts/zombies_alt_ammo_fx.gd`).
@@ -37,12 +44,15 @@ struct Puppet {
     node: PuppetNode,
     swings: u8,
     hits: u8,
+    /// The Big Cat's latest state, when it is one.
+    cat: Option<BigCatView>,
 }
 
-/// What a puppet draws: a zombie or a hound.
+/// What a puppet draws: a zombie, a hound, or The Big Cat.
 enum PuppetNode {
     Zombie(Gd<Zombie>),
     Hound(Gd<Hound>),
+    BigCat(Gd<BigCat>),
 }
 
 impl PuppetNode {
@@ -50,6 +60,7 @@ impl PuppetNode {
         match self {
             PuppetNode::Zombie(z) => z.is_instance_valid(),
             PuppetNode::Hound(h) => h.is_instance_valid(),
+            PuppetNode::BigCat(c) => c.is_instance_valid(),
         }
     }
 
@@ -57,6 +68,7 @@ impl PuppetNode {
         match self {
             PuppetNode::Zombie(z) => z.bind().is_alive(),
             PuppetNode::Hound(h) => h.bind().is_alive(),
+            PuppetNode::BigCat(c) => c.bind().is_alive(),
         }
     }
 
@@ -64,6 +76,7 @@ impl PuppetNode {
         match self {
             PuppetNode::Zombie(z) => z.queue_free(),
             PuppetNode::Hound(h) => h.queue_free(),
+            PuppetNode::BigCat(c) => c.queue_free(),
         }
     }
 
@@ -71,6 +84,7 @@ impl PuppetNode {
         match self {
             PuppetNode::Zombie(z) => z.get_global_position(),
             PuppetNode::Hound(h) => h.get_global_position(),
+            PuppetNode::BigCat(c) => c.get_global_position(),
         }
     }
 }
@@ -79,6 +93,11 @@ pub struct HordeView {
     director: Gd<ZombieDirector>,
     scene: Gd<PackedScene>,
     hound_scene: Option<Gd<PackedScene>>,
+    big_cat_scene: Option<Gd<PackedScene>>,
+    /// Where The Big Cat's lightning struck before its body was drawn.
+    big_cat_arrival: Option<Vector3>,
+    /// The HUD's boss bar shows a Big Cat.
+    boss_bar: bool,
     windows: Vec<Gd<Node3D>>,
     doors: Vec<Gd<Node3D>>,
     /// The power switch and the drink machines, in the server's order.
@@ -136,6 +155,9 @@ impl HordeView {
             director,
             scene,
             hound_scene: godot::tools::try_load::<PackedScene>(HOUND_SCENE).ok(),
+            big_cat_scene: godot::tools::try_load::<PackedScene>(BIG_CAT_SCENE).ok(),
+            big_cat_arrival: None,
+            boss_bar: false,
             windows,
             doors,
             power_switch,
@@ -178,7 +200,33 @@ impl HordeView {
                     let part_index = part.part.map_or(-1, i64::from);
                     let force = f32::from(part.force);
                     let at = puppet.node.position() + Vector3::UP * 1.2;
+                    let was = puppet.cat;
+                    puppet.cat = view.big_cat;
                     match &mut puppet.node {
+                        PuppetNode::BigCat(node) => {
+                            let mut node = node.bind_mut();
+                            if !view.alive {
+                                node.net_die();
+                            } else if hit {
+                                // On the head with the mask gone: the weak spot.
+                                let bare = view.big_cat.is_some_and(|c| c.mask == 0);
+                                let head = matches!(part.part, Some(0 | 1));
+                                let point = at + Vector3::UP * 1.8;
+                                let shed = was.zip(view.big_cat).map_or(0, |(a, b)| {
+                                    shooter_sim::big_cat::fur_left(a.health_fraction())
+                                        .saturating_sub(shooter_sim::big_cat::fur_left(
+                                            b.health_fraction(),
+                                        ))
+                                });
+                                node.on_hit(
+                                    point,
+                                    -direction,
+                                    bare && head,
+                                    false,
+                                    i64::from(shed),
+                                );
+                            }
+                        }
                         PuppetNode::Zombie(node) => {
                             let mut node = node.bind_mut();
                             if swung {
@@ -203,12 +251,120 @@ impl HordeView {
                         }
                     }
                 }
+                None if view.alive && view.big_cat.is_some() => self.spawn_big_cat(view),
                 None if view.alive && view.hound => self.spawn_hound(view),
                 None if view.alive => self.spawn(view),
                 None => {}
             }
         }
+        self.show_boss_bar(&zombies);
         self.history.record(tick, zombies);
+    }
+
+    /// The HUD's boss bar follows The Big Cat while one is in the horde.
+    fn show_boss_bar(&mut self, zombies: &[ZombieView]) {
+        let cat = zombies.iter().find_map(|z| z.big_cat.map(|c| (z.alive, c)));
+        let (active, health, mask) = match cat {
+            // Shown once it has landed, until it dies.
+            Some((alive, c)) if alive && c.action() != shooter_sim::big_cat::Action::Arriving => {
+                (true, c.health_fraction(), c.mask_fraction())
+            }
+            Some((_, c)) => (false, c.health_fraction(), c.mask_fraction()),
+            None => (false, 0.0, 0.0),
+        };
+        if !active && !self.boss_bar {
+            return;
+        }
+        self.boss_bar = active;
+        if let Some(mut hud) = self.director.get_node_or_null("../HUD/Zombies") {
+            hud.call(
+                "set_boss",
+                &[
+                    GString::from(BIG_CAT_NAME).to_variant(),
+                    health.to_variant(),
+                    mask.to_variant(),
+                    active.to_variant(),
+                ],
+            );
+        }
+    }
+
+    /// The Big Cat appears in the horde: it is drawn from its state.
+    fn spawn_big_cat(&mut self, view: &ZombieView) {
+        let Some(node) = self.big_cat_scene.as_ref().and_then(|s| s.instantiate()) else {
+            return;
+        };
+        let Ok(mut cat) = node.try_cast::<BigCat>() else {
+            godot_error!("net client: {BIG_CAT_SCENE} is not a BigCat");
+            return;
+        };
+        cat.set_name(&format!("NetBigCat{}", view.id));
+        self.director.add_child(&cat);
+        if let Some(state) = view.big_cat {
+            cat.bind_mut().net_apply(
+                to_godot(view.position()),
+                view.yaw(),
+                Vector3::ZERO,
+                i64::from(state.action),
+                state.health_fraction(),
+                state.mask_fraction(),
+            );
+        }
+        if let Some(at) = self.big_cat_arrival.take() {
+            cat.bind_mut().on_arrival(at);
+        }
+        self.puppets.push(Puppet {
+            id: view.id,
+            node: PuppetNode::BigCat(cat),
+            swings: view.swings,
+            hits: view.hits,
+            cat: view.big_cat,
+        });
+    }
+
+    /// The Big Cat drawn now, if one is.
+    fn big_cat(&mut self) -> Option<Gd<BigCat>> {
+        self.puppets.iter().find_map(|p| match &p.node {
+            PuppetNode::BigCat(c) if c.is_instance_valid() => Some(c.clone()),
+            _ => None,
+        })
+    }
+
+    /// The Big Cat cued `cue` at `at`.
+    fn big_cat_cue(&mut self, cue: BigCatCue, at: Vector3) {
+        let cat = self.big_cat();
+        match cue {
+            BigCatCue::Arrival => {
+                self.hud_call("boss_arrived", &[GString::from(BIG_CAT_NAME).to_variant()]);
+                match cat {
+                    Some(mut cat) => cat.bind_mut().on_arrival(at),
+                    None => self.big_cat_arrival = Some(at),
+                }
+            }
+            BigCatCue::PounceLanded => {
+                if let Some(mut cat) = cat {
+                    cat.bind_mut().on_pounce_land();
+                }
+            }
+            BigCatCue::MaskTorn => {
+                self.hud_call("notify_boss_hit", &[true.to_variant()]);
+                if let Some(mut cat) = cat {
+                    cat.bind_mut().on_hit(at, Vector3::UP, true, true, 0);
+                }
+            }
+            BigCatCue::FurShed => {
+                self.hud_call("notify_boss_hit", &[false.to_variant()]);
+            }
+            BigCatCue::Killed => self.hud_call("boss_killed", &[]),
+        }
+    }
+
+    fn hud_call(&self, method: &str, args: &[Variant]) {
+        if let Some(mut hud) = self.director.get_node_or_null("../HUD/Zombies")
+            && hud.has_method(method)
+        {
+            hud.call(method, args);
+        }
     }
 
     fn spawn_hound(&mut self, view: &ZombieView) {
@@ -229,6 +385,7 @@ impl HordeView {
             node: PuppetNode::Hound(hound),
             swings: view.swings,
             hits: view.hits,
+            cat: None,
         });
     }
 
@@ -277,6 +434,7 @@ impl HordeView {
             node: PuppetNode::Zombie(zombie),
             swings: view.swings,
             hits: view.hits,
+            cat: None,
         });
     }
 
@@ -298,6 +456,18 @@ impl HordeView {
                     .bind_mut()
                     .net_apply(feet, sample.yaw, velocity, walking),
                 PuppetNode::Hound(node) => node.bind_mut().net_apply(feet, sample.yaw, velocity),
+                PuppetNode::BigCat(node) => {
+                    if let Some(state) = puppet.cat {
+                        node.bind_mut().net_apply(
+                            feet,
+                            sample.yaw,
+                            velocity,
+                            i64::from(state.action),
+                            state.health_fraction(),
+                            state.mask_fraction(),
+                        );
+                    }
+                }
             }
         }
     }
@@ -459,6 +629,7 @@ impl HordeView {
                 }
             }
             ZombiesEvent::HoundStrike { at } => self.strike(to_godot(at)),
+            ZombiesEvent::BigCat { cue, at } => self.big_cat_cue(cue, to_godot(at)),
             ZombiesEvent::Trap { trap, phase, until } => {
                 let seconds = until.map_or(0.0, &seconds_until) as f32;
                 if let Some(node) = self.traps.get_mut(usize::from(trap)) {

@@ -336,6 +336,10 @@ func _start_server(options: Dictionary) -> void:
 	if options.has("rounds"):
 		server.rounds_to_win = maxi(int(options["rounds"]), 1)
 	server.auto_start = options.has("auto-start")
+	# Zombies tests and playtests: open on a later round (8 brings The Big
+	# Cat), and zombies that swing without harm.
+	server.zombies_start_round = int(options.get("zombies-round", 0))
+	server.zombies_harmless = options.has("zombies-harmless")
 	server.custom_settings = String(options.get("custom", ""))
 	server.team_bots = "" if zombies else String(options.get("team-bots", ""))
 	server.team_bot_skill = String(options.get("team-bot-skill", ""))

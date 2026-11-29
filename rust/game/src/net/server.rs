@@ -133,6 +133,7 @@ use crate::penetration;
 use crate::pickup::{INTERACT_LAYER, WeaponPickup};
 use crate::profile;
 use crate::target::WORLD_LAYER;
+use shooter_sim::big_cat::Source as BigCatSource;
 
 /// Map nodes that only make sense on a client, or only offline: the local
 /// player and its UI, practice targets, and the sentry turret (it would damage
@@ -293,6 +294,10 @@ pub struct NetServer {
     /// its players up through a long round.
     #[export]
     zombies_harmless: bool,
+    /// Zombies: the round each game opens on (above 1 for tests and
+    /// playtests: 8 brings The Big Cat).
+    #[export]
+    zombies_start_round: i32,
     /// The host's custom game settings, in the text form
     /// `shooter_sim::custom::Settings::parse` reads ("hardcore=on,ff=reflect");
     /// empty for the normal rules.
@@ -2155,6 +2160,7 @@ impl NetServer {
         let (insta, double) = horde.timers();
         vdict! {
             "on_ground" => horde.drops_on_ground() as i64,
+            "kinds" => horde.drop_kinds().join(","),
             "insta_kill" => insta,
             "double_points" => double,
             "fire_sale" => horde.fire_sale_left(),
@@ -2239,7 +2245,12 @@ impl NetServer {
             headshot,
             distance: 5.0,
             direction: Vec3::NEG_Z,
-            part: shooter_sim::hitbox::CHEST_SHAPE as u8,
+            // A headshot lands on the head's shape (The Big Cat's weak spot).
+            part: if headshot {
+                0
+            } else {
+                shooter_sim::hitbox::CHEST_SHAPE as u8
+            },
         };
         // As a shot of the weapon in hand.
         let weapon = self
@@ -2247,7 +2258,69 @@ impl NetServer {
             .iter()
             .find(|a| a.id == attacker)
             .map(|a| a.predicted.state.combat.weapon().id);
-        self.hurt_zombies(attacker, 0, &[hit], false, weapon);
+        self.hurt_zombies(attacker, 0, &[hit], BigCatSource::Bullet, weapon);
+    }
+
+    /// Zombies: player `attacker`'s grenade of `kind` goes off at `at`
+    /// (tests), hurting every zombie it reaches.
+    #[func]
+    fn debug_blast_zombies(&mut self, attacker: i32, at: Vector3) {
+        let Ok(attacker) = u8::try_from(attacker) else {
+            return;
+        };
+        let Some(mut space) = self
+            .base()
+            .get_world_3d()
+            .and_then(|world| world.get_direct_space_state())
+        else {
+            return;
+        };
+        self.blast_zombies(
+            &mut space,
+            to_sim(at),
+            equipment::Kind::Frag,
+            Some(attacker),
+            0,
+        );
+        self.drain_horde();
+    }
+
+    /// Zombies: The Big Cat comes now (tests): its lightning strikes once
+    /// the round is on, and it lands 1.5 s later.
+    #[func]
+    fn debug_force_big_cat(&mut self) {
+        if let Some(horde) = &mut self.horde {
+            horde.force_big_cat();
+        }
+    }
+
+    /// Zombies: The Big Cat in play (tests), or an empty dictionary: its
+    /// `id`, `position`, `yaw`, `health`, `max_health`, `masked`, `action`
+    /// (its snapshot code), `targetable`, `appearance`, and `target` (-1
+    /// for none); and always `next_round` and `due_in` (-1 when none is
+    /// due).
+    #[func]
+    fn big_cat_state(&self) -> VarDictionary {
+        let Some(horde) = &self.horde else {
+            return VarDictionary::new();
+        };
+        let mut out = vdict! {
+            "next_round" => i64::from(horde.big_cat_next_round()),
+            "due_in" => horde.big_cat_due_in().unwrap_or(-1.0),
+        };
+        if let Some(cat) = horde.big_cat_state() {
+            out.set("id", i64::from(cat.id));
+            out.set("position", to_godot(cat.feet));
+            out.set("yaw", cat.yaw);
+            out.set("health", cat.health);
+            out.set("max_health", cat.max);
+            out.set("masked", cat.masked);
+            out.set("action", cat.action as u8 as i64);
+            out.set("targetable", cat.targetable);
+            out.set("appearance", i64::from(cat.nth));
+            out.set("target", cat.target.map_or(-1, i64::from));
+        }
+        out
     }
 }
 
@@ -2337,6 +2410,11 @@ impl NetServer {
         if self.game == Mode::Zombies {
             let parent = self.base().clone().upcast::<Node3D>();
             self.horde = Horde::new(&map, parent);
+            if let Some(horde) = &mut self.horde
+                && self.zombies_start_round > 1
+            {
+                horde.set_start_round(self.zombies_start_round as u32);
+            }
         }
     }
 
@@ -3863,6 +3941,32 @@ impl NetServer {
                     }
                 }
                 HordeEvent::CrateChanged => self.broadcast_crate(),
+                HordeEvent::BigCatArrival { at } => {
+                    self.broadcast_event(&GameEvent::Zombies(protocol::ZombiesEvent::BigCat {
+                        cue: protocol::BigCatCue::Arrival,
+                        at,
+                    }));
+                }
+                HordeEvent::BigCatCue { cue, at } => {
+                    self.broadcast_event(&GameEvent::Zombies(protocol::ZombiesEvent::BigCat {
+                        cue,
+                        at,
+                    }));
+                }
+                HordeEvent::BigCatMauled {
+                    player,
+                    share,
+                    knockback,
+                    from,
+                } => self.big_cat_maul(player, share, knockback, from),
+                HordeEvent::BigCatSlowed { player } => {
+                    if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == player) {
+                        let state = &mut avatar.predicted.state;
+                        if state.alive() && !state.downed {
+                            state.slowed = shooter_sim::big_cat::ROAR_SLOW_SECONDS;
+                        }
+                    }
+                }
                 HordeEvent::TimersChanged => {
                     let event = self.horde.as_ref().map(|h| h.timers_event(self.tick));
                     if let Some(event) = event {
@@ -4392,6 +4496,54 @@ impl NetServer {
         }
     }
 
+    /// Zombies: The Big Cat's swipe or pounce landed on player `id`:
+    /// `share` of full health (a fifth as much with Bulwark, as a hound's
+    /// bite), a hit that would kill downs instead, and the blow throws them
+    /// at `knockback`.
+    fn big_cat_maul(&mut self, id: u8, share: f32, knockback: Vec3, from: Vec3) {
+        if self.zombies_harmless {
+            return;
+        }
+        let max = self.params.health.max_health;
+        let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id) else {
+            return;
+        };
+        let state = &mut avatar.predicted.state;
+        if !state.alive() || state.downed {
+            return;
+        }
+        let bulwark = state.drinks.has(Drink::Bulwark);
+        let damage = shooter_sim::big_cat::player_damage(share, max, bulwark).min(state.health);
+        let downs = damage >= state.health;
+        let damage = if downs {
+            state.health - laststand::DOWNED_HEALTH
+        } else {
+            damage
+        };
+        player::apply_damage(state, damage, false, &mut Vec::new());
+        // Thrown back and off their feet; prediction follows from the
+        // corrected state.
+        state.movement.velocity = knockback;
+        let travel = avatar.predicted.position - from;
+        avatar.hits = avatar.hits.wrapping_add(1);
+        avatar.hit_heading = protocol::heading_to_u8(travel.x, travel.z);
+        avatar.hit_part =
+            protocol::HitPart::new(Some(shooter_sim::hitbox::CHEST_SHAPE as u8), damage, false)
+                .to_u8();
+        self.send_event(
+            id,
+            GameEvent::Hurt {
+                attacker: u8::MAX,
+                from,
+                damage,
+                killed: false,
+            },
+        );
+        if downs {
+            self.go_down(id);
+        }
+    }
+
     /// Zombies: player `id` goes down in last stand: the sidearm alone, a
     /// crawl, 5% of their points lost (the reviver earns them), and 45 s to
     /// be revived.
@@ -4740,18 +4892,32 @@ impl NetServer {
         attacker: u8,
         shot: u32,
         hits: &[TargetHit],
-        melee: bool,
+        source: BigCatSource,
         weapon: Option<WeaponId>,
     ) {
+        let melee = source == BigCatSource::Melee;
+        // A shotgun's pellets tear through The Big Cat's fur.
+        let source = if source == BigCatSource::Bullet
+            && weapon.is_some_and(|w| w.def().class == weapon::WeaponClass::Shotgun)
+        {
+            BigCatSource::Shotgun
+        } else {
+            source
+        };
         let alt = weapon.and_then(|w| self.alt_ammo_for(attacker, w));
         for hit in hits {
             let Some(horde) = &mut self.horde else {
                 return;
             };
-            let Some(hurt) = horde.hurt(hit.id, hit.damage, hit.direction, Some(hit.part), melee)
+            let Some(hurt) =
+                horde.hurt_by(hit.id, hit.damage, hit.direction, Some(hit.part), source)
             else {
                 continue;
             };
+            if let Some(wound) = hurt.big_cat {
+                self.big_cat_hurt(attacker, shot, hit.id, wound);
+                continue;
+            }
             if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == attacker)
                 && hurt.killed
             {
@@ -4778,6 +4944,47 @@ impl NetServer {
             if let Some(kind) = alt {
                 self.fire_alt_ammo(attacker, shot, kind, hit.id, hurt.position);
             }
+        }
+    }
+
+    /// Zombies: `attacker`'s hit hurt The Big Cat: their hit marker (a
+    /// weak-spot hit marks as a headshot) and its rewards. Hits on it pay
+    /// nothing (the Panzer's and Brutus's `no_damage_points`); tearing its
+    /// fur mask pays the tearer, and the kill pays the killer and everyone.
+    fn big_cat_hurt(
+        &mut self,
+        attacker: u8,
+        shot: u32,
+        id: u8,
+        wound: shooter_sim::big_cat::Wound,
+    ) {
+        use shooter_sim::big_cat;
+        if wound.dealt <= 0.0 && !wound.killed {
+            return;
+        }
+        self.send_event(
+            attacker,
+            GameEvent::Zombies(protocol::ZombiesEvent::Hit {
+                zombie: id,
+                shot,
+                headshot: wound.weak_spot,
+                killed: wound.killed,
+            }),
+        );
+        if wound.mask_torn {
+            self.award_points(attacker, big_cat::MASK_POINTS);
+        }
+        if wound.killed {
+            if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == attacker) {
+                avatar.zombies.kills += 1;
+                avatar.score.kills += 1;
+            }
+            godot_print!("server: player {attacker} killed The Big Cat");
+            let ids: Vec<u8> = self.avatars.iter().map(|a| a.id).collect();
+            for player in ids {
+                self.award_points(player, big_cat::kill_points(player == attacker));
+            }
+            self.next_scoreboard = self.tick;
         }
     }
 
@@ -4809,7 +5016,12 @@ impl NetServer {
             .filter(|(_, feet)| grenades::blast_reaches(space, center, to_godot(*feet)))
             .filter_map(|(id, feet)| {
                 let chest = feet + Vec3::Y * EXPLOSION_TARGET_HEIGHT;
-                let distance = chest.distance(at);
+                // The Big Cat is hurt from its nearest side.
+                let distance = if horde.is_big_cat(id) {
+                    horde.big_cat_distance(at).unwrap_or(f32::MAX)
+                } else {
+                    chest.distance(at)
+                };
                 let damage = equipment::blast_damage(kind, distance);
                 (damage > 0.0).then(|| TargetHit {
                     id,
@@ -4822,10 +5034,16 @@ impl NetServer {
             })
             .collect();
         if let Some(owner) = owner {
-            self.hurt_zombies(owner, shot, &hits, false, None);
+            self.hurt_zombies(owner, shot, &hits, BigCatSource::Explosive, None);
         } else if let Some(horde) = &mut self.horde {
             for hit in hits {
-                horde.hurt(hit.id, hit.damage, hit.direction, Some(hit.part), false);
+                horde.hurt_by(
+                    hit.id,
+                    hit.damage,
+                    hit.direction,
+                    Some(hit.part),
+                    BigCatSource::Explosive,
+                );
             }
         }
     }
@@ -5183,7 +5401,13 @@ impl NetServer {
                 direction: (feet - strike.feet).normalize_or_zero(),
                 part: shooter_sim::hitbox::CHEST_SHAPE as u8,
             };
-            self.hurt_zombies(strike.attacker, strike.shot, &[hit], true, None);
+            self.hurt_zombies(
+                strike.attacker,
+                strike.shot,
+                &[hit],
+                BigCatSource::Melee,
+                None,
+            );
             return;
         }
         let candidates: Vec<(u8, Vec3)> = self
@@ -5383,7 +5607,7 @@ impl NetServer {
                 shot.shooter,
                 shot.shot,
                 &zombie_hits,
-                false,
+                BigCatSource::Bullet,
                 Some(shot.weapon),
             );
         }

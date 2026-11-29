@@ -497,6 +497,15 @@ that crackles on the spot for 1.5 s before the bolt falls
 (`scripts/zombies_hound_strike.gd`). There is no fog change for the round, and
 hound spots are spread over every zone and only used once their zone is open.
 
+## The Big Cat
+
+A giant cat comes partway into a round, as Black Ops' Panzer Soldat
+(Origins) and Brutus (Mob of the Dead) do: first in round 8, 10 to 15 s in,
+then every 3 rounds in co-op or every 4 or 5 alone, never on a hound round.
+Lightning strikes a hound spot in an open zone and it lands there 1.5 s
+later; the round's zombies keep coming while it lives, and it can outlive the
+round. Its rules, numbers, and sources are in [big-cat.md](big-cat.md).
+
 ## HUD and scoreboard
 
 `scripts/zombies_hud.gd` and `scripts/zombies_drinks_row.gd`:
@@ -595,6 +604,8 @@ The layout and lighting are described in [maps.md](maps.md).
   - `server`, `net`, and `local` cover the dedicated server, clients, and the
     title screen's local servers.
   - `drinks`, `crate`, `forge`, `hounds`, and `trap` cover the machines.
+  - `big_cat_test` covers The Big Cat's view and effects, and
+    `big_cat_net_test` its fight on the server and a client joining it.
   - `layout` checks Warehouse's plan on its collision: clearance in front of
     every machine and window, nothing overlapping, everything reachable with
     the doors open, the start room sealed with them shut, each door opening

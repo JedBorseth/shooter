@@ -6,6 +6,7 @@ mod aim_assist;
 mod ambience;
 mod ambience_areas;
 mod audio;
+mod big_cat;
 mod body;
 mod build_info;
 mod bullets;
