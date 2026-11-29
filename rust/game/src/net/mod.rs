@@ -16,3 +16,4 @@ mod remote;
 mod server;
 mod snd_plan;
 mod transport;
+pub mod zombie_nav;

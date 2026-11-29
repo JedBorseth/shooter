@@ -22,6 +22,7 @@ pub mod look;
 pub mod melee;
 pub mod mount;
 pub mod movement;
+pub mod nav;
 pub mod net;
 pub mod penetration;
 pub mod perk;

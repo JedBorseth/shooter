@@ -176,9 +176,9 @@ const THROW_CHECK_RAYS: usize = 200;
 
 /// The navigation mesh's agent radius (the player capsule's 0.35 m, rounded
 /// up to whole voxels), and its voxel size across and up, in metres.
-const AGENT_RADIUS: f32 = 0.375;
-const CELL_SIZE: f32 = 0.125;
-const CELL_HEIGHT: f32 = 0.1;
+pub const AGENT_RADIUS: f32 = 0.375;
+pub const CELL_SIZE: f32 = 0.125;
+pub const CELL_HEIGHT: f32 = 0.1;
 
 /// What the server wants a bot to go for (Capture the Flag, Hardpoint, and
 /// Search and Destroy).
