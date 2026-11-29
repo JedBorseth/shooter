@@ -4,6 +4,8 @@ A giant four-legged lynx-point cat (~3.8 m at the shoulder, ~7.0 m long) with
 glowing icy-blue eyes and matted fur armour that enters mid-round during
 Zombies matches while the round's zombies keep spawning.
 
+![The Big Cat and its boss health bar in Warehouse's Field](media/big-cat-warehouse.jpg)
+
 - **Name / key:** `The Big Cat` / `big_cat`
 - **Simulation:** `rust/sim/src/big_cat.rs` (engine-free, deterministic via
   `shooter_sim::rng` and `shooter_sim::fmath`) and `big_cat_hitboxes` in
