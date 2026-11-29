@@ -282,8 +282,8 @@ off and go back and as doors are bought.
 The horde gets 4 searches and 6,000 polygon expansions a tick
 (`follow::Budget`). A walker that wants a new path on a tick with none left
 keeps walking its old one. On Warehouse with 24 zombies, 8 hounds, and The Big
-Cat active together, the whole horde step averages ~836 µs per server tick
-(worst ~1.7 ms, well inside the 8.3 ms 120 Hz tick), of which ~57 µs is the
+Cat active together, the whole horde step averages ~730 µs per server tick
+(worst ~1.3 ms, well inside the 8.3 ms 120 Hz tick), of which ~43 µs is the
 engine-free A\* search and corner following.
 
 Anything else that hunts players through the map uses the same entry point:
