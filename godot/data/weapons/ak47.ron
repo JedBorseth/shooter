@@ -61,5 +61,10 @@
     // thumb poses clear of the weapon, lowest from the aimed eye.
     hand_tuning: Some((
         right: Some((fingers: (None, None, None, None, Some((-20, 40, 45))), spread: (None, None, None, None, Some(50)))),
+        // The support hand 12 mm lower on the handguard than its fit, its
+        // fingers opened until they clear it (a search over the fitted pose):
+        // with the iron sights framed close (iron_fov), its knuckles rose
+        // above the rear sight in the aimed view.
+        left: Some((fingers: (Some((43.5, 46.5, 32)), Some((54, 58.5, 32.5)), Some((61.5, 61, 51.5)), Some((69, 65.5, 38.5)), Some((18, 39, 33))), seat: Some((0, -0.012, 0)))),
     )),
 )
