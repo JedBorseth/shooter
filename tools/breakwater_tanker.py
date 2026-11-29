@@ -94,7 +94,7 @@ def wheel(b: Model, x, z, w, dual=False, front=False):
     for k in range(2 if dual else 1):
         xc = x - out * k * (w + 0.025)
         if coarse:
-            b.cyl("x", xc - w / 2, xc + w / 2, (y, z), r, "rubber", sides=14)
+            b.cyl("x", xc - w / 2, xc + w / 2, (y, z), r, "rubber", sides=20)
             continue
         # The tyre's section, outside to in: bead, sidewall bulge, shoulder
         # and crown, and the same back again.
@@ -102,9 +102,12 @@ def wheel(b: Model, x, z, w, dual=False, front=False):
         # hide behind the wheel's disc.
         prof = [(-0.5 + 0.06 / w, 0.6), (-0.5, 0.7), (-0.47, 0.88), (-0.4, 0.985), (0.4, 0.985), (0.47, 0.88),
                 (0.5, 0.7), (0.5 - 0.06 / w, 0.6)]
-        rings = [_ring_yz(xc + f * w, y, z, r * k_, 20) for f, k_ in prof]
+        # 28 sides, not subdivided: the profile's eight rings round the
+        # shoulder (a smoothed cage cost three times the triangles, and every
+        # tyre is drawn again into the sun's shadow).
+        rings = [_ring_yz(xc + f * w, y, z, r * k_, 28) for f, k_ in prof]
         verts, faces = loft(rings)
-        b.smooth(verts, faces, "rubber", levels=1)
+        b.smooth(verts, faces, "rubber", levels=0)
         # Tread: low blocks across the crown in two staggered rows.
         for i in range(18):
             t = 2 * PI * (i + 0.5) / 18
@@ -129,15 +132,13 @@ def wheel(b: Model, x, z, w, dual=False, front=False):
     for i in range(10):
         t = 2 * PI * (i + 0.5) / 10
         cy_, cz_ = y + math.cos(t) * r * 0.5, z + math.sin(t) * r * 0.5
-        b.cyl("x", *sorted((face - out * 0.031, face - out * 0.027)), (cy_, cz_), 0.03, "trim_black", sides=8,
+        b.cyl("x", *sorted((face - out * 0.031, face - out * 0.027)), (cy_, cz_), 0.03, "trim_black", sides=6,
               detail=True)
     # Nuts on their studs round the hub, and the hub itself.
     for i in range(10):
         t = 2 * PI * i / 10
         b.cyl("x", *sorted((face - out * 0.045, face - out * 0.02)), (y + math.cos(t) * 0.1425, z + math.sin(t) * 0.1425),
               0.016, "steel_galv", sides=6, detail=True)
-        b.cyl("x", *sorted((face - out * 0.02, face - out * 0.008)), (y + math.cos(t) * 0.1425, z + math.sin(t) * 0.1425),
-              0.007, "steel_galv", sides=5, detail=True)
     if front:
         b.cyl("x", *sorted((face - out * 0.045, face + out * 0.01)), (y, z), 0.1, "steel_galv", sides=14,
               detail=True)
@@ -382,7 +383,9 @@ def _cab(b: Model, paint):
 def _chassis(b: Model):
     """Frame rails, the front axle on its leaf springs, the propshaft, the
     drive and tag axles on air bags, the fuel tank, AdBlue tank, battery box,
-    air tanks, the silencer and tailpipe, side guards and mudguards."""
+    air tanks, the silencer and tailpipe, side guards and mudguards. Far off
+    (`coarse`), only what shows past 40 m: rails, axles, tanks as blocks."""
+    coarse = getattr(b, "coarse", False)
     for s in (-1, 1):
         x = s * 0.43
         # C-section rails: the web and its flanges, open to the inside.
@@ -391,6 +394,18 @@ def _chassis(b: Model):
             b.box(*sorted((x, x - s * 0.08)), y, y + 0.012, -4.98, 4.72, "steel_dark")
     for z in (-4.6, -3.45, -2.2, -1.0, 0.4, 1.6, 2.9):
         b.box(-0.42, 0.42, 0.76, 0.96, z - 0.04, z + 0.04, "steel_dark", detail=True)
+    if coarse:
+        b.box(-0.95, 0.95, WHEEL_R - 0.06, WHEEL_R + 0.06, FRONT_AXLE - 0.05, FRONT_AXLE + 0.05, "steel_dark")
+        for z in REAR_AXLES:
+            b.box(-0.95, 0.95, WHEEL_R - 0.07, WHEEL_R + 0.07, z - 0.07, z + 0.07, "steel_dark")
+        b.box(HW - 0.66, HW - 0.04, 0.52, 1.12, 1.35, 2.45, "alu_brushed")
+        b.box(-HW + 0.04, -HW + 0.54, 0.55, 1.1, 1.05, 2.4, "trim_black")
+        for s in (-1, 1):
+            zm0, zm1 = REAR_AXLES[1] - WHEEL_R - 0.15, REAR_AXLES[0] + WHEEL_R + 0.15
+            b.box(*sorted((s * (HW + 0.02), s * (HW - 0.62))), 1.12, 1.16, zm0, zm1, "trim_black")
+            b.box(*sorted((s * (HW - 0.02), s * (HW - 0.58))), 0.22, 0.9, zm0 - 0.012, zm0 + 0.012, "rubber")
+            b.box(*sorted((s * (HW - 0.05), s * (HW - 0.09))), 0.45, 0.9, -2.25, -1.62, "alu_brushed")
+        return
     # The engine's sump and gearbox under the cab, and the propshaft aft.
     b.box(-0.38, 0.38, 0.62, 1.05, 3.2, 4.65, "steel_dark", bevel=0.05)
     b.box(-0.26, 0.26, 0.6, 0.95, 2.3, 3.2, "steel_dark", bevel=0.05)
@@ -508,11 +523,12 @@ def _barrel(b: Model, barrel):
                                      (2.28, 0.96), (2.36, 0.82), (2.4, 0.55))]
     verts, faces = loft(rings)
     b.smooth(verts, faces, barrel, levels=1)
+    coarse = getattr(b, "coarse", False)
     # Bands where the baffles sit inside, the head rings.
-    for z in (-3.4, -2.0, -0.6, 0.8):
+    for z in (() if coarse else (-3.4, -2.0, -0.6, 0.8)):
         rv, rf = loft([ring(z + dz, 1.012) for dz in (-0.025, 0.025)])
         b.smooth(rv, rf, "steel_galv", levels=1, detail=True)
-    for z in (-4.8, 2.19):
+    for z in (() if coarse else (-4.8, 2.19)):
         rv, rf = loft([ring(z + dz, 1.008) for dz in (-0.015, 0.015)])
         b.smooth(rv, rf, "alu_brushed", levels=1, detail=True)
     # Saddles: cradles from the rails up under the barrel.
@@ -535,6 +551,8 @@ def _barrel(b: Model, barrel):
             b.cyl("x", *sorted((s * 0.72, s * 0.9)), (top + 0.0, z), 0.03, "alu_brushed", sides=6, detail=True)
     for z in (-4.1, -2.7, -1.3, 0.1, 1.5):
         b.cyl("y", top + 0.03, top + 0.1, (0.0, z), 0.3, "alu_brushed", sides=20)
+        if coarse:
+            continue
         b.smooth_hull([(math.cos(2 * PI * i / 12) * 0.27, top + 0.1, z + math.sin(2 * PI * i / 12) * 0.27)
                        for i in range(12)] + [(0.0, top + 0.17, z)], "alu_brushed", levels=1)
         for k in range(6):

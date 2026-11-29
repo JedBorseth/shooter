@@ -111,6 +111,10 @@ class FarModel(M.Model):
             part["levels"] = min(part["levels"], 1)
         if kind == "cyl" and detail and part["r"] < 0.04:
             return
+        if kind == "box" and detail:
+            (x0, y0, z0), (x1, y1, z1) = part["min"], part["max"]
+            if max(x1 - x0, y1 - y0, z1 - z0) < 0.3:
+                return
         if kind == "hull":
             pts = part["points"]
             span = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
