@@ -18,6 +18,13 @@ const FIREBALL_TEX := preload("res://assets/textures/effects/fireball_a.png")
 const PAPER_SCENE := "res://assets/props/warehouse_apocalypse/scattered_paper_sheet.gltf"
 const CHUNK_SCENE := "res://assets/props/warehouse_apocalypse/charred_debris_chunk.gltf"
 const WEED_SCENE := "res://assets/props/warehouse_field/field_weed.gltf"
+## Fire-dried versions of the Field's CC0 leaf and grass photos
+## (tools/warehouse_dead_foliage.py): swapped in for the green ones, since
+## multiplying green leaves by brown left them black at night.
+const DEAD_FOLIAGE := {
+	"weed_plant_02": "res://assets/props/warehouse_field/textures/weed_plant_02_dead.png",
+	"grass_medium_01": "res://assets/props/warehouse_field/textures/grass_medium_01_dead.png",
+}
 
 ## Horizon flash positions (far beyond the perimeter fence, visual only).
 const HORIZON_SITES: Array[Vector3] = [
@@ -239,9 +246,7 @@ func _tint_foliage_node(node: Node, tint: Color) -> void:
 		for s in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(s) as StandardMaterial3D
 			if mat != null:
-				var copy := mat.duplicate() as StandardMaterial3D
-				copy.albedo_color = copy.albedo_color * tint
-				mesh.surface_set_material(s, copy)
+				mesh.surface_set_material(s, _dead_foliage(mat, tint))
 	elif node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:
@@ -249,9 +254,23 @@ func _tint_foliage_node(node: Node, tint: Color) -> void:
 		for s in mi.mesh.get_surface_count():
 			var mat := mi.get_active_material(s) as StandardMaterial3D
 			if mat != null:
-				var copy := mat.duplicate() as StandardMaterial3D
-				copy.albedo_color = copy.albedo_color * tint
-				mi.set_surface_override_material(s, copy)
+				mi.set_surface_override_material(s, _dead_foliage(mat, tint))
+
+
+## A dead copy of a foliage material: the dried photo where there is one (lit
+## through from behind, as thin dry leaves are), else the plain tint.
+func _dead_foliage(mat: StandardMaterial3D, tint: Color) -> StandardMaterial3D:
+	var copy := mat.duplicate() as StandardMaterial3D
+	var path := mat.albedo_texture.resource_path if mat.albedo_texture != null else ""
+	for key: String in DEAD_FOLIAGE:
+		if key in path:
+			copy.albedo_texture = load(DEAD_FOLIAGE[key]) as Texture2D
+			copy.albedo_color = Color(0.92, 0.9, 0.88)
+			copy.backlight_enabled = true
+			copy.backlight = Color(0.32, 0.24, 0.16)
+			return copy
+	copy.albedo_color = copy.albedo_color * tint
+	return copy
 
 
 func _set_fixture_emissive(powered: bool) -> void:
@@ -439,9 +458,7 @@ func _make_scatter_batch(
 		for s in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(s) as StandardMaterial3D
 			if mat != null:
-				var copy := mat.duplicate() as StandardMaterial3D
-				copy.albedo_color = copy.albedo_color * tint
-				mesh.surface_set_material(s, copy)
+				mesh.surface_set_material(s, _dead_foliage(mat, tint))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh

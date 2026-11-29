@@ -213,7 +213,9 @@ DIRECT_DECALS = [
 # Format: (name, art, x, y, z, facing, size)
 # ---------------------------------------------------------------------------
 OPTIONAL_ART_DECALS = [
-    ("HandprintsPadStair", "blood_handprints_decal_1", 25.4, 1.4, -26.0, "-z", 1.2),
+    # On the maintenance room's east face: at 25.4 on the north wall the decal
+    # also caught that room's side and smeared across it.
+    ("HandprintsPadStair", "blood_handprints_decal_1", 25.6, 1.35, -24.2, "-x", 1.1),
     ("HandprintsPadEast", "blood_handprints_decal_2", 35.6, 1.3, -26.0, "-z", 1.1),
     ("HandprintsDoorOffice", "blood_handprints_decal_1", 43.9, 1.4, -10.5, "+x", 1.2),
     ("ClawMarksPadWest", "claw_marks_decal_1", 20.3, 1.6, -26.0, "-z", 1.1),
@@ -370,6 +372,9 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
             f"size = Vector3({_fmt(sx)}, 0.42, {_fmt(sz)})",
             f'texture_albedo = ExtResource("{b.ext("Texture2D", alb)}")',
             f"modulate = Color({_fmt(mod[0])}, {_fmt(mod[1])}, {_fmt(mod[2])}, {_fmt(mod[3])})",
+            # Fade out on faces turned away from the projection, so a decal
+            # never smears along a perpendicular wall, box side or step.
+            "normal_fade = 0.5",
             "distance_fade_enabled = true",
             "distance_fade_begin = 18.0",
             "distance_fade_length = 6.0",
@@ -391,6 +396,7 @@ def emit(b, root: str, art_decal_id: str, report: list[str]) -> None:
                 f"transform = {tf}",
                 "visible = false",
                 f"size = Vector3({_fmt(size)}, 0.45, {_fmt(height)})",
+                "normal_fade = 0.5",
                 "distance_fade_enabled = true",
                 "distance_fade_begin = 26.0",
                 "distance_fade_length = 6.0",

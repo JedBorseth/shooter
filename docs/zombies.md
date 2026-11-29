@@ -167,9 +167,14 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   with charred fallen roof beams, buckled corrugated roof panels, burnt
   pallets and crates, ash piles, overturned metal shelving, dead broken
   hanging fixtures, rusted barrels, concrete barricades, covered bodies,
-  MultiMesh-scattered singed papers, charred debris chunks, and dead weeds,
+  MultiMesh-scattered singed papers, charred debris chunks, and dead weeds
+  (the Field's CC0 leaf and grass photos dried to a scorched tan by
+  `tools/warehouse_dead_foliage.py`, lit through from behind; tinting the
+  green leaves brown had left them black at night),
   plus floor scorch marks, wall soot plumes, blood pools, blood smears and
   drag trails around the windows and doors, and original scrawled warnings.
+  Every decal fades out on faces turned away from it (`normal_fade`), so none
+  smears along a wall or box side at right angles to it.
   Requested ChatGPT textures for dedicated claw marks, handprints, scorch,
   and graffiti decals are tracked in
   `godot/assets/textures/zombies/TEXTURE_REQUESTS.md`.
