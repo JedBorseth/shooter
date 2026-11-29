@@ -103,6 +103,14 @@ func _run() -> void:
 		String(_server.power_ups()["kinds"]).split(",").has("max_ammo"),
 		"the last hound leaves a Max Ammo"
 	)
+	_server.debug_empty_pockets(BOT)
+	_server.debug_empty_pockets(MATE)
+	_server.debug_drop_power_up("max_ammo", _server.player_position(MATE))
+	_check(
+		await _wait_for(func() -> bool: return _server.player_pockets(BOT)[0] > 0, 1.0),
+		"one player collecting Max Ammo refills their teammate's reserve"
+	)
+	_check(_server.player_pockets(MATE)[0] > 0, "Max Ammo refills the collector's reserve too")
 	_server.debug_skip_zombie_break()
 	_check(
 		await _wait_for(func() -> bool: return _server.zombies_alive().size() > 0, 10.0),

@@ -43,7 +43,7 @@ func _run() -> void:
 		"the game starts"
 	)
 	_check(_server.forge_phase() == "idle", "the arena has a forge")
-	_server.debug_add_points(BOT, 30000)
+	_server.debug_add_points(BOT, 40000)
 	var points := _server.player_points(BOT)
 
 	_server.debug_use(BOT, "forge", 0, true)
@@ -53,12 +53,12 @@ func _run() -> void:
 	_check(_server.forge_phase() == "idle", "not the lone sidearm")
 	_check(_server.player_points(BOT) == points, "nothing paid yet")
 
-	_check(_server.debug_buy_wall_weapon(BOT, "m4", 1200), "buys an M4A1")
-	_check(_server.player_weapon(BOT) == "m4", "and holds it")
+	_check(_server.debug_buy_wall_weapon(BOT, "m870", 500), "buys an M870")
+	_check(_server.player_weapon(BOT) == "m870", "and holds it")
 	await _seconds(1.5)
 	points = _server.player_points(BOT)
 	_server.debug_use(BOT, "forge", 0, true)
-	_check(_server.forge_phase() == "working", "the forge takes the M4A1")
+	_check(_server.forge_phase() == "working", "the forge takes the M870")
 	_check(_server.player_points(BOT) == points - 5000, "for 5000")
 	await _seconds(0.1)
 	_check(_server.player_weapon(BOT) == "m1911", "the sidearm comes up meanwhile")
@@ -70,13 +70,13 @@ func _run() -> void:
 	)
 	_check(not _server.debug_take_from_forge(MATE), "to its owner alone")
 	_check(_server.debug_take_from_forge(BOT), "who takes it")
-	_check(_server.player_weapon(BOT) == "m4+forged", "the upgraded M4A1 in hand")
+	_check(_server.player_weapon(BOT) == "m870+forged", "the upgraded M870 in hand")
 	_check(_server.forge_phase() == "idle", "and the forge is free again")
 
 	points = _server.player_points(BOT)
-	_check(_server.debug_buy_wall_weapon(BOT, "m4", 1200), "wall ammo for it")
+	_check(_server.debug_buy_wall_weapon(BOT, "m870", 500), "wall ammo for it")
 	_check(_server.player_points(BOT) == points - 4500, "costs 4500")
-	_check(_server.player_weapon(BOT) == "m4+forged", "and keeps the upgrade")
+	_check(_server.player_weapon(BOT) == "m870+forged", "and keeps the upgrade")
 	await _repack()
 	await _alt_ammo()
 
@@ -87,11 +87,33 @@ func _run() -> void:
 	await _seconds(3.5 + 15.1)
 	_check(_server.forge_phase() == "idle", "left untaken for 15 s, the upgrade is lost")
 	_check(not _server.debug_take_from_forge(BOT), "and cannot be taken")
+	await _forge_crate_weapon()
 	_finish()
 
 
+func _forge_crate_weapon() -> void:
+	var spot := int(_server.mystery_crate()["spot"])
+	_server.debug_use(BOT, "crate", spot, true)
+	_check(
+		await _wait_for(func() -> bool: return _server.mystery_crate()["phase"] == "offering", 5),
+		"the crate offers a weapon for the forge"
+	)
+	var weapon := String(_server.mystery_crate()["weapon"])
+	_check(_server.debug_take_from_crate(BOT), "take the crate weapon")
+	await _seconds(1.5)
+	var points := _server.player_points(BOT)
+	_server.debug_use(BOT, "forge", 0, true)
+	_check(_server.player_points(BOT) == points - 5000, "the crate weapon upgrade costs 5000")
+	_check(
+		await _wait_for(func() -> bool: return _server.forge_phase() == "offering", 4),
+		"the forge finishes the crate weapon"
+	)
+	_check(_server.debug_take_from_forge(BOT), "take the upgraded crate weapon")
+	_check(_server.player_weapon(BOT) == weapon + "+forged", "the original crate weapon upgrades")
+
+
 func _repack() -> void:
-	_check(_server.alt_ammo_of(BOT, "m4+forged") == "", "a first upgrade has no alternate ammo")
+	_check(_server.alt_ammo_of(BOT, "m870+forged") == "", "a first upgrade has no alternate ammo")
 	await _seconds(1.5)
 	var points := _server.player_points(BOT)
 	_server.debug_use(BOT, "forge", 0, true)
@@ -99,14 +121,14 @@ func _repack() -> void:
 	_check(_server.player_points(BOT) == points - 2500, "for 2500")
 	await _wait_for(func() -> bool: return _server.forge_phase() == "offering", 4.0)
 	_check(_server.debug_take_from_forge(BOT), "and comes out")
-	_check(_server.player_weapon(BOT) == "m4+forged", "the same weapon")
-	var first := _server.alt_ammo_of(BOT, "m4+forged")
+	_check(_server.player_weapon(BOT) == "m870+forged", "the same weapon")
+	var first := _server.alt_ammo_of(BOT, "m870+forged")
 	_check(first in ["arc", "cinder"], "with alternate ammo, %s" % first)
 	await _seconds(1.5)
 	_server.debug_use(BOT, "forge", 0, true)
 	await _wait_for(func() -> bool: return _server.forge_phase() == "offering", 4.0)
 	_server.debug_take_from_forge(BOT)
-	var second := _server.alt_ammo_of(BOT, "m4+forged")
+	var second := _server.alt_ammo_of(BOT, "m870+forged")
 	_check(second != first and second != "", "a re-pack never gives the same (%s)" % second)
 
 
@@ -115,7 +137,7 @@ func _alt_ammo() -> void:
 	_server.zombies_harmless = true
 	_server.debug_skip_zombie_break()
 	for kind in ["arc", "cinder"]:
-		_server.debug_set_alt_ammo(BOT, "m4+forged", kind)
+		_server.debug_set_alt_ammo(BOT, "m870+forged", kind)
 		await _wait_for(func() -> bool: return _server.zombies_alive().size() >= 3, 30.0)
 		var fired := false
 		for i in 300:
