@@ -2,9 +2,59 @@
 
 [ext_resource type="PackedScene" path="res://assets/characters/hound/hound.glb" id="1_hound"]
 
+[sub_resource type="Gradient" id="Gradient_embers"]
+offsets = PackedFloat32Array(0, 0.15, 0.6, 1)
+colors = PackedColorArray(0.7, 0.85, 1, 0, 0.75, 0.9, 1, 1, 0.45, 0.7, 1, 0.7, 0.3, 0.5, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture_embers"]
+gradient = SubResource("Gradient_embers")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_embers"]
+emission_shape = 3
+emission_box_extents = Vector3(0.05, 0.03, 0.32)
+direction = Vector3(0, 1, 0)
+spread = 30.0
+initial_velocity_min = 0.2
+initial_velocity_max = 0.55
+gravity = Vector3(0, 0.35, 0)
+damping_min = 0.3
+damping_max = 0.8
+scale_min = 0.5
+scale_max = 1.3
+color_ramp = SubResource("GradientTexture_embers")
+turbulence_enabled = true
+turbulence_noise_strength = 0.4
+turbulence_noise_scale = 3.0
+
+[sub_resource type="StandardMaterial3D" id="Material_embers"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.2, 1.5, 1.9, 1)
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+disable_receive_shadows = true
+
+[sub_resource type="QuadMesh" id="Quad_embers"]
+material = SubResource("Material_embers")
+size = Vector2(0.007, 0.007)
+
 [node name="Hound" type="Hound"]
 
 [node name="Model" parent="." instance=ExtResource("1_hound")]
+
+[node name="Embers" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0.02)
+cast_shadow = 0
+amount = 14
+lifetime = 0.9
+local_coords = false
+visibility_aabb = AABB(-1, -0.5, -1.2, 2, 2, 2.4)
+process_material = SubResource("Process_embers")
+draw_pass_1 = SubResource("Quad_embers")
 
 [node name="Hitboxes" type="HitboxRig" parent="."]
 
