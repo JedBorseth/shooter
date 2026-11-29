@@ -11,7 +11,7 @@ extends SceneTree
 ## Run from the repo root:
 ##   godot --headless --path godot --script res://tests/character_models_test.gd
 
-const SOLDIER_TRIANGLES := 44000
+const SOLDIER_TRIANGLES := 47000
 const ARMS_TRIANGLES := 26000
 const SOLDIER_HEAD_SHAPES := 4
 

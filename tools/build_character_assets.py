@@ -538,9 +538,9 @@ KITS = {
                 "torso-scale-depth-incr": 0.25,
                 "torso-vshape-incr": 0.3,
                 "neck-scale-horiz-incr": 0.3,
-                **{f"{s}-upperarm-muscle-incr": 0.6 for s in "lr"},
-                **{f"{s}-upperarm-scale-horiz-incr": 0.3 for s in "lr"},
-                **{f"{s}-upperarm-scale-depth-incr": 0.3 for s in "lr"},
+                **{f"{s}-upperarm-muscle-incr": 0.3 for s in "lr"},
+                **{f"{s}-upperarm-scale-horiz-incr": 0.15 for s in "lr"},
+                **{f"{s}-upperarm-scale-depth-incr": 0.15 for s in "lr"},
                 **{f"{s}-lowerarm-muscle-incr": 0.4 for s in "lr"},
                 **{f"{s}-upperleg-muscle-incr": 0.5 for s in "lr"},
                 **{f"{s}-upperleg-scale-horiz-incr": 0.2 for s in "lr"},
@@ -564,9 +564,9 @@ KITS = {
             # A modelled combat shirt and boots (tools/blender_wardrobe.py),
             # and the first-person arms' gloves with fewer triangles
             # (tools/blender_hilo.py), baked from their high-detail sources.
-            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.45},
+            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.16},
                      "trousers": {"waist": 1.07, "ratio": 0.42}, "boots": {"faces": 1150},
-                     "gloves": True, "glove_ratio": 0.09, "glove_tuck": 0.005},
+                     "gloves": True, "glove_ratio": 0.13, "glove_tuck": 0.005},
             "body_decimate": 0.32,
             # A close crop under the helmet and stubble on bare faces (paint_hair).
             "hair": {"colour": (0.12, 0.085, 0.06), "front": 0.05, "nape": 0.055, "density": 0.85, "stubble": 0.65},
