@@ -45,34 +45,70 @@ new game counts down and starts by itself. **MAIN MENU** leaves.
 
 ## Warehouse
 
-Warehouse starts in the Shift Office of the corrugated-box plant. The
-750-point side shutter opens Production. The 1000-point dispatch shutter
-opens Stock Hall. The 1250-point ramp leads from Stock Hall to the Docks,
-and either 1500-point entrance opens the Field from Production.
+Warehouse is laid out as a Black Ops round-based map: a start room with
+cheap guns, windows on every side to hold, and doors at rising prices that
+open the rest of the plant zone by zone, with the power deep in the map and
+the forge furthest away. `tools/warehouse_zombies_layout.py` writes the
+whole layout into `scenes/warehouse.tscn` from a plan at its top (run it
+again after changing the plan, then re-bake the lightmap);
+`godot/tests/zombies_layout_test.gd` checks it on the map's real collision.
 
-| Area | What is there |
-| --- | --- |
-| Shift Office | Four boarded windows onto the substation pad, Second Wind, the M870 and DM-7 racks, and the starting crate spot. |
-| Production | Two boarded approaches from the Field, Quickload, the PDW-9 and KR-12 racks, and both Field entrances. |
-| Stock Hall | Three boarded approaches from the Docks, Bulwark, the AK-47 rack, a crate spot, and the ramp's electric fence. |
-| Docks | Hair Trigger, the SG-12 rack, a crate spot, and the forge. |
-| Field | The power switch, Long Stride, and the final crate spot. |
+![Warehouse's Zombies plan](media/warehouse-zombies-plan.png)
 
-The progression follows Black Ops round-based layouts with resources in
-the opening area, point-priced doors, and power deeper in the map. See
+| Zone | Opened by | What is there |
+| --- | --- | --- |
+| **Shift Office** (start), the north-east block with the two-storey office and the catwalk | (open) | 4 windows onto the substation pad, Second Wind, the M870 and DM-7 (500 each), the crate's first spot |
+| **Production**, the north hall's machine lines | Office side shutter, **750** | 2 windows from the Field (receiving and the west personnel door), Quickload, the PDW-9 (1000) |
+| **Stock Hall**, the south hall's racking, the mezzanine, and the roof breach | Dispatch shutter from the office, **1000**; or the line gate from Production, **1000** | 3 windows from the docks (the personnel door and both trailers), Bulwark, the AK-47 (1200), a crate spot, the electric fence at the top of the dock ramp |
+| **Docks**, the truck apron 1.25 m below the hall | Ramp debris, **1250** | Hair Trigger, the SG-12 (1500), a crate spot, **the forge** at the far west end |
+| **The Field**, the overgrown lot north and west of the hall | North gate debris or the truck breach debris, **1500** each | **The power switch** by the substation fence, Long Stride, the KR-12 (1200) on the hall's wall, a crate spot |
+
+The zones are walled off with pallet walls: stretch-wrapped stacks and
+pallet racks from the Warehouse prop set, solid to bullets and grenades, with
+a clip along each line that stops players and zombies but lets shots through
+the gaps. Doors are debris piles or roll-up shutters
+(`scripts/zombies_door.gd`, `kind` and `width`). The line gate between
+Production and the Stock Hall names both zones (`zone = "production,hall"`),
+so whichever side buys it, both zones' spawns join the rotation, as a Black
+Ops door activates the zones on either side of it.
+
+Each zone has its own zombie spawns (windows, or open ground in the yards and
+on the apron) and its own hound spots. A hound spot only strikes once its
+zone is open, so a hound never lands behind a closed door.
+
+The flow follows Black Ops' round-based maps (Kino der Toten's lobby and its
+two doors, the power deep in the map, Pack-a-Punch last); see
 [Treyarch's Terminus guide](https://www.callofduty.com/guides/blackops6/zombies/call-of-duty-guides-black-ops-6-round-based-zombies-terminus).
 
 The map marks its parts as named nodes the server finds:
 
+- `SpawnPoints`: the four players' starts, in the start room.
 - `Spawns`: zombie spawn points, with optional `zone`, `via`, and `barrier`
   metadata.
-- `Barriers`: the windows (`scripts/zombies_barrier.gd`).
-- `Doors`: the debris (`scripts/zombies_door.gd`, with `price` and `zone`).
+- `Barriers` and `WindowBlockers`: the windows (`scripts/zombies_barrier.gd`)
+  and the walls that keep players in.
+- `Doors`: the debris and shutters (`scripts/zombies_door.gd`, with `price`,
+  `zone`, `kind`, and `width`).
 - `WallWeapons`: the racks.
 - `PowerSwitch`, `DrinkMachines`, `MysteryCrates`, `Forge`, `Traps`, and
-  `HoundSpawns`.
+  `HoundSpawns` (with optional `zone` metadata).
+- `ZombiesLayout`: the dividers, the night's live lights, and the decals.
 
 The machines' scenes are in `scenes/zombies/`.
+
+### Night
+
+Zombies plays Warehouse at night (`materials/warehouse/warehouse_environment.tres`,
+`shaders/night_sky.gdshader`): a deep blue sky with stars and a sodium glow
+on the horizon behind the land's silhouette, moonlight over the yards and
+through the roof's breach (baked, so it costs nothing at runtime), ground
+fog and volumetric haze that the lamps cut beams through. The day's
+high-bays are out of the bake but for a few dim sodium night lamps. Work
+lamps on stands flicker over the start room, Production, the Stock Hall, and
+the Field. When the power comes on, a dozen high-bays strike up one after
+another outwards from the switch, each stuttering before it holds
+(`scripts/zombies_power_lights.gd`), as Black Ops' maps light up when the
+power is restored.
 
 ## Controls
 
@@ -203,14 +239,17 @@ price. Ammo for one already carried costs half (Black Ops). Ammo for a
 weapon carried upgraded costs 4500 (`get_upgraded_ammo_cost`). The weapon
 goes into its own slot, primary or sidearm, as every pickup does.
 
-| Weapon | Price | Where |
-| --- | --- | --- |
-| M870 | 500 | Shift Office |
-| DM-7 | 500 | Shift Office |
-| PDW-9 | 1000 | Production |
-| KR-12 | 1200 | Production |
-| AK-47 | 1200 | Stock Hall |
-| SG-12 | 1500 | Docks |
+| Weapon | Price | Where | Black Ops I counterpart |
+| --- | --- | --- | --- |
+| M870 | 500 | Shift Office | Olympia, 500 |
+| DM-7 | 500 | Shift Office | M14, 500 |
+| PDW-9 | 1000 | Production | MP5K, 1000 |
+| AK-47 | 1200 | Stock Hall | AK-74u, 1200 |
+| KR-12 | 1200 | The Field | M16, 1200 |
+| SG-12 | 1500 | Docks | Stakeout, 1500 |
+
+Each rack has a chalk outline of its weapon's class on the wall above it,
+when that art is in the project.
 
 Clearing debris opens its zone's spawn points and gives stuck zombies a
 gate waypoint.
@@ -218,7 +257,8 @@ gate waypoint.
 ## Power
 
 One lever (`PowerSwitch`, `scripts/zombies_power_switch.gd`) stands in the
-Field, behind the north entrance. A press turns the power on for the rest of the
+Field, by the substation fence at the lot's west end, the deepest point of
+the map. A press turns the power on for the rest of the
 game, free. It lights two lamps and every machine's sign. A new game starts
 with it off. This follows Black Ops' power switch (`_zm_power.gsc`).
 
@@ -270,8 +310,9 @@ unlimited (a recorded decision).
 ## The mystery crate
 
 An olive supply crate with a die stencilled on it (`rust/game/src/mystery_crate.rs`,
-rules in `zombies/mystery.rs`). It starts in the Shift Office and can move
-to Stock Hall, the Docks, or the Field. It needs no power.
+rules in `zombies/mystery.rs`). It stands at one of the map's four
+`MysteryCrates` spots: the Shift Office at the start, then the Stock Hall,
+the Docks, and the Field. It needs no power.
 
 | Rule | Here | Black Ops III (`_zm_magicbox.gsc`) |
 | --- | --- | --- |
@@ -295,7 +336,7 @@ as a free rack, and the server checks that it is.
 ## The forge
 
 The upgrade machine, Black Ops' Pack-a-Punch under our own look: a
-furnace-press in the Docks, lit when the power is on
+furnace-press at the far west end of the Docks, lit when the power is on
 (`rust/game/src/forge.rs`, rules in `zombies/forge.rs`).
 
 | Rule | Here | Black Ops III |
@@ -335,7 +376,8 @@ two types, not Black Ops III's five (no Fireworks, Thunder Wall, or Turned).
 
 ## The electric fence
 
-A trap across the dispatch ramp, after Black Ops' electric trap (`Traps/DockFence`,
+A trap across the top of the dock ramp, the one way between the Stock Hall
+and the Docks, after Black Ops' electric trap (`Traps/DockFence`,
 `scenes/zombies/electric_trap.tscn`, `scripts/zombies_trap.gd`; rules in
 `zombies/traps.rs`). It is five wires on an 8 m run between two steel posts,
 2.4 m high and 1 m deep, with a switch box on the wall beside the gate that
@@ -416,7 +458,7 @@ ash-grey hound, long in the leg, with a ridge of bone spurs, bared teeth, and
 cold blue-white eyes, where Black Ops' burn orange. Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
 (`scripts/zombies_hound_strike.gd`). There is no fog change for the round, and
-hound spots are on the hall floor.
+hound spots are spread over every zone and only used once their zone is open.
 
 ## HUD and scoreboard
 
@@ -468,21 +510,45 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   18 m and every fourth beyond 32 m. A killed zombie falls as a ragdoll and
   lies for 10 s.
 - **Sound.** The OpenGameArt CC0 recordings supply zombie groans, attacks,
-  and deaths. Sound hooks accept optional assets under
-  `res://assets/audio/zombies/`.
+  and deaths. Everything else plays through hooks that wait for their files:
+  one table, `SOUNDS` in `scripts/zombies_audio.gd` (with the same paths in
+  the Rust callers of `audio::zombies_cue`), names each cue's Ogg under
+  `res://assets/audio/zombies/`. A stem ending in `_N` is a set of numbered
+  variations (`_1`, `_2`, ...). A missing file is never an error: the cue is
+  silent until the file lands. A player node named after the cue, with a
+  stream set, wins over the file.
 
-| Where | Cue nodes |
+| Where | Files (under `assets/audio/zombies/`) |
 | --- | --- |
-| HUD | `RoundStart`, `RoundEnd`, `GameOver`, `Purchase`, `Denied`, `Drink`, `PowerUpPickup`, `PowerUpExpire` |
-| Drink machines | `PerkJingle` (one per machine, `perk_<drink key>.ogg`) |
-| Crate | `CrateOpen`, `CrateSpin`, `CrateClose`, `CrateMove` |
-| Power-ups | `PowerUpSpawn`, `PowerUpLoop` |
-| Windows, debris, power, and trap | `BarrierTear`, `BarrierRebuild`, `DebrisClear`, `PowerSwitch`, `FenceZap` |
-| Hound and forge | `HoundArrival`, `ForgeWork` |
+| HUD stings | `music/round_start`, `music/round_end`, `music/game_over` |
+| Points | `points/purchase`, `points/denied` |
+| Drinking (first person: cap, three gulps, the toss) | `world/drink_cap`, `world/drink_gulp`, `world/drink_smash` |
+| Drink machines (on a sale) | `perks/jingle_<drink key>` |
+| Crate | `crate/lid_open`, `crate/spin`, `crate/reveal`, `crate/lid_close`, `crate/laugh` (the duck), `crate/thud` (landing at a new spot) |
+| Power-ups | `powerups/spawn`, `powerups/loop`, `powerups/pickup`, `powerups/expire`, `powerups/nuke` |
+| Windows | `barriers/board_tear_N`, `barriers/board_nail_N` |
+| Doors and power | `world/rubble` (debris), `world/door` (shutters), `world/lever`, `world/power` (heard map-wide) |
+| Hounds | `hounds/growl_N` (on arrival), `hounds/bark_N` (on a bite), `hounds/lightning` (the strike) |
+| Machines and last stand | `world/fence_zap`, `world/forge_whir`, `world/forge_ding`, `world/last_stand_down`, `world/last_stand_revive` |
 
-With no assigned stream, a cue looks for an Ogg named after the cue in
-snake case. If the file is absent the cue is silent. The layout and
-lighting are described in [maps.md](maps.md).
+- **Art.** Images load when they are in the project and the current look
+  stays otherwise:
+  - HUD (`assets/ui/zombies/`): `perks/<drink key>.png` as the drink badges,
+    `powerups/<key>.png` beside a pickup's banner and for each running timer
+    (the nuke's is `kaboom.png`), `round_tally_1.png` to `round_tally_5.png`
+    for rounds 1 to 5, and `round_digits.png` (ten equal cells, 0 to 9) for
+    later rounds.
+  - The world (`assets/textures/zombies/`, through
+    `scripts/zombies_art_decal.gd`): `drink_<key>_panel.png` and
+    `drink_<key>_header.png` on each machine's front, `crate_albedo.png`,
+    `forge_albedo.png`, and `power_switch_albedo.png` (each with its
+    `_normal`) on those machines' fronts, `chalk_outline_<class>.png` over
+    each wall weapon, `blood_smear_decal_N.png` and `grime_wall_decal_N.png`
+    around the windows, and `barrier_boards_albedo.png` (with its normal) on
+    the window boards. The machines are palette-mapped models, so their art
+    goes on as decals rather than as their materials.
+
+The layout and lighting are described in [maps.md](maps.md).
 
 ## Tests
 
@@ -492,6 +558,10 @@ lighting are described in [maps.md](maps.md).
   - `server`, `net`, and `local` cover the dedicated server, clients, and the
     title screen's local servers.
   - `drinks`, `crate`, `forge`, `hounds`, and `trap` cover the machines.
+  - `layout` checks Warehouse's plan on its collision: clearance in front of
+    every machine and window, nothing overlapping, everything reachable with
+    the doors open, the start room sealed with them shut, each door opening
+    only its zones, and every window's approach clear for a zombie.
   - `menu` covers title navigation and joining by address.
 - **Captures.** The `capture_zombies_*.gd` scripts take the screenshots.
 

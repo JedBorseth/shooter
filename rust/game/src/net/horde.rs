@@ -1435,3 +1435,14 @@ fn map_spawns(map: &Gd<Node>) -> (Vec<SpawnPoint>, Vec<MapWindow>) {
     }
     (spawns, windows)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::door_zones;
+
+    #[test]
+    fn a_door_opens_every_zone_it_names() {
+        assert_eq!(door_zones("docks"), vec!["docks"]);
+        assert_eq!(door_zones("production, hall"), vec!["production", "hall"]);
+    }
+}

@@ -11,7 +11,7 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 - **Weapons:** the fourteen guns, attachments, frag, flashbang, smoke, and the knife ([docs/weapons.md](docs/weapons.md)).
 - **Modes:** Team Deathmatch, Free-for-all, Gun Game, Capture the Flag, Hardpoint, Domination, and Search and Destroy ([docs/modes.md](docs/modes.md)).
 - **Zombies:** solo and co-op survival on Warehouse ([docs/zombies.md](docs/zombies.md)).
-- **Maps:** Breakwater, the one multiplayer map, plus the Testing Area for practice ([docs/maps.md](docs/maps.md)).
+- **Maps:** Breakwater, the one multiplayer map, Warehouse for Zombies, and the Testing Area for practice ([docs/maps.md](docs/maps.md)).
 - **Create-a-Class:** Pick 10, perks, and wildcards ([docs/create-a-class.md](docs/create-a-class.md)).
 - **Scorestreaks:** UAV, Counter-UAV, and Care Package, with the minimap ([docs/scorestreaks.md](docs/scorestreaks.md)).
 - **Progression:** XP, 55 levels, and the unlocks they bring ([docs/progression.md](docs/progression.md)).

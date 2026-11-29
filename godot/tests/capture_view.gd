@@ -10,7 +10,7 @@ extends SceneTree
 ##                    looks up. Angles are degrees and FOV is vertical.
 ## CAPTURE_VIEWS_FILE Replay a views.json file. Takes precedence over CAPTURE_VIEWS.
 ## CAPTURE_AUTO       Maximum number of authored viewpoints to pick (default 12).
-## CAPTURE_ZOMBIES_POWER_ON  Set to 1 to light up Warehouse’s drink machines.
+## CAPTURE_ZOMBIES_POWER_ON  Set to 1 to turn Warehouse's power on (machines and high-bays).
 ## CAPTURE_TOP        Set to 1 to add an orthographic top.png.
 ## CAPTURE_PRESET     low, medium, or high (default high).
 ## CAPTURE_SETTLE     Seconds to hold each view before saving, so eye
@@ -79,6 +79,9 @@ func _run() -> void:
 		if machines != null:
 			for machine: Node in machines.get_children():
 				machine.call("set_powered", true)
+		# And the high-bays the power brings on, at once.
+		for lights: Node in scene.find_children("PowerLights", "", true, false):
+			lights.call("set_powered", true, Vector3.ZERO, false)
 	var player := scene.get_node_or_null("Player") as Node3D
 	if player != null:
 		player.hide()

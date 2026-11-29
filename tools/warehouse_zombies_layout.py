@@ -177,7 +177,7 @@ WALL_WEAPONS = [
     ("Shotgun", "m870", "m870/m870.glb", 500, 24.6, HALL_Y, -21.25, 0),
     ("Marksman", "dm7", "dm7/dm7.glb", 500, 43.7, HALL_Y, -6.5, -90),
     ("SMG", "pdw9", "pdw9/pdw9.glb", 1000, -7.0, HALL_Y, -25.75, 0),
-    ("Rifle", "ak47", "ak47/ak47.glb", 1200, -16.55, HALL_Y, 4.0, 90),
+    ("Rifle", "ak47", "ak47/ak47.glb", 1200, -16.55, HALL_Y, 1.8, 90),
     ("BurstRifle", "kr12", "kr12/kr12.glb", 1200, -2.0, HALL_Y, -26.65, 180),
     ("AutoShotgun", "sg12", "sg12/sg12.glb", 1500, 12.0, DOCK_Y, 33.65, 0),
 ]
@@ -210,11 +210,15 @@ PLAYER_STARTS = [(36.5, -13.8, -90), (38.5, -14.2, -90), (36.5, -8.2, -90), (38.
 # come on with the power, from the switch outwards.
 WORK_LIGHTS = [
     (30.0, 7.6, -12.0),
-    (24.0, 7.6, -20.0),
+    (24.0, 7.6, -18.0),
+    (40.0, 7.6, -9.0),
     (-6.0, 7.6, -14.0),
+    (8.0, 7.6, -20.0),
     (6.0, 7.6, 14.0),
     (-10.0, 7.6, 24.0),
+    (28.0, 7.6, 22.0),
     (-24.0, 5.0, -30.0),
+    (-8.0, 5.0, 38.0),
 ]
 POWER_LIGHTS = [
     (37.0, 8.0, -6.0),
@@ -251,8 +255,8 @@ DECALS = [
 # costs nothing at runtime). The day's high-bays go out of the bake but for
 # a few dim sodium lamps, one in NIGHT_LAMP_EVERY.
 MOON = dict(color="Color(0.6, 0.7, 1, 1)", energy=0.55, pitch=-38.0, yaw=-60.0)
-NIGHT_LAMP_EVERY = 7
-NIGHT_LAMP = dict(color="Color(1, 0.62, 0.32, 1)", energy=2.2)
+NIGHT_LAMP_EVERY = 4
+NIGHT_LAMP = dict(color="Color(1, 0.62, 0.32, 1)", energy=3.2)
 
 # Divider pieces (model, width along the line, depth, height); the wall
 # uses them in turn.
@@ -672,7 +676,7 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
         b.node("Chalk", f"WallWeapons/{name}", "Decal", props=[
             f"transform = {decal_transform(0.0, 1.95, -0.3, '-z')}",
             "visible = false",
-            "size = Vector3(1.4, 0.9, 0.75)",
+            "size = Vector3(1.7, 0.9, 0.9)",
             f'script = ExtResource("{art_decal}")',
             f'art = "chalk_outline_{CHALK.get(weapon, "rifle")}"',
         ])
@@ -733,13 +737,13 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
         b.node(f"Work{i}", f"{root}/WorkLights", "SpotLight3D", props=[
             f"transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, {fmt(x)}, {fmt(y)}, {fmt(z)})",
             "light_color = Color(1, 0.78, 0.52, 1)",
-            "light_energy = 5.0",
+            "light_energy = 9.0",
             "light_volumetric_fog_energy = 1.4",
             "light_specular = 0.4",
             "light_bake_mode = 1",
             "shadow_enabled = %s" % ("true" if i < 2 else "false"),
-            "spot_range = 12.0",
-            "spot_angle = 55.0",
+            "spot_range = 16.0",
+            "spot_angle = 62.0",
             "spot_attenuation = 1.1",
             f"script = ExtResource(\"{fx}\")",
             'kind = "flicker"',
