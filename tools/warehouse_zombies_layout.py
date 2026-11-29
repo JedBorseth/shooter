@@ -745,7 +745,10 @@ def build(blocks: list[Block]) -> tuple[str, list[str]]:
         "shadow_enabled = true",
         "sky_mode = 0",
     ])
-    b.node("MoonSpill", root, "Node3D")
+    # Bake-only: freed in the game (scripts/baked_lights.gd), so they cost no
+    # frame time; moving things take their light from the lightmap's probes.
+    baked = b.ext("Script", "res://scripts/baked_lights.gd")
+    b.node("MoonSpill", root, "Node3D", props=[f'script = ExtResource("{baked}")'])
     for i, (x, z) in enumerate(MOON_SPILLS):
         b.node(f"Spill{i}", f"{root}/MoonSpill", "SpotLight3D", props=[
             f"transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, {fmt(x)}, {fmt(MOON_SPILL['height'])}, {fmt(z)})",

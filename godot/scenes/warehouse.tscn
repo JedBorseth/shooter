@@ -53358,6 +53358,7 @@ shadow_enabled = true
 sky_mode = 0
 
 [node name="MoonSpill" type="Node3D" parent="ZombiesLayout"]
+script = ExtResource("zl_27")
 
 [node name="Spill0" type="SpotLight3D" parent="ZombiesLayout/MoonSpill"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 7.6, -12)
