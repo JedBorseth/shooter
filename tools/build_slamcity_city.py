@@ -188,8 +188,14 @@ def box_geo(x0, y0, z0, x1, y1, z1, bevel=0.0, faces=None):
             "z-": [idx(sx, sy, -1) for sx, sy in ((-1, -1), (-1, 1), (1, 1), (1, -1))],
             "z+": [idx(sx, sy, 1) for sx, sy in ((-1, -1), (-1, 1), (1, 1), (1, -1))],
         }
-        keep = quads.values() if faces is None else [quads["top"]] if faces == "top" else [
-            q for k, q in quads.items() if k != "y-"]
+        if isinstance(faces, (list, tuple)):
+            # Only the named faces: a strip proud of a wall keeps its front and
+            # ends, not its top (seen edge-on, a lit top is a sub-pixel sliver
+            # that breaks into dashes).
+            keep = [quads[k] for k in faces]
+        else:
+            keep = quads.values() if faces is None else [quads["top"]] if faces == "top" else [
+                q for k, q in quads.items() if k != "y-"]
         return v, outward(v, list(keep), (cx, cy, cz))
     # Chamfered: three points per corner, one on each face that meets there.
     v = []

@@ -195,6 +195,39 @@ def ladder_down(x, z, m, depth=2.4):
         tube([(x - 0.22, y, z - 0.35), (x + 0.22, y, z - 0.35)], 0.018, "steel_galv", m, sides=4)
 
 
+def louvres(axis, t0, t1, a0, a1, y0, y1, m, look="steel_galv", pitch=0.11, posts=1.4, detail=False):
+    """A louvred screen or vent: blades sloping down toward t1 (the outside)
+    between a0 and a1 along the wall, y0 to y1 high, across t0..t1 (z for axis
+    "x", x for axis "z"), each overlapping the next so no sight line runs
+    level through it; a frame round it and posts every `posts` metres. Visual
+    only: give it collision of its own."""
+
+    def pt(a, y, t):
+        return t3(a, y, t, m) if axis == "x" else t3(t, y, a, m)
+
+    drop = abs(t1 - t0) * 0.85 + 0.02
+    n = max(2, int((y1 - y0 - 0.1) / pitch))
+    for i in range(n):
+        y = y0 + 0.08 + (i + 0.5) * (y1 - y0 - 0.16) / n
+        pts = [pt(a, yy + off, t) for a in (a0, a1) for t, yy in ((t0, y + drop / 2), (t1, y - drop / 2))
+               for off in (0.0, -0.006)]
+        PARTS.append({"kind": "hull", "look": look, "points": pts, **({"detail": True} if detail else {})})
+    w = 0.05
+    tl, th = sorted((t0, t1))
+    for b0, b1, c0, c1 in ((a0 - w, a1 + w, y0, y0 + w), (a0 - w, a1 + w, y1 - w, y1)):
+        if axis == "x":
+            deco(b0, b1, c0, c1, tl, th, "steel_grey", m, detail=detail)
+        else:
+            deco(tl, th, c0, c1, b0, b1, "steel_grey", m, detail=detail)
+    k = max(1, round((a1 - a0) / posts))
+    for j in range(k + 1):
+        a = a0 + (a1 - a0) * j / k
+        if axis == "x":
+            deco(a - w, a + w, y0, y1, tl, th, "steel_grey", m, detail=detail)
+        else:
+            deco(tl, th, y0, y1, a - w, a + w, "steel_grey", m, detail=detail)
+
+
 def shell(*args, **kw):
     """Slamcity's `shell`, with Breakwater's windows glazed in steel frames
     whose glass is shot out."""
@@ -737,10 +770,18 @@ def control_house(side: Side):
         downpipe(x, z1, 0.0, top, m, ground="road")
     # Inside, downstairs: the switch room (north) and the mess (south).
     # Battens on a grid, four to a room, as an office or switch room has.
+    # The mess (south) has a suspended ceiling: louvred panels laid in its
+    # grid instead (fit_out lays the tiles).
+    wx0 = x0 + T
     for x in (-30.0, -24.5):
         for z in (-23.5, -17.0, -10.8, -5.2):
-            place("batten", x, ceil, z, 0.0, m)
-            lamp_light(x, ceil - 0.3, z, 2.3, 8.0, m)
+            if z > CONTROL_SPLIT:
+                tx, tz = _tile_centre(x, z, wx0, CONTROL_SPLIT + 0.12)
+                place("troffer", tx, UPPER - 0.22 - 0.0085, tz, PI / 2, m)
+                lamp_light(tx, UPPER - 0.52, tz, 2.3, 8.0, m)
+            else:
+                place("batten", x, ceil, z, 0.0, m)
+                lamp_light(x, ceil - 0.3, z, 2.3, 8.0, m)
     place("switch_panel", -27.0, WALK, -26.3, 0.0, m, length=4.0, look="steel_grey")
     blocker(-29.0, -25.0, WALK, 2.35, -26.65, -26.0, m)
     place("switch_panel", -32.3, WALK, -20.0, PI / 2, m, length=3.0, look="steel_grey")
@@ -755,8 +796,9 @@ def control_house(side: Side):
     # Upstairs: the control room (Blue) or the test lab (Red), and the office.
     for x in (-30.0, -24.5):
         for z in (-23.0, -15.8, -9.2, -4.8):
-            place("batten", x, 7.4, z, 0.0, m)
-            lamp_light(x, 7.1, z, 2.2, 8.0, m)
+            tx, tz = _tile_centre(x, z, wx0, z0 + T if z < -12.0 else -11.88)
+            place("troffer", tx, 7.38 - 0.0085, tz, PI / 2, m)
+            lamp_light(tx, 7.1, tz, 2.2, 8.0, m)
     if not m:
         place("console", -27.5, UPPER, -4.2, PI, m, length=6.0)
         place("console", -27.5, UPPER, -8.0, PI, m, length=4.0)
@@ -777,6 +819,12 @@ def control_house(side: Side):
     tube([(-31.5, r, -4.0), (-31.5, r + 6.0, -4.0)], 0.06, "steel_galv", m, detail=False)
     for y in (r + 2.0, r + 4.0, r + 5.6):
         tube([(-32.1, y, -4.0), (-30.9, y, -4.0)], 0.02, "steel_galv", m)
+
+
+def _tile_centre(x, z, x0, z0):
+    """The centre of the suspended-ceiling tile (0.6 m along x, 1.2 m along z,
+    laid from x0, z0: see _tiles) nearest (x, z), where a light panel sits."""
+    return x0 + (math.floor((x - x0) / 0.6) + 0.5) * 0.6, z0 + (math.floor((z - z0) / 1.2) + 0.5) * 1.2
 
 
 def crate_stack(x0, z0, m, base=STREET):
@@ -810,7 +858,8 @@ def substation(side: Side):
     # walled transformer compound on the apron's west side.
     mass(-17.0, -13.0, -27.0, -13.0, 5.0, side.block, m)
     for z in (-24.0, -19.0):
-        deco(-13.0, -12.94, 2.0, 3.6, z - 0.8, z + 0.8, "grate", m)
+        deco(-13.0, -12.992, 2.05, 3.55, z - 0.75, z + 0.75, "trim_black", m)
+        louvres("z", -13.02, -12.9, z - 0.75, z + 0.75, 2.0, 3.6, m, posts=2.0)
     name_board("SUBSTATION", -13.0 + 0.0, 4.2, -26.98 - 0.06, PI, m, size=0.28)
     x0, x1, z0, z1 = -13.0, -9.0, -22.0, -13.0
     for a0, a1, b0, b1 in ((x0, x1, z0, z0 + 0.3), (x0, x1, z1 - 0.3, z1), (x1 - 0.3, x1, z0, z1)):
@@ -918,11 +967,16 @@ def workshop(side: Side):
     # fights over the tank farm, not down the main road.
     solid(x0 + 0.4, x1 - T, ROOF_DECK, ROOF_DECK + 2.6, z0 + 0.4, 10.4, side.block, m=m)
     deco(x0 + 0.35, x1 - T + 0.05, ROOF_DECK + 2.6, ROOF_DECK + 2.7, z0 + 0.35, 10.45, "quay_edge", m, bevel=0.02)
+    # The plant room's intake louvres (galvanised blades in a frame, set in
+    # the wall's face: they were flat dark plates).
     for x in (-30.0, -27.0, -24.0):
-        deco(x - 0.6, x + 0.6, ROOF_DECK + 0.8, ROOF_DECK + 2.0, 10.4, 10.46, "grate", m)
+        deco(x - 0.6, x + 0.6, ROOF_DECK + 0.8, ROOF_DECK + 2.0, 10.395, 10.405, "trim_black", m)
+        louvres("x", 10.36, 10.5, x - 0.55, x + 0.55, ROOF_DECK + 0.8, ROOF_DECK + 2.0, m, posts=2.0)
     # A louvred plant screen along the east parapet beside the hatch: the deck
-    # looks over the tank farm, not across the rack to the far roofs.
-    solid(x1 - T, x1, ROOF_DECK, ROOF_DECK + 2.6, 10.4, 19.0, "grate", "metal", m=m)
+    # looks over the tank farm, not across the rack to the far roofs. Its
+    # blades overlap, so it blocks sight like the solid it collides as.
+    clip(x1 - T, x1, ROOF_DECK, ROOF_DECK + 2.6, 10.4, 19.0, "metal", m)
+    louvres("z", x1 - T + 0.04, x1 - 0.04, 10.45, 18.95, ROOF_DECK, ROOF_DECK + 2.6, m)
     deco(x1 - T - 0.05, x1 + 0.05, ROOF_DECK + 2.6, ROOF_DECK + 2.7, 10.4, 19.05, "quay_edge", m, bevel=0.02)
     name_board(side.workshop, -27.5, ROOF_DECK + 1.9, z0 + 0.34, PI, m, size=0.5,
                look="sign_blue" if not m else "hazard_red")
@@ -1049,6 +1103,66 @@ def rack_stair(m: bool):
             tube([(px, y, pz), (px, y + 1.0, pz)], 0.02, "steel_dark", m, sides=5, detail=False)
 
 
+def meter_cabinet(u, s, k, m):
+    """One of the metering cabinets along the island (centre u along the rack,
+    on side s): two painted leaves with a shadow gap, the right one with a
+    wired-glass vision panel over the batch controller inside (its dim
+    display and keypad), lever handles, a vent louvre, a rating label, and on
+    the middle cabinet the bay's emergency stop."""
+    paint = "steel_blue" if not m else "steel_red"
+    body = ISLAND_HALF - 0.05  # the island's face behind the doors
+
+    def vb(d0, d1):
+        return tuple(sorted((s * (body + d0), s * (body + d1))))
+
+    def door(a0, a1, y0, y1):
+        rack_box(a0, a1, *vb(0.075, 0.105), y0, y1, paint, None, m, detail=True)
+
+    door(u - 0.6, u - 0.006, 0.6, 2.6)
+    w0, w1, h0, h1 = u + 0.13, u + 0.47, 1.45, 1.95
+    # The dark cavity behind the leaves (seen in the shadow gap), open behind
+    # the vision panel down to the controller.
+    for a0, a1, y0, y1 in ((u - 0.6, w0 - 0.02, 0.6, 2.6), (w1 + 0.02, u + 0.6, 0.6, 2.6),
+                           (w0 - 0.02, w1 + 0.02, 0.6, h0 - 0.02), (w0 - 0.02, w1 + 0.02, h1 + 0.02, 2.6)):
+        rack_box(a0, a1, *vb(0.03, 0.075), y0, y1, "trim_black", None, m, detail=True)
+    for a0, a1, y0, y1 in ((u + 0.006, w0, 0.6, 2.6), (w1, u + 0.6, 0.6, 2.6), (w0, w1, 0.6, h0), (w0, w1, h1, 2.6)):
+        door(a0, a1, y0, y1)
+    # The vision panel: a rubber-gasket frame, the glass, its wire mesh.
+    for a0, a1, y0, y1 in ((w0 - 0.02, w1 + 0.02, h0 - 0.02, h0), (w0 - 0.02, w1 + 0.02, h1, h1 + 0.02),
+                           (w0 - 0.02, w0, h0, h1), (w1, w1 + 0.02, h0, h1)):
+        rack_box(a0, a1, *vb(0.1, 0.112), y0, y1, "trim_black", None, m, detail=True)
+    rack_box(w0, w1, *vb(0.092, 0.095), h0, h1, "glass_wired", None, m, detail=True)
+    for j in range(1, 9):
+        a = w0 + (w1 - w0) * j / 9
+        rack_box(a - 0.0012, a + 0.0012, *vb(0.0895, 0.0915), h0, h1, "steel_dark", None, m, detail=True)
+    for j in range(1, 13):
+        y = h0 + (h1 - h0) * j / 13
+        rack_box(w0, w1, *vb(0.0895, 0.0915), y - 0.0012, y + 0.0012, "steel_dark", None, m, detail=True)
+    # The batch controller behind it.
+    for a0, a1, y0, y1 in ((w0 - 0.02, w1 + 0.02, h0 - 0.02, h0), (w0 - 0.02, w1 + 0.02, h1, h1 + 0.02),
+                           (w0 - 0.02, w0, h0, h1), (w1, w1 + 0.02, h0, h1)):
+        rack_box(a0, a1, *vb(0.0, 0.075), y0, y1, "steel_grey", None, m, detail=True)
+    rack_box(w0 + 0.03, w1 - 0.03, *vb(0.0, 0.05), h0 + 0.03, h1 - 0.03, "trim_dark", None, m, detail=True)
+    rack_box(w0 + 0.06, w1 - 0.06, *vb(0.05, 0.052), h1 - 0.17, h1 - 0.06, "screen_process", None, m, detail=True)
+    for j, (dy, wd, lk) in enumerate(((0.08, 0.14, "screen_header"), (0.11, 0.1, "screen_line"))):
+        rack_box(w0 + 0.08, w0 + 0.08 + wd, *vb(0.052, 0.054), h1 - dy - 0.006, h1 - dy + 0.006, lk, None, m,
+                 detail=True)
+    for r in range(3):
+        for c in range(4):
+            a, y = w0 + 0.1 + c * 0.04, h0 + 0.07 + r * 0.04
+            rack_box(a - 0.014, a + 0.014, *vb(0.05, 0.058), y - 0.014, y + 0.014, "key_grey", None, m, detail=True)
+    # Handles, the label, and the vent louvre low on the left leaf.
+    for a in (u - 0.08, u + 0.08):
+        rack_box(a - 0.015, a + 0.015, *vb(0.105, 0.135), 1.18, 1.32, "chrome", None, m, detail=True)
+    rack_box(u - 0.45, u - 0.2, *vb(0.105, 0.107), 2.2, 2.32, "sign_white", None, m, detail=True)
+    for j in range(5):
+        y = 0.75 + j * 0.06
+        rack_box(u - 0.5, u - 0.1, *vb(0.105, 0.115), y, y + 0.025, "steel_dark", None, m, detail=True)
+    if k == 2:
+        rack_box(u - 0.5, u - 0.2, *vb(0.105, 0.11), 1.55, 1.85, "safety_yellow", None, m, detail=True)
+        rack_box(u - 0.39, u - 0.31, *vb(0.11, 0.15), 1.66, 1.74, "valve_red", None, m, detail=True)
+
+
 def rack():
     """The loading rack across the middle: the island deck with its two halves,
     the canopy, the tankers in the bays, the booths and skids round it. Each
@@ -1061,10 +1175,8 @@ def rack():
         rack_box(u0, u1, -ISLAND_HALF + 0.05, ISLAND_HALF - 0.05, 0.3, DECK - 0.3, "steel_grey", None, m)
         for k in range(5):
             u = u0 + 0.6 + k * (u1 - u0 - 1.2) / 4
-            for v in (-ISLAND_HALF - 0.04, ISLAND_HALF + 0.04):
-                rack_box(u - 0.6, u + 0.6, v - 0.015, v + 0.015, 0.6, 2.6,
-                         "steel_blue" if not m else "steel_red", None, m, detail=True)
-                rack_box(u - 0.15, u + 0.15, v - 0.03, v + 0.03, 1.5, 1.9, "screen_blue", None, m, detail=True)
+            for s in (-1, 1):
+                meter_cabinet(u, s, k, m)
         # The deck: grating over the whole island (both halves and the
         # crossing between them), its rails, and the loading arms over the bays.
         rack_box(-ISLAND[1], 0.0, -ISLAND_HALF - 0.1, ISLAND_HALF + 0.1, DECK - 0.3, DECK, "grate", "metal", m)
@@ -1586,13 +1698,16 @@ def _dado(axis, face, d, a0, a1, y, cuts, look, m, h=0.85):
         spans = [piece for s0, s1 in spans
                  for piece in ((s0, min(s1, c0)), (max(s0, c1), s1)) if piece[1] - piece[0] > 0.05]
     f0, f1 = sorted((face, face + d * 0.012))
-    r0, r1 = sorted((face, face + d * 0.022))
+    r0, r1 = sorted((face, face + d * 0.016))
+    # No top faces: seen edge-on from across a room, a lit top 1-2 cm deep is a
+    # sub-pixel sliver that breaks into bright dashes along the wall.
+    sides = ("x-", "x+", "z-", "z+")
     for s0, s1 in spans:
         for y0, y1, lk, (g0, g1) in ((y, y + h, look, (f0, f1)), (y + h, y + h + 0.045, "dado_rail", (r0, r1))):
             if axis == "x":
-                deco(s0, s1, y0, y1, g0, g1, lk, m, detail=True)
+                deco(s0, s1, y0, y1, g0, g1, lk, m, detail=True, faces=sides)
             else:
-                deco(g0, g1, y0, y1, s0, s1, lk, m, detail=True)
+                deco(g0, g1, y0, y1, s0, s1, lk, m, detail=True, faces=sides)
 
 
 def _tiles(x0, x1, z0, z1, y, m, seed):

@@ -19,6 +19,7 @@ import math
 import random
 
 import world_looks as W
+from breakwater_ship import accommodation
 from slamcity_models import Model, loft, model
 
 PI = math.pi
@@ -152,6 +153,22 @@ LOOKS: dict[str, dict] = {
     "cable_orange": _p((0.8, 0.35, 0.08), 0.6),
     "fitting_grey": _p((0.42, 0.43, 0.44), 0.5),
     "diffuser_lit": _g((0.95, 0.97, 1.0), 3.2),
+    # The road tanker (tools/breakwater_tanker.py): its cab glass (real
+    # glass: the interior shows through), cab interior trim, bumper, mirror
+    # glass, brushed aluminium (fuel tank, rails, couplers), dust caps, and
+    # the red contour tape.
+    "glass_cab": {"special": "glass", "color": (0.03, 0.045, 0.05), "alpha": 0.55},
+    "cab_trim": _p((0.15, 0.155, 0.16), 0.8), "cab_lining": _p((0.42, 0.42, 0.41), 0.9),
+    "seat_cab": _p((0.08, 0.08, 0.09), 0.85), "cab_bar": _p((0.11, 0.115, 0.12), 0.4),
+    "bumper_grey": _p((0.19, 0.195, 0.2), 0.55), "mirror_glass": _p((0.62, 0.64, 0.66), 0.04, 1),
+    "alu_brushed": _p((0.74, 0.75, 0.76), 0.35, 1),
+    "cap_blue": _p((0.08, 0.2, 0.6), 0.5), "cap_green": _p((0.1, 0.45, 0.15), 0.5),
+    "cap_yellow": _p((0.9, 0.75, 0.1), 0.5), "tape_red": _p((0.72, 0.05, 0.04), 0.35),
+    # An LED fitting's board and lenses round the hot optics: lit, not blown.
+    "led_board": _g((0.86, 0.9, 0.95), 0.45),
+    "led_lens": _g((0.9, 0.93, 0.97), 1.1),
+    # Wired safety glass in the island cabinets' doors (clear, a little green).
+    "glass_wired": {"special": "glass", "color": (0.55, 0.64, 0.62), "alpha": 0.2},
     "flood_lit": _g((1.0, 0.97, 0.9), 4.5),
     # The sea: its own shader (shaders/sea.gdshader).
     "sea": {"special": "sea"},
@@ -168,20 +185,6 @@ LOOKS: dict[str, dict] = {
 # boxes, tubes, and lathed wheels. A rigid road tanker (6x2, cab-over, an
 # oval aluminium barrel) after a European fuel distribution truck, and a
 # double-cab site pickup.
-
-
-def _ring(cx, cy, z, hw, hh, n=24, square=0.0):
-    """An oval cross-section ring at z: half-width hw, half-height hh; `square`
-    (0 to 1) pushes it toward a rounded rectangle (a road tanker's barrel)."""
-    pts = []
-    for i in range(n):
-        t = 2 * PI * (i + 0.5) / n
-        c, s = math.cos(t), math.sin(t)
-        k = 1.0 - square * 0.5
-        sx = math.copysign(abs(c) ** k, c)
-        sy = math.copysign(abs(s) ** k, s)
-        pts.append((cx + sx * hw, cy + sy * hh, z))
-    return pts
 
 
 def truck_wheel(b: Model, x, y, z, r, w, dual=False, rim="steel_grey"):
@@ -231,182 +234,6 @@ def _mudguard(b: Model, x0, x1, y, z, r, look="rubber"):
             for rr in (r + 0.07, r + 0.13):
                 pts += [(xx, y + math.sin(a) * rr, z + math.cos(a) * rr) for xx in (x0, x1)]
         b.hull(pts, look)
-
-
-def _cab_over(b: Model, z0, z1, look, hw=1.24, floor=0.95, top=3.15):
-    """A cab-over truck cab from z0 (back) to z1 (front): a rolled-edge
-    shell, a raked windscreen in a black surround, side glass in its doors,
-    door seams and handles, a grille, a bumper with lamps, steps, mirrors on
-    arms, a sun visor, and a roof beacon."""
-
-    def section(z, yb, yt, ws=1.0, tw=1.0):
-        w = hw * ws
-        return [(-0.96 * w, yb, z), (0.96 * w, yb, z), (w, yb + 0.1, z), (w, yt - 0.25, z),
-                (0.92 * w * tw, yt, z), (-0.92 * w * tw, yt, z), (-w, yt - 0.25, z), (-w, yb + 0.1, z)]
-
-    rake = 0.22
-    stations = [(z0, floor, top - 0.05, 0.97, 0.96), (z0 + 0.06, floor, top, 1.0, 1.0), (z1 - rake - 0.12, floor, top, 1.0, 1.0),
-                (z1 - rake * 0.3, floor, top - 0.55, 1.0, 0.99), (z1 - 0.04, floor, 1.9, 1.0, 1.0),
-                (z1, floor + 0.05, 1.8, 0.98, 0.98)]
-    verts, faces = loft([section(*st) for st in stations])
-    b.smooth(verts, faces, look, levels=2)
-    # The windscreen and its black surround, following the rake.
-    zs, ys = z1 - 0.02, 1.88
-    ze, ye = z1 - rake * 0.86, top - 0.2
-    for k, (look_, inset, proud) in enumerate((("trim_black", 0.0, 0.012), ("glass_car", 0.07, 0.02))):
-        b.hull([(s * (hw - 0.06 - inset), yy, zz + proud) for s in (-1, 1)
-                for yy, zz in ((ys + inset, zs - (inset * rake / (ye - ys))), (ye - inset, ze + (inset * rake / (ye - ys))))]
-               + [(s * (hw - 0.06 - inset), yy, zz) for s in (-1, 1)
-                  for yy, zz in ((ys + inset, zs - 0.03), (ye - inset, ze - 0.03))], look_, detail=k == 1)
-    b.box(-hw + 0.1, hw - 0.1, top - 0.14, top - 0.05, z1 - rake - 0.02, z1 - 0.05, "trim_black", bevel=0.02)
-    # Wipers parked along the screen's foot.
-    for x in (-0.55, 0.35):
-        b.tube([(x, ys + 0.04, zs + 0.03), (x + 0.6, ys + 0.08, zs + 0.02)], 0.01, "trim_black", sides=4)
-    # Doors: seams, side glass, handles, and the steps under them.
-    zd0, zd1 = z0 + 0.35, z1 - 0.55
-    for s in (-1, 1):
-        x = s * (hw + 0.004)
-        for zz in (zd0, zd1):
-            b.box(x - 0.004, x + 0.004, floor + 0.15, top - 0.3, zz - 0.006, zz + 0.006, "trim_black", detail=True)
-        b.box(x - 0.004, x + 0.004, floor + 0.15, floor + 0.162, zd0, zd1, "trim_black", detail=True)
-        b.box(x - 0.01, x + 0.01, 1.85, top - 0.35, zd0 + 0.08, zd1 - 0.12, "trim_black", detail=True)
-        b.box(x - 0.015, x + 0.015, 1.9, top - 0.4, zd0 + 0.12, zd1 - 0.16, "glass_car", detail=True)
-        b.box(x - 0.03 * (1 if s < 0 else -1), x + 0.0, 1.55, 1.6, zd0 + 0.12, zd0 + 0.32, "chrome", detail=True)
-        for k, y in enumerate((0.42, 0.72)):
-            b.box(s * (hw - 0.3 + k * 0.08), s * (hw - 0.02), y - 0.03, y, zd0 + 0.1, zd1 - 0.1, "tread_plate",
-                  bevel=0.01)
-        # Mirror arms from the A-pillar and the mirror heads.
-        b.tube([(s * (hw - 0.02), 2.4, z1 - 0.35), (s * (hw + 0.32), 2.55, z1 - 0.2)], 0.018, "trim_black", sides=5,
-               detail=False)
-        b.box(s * (hw + 0.26) - 0.09, s * (hw + 0.26) + 0.09, 2.15, 2.62, z1 - 0.26, z1 - 0.16, "trim_black",
-              bevel=0.02)
-        b.box(s * (hw + 0.26) - 0.075, s * (hw + 0.26) + 0.075, 2.18, 2.59, z1 - 0.27, z1 - 0.265, "chrome",
-              detail=True)
-        # Headlamps and indicators in the bumper corners.
-        b.box(s * (hw - 0.42) - 0.24, s * (hw - 0.42) + 0.24, 0.98, 1.16, z1 + 0.06, z1 + 0.1, "chrome", detail=True)
-        b.box(s * (hw - 0.42) - 0.21, s * (hw - 0.42) + 0.21, 1.0, 1.14, z1 + 0.1, z1 + 0.11, "light_lens",
-              detail=True)
-        b.box(s * (hw - 0.12) - 0.07, s * (hw - 0.12) + 0.07, 1.0, 1.14, z1 + 0.06, z1 + 0.1, "lens_amber",
-              detail=True)
-    # Grille: a black panel with slats under the screen.
-    b.box(-0.8, 0.8, 1.2, 1.78, z1 - 0.01, z1 + 0.025, "trim_black", bevel=0.01)
-    for k in range(6):
-        y = 1.26 + k * 0.085
-        b.box(-0.76, 0.76, y, y + 0.03, z1 + 0.025, z1 + 0.04, "steel_dark", detail=True)
-    b.box(-hw + 0.02, hw - 0.02, 0.6, 0.98, z1 - 0.15, z1 + 0.12, "steel_dark", bevel=0.04)
-    b.box(-0.25, 0.25, 0.68, 0.8, z1 + 0.12, z1 + 0.13, "plate", detail=True)
-    # Roof: an amber beacon bar and a clearance lamp row.
-    b.box(-0.5, 0.5, top, top + 0.06, z0 + 0.6, z0 + 0.8, "trim_black")
-    for x in (-0.38, 0.38):
-        b.cyl("y", top + 0.06, top + 0.2, (x, z0 + 0.7), 0.07, "lens_amber", sides=10, detail=True)
-    for x in (-0.6, -0.2, 0.2, 0.6):
-        b.box(x - 0.04, x + 0.04, top - 0.03, top + 0.02, z1 - rake - 0.1, z1 - rake - 0.04, "lens_amber",
-              detail=True)
-
-
-def _adr_plate(b: Model, z, facing, y=1.5, upper="33", lower="1203"):
-    """An orange ADR hazard plate (Kemler code over UN number)."""
-    b.box(-0.2, 0.2, y - 0.15, y + 0.15, z - 0.008, z + 0.008, "adr_orange", detail=True)
-    b.box(-0.2, 0.2, y - 0.005, y + 0.005, *sorted((z, z + facing * 0.012)), "trim_black", detail=True)
-    yaw = 0.0 if facing > 0 else PI
-    for body, yy in ((upper, y + 0.03), (lower, y - 0.12)):
-        if body:
-            b.text(body, 0.0, yy, z + facing * 0.012, yaw, 0.09, "trim_black", depth=0.002)
-
-
-@model
-def tanker_truck(b: Model, livery=0):
-    """A rigid fuel tanker, 10.2 m long and 2.5 m wide, its cab at +z: a
-    cab-over cab, an oval aluminium (or painted) barrel in five compartments
-    on a chassis with two rear axles, a walkway with a folding rail and the
-    compartment lids on top, the bottom-loading cabinet and hose tubes along
-    the sides, side guards, mudguards, a rear frame with lamps and ladder,
-    and ADR plates."""
-    cab_look = ("truck_white", "car_red", "car_blue")[livery % 3]
-    barrel = "tank_alu" if livery != 1 else "truck_white"
-    hw = 1.25
-    # Chassis rails, cross members, the fuel tank, air tanks, battery box.
-    for x in (-0.45, 0.45):
-        b.box(x - 0.05, x + 0.05, 0.72, 1.0, -4.95, 4.5, "steel_dark")
-    for z in (-4.6, -3.5, -1.0, 1.5, 3.0):
-        b.box(-0.45, 0.45, 0.78, 0.94, z - 0.05, z + 0.05, "steel_dark", detail=True)
-    b.cyl("z", 1.6, 2.5, (0.85, 0.9), 0.32, "steel_galv", sides=16)
-    b.box(-1.18, -0.6, 0.6, 1.15, 1.7, 2.4, "steel_dark", bevel=0.03)
-    for z in (0.2, -1.2):
-        b.cyl("z", z - 0.45, z + 0.45, (0.85, 0.7), 0.13, "steel_grey", sides=12, detail=True)
-    _cab_over(b, 2.55, 5.05, cab_look, hw=hw)
-    # The barrel: an oval, nearly rectangular section with rolled heads,
-    # compartment bands, and a white or aluminium finish.
-    cy, bh = 2.3, 0.98
-    rings = [_ring(0.0, cy, z, hw * k, bh * k, square=0.55) for z, k in
-             ((-4.98, 0.7), (-4.9, 0.94), (-4.78, 1.0), (2.18, 1.0), (2.3, 0.94), (2.38, 0.7))]
-    verts, faces = loft(rings)
-    b.smooth(verts, faces, barrel, levels=2)
-    for z in (-3.4, -2.0, -0.6, 0.8):
-        rv, rf = loft([_ring(0.0, cy, z + dz, hw * 1.012, bh * 1.015, square=0.55) for dz in (-0.03, 0.03)])
-        b.smooth(rv, rf, "steel_galv", levels=1, detail=True)
-    # Walkway, lids, the vapour line, and the folding rail on top.
-    top = cy + bh
-    b.box(-0.32, 0.32, top - 0.02, top + 0.03, -4.7, 2.1, "tread_plate")
-    for z in (-4.1, -2.7, -1.3, 0.1, 1.5):
-        b.cyl("y", top + 0.03, top + 0.13, (0.0, z), 0.28, "steel_galv", sides=16)
-        b.cyl("y", top + 0.13, top + 0.16, (0.0, z), 0.2, "steel_grey", sides=14, detail=True)
-        for k in range(4):
-            t = PI / 4 + k * PI / 2
-            b.box(math.cos(t) * 0.25 - 0.02, math.cos(t) * 0.25 + 0.02, top + 0.1, top + 0.18,
-                  z + math.sin(t) * 0.25 - 0.02, z + math.sin(t) * 0.25 + 0.02, "steel_dark", detail=True)
-    b.tube([(0.45, top + 0.02, -4.7), (0.45, top + 0.02, 2.05)], 0.05, "steel_galv", sides=8, detail=False)
-    for s in (-1, 1):
-        b.tube([(s * 0.62, top + 0.02, -4.6), (s * 0.62, top + 0.12, -4.5), (s * 0.62, top + 0.12, 1.9),
-                (s * 0.62, top + 0.02, 2.0)], 0.022, "safety_yellow", sides=6, detail=False)
-        for z in (-3.5, -1.5, 0.5):
-            b.box(s * 0.62 - 0.015, s * 0.62 + 0.015, top + 0.02, top + 0.12, z - 0.015, z + 0.015, "safety_yellow",
-                  detail=True)
-    # The bottom-loading cabinet behind the cab on the near side: its doors,
-    # API couplers in a row, and the vapour coupler.
-    for s in (-1, 1):
-        x = s * hw
-        b.box(*sorted((x, x - s * 0.5)), 0.6, 1.35, -1.6, 1.2, "steel_grey", bevel=0.02)
-        b.box(*sorted((x, x + s * 0.006)), 0.65, 1.3, -0.2, -0.19, "trim_black", detail=True)
-        b.box(*sorted((x, x + s * 0.006)), 0.95, 1.0, -1.55, 1.15, "trim_black", detail=True)
-        for k in range(5):
-            z = -1.35 + k * 0.5
-            b.cyl("x", *sorted((x, x + s * 0.07)), (0.85, z), 0.05, "steel_galv", sides=12, detail=True)
-            b.cyl("x", *sorted((x + s * 0.07, x + s * 0.09)), (0.85, z), 0.058,
-                  ("steel_dark", "steel_red", "steel_green", "steel_dark", "steel_blue")[k], sides=12, detail=True)
-        # Hose tubes along the sides under the barrel.
-        b.cyl("z", -4.6, -1.8, (s * (hw - 0.14), 1.2), 0.11, "steel_galv", sides=12)
-        b.cyl("z", -1.82, -1.75, (s * (hw - 0.14), 1.2), 0.12, "steel_dark", sides=12, detail=True)
-        # Side guard rails between the axles.
-        for y in (0.55, 0.85):
-            b.box(*sorted((x - s * 0.03, x - s * 0.08)), y - 0.04, y + 0.04, -2.3, -1.75, "steel_grey", bevel=0.01)
-        # Marker lamps along the side.
-        for z in (-4.4, -2.0, 0.4, 2.2):
-            b.box(*sorted((x, x + s * 0.02)), 0.95, 1.0, z - 0.05, z + 0.05, "lens_amber", detail=True)
-    # Wheels: the steered front axle, the driven and the tag axle behind.
-    truck_wheel(b, -hw + 0.18, 0.52, 3.85, 0.52, 0.32)
-    truck_wheel(b, hw - 0.18, 0.52, 3.85, 0.52, 0.32)
-    for z in (-2.8, -4.05):
-        truck_wheel(b, -hw + 0.18, 0.52, z, 0.52, 0.28, dual=True)
-        truck_wheel(b, hw - 0.18, 0.52, z, 0.52, 0.28, dual=True)
-    for s in (-1, 1):
-        _mudguard(b, *sorted((s * (hw - 0.02), s * (hw - 0.62))), 0.52, -3.42, 0.95)
-        b.box(*sorted((s * (hw - 0.05), s * (hw - 0.6))), 0.2, 0.75, -4.75, -4.72, "rubber", detail=True)
-    # The rear frame: bumper, lamp clusters, the ladder, and the plate.
-    b.box(-hw + 0.05, hw - 0.05, 0.45, 0.62, -5.12, -4.95, "steel_dark", bevel=0.02)
-    for s in (-1, 1):
-        x = s * (hw - 0.3)
-        b.box(x - 0.24, x + 0.24, 0.66, 0.84, -5.08, -4.98, "trim_black", bevel=0.01)
-        for k, lk in enumerate(("tail_lens", "lens_amber", "tail_lens", "light_lens")):
-            b.box(x - 0.22 + k * 0.11, x - 0.13 + k * 0.11, 0.69, 0.81, -5.1, -5.08, lk, detail=True)
-    for s in (-1, 1):
-        b.box(s * 0.27 - 0.022, s * 0.27 + 0.022, 0.62, top + 0.9, -5.12, -5.07, "pipe_silver")
-    for k in range(int((top + 0.3 - 0.8) / 0.32)):
-        y = 0.8 + k * 0.32
-        b.cyl("x", -0.25, 0.25, (y, -5.095), 0.016, "pipe_silver", sides=6, detail=True)
-    b.box(-0.26, 0.26, 0.3, 0.42, -5.13, -5.12, "plate", detail=True)
-    _adr_plate(b, -5.14, -1, y=1.05)
-    _adr_plate(b, 5.19, 1, y=0.68, upper="", lower="")
 
 
 @model
@@ -605,25 +432,65 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
         y = 0.35 + k * 2.4
         if y < h - 0.3:
             b.cyl("y", y - 0.03, y + 0.03, (0.0, 0.0), r + 0.015, look, sides=sides, detail=True, cap=False)
-    # The roof: a shallow cone, and its edge angle.
-    ring = [(math.cos(2 * PI * i / sides) * (r + 0.05), h, math.sin(2 * PI * i / sides) * (r + 0.05))
-            for i in range(sides)]
-    b.hull(ring + [(0.0, h + r * 0.18, 0.0)], "tank_roof")
+    # The roof: a shallow cone (1 in 5.5) of lapped plates: a crown plate,
+    # then two bands of sketch plates (8 and 16 round the inner band, 24 at
+    # the rim), each plate's paint a shade off its neighbours', raised lap
+    # seams between them, the compression angle round the edge.
+    rise = r * 0.18
+    top = h + rise
+
+    def roof_y(d):
+        return h + rise * (1.0 - d / r)
+
+    bands = [(0.0, 0.9, 1), (0.9, 2.6, 8), (2.6, r + 0.05, 24)]
+    for bi, (d0, d1, n) in enumerate(bands):
+        for i in range(n):
+            ta, tb = 2 * PI * (i + 0.37 * bi) / n, 2 * PI * (i + 1 + 0.37 * bi) / n
+            tone = rng.uniform(0.0, 0.14)
+            dark = 0.1 + 0.25 * (d1 / r) ** 3  # weathering darkens toward the rim
+            verts, mix, faces = [], [], []
+            m_ = max(2, int((tb - ta) / (2 * PI / 48)) + 1)
+            for j in range(m_ + 1):
+                t = ta + (tb - ta) * j / m_
+                for d in (d0, d1):
+                    verts.append((math.cos(t) * d, roof_y(d) + (0.006 * bi), math.sin(t) * d))
+                    w = max(tone, dark * (d / r))
+                    col = (0.42, 0.4, 0.36) if dark * (d / r) > tone else (0.55, 0.56, 0.55)
+                    mix.append((*col, w, 1.0 + w))
+            for j in range(m_):
+                faces.append((2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2))
+            b._add({"kind": "shaded", "look": "tank_roof", "verts": verts, "faces": faces, "mix": mix,
+                    "smooth": True}, False)
+            if n > 1:
+                b.tube([(math.cos(ta) * (d0 + 0.02), roof_y(d0 + 0.02) + 0.014, math.sin(ta) * (d0 + 0.02)),
+                        (math.cos(ta) * (d1 - 0.02), roof_y(d1 - 0.02) + 0.014, math.sin(ta) * (d1 - 0.02))],
+                       0.01, "tank_roof", sides=4, detail=True)
+        circle = [(math.cos(2 * PI * k / 48) * d1, roof_y(d1) + 0.012, math.sin(2 * PI * k / 48) * d1)
+                  for k in range(49)]
+        if bi < 2:
+            b.tube(circle, 0.012, "tank_roof", sides=4, detail=True)
     b.cyl("y", h - 0.12, h + 0.05, (0.0, 0.0), r + 0.08, "steel_grey", sides=sides)
     b.cyl("y", h * 0.72, h * 0.72 + 0.12, (0.0, 0.0), r + 0.35, "steel_grey", sides=sides)
-    # Roof rail round the edge.
-    rail = [(math.cos(2 * PI * i / 24) * (r - 0.1), h + 1.05, math.sin(2 * PI * i / 24) * (r - 0.1))
-            for i in range(25)]
-    b.tube(rail, 0.03, "pipe_silver", sides=5, detail=True)
-    for i in range(0, 24, 2):
-        t = 2 * PI * i / 24
-        b.tube([(math.cos(t) * (r - 0.1), h, math.sin(t) * (r - 0.1)),
-                (math.cos(t) * (r - 0.1), h + 1.05, math.sin(t) * (r - 0.1))], 0.025, "pipe_silver", sides=4)
+    # The guardrail round the roof's edge: posts every 1.5 m, top and knee
+    # rails, a toe board.
+    rd = r - 0.12
+    npost = max(12, round(2 * PI * rd / 1.5))
+    for yy, rad in ((1.05, 0.026), (0.55, 0.02)):
+        b.tube([(math.cos(2 * PI * k / 40) * rd, roof_y(rd) + yy, math.sin(2 * PI * k / 40) * rd) for k in range(41)],
+               rad, "pipe_silver", sides=6, detail=yy < 1.0)
+    b.cyl("y", roof_y(rd) - 0.02, roof_y(rd) + 0.1, (0.0, 0.0), rd + 0.004, "steel_grey", sides=40, cap=False,
+          detail=True)
+    b.cyl("y", roof_y(rd) - 0.02, roof_y(rd) + 0.1, (0.0, 0.0), rd - 0.004, "steel_grey", sides=40, cap=False,
+          detail=True)
+    for k in range(npost):
+        t = 2 * PI * (k + 0.5) / npost
+        b.tube([(math.cos(t) * rd, roof_y(rd), math.sin(t) * rd), (math.cos(t) * rd, roof_y(rd) + 1.07,
+                math.sin(t) * rd)], 0.024, "pipe_silver", sides=5)
     # The spiral stair: treads and an outer rail, rising a full 160 degrees.
     turns = 0.45
     steps = int(h / 0.22)
     rr = r + 0.55
-    prev = None
+    rail_top, rail_knee = [], []
     for k in range(steps):
         f = k / steps
         t = stair_from + f * 2 * PI * turns
@@ -633,12 +500,12 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
                + [(c * rad + s * 0.15, yy, s * rad - c * 0.15) for rad in (r + 0.03, rr + 0.3) for yy in (y - 0.04, y)],
                "grate", detail=True)
         p = (c * (rr + 0.35), y + 1.0, s * (rr + 0.35))
-        if prev is not None and k % 3 == 0:
-            b.tube([prev, p], 0.025, "pipe_silver", sides=5, detail=True)
-            b.tube([(p[0], y, p[2]), p], 0.022, "pipe_silver", sides=4, detail=True)
-            prev = p
-        elif prev is None:
-            prev = p
+        rail_top.append(p)
+        rail_knee.append((p[0], y + 0.5, p[2]))
+        if k % 3 == 0:
+            b.tube([(p[0], y, p[2]), p], 0.022, "pipe_silver", sides=5, detail=True)
+    b.tube(rail_top[::2] + rail_top[-1:], 0.026, "pipe_silver", sides=6, detail=False)
+    b.tube(rail_knee[::2] + rail_knee[-1:], 0.02, "pipe_silver", sides=5, detail=True)
     # The stair's outer stringer (a helix of channel under the treads' outer
     # edge) and brackets back to the shell every few treads.
     helix = []
@@ -684,21 +551,85 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
              detail=True)
         disc(b, (c * (r + 0.13), 0.82, s * (r + 0.13)), (0.0, 1.0, 0.0), 0.03, 0.08, "steel_dark", sides=6,
              detail=True)
-    # Roof fittings: radial seams, a breather valve, a gauge hatch, a manhole,
-    # and the landing at the stair head.
-    for i in range(16):
-        t = 2 * PI * (i + 0.25) / 16
-        b.tube([(math.cos(t) * (r - 0.05), h + 0.012, math.sin(t) * (r - 0.05)),
-                (math.cos(t) * 0.4, h + r * 0.18 * (1 - 0.4 / r) + 0.012, math.sin(t) * 0.4)], 0.012, "tank_roof",
-               sides=4, detail=True)
-    top = h + r * 0.18
-    b.cyl("y", top - 0.1, top + 0.45, (0.0, 0.0), 0.16, "steel_grey", sides=12)
-    b.cyl("y", top + 0.45, top + 0.6, (0.0, 0.0), 0.3, "steel_grey", sides=14)
-    b.cyl("y", top + 0.6, top + 0.66, (0.0, 0.0), 0.2, "steel_dark", sides=12, detail=True)
-    for px, pz, rr2 in ((r * 0.45, r * 0.2, 0.32), (-r * 0.4, -r * 0.35, 0.22)):
-        yb = h + r * 0.18 * (1 - math.hypot(px, pz) / r)
-        b.cyl("y", yb - 0.1, yb + 0.25, (px, pz), rr2, "tank_roof", sides=14)
-        b.cyl("y", yb + 0.25, yb + 0.3, (px, pz), rr2 + 0.06, "steel_grey", sides=14, detail=True)
+    # The stair head: a landing outside the shell at roof level, a gate in
+    # the guardrail, and a grating walkway with handrails up the roof to the
+    # gauging platform round the gauge hatch.
+    tl = stair_from + 2 * PI * 0.45 + 0.08
+    c, s_ = math.cos(tl), math.sin(tl)
+    ux, uz = -s_, c  # along the shell, onward from the stair
+
+    def at(rad, along, y):
+        return (c * rad + ux * along, y, s_ * rad + uz * along)
+
+    b.hull([at(rad, al, yy) for rad in (r + 0.05, r + 1.0) for al in (-0.1, 1.1) for yy in (h - 0.06, h)], "grate")
+    for rad in (r + 1.0,):
+        b.tube([at(rad, -0.1, h + 1.05), at(rad, 1.1, h + 1.05), at(r + 0.05, 1.1, h + 1.05)], 0.026, "pipe_silver",
+               sides=6, detail=False)
+        for al in (-0.1, 0.5, 1.1):
+            b.tube([at(rad, al, h), at(rad, al, h + 1.05)], 0.024, "pipe_silver", sides=5, detail=False)
+    b.tube([at(r + 0.05, 1.1, h), at(r + 0.05, 1.1, h + 1.05)], 0.024, "pipe_silver", sides=5, detail=False)
+    # The walkway: from the rim at the landing to 1.6 m from the centre.
+    w0, w1 = r - 0.05, 1.6
+    wa = tl + 0.5 / r  # its centre line, a little on from the landing
+    cw, sw = math.cos(wa), math.sin(wa)
+    vx, vz = -sw, cw
+    pts = []
+    for d in (w0, w1):
+        for off in (-0.35, 0.35):
+            for dy in (0.04, 0.1):
+                pts.append((cw * d + vx * off, roof_y(d) + dy, sw * d + vz * off))
+    b.hull(pts, "grate")
+    for off in (-0.42, 0.42):
+        rail = [(cw * d + vx * off, roof_y(d) + 1.05, sw * d + vz * off) for d in (w0, w1)]
+        b.tube(rail, 0.024, "pipe_silver", sides=6, detail=False)
+        b.tube([(q[0], q[1] - 0.5, q[2]) for q in rail], 0.018, "pipe_silver", sides=5, detail=True)
+        for d in (w0, (w0 + w1) / 2, w1):
+            b.tube([(cw * d + vx * off, roof_y(d) + 0.08, sw * d + vz * off),
+                    (cw * d + vx * off, roof_y(d) + 1.05, sw * d + vz * off)], 0.022, "pipe_silver", sides=5)
+    # The gauging platform at the walkway's head, the gauge hatch on its
+    # neck (lid, hinge, yellow lever), the float gauge's head at the rim.
+    gx, gz = cw * (w1 - 0.4), sw * (w1 - 0.4)
+    b.cyl("y", roof_y(w1 - 0.4), roof_y(w1 - 0.4) + 0.12, (gx, gz), 0.55, "grate", sides=16)
+    b.cyl("y", roof_y(w1 - 0.4) + 0.12, roof_y(w1 - 0.4) + 0.45, (gx + vx * 0.25, gz + vz * 0.25), 0.1, "steel_grey",
+          sides=12)
+    b.cyl("y", roof_y(w1 - 0.4) + 0.45, roof_y(w1 - 0.4) + 0.5, (gx + vx * 0.25, gz + vz * 0.25), 0.13, "steel_grey",
+          sides=12)
+    b.tube([(gx + vx * 0.25 + cw * 0.12, roof_y(w1 - 0.4) + 0.52, gz + vz * 0.25 + sw * 0.12),
+            (gx + vx * 0.25 + cw * 0.3, roof_y(w1 - 0.4) + 0.62, gz + vz * 0.25 + sw * 0.3)], 0.015, "safety_yellow",
+           sides=5, detail=True)
+    for off in (-0.55, 0.55):
+        b.tube([(gx + vx * off - cw * 0.55, roof_y(w1 - 0.4) + 1.05, gz + vz * off - sw * 0.55),
+                (gx + vx * off + cw * 0.35, roof_y(w1 - 0.4) + 1.05, gz + vz * off + sw * 0.35)], 0.024, "pipe_silver",
+               sides=6)
+    fx, fz = 0.0, -(r - 0.4)
+    b.cyl("y", roof_y(r - 0.4), roof_y(r - 0.4) + 0.3, (fx, fz), 0.11, "steel_grey", sides=10)
+    b.box(fx - 0.18, fx + 0.18, roof_y(r - 0.4) + 0.3, roof_y(r - 0.4) + 0.62, fz - 0.14, fz + 0.14, "steel_grey",
+          bevel=0.03)
+    b.box(fx - 0.12, fx + 0.12, roof_y(r - 0.4) + 0.4, roof_y(r - 0.4) + 0.55, fz + 0.14, fz + 0.15, "sign_white",
+          detail=True)
+    # The centre: the pressure-vacuum valve on its nozzle (a flanged body,
+    # the pressure and vacuum pallets' hoods either side) and a free vent.
+    b.cyl("y", top - 0.1, top + 0.32, (0.0, 0.0), 0.12, "steel_grey", sides=14)
+    b.cyl("y", top + 0.3, top + 0.35, (0.0, 0.0), 0.2, "steel_grey", sides=16)
+    b.box(-0.28, 0.28, top + 0.35, top + 0.62, -0.2, 0.2, "steel_grey", bevel=0.04)
+    for sx in (-1, 1):
+        b.cyl("x", *sorted((sx * 0.28, sx * 0.4)), (top + 0.5, 0.0), 0.15, "steel_grey", sides=14)
+        b.cyl("x", *sorted((sx * 0.4, sx * 0.46)), (top + 0.47, 0.0), 0.21, "steel_dark", sides=16)
+    b.cyl("y", top + 0.62, top + 0.7, (0.0, 0.0), 0.16, "steel_grey", sides=14)
+    vx_, vz_ = -r * 0.45, r * 0.3
+    yv = roof_y(math.hypot(vx_, vz_))
+    b.cyl("y", yv - 0.05, yv + 0.5, (vx_, vz_), 0.09, "steel_grey", sides=12)
+    b.smooth_hull([(vx_ + math.cos(2 * PI * k / 12) * 0.24, yv + 0.5, vz_ + math.sin(2 * PI * k / 12) * 0.24)
+                   for k in range(12)] + [(vx_, yv + 0.68, vz_), (vx_, yv + 0.46, vz_)], "steel_grey", levels=1)
+    # The roof manhole: a bolted cover on its neck.
+    mx_, mz_ = r * 0.45, r * 0.2
+    ym = roof_y(math.hypot(mx_, mz_))
+    b.cyl("y", ym - 0.1, ym + 0.22, (mx_, mz_), 0.32, "tank_roof", sides=18)
+    b.cyl("y", ym + 0.22, ym + 0.27, (mx_, mz_), 0.38, "steel_grey", sides=18)
+    for k in range(12):
+        t = 2 * PI * k / 12
+        b.cyl("y", ym + 0.27, ym + 0.3, (mx_ + math.cos(t) * 0.34, mz_ + math.sin(t) * 0.34), 0.016, "steel_dark",
+              sides=6, detail=True)
     # Foam chambers high on the shell, each fed by a red riser to the ground.
     for a in (PI * 0.25, PI * 1.25):
         c, s = math.cos(a), math.sin(a)
@@ -1037,13 +968,51 @@ def filing_cabinet(b: Model, drawers=4, look="locker_grey"):
 @model
 def canopy_flood(b: Model):
     """An LED canopy floodlight on the rack canopy's purlins (hung from y = 0):
-    a finned die-cast body, its lit lens facing down, on a bracket."""
+    a finned die-cast body on a bracket, and under it a lens frame round the
+    LED board: 5 x 3 optics, each a hot point in its own lens, on a dimly lit
+    board (one flat blown-out rectangle read as a placeholder)."""
     b.box(-0.04, 0.04, -0.14, 0.0, -0.18, 0.18, "fitting_grey", bevel=0.01)
     b.box(-0.32, 0.32, -0.24, -0.14, -0.22, 0.22, "fitting_grey", bevel=0.02)
     for k in range(7):
         x = -0.27 + k * 0.09
         b.box(x - 0.012, x + 0.012, -0.14, -0.1, -0.2, 0.2, "fitting_grey", detail=True)
-    b.box(-0.28, 0.28, -0.25, -0.24, -0.18, 0.18, "flood_lit")
+    # The lens frame (3 cm wide, 1.5 cm deep), the board, and the optics.
+    for z0, z1 in ((-0.2, -0.17), (0.17, 0.2)):
+        b.box(-0.3, 0.3, -0.256, -0.24, z0, z1, "fitting_grey")
+    for x0, x1 in ((-0.3, -0.27), (0.27, 0.3)):
+        b.box(x0, x1, -0.256, -0.24, -0.17, 0.17, "fitting_grey")
+    b.box(-0.27, 0.27, -0.246, -0.24, -0.17, 0.17, "led_board")
+    for i in range(5):
+        for k in range(3):
+            b.cyl("y", -0.252, -0.246, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.03, "led_lens", sides=10)
+            b.cyl("y", -0.2535, -0.252, (-0.2 + i * 0.1, -0.1 + k * 0.1), 0.012, "flood_lit", sides=8)
+
+
+@model
+def troffer(b: Model):
+    """A 1200 x 600 louvred ceiling luminaire laid in a suspended ceiling
+    (its face at y = 0, long axis along x): a white frame, two lamps behind a
+    grid of bright aluminium louvres (parabolic blades along and across), and
+    the reflector between them lit by the lamps."""
+    hl, hw = 0.6, 0.3
+    for z0, z1 in ((-hw, -hw + 0.025), (hw - 0.025, hw)):
+        b.box(-hl, hl, -0.018, 0.0, z0, z1, "fitting_white")
+    for x0, x1 in ((-hl, -hl + 0.025), (hl - 0.025, hl)):
+        b.box(x0, x1, -0.018, 0.0, -hw + 0.025, hw - 0.025, "fitting_white")
+    b.box(-hl + 0.025, hl - 0.025, -0.004, 0.0, -hw + 0.025, hw - 0.025, "led_board")
+    for z in (-0.13, 0.13):
+        b.box(-hl + 0.06, hl - 0.06, -0.016, -0.004, z - 0.018, z + 0.018, "diffuser_lit")
+    # Louvres: the long blades either side of each lamp and down the middle
+    # (V-section), and cross blades every 7.5 cm.
+    for z in (-0.2, 0.0, 0.2):
+        b.hull([(x, y, z + dz) for x in (-hl + 0.025, hl - 0.025)
+                for y, dz in ((-0.004, -0.022), (-0.004, 0.022), (-0.045, -0.002), (-0.045, 0.002))], "chrome",
+               detail=True)
+    for k in range(15):
+        x = -hl + 0.04 + k * 0.08
+        b.hull([(x + dx, y, z) for z in (-hw + 0.025, hw - 0.025)
+                for y, dx in ((-0.004, -0.012), (-0.004, 0.012), (-0.042, -0.0015), (-0.042, 0.0015))], "chrome",
+               detail=True)
 
 
 @model
@@ -1698,100 +1667,9 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
                    detail=False)
         for x in range(int(-hl + 6), int(hl - 10), 2):
             b.cyl("y", free, free + 1.1, (x, z), 0.022, "ship_white", sides=4, detail=True)
-    # The accommodation block aft: four decks stepped back from the front,
-    # windows in rows, open decks with rails, the bridge with its wings
-    # reaching the ship's sides, a radar mast, the funnel, and the freefall
-    # lifeboat on its ramp over the stern.
-    xa, xb = -hl + 3.0, -hl + 18.0
-    for k in range(4):
-        y0, y1 = free + k * 2.9, free + (k + 1) * 2.9
-        front = xb - k * 0.6
-        half = hb - 1.5 - k * 0.3
-        b.box(xa, front, y0, y1, -half, half, "ship_white")
-        b.box(xa - 0.1, front + 0.9, y1 - 0.12, y1, -half - 0.6, half + 0.6, "ship_white", detail=False)
-        n = int((half * 2 - 1.0) / 1.6)
-        for j in range(n):
-            zc = -half + 0.5 + (j + 0.5) * (half * 2 - 1.0) / n
-            b.box(front, front + 0.02, y0 + 1.0, y0 + 2.0, zc - 0.45, zc + 0.45, "window_dark", detail=False)
-            # Rust weeping from the window's lower corners down the white
-            # front.
-            for dz in (-0.42, 0.42):
-                if (j + k + (dz > 0)) % 3:
-                    continue
-                ln = 0.5 + ((j * 7 + k * 3) % 5) * 0.15
-                xf = front + 0.004
-                zs = zc + dz
-                verts = [(xf, y0 + 1.0, zs + 0.06), (xf, y0 + 1.0, zs - 0.06), (xf, y0 + 1.0 - ln, zs - 0.09),
-                         (xf, y0 + 1.0 - ln, zs + 0.09)]
-                mix = [(0.45, 0.24, 0.12, 0.6, 1.1)] * 2 + [(0.45, 0.24, 0.12, 0.0, 1.0)] * 2
-                b._add({"kind": "shaded", "look": "ship_white", "verts": verts, "faces": [(0, 1, 2, 3)],
-                        "mix": mix}, True)
-        n = int((front - xa - 1.0) / 1.8)
-        for j in range(n):
-            xc = xa + 0.5 + (j + 0.5) * (front - xa - 1.0) / n
-            for z in (-half - 0.02, half):
-                b.box(xc - 0.4, xc + 0.4, y0 + 1.1, y0 + 1.9, z, z + 0.02, "window_dark", detail=False)
-        for z in (-half - 0.55, half + 0.55):
-            b.tube([(front + 0.85, y1 + 1.0, z), (xa, y1 + 1.0, z)], 0.025, "ship_white", sides=4, detail=True)
-        b.tube([(front + 0.85, y1 + 1.0, -half - 0.55), (front + 0.85, y1 + 1.0, half + 0.55)], 0.025, "ship_white",
-               sides=4, detail=True)
-        # Outside stairs between the decks on each side.
-        for s in (-1, 1):
-            zs = s * (half + 0.35)
-            b.hull([(xa + 1.0, y0, zs - 0.35), (xa + 1.0, y0, zs + 0.35), (xa + 4.0, y1, zs - 0.35),
-                    (xa + 4.0, y1, zs + 0.35), (xa + 1.0, y0 + 0.08, zs - 0.35), (xa + 4.0, y1 + 0.08, zs + 0.35)],
-                   "steel_grey", detail=True)
-    yb_ = free + 4 * 2.9
-    b.box(xb - 3.2, xb - 1.6, yb_, yb_ + 2.8, -hb + 0.2, hb - 0.2, "ship_white")
-    b.box(xb - 3.4, xb - 1.4, yb_ + 2.8, yb_ + 3.0, -hb - 0.1, hb + 0.1, "ship_white")
-    b.box(xb - 1.6, xb - 1.58, yb_ + 1.0, yb_ + 2.5, -hb + 0.3, hb - 0.3, "window_dark")
-    for z in (-hb + 0.18, hb - 0.2):
-        b.box(xb - 3.0, xb - 1.8, yb_ + 1.0, yb_ + 2.5, z, z + 0.02, "window_dark")
-    b.box(xa + 2.0, xb - 3.2, yb_, yb_ + 2.8, -hb + 2.6, hb - 2.6, "ship_white")
-    b.box(xa + 2.0, xb - 3.2, yb_ + 2.8, yb_ + 3.0, -hb + 2.4, hb - 2.4, "ship_white")
-    # Radar mast over the bridge: a tripod, two scanners, antennas, lights.
-    mx = xb - 4.5
-    for dz in (-0.9, 0.9):
-        b.tube([(mx - 0.6, yb_ + 3.0, dz), (mx, yb_ + 7.5, 0.0)], 0.08, "ship_white", sides=6, detail=False)
-    b.tube([(mx + 0.8, yb_ + 3.0, 0.0), (mx, yb_ + 7.5, 0.0)], 0.08, "ship_white", sides=6, detail=False)
-    for y, w in ((yb_ + 5.0, 2.4), (yb_ + 7.6, 3.4)):
-        b.box(mx - 0.25, mx + 0.25, y, y + 0.12, -0.4, 0.4, "ship_white", detail=True)
-        b.box(mx - 0.08, mx + 0.08, y + 0.15, y + 0.3, -w / 2, w / 2, "steel_dark", detail=True)
-    b.cyl("y", yb_ + 7.5, yb_ + 10.0, (mx, 0.0), 0.06, "ship_white", sides=6)
-    for z in (-0.5, 0.5):
-        b.cyl("y", yb_ + 7.6, yb_ + 9.2, (mx - 0.3, z), 0.02, "steel_dark", sides=4, detail=True)
-    # The funnel: tapered, in the owner's band with a black top, two exhausts.
-    fx0, fx1 = xa + 0.5, xa + 5.0
-    b.hull([(fx0, yb_, -1.8), (fx0, yb_, 1.8), (fx1, yb_, -2.0), (fx1, yb_, 2.0),
-            (fx0 - 0.6, yb_ + 6.5, -1.6), (fx0 - 0.6, yb_ + 6.5, 1.6), (fx1 - 1.2, yb_ + 6.5, -1.7),
-            (fx1 - 1.2, yb_ + 6.5, 1.7)], "ship_white")
-    b.hull([(fx0 - 0.42, yb_ + 4.2, -1.69), (fx0 - 0.42, yb_ + 4.2, 1.69), (fx1 - 0.79, yb_ + 4.2, -1.81),
-            (fx1 - 0.79, yb_ + 4.2, 1.81), (fx0 - 0.5, yb_ + 5.4, -1.67), (fx0 - 0.5, yb_ + 5.4, 1.67),
-            (fx1 - 0.96, yb_ + 5.4, -1.77), (fx1 - 0.96, yb_ + 5.4, 1.77)], "steel_blue")
-    b.hull([(fx0 - 0.56, yb_ + 6.1, -1.62), (fx0 - 0.56, yb_ + 6.1, 1.62), (fx1 - 1.12, yb_ + 6.1, -1.71),
-            (fx1 - 1.12, yb_ + 6.1, 1.71), (fx0 - 0.6, yb_ + 6.55, -1.61), (fx0 - 0.6, yb_ + 6.55, 1.61),
-            (fx1 - 1.2, yb_ + 6.55, -1.7), (fx1 - 1.2, yb_ + 6.55, 1.7)], "trim_black")
-    for z in (-0.6, 0.6):
-        b.cyl("y", yb_ + 6.0, yb_ + 7.4, (fx0 + 1.0, z), 0.22, "steel_dark", sides=10)
-    # The freefall lifeboat on its ramp over the stern, and the rescue boat.
-    b.hull([(-hl + 0.5, free + 5.0, -1.4), (-hl + 0.5, free + 5.0, 1.4), (xa, free + 7.6, -1.4),
-            (xa, free + 7.6, 1.4), (-hl + 0.5, free + 4.8, -1.4), (xa, free + 7.4, 1.4)], "steel_grey")
-    rings = []
-    for t, w, hgt in ((0.0, 0.05, 0.4), (0.08, 0.55, 0.95), (0.3, 1.0, 1.2), (0.7, 1.0, 1.25), (0.92, 0.8, 1.15),
-                      (1.0, 0.45, 0.9)):
-        bx = -hl + 0.2 + t * 7.2
-        by = free + 5.4 + t * 2.6
-        rings.append([(bx, by - hgt * 0.3, -w * 1.25 * 0.2), (bx, by - hgt * 0.3, w * 1.25 * 0.2),
-                      (bx, by + hgt * 0.4, w * 1.25), (bx, by + hgt, w * 0.9), (bx, by + hgt, -w * 0.9),
-                      (bx, by + hgt * 0.4, -w * 1.25)])
-    verts, faces = loft(rings)
-    b.smooth(verts, faces, "boat_orange", levels=2)
-    for s in (-1, 1):
-        b.hull([(xa + 6.0, free + 3.0, s * (hb - 0.2)), (xa + 9.5, free + 3.0, s * (hb - 0.2)),
-                (xa + 6.3, free + 3.0, s * (hb + 0.9)), (xa + 9.2, free + 3.0, s * (hb + 0.9)),
-                (xa + 6.6, free + 3.9, s * (hb + 0.5)), (xa + 8.9, free + 3.9, s * (hb + 0.5))], "boat_orange")
-        b.tube([(xa + 7.75, free + 2.9, s * (hb - 1.4)), (xa + 7.75, free + 6.2, s * (hb - 0.6)),
-                (xa + 7.75, free + 5.6, s * (hb + 0.4))], 0.1, "ship_white", sides=6, detail=False)
+    # The aft house: accommodation tiers, the wheelhouse and its wings, the
+    # monkey island, the funnel, and the lifesaving kit (breakwater_ship.py).
+    accommodation(b, hl, hb, free)
     # The accommodation ladder down the quay side, to a platform and a short
     # gangway onto the quay.
     zl = hb + 0.75
@@ -1826,3 +1704,7 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
     b.hull(ring + [(0.0, h + r * 0.15, 0.0)], "tank_roof")
     b.cyl("y", h * 0.7, h * 0.7 + 0.2, (0.0, 0.0), r + 0.3, "steel_grey", sides=20)
     b.cyl("y", 0.0, 1.2, (0.0, 0.0), r + 3.0, "quay_edge", sides=20, cap=True)
+
+
+# The road tanker lives in its own module; importing it registers it.
+import breakwater_tanker  # noqa: E402,F401

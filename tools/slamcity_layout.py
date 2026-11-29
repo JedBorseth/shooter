@@ -486,9 +486,12 @@ class Wall:
                             self._box(a, b, y0, y1, self.t0, self.t1, self.look, None, sight=False)
                         if self.inner and y0 <= WALK + 0.01 and y1 >= WALK + 0.12:
                             # A baseboard along the room's side of the wall.
+                            # No top face: a lit 2 cm top seen edge-on is a
+                            # sub-pixel sliver that breaks into bright dashes.
                             face = self.t0 if self.out > 0 else self.t1
-                            b0, b1 = sorted((face, face - self.out * 0.025))
-                            self._box(a, b, WALK, WALK + 0.12, b0, b1, "baseboard", detail=True)
+                            b0, b1 = sorted((face, face - self.out * 0.018))
+                            self._box(a, b, WALK, WALK + 0.12, b0, b1, "baseboard", detail=True,
+                                      faces=("x-", "x+", "z-", "z+"))
 
 
 def _subtract(spans, y0, y1):

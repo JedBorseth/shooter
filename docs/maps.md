@@ -131,13 +131,32 @@ map: the primitives in `tools/slamcity_layout.py`, the models in
 the looks in `tools/world_looks.py`, and the chain-link pattern from
 `tools/build_slamcity_signs.py`. They keep their names because Breakwater's
 mesh hash covers their bytes. `tools/breakwater_layout.py` describes the map;
-`tools/breakwater_models.py` models the terminal (road tankers with polished
-aluminium barrels drawn by `shaders/polished_alu.gdshader`, storage tanks
-with staggered plate welds, anchor chairs, flanged nozzles, gate valves,
-foam chambers and spiral stairs, pipe racks, loading arms, the additive skid
-and manifold, the moored product tanker with its catwalk, manifold and hose
-crane, stepped accommodation, bridge wings, funnel, freefall lifeboat and
-accommodation ladder, and the far tank farm); `tools/build_breakwater_city.py` builds
+`tools/breakwater_models.py` models the terminal (storage tanks with
+staggered plate welds, anchor chairs, flanged nozzles, gate valves, foam
+chambers, spiral stairs with continuous rails, and cone roofs of lapped
+plates with a guardrail, the stair-head landing, a walkway to the gauging
+platform, the gauge hatch, a pressure-vacuum valve, a free vent and a bolted
+manhole; pipe racks, loading arms, the additive skid and manifold, the moored
+product tanker's hull, deck, catwalk, manifold and hose crane, and the far
+tank farm). Two models have their own modules: the road tanker
+(`tools/breakwater_tanker.py`: a 6x2 rigid fuel tanker with a day cab whose
+glass shows its dash, wheel and seats, a bumper with projector headlamps and
+DRLs, the class II, IV, V and VI mirrors, steps, grab rails and a beacon bar;
+frame rails, leaf-sprung front axle, air-sprung rear axles, a D-section fuel
+tank, AdBlue tank, air tanks and battery box; ten-stud disc wheels with hand
+holes; an elliptical barrel on saddles with baffle bands, rollover rails,
+domed manlids with vents, red contour tape, the API coupler cabinet, hose
+tubes, ADR extinguisher boxes, rear underrun with ECE 70 plates; built
+coarser for the lorry park, its glass opaque there) and the ship's aft house
+(`tools/breakwater_ship.py`: four accommodation tiers with framed windows,
+doors on coamings, open decks with railings, inclined ladders and life
+rings; the wheelhouse's raked windows under a visor and wings behind
+bulwarks with their navigation lights; the monkey island's radar mast,
+satellite domes, horn and whip aerials; the funnel's band, louvres and
+ladder; the freefall lifeboat on its ramp, the rescue boat under its davit
+crane, and liferaft canisters). The tankers' polished barrels
+(`shaders/polished_alu.gdshader`) reflect a panorama baked from the map
+(`tools/breakwater_reflection.py`). `tools/build_breakwater_city.py` builds
 `godot/assets/maps/breakwater/city.gltf` in Blender;
 `tools/build_breakwater.py` writes the scene and refuses a layout that fails
 `tools/breakwater_checks.py` (also run in CI by

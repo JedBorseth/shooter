@@ -95,7 +95,10 @@ class FarModel(M.Model):
     tubes, and lathed rings, one subdivision level, and none of the fittings
     too small to make out past 40 m (tread blocks, nuts, small text). The
     lorry park's ten tankers, its cars, and the quays' bollards drew about
-    300k triangles at full detail, a quarter of the map's."""
+    300k triangles at full detail, a quarter of the map's. Builders that know
+    (the road tanker) read `coarse` and leave out what only shows up close."""
+
+    coarse = True
 
     def _add(self, part, detail):
         part = dict(part)
@@ -108,6 +111,10 @@ class FarModel(M.Model):
             part["levels"] = min(part["levels"], 1)
         if kind == "cyl" and detail and part["r"] < 0.04:
             return
+        if kind == "box" and detail:
+            (x0, y0, z0), (x1, y1, z1) = part["min"], part["max"]
+            if max(x1 - x0, y1 - y0, z1 - z0) < 0.3:
+                return
         if kind == "hull":
             pts = part["points"]
             span = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
@@ -146,10 +153,13 @@ class Materials(B.Materials):
                 '[ext_resource type="Shader" path="res://shaders/stain_mul.gdshader" id="1_shader"]', "",
                 "[resource]", "render_priority = 1", 'shader = ExtResource("1_shader")']) + "\n"
         if spec.get("special") == "alu":
+            # The baked surroundings it reflects: tools/breakwater_reflection.py.
             return "\n".join([
                 '[gd_resource type="ShaderMaterial" format=3]', "",
-                '[ext_resource type="Shader" path="res://shaders/polished_alu.gdshader" id="1_shader"]', "",
-                "[resource]", 'shader = ExtResource("1_shader")']) + "\n"
+                '[ext_resource type="Shader" path="res://shaders/polished_alu.gdshader" id="1_shader"]',
+                '[ext_resource type="Texture2D" path="res://assets/maps/breakwater/alu_reflection.png" id="2_refl"]',
+                "", "[resource]", 'shader = ExtResource("1_shader")',
+                'shader_parameter/reflection = ExtResource("2_refl")']) + "\n"
         if spec.get("special") == "sea_shore":
             return "\n".join([
                 '[gd_resource type="ShaderMaterial" format=3]', "",
