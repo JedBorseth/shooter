@@ -103,9 +103,13 @@ def receiver() -> list:
     # Side outline: flat top, a squared front where the barrel and tube go
     # in, the bottom, and a rear that drops at an angle into the wrist.
     # The rear sweeps down into the wrist in one curve.
+    # Its sides' lower edge arcs up over the trigger plate (TRIGGER_PLATE),
+    # which shows beneath it, as an 870's does.
     outline = rounded([
         (0.000, 0.000, 0.0), (RECEIVER_LENGTH, 0.000, 0.0), (RECEIVER_LENGTH, -0.050, 0.004),
-        (0.150, RECEIVER_BOTTOM, 0.012), (0.012, RECEIVER_BOTTOM, 0.012), (-0.006, -0.042, 0.016),
+        (0.150, RECEIVER_BOTTOM, 0.012), (0.128, RECEIVER_BOTTOM, 0.006), (0.110, -0.0445, 0.02),
+        (0.040, -0.0445, 0.02), (0.020, RECEIVER_BOTTOM, 0.006),
+        (0.012, RECEIVER_BOTTOM, 0.004), (-0.006, -0.042, 0.016),
         # The rear top rolls down into the wrist, which joins 12 mm below
         # the receiver's top.
         (-0.004, -0.014, 0.012),
@@ -130,11 +134,6 @@ def receiver() -> list:
     # eye runs along it to the bead.
     groove = box("SightGroove", (-0.002, 0.012, -0.0006), (0.002, RECEIVER_LENGTH - 0.010, 0.002))
     body = boolean(body, groove, "DIFFERENCE")
-    # The seam where the trigger plate meets the receiver, along each side.
-    for side in (-1.0, 1.0):
-        x0, x1 = sorted((side * (RECEIVER_HALF - 0.0004), side * (RECEIVER_HALF + 0.002)))
-        seam = box(f"Seam{side}", (x0, 0.016, -0.0462), (x1, 0.150, -0.0457))
-        body = boolean(body, seam, "DIFFERENCE")
     # Ejection port on the right, 70 by 20 mm.
     port = box("Port", (0.004, 0.102, -0.030), (0.03, 0.172, -0.008))
     bevel(port, 0.0012, 2)
@@ -148,14 +147,14 @@ def receiver() -> list:
     # spring tube's plug at its rear.
     body = cut_detail(body, lambda: grooves("Matting", 120, (0.0, 0.0135, -0.0006), (0.0, 0.0017, 0.0),
                                             (0.0042, 0.0007, 0.0007)))
-    group(body, "steel")
+    group(body, "blued")
     # The shell latch on the left wall of the loading port, and the carrier
     # (lifter) closing the port's top.
     latch = box("Latch", (-0.0105, 0.150, -0.050), (-0.0075, 0.205, -0.044))
     carrier = box("Carrier", (-0.0095, 0.132, -0.0375), (0.0095, 0.214, -0.0345))
     for p in (latch, carrier):
         bevel(p, 0.0005, 1)
-        group(p, "steel")
+        group(p, "blued")
     latch_pins = [group(p, "bolt") for p in detail(lambda: [
         pin(f"LatchPin{y}", (-RECEIVER_HALF, y, -0.046), "-X", 0.0016, 0.0002) for y in (0.158, 0.197)])]
     # Barrel extension collar at the receiver's front.
@@ -163,7 +162,7 @@ def receiver() -> list:
                               (RECEIVER_LENGTH + 0.016, 0.0118), (RECEIVER_LENGTH + 0.016, 0.0)],
                    40, "Y", (0.0, 0.0, BORE_Z))
     bevel(collar, 0.0008, 2)
-    group(collar, "steel")
+    group(collar, "blued")
     # The trigger group's two pins, their heads standing just proud of the
     # receiver's sides.
     pins = []
@@ -175,6 +174,22 @@ def receiver() -> list:
         group(head, "bolt")
         pins.append(head)
     return [body, latch, carrier, collar] + pins + latch_pins
+
+
+# The trigger plate: the black-anodised aluminium housing of the trigger
+# group, a little narrower than the receiver, filling the arch in its sides
+# and carrying the guard. Its tang stops at the receiver's rear.
+TRIGGER_PLATE_HALF = 0.0136
+
+
+def trigger_plate() -> object:
+    plate = side_profile("TriggerPlate", rounded([
+        (0.006, -0.036, 0.0), (0.124, -0.036, 0.0), (0.124, RECEIVER_BOTTOM + 0.001, 0.004),
+        (0.110, RECEIVER_BOTTOM - 0.002, 0.01), (0.022, RECEIVER_BOTTOM - 0.002, 0.01),
+        (0.004, -0.0505, 0.006), (-0.002, -0.0498, 0.003), (-0.002, -0.044, 0.002),
+    ], 0.0, steps=8), -TRIGGER_PLATE_HALF, TRIGGER_PLATE_HALF)
+    bevel(plate, 0.0012, 3)
+    return group(plate, "black_paint")
 
 
 def trigger_group() -> tuple[list, object]:
@@ -190,8 +205,8 @@ def trigger_group() -> tuple[list, object]:
     ], 0.0, steps=8), -0.02, 0.02)
     bevel(hole, 0.002, 2)
     guard = boolean(guard, hole, "DIFFERENCE")
-    group(guard, "aluminium")
-    guard_pins = [group(p, "steel") for p in detail(lambda: [
+    group(guard, "black_paint")
+    guard_pins = [group(p, "blued") for p in detail(lambda: [
         pin(f"GuardPin{s}{y}", (s * 0.0065, y, -0.060), "X" if s > 0 else "-X", 0.0018, 0.0002)
         for s in (-1.0, 1.0) for y in (0.030, 0.110)])]
     # Cross-bolt safety through the guard's rear, and the action release
@@ -201,7 +216,7 @@ def trigger_group() -> tuple[list, object]:
     release = box("Release", (-0.0098, 0.010, -0.058), (-0.0068, 0.030, -0.052))
     for p in (safety, release):
         bevel(p, 0.0006, 2)
-        group(p, "steel")
+        group(p, "blued")
     # The trigger: a curved blade on its pin at the top.
     trigger = side_profile("TriggerBlade", rounded([
         (0.066, -0.051, 0.0), (0.072, -0.051, 0.0), (0.071, -0.060, 0.004), (0.067, -0.069, 0.004),
@@ -210,8 +225,8 @@ def trigger_group() -> tuple[list, object]:
     bevel(trigger, 0.0008, 2)
     trigger = cut_detail(trigger, lambda: grooves("TriggerSerr", 5, (0.0, 0.0705, -0.058), (0.0, -0.0007, -0.0022),
                                                   (0.01, 0.0006, 0.0006)))
-    group(trigger, "steel")
-    return [guard, safety, release] + guard_pins, trigger
+    group(trigger, "blued")
+    return [trigger_plate(), guard, safety, release] + guard_pins, trigger
 
 
 def barrel_and_tube() -> list:
@@ -221,10 +236,10 @@ def barrel_and_tube() -> list:
         (MUZZLE_Y - 0.03, 0.0),
     ], 48, "Y", (0.0, 0.0, BORE_Z))
     bevel(barrel, 0.0004, 1)
-    group(barrel, "steel")
+    group(barrel, "blued")
     tube = lathe("Tube", [(RECEIVER_LENGTH, 0.0), (RECEIVER_LENGTH, TUBE_R), (TUBE_END, TUBE_R), (TUBE_END, 0.0)],
                  40, "Y", (0.0, 0.0, TUBE_Z))
-    group(tube, "steel")
+    group(tube, "blued")
     # The magazine cap, with grip rings round it and a domed end.
     cap_loop = [(TUBE_END, 0.0), (TUBE_END, 0.0125)]
     for k in range(5):
@@ -234,7 +249,7 @@ def barrel_and_tube() -> list:
                  (TUBE_END + 0.022, 0.0070), (TUBE_END + 0.022, 0.0)]
     cap = lathe("Cap", cap_loop, 48, "Y", (0.0, 0.0, TUBE_Z))
     bevel(cap, 0.0004, 1)
-    group(cap, "steel")
+    group(cap, "blued")
     swivel = sling_swivel("CapSwivel", (0.0, TUBE_END + 0.023, TUBE_Z), "Y")
     # The barrel's hanger, clamped round the tube.
     clamp = side_profile("Clamp", [
@@ -242,13 +257,13 @@ def barrel_and_tube() -> list:
         (TUBE_END - 0.020, TUBE_Z - 0.006),
     ], -0.0080, 0.0080)
     bevel(clamp, 0.0015, 2)
-    group(clamp, "steel")
+    group(clamp, "blued")
     bead = lathe("Bead", [(-BEAD_R, 0.0)] + [
         (-BEAD_R * np.cos(a), BEAD_R * np.sin(a)) for a in np.linspace(0.15, np.pi - 0.15, 8)
     ] + [(BEAD_R, 0.0)], 16, "Z", (0.0, BEAD_Y, BORE_Z + BARREL_R + BEAD_R - 0.0004))
     group(bead, "brass")
     # The clamp's screw, and the muzzle's crown.
-    clamp_screw = [group(p, "steel") for p in detail(lambda: [
+    clamp_screw = [group(p, "blued") for p in detail(lambda: [
         screw("ClampScrew", (0.008, TUBE_END - 0.012, BORE_Z - 0.012), "X", 0.0026, 0.0006, slot="slot")])]
     return [barrel, tube, cap, clamp, bead] + swivel + clamp_screw
 
@@ -257,8 +272,10 @@ def forend() -> list:
     """The pump: a smooth oval walnut forend with grooves along each side,
     and its action bars running back to the receiver."""
     y0, y1 = FOREND
-    shell = lathe("Forend", [(y0, 0.0), (y0, 0.0185), (y0 + 0.007, 0.0225), (y1 - 0.007, 0.0225),
-                             (y1, 0.0190), (y1, 0.0)], 48, "Y", (0.0, 0.0, 0.0))
+    # Each end flares into a lip, so the hand finds the pump by feel.
+    shell = lathe("Forend", [(y0, 0.0), (y0, 0.0190), (y0 + 0.004, 0.0228), (y0 + 0.012, 0.0233),
+                             (y0 + 0.030, 0.0221), (y1 - 0.030, 0.0221), (y1 - 0.012, 0.0231),
+                             (y1 - 0.004, 0.0226), (y1, 0.0192), (y1, 0.0)], 48, "Y", (0.0, 0.0, 0.0))
     # Oval: narrower than tall, and centred a little below the tube so its
     # top meets the barrel.
     shell.data.transform(Matrix.Translation((0.0, 0.0, TUBE_Z - 0.003)) @ Matrix.Diagonal((1.02, 1.0, 0.98, 1.0)))
@@ -269,9 +286,9 @@ def forend() -> list:
             # A round-bottomed channel cut along the surface (the oval's
             # side, a hair inside it).
             dz = z + 0.00095 - (TUBE_Z - 0.003)
-            surface = 1.02 * np.sqrt(0.0225 ** 2 - dz * dz) - 0.0002
-            groove = lathe(f"Groove{side}{k}", [(y0 + 0.020, 0.0), (y0 + 0.020, 0.0011),
-                                                  (y1 - 0.020, 0.0011), (y1 - 0.020, 0.0)],
+            surface = 1.02 * np.sqrt(0.0221 ** 2 - dz * dz) - 0.0002
+            groove = lathe(f"Groove{side}{k}", [(y0 + 0.034, 0.0), (y0 + 0.034, 0.0011),
+                                                  (y1 - 0.034, 0.0011), (y1 - 0.034, 0.0)],
                            12, "Y", (side * surface, 0.0, z + 0.00095))
             shell = boolean(shell, groove, "DIFFERENCE")
     group(shell, "walnut")
@@ -280,17 +297,18 @@ def forend() -> list:
         bar = box(f"Bar{side}", (side * 0.0118 - 0.0011, RECEIVER_LENGTH - 0.04, TUBE_Z + 0.004),
                   (side * 0.0118 + 0.0011, y0 + 0.010, TUBE_Z + 0.0095))
         bevel(bar, 0.0004, 1)
-        group(bar, "steel")
+        group(bar, "blued")
         bars.append(bar)
     return [shell] + bars
 
 
 def bolt() -> object:
-    """The bolt face seen in the ejection port (it rides back with the pump)."""
-    face = box("BoltFace", (0.001, 0.100, -0.0285), (0.0125, 0.176, -0.0095))
+    """The bolt face seen in the ejection port (it rides back with the pump),
+    set 6 mm inside the receiver's wall so the port reads as an opening."""
+    face = box("BoltFace", (0.0, 0.100, -0.0285), (0.0085, 0.176, -0.0095))
     bevel(face, 0.0008, 2)
     # Extractor groove along it.
-    slot = box("BoltSlot", (0.010, 0.104, -0.0205), (0.02, 0.172, -0.0175))
+    slot = box("BoltSlot", (0.006, 0.104, -0.0205), (0.02, 0.172, -0.0175))
     face = boolean(face, slot, "DIFFERENCE")
     return group(face, "bolt")
 
@@ -301,11 +319,17 @@ def bolt() -> object:
 # and the heel 63 mm below the sight line (the eye, 13 mm over the
 # receiver), a field stock's drop: aimed, the cheek rests on the comb and
 # the eye looks over the receiver, not down the stock.
+# Under the wrist it swells into a semi-pistol grip ending in a grip cap
+# 70 mm under the receiver, its front curving up to the trigger plate's tang,
+# as on the classic 870 (the straight "English" wrist read as a plank).
 STOCK_OUTLINE = [
     (0.002, -0.012, 0.0), (-0.050, -0.027, 0.03), (-0.296, -0.050, 0.004), (-0.300, -0.056, 0.0),
-    (-0.300, -0.166, 0.0), (-0.292, -0.172, 0.006), (-0.150, -0.120, 0.05), (-0.085, -0.093, 0.04),
-    (-0.048, -0.080, 0.02), (-0.022, -0.068, 0.015), (0.002, -0.050, 0.0),
+    (-0.300, -0.166, 0.0), (-0.292, -0.172, 0.006), (-0.175, -0.134, 0.05), (-0.122, -0.118, 0.012),
+    (-0.108, -0.123, 0.004), (-0.078, -0.121, 0.006), (-0.050, -0.098, 0.03), (-0.024, -0.066, 0.016),
+    (-0.010, -0.0505, 0.004), (0.002, -0.0495, 0.0),
 ]
+# Where the grip is: its section is rounder and slimmer there.
+GRIP_Y = (-0.130, -0.020)
 STOCK_BUTT = -0.2995
 STOCK_HALF = 0.0185
 
@@ -347,7 +371,12 @@ def stock(finish: str = "walnut") -> list:
         t = min(max((-y - 0.02) / 0.26, 0.0), 1.0)
         # Thinner at the wrist (86%), fuller at the butt (110%).
         half = STOCK_HALF * (0.86 + 0.24 * t * t * (3.0 - 2.0 * t))
-        ring = _stock_section(y, top, bottom, half, sides, 3.2)
+        # Round through the wrist and grip (an oval a hand closes round),
+        # squarer toward the butt.
+        grip = min(max((y - GRIP_Y[0]) / 0.03, 0.0), 1.0) * min(max((GRIP_Y[1] - y) / 0.03, 0.0), 1.0)
+        g = 1.0 - grip
+        power = 2.4 + 0.8 * t * t
+        ring = _stock_section(y, top, bottom, half * (0.92 + 0.08 * g), sides, power)
         rings.append([bm.verts.new(v) for v in ring])
     for r0, r1 in zip(rings, rings[1:]):
         for k in range(sides):
@@ -402,7 +431,7 @@ def sling_swivel(name: str, at, axis: str) -> list:
     loop.data.transform(Matrix.Translation(out * (0.0045 + R)) @ Matrix.Rotation(0.5, 4, "X"))
     for part in (stud, loop):
         part.data.transform(Matrix.Translation(Vector(at)))
-        group(part, "steel")
+        group(part, "blued")
     return [stud, loop]
 
 
@@ -453,16 +482,20 @@ def build() -> tuple[dict, dict]:
     return nodes, markers
 
 
+# Where hands hold it (`weapon_finish` `handled`): the firing hand round the
+# wrist, the guard and the safety, the support hand over the whole pump.
+HANDLED = {"GripRight": 0.075, "GripLeft": 0.1}
+
 # Its edges are modelled round, so wear is looked for over a wider band.
 FINISH = {
-    "default": "steel",
+    "default": "blued",
     "unwrap": True,
     "scans": True,
     "wear_gain": 2.4,
     "wear_radius": 0.0032,
     "scratch_depth": 0.15,
-    "zones": [{"zone": z, "parts": [z]} for z in ("steel", "aluminium", "polymer", "rubber", "bolt", "brass",
-                                                  "walnut")],
+    "zones": [{"zone": z, "parts": [z]} for z in ("blued", "steel", "aluminium", "black_paint", "polymer", "rubber", "bolt",
+                                                  "brass", "walnut")],
     # Baked from the high-detail twin, the normal map is right up to every
     # seam: only the edge mask is refilled there.
     "seam_fix": "edges",

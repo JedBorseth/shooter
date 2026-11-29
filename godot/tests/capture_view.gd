@@ -4,12 +4,13 @@ extends SceneTree
 ##     --resolution 1600x900 --audio-driver Dummy --script res://tests/capture_view.gd
 ##
 ## CAPTURE_DIR        Required output directory for PNGs and views.json.
-## CAPTURE_MAP        Net map key (arena, breakwater), "testing", or a res:// scene path.
+## CAPTURE_MAP        Net map key (arena, breakwater, warehouse), "testing", or a res:// scene path.
 ## CAPTURE_VIEWS      "name:x,y,z,heading,pitch[,fov];..." in world metres at
 ##                    the feet. Heading 0 is -Z, 90 is +X. Positive pitch
 ##                    looks up. Angles are degrees and FOV is vertical.
 ## CAPTURE_VIEWS_FILE Replay a views.json file. Takes precedence over CAPTURE_VIEWS.
 ## CAPTURE_AUTO       Maximum number of authored viewpoints to pick (default 12).
+## CAPTURE_ZOMBIES_POWER_ON  Set to 1 to turn Warehouse's power on (machines and high-bays).
 ## CAPTURE_TOP        Set to 1 to add an orthographic top.png.
 ## CAPTURE_PRESET     low, medium, or high (default high).
 ## CAPTURE_SETTLE     Seconds to hold each view before saving, so eye
@@ -70,6 +71,17 @@ func _run() -> void:
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 	root.add_child(scene)
 	current_scene = scene
+	var crates := scene.get_node_or_null("MysteryCrates")
+	if crates != null and crates.get_child_count() > 0:
+		crates.get_child(0).call("debug_show", "idle", "", 0.0)
+	if OS.get_environment("CAPTURE_ZOMBIES_POWER_ON") == "1":
+		var machines := scene.get_node_or_null("DrinkMachines")
+		if machines != null:
+			for machine: Node in machines.get_children():
+				machine.call("set_powered", true)
+		# And the high-bays the power brings on, at once.
+		for lights: Node in scene.find_children("PowerLights", "", true, false):
+			lights.call("set_powered", true, Vector3.ZERO, false)
 	var player := scene.get_node_or_null("Player") as Node3D
 	if player != null:
 		player.hide()

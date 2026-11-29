@@ -642,6 +642,12 @@ def sleeve(human, frames: dict, side: str, ease: float = 0.012, slack: float = 0
         o["material"] = "sleeve"
         o["group"] = 0
         o["bones"] = [f"DEF-upper_arm.{side}", f"DEF-forearm.{side}", f"DEF-shoulder.{side}"]
+    # The game sleeve is the cloth decimated, which moves its sharp folds by
+    # more than a glove's reach: rays reach further, as the shirt's do (with
+    # the glove's 4.5 mm, they missed near the cuff and left the albedo and
+    # occlusion black there).
+    high["cage"] = 0.004
+    high["ray"] = 0.01
     log(f"sleeve {side}: {len(obj.data.polygons)} faces, high {len(high.data.polygons)}")
     return obj, high
 
@@ -1037,6 +1043,55 @@ def dilate(mask: np.ndarray, px: int) -> np.ndarray:
     return out
 
 
+CONTACT_DISTANCE = 0.05
+
+
+def contact_shadow(pairs: list, lows: list, highs: list, size: int, ao_samples: int, result: dict):
+    """Deepens the occlusion of the cloth that asks for it (`contact` on its
+    high-detail mesh: the exponent) by a second occlusion bake that only looks
+    `CONTACT_DISTANCE` away: the crease where a plate, strap, belt, or band
+    sits on the cloth, and the inside of its own folds. The first bake looks
+    to infinity, so it only shades broadly; this one draws the tight dark line
+    a kit's edge makes on the cloth under it."""
+    chosen = [(lo, hi) for lo, hi in pairs if hi.get("contact")]
+    if not chosen:
+        return
+    scene = bpy.context.scene
+    before = scene.world
+    world = bpy.data.worlds.new("hl_contact_world")
+    world.light_settings.distance = CONTACT_DISTANCE
+    scene.world = world
+    img = bpy.data.images.new("hl_contact", size, size, alpha=False, float_buffer=False, is_data=True)
+    img.colorspace_settings.name = "Non-Color"
+    scene.cycles.samples = ao_samples
+    target_image(lows, img)
+    for k, (lo, hi) in enumerate(chosen):
+        for other in highs:
+            other.hide_render = other is not hi
+        for other in lows:
+            other.visible_camera = other.visible_diffuse = other.visible_glossy = other is not lo
+            other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = other is not lo
+        for o in bpy.context.selected_objects:
+            o.select_set(False)
+        lo.select_set(True)
+        hi.select_set(True)
+        bpy.context.view_layer.objects.active = lo
+        bpy.ops.object.bake(type="AO", uv_layer="atlas", use_selected_to_active=True, cage_extrusion=hi.get("cage", 0.0018),
+                            max_ray_distance=hi.get("ray", 0.0045), use_clear=k == 0, margin=16)
+    for other in lows:
+        other.visible_camera = other.visible_diffuse = other.visible_glossy = True
+        other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = True
+    contact = read_pixels(img)
+    ao = result["ao"]
+    for lo, hi in chosen:
+        mask = dilate(coverage([lo], size), 8)
+        ao[mask, :3] = ao[mask, :3] * np.clip(contact[mask, :3], 0.0, 1.0) ** float(hi["contact"])
+    scene.world = before
+    bpy.data.worlds.remove(world)
+    bpy.data.images.remove(img)
+    log(f"contact shadow baked on {', '.join(lo.name for lo, _ in chosen)}")
+
+
 def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str, np.ndarray]:
     """Bakes each high-detail mesh onto its game mesh's "atlas" UVs. Returns
     the baked maps and the mask of texels they own: the game meshes' texels
@@ -1093,6 +1148,7 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
             other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = True
         log(f"baked high-to-low {name}")
         result[name] = read_pixels(img)
+    contact_shadow(pairs, lows, highs, size, ao_samples, result)
     for hi in highs:
         hi.hide_render = True
     # Occlusion baked in the rest pose can be wrong where the body parts
@@ -1101,7 +1157,17 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
     for lo, hi in pairs:
         floor = hi.get("ao_floor")
         if floor:
-            mask = dilate(coverage([lo], size), 8)
+            region = hi.get("ao_floor_region")
+            if region:
+                # Only where the parts touch (the inner thighs): elsewhere the
+                # kit's contact shadow on the cloth stays.
+                xmax, zmin, zmax = region
+                co = coords(lo)
+                part = copy_faces(lo, (np.abs(co[:, 0]) < xmax) & (co[:, 2] > zmin) & (co[:, 2] < zmax), f"{lo.name}_floor")
+                mask = dilate(coverage([part], size), 8)
+                bpy.data.objects.remove(part)
+            else:
+                mask = dilate(coverage([lo], size), 8)
             ao = result["ao"]
             ao[mask, :3] = np.maximum(ao[mask, :3], floor)
             log(f"{lo.name}: occlusion floored at {floor}")

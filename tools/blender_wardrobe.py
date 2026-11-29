@@ -141,6 +141,140 @@ def stitch(dist, along, inset, pitch=0.0032, width=0.00045):
     return line, line * dash
 
 
+def crease(phase):
+    """A cloth fold across `phase` (period 2 pi): rounded ridges where the
+    cloth buckles out and tight creases where it pinches in, from -1 (the
+    crease) to 1 (the ridge)."""
+    return 2.0 * np.abs(np.sin(phase / 2)) ** 0.6 - 1.0
+
+
+def wrinkle_lines(field, width: float):
+    """Thin creases along the zero lines of a smooth noise `field` (0..1)."""
+    return smoothstep(width, 0.0, np.abs(field))
+
+
+def grid_blur(a: np.ndarray, passes: int, axis: int, wrap_axis: bool):
+    """A [1 2 1] blur `passes` times along `axis`, wrapping or clamping at the
+    ends."""
+    for _ in range(passes):
+        if wrap_axis:
+            a = (np.roll(a, 1, axis) + 2 * a + np.roll(a, -1, axis)) / 4
+        else:
+            lo = np.take(a, [0], axis)
+            hi = np.take(a, [-1], axis)
+            prev = np.concatenate([lo, np.take(a, range(a.shape[axis] - 1), axis)], axis)
+            nxt = np.concatenate([np.take(a, range(1, a.shape[axis]), axis), hi], axis)
+            a = (prev + 2 * a + nxt) / 4
+    return a
+
+
+def shift_rows(a: np.ndarray, dt: int) -> np.ndarray:
+    """`a` moved `dt` rows along axis 0, the end rows repeated."""
+    out = np.roll(a, dt, 0)
+    if dt > 0:
+        out[:dt] = a[:1]
+    elif dt < 0:
+        out[dt:] = a[-1:]
+    return out
+
+
+def close_grid(a: np.ndarray, reach_t: int, reach_h: int) -> np.ndarray:
+    """Morphological closing (the largest value nearby, then the smallest of
+    those): fills hollows narrower than the window, keeps bulges as they are."""
+    def sweep(a, op):
+        out = a.copy()
+        for dt in range(-reach_t, reach_t + 1):
+            shifted = shift_rows(a, dt)
+            for dh in range(-reach_h, reach_h + 1):
+                out = op(out, np.roll(shifted, dh, 1))
+        return out
+    return sweep(sweep(a, np.maximum), np.minimum)
+
+
+def close_limb(co: np.ndarray, origin: np.ndarray, axis: np.ndarray, t, theta, rho, src, on, w, reach: float, cap: float,
+               length: float, slots: int = 32) -> np.ndarray:
+    """Points `on` a limb pushed out to a closing of the limb's radius in its
+    own coordinates (distance `t` along `axis` from `origin`, angle `theta`
+    round it): the largest radius within `reach` along the limb and three
+    slots round it, then the smallest of those, so every hollow narrower than
+    the window fills (by at most `cap`, blended in by `w`) while the bulges
+    stay as they are. Only the points in `src` set the radius."""
+    step = 0.01
+    rows = int((length + 0.1) / step) + 1
+    ti = np.clip(((t + 0.05) / step).astype(int), 0, rows - 1)
+    hi = ((theta + math.pi) / (2 * math.pi) * slots).astype(int) % slots
+    env = np.full((rows, slots), -1.0)
+    np.maximum.at(env, (ti[src], hi[src]), rho[src])
+    # Empty cells take their row's mean radius.
+    for r in range(rows):
+        row = env[r]
+        if (row < 0).all():
+            continue
+        row[row < 0] = row[row >= 0].mean()
+    filled = (env >= 0).any(axis=1)
+    first, last = np.argmax(filled), len(filled) - 1 - np.argmax(filled[::-1])
+    env[:first] = env[first]
+    env[last + 1:] = env[last]
+    closed = close_grid(env, int(round(reach / 2 / step)), 3)
+    closed = grid_blur(grid_blur(closed, 3, 0, False), 2, 1, True)
+    # Bilinear lookup at each point.
+    ft = np.clip((t + 0.05) / step - 0.5, 0, rows - 1.001)
+    fh = (theta + math.pi) / (2 * math.pi) * slots - 0.5
+    t0 = np.floor(ft).astype(int)
+    h0 = np.floor(fh).astype(int)
+    at, ah = ft - t0, fh - h0
+    t1 = np.minimum(t0 + 1, rows - 1)
+    h0w, h1w = h0 % slots, (h0 + 1) % slots
+    r_env = (closed[t0, h0w] * (1 - at) * (1 - ah) + closed[t1, h0w] * at * (1 - ah)
+             + closed[t0, h1w] * (1 - at) * ah + closed[t1, h1w] * at * ah)
+    push = w * np.minimum(np.maximum(r_env - rho, 0.0), cap)
+    radial = (co - origin - np.outer(t, axis)) / np.maximum(rho, 1e-6)[:, None]
+    moved = origin + np.outer(t, axis) + radial * (rho + push)[:, None]
+    out = co.copy()
+    out[on] = moved[on]
+    return out, push
+
+
+def loosen_sleeves(base, arms: list["Arm"], reach: float = 0.05, cap: float = 0.009):
+    """A sleeve is a tube of cloth: it bridges the hollows between the muscles
+    (the dip above the elbow, the grooves between biceps and triceps and
+    along the forearm) instead of following them (`close_limb`), so the
+    sleeve does not balloon either. It keeps the body's shape at the raglan
+    seam and joins the closing down the upper arm."""
+    co = hl.coords(base)
+    x, z = co[:, 0], co[:, 2]
+    seam_x = np.minimum(0.075 + (1.505 - z) * 0.62, 0.19)
+    for arm in arms:
+        t, theta, rho = arm.coords(co)
+        on = ((x * arm.sign) > seam_x - 0.03) & (t > -0.04) & (t < arm.cut + 0.03) & (rho > 1e-4)
+        # Only the arm itself sets the radius (not the shoulder and chest
+        # around its root).
+        src = on & (t > 0.04)
+        co, push = close_limb(co, arm.shoulder, arm.axis, t, theta, rho, src, on, smoothstep(0.02, 0.1, t) * on, reach, cap, arm.cut)
+        log(f"sleeve {arm.side}: hollows filled up to {float(push[on].max()) * 1000:.0f} mm, "
+            f"mean {float(push[on & (t > 0.1)].mean()) * 1000:.1f} mm")
+    hl.set_coords(base, co)
+
+
+def loosen_legs(base, legs: list["Leg"], reach: float = 0.18, cap: float = 0.014):
+    """Trouser legs are tubes of cloth too: they bridge the fold under the
+    seat, the hollows round the knee, and the dip of the shin instead of
+    clinging to them like leggings (`close_limb`). From below the crotch to
+    above the boot; the inner thigh is left as it is (the legs must not
+    meet)."""
+    co = hl.coords(base)
+    for leg in legs:
+        t, theta, rho = leg.coords(co)
+        length = float(np.linalg.norm(leg.ankle - leg.hip))
+        on = ((co[:, 0] * leg.sign) > 0.0) & (t > 0.0) & (t < length) & (rho > 1e-4) & (rho < 0.2)
+        inner = smoothstep(0.3, 0.9, -np.sin(theta))
+        w = smoothstep(0.05, 0.14, t) * smoothstep(length - 0.12, length - 0.2, t) * (1.0 - inner) * on
+        co, push = close_limb(co, leg.hip, leg.axis, t, theta, rho, on & (t > 0.06), on, w, reach, cap, length)
+        log(f"trouser leg {leg.side}: hollows filled up to {float(push[on].max()) * 1000:.0f} mm, "
+            f"mean {float(push[on & (t > 0.1)].mean()) * 1000:.1f} mm")
+    hl.set_coords(base, co)
+
+
 def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, collar: tuple[float, float], detail: bool,
                 waist: float = 1.07):
     """How far each point of the smoothed body moves out along its normal to
@@ -148,6 +282,7 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
     `detail` off only the large forms remain (the game mesh)."""
     noise = Noise(7)
     noise2 = Noise(11)
+    noise3 = Noise(13)
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     xs = np.abs(x)
     count = len(p)
@@ -171,14 +306,22 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
     # Torso: a snug knit, flat where it is tucked under the waistband, with
     # tuck folds bloused over it, and a little looser under the arms.
     torso = ~sleeve
-    disp -= smoothstep(waist, waist - 0.03, z) * 0.0035
-    hem_k = bump(z, waist + 0.04, 0.04) * torso
+    # Into the trousers the shirt lies flat on the body before their top
+    # edge, whose turned-in lip reaches 4 mm in: the two never cross (they
+    # did, and the crossing baked into a torn dark band at the waist).
+    disp -= smoothstep(waist + 0.014, waist - 0.004, z) * 0.0038
+    hem_k = bump(z, waist + 0.04, 0.035) * torso * smoothstep(waist + 0.008, waist + 0.024, z)
     disp += hem_k * 0.0015
-    tuck = np.sin(x * 2 * math.pi / 0.036 + noise(p, 0.12) * 2.2) * smoothstep(0.0, 0.7, noise2(p, 0.2) + 0.6)
-    disp += hem_k * tuck * 0.0022 * (0.5 + 0.5 * fine)
+    tuck = crease(x * 2 * math.pi / 0.036 + noise(p, 0.12) * 2.2) * smoothstep(0.0, 0.7, noise2(p, 0.2) + 0.6)
+    disp += hem_k * tuck * 0.0022 * (0.6 + 0.4 * fine)
     armpit = bump(z, 1.33, 0.06) * smoothstep(0.08, 0.15, xs) * torso
-    drape = np.sin((z * 0.8 - np.abs(y) * 0.6 + xs * 0.5) * 2 * math.pi / 0.03 + noise(p, 0.08) * 1.5)
-    disp += armpit * (0.002 + drape * 0.0016 * fine)
+    drape = crease((z * 0.8 - np.abs(y) * 0.6 + xs * 0.5) * 2 * math.pi / 0.034 + noise(p, 0.08) * 1.5)
+    disp += armpit * (0.002 + drape * (0.0026 + 0.0006 * fine))
+    # Fine creases in the knit where it shows: the shoulders, the collar
+    # bone, and above the waist.
+    if detail:
+        lines = wrinkle_lines(noise3(p * np.array([1.0, 1.0, 0.45]), 0.09), 0.1)
+        disp -= lines * torso * 0.0005
 
     # The raglan seam: a felled seam (two ridges and a groove) with two rows
     # of stitching, where it is not under the carrier's straps.
@@ -229,6 +372,10 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
         from_cut = arm.cut - t
         loose = smoothstep(0.0, 0.08, t) * smoothstep(0.03, 0.07, from_cut)
         disp += on_arm * loose * 0.004
+        # The slack hangs under the arm (down in the T-pose, palms down;
+        # toward the body as the arms come in).
+        sag = smoothstep(0.1, 0.9, -np.cos(theta)) * smoothstep(0.03, 0.12, t) * smoothstep(0.05, 0.1, from_cut)
+        disp += on_arm * sag * 0.0035
 
         # Cuff: the last 40 mm, double-stitched at the hem and closed with a
         # hook-and-loop tab over the back of the wrist (up, palms down).
@@ -244,20 +391,37 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
                 line = bump(from_cut, d, 0.0005) * on_arm
                 disp -= line * 0.0002
                 thread += line * (np.cos(theta * 120) > -0.1)
-            # Bunching above the cuff, where the sleeve is pushed up the arm.
-            bunch = smoothstep(0.042, 0.06, from_cut) * smoothstep(0.15, 0.08, from_cut) * on_arm
-            ring = np.sin(from_cut * 2 * math.pi / 0.019 + np.sin(theta * 2 + noise(p, 0.1) * 2.0) * 1.6)
-            disp += bunch * ring * 0.0019
+
+        # Bunching above the cuff, where the sleeve is pushed up the
+        # forearm: stacked rings that zigzag round the arm. Modelled in the
+        # game mesh too, so they break the forearm's outline.
+        bunch = smoothstep(0.042, 0.065, from_cut) * smoothstep(0.19, 0.11, from_cut) * on_arm
+        ring = crease(from_cut * 2 * math.pi / 0.027 + np.sin(theta * 2 + noise(p, 0.1) * 2.0) * 1.8)
+        disp += bunch * (0.002 + ring * (0.0042 + 0.0008 * fine))
 
         # Inside the elbow: compression folds fanning out from the crease.
-        crease = smoothstep(0.1, 0.75, np.cos(theta - math.pi / 2)) * bump(t, arm.elbow, 0.055) * on_arm
-        fan = np.sin((t - arm.elbow) * 2 * math.pi / 0.026 * (1.0 + 0.35 * np.abs(wrap(theta - math.pi / 2)))
+        inner = smoothstep(0.1, 0.75, np.cos(theta - math.pi / 2)) * bump(t, arm.elbow, 0.06) * on_arm
+        fan = crease((t - arm.elbow) * 2 * math.pi / 0.03 * (1.0 + 0.35 * np.abs(wrap(theta - math.pi / 2)))
                      + noise(p, 0.07) * 2.4 + noise2(p, 0.03) * 0.8)
-        disp += crease * fan * (0.0012 + 0.0013 * fine)
-        # Down the underside of the upper arm: slack drape, twisting.
+        disp += inner * fan * (0.0045 + 0.001 * fine)
+        # Down the underside of the upper arm: slack drape, twisting toward
+        # the armpit.
         under = smoothstep(0.2, 0.9, -np.cos(theta)) * smoothstep(0.02, 0.08, t) * smoothstep(arm.elbow - 0.02, arm.elbow - 0.09, t) * on_arm
-        twist = np.sin((t * 0.85 + rho * theta * 0.5) * 2 * math.pi / 0.05 + noise2(p, 0.1) * 1.4)
-        disp += under * twist * 0.0016 * fine
+        twist = crease((t * 0.85 + rho * theta * 0.5) * 2 * math.pi / 0.05 + noise2(p, 0.1) * 1.4)
+        # Not under the team band (blender_gear.arm_bands, 64% of the way to
+        # the elbow): the band holds the cloth flat, and folds there poked
+        # through it.
+        band = 1.0 - bump(t, arm.elbow * 0.64, 0.035)
+        disp += under * twist * (0.0035 + 0.0008 * fine) * band
+        # The forearm's slack: long soft folds along the underside.
+        fore = smoothstep(0.2, 0.9, -np.cos(theta)) * smoothstep(arm.elbow + 0.03, arm.elbow + 0.08, t) * smoothstep(0.09, 0.14, from_cut) * on_arm
+        disp += fore * crease(rho * theta * 2 * math.pi / 0.045 + t * 18 + noise2(p, 0.12) * 1.6) * (0.0028 + 0.0006 * fine)
+        if detail:
+            # Fine creases everywhere on the sleeve, running round the arm
+            # more than along it.
+            q = np.stack([t, rho * wrap(theta) * 0.45, np.zeros_like(t)], axis=1)
+            lines = wrinkle_lines(noise3(q + arm.sign * 0.37, 0.06), 0.09)
+            disp -= lines * on_arm * 0.0006
 
         # Underarm seam along the sleeve, stitched.
         if detail:
@@ -388,7 +552,7 @@ def cut_shell(human, arms: list[Arm], hem: float, collar: tuple[float, float]):
 
 
 def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, float] = (1.535, 1.56), ratio: float = 0.35,
-                 waist: float = 1.07):
+                 waist: float = 1.07, low_levels: int = 2):
     """The game shirt and its high-detail source. `hem` is where it ends inside
     the trousers, `waist` the top of their waistband, `collar` the collar's
     top at the front and back, and `ratio` how far the game mesh is decimated (after the parts under the
@@ -397,12 +561,25 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
     base = cut_shell(human, arms, hem, collar)
     # Cloth bridges the body's small forms.
     hl.taubin_smooth(base, 12)
+    # The sleeves smoothed harder: no muscle shows through ripstop.
+    co = hl.coords(base)
+    on_arms = np.zeros(len(co))
+    for arm in arms:
+        t, _, _ = arm.coords(co)
+        on_arms = np.maximum(on_arms, smoothstep(0.03, 0.1, t) * ((co[:, 0] * arm.sign) > 0.1))
+    hl.taubin_smooth(base, 24, mask=on_arms)
+    loosen_sleeves(base, arms)
     low = hl.duplicate(base, "shirt")
-    hl.subdivide(low, 1)
+    # Twice subdivided (about 8 mm edges on the arms), so the large folds are
+    # geometry the decimation then keeps.
+    hl.subdivide(low, low_levels)
     p, n = hl.coords(low), hl.vertex_normals(low)
     disp, _ = shirt_shape(p, n, arms, hem, collar, detail=False, waist=waist)
     hl.set_coords(low, p + n * disp[:, None])
-    hl.tuck_boundary(low, 0.004)
+    # A deep turned-in lip on every open edge: the collar stands off the
+    # neck, and a shallow lip let a view down past the turned head see
+    # through the shirt's inside.
+    hl.tuck_boundary(low, 0.009)
     hl.shade_smooth(low)
 
     high = hl.duplicate(base, "shirt_high")
@@ -411,7 +588,7 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
     disp, rows = shirt_shape(p, n, arms, hem, collar, detail=True, waist=waist)
     hl.set_coords(high, p + n * disp[:, None])
     hl.paint_panels(high, rows)
-    hl.tuck_boundary(high, 0.004)
+    hl.tuck_boundary(high, 0.009)
     hl.shade_smooth(high)
     bpy.data.objects.remove(base)
     for o in (low, high):
@@ -423,6 +600,8 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
     # The shirt's folds and pocket stand further off the game mesh than a
     # glove's detail does: reach further when baking.
     high["kind"] = "shirt"
+    # The vest, straps, belt, and arm bands draw a dark line where they sit.
+    high["contact"] = 2.0
     high["cage"] = 0.004
     high["ray"] = 0.009
     log(f"shirt: {len(low.data.polygons)} faces, high {len(high.data.polygons)}")
@@ -515,8 +694,8 @@ def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, d
         # Ease: loose down the thigh, a little less at the shin, and the
         # inner thigh kept close so the legs never meet.
         inner = smoothstep(0.3, 0.9, -np.sin(theta))
-        disp += on * smoothstep(0.02, 0.12, t) * (0.010 - 0.0085 * inner)
-        disp -= on * smoothstep(leg.knee + 0.05, leg.knee + 0.2, t) * 0.002
+        disp += on * smoothstep(0.02, 0.12, t) * (0.014 - 0.0125 * inner)
+        disp -= on * smoothstep(leg.knee + 0.05, leg.knee + 0.2, t) * 0.006
         # The cloth bags a little above the knee, where it is pushed up.
         disp += on * bump(t, leg.knee - 0.09, 0.05) * (1.0 - inner) * 0.003
 
@@ -651,6 +830,7 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     near = legs_z & (np.abs(co[:, 0]) < 0.004)
     co[near, 0] = np.where(co[near, 0] >= 0, 0.004, -0.004)
     hl.set_coords(base, co)
+    loosen_legs(base, legs)
     low = hl.duplicate(base, "trousers")
     hl.subdivide(low, 1)
     p, n = hl.coords(low), hl.vertex_normals(low)
@@ -685,9 +865,18 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     low["modelled"] = True
     # Each leg's cloth follows its own leg only (blender_characters.legs_by_side).
     low["legs_by_side"] = 0.9
+    # Bloused over the boot under a band rigid to the shin (blender_gear.blouses):
+    # the leg there follows the shin alone.
+    low["shin_rigid"] = (BOOT_HEIGHT + 0.045, 0.07)
+    # The waistband follows the pelvis under the belt.
+    low["waist_on_hips"] = (waist - 0.12, waist - 0.06)
     high["kind"] = "trousers"
+    # Softer than the shirt's: the seat's cleft took the deeper contact as a
+    # dark crease above the belt.
+    high["contact"] = 1.3
     # The thighs touch in the rest pose the occlusion is baked in.
     high["ao_floor"] = 0.6
+    high["ao_floor_region"] = (0.1, 0.5, 0.97)
     high["cage"] = 0.005
     high["ray"] = 0.011
     log(f"trousers: {len(low.data.polygons)} faces, high {len(high.data.polygons)}")

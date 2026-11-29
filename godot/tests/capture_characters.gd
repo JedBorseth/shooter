@@ -357,12 +357,20 @@ func _first_person() -> void:
 		weapons = Array(OS.get_environment("CAPTURE_WEAPONS").split(","))
 	for weapon: String in weapons:
 		player.give_weapon(weapon)
-		# A pickup fills its slot; switch to it (the pistol is the second slot).
-		var slot := "weapon_2" if weapon == "m1911" else "weapon_1"
+		# A pickup fills its slot; switch to it (sidearms are the second slot).
+		var path := "res://data/weapons/%s.ron" % weapon
+		var sidearm := FileAccess.get_file_as_string(path).contains("slot: Secondary")
+		var slot := "weapon_2" if sidearm else "weapon_1"
 		Input.action_press(slot)
 		await _sixtieths(2)
 		Input.action_release(slot)
-		await _sixtieths(60)
+		# Past the raise: a rifle's is slower than a second, and a shot
+		# mid-raise shows the hands off the weapon.
+		for i in 300:
+			if player.weapon_key() == weapon and player.weapon_ready():
+				break
+			await _sixtieths(1)
+		await _sixtieths(20)
 		await _shot("fp_%s_hip" % weapon)
 		Input.action_press("aim")
 		await _sixtieths(35)

@@ -46,6 +46,9 @@ const SND_CARD_SECONDS := 1.45
 ## Replaces the controls legend ("action:Label" pairs), for levels whose
 ## controls differ.
 @export var controls: PackedStringArray = []
+## Multiplayer kill scoring (popups and medals). Zombies turns it off and shows
+## its own points.
+@export var score_feed := true
 
 var _controls_left := CONTROLS_TIME
 ## Seconds since we died (0 while alive).
@@ -202,9 +205,11 @@ func _process(delta: float) -> void:
 
 	# A killcam draws its own overlay: the HUD steps aside (the killer's
 	# scope still shows, from `scope_amount`).
+	var zombies := get_tree().get_first_node_in_group("zombies_wallet") != null
 	var killcam := _player.in_killcam()
 	# The results screen clears the play HUD, as in Call of Duty; the final
-	# killcam before it still needs the scope.
+	# killcam before it still needs the scope. Zombies keeps its own
+	# game-over screen, which lives on this layer.
 	visible = killcam or not _match_ended()
 	_top.visible = visible
 	for piece: Control in [_crosshair, _centre, _health, _weapon, _damage, _score_feed]:
@@ -214,7 +219,7 @@ func _process(delta: float) -> void:
 	_crosshair.visible = true
 	_centre.visible = true
 	_damage.visible = true
-	_score_feed.visible = true
+	_score_feed.visible = not zombies
 	var alive := _player.is_alive()
 	var scoped := _player.scope_amount() >= 0.85
 	var magazine := _player.magazine()
@@ -239,7 +244,9 @@ func _process(delta: float) -> void:
 	# Without respawns (Search and Destroy) the card shows until the mode's
 	# own spectating takes over.
 	_dead_time = 0.0 if alive else _dead_time + delta
-	var dead := not alive and (_player.auto_respawn or _dead_time < SND_CARD_SECONDS)
+	var dead := (
+		not zombies and not alive and (_player.auto_respawn or _dead_time < SND_CARD_SECONDS)
+	)
 	# The held scoreboard covers the middle: the death card waits under it.
 	_centre.dead = dead and not Input.is_action_pressed(&"scoreboard")
 	if dead:
@@ -297,7 +304,7 @@ func _match_ended() -> bool:
 	if client == null:
 		return false
 	var info: Dictionary = client.call(&"match_info")
-	return String(info.get("phase", "")) == "ended"
+	return String(info.get("phase", "")) == "ended" and String(info.get("mode", "")) != "zombies"
 
 
 ## The legend's [key, label] pairs for the current device.
@@ -306,7 +313,7 @@ func _legend(gamepad: bool) -> Array:
 	for entry in controls if not controls.is_empty() else PackedStringArray(DEFAULT_CONTROLS):
 		var action := entry.get_slice(":", 0)
 		var label := entry.get_slice(":", 1)
-		# The ammo refill is the Testing Area's alone (off online).
+		# The ammo refill is the Testing Area's alone (off online and in Zombies).
 		if action == "refill_ammo" and not _player.get(&"allow_refill"):
 			continue
 		var key := ""

@@ -22,12 +22,14 @@ extends Node3D
 ## smoke then fades into the puff.
 const BURST_TIME := 0.35
 const BURST_FADE := 0.3
-## Seconds the glow and the light take to fade, and the light's peak.
-const HALO_TIME := 0.12
-const LIGHT_TIME := 0.2
-const LIGHT_ENERGY := 40.0
+## Seconds the glow and the light take to fade, and the light's peak: short
+## and held under the bloom's white-out, so the first frame shows the core
+## and its rays rather than a white sheet.
+const HALO_TIME := 0.07
+const LIGHT_TIME := 0.16
+const LIGHT_ENERGY := 34.0
 ## Sparks per preset (Low, Medium, High).
-const SPARKS := [10, 14, 20]
+const SPARKS := [14, 22, 32]
 ## The canister's kick: speed up (metres a second), across, and its spin
 ## (radians a second); how much speed it keeps off a bounce.
 const KICK_UP := Vector2(2.6, 3.6)
@@ -150,7 +152,7 @@ func _fade() -> void:
 	var halo := 1.0 - _age / HALO_TIME
 	_halo.visible = halo > 0.0
 	if _halo.visible:
-		_halo_material.albedo_color = Color(2.0, 2.0, 2.1) * halo * halo
+		_halo_material.albedo_color = Color(1.6, 1.6, 1.68) * halo * halo
 		_halo.scale = Vector3.ONE * (0.7 + 0.5 * (1.0 - halo))
 	var light := 1.0 - _age / LIGHT_TIME
 	_light.visible = light > 0.0

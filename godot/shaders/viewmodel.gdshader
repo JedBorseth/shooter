@@ -18,6 +18,28 @@ uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform bool use_maps = false;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_texture : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+// Tiling micro-detail for close-up surfaces (tools/weapon_detail.py): R and G
+// a stipple normal, B a roughness offset, all centred on 0.5. `detail_repeat`
+// is how many tiles span the material's UV square (its `detail_repeat`
+// metadata, so the tile is 5 cm on every weapon); 0 leaves it off.
+global uniform sampler2D viewmodel_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float detail_repeat = 0.0;
+// How strongly the detail shows on bare or coated metal, and on wood and
+// polymer (by the ORM map's metallic).
+const float DETAIL_METAL = 1.0;
+const float DETAIL_DIELECTRIC = 0.5;
+// How much of the detail's roughness offset applies: the studio highlights
+// (viewmodel_key.gdshaderinc) turn a full offset into sparkle.
+const float DETAIL_ROUGH = 0.5;
+// How much the roughness detail lightens or darkens the colour.
+const float DETAIL_TONE = 0.8;
+// How far the maps' roughness bends toward its square on dark finishes
+// (0 leaves it).
+const float GLOSS_REMAP = 0.5;
+// How much of the studio specular light finishes take (wood, coloured paint,
+// bare steel): they read by their colour, and a sky sheen on them reads as
+// varnished plastic or stainless.
+const float STUDIO_LIGHT_FINISH = 0.3;
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 1.0;
 // Models coloured by their vertices (Blender gear, such as the charge).
@@ -43,6 +65,7 @@ void fragment() {
 	}
 	vec3 n = NORMAL;
 	float occlusion = 1.0;
+	float studio_share = 1.0;
 	if (use_maps) {
 		vec3 orm = texture(orm_texture, UV).rgb;
 		AO = orm.r;
@@ -51,14 +74,37 @@ void fragment() {
 		ROUGHNESS = orm.g;
 		METALLIC = orm.b;
 		NORMAL_MAP = texture(normal_texture, UV).rgb;
+		if (detail_repeat > 0.0) {
+			vec3 detail = texture(viewmodel_detail, UV * detail_repeat).rgb - 0.5;
+			float amount = mix(DETAIL_DIELECTRIC, DETAIL_METAL, orm.b);
+			NORMAL_MAP.xy += detail.xy * amount;
+			ROUGHNESS = clamp(ROUGHNESS + detail.z * amount * DETAIL_ROUGH, 0.05, 1.0);
+			// Scratched, rougher spots read a touch lighter.
+			ALBEDO *= 1.0 + detail.z * amount * DETAIL_TONE;
+		}
+		// Dark grey finishes (black paint, bluing, anodising) a touch
+		// glossier, so the weapon's highlights tighten where the finish has
+		// any sheen; wood and coloured paint keep the maps' roughness.
+		// Dark and grey (walnut is as dark as bluing, but brown).
+		float top = max(max(ALBEDO.r, ALBEDO.g), max(ALBEDO.b, 1e-4));
+		float chroma = (top - min(min(ALBEDO.r, ALBEDO.g), ALBEDO.b)) / top;
+		float dark = (1.0 - smoothstep(0.03, 0.09, dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722))))
+				* (1.0 - smoothstep(0.35, 0.6, chroma));
+		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * ROUGHNESS * 1.1, GLOSS_REMAP * dark);
+		studio_share = mix(STUDIO_LIGHT_FINISH, 1.0, dark);
 		n = viewmodel_key_normal(NORMAL_MAP, 1.0, NORMAL, TANGENT, BINORMAL);
 	} else {
 		ROUGHNESS = roughness;
 		METALLIC = metallic;
 	}
-	SPECULAR = 0.5;
+	SPECULAR = 0.5 * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a);
 	EMISSION = glow;
 	if (viewmodel_key.w > 0.0) {
 		EMISSION += viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC, occlusion);
 	}
+	// The studio lights read the normal map at 60 %: its grain and the
+	// micro-detail would break their highlights into sparkle.
+	vec3 studio_n = normalize(mix(NORMAL, n, 0.6));
+	EMISSION += studio_share
+			* viewmodel_studio_light(studio_n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC, occlusion);
 }

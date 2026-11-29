@@ -1,6 +1,9 @@
 //! Weapon pickups: a rack or dropped gun the player takes with the interact key.
 //!
 //! Racks never run out: taking a weapon you already carry refills its ammo.
+//! In Zombies they are wall weapons with a price: the weapon costs `price`
+//! points and its ammo half that, paid from the `zombies_wallet` group's
+//! node (`ZombieDirector::spend`).
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{IStaticBody3D, Label3D, MeshInstance3D, Node3D, PackedScene, StaticBody3D};
@@ -28,6 +31,9 @@ pub struct WeaponPickup {
     #[export]
     #[init(val = 0.16)]
     display_scale: f32,
+    /// Points the weapon costs (Zombies); 0 is free. Ammo costs half.
+    #[export]
+    price: i64,
 }
 
 #[godot_api]
@@ -138,6 +144,10 @@ impl WeaponPickup {
 }
 
 impl WeaponPickup {
+    pub fn price(&self) -> i64 {
+        self.price
+    }
+
     pub fn weapon_id(&self) -> Option<WeaponId> {
         WeaponId::by_key(&self.weapon.to_string())
     }

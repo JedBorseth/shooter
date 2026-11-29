@@ -1011,6 +1011,217 @@ def dirt_jet_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     return mat
 
 
+# Impact jet variants (one per 16 cells): the cone's half-width at its head
+# (cell widths), how far it reaches (share of the cell's height), how lumpy
+# (packed lobes), how streaky along its flight, how much grit it carries and
+# how long the grit is (1 round specks, more: splinters drawn out along the
+# jet), how dense, how fast it thins, and how dark it is where thick.
+JETS = [
+    # Concrete and plaster: a sharp cone of fine grey dust full of grit,
+    # opening into a soft head that hangs.
+    {"spread": 0.44, "reach": 0.9, "lobes": 0.6, "streak": 0.45, "grit": 1.0, "grit_long": 1.0,
+     "density": 1.25, "thin": 1.3, "dark": 0.35},
+    # Wood: paler, finer and streakier, with long splinter flecks.
+    {"spread": 0.36, "reach": 0.8, "lobes": 0.4, "streak": 0.8, "grit": 0.7, "grit_long": 3.2,
+     "density": 0.9, "thin": 1.6, "dark": 0.2},
+    # Dirt and grass: a heavy, lumpy spurt of soil with clods that stay
+    # dense, darker where thick, falling back sooner.
+    {"spread": 0.5, "reach": 0.85, "lobes": 0.9, "streak": 0.35, "grit": 1.4, "grit_long": 1.3,
+     "density": 1.8, "thin": 1.1, "dark": 0.5},
+    # Metal: only a short, thin whiff of dark dust and burnt paint (the
+    # sparks are the show).
+    {"spread": 0.3, "reach": 0.5, "lobes": 0.3, "streak": 0.6, "grit": 0.35, "grit_long": 1.0,
+     "density": 0.6, "thin": 1.8, "dark": 0.3},
+    # Blood: a sharp spray out of the exit side, a fine mist in fingers
+    # full of droplets drawn out along their flight, gone fast (BO3's and
+    # Modern Warfare's hit spray: a directional burst, not a round puff).
+    {"spread": 0.3, "reach": 0.95, "lobes": 0.1, "streak": 0.9, "grit": 2.2, "grit_long": 2.2,
+     "density": 0.75, "thin": 2.2, "dark": 0.1},
+]
+
+
+def impact_jet_material(fb: Flipbook, loop: int) -> bpy.types.Material:
+    """A bullet impact's burst over its life `t` (0 to 1 across the
+    variant's 16 cells), standing on the bottom of its cell: a cone of
+    dust and grit shot straight out of the surface from a point, its head
+    swelling into a ragged billow while the grit streaks out past it, then
+    tearing and thinning to haze. Its shape set by JETS[loop]. Drawn side-on
+    along the surface's normal (`shaders/impact_jet.gdshader`); seen end-on
+    the round puff takes over."""
+    v = JETS[loop]
+    rng = random.Random(fb.seed * 31 + loop)
+    mat = bpy.data.materials.new("ImpactJet")
+    mat.use_nodes = True
+    n = Nodes(mat)
+    n.nodes.clear()
+    out = n.add("ShaderNodeOutputMaterial")
+    vol = n.add("ShaderNodeVolumePrincipled")
+    vol.inputs["Anisotropy"].default_value = fb.anisotropy
+    vol.inputs["Density Attribute"].default_value = ""
+    per = fb.across * fb.down // fb.loops
+    first = 1 + loop * per
+    t = keyed_life(n, mat, first, first + per - 1)
+    sep = n.add("ShaderNodeSeparateXYZ")
+    n.link(n.add("ShaderNodeTexCoord").outputs["Object"], sep.inputs[0])
+    x, y, z = sep.outputs["X"], sep.outputs["Y"], sep.outputs["Z"]
+
+    def off():
+        return (rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50))
+
+    # h: 0 at the foot (the hit) to 1 at the top of the cell (z -0.5..0.5).
+    h = n.math("ADD", z, 0.5)
+    # It shoots out fast and slows: g = 1 - (1 - t)^3.
+    g = n.math("SUBTRACT", 1.0, n.math("POWER", n.math("SUBTRACT", 1.0, t), 3.0))
+    top = n.math("MULTIPLY", n.math("ADD", 0.32, n.math("MULTIPLY", g, 0.66)), v["reach"])
+    hn = n.math("DIVIDE", h, top)
+    # The noise rides with the dust: read in the jet's own frame, stretched
+    # as it climbs, with a slow churn.
+    churn = n.math("MULTIPLY", t, 0.5)
+    p = xyz(n, n.math("MULTIPLY", x, 2.0), n.math("MULTIPLY", y, 2.0),
+            n.math("ADD", n.math("MULTIPLY", hn, 2.2), churn))
+    rad = n.vmath("LENGTH", xyz(n, x, y, 0.0))
+    # A cone from a point, its width set by the distance out from the hit
+    # (not by how far the burst has got), so the first frames are a short,
+    # narrow spike and the cone lengthens and opens behind it; it widens a
+    # little more as it slows (the dust spreads once the burst is spent).
+    open_ = n.math("ADD", 0.35, n.math("MULTIPLY", n.math("POWER", t, 0.6), 1.0))
+    away = clamp01(n, n.math("DIVIDE", h, 0.98 * v["reach"]))
+    cone = n.math("ADD", 0.04, n.math("MULTIPLY", n.math("POWER", away, 0.85),
+                                      n.math("MULTIPLY", v["spread"], open_)))
+    over = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", hn, 0.72), 0.28))
+    cap = n.math("POWER", n.math("MAXIMUM", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", over, over)), 0.0), 0.5)
+    radius = n.math("MULTIPLY", cone, n.math("ADD", 0.35, n.math("MULTIPLY", cap, 0.65)))
+    # Fingers: each direction out from the axis its own reach, so the head
+    # is a crown of plumes, not a ball.
+    inv = n.math("DIVIDE", 1.0, n.math("MAXIMUM", rad, 0.03))
+    fingers = n.noise(n.vmath("ADD", xyz(n, n.math("MULTIPLY", x, inv), n.math("MULTIPLY", y, inv),
+                                         n.math("MULTIPLY", hn, 0.9)), off()), 1.8, 3.0)
+    fingers = smooth(n, fingers, 0.3, 0.7)
+    radius = n.math("MULTIPLY", radius, n.math("ADD", 0.45, n.math("MULTIPLY", fingers, 1.0)))
+    reach = n.math("ADD", 0.72, n.math("MULTIPLY", fingers, 0.4))
+    lobes = n.voronoi(n.vmath("ADD", n.vmath("MULTIPLY", p, (2.2, 2.2, 1.6)), off()), 1.6)
+    streak = n.noise(n.vmath("ADD", n.vmath("MULTIPLY", p, (3.0, 3.0, 0.6)), off()), 2.5, 6.0)
+    fine = n.noise(n.vmath("ADD", n.vmath("MULTIPLY", p, (1.5, 1.5, 1.0)), off()), 9.0, 6.0)
+    shape = n.math("SUBTRACT", 1.0, n.math("DIVIDE", rad, n.math("MAXIMUM", radius, 0.01)))
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", lobes, 2.0), v["lobes"]))
+    shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", streak, 0.5), v["streak"]))
+    shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.45))
+    shape = n.math("MINIMUM", shape, n.math("MULTIPLY", n.math("SUBTRACT", reach, hn), 2.0))
+    shape = n.math("MINIMUM", shape, n.math("MULTIPLY", h, 30.0))
+    # A soft edge: the dust thins out over a third of the way in, so the
+    # cone never shows a cut-out outline.
+    body = n.math("POWER", clamp01(n, n.math("DIVIDE", shape, 0.35)), 1.5)
+    # Tearing: from the head down, the dust pulls apart into streaks.
+    tear = clamp01(n, n.math("ADD", smooth(n, t, 0.15, 0.75), n.math("MULTIPLY", hn, 0.25)))
+    tear = n.math("MULTIPLY", tear, 0.85)
+    wisps = n.math("MULTIPLY", smooth(n, streak, 0.42, 0.75), 0.5)
+    kept = n.math("ADD", n.math("SUBTRACT", 1.0, tear), n.math("MULTIPLY", tear, wisps))
+    # A dense knot at the foot in the first frames: the surface bursting.
+    knot = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", 0.07, n.vmath("LENGTH", xyz(n, x, y, n.math("MULTIPLY", h, 1.2)))), 0.04))
+    knot = n.math("MULTIPLY", knot, n.math("SUBTRACT", 1.0, smooth(n, t, 0.0, 0.3)))
+    knot = n.math("MULTIPLY", knot, 0.6 * v["density"])
+    # Grit: dense specks (drawn out along the flight for splinters) riding
+    # in and past the cone, flung further than the dust, gone by mid-life.
+    cells = n.add("ShaderNodeTexVoronoi", voronoi_dimensions="3D", feature="F1")
+    cells.inputs["Scale"].default_value = 9.0
+    cells.inputs["Randomness"].default_value = 1.0
+    n.link(n.vmath("ADD", n.vmath("MULTIPLY", p, (1.0, 1.0, 1.0 / v["grit_long"])), off()), cells.inputs["Vector"])
+    pick = n.add("ShaderNodeSeparateColor")
+    n.link(cells.outputs["Color"], pick.inputs[0])
+    grit = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", 0.085, cells.outputs["Distance"]), 0.025))
+    grit = n.math("MULTIPLY", grit, n.math("LESS_THAN", pick.outputs[0], 0.3 * v["grit"]))
+    grit = n.math("MULTIPLY", grit, clamp01(n, n.math("DIVIDE", n.math("ADD", shape, 0.6), 0.2)))
+    grit = n.math("MULTIPLY", grit, n.math("SUBTRACT", 1.0, smooth(n, t, 0.3, 0.7)))
+    grit = n.math("MULTIPLY", grit, smooth(n, hn, 0.08, 0.3))
+    fade = n.math("POWER", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", t, 0.97)), v["thin"])
+    dust = n.math("MAXIMUM", n.math("MULTIPLY", n.math("MULTIPLY", body, kept), v["density"]), knot)
+    density = n.math("ADD", n.math("MULTIPLY", dust, fade), n.math("MULTIPLY", grit, 7.0))
+    # Fine dust is pale; it is darker where thick (the core) and the grit
+    # is darker still.
+    thick = n.math("MULTIPLY", body, n.math("SUBTRACT", 1.0, tear))
+    shade = n.math("SUBTRACT", fb.albedo[0], n.math("MULTIPLY", thick, v["dark"]))
+    shade = n.math("SUBTRACT", shade, n.math("MULTIPLY", clamp01(n, grit), 0.35))
+    n.link(xyz(n, shade, shade, shade), vol.inputs["Color"])
+    n.link(n.math("MULTIPLY", density, fb.density), vol.inputs["Density"])
+    n.link(vol.outputs["Volume"], out.inputs["Volume"])
+    return mat
+
+
+def dust_ring_material(fb: Flipbook, loop: int) -> bpy.types.Material:
+    """A frag's ground ring over its life `t` (0 to 1 across the cells): a
+    ring of dust punched out along the ground from the blast, a rolling tube
+    of packed lobes that rushes out, slows, swells and thins, leaving a low
+    haze inside it. Seen from the side (the camera's view, an ortho side-on
+    render of a ring: the same from every bearing) it is one wide band,
+    densest at its two ends where the eye looks along the ring. Drawn on a
+    quad that turns about the vertical to face the camera
+    (`shaders/dust_ring.gdshader`), its foot on the ground."""
+    rng = random.Random(fb.seed * 31 + loop)
+    mat = bpy.data.materials.new("DustRing")
+    mat.use_nodes = True
+    n = Nodes(mat)
+    n.nodes.clear()
+    out = n.add("ShaderNodeOutputMaterial")
+    vol = n.add("ShaderNodeVolumePrincipled")
+    vol.inputs["Anisotropy"].default_value = fb.anisotropy
+    vol.inputs["Density Attribute"].default_value = ""
+    t = keyed_life(n, mat, 1, fb.across * fb.down)
+    sep = n.add("ShaderNodeSeparateXYZ")
+    coords = n.add("ShaderNodeTexCoord").outputs["Object"]
+    n.link(coords, sep.inputs[0])
+    x, y, z = sep.outputs["X"], sep.outputs["Y"], sep.outputs["Z"]
+    half_w = fb.size[0] / 2
+    ground = -fb.size[2] / 2
+
+    def off():
+        return (rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50))
+
+    # The ring rushes out and slows: g = 1 - (1 - t)^2.5.
+    g = n.math("SUBTRACT", 1.0, n.math("POWER", n.math("SUBTRACT", 1.0, t), 2.5))
+    reach = n.math("ADD", 0.18 * half_w, n.math("MULTIPLY", g, 0.62 * half_w))
+    tube = n.math("ADD", 0.05 * half_w, n.math("MULTIPLY", g, 0.15 * half_w))
+    lift = n.math("ADD", n.math("MULTIPLY", tube, 0.75), n.math("MULTIPLY", t, 0.04 * half_w))
+    rho = n.vmath("LENGTH", xyz(n, x, y, 0.0))
+    above = n.math("SUBTRACT", z, ground)
+    # The tube's cross-section: taller than it is deep, flattened on the
+    # ground, its distance from the ring's middle line in tube radii.
+    dr = n.math("SUBTRACT", rho, reach)
+    dz = n.math("MULTIPLY", n.math("SUBTRACT", above, lift), 0.85)
+    d = n.math("DIVIDE", n.vmath("LENGTH", xyz(n, dr, dz, 0.0)), n.math("MAXIMUM", tube, 0.01))
+    # The noise rides out with the ring: read at the point scaled by the
+    # ring's own size, plus a roll about the tube.
+    scale = n.math("DIVIDE", 1.0, n.math("MAXIMUM", reach, 0.05))
+    p = n.vmath("ADD", xyz(n, n.math("MULTIPLY", x, scale), n.math("MULTIPLY", y, scale),
+                         n.math("MULTIPLY", n.math("SUBTRACT", above, n.math("MULTIPLY", t, 0.3)), 2.5)), off())
+    lobes = n.voronoi(n.vmath("MULTIPLY", p, (3.2, 3.2, 1.0)), 1.6)
+    small = n.voronoi(n.vmath("MULTIPLY", p, (7.0, 7.0, 2.2)), 1.6)
+    wisp = n.noise(n.vmath("MULTIPLY", p, (2.0, 2.0, 1.0)), 2.5, 6.0)
+    # Each bearing its own reach and swell, so the ring is ragged, not a hoop.
+    swell = n.noise(n.vmath("ADD", xyz(n, n.math("DIVIDE", x, n.math("MAXIMUM", rho, 0.05)),
+                                     n.math("DIVIDE", y, n.math("MAXIMUM", rho, 0.05)), 0.0), off()), 1.6, 3.0)
+    swell = smooth(n, swell, 0.3, 0.7)
+    shape = n.math("SUBTRACT", n.math("ADD", 0.75, n.math("MULTIPLY", swell, 0.5)), d)
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", lobes, 2.0), 0.7))
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", small, 2.0), 0.25))
+    shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", wisp, 0.5), 0.5))
+    body = clamp01(n, n.math("DIVIDE", shape, 0.15))
+    # A low haze left inside the ring, thickest near the ground.
+    inside = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", reach, rho), n.math("MAXIMUM", tube, 0.05)))
+    low = clamp01(n, n.math("SUBTRACT", 1.0, n.math("DIVIDE", above, n.math("MAXIMUM", n.math("MULTIPLY", tube, 1.6), 0.05))))
+    haze = n.math("MULTIPLY", n.math("MULTIPLY", inside, low), n.math("MULTIPLY", smooth(n, wisp, 0.35, 0.7), 0.22))
+    # It thins as it spreads, more toward its end.
+    fade = n.math("POWER", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", t, 0.96)), 1.3)
+    early = n.math("ADD", 0.6, n.math("MULTIPLY", smooth(n, t, 0.0, 0.15), 0.4))
+    density = n.math("MULTIPLY", n.math("MAXIMUM", body, haze), n.math("MULTIPLY", fade, early))
+    density = n.math("MULTIPLY", density, clamp01(n, n.math("MULTIPLY", above, 40.0)))
+    # Darker where thick and near the ground (soil), pale where it thins.
+    shade = n.math("SUBTRACT", fb.albedo[0], n.math("MULTIPLY", n.math("MULTIPLY", body, low), 0.3))
+    n.link(xyz(n, shade, shade, shade), vol.inputs["Color"])
+    n.link(n.math("MULTIPLY", density, fb.density), vol.inputs["Density"])
+    n.link(vol.outputs["Volume"], out.inputs["Volume"])
+    return mat
+
+
 def flash_burst_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     """A flashbang going off, over its first third of a second `t` (0 to 1
     across the cells): a small white-hot core that flares and dies within
@@ -1238,6 +1449,56 @@ FLIPBOOKS: dict[str, Flipbook] = {
         albedo=(0.93, 0.93, 0.93),
         anisotropy=0.35,
         seed=13,
+    ),
+    # Bullet impact jets: five variants (JETS: concrete, wood, dirt, metal,
+    # blood), 16 cells each of 256 px standing on their foot, two atlas rows
+    # per variant (shaders/impact_jet.gdshader).
+    "impact_jet": Flipbook(
+        centre=(0.0, 0.0, 0.0),
+        size=(1.0, 1.0, 1.0),
+        resolution=0,
+        noise=0,
+        frames=80,
+        first=1,
+        step=1,
+        across=8,
+        down=10,
+        cell=256,
+        samples=64,
+        setup=lambda fb: None,
+        procedural=impact_jet_material,
+        loops=5,
+        step_rate=1.0,
+        bounces=1,
+        density=14.0,
+        albedo=(0.9, 0.9, 0.9),
+        anisotropy=0.3,
+        seed=29,
+    ),
+    # A frag's ground ring of dust seen side-on: 16 cells of 512 x 192 px
+    # over its life (shaders/dust_ring.gdshader).
+    "dust_ring": Flipbook(
+        centre=(0.0, 0.0, 0.0),
+        size=(4.0, 4.0, 1.5),
+        resolution=0,
+        noise=0,
+        frames=16,
+        first=1,
+        step=1,
+        across=4,
+        down=4,
+        cell=512,
+        aspect=0.375,
+        samples=64,
+        setup=lambda fb: None,
+        procedural=dust_ring_material,
+        loops=1,
+        step_rate=1.0,
+        bounces=1,
+        density=6.0,
+        albedo=(0.85, 0.85, 0.85),
+        anisotropy=0.25,
+        seed=33,
     ),
     # A frag's dirt jets: one jet over its life, 16 cells of 256 x 512 px
     # standing on their foot (shaders/dirt_burst.gdshader).

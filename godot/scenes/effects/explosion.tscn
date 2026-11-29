@@ -12,6 +12,9 @@
 [ext_resource type="Texture2D" path="res://assets/textures/effects/dirt_jet_a.png" id="8_burst"]
 [ext_resource type="Texture2D" path="res://assets/textures/effects/dirt_jet_b.png" id="8b_burst"]
 [ext_resource type="Shader" path="res://shaders/smoke_screen.gdshader" id="9_billow"]
+[ext_resource type="Shader" path="res://shaders/dust_ring.gdshader" id="10_ring"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/dust_ring_a.png" id="11_ring"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/dust_ring_b.png" id="11b_ring"]
 
 [sub_resource type="ParticleProcessMaterial" id="Process_core"]
 emission_shape = 1
@@ -192,6 +195,54 @@ color_ramp = SubResource("Texture_ring")
 [sub_resource type="QuadMesh" id="Mesh_ring"]
 material = SubResource("Mat_dust")
 size = Vector2(2.6, 2.6)
+
+[sub_resource type="ParticleProcessMaterial" id="Process_ring_sheet"]
+direction = Vector3(0, 1, 0)
+spread = 0.0
+initial_velocity_min = 0.0
+initial_velocity_max = 0.0
+gravity = Vector3(0, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Mat_ring_sheet"]
+render_priority = 1
+shader = ExtResource("10_ring")
+shader_parameter/flipbook = ExtResource("11_ring")
+shader_parameter/flipbook_b = ExtResource("11b_ring")
+shader_parameter/tint = Color(0.62, 0.55, 0.45, 1)
+
+[sub_resource type="QuadMesh" id="Mesh_ring_sheet"]
+material = SubResource("Mat_ring_sheet")
+size = Vector2(8, 3)
+center_offset = Vector3(0, 1.5, 0)
+subdivide_width = 12
+
+[sub_resource type="Gradient" id="Gradient_glare"]
+offsets = PackedFloat32Array(0, 0.1, 0.35, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.6, 1, 1, 1, 0.15, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_glare"]
+gradient = SubResource("Gradient_glare")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Mat_glare"]
+render_priority = 4
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0, 0, 0, 1)
+albedo_texture = SubResource("Texture_glare")
+billboard_mode = 1
+disable_receive_shadows = true
+proximity_fade_enabled = true
+proximity_fade_distance = 1.0
+
+[sub_resource type="QuadMesh" id="Mesh_glare"]
+material = SubResource("Mat_glare")
+size = Vector2(5.0, 5.0)
 
 [sub_resource type="ShaderMaterial" id="Process_debris"]
 resource_local_to_scene = true
@@ -392,6 +443,17 @@ visibility_aabb = AABB(-9, -2, -9, 18, 6, 18)
 process_material = SubResource("Process_ring")
 draw_pass_1 = SubResource("Mesh_ring")
 
+[node name="RingSheet" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+emitting = false
+amount = 1
+lifetime = 6.5
+one_shot = true
+explosiveness = 1.0
+visibility_aabb = AABB(-6, -2, -6, 12, 6, 12)
+process_material = SubResource("Process_ring_sheet")
+draw_pass_1 = SubResource("Mesh_ring_sheet")
+
 [node name="Debris" type="GPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
 material_override = SubResource("Mat_debris")
@@ -450,6 +512,12 @@ explosiveness = 1.0
 visibility_aabb = AABB(-10, -4, -10, 20, 14, 20)
 process_material = SubResource("Process_sparks")
 draw_pass_1 = SubResource("Mesh_spark")
+
+[node name="Glare" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("Mesh_glare")
 
 [node name="Flash" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)

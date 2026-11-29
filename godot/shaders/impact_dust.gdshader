@@ -32,10 +32,16 @@ uniform float stretch_along = 1.6;
 /// Metres the puff is drawn toward the camera from where it is: a blood
 /// mist bursts at a body's skin, and drawn there the body hides half of it.
 uniform float pull = 0.0;
+/// The least angle (radians) the puff spans on screen: far off it is drawn
+/// bigger, so a hit's blood mist still reads at 30 m. 0: true size.
+uniform float min_view = 0.0;
+/// The quad mesh's width (metres), for `min_view`.
+uniform float quad_size = 0.7;
 /// Which puff: 0 dust, 1 dirt, 2 blood mist.
 instance uniform float variant = 0.0;
 
 varying vec3 sun_cell;
+varying float thin;
 
 void vertex() {
 	// The particle's Y follows its flight (align_y): the puff is stretched
@@ -45,6 +51,11 @@ void vertex() {
 	// round puff.
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 origin = MODEL_MATRIX[3].xyz;
+	float grown = max(min_view * distance(CAMERA_POSITION_WORLD, origin) / quad_size / max(size, 1e-4), 1.0);
+	size *= grown;
+	// Drawn bigger, it is thinner, so far off it reads as a puff over the
+	// target rather than a tint across it.
+	thin = clamp(inversesqrt(grown), 0.55, 1.0);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - origin);
 	vec3 axis = MODEL_MATRIX[1].xyz / max(length(MODEL_MATRIX[1].xyz), 1e-4);
 	vec3 along = axis - to_camera * dot(axis, to_camera);
@@ -75,5 +86,5 @@ void fragment() {
 	ALBEDO = COLOR.rgb * lit * light_gain;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	ALPHA = COLOR.a * a.a;
+	ALPHA = COLOR.a * a.a * thin;
 }

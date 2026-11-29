@@ -162,6 +162,12 @@ def write_look(name: str, look: dict) -> None:
     (MATERIALS / f"{name}.tres").write_text("\n".join(lines) + "\n")
 
 
+# Weapon ORM maps import at most this size; the AK pattern's colour maps
+# import as BC7 (see fix_imports).
+WEAPON_ORM_LIMIT = 1024
+WEAPON_ALBEDO_BC7 = ("ak47", "kr12", "lsw6")
+
+
 def fix_imports(assets: Path = REPO / "godot/assets") -> None:
     """Compress world sets, generated world extras (decals, noise, chain-link),
     weapon PBR maps, and the registered Poly Haven prop textures with mipmaps.
@@ -200,6 +206,16 @@ def fix_imports(assets: Path = REPO / "godot/assets") -> None:
             replacements["compress/normal_map=0"] = "compress/normal_map=1"
         else:
             replacements["compress/normal_map=1"] = "compress/normal_map=0"
+        if path.parent.parent == weapons:
+            # Weapon roughness and occlusion read the same at 1K (every gun
+            # is preloaded, so their VRAM adds up); the tiling micro-detail
+            # (tools/weapon_detail.py) carries the close-up roughness.
+            if path.name.endswith("_orm.png.import"):
+                replacements["process/size_limit=0"] = f"process/size_limit={WEAPON_ORM_LIMIT}"
+            # The AK pattern's rear sight fills the aimed picture: its colour
+            # takes BC7, which keeps its gradients free of 4x4 blocks.
+            if path.parent.name in WEAPON_ALBEDO_BC7 and path.name.endswith("_albedo.png.import"):
+                replacements["compress/high_quality=false"] = "compress/high_quality=true"
         new = text
         for old, rep in replacements.items():
             new = new.replace(old, rep)

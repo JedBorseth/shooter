@@ -670,7 +670,8 @@ pub enum HandsOn {
     /// the left hand flat on its case, palms down, fingers along `facing`.
     Keypad,
     /// Each hand (right, left) with its fingers along `reach` and its palm
-    /// toward `palm` (world), in its own shape: a tool in the hand.
+    /// toward `palm` (world), in its own shape: a bottle, a tool, a hand on
+    /// a downed teammate.
     Placed {
         reach: [Vector3; 2],
         palm: [Vector3; 2],
@@ -681,6 +682,8 @@ pub enum HandsOn {
 /// A hand's shape in [`HandsOn::Placed`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grip {
+    /// The index finger extends to push the syrette plunger.
+    Point,
     /// Closed round a handle.
     Wrap,
     /// Flat, fingers together.
@@ -1404,6 +1407,7 @@ impl SoldierPoser {
                 (HandsOn::Placed { shape, .. }, _) => match shape[h] {
                     Grip::Wrap => &KNIFE_FIST,
                     Grip::Flat => &PLANTED,
+                    Grip::Point => &KEY_PRESS,
                 },
             };
             for (f, bones) in finger.iter().enumerate() {

@@ -18,6 +18,7 @@ const BLUR: Shader = preload("res://shaders/menu_blur.gdshader")
 var client: NetClient
 ## Gun Game: the ladder instead of classes.
 var ladder := false
+var survival := false
 var mode_name := "Team Deathmatch"
 ## A line over the Ready button ("1 / 2 ready", "Applies from your next spawn").
 var status := ""
@@ -128,11 +129,13 @@ func _process(_delta: float) -> void:
 	# While editing, the class name is the title, typed in place over the
 	# frame's (which keeps its bracket and context).
 	_frame.title = (
-		class_menu.title_text() if editing else ("Weapon ladder" if ladder else "Create a class")
+		class_menu.title_text()
+		if editing
+		else ("Weapon ladder" if ladder else ("Ready up" if survival else "Create a class"))
 	)
 	if editing:
 		_frame.context = "Create a class  ·  " + mode_name
-	class_menu.visible = not ladder
+	class_menu.visible = not ladder and not survival
 	_ladder_box.visible = ladder
 	var picking: bool = class_menu.picker_open()
 	lobby_teams.set("hidden_by_menu", picking)
@@ -142,7 +145,7 @@ func _process(_delta: float) -> void:
 	ready_button.visible = ready_allowed and not picking
 	_close.get_parent().visible = not editing
 	_select_hint.text = "Select" if class_menu.editing() else "Equip"
-	_select_hint.get_parent().visible = class_menu.editing() or not ladder
+	_select_hint.get_parent().visible = class_menu.editing() or (not ladder and not survival)
 	_back_group.visible = class_menu.editing()
 
 

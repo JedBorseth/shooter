@@ -24,7 +24,7 @@ extends Control
 ## - landed Care Packages, ours cyan and anyone else's white;
 ## - tags along its foot for every UAV and Counter-UAV up, ours cyan and
 ##   the enemy's red.
-## It hides during killcams and on maps without a plan. `Net`
+## It hides during killcams, in Zombies, and on maps without a plan. `Net`
 ## adds it to the match HUD.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
@@ -109,13 +109,22 @@ func _process(delta: float) -> void:
 		visible = false
 		return
 	_find_plan()
+	# Zombies has no minimap, as in Call of Duty.
+	var zombies: bool = client.match_info().mode == "zombies"
 	var ended: bool = client.match_info().phase == "ended"
 	# A custom game's radar off, or hardcore's bare HUD, takes it away.
 	var info := client.match_info()
 	var off: bool = info.get("radar_off", false) or info.get("hardcore", false)
 	# Held scoreboard: the board takes the screen, as in Black Ops 3.
 	var board := Input.is_action_pressed(&"scoreboard")
-	visible = has_plan() and not off and not client.in_killcam() and not ended and not board
+	visible = (
+		has_plan()
+		and not off
+		and not zombies
+		and not client.in_killcam()
+		and not ended
+		and not board
+	)
 	if not visible:
 		return
 	var feet := player.global_position

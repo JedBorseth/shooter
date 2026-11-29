@@ -73,7 +73,7 @@ const SCORCH_SIZE: f32 = 3.4;
 /// close up.
 pub const SHAKE_RADIUS: f32 = 22.0;
 /// Seconds an impact's particles can last; the node is hidden after this.
-const IMPACT_LIFETIME: f32 = 1.4;
+const IMPACT_LIFETIME: f32 = 2.4;
 /// Blood reaches a wall this far behind the target (metres).
 pub const SPLAT_REACH: f32 = 2.0;
 /// A spatter closer than this (metres) to an earlier one replaces it.
@@ -147,10 +147,10 @@ pub const BUDGETS: [Budget; 3] = [
 /// The bullet hole set per impact look (`Surface::impact_key`): each has
 /// four variants (`tools/build_combat_fx.py`).
 const HOLE_CLASSES: [&str; 5] = ["concrete", "metal", "wood", "glass", "dirt"];
-/// A bullet hole decal's width (metres): a hole about 1 cm across in a
-/// crater about 7 cm across and a soot ring round it. Exit holes blow out
-/// wider.
-const HOLE_SIZE: f32 = 0.16;
+/// A bullet hole decal's width (metres): a hole about 1.5 cm across in a
+/// crater about 11 cm across, a ring of pale powder and a soot ring round it.
+/// Exit holes blow out wider.
+const HOLE_SIZE: f32 = 0.2;
 const EXIT_HOLE_SCALE: f32 = 1.5;
 /// A hole in glass is drawn this many times larger, for the spider web of
 /// cracks round it (`tools/build_combat_fx.py`: GLASS_SCALE).

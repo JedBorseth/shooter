@@ -11,6 +11,14 @@
 // weapon further than the sun does.
 global uniform vec4 viewmodel_key;
 global uniform vec4 viewmodel_key_color;
+// The studio specular's colour times its strength (viewmodel_light.gd), and
+// in alpha how open the sky overhead is (0 under a roof).
+global uniform vec4 viewmodel_studio;
+// The renderer reflects the sky on every surface, indoors too (the maps have
+// no reflection probes), so under a roof varnished wood and paint on the
+// weapon mirror a bright sky they cannot see and wash out. Indoors their
+// reflectance (SPECULAR, 0.5 is 4 %) falls to this share.
+const float VIEWMODEL_ROOF_SPECULAR = 0.35;
 
 // How far the sky's light wraps past the weapon's side faces (0 is plain
 // Lambert), and how much of the baked occlusion the key takes: the ORM's
@@ -58,4 +66,66 @@ vec3 viewmodel_key_normal(vec3 normal_map, float depth, vec3 normal, vec3 tangen
 	nm.xy = (normal_map.xy * 2.0 - 1.0) * depth;
 	nm.z = sqrt(max(1.0 - dot(nm.xy, nm.xy), 0.0));
 	return normalize(tangent * nm.x + binormal * nm.y + normal * nm.z);
+}
+
+// ---- Studio specular (weapon only; viewmodel.gdshader) -------------------
+// A first-person weapon in a shipped shooter reads by its specular: a broad
+// highlight of the sky along the top of the receiver and rail, and a hard
+// kicker catching the bevels and the worn edges. The map's own sky reflection
+// on a black, fairly rough finish is a dim 4 % smear, so the weapon adds two
+// lights of its own, as spherical Gaussians reflected through a split-sum
+// approximation of the GGX lobe (so roughness widens and dims them, and
+// energy is conserved): a softbox from the key's direction, and a kicker
+// from ahead of the player, low and to the left, which only grazing faces
+// (edges, bevels, the far side of round parts) reflect toward the eye. Both
+// follow the light the player stands in (`viewmodel_studio`), so they dim
+// under a roof.
+const vec3 VIEWMODEL_KICKER = vec3(-0.55, 0.35, -0.76);
+// A broad strip to the player's right and a little behind, which the
+// receiver's flat sides (facing the eye) reflect as a soft gradient.
+const vec3 VIEWMODEL_STRIP = vec3(0.8, 0.25, 0.55);
+const float VIEWMODEL_STRIP_POWER = 0.6;
+const float VIEWMODEL_STRIP_SHARP = 8.0;
+const float VIEWMODEL_SOFTBOX_POWER = 0.9;
+const float VIEWMODEL_KICKER_POWER = 0.45;
+// The lights' sharpness as spherical Gaussians (a softbox ~25 degrees across,
+// the kicker ~9, so only edges and bevels catch it, not a whole flat).
+const float VIEWMODEL_SOFTBOX_SHARP = 30.0;
+const float VIEWMODEL_KICKER_SHARP = 150.0;
+
+// Karis's analytic fit of the split-sum environment BRDF.
+vec3 viewmodel_env_brdf(vec3 f0, float roughness, float nv) {
+	const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+	const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+	vec4 r = roughness * c0 + c1;
+	float a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+	vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
+	return f0 * ab.x + ab.y;
+}
+
+// A spherical-Gaussian light of power `power` and sharpness `sharp` toward
+// `l`, seen in the mirror direction `r` through a lobe of `roughness`.
+float viewmodel_sg_light(vec3 r, vec3 l, float sharp, float roughness, float power) {
+	float a = max(roughness * roughness, 0.002);
+	float lobe = 2.0 / (a * a);
+	float s = sharp * lobe / (sharp + lobe);
+	return power * s / 6.2832 * exp(s * (dot(r, l) - 1.0));
+}
+
+vec3 viewmodel_studio_light(
+		vec3 normal, vec3 view, mat4 view_matrix, vec3 albedo, float roughness,
+		float metallic, float occlusion) {
+	vec3 r = reflect(-view, normal);
+	vec3 key = normalize((view_matrix * vec4(viewmodel_key.xyz, 0.0)).xyz);
+	float nv = clamp(dot(normal, view), 0.0, 1.0);
+	vec3 f0 = mix(vec3(0.04), albedo, metallic);
+	float lights = viewmodel_sg_light(r, key, VIEWMODEL_SOFTBOX_SHARP, roughness, VIEWMODEL_SOFTBOX_POWER)
+			+ viewmodel_sg_light(r, normalize(VIEWMODEL_KICKER), VIEWMODEL_KICKER_SHARP, roughness, VIEWMODEL_KICKER_POWER)
+			+ viewmodel_sg_light(r, normalize(VIEWMODEL_STRIP), VIEWMODEL_STRIP_SHARP, roughness, VIEWMODEL_STRIP_POWER);
+	// Crevices (the occlusion map) hide the lights more than they hide the
+	// sky's diffuse light: holes and slots stay dark inside.
+	float hidden = occlusion * occlusion * occlusion;
+	// A near-neutral tint: the sky's blue on black metal reads as chrome.
+	vec3 tint = mix(vec3(dot(viewmodel_studio.rgb, vec3(0.2126, 0.7152, 0.0722))), viewmodel_studio.rgb, 0.4);
+	return viewmodel_env_brdf(f0, roughness, nv) * lights * hidden * tint;
 }

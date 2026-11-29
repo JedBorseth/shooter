@@ -8,6 +8,7 @@ objectives is under "Map markers" there.
 | Map | Scene | Server key | Modes in the menu | Built from |
 | --- | --- | --- | --- | --- |
 | Breakwater | `scenes/breakwater.tscn` | `breakwater` | TDM, FFA, Gun Game, CTF, Domination, Hardpoint, Search and Destroy, Free Roam | `tools/breakwater_layout.py` |
+| Warehouse | `scenes/warehouse.tscn` | `warehouse` | Zombies (its own title-screen page) | The restored factory scene; Zombies layout by `tools/warehouse_zombies_layout.py` |
 | Testing Area | `scenes/main.tscn` | `arena` | Its own title-screen item, and the Map row of every match setup but Search and Destroy | `map_testing_area` in `tools/gear_models.py` |
 
 Breakwater is the one multiplayer map. The match setup's map row
@@ -17,6 +18,39 @@ Breakwater with no map row, and Free Roam loads Breakwater straight from the
 title screen. A dedicated server takes `--map breakwater|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
 minimap (`godot/assets/minimaps/`).
+
+## Warehouse
+
+The Zombies map: a corrugated-box plant at night. The hall's north half is
+production (machine lines, the ink room, a catwalk), its south half stock
+(pallet racking, the pick mezzanine, a breach in the roof over the paper-roll
+stockpile), with the two-storey shift office in the north-east corner. Outside
+are the Field (an overgrown lot north and west), the substation pad behind the
+office (walled off: where the start room's zombies come from), and the docks,
+a truck apron 1.25 m below the hall with two trailers backed into its bays.
+
+For Zombies the plant is split into five zones by pallet walls and doors at
+rising prices: the start in the shift office, Production, the Stock Hall, the
+Docks, and the Field. [zombies.md](zombies.md#warehouse) has the plan, the
+prices, and where every machine stands.
+
+**Built with:** the shell (walls, floors, roofs) is Cyclops blocks (the
+`cyclops_level_builder` plugin must be enabled for them to show in the editor
+and in a bake); the factory is the restored photo pass. The Zombies layout,
+its night lights, and the start room's window openings in the north wall are
+written by `tools/warehouse_zombies_layout.py`:
+
+```sh
+python3 tools/warehouse_zombies_layout.py
+tools/bake_lightmaps.sh res://scenes/warehouse.tscn
+godot --headless --path godot --script res://tests/zombies_layout_test.gd
+```
+
+**Look.** Night: a procedural night sky (`shaders/night_sky.gdshader`) over the
+day's horizon strip as a silhouette, baked moonlight, fog and volumetric haze,
+a few sodium night lamps in the bake, flickering work lamps, and the
+high-bays the power switch brings on. The slab and tilt-up walls keep their
+shaders (`shaders/warehouse_floor.gdshader`, `shaders/warehouse_tiltup.gdshader`).
 
 ## Breakwater
 

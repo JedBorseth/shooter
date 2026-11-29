@@ -113,7 +113,13 @@ func _process(delta: float) -> void:
 	# Dead or watching a teammate, the column goes with the rest of our own
 	# cluster (ammo, health).
 	var alive := player == null or not is_instance_valid(player) or player.is_alive()
-	visible = (mode != "gungame" and not off and not client.in_killcam() and not ended and alive)
+	visible = (
+		mode not in ["zombies", "gungame"]
+		and not off
+		and not client.in_killcam()
+		and not ended
+		and alive
+	)
 	_info = client.streak_info()
 	# Under the HUD size setting the piece is scaled: keep it screen-sized.
 	size = get_viewport_rect().size / scale

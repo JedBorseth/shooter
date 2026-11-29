@@ -28,6 +28,7 @@ const BODY_FONT: Font = preload("res://assets/fonts/Barlow-Medium.ttf")
 const BLUR_SHADER := preload("res://shaders/loading_backdrop.gdshader")
 
 const MODE_NAMES := {
+	"zombies": "Zombies",
 	"tdm": "Team Deathmatch",
 	"gungame": "Gun Game",
 	"ffa": "Free-for-all",
@@ -42,6 +43,7 @@ const MODE_NAMES := {
 const SOLO_MODES := ["gungame", "ffa", "practice", "free_roam"]
 const MAP_NAMES := {"breakwater": "Breakwater", "arena": "Testing Area"}
 const MAP_PICTURES := {
+	"warehouse": "res://assets/ui/maps/warehouse.jpg",
 	"breakwater": "res://assets/ui/maps/breakwater.jpg",
 	"arena": "res://assets/ui/maps/arena.jpg",
 }
