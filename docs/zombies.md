@@ -366,7 +366,9 @@ separate blocker.
 
 To rebuild, look at a damaged window and hold use. One board goes up at once,
 then one a second (Black Ops III's `do_post_chunk_repair_delay`). Letting go
-or looking away starts over. Each board pays 10 while the player's running
+or looking away starts over. The server keeps the last known Use state for
+up to 100 ms between input packets, so a brief network gap also preserves
+window repair and teammate revive progress. Each board pays 10 while the player's running
 total for the round stays under 50 times the round number, at most 500
 (`rebuild_barrier_cap_per_round`). As in Black Ops, the board that reaches the
 cap is not paid.

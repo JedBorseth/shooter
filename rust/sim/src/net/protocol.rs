@@ -225,6 +225,7 @@ use crate::zombies::drinks::Drinks;
 // Version 97 added The Big Cat (`crate::big_cat`): `ZombieView::big_cat`
 // (its action, health, and fur mask), `ZombiesEvent::BigCat`, and the
 // yowl's slow in the predicted state (`PlayerState::slowed`).
+// Version 98 includes the remaining lifetime in `ZombiesEvent::PowerUpDropped`.
 pub const PROTOCOL_VERSION: u16 = 98;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
