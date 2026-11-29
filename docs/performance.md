@@ -34,7 +34,11 @@ the daytime multiplayer Warehouse's 4.13 ms worst view on the same card (the
 live work lamps and the power's high-bays). The moon is baked and casts no live
 shadow (`scripts/warehouse.gd`): its cascades over the whole plant cost about
 2.5 ms on Medium. The night sky reads no `TIME`, so it is drawn once, not
-every frame.
+every frame. The night's readable floor of light (the static moon
+and the moonlight spill under the roof, [zombies.md](zombies.md#night-and-apocalyptic-fire))
+is baked only: lit live with their shadows, the eighteen spill spots took
+the worst Medium view from 4.33 to 6.30 ms, so `scripts/baked_lights.gd`
+frees them in the game (4.37 ms, within noise of before).
 
 Breakwater is over the Medium gate because of Medium's own full-screen passes, measured at the worst views of Breakwater and of Slamcity (a city map since cut): ambient occlusion 1.35 to 1.43 ms (nearly all of it the normal and roughness prepass it makes every opaque surface render; its cheapest quality saves nothing), glow 0.72 to 0.78, SMAA 0.65 to 0.79 (FXAA would save 0.45), sun shadows 0.73 to 1.0 (no shorter reach, smaller atlas, or fewer splits moves it), and fog 0.17 to 0.37. Nothing left in the map itself is worth more than 0.2 ms. Getting it under 6.5 ms means turning one of those passes down on Medium, which changes the default look; that waits for the owner.
 

@@ -29,6 +29,37 @@ Zombies matches while the round's zombies keep spawning.
 - **Audio:** `res://assets/audio/zombies/big_cat/{arrival_roar,growl_1..3,hiss_1..2,yowl,swipe_whoosh_1..2,footstep_1..4,pounce_land,smash_wood,hurt_1..3,weakspot_hit,death,purr_loop,arrival_sting}.ogg`
   (missing files are skipped silently).
 
+## In the game
+
+![The Big Cat in Warehouse by a fire, in moonlight, and in the Stock Hall with the power off and on, before and after](media/big-cat-in-game-before-after.jpg)
+
+The game draws the coat the way the studio render does
+(`tools/build_big_cat.py -- --renders`):
+
+- **The coat's tint.** Each surface's texture is multiplied by the
+  `CoatTint` colour attribute: cream, silver-grey, the dark lynx points, the
+  matted and bloodied tufts. Blender's glTF exporter only exports a colour
+  attribute that feeds Base Color directly, which the multiply does not, so
+  the build exports the active one (`export_vertex_color="ACTIVE"`), and
+  `godot/tools/big_cat_import.gd` turns vertex colour on for every surface
+  (Godot's importer set it on only some). Without them the game drew the
+  bare pale atlas, and the body and legs read as white blocks.
+- **The eyes' light.** The eyes glow icy blue in their own material. The
+  light they throw is a faint warm-neutral white (energy 0.55, 0.85 with the
+  weak spot bared), 1.5 m in reach, just in front of the eyes, so it lights
+  the brow, cheeks and muzzle and nothing below the jaw. It was icy blue,
+  1.8 energy over 4.5 m, and sat 0.75 m below the skull (the `head` bone's +Z
+  is up, +Y forward), inside the ruff, which it dyed cyan.
+- **A faint self-fill.** The coat and fur cards emit a little of their own
+  texture, a cool silver-grey (`SELF_FILL` in `big_cat_import.gd`). The
+  night's baked moonlight reaches a moving body only through the lightmap's
+  probes, mostly from above, which left the front of the boss black in
+  moonlight and shade; Black Ops keeps its bosses' silhouettes readable in
+  the dark. Firelight still carries the look.
+
+`CAPTURE_SETS=bigcat` in `godot/tests/capture_zombie_characters.gd` shoots it
+by a fire, in moonlight, in shade with the power off and on, and its face.
+
 ## Call of Duty reference
 
 Follows Treyarch's Black Ops mid-round bosses from the community T6/T7 GSC

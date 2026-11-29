@@ -120,10 +120,36 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   without a depth-buffer copy), vertex-lit rising smoke columns, drifting
   embers, High-only heat shimmer (`shaders/heat_haze.gdshader`), and a strict
   budget of nine shadowless flickering warm `OmniLight3D`s (five on Low).
-  Seventeen static bake-only fire lights (`ZombiesLayout/BakedFireLights`)
-  bake warm firelight bounce into the lightmap, while dim baked moonlight
-  (`0.18`), darkened exterior ground (`warehouse_yard_backdrop.gdshader`),
-  and soot-darkened upper glazing keep the exterior genuinely dark at night.
+  Seventeen bake-only fire lights (`ZombiesLayout/BakedFireLights`)
+  bake warm firelight bounce into the lightmap; a fire with no live light
+  (the roof breach's flames, the Production forklift, the Field truck)
+  bakes its direct light too, so it still throws a warm pool on the floor.
+  Darkened exterior ground (`warehouse_yard_backdrop.gdshader`) and
+  soot-darkened upper glazing keep the exterior dark at night.
+- **A readable floor of light.** Black Ops' night maps are dark and moody
+  but never black where you play: Kino der Toten and Der Riese keep a cool
+  floor of moonlight in every room the fires and lamps do not reach, so a
+  zombie's silhouette and the way ahead always read. Warehouse does the same,
+  all of it baked, so it costs no frame time:
+  - the moon (`ZombiesLayout/Moon`, `0.7`, cool blue-white) is baked with
+    its shadows (`light_bake_mode` static), so it falls through the roof
+    breach and the windows and lights the yards, the Field, and the Docks;
+  - eighteen wide, soft, cool spots under the roof
+    (`ZombiesLayout/MoonSpill`, `MOON_SPILLS` in
+    `tools/warehouse_zombies_layout.py`), moonlight spilling in through the
+    smoke-holed roof and high glazing, light Production, the start room and
+    the Stock Hall where the fires do not reach. They are bake-only
+    (`scripts/baked_lights.gd` frees them in the game), and moving things
+    take their light from the lightmap's probes;
+  - the lightmap's bounce is `0.9` (was `0.6`), and the exposure `1.3`
+    (was `1.12`).
+
+  With the power off, the floor away from the fires sits at about 0.08 to
+  0.2 in display brightness (Rec. 709 luma of the picture) inside, and 0.04 to
+  0.07 outside, against 0.03 to 0.06 before; the power's high-bays still more
+  than double it where they shine. `CAPTURE_SETS=zones` in
+  `godot/tests/capture_zombie_characters.gd` stands zombies at 6, 12, and
+  20 m in front of the player's eye in every zone, with the power off and on.
 - **Burned and bloody dressing.** Reproducible Blender variants
   (`tools/build_warehouse_apocalypse_props.py` into
   `assets/props/warehouse_apocalypse/`) and catalog props dress every zone
@@ -144,6 +170,10 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   power is restored.
 
 ![Warehouse before and after the apocalyptic fire pass](media/warehouse-fire-before-after.jpg)
+
+![Every zone at eye height with the power off and on, before and after the readable floor of light (the shared map viewer, Medium)](media/warehouse-zones-before-after.jpg)
+
+![Zombies at 6, 12, and 20 m in every zone, before and after](media/warehouse-zones-zombies.jpg)
 
 ![Roof breach flames, Production burning aisle, and power-off vs power-on lighting](media/warehouse-fire-highlights.jpg)
 
