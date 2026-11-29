@@ -791,6 +791,203 @@ def author_prone(
     return frames, worst, np.mean(seen, axis=0)
 
 
+# --- Zombies ---------------------------------------------------------------------
+
+# The zombies' own clips, keyed here (neither animation library has them):
+#
+# - `Zombie_Sprint`: Black Ops' sprinters. The sprint's legs, the body bent
+#   well forward over them, the head craned up to look ahead, and the arms
+#   thrown out in front, reaching and flailing on the stride rather than
+#   pumping. Its upper body stays as far forward as the shamble's, where the
+#   hit zones are fitted (`chase::hitbox_pose`).
+# - `Zombie_Lunge`: the attack, 1.0 s, a lunging two-handed swipe. It rears
+#   back with the right arm raised (0.22 s), throws its weight forward on a
+#   short step and rakes the right hand down and across at the server's hit
+#   (`ZombieRules::attack_windup`, 0.45 s), backhands with the left
+#   (0.6 s), then settles back into its hunch.
+# - `Zombie_Stagger`: a heavy hit (`chase::STAGGER_SECONDS`, 0.5 s): the
+#   body snaps back and twists, the head whips, the arms fly out, a foot
+#   steps back to catch it on buckling knees, and it lurches forward again.
+#
+# Keys are character space (+Z forward, +X the zombie's left, +Y up):
+# torso pitch forward and twist toward the zombie's right (degrees), the
+# hips' shift (m), the feet's (m, from where they stand), and arm directions
+# (shoulder to elbow, elbow to wrist; the right arm's x mirrors the left's).
+# The sprint's extra lean puts the spine about as far forward as the hit
+# zones' walking hunch (`hitbox::HUNCH_ANGLE`, 40°, with the sprint's own).
+ZOMBIE_SPRINT_LEAN = 30.0
+ZOMBIE_SPRINT_HEAD = -32.0
+ZOMBIE_REACH = np.array([0.14, -0.22, 0.97])
+ZOMBIE_FOREARM = np.array([0.06, -0.02, 1.0])
+LUNGE_SECONDS = 1.0
+LUNGE_FRAMES = 31
+LUNGE_KEYS = {
+    "pitch": [(0.0, 25.0), (0.22, 12.0), (0.45, 48.0), (0.6, 42.0), (1.0, 25.0)],
+    "twist": [(0.0, 0.0), (0.22, 12.0), (0.45, -10.0), (0.6, -6.0), (1.0, 0.0)],
+    "hips": [(0.0, (0, 0, 0)), (0.22, (0, -0.02, -0.04)), (0.45, (0, -0.09, 0.12)), (0.6, (0, -0.08, 0.1)), (1.0, (0, -0.02, 0.0))],
+    "foot_R": [(0.0, (0, 0, 0)), (0.22, (0, 0.0, 0.0)), (0.34, (0, 0.07, 0.12)), (0.45, (0, 0, 0.2)), (0.7, (0, 0, 0.2)),
+               (0.86, (0, 0.05, 0.1)), (1.0, (0, 0, 0))],
+    "foot_L": [(0.0, (0, 0, 0)), (1.0, (0, 0, 0))],
+    # Arm directions: (time, upper arm, forearm) for the right arm, then the left.
+    "arm_R": [(0.0, (-0.22, -0.42, 0.88), (-0.12, -0.12, 1.0)), (0.22, (-0.4, 0.85, -0.3), (-0.1, 0.8, 0.45)),
+              (0.45, (0.2, -0.45, 0.85), (0.45, -0.55, 0.7)), (0.6, (0.3, -0.85, 0.3), (0.35, -0.9, 0.1)),
+              (1.0, (-0.22, -0.42, 0.88), (-0.12, -0.12, 1.0))],
+    # Both hands: the left rears up with the right and rakes down a beat
+    # after it.
+    "arm_L": [(0.0, (0.22, -0.42, 0.88), (0.12, -0.12, 1.0)), (0.25, (0.45, 0.8, -0.25), (0.15, 0.85, 0.45)),
+              (0.5, (-0.15, -0.5, 0.85), (-0.4, -0.55, 0.7)), (0.65, (-0.25, -0.85, 0.3), (-0.3, -0.9, 0.1)),
+              (1.0, (0.22, -0.42, 0.88), (0.12, -0.12, 1.0))],
+    "head": [(0.0, -14.0), (0.22, -4.0), (0.45, -30.0), (0.6, -26.0), (1.0, -14.0)],
+}
+STAGGER_SECONDS = 0.6
+STAGGER_FRAMES = 19
+STAGGER_KEYS = {
+    "pitch": [(0.0, 25.0), (0.12, -14.0), (0.28, -6.0), (0.45, 38.0), (0.6, 25.0)],
+    "twist": [(0.0, 0.0), (0.12, -20.0), (0.28, -12.0), (0.6, 0.0)],
+    "hips": [(0.0, (0, 0, 0)), (0.12, (0, -0.05, -0.08)), (0.28, (0, -0.08, -0.11)), (0.45, (0, -0.05, -0.02)), (0.6, (0, 0, 0))],
+    "foot_R": [(0.0, (0, 0, 0)), (0.1, (0, 0.06, -0.06)), (0.22, (0, 0, -0.12)), (0.45, (0, 0, -0.12)), (0.6, (0, 0, -0.04))],
+    "foot_L": [(0.0, (0, 0, 0)), (0.6, (0, 0, 0))],
+    "arm_R": [(0.0, (-0.22, -0.42, 0.88), (-0.12, -0.12, 1.0)), (0.12, (-0.55, -0.45, -0.55), (-0.35, -0.2, -0.6)),
+              (0.28, (-0.55, -0.55, -0.25), (-0.4, -0.3, 0.3)), (0.45, (-0.3, -0.3, 0.9), (-0.15, -0.1, 1.0)),
+              (0.6, (-0.22, -0.42, 0.88), (-0.12, -0.12, 1.0))],
+    "arm_L": [(0.0, (0.22, -0.42, 0.88), (0.12, -0.12, 1.0)), (0.12, (0.6, -0.25, -0.5), (0.35, 0.2, -0.5)),
+              (0.28, (0.6, -0.45, -0.2), (0.4, -0.2, 0.35)), (0.45, (0.3, -0.35, 0.9), (0.15, -0.1, 1.0)),
+              (0.6, (0.22, -0.42, 0.88), (0.12, -0.12, 1.0))],
+    "head": [(0.0, -14.0), (0.08, 14.0), (0.2, 6.0), (0.45, -24.0), (0.6, -14.0)],
+}
+SPINE = ("DEF-spine.001", "DEF-spine.002", "DEF-spine.003")
+ARMS = {"L": ("DEF-upper_arm.L", "DEF-forearm.L", "DEF-hand.L"), "R": ("DEF-upper_arm.R", "DEF-forearm.R", "DEF-hand.R")}
+
+
+def unit(v) -> np.ndarray:
+    v = np.asarray(v, dtype=np.float64)
+    return v / np.linalg.norm(v)
+
+
+def pose_zombie(skel: Skeleton, start: dict, pitch: float, twist: float, head: float, hips_shift: np.ndarray,
+                arms: dict[str, tuple[np.ndarray, np.ndarray]], feet: dict[str, np.ndarray] | None,
+                spine_bones=SPINE) -> tuple[dict, float]:
+    """One frame from `start`: the spine bent forward by `pitch` and turned
+    right by `twist` (degrees, shared up the spine), the neck and head by
+    `head`, the hips shifted, each arm's upper arm and forearm pointed along
+    its pair of directions, and, with `feet`, each ankle held on its start
+    position plus that offset by two-bone IK. Returns the pose and the worst
+    IK miss (m)."""
+    x = np.array([1.0, 0.0, 0.0])
+    g = skel.globals(start)
+    hips = skel.index["DEF-hips"]
+    spine = [skel.index[n] for n in spine_bones]
+    neck, head_i = skel.index["DEF-neck"], skel.index["DEF-head"]
+    bend = axis_angle(x, math.radians(pitch / len(spine))) @ yaw(math.radians(twist / len(spine)))
+    deltas = {i: bend for i in spine}
+    look = axis_angle(x, math.radians(head / 2.0))
+    deltas[neck] = look
+    deltas[head_i] = look
+    aims = {}
+    for side, (upper, fore) in arms.items():
+        u_i, f_i, h_i = (skel.index[n] for n in ARMS[side])
+        aims[u_i] = (f_i, unit(upper))
+        aims[f_i] = (h_i, unit(fore))
+    legs = {s: [skel.index[f"DEF-thigh.{s}"], skel.index[f"DEF-shin.{s}"], skel.index[f"DEF-foot.{s}"]] for s in "LR"}
+    order = sorted(range(len(skel.nodes)), key=lambda i: depth(skel, i))
+    fingers = {i for i, n in enumerate(skel.nodes) if n["name"].startswith(("DEF-f_", "DEF-thumb"))}
+
+    def fk(extra: dict) -> tuple[dict, dict]:
+        rot, pos = {}, {}
+        for i in order:
+            r_loc, t_loc = skel.local(start, i)
+            if i in fingers:
+                # Open, spread hands (the rest pose's), clawing, not the
+                # clips' fists.
+                r_loc = quat_to_mat(np.asarray(skel.nodes[i].get("rotation", [0.0, 0.0, 0.0, 1.0]), dtype=np.float64))
+            if i in skel.parent:
+                pr, pt = rot[skel.parent[i]], pos[skel.parent[i]]
+                r, t = pr @ r_loc, pr @ t_loc + pt
+            else:
+                r, t = r_loc, t_loc
+            if i == hips:
+                t = t + hips_shift
+            if i in extra:
+                r = extra[i] @ r
+            if i in deltas:
+                r = deltas[i] @ r
+            if i in aims:
+                child, want = aims[i]
+                r = between(r @ skel.local(start, child)[1], want) @ r
+            rot[i], pos[i] = r, t
+        return rot, pos
+
+    rot, pos = fk({})
+    worst = 0.0
+    if feet is not None:
+        extra = {}
+        for s in "LR":
+            thigh, shin, foot = legs[s]
+            target = g[foot][1] + np.asarray(feet[s], dtype=np.float64)
+            hinge = rot[thigh][:, 0]
+            thigh_turn, shin_turn, miss = solve_leg(pos[thigh], pos[shin], pos[foot], hinge, target)
+            worst = max(worst, miss)
+            extra[thigh] = thigh_turn
+            extra[shin] = shin_turn @ thigh_turn.T
+            # The foot stays as it stood, flat on the ground.
+            extra[foot] = g[foot][0] @ (shin_turn @ rot[foot]).T
+        rot, pos = fk(extra)
+    out = dict(start)
+    for i in order:
+        if i in skel.parent:
+            pr, pt = rot[skel.parent[i]], pos[skel.parent[i]]
+        else:
+            pr, pt = np.eye(3), np.zeros(3)
+        if (i, "rotation") in start:
+            out[(i, "rotation")] = mat_to_quat(pr.T @ rot[i])
+        if i == hips:
+            out[(i, "translation")] = pr.T @ (pos[i] - pt)
+    return out, worst
+
+
+def keyed_arm(t: float, keys) -> tuple[np.ndarray, np.ndarray]:
+    upper = keyed(t, [(k[0], unit(k[1])) for k in keys])
+    fore = keyed(t, [(k[0], unit(k[2])) for k in keys])
+    return unit(upper), unit(fore)
+
+
+def author_zombie_sprint(skel: Skeleton, base: Clip) -> tuple[list[dict], float]:
+    """The sprinter, on the sprint's own frames and stride phase: legs as
+    they are, the upper body bent forward over them, the arms reaching out in
+    front and flailing on the stride."""
+    frames = []
+    for k in range(base.frames):
+        t = k / (base.frames - 1)
+        start = base.sample(t)
+        arms = {}
+        for side, sx, phase in (("L", 1.0, 0.0), ("R", -1.0, 0.5)):
+            swing = math.sin(math.tau * (t + phase))
+            flail = math.sin(math.tau * (2.0 * t + phase + 0.2))
+            upper = ZOMBIE_REACH * np.array([sx, 1.0, 1.0]) + np.array([0.08 * sx * flail, 0.28 * swing, -0.12 * swing])
+            fore = ZOMBIE_FOREARM * np.array([sx, 1.0, 1.0]) + np.array([0.12 * sx * flail, 0.35 * swing + 0.1, 0.0])
+            arms[side] = (upper, fore)
+        twist = 8.0 * math.sin(math.tau * t)
+        pose, _ = pose_zombie(skel, start, ZOMBIE_SPRINT_LEAN, twist, ZOMBIE_SPRINT_HEAD, np.zeros(3), arms, None)
+        frames.append(pose)
+    return frames, 0.0
+
+
+def author_zombie_oneshot(skel: Skeleton, idle: Clip, keys: dict, seconds: float, count: int) -> tuple[list[dict], float]:
+    """A one-shot (the lunge or the stagger) from the idle's first pose."""
+    start = idle.sample(0.0)
+    frames, worst = [], 0.0
+    for k in range(count):
+        t = seconds * k / (count - 1)
+        arms = {s: keyed_arm(t, keys[f"arm_{s}"]) for s in "LR"}
+        feet = {s: keyed(t, [(a, np.asarray(b, dtype=np.float64)) for a, b in keys[f"foot_{s}"]]) for s in "LR"}
+        hips = keyed(t, [(a, np.asarray(b, dtype=np.float64)) for a, b in keys["hips"]])
+        pose, miss = pose_zombie(skel, start, keyed(t, keys["pitch"]), keyed(t, keys["twist"]), keyed(t, keys["head"]),
+                                 hips, arms, feet)
+        worst = max(worst, miss)
+        frames.append(pose)
+    return frames, worst
+
+
 def write(src: Gltf, clips: list[tuple[str, list[dict], Clip]], path: Path) -> None:
     w = Writer()
     copy_rig(src, w)
@@ -850,6 +1047,17 @@ def main(argv: list[str] | None = None) -> None:
         if args.report:
             print(f"{name} miss {worst * 100:.1f} cm, eyes {np.round(eyes, 3)}")
         clips.append((name, frames, Authored(idle.order, 1.0)))
+    sprint = Clip(src, "Sprint_Loop")
+    frames, _ = author_zombie_sprint(skel, sprint)
+    clips.append(("Zombie_Sprint", frames, sprint))
+    for name, keys, seconds, count in (("Zombie_Lunge", LUNGE_KEYS, LUNGE_SECONDS, LUNGE_FRAMES),
+                                       ("Zombie_Stagger", STAGGER_KEYS, STAGGER_SECONDS, STAGGER_FRAMES)):
+        frames, worst = author_zombie_oneshot(skel, idle, keys, seconds, count)
+        if worst > 0.01 and not args.report:
+            raise SystemExit(f"{name}: IK misses its foot target by {worst * 100:.1f} cm")
+        if args.report:
+            print(f"{name} miss {worst * 100:.1f} cm")
+        clips.append((name, frames, Authored(idle.order, seconds)))
     write(src, clips, args.out)
 
 

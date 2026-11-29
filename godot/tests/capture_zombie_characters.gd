@@ -318,9 +318,21 @@ func _zombie_states() -> void:
 		_frame(at, yaw + 1.1, 2.6)
 		await _move(zombie, 0.0, 15)
 		zombie.net_swing()
-		await _seconds(0.35)
+		# The lunge: rearing back, the hit (0.45 s), the backhand.
+		await _seconds(0.2)
+		await _shot("zombie_%s_attack_windup" % stage)
+		await _seconds(0.23)
 		await _shot("zombie_%s_attack" % stage)
+		await _seconds(0.17)
+		await _shot("zombie_%s_attack_follow" % stage)
 		await _seconds(0.6)
+		# A heavy hit staggers it.
+		zombie.react_to_hit(Vector3(-sin(yaw), 0, -cos(yaw)), false, at, 2, 12.0)
+		await _seconds(0.12)
+		await _shot("zombie_%s_stagger" % stage)
+		await _seconds(0.25)
+		await _shot("zombie_%s_stagger_late" % stage)
+		await _seconds(0.5)
 		var hit := Vector3(-sin(yaw), 0, -cos(yaw))
 		# The rig leaves the zombie for the corpse yard as it falls.
 		var rig := zombie.get_node("Soldier")
