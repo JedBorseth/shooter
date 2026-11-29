@@ -1965,6 +1965,12 @@ impl SoldierRig {
                     for i in 0..mesh.get_blend_shape_count() {
                         mesh.set_blend_shape_value(i, face.blend(i as usize));
                     }
+                } else if self.zombie {
+                    let [r, g, b] = palette::zombie_hair(seed);
+                    mesh.set_instance_shader_parameter(
+                        "hair_colour",
+                        &Vector3::new(r, g, b).to_variant(),
+                    );
                 }
                 recolour(mesh, team);
             }

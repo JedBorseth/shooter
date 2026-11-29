@@ -747,7 +747,13 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   wears its body's clothes in its own colours (`recolour` in
   `shaders/character.gdshader`: the shirt and the trousers each turned round
   the hue wheel, saturated, and darkened by the zombie's seed), so a horde of
-  five bodies reads as many people.
+  five bodies reads as many people. Each zombie's painted crop and stubble take
+  a hair colour from its seed (`palette::zombie_hair`: any of the soldiers'
+  colours, greyed by death and ash), dead skin is dry and dull (rougher, but
+  for blood and the mouth), and zombies draw two-sided (`TWO_SIDED`, a copy of
+  the shader made in `palette.rs`), so a torn neckline, cuff, or hem shows the
+  garment's dark inside instead of a hole through the body, which is removed
+  under the clothes.
 - **Eyes.** A zombie's eyes burn amber, as Black Ops' zombies' do (Black Ops
   III's Shadows of Evil and The Giant: two hot points that read across a dark
   map before the body does). The eyeballs glow in the character shader, and a

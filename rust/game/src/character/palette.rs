@@ -246,6 +246,23 @@ pub fn face(seed: u64, team: Team) -> Option<Face> {
     })
 }
 
+/// A zombie's hair colour from its seed: any of the soldiers' colours, greyed
+/// and dulled by death and ash (the zombie bodies' painted crops all draw in
+/// the shader's hair colour, so without this every zombie was dark brown).
+pub fn zombie_hair(seed: u64) -> [f32; 3] {
+    let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
+    x = (x ^ (x >> 31)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x ^= x >> 29;
+    let [r, g, b] = HAIR_COLOURS[(x % HAIR_COLOURS.len() as u64) as usize];
+    let grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let ash = 0.3 + 0.3 * ((x >> 20) % 100) as f32 / 99.0;
+    [
+        r + (grey - r) * ash,
+        g + (grey - g) * ash,
+        b + (grey - b) * ash,
+    ]
+}
+
 thread_local! {
     static CHARACTER: RefCell<HashMap<(Team, Kit, bool), Gd<ShaderMaterial>>> =
         RefCell::new(HashMap::new());
@@ -254,6 +271,7 @@ thread_local! {
     static FIRST_PERSON_CLIP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
     static HOUND_EYE_GLOW: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
+    static ZOMBIE_SHADER: RefCell<Option<Gd<Shader>>> = const { RefCell::new(None) };
 }
 
 /// Release engine objects before GDExtension shutdown, rather than at thread exit.
@@ -261,6 +279,7 @@ pub fn clear_cache() {
     CHARACTER.with_borrow_mut(|cache| cache.clear());
     EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
     HOUND_EYE_GLOW.with_borrow_mut(|eyes| *eyes = None);
+    ZOMBIE_SHADER.with_borrow_mut(|shader| *shader = None);
 }
 
 const CHARACTER_SHADER: &str = "res://shaders/character.gdshader";
@@ -281,6 +300,34 @@ pub fn clip_first_person_lens(on: bool) {
             }
         }
     });
+}
+
+/// Zombies draw `character.gdshader` two-sided (`TWO_SIDED`): their necklines
+/// are cut open and their hems torn, and with the body removed under the
+/// clothes a one-sided garment showed straight through to the far side.
+fn zombie_shader() -> Gd<Shader> {
+    ZOMBIE_SHADER.with_borrow_mut(|cache| {
+        cache
+            .get_or_insert_with(|| {
+                let source = load::<Shader>(CHARACTER_SHADER);
+                let code = source.get_code().to_string();
+                if !code.contains("render_mode cull_back,") {
+                    godot_warn!("{CHARACTER_SHADER}: no cull_back to make a two-sided copy from");
+                    return source;
+                }
+                let code = code
+                    .replacen("render_mode cull_back,", "render_mode cull_disabled,", 1)
+                    .replacen(
+                        "shader_type spatial;",
+                        "shader_type spatial;\n#define TWO_SIDED",
+                        1,
+                    );
+                let mut shader = Shader::new_gd();
+                shader.set_code(&code);
+                shader
+            })
+            .clone()
+    })
 }
 
 fn first_person_shader(clip: bool) -> Gd<Shader> {
@@ -341,6 +388,8 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
     m.set_name(&format!("{team:?}_{kit:?}"));
     m.set_shader(&if viewmodel {
         first_person_shader(FIRST_PERSON_CLIP.with(std::cell::Cell::get))
+    } else if matches!(kit, Kit::Zombie(_)) {
+        zombie_shader()
     } else {
         load::<Shader>(CHARACTER_SHADER)
     });
@@ -506,6 +555,14 @@ mod tests {
             assert_eq!(kit.unwrap().dir(), *dir);
         }
         assert_eq!(Kit::from_material_name("character_zombie_z"), None);
+    }
+
+    #[test]
+    fn zombies_hair_varies() {
+        let colours: std::collections::HashSet<[u32; 3]> = (0..64u64)
+            .map(|seed| zombie_hair(seed).map(|c| (c * 1e5) as u32))
+            .collect();
+        assert!(colours.len() > 8);
     }
 
     #[test]

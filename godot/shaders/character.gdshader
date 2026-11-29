@@ -15,6 +15,9 @@
 // - Per character (`variant`): skin tone, wear, and for zombies how filthy
 //   their clothes are (zombie clothes are darkened and dirtied, mud up the
 //   legs, and their skin drained to a lifted, sallow pallor).
+// - Zombies draw with a two-sided copy compiled with TWO_SIDED
+//   (rust/game/src/character/palette.rs: `zombie_shader`): their torn,
+//   open necklines and hems show the garment's dark inside instead of a hole.
 // - The first-person arms draw with a copy compiled with VIEWMODEL_KEY
 //   (rust/game/src/viewmodel.rs: `first_person_shader`), which adds the
 //   first-person key light the weapon gets; every other character compiles
@@ -205,6 +208,9 @@ void fragment() {
 			float rot = noise(UV * 40.0 + variant * 2.1);
 			vec3 sick = mix(vec3(0.9, 1.0, 0.86), vec3(1.0, 0.88, 0.96), fract(variant * 0.813));
 			base *= sick * (0.8 + 0.2 * (1.0 - rot));
+			// Dead skin is dry and dull, not oily: rougher everywhere but
+			// where the bake left it wet (blood, the mouth).
+			rough = mix(rough, 0.78, smoothstep(0.35, 0.6, rough) * 0.7);
 		}
 	} else if (zombie > 0.0 && role != EYES) {
 		// Each zombie's garments in their own colour (shirt and trousers
@@ -274,6 +280,16 @@ void fragment() {
 #ifdef VIEWMODEL_KEY
 	vec3 n = viewmodel_key_normal(NORMAL_MAP, normal_strength, NORMAL, TANGENT, BINORMAL);
 	glow += viewmodel_key_light(n, VIEW, VIEW_MATRIX, base, rough, metal, orm.r);
+#endif
+#ifdef TWO_SIDED
+	if (!FRONT_FACING) {
+		// The inside of a garment, seen through a torn neckline, a cuff, or a
+		// hem: a dark, unlit lining rather than a hole to the far side.
+		ALBEDO *= 0.12;
+		AO = 0.15;
+		ROUGHNESS = 1.0;
+		glow = vec3(0.0);
+	}
 #endif
 	EMISSION = glow;
 }
