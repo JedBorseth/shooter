@@ -9,7 +9,8 @@
 [ext_resource type="Shader" path="res://shaders/debris.gdshader" id="5_debris"]
 [ext_resource type="Shader" path="res://shaders/spark.gdshader" id="6_spark"]
 [ext_resource type="Shader" path="res://shaders/dirt_burst.gdshader" id="7_dirt"]
-[ext_resource type="Texture2D" path="res://assets/textures/effects/dirt_burst_4x4.png" id="8_burst"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/dirt_jet_a.png" id="8_burst"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/dirt_jet_b.png" id="8b_burst"]
 [ext_resource type="Shader" path="res://shaders/smoke_screen.gdshader" id="9_billow"]
 
 [sub_resource type="ParticleProcessMaterial" id="Process_core"]
@@ -64,7 +65,7 @@ shader_parameter/flipbook = ExtResource("3_flipbook")
 shader_parameter/flipbook_b = ExtResource("3b_flipbook")
 shader_parameter/first_frame = 0
 shader_parameter/last_frame = 7
-shader_parameter/fire_energy = 4.5
+shader_parameter/fire_energy = 3.4
 shader_parameter/fire_edge = Color(1, 0.42, 0.1, 1)
 shader_parameter/fire_core = Color(1, 0.8, 0.45, 1)
 shader_parameter/cooling = Vector2(0.55, 1.0)
@@ -79,9 +80,9 @@ size = Vector2(2.4, 2.4)
 [sub_resource type="ParticleProcessMaterial" id="Process_dirt"]
 particle_flag_align_y = true
 emission_shape = 1
-emission_sphere_radius = 0.35
+emission_sphere_radius = 0.3
 direction = Vector3(0, 1, 0)
-spread = 26.0
+spread = 17.0
 initial_velocity_min = 0.6
 initial_velocity_max = 1.4
 gravity = Vector3(0, 0, 0)
@@ -94,15 +95,16 @@ scale_max = 1.25
 render_priority = 1
 shader = ExtResource("7_dirt")
 shader_parameter/flipbook = ExtResource("8_burst")
-shader_parameter/tint = Color(0.6, 0.52, 0.42, 1)
-shader_parameter/shadow = 0.85
+shader_parameter/flipbook_b = ExtResource("8b_burst")
+shader_parameter/tint = Color(0.46, 0.4, 0.33, 1)
+shader_parameter/light_gain = 1.9
 shader_parameter/opacity = 1.0
 shader_parameter/ease = 0.55
 shader_parameter/ground_fade = 0.4
 
 [sub_resource type="QuadMesh" id="Mesh_dirt"]
 material = SubResource("Mat_dirt")
-size = Vector2(1.6, 4.0)
+size = Vector2(1.9, 4.0)
 center_offset = Vector3(0, 1.95, 0)
 
 [sub_resource type="Curve" id="Curve_billow_grow"]
@@ -175,11 +177,11 @@ gradient = SubResource("Gradient_ring")
 direction = Vector3(1, 0.05, 0)
 spread = 180.0
 flatness = 0.95
-initial_velocity_min = 3.0
-initial_velocity_max = 6.5
+initial_velocity_min = 4.5
+initial_velocity_max = 8.0
 gravity = Vector3(0, 0.05, 0)
-damping_min = 5.0
-damping_max = 7.0
+damping_min = 7.0
+damping_max = 9.0
 angle_min = -180.0
 angle_max = 180.0
 scale_min = 0.8
@@ -189,7 +191,7 @@ color_ramp = SubResource("Texture_ring")
 
 [sub_resource type="QuadMesh" id="Mesh_ring"]
 material = SubResource("Mat_dust")
-size = Vector2(2.1, 2.1)
+size = Vector2(2.6, 2.6)
 
 [sub_resource type="ShaderMaterial" id="Process_debris"]
 resource_local_to_scene = true
@@ -198,8 +200,8 @@ shader_parameter/spread_degrees = 55.0
 shader_parameter/speed_min = 4.0
 shader_parameter/speed_max = 14.0
 shader_parameter/gravity = 14.0
-shader_parameter/scale_min = 0.7
-shader_parameter/scale_max = 2.2
+shader_parameter/scale_min = 0.9
+shader_parameter/scale_max = 3.2
 shader_parameter/bounce = 0.25
 shader_parameter/friction = 0.5
 shader_parameter/base_color = Color(0.34, 0.3, 0.25, 1)
@@ -208,6 +210,105 @@ shader_parameter/color_jitter = 0.4
 [sub_resource type="StandardMaterial3D" id="Mat_debris"]
 vertex_color_use_as_albedo = true
 roughness = 1.0
+
+[sub_resource type="ShaderMaterial" id="Process_clods"]
+resource_local_to_scene = true
+shader = ExtResource("5_debris")
+shader_parameter/spread_degrees = 48.0
+shader_parameter/speed_min = 5.0
+shader_parameter/speed_max = 11.0
+shader_parameter/gravity = 13.0
+shader_parameter/scale_min = 3.0
+shader_parameter/scale_max = 5.0
+shader_parameter/bounce = 0.15
+shader_parameter/friction = 0.35
+shader_parameter/base_color = Color(0.44, 0.38, 0.3, 1)
+shader_parameter/color_jitter = 0.3
+shader_parameter/trail_rate = 14.0
+shader_parameter/trail_time = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_clods"]
+vertex_color_use_as_albedo = true
+roughness = 1.0
+
+[sub_resource type="Curve" id="Curve_trail_grow"]
+_data = [Vector2(0, 0.3), 0.0, 1.6, 0, 0, Vector2(1, 1.0), 0.2, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="Texture_trail_grow"]
+curve = SubResource("Curve_trail_grow")
+
+[sub_resource type="Gradient" id="Gradient_trail"]
+offsets = PackedFloat32Array(0, 0.1, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.75, 1, 1, 1, 0.35, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="Texture_trail"]
+gradient = SubResource("Gradient_trail")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_trail"]
+spread = 180.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.4
+gravity = Vector3(0, -0.4, 0)
+damping_min = 1.0
+damping_max = 2.0
+angle_min = -180.0
+angle_max = 180.0
+scale_min = 0.7
+scale_max = 1.2
+scale_curve = SubResource("Texture_trail_grow")
+color_ramp = SubResource("Texture_trail")
+
+[sub_resource type="QuadMesh" id="Mesh_trail"]
+material = SubResource("Mat_dust")
+size = Vector2(0.7, 0.7)
+
+[sub_resource type="Curve" id="Curve_haze_grow"]
+max_value = 2.0
+_data = [Vector2(0, 0.7), 0.0, 1.4, 0, 0, Vector2(1, 1.7), 0.4, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="Texture_haze_grow"]
+curve = SubResource("Curve_haze_grow")
+
+[sub_resource type="Gradient" id="Gradient_haze"]
+offsets = PackedFloat32Array(0, 0.15, 0.7, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.6, 1, 1, 1, 0.45, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="Texture_haze"]
+gradient = SubResource("Gradient_haze")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_haze"]
+emission_shape = 1
+emission_sphere_radius = 1.0
+direction = Vector3(1, 0.25, 0)
+spread = 180.0
+flatness = 0.6
+initial_velocity_min = 0.6
+initial_velocity_max = 1.4
+gravity = Vector3(0.15, 0.08, 0)
+damping_min = 0.8
+damping_max = 1.2
+angle_min = -180.0
+angle_max = 180.0
+scale_min = 0.9
+scale_max = 1.2
+scale_curve = SubResource("Texture_haze_grow")
+color_ramp = SubResource("Texture_haze")
+
+[sub_resource type="ShaderMaterial" id="Mat_haze"]
+shader = ExtResource("9_billow")
+shader_parameter/flipbook = ExtResource("4_cloud")
+shader_parameter/flipbook_b = ExtResource("4b_cloud")
+shader_parameter/tint = Color(0.66, 0.6, 0.51, 1)
+shader_parameter/opacity = 0.42
+shader_parameter/frame_rate = 1.5
+shader_parameter/size_scale = 1.0
+shader_parameter/ground_fade = 1.2
+
+[sub_resource type="QuadMesh" id="Mesh_haze"]
+material = SubResource("Mat_haze")
+size = Vector2(5.5, 5.5)
 
 [sub_resource type="ParticleProcessMaterial" id="Process_sparks"]
 particle_flag_align_y = true
@@ -283,7 +384,7 @@ draw_pass_1 = SubResource("Mesh_column")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
 cast_shadow = 0
 emitting = false
-amount = 7
+amount = 10
 lifetime = 6.5
 one_shot = true
 explosiveness = 1.0
@@ -302,6 +403,41 @@ one_shot = true
 explosiveness = 1.0
 visibility_aabb = AABB(-12, -4, -12, 24, 16, 24)
 process_material = SubResource("Process_debris")
+
+[node name="Clods" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+material_override = SubResource("Mat_clods")
+cast_shadow = 0
+emitting = false
+amount = 14
+sub_emitter = NodePath("../ClodTrail")
+lifetime = 5.0
+one_shot = true
+explosiveness = 1.0
+visibility_aabb = AABB(-12, -4, -12, 24, 16, 24)
+process_material = SubResource("Process_clods")
+
+[node name="ClodTrail" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+emitting = false
+amount = 64
+lifetime = 1.6
+local_coords = false
+visibility_aabb = AABB(-14, -4, -14, 28, 18, 28)
+process_material = SubResource("Process_trail")
+draw_pass_1 = SubResource("Mesh_trail")
+
+[node name="Haze" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+cast_shadow = 0
+emitting = false
+amount = 4
+lifetime = 14.0
+one_shot = true
+explosiveness = 0.6
+visibility_aabb = AABB(-16, -3, -16, 32, 14, 32)
+process_material = SubResource("Process_haze")
+draw_pass_1 = SubResource("Mesh_haze")
 
 [node name="Sparks" type="GPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)

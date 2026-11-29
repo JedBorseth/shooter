@@ -62,10 +62,11 @@ pub const CHARGE_BLAST_SIZE: f32 = 2.5;
 pub const CHARGE_SHAKE_SIZE: f32 = 5.2;
 /// Flashbang pops playing at once; a third reuses the older.
 const FLASHES: usize = 2;
-/// Explosions playing at once; a fourth reuses the oldest.
-const EXPLOSIONS: usize = 3;
-/// Seconds an explosion's particles last (its smoke column the longest).
-const EXPLOSION_LIFETIME: f32 = 5.5;
+/// Explosions playing at once; a fifth reuses the oldest.
+const EXPLOSIONS: usize = 4;
+/// Seconds an explosion's particles last (its lingering haze the longest:
+/// a frag's dust hangs over the spot for a good while, as in Call of Duty).
+const EXPLOSION_LIFETIME: f32 = 14.5;
 /// A frag's scorch mark across (metres), and how deep it projects.
 const SCORCH_SIZE: f32 = 3.4;
 /// Within this distance (metres) an explosion shakes the camera, hardest

@@ -122,6 +122,18 @@ class Flipbook:
     # Cycles volume settings: step size (relative) and scattering bounces.
     step_rate: float = 0.5
     bounces: int = 2
+    # Cell height over width (1: square cells). The domain's size z over
+    # size x should match.
+    aspect: float = 1.0
+    # Store the glow as is (premultiplied: light added over what is behind,
+    # whatever the coverage) instead of divided by coverage. For light that
+    # burns in thin gas (a flash's core and sparks), where dividing by the
+    # small coverage blows the glow up.
+    glow_premultiplied: bool = False
+
+    @property
+    def cell_h(self) -> int:
+        return int(round(self.cell * self.aspect))
 
 
 def reset(fb: Flipbook) -> None:
@@ -137,7 +149,7 @@ def reset(fb: Flipbook) -> None:
     scene.cycles.max_bounces = 4
     scene.cycles.seed = fb.seed
     scene.render.resolution_x = fb.cell
-    scene.render.resolution_y = fb.cell
+    scene.render.resolution_y = fb.cell_h
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = True
     scene.view_settings.view_transform = "Standard"
@@ -547,24 +559,29 @@ def pack(fb: Flipbook, name: str) -> None:
     # brightest well-covered pixels land near the top of the range.
     lit_all = np.concatenate([(l / np.maximum(a, 1e-3)[..., None])[a > 0.5] for a, l, _ in cells])
     lit_scale = 0.95 / max(np.percentile(lit_all.max(axis=1), 99.7), 1e-6)
-    emit_all = np.concatenate([(e / np.maximum(a, 1e-3))[a > 0.2] for a, _, e in cells])
+    if fb.glow_premultiplied:
+        emit_all = np.concatenate([e[e > 1e-4] for _, _, e in cells])
+    else:
+        emit_all = np.concatenate([(e / np.maximum(a, 1e-3))[a > 0.2] for a, _, e in cells])
     emit_peak = np.percentile(emit_all, 99.8) if emit_all.size and emit_all.max() > 1e-4 else 0.0
     log(f"{name}: lit scale {lit_scale:.3f}, emission peak {emit_peak:.3f}")
-    size = fb.cell
-    atlas_a = np.zeros((fb.down * size, fb.across * size, 4), np.float32)
+    size, tall = fb.cell, fb.cell_h
+    atlas_a = np.zeros((fb.down * tall, fb.across * size, 4), np.float32)
     atlas_b = np.zeros_like(atlas_a)
     for i, (alpha, lit, emit) in enumerate(cells):
         a = np.clip(alpha * fb.coverage_gain, 0.0, 1.0)
         safe = np.maximum(alpha, 1e-3)[..., None]
         colour = grow(np.clip(lit / safe * lit_scale, 0.0, 1.0), alpha)
         glow = np.zeros_like(alpha)
-        if emit_peak > 0:
+        if emit_peak > 0 and fb.glow_premultiplied:
+            glow = np.clip(emit / emit_peak, 0.0, 1.0)
+        elif emit_peak > 0:
             glow = grow(np.clip(emit[..., None] / safe / emit_peak, 0.0, 1.0), alpha)[..., 0]
         y, x = divmod(i, fb.across)
         cell_a = np.dstack([srgb(colour[..., 0:3]), a])
         cell_b = np.dstack([srgb(colour[..., 3:6]), np.sqrt(np.clip(glow, 0.0, 1.0))])
-        atlas_a[y * size : (y + 1) * size, x * size : (x + 1) * size] = cell_a
-        atlas_b[y * size : (y + 1) * size, x * size : (x + 1) * size] = cell_b
+        atlas_a[y * tall : (y + 1) * tall, x * size : (x + 1) * size] = cell_a
+        atlas_b[y * tall : (y + 1) * tall, x * size : (x + 1) * size] = cell_b
     out = CACHE / name if name.endswith("_quick") else OUT_DIR
     out.mkdir(parents=True, exist_ok=True)
     save_png(out / f"{name}_a.png", atlas_a)
@@ -860,6 +877,224 @@ def puff_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     return mat
 
 
+def keyed_life(n: "Nodes", mat: bpy.types.Material, first: int, last: int):
+    """A value keyed linearly from 0 at frame `first` to 1 at `last`."""
+    node = n.add("ShaderNodeValue")
+    node.outputs[0].default_value = 0.0
+    node.outputs[0].keyframe_insert("default_value", frame=first)
+    node.outputs[0].default_value = 1.0
+    node.outputs[0].keyframe_insert("default_value", frame=last)
+    for fc in mat.node_tree.animation_data.action.fcurves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"
+    return node.outputs[0]
+
+
+def smooth(n: "Nodes", v, a: float, b: float):
+    """Smoothstep of `v` from `a` to `b`."""
+    x = n.math("MINIMUM", n.math("MAXIMUM", n.math("DIVIDE", n.math("SUBTRACT", v, a), b - a), 0.0), 1.0)
+    return n.math("MULTIPLY", n.math("MULTIPLY", x, x), n.math("SUBTRACT", 3.0, n.math("MULTIPLY", x, 2.0)))
+
+
+def clamp01(n: "Nodes", v):
+    return n.math("MINIMUM", n.math("MAXIMUM", v, 0.0), 1.0)
+
+
+def xyz(n: "Nodes", x, y, z):
+    node = n.add("ShaderNodeCombineXYZ")
+    for socket, v in zip(("X", "Y", "Z"), (x, y, z)):
+        if isinstance(v, (int, float)):
+            node.inputs[socket].default_value = v
+        else:
+            n.link(v, node.inputs[socket])
+    return node.outputs[0]
+
+
+def dirt_jet_material(fb: Flipbook, loop: int) -> bpy.types.Material:
+    """A jet of dirt a frag throws up out of the ground, over its life `t`
+    (0 to 1 across the cells), standing on the bottom of a tall cell: a
+    dense column of packed clods that shoots up and swells into a ragged
+    head, its clods tearing apart as it climbs, then thinning to streaky
+    dust. The noise rides with the dirt (read in the jet's own stretched
+    frame), so the clods are flung up and pulled long instead of sliding
+    through a fixed pattern. Its height and width over the life follow the
+    quad's (`shaders/dirt_burst.gdshader`): top at 0.36 + 0.62 g of the cell
+    and width 0.6 + 0.6 g, g = 1 - (1 - t)^2.4."""
+    rng = random.Random(fb.seed * 31 + loop)
+    mat = bpy.data.materials.new("DirtJet")
+    mat.use_nodes = True
+    n = Nodes(mat)
+    n.nodes.clear()
+    out = n.add("ShaderNodeOutputMaterial")
+    vol = n.add("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (*fb.albedo, 1.0)
+    vol.inputs["Anisotropy"].default_value = fb.anisotropy
+    vol.inputs["Density Attribute"].default_value = ""
+    t = keyed_life(n, mat, 1, fb.across * fb.down)
+    sep = n.add("ShaderNodeSeparateXYZ")
+    n.link(n.add("ShaderNodeTexCoord").outputs["Object"], sep.inputs[0])
+    x, y, z = sep.outputs["X"], sep.outputs["Y"], sep.outputs["Z"]
+    # Cell units: x and y -0.5..0.5 across, z -1..1 up; h 0 at the foot.
+    h = n.math("MULTIPLY", n.math("ADD", z, 1.0), 0.5)
+    g = n.math("SUBTRACT", 1.0, n.math("POWER", n.math("SUBTRACT", 1.0, t), 2.4))
+    top = n.math("MULTIPLY", n.math("ADD", 0.36, n.math("MULTIPLY", g, 0.62)), 0.93)
+    half = n.math("MULTIPLY", n.math("MINIMUM", n.math("ADD", 0.6, n.math("MULTIPLY", g, 0.6)), 1.0), 0.42)
+    hn = n.math("DIVIDE", h, top)
+    # The jet's own frame: across in units of its width, up in units of its
+    # height (so features stretch as it climbs), plus a slow churn.
+    def off():
+        return (rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50))
+    churn = n.math("MULTIPLY", t, 0.6)
+    p = xyz(n, n.math("DIVIDE", x, half), n.math("DIVIDE", y, half), n.math("ADD", n.math("MULTIPLY", hn, 2.6), churn))
+    # Narrow at the foot, swelling to a head two thirds up, rounded on top.
+    flare = n.math("ADD", 0.28, n.math("MULTIPLY", smooth(n, hn, 0.0, 0.7), 0.72))
+    over = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", hn, 0.68), 0.32))
+    cap = n.math("POWER", n.math("MAXIMUM", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", over, over)), 0.0), 0.5)
+    radius = n.math("MULTIPLY", flare, cap)
+    ux, uy = n.math("DIVIDE", x, half), n.math("DIVIDE", y, half)
+    rad = n.vmath("LENGTH", xyz(n, ux, uy, 0.0))
+    # Fingers: the dirt leaves in streaks fanning out, so the outline is a
+    # crown of plumes of different reach (noise read on the direction out
+    # from the axis, stretched up the jet).
+    inv = n.math("DIVIDE", 1.0, n.math("MAXIMUM", rad, 0.08))
+    fingers = n.noise(n.vmath("ADD", xyz(n, n.math("MULTIPLY", ux, inv), n.math("MULTIPLY", uy, inv), n.math("MULTIPLY", hn, 0.7)), off()), 1.7, 3.0)
+    fingers = smooth(n, fingers, 0.3, 0.7)
+    # The direction turns fast near the axis: fade the fingers out there.
+    near = smooth(n, rad, 0.05, 0.45)
+    fingers = n.math("ADD", 0.5, n.math("MULTIPLY", n.math("SUBTRACT", fingers, 0.5), near))
+    radius = n.math("MULTIPLY", radius, n.math("ADD", 0.5, n.math("MULTIPLY", fingers, 0.85)))
+    reach = n.math("ADD", 0.78, n.math("MULTIPLY", fingers, 0.3))
+    big = n.voronoi(n.vmath("ADD", n.vmath("MULTIPLY", p, (1.3, 1.3, 1.0)), off()), 1.6)
+    clods = n.voronoi(n.vmath("ADD", n.vmath("MULTIPLY", p, (3.4, 3.4, 2.2)), off()), 1.6)
+    streak = n.noise(n.vmath("ADD", n.vmath("MULTIPLY", p, (2.2, 2.2, 0.7)), off()), 2.5, 6.0)
+    fine = n.noise(n.vmath("ADD", p, off()), 8.0, 6.0)
+    shape = n.math("SUBTRACT", 1.0, n.math("DIVIDE", rad, n.math("MAXIMUM", radius, 0.02)))
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", big, 2.0), 0.9))
+    shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", streak, 0.5), 0.6))
+    shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.35))
+    # Nothing below the foot; each plume stops at its own reach.
+    shape = n.math("MINIMUM", shape, n.math("MULTIPLY", n.math("SUBTRACT", reach, hn), 3.0))
+    shape = n.math("MINIMUM", shape, n.math("MULTIPLY", h, 20.0))
+    body = clamp01(n, n.math("DIVIDE", shape, 0.1))
+    # Tearing: as the jet climbs the dirt pulls apart, higher up first, into
+    # streaks of dust with gaps between them.
+    tear = clamp01(n, n.math("ADD", n.math("MULTIPLY", smooth(n, t, 0.1, 0.7), 1.0), n.math("MULTIPLY", hn, 0.3)))
+    tear = n.math("MULTIPLY", tear, 0.92)
+    dust = n.math("MULTIPLY", smooth(n, streak, 0.45, 0.75), 0.4)
+    kept = n.math("ADD", n.math("SUBTRACT", 1.0, tear), n.math("MULTIPLY", tear, dust))
+    # Clods: dense lumps riding the plumes and flung past their edge, which
+    # stay solid while the dust round them tears.
+    clod = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", 0.3, clods), 0.06))
+    clod = n.math("MULTIPLY", clod, clamp01(n, n.math("DIVIDE", n.math("ADD", shape, 0.45), 0.2)))
+    clod = n.math("MULTIPLY", clod, smooth(n, hn, 0.15, 0.5))
+    # Thin dust fraying off the jet's edge.
+    fringe = clamp01(n, n.math("DIVIDE", n.math("ADD", shape, 0.3), 0.3))
+    fringe = n.math("MULTIPLY", fringe, n.math("MULTIPLY", smooth(n, streak, 0.4, 0.8), 0.12))
+    # Late in its life the clods have fallen out and the dust thins away.
+    late = n.math("SUBTRACT", 1.0, n.math("MULTIPLY", smooth(n, t, 0.55, 1.0), 0.8))
+    clod = n.math("MULTIPLY", clod, n.math("SUBTRACT", 1.0, smooth(n, t, 0.5, 0.85)))
+    density = n.math("MAXIMUM", n.math("MAXIMUM", n.math("MULTIPLY", body, kept), fringe), clod)
+    density = n.math("MULTIPLY", density, late)
+    # The foot is thin: the quad rises off the ground as it plays, and a
+    # dense foot would show a straight cut there.
+    density = n.math("MULTIPLY", density, n.math("ADD", 0.15, n.math("MULTIPLY", smooth(n, hn, 0.0, 0.3), 0.85)))
+    # Soil is dark where it is thick (the core and the clods) and pale where
+    # it has thinned to dust.
+    thick = n.math("MAXIMUM", clod, n.math("MULTIPLY", body, n.math("SUBTRACT", 1.0, tear)))
+    shade = n.math("SUBTRACT", fb.albedo[0], n.math("MULTIPLY", thick, 0.45))
+    n.link(xyz(n, shade, shade, shade), vol.inputs["Color"])
+    n.link(n.math("MULTIPLY", density, fb.density), vol.inputs["Density"])
+    n.link(vol.outputs["Volume"], out.inputs["Volume"])
+    return mat
+
+
+def flash_burst_material(fb: Flipbook, loop: int) -> bpy.types.Material:
+    """A flashbang going off, over its first third of a second `t` (0 to 1
+    across the cells): a small white-hot core that flares and dies within
+    the first few frames, a spray of thin bright rays (sparks of burning
+    filler flung out in straight lines) that shoot outward and go out, and a
+    ball of grey smoke that bursts out round the core, lit from inside while
+    the core burns, and keeps swelling as the light dies. The core's and the
+    rays' light is the volume's own glow (the b atlas's alpha), the smoke's
+    six-way lit like the other gas flipbooks."""
+    rng = random.Random(fb.seed * 31 + loop)
+    mat = bpy.data.materials.new("FlashBurst")
+    mat.use_nodes = True
+    n = Nodes(mat)
+    n.nodes.clear()
+    out = n.add("ShaderNodeOutputMaterial")
+    vol = n.add("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (*fb.albedo, 1.0)
+    vol.inputs["Anisotropy"].default_value = fb.anisotropy
+    vol.inputs["Density Attribute"].default_value = ""
+    vol.inputs["Emission Color"].default_value = (1.0, 0.97, 0.93, 1.0)
+    t = keyed_life(n, mat, 1, fb.across * fb.down)
+    coords = n.add("ShaderNodeTexCoord").outputs["Object"]
+    def off():
+        return (rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50))
+    r = n.vmath("LENGTH", coords)
+    g = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("MULTIPLY", t, -6.0)))
+    # The core: a tiny hot ball, flaring then dying over the first quarter.
+    core_r = n.math("ADD", 0.07, n.math("MULTIPLY", g, 0.18))
+    core = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", core_r, r), 0.05))
+    core_heat = n.math("EXPONENT", n.math("MULTIPLY", t, -9.0))
+    # Rays: a scatter of directions (cells of a Voronoi on the unit sphere),
+    # each a thin line out from the core to a reach that shoots out and
+    # stops, burning out from the core outward.
+    inv = n.math("DIVIDE", 1.0, n.math("MAXIMUM", r, 0.02))
+    unit = n.add("ShaderNodeVectorMath", operation="SCALE")
+    n.link(coords, unit.inputs[0])
+    n.link(inv, unit.inputs["Scale"])
+    rays = n.add("ShaderNodeTexVoronoi", voronoi_dimensions="3D", feature="F1")
+    rays.inputs["Scale"].default_value = 7.0
+    rays.inputs["Randomness"].default_value = 0.9
+    n.link(n.vmath("ADD", unit.outputs["Vector"], off()), rays.inputs["Vector"])
+    # Distance to the ray's own direction, in radians-ish, scaled by how
+    # far out: the line stays thin along its length.
+    line = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", 0.07, rays.outputs["Distance"]), 0.03))
+    # Each ray its own length (the cell's random colour).
+    sep = n.add("ShaderNodeSeparateColor")
+    n.link(rays.outputs["Color"], sep.inputs[0])
+    reach = n.math("MULTIPLY", n.math("ADD", 0.45, n.math("MULTIPLY", sep.outputs[0], 0.55)), n.math("MINIMUM", n.math("MULTIPLY", t, 4.0), 1.0))
+    keep = n.math("GREATER_THAN", sep.outputs[1], 0.45)
+    along = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", reach, r), 0.12))
+    # Burning out: the inner part of each ray goes dark first.
+    lit_from = n.math("MULTIPLY", n.math("MAXIMUM", n.math("SUBTRACT", t, 0.15), 0.0), 1.4)
+    inner = clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", r, lit_from), 0.1))
+    ray_heat = n.math("MULTIPLY", n.math("SUBTRACT", 1.0, smooth(n, t, 0.25, 0.7)), 1.0)
+    spark = n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", line, along), n.math("MULTIPLY", keep, inner)), ray_heat)
+    spark = n.math("MULTIPLY", spark, clamp01(n, n.math("DIVIDE", n.math("SUBTRACT", r, 0.06), 0.05)))
+    # The smoke: a ball of packed lobes bursting out fast, then swelling
+    # slowly, thinning a little.
+    size = n.math("ADD", 0.12, n.math("MULTIPLY", g, 0.5))
+    scaled = n.add("ShaderNodeVectorMath", operation="SCALE")
+    n.link(coords, scaled.inputs[0])
+    n.link(n.math("DIVIDE", 1.0, size), scaled.inputs["Scale"])
+    p = scaled.outputs["Vector"]
+    phase = n.math("MULTIPLY", t, math.pi * 0.6)
+    big = n.voronoi(n.circle(p, phase, 0.25, 1, (0, 2), off()), 2.0)
+    small = n.voronoi(n.circle(n.vmath("SCALE", p, scale=2.2), phase, 0.4, 1, (1, 2), off()), 2.2)
+    fine = n.noise(n.circle(p, phase, 0.3, 1, (0, 2), off()), 8.0, 6.0)
+    pr = n.vmath("LENGTH", p)
+    shape = n.math("SUBTRACT", 0.95, pr)
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", big, 2.0), 0.7))
+    shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", small, 2.0), 0.3))
+    shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.2))
+    body = clamp01(n, n.math("DIVIDE", shape, 0.1))
+    fringe = clamp01(n, n.math("DIVIDE", n.math("ADD", shape, 0.15), 0.15))
+    fringe = n.math("MULTIPLY", fringe, n.math("MULTIPLY", fine, 0.3))
+    smoke = n.math("MAXIMUM", body, fringe)
+    # Thin at first (the burst is mostly light), thickening as it cools.
+    smoke = n.math("MULTIPLY", smoke, n.math("ADD", 0.25, n.math("MULTIPLY", smooth(n, t, 0.0, 0.5), 0.75)))
+    glow = n.math("ADD", n.math("MULTIPLY", n.math("MULTIPLY", core, core_heat), 1.0), n.math("MULTIPLY", spark, 1.5))
+    n.link(n.math("MULTIPLY", glow, fb.glow), vol.inputs["Emission Strength"])
+    # The core and the rays are light, not smoke: they hide little.
+    density = n.math("ADD", n.math("MULTIPLY", smoke, fb.density), n.math("MULTIPLY", n.math("ADD", core, spark), 4.0))
+    n.link(density, vol.inputs["Density"])
+    n.link(vol.outputs["Volume"], out.inputs["Volume"])
+    return mat
+
+
 FLIPBOOKS: dict[str, Flipbook] = {
     # The smoke grenade's billows (and the flashbang's puff and the frag's
     # dust): two different balls of thick smoke, each a seamless 16-cell
@@ -934,6 +1169,58 @@ FLIPBOOKS: dict[str, Flipbook] = {
         albedo=(0.93, 0.93, 0.93),
         anisotropy=0.35,
         seed=13,
+    ),
+    # A frag's dirt jets: one jet over its life, 16 cells of 256 x 512 px
+    # standing on their foot (shaders/dirt_burst.gdshader).
+    "dirt_jet": Flipbook(
+        centre=(0.0, 0.0, 0.0),
+        size=(1.0, 1.0, 2.0),
+        resolution=0,
+        noise=0,
+        frames=16,
+        first=1,
+        step=1,
+        across=4,
+        down=4,
+        cell=256,
+        aspect=2.0,
+        samples=64,
+        setup=lambda fb: None,
+        procedural=dirt_jet_material,
+        loops=1,
+        step_rate=1.0,
+        bounces=1,
+        density=40.0,
+        albedo=(0.75, 0.75, 0.75),
+        anisotropy=0.2,
+        seed=21,
+    ),
+    # A flashbang's burst: 16 cells of 256 px over its first third of a
+    # second (shaders/flash_burst.gdshader); the b atlas's glow is the core
+    # and the rays.
+    "flash_burst": Flipbook(
+        centre=(0.0, 0.0, 0.0),
+        size=(2.0, 2.0, 2.0),
+        resolution=0,
+        noise=0,
+        frames=16,
+        first=1,
+        step=1,
+        across=4,
+        down=4,
+        cell=256,
+        samples=96,
+        setup=lambda fb: None,
+        procedural=flash_burst_material,
+        loops=1,
+        step_rate=0.5,
+        bounces=2,
+        density=9.0,
+        albedo=(0.8, 0.8, 0.8),
+        anisotropy=0.3,
+        glow=60.0,
+        glow_premultiplied=True,
+        seed=17,
     ),
 }
 

@@ -5,23 +5,21 @@
 [ext_resource type="Shader" path="res://shaders/smoke_screen.gdshader" id="3_cloud_shader"]
 [ext_resource type="Texture2D" path="res://assets/textures/effects/smoke_cloud_a.png" id="4_cloud"]
 [ext_resource type="Texture2D" path="res://assets/textures/effects/smoke_cloud_b.png" id="4b_cloud"]
-[ext_resource type="Texture2D" path="res://assets/textures/effects/muzzle_flash_8x8.png" id="5_flash"]
+[ext_resource type="Shader" path="res://shaders/flash_burst.gdshader" id="5_burst_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/flash_burst_a.png" id="5_flash"]
+[ext_resource type="Texture2D" path="res://assets/textures/effects/flash_burst_b.png" id="5b_flash"]
+[ext_resource type="PackedScene" path="res://assets/equipment/flash/flash.glb" id="6_canister"]
 
-[sub_resource type="StandardMaterial3D" id="Mat_burst"]
-transparency = 1
-blend_mode = 1
-shading_mode = 0
-albedo_color = Color(6, 6, 6, 1)
-albedo_texture = ExtResource("5_flash")
-uv1_scale = Vector3(0.125, 0.125, 1)
-billboard_mode = 1
-disable_receive_shadows = true
-proximity_fade_enabled = true
-proximity_fade_distance = 0.6
+[sub_resource type="ShaderMaterial" id="Mat_burst"]
+render_priority = 2
+shader = ExtResource("5_burst_shader")
+shader_parameter/flipbook = ExtResource("5_flash")
+shader_parameter/flipbook_b = ExtResource("5b_flash")
+shader_parameter/glow_energy = 22.0
 
 [sub_resource type="QuadMesh" id="Mesh_burst"]
 material = SubResource("Mat_burst")
-size = Vector2(3.2, 3.2)
+size = Vector2(2.6, 2.6)
 
 [sub_resource type="Gradient" id="Gradient_halo"]
 offsets = PackedFloat32Array(0, 0.12, 0.4, 1)
@@ -54,8 +52,8 @@ size = Vector2(4.5, 4.5)
 particle_flag_align_y = true
 direction = Vector3(0, 1, 0)
 spread = 100.0
-initial_velocity_min = 5.0
-initial_velocity_max = 12.0
+initial_velocity_min = 3.5
+initial_velocity_max = 8.0
 gravity = Vector3(0, -9.8, 0)
 scale_min = 0.6
 scale_max = 1.3
@@ -63,23 +61,25 @@ scale_max = 1.3
 [sub_resource type="ShaderMaterial" id="Mat_spark"]
 render_priority = 1
 shader = ExtResource("2_spark")
-shader_parameter/color = Color(0.95, 0.95, 1, 1)
-shader_parameter/energy = 4.0
+shader_parameter/color = Color(1, 0.88, 0.66, 1)
+shader_parameter/energy = 4.5
 
 [sub_resource type="QuadMesh" id="Mesh_spark"]
 material = SubResource("Mat_spark")
 size = Vector2(0.012, 0.18)
 
 [sub_resource type="Curve" id="Curve_puff_grow"]
-_data = [Vector2(0, 0.35), 0.0, 2.0, 0, 0, Vector2(1, 1.25), 0.3, 0.0, 0, 0]
+max_value = 2.0
+_data = [Vector2(0, 0.4), 0.0, 2.2, 0, 0, Vector2(0.3, 0.95), 0.6, 0.6, 0, 0, Vector2(1, 1.3), 0.2, 0.0, 0, 0]
+point_count = 3
 point_count = 2
 
 [sub_resource type="CurveTexture" id="Texture_puff_grow"]
 curve = SubResource("Curve_puff_grow")
 
 [sub_resource type="Gradient" id="Gradient_puff"]
-offsets = PackedFloat32Array(0, 0.05, 0.4, 1)
-colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.75, 1, 1, 1, 0.45, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.06, 0.45, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.8, 1, 1, 1, 0.5, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_puff"]
 gradient = SubResource("Gradient_puff")
@@ -89,11 +89,11 @@ emission_shape = 1
 emission_sphere_radius = 0.25
 direction = Vector3(0, 1, 0)
 spread = 90.0
-initial_velocity_min = 0.6
-initial_velocity_max = 1.6
-gravity = Vector3(0, 0.25, 0)
-damping_min = 1.5
-damping_max = 2.5
+initial_velocity_min = 0.8
+initial_velocity_max = 2.0
+gravity = Vector3(0.08, 0.18, 0)
+damping_min = 2.0
+damping_max = 3.0
 angle_min = -180.0
 angle_max = 180.0
 scale_min = 0.8
@@ -105,18 +105,52 @@ color_ramp = SubResource("Texture_puff")
 shader = ExtResource("3_cloud_shader")
 shader_parameter/flipbook = ExtResource("4_cloud")
 shader_parameter/flipbook_b = ExtResource("4b_cloud")
-shader_parameter/tint = Color(0.8, 0.8, 0.79, 1)
+shader_parameter/tint = Color(0.78, 0.76, 0.72, 1)
 shader_parameter/opacity = 0.95
 shader_parameter/rounding = 0.6
 shader_parameter/cloud_radius = 1.2
 shader_parameter/variation = 0.5
-shader_parameter/ragged = 0.5
+shader_parameter/ragged = 0.75
 shader_parameter/frame_rate = 4.0
 shader_parameter/ground_fade = 0.4
 
 [sub_resource type="QuadMesh" id="Mesh_puff"]
 material = SubResource("Mat_puff")
-size = Vector2(1.9, 1.9)
+size = Vector2(1.45, 1.45)
+
+[sub_resource type="Gradient" id="Gradient_wisp"]
+offsets = PackedFloat32Array(0, 0.15, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.5, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="Texture_wisp"]
+gradient = SubResource("Gradient_wisp")
+
+[sub_resource type="Curve" id="Curve_wisp_grow"]
+max_value = 3.0
+_data = [Vector2(0, 0.4), 0.0, 2.0, 0, 0, Vector2(1, 2.4), 1.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="Texture_wisp_grow"]
+curve = SubResource("Curve_wisp_grow")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_wisp"]
+direction = Vector3(0, 1, 0)
+spread = 15.0
+initial_velocity_min = 0.4
+initial_velocity_max = 0.7
+gravity = Vector3(0.1, 0.25, 0)
+damping_min = 0.2
+damping_max = 0.4
+angle_min = -180.0
+angle_max = 180.0
+scale_min = 0.8
+scale_max = 1.1
+scale_curve = SubResource("Texture_wisp_grow")
+color_ramp = SubResource("Texture_wisp")
+
+[sub_resource type="QuadMesh" id="Mesh_wisp"]
+material = SubResource("Mat_puff")
+size = Vector2(0.45, 0.45)
 
 [node name="Flashbang" type="Node3D"]
 visible = false
@@ -139,7 +173,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 cast_shadow = 0
 emitting = false
 amount = 20
-lifetime = 0.5
+lifetime = 0.9
 one_shot = true
 explosiveness = 1.0
 visibility_aabb = AABB(-6, -2, -6, 12, 8, 12)
@@ -150,8 +184,8 @@ draw_pass_1 = SubResource("Mesh_spark")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
 cast_shadow = 0
 emitting = false
-amount = 8
-lifetime = 2.6
+amount = 6
+lifetime = 4.5
 one_shot = true
 explosiveness = 0.95
 visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
@@ -166,3 +200,17 @@ light_energy = 0.0
 light_specular = 0.5
 omni_range = 14.0
 omni_attenuation = 1.2
+
+[node name="Canister" type="Node3D" parent="."]
+visible = false
+
+[node name="Model" parent="Canister" instance=ExtResource("6_canister")]
+
+[node name="Wisp" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+emitting = false
+amount = 12
+lifetime = 2.4
+visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
+process_material = SubResource("Process_wisp")
+draw_pass_1 = SubResource("Mesh_wisp")
