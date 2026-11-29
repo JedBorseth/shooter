@@ -608,16 +608,11 @@ def sleeve(human, frames: dict, side: str, ease: float = 0.012, slack: float = 0
     bm.to_mesh(obj.data)
     bm.free()
 
-    # The forearm's last 15 cm relaxes longest, so the sleeve bunches above
-    # the cuff the way a sleeve pushed against a glove does.
-    bunching = obj.vertex_groups.new(name="bunch")
-    for r in range(rings):
-        k = float(smoothstep(0.15, 0.04, (1.0 - r / (rings - 1)) * length))
-        if k > 0:
-            bunching.add(list(range(r * segs, (r + 1) * segs)), k, "REPLACE")
+    # The forearm's last 15 cm is cut longer and pushed back up, so the
+    # sleeve bunches above the cuff the way a sleeve pushed against a glove
+    # does.
     cuff_rings = int(math.ceil(0.027 / (length / (rings - 1))))
-    simulate(obj, human, rings, segs, slack, bunch, frames_to_run, cuff_rings)
-    obj.vertex_groups.remove(obj.vertex_groups["bunch"])
+    simulate(obj, human, rings, segs, slack, bunch, frames_to_run, cuff_rings, axis=arm, length=length)
     shade_smooth(obj)
 
     # A UV map: one island per sleeve, cut along the underside.
@@ -652,47 +647,40 @@ def sleeve(human, frames: dict, side: str, ease: float = 0.012, slack: float = 0
     return obj, high
 
 
-def simulate(obj, human, rings: int, segs: int, slack: float, bunch: float, frames_to_run: int, cuff_rings: int = 2):
+def simulate(obj, human, rings: int, segs: int, slack: float, bunch: float, frames_to_run: int, cuff_rings: int = 2,
+             axis=None, length: float = 0.0, reach: float = 0.15):
     """Cloth relaxing `slack` longer than the arm, pinned at the shoulder and
-    along the cuff band, so it buckles into folds against the arm."""
-    pin = obj.vertex_groups.new(name="pin")
-    ends = [i for i in range(segs * 2)] + [i for i in range((rings - cuff_rings) * segs, rings * segs)]
-    pin.add(ends, 1.0, "REPLACE")
-    col = human.modifiers.new("collision", "COLLISION")
-    human.collision.thickness_outer = 0.003
-    human.collision.cloth_friction = 8.0
-    cloth = obj.modifiers.new("cloth", "CLOTH")
-    s = cloth.settings
-    s.quality = 8
-    s.mass = 0.15
-    s.tension_stiffness = 15
-    s.compression_stiffness = 15
-    s.shear_stiffness = 5
-    s.bending_stiffness = 0.15
-    s.shrink_min = -slack
-    s.shrink_max = -bunch
-    s.vertex_group_shrink = "bunch"
-    s.vertex_group_mass = "pin"
-    s.pin_stiffness = 1.0
-    s.effector_weights.gravity = 0.15
-    cloth.collision_settings.use_self_collision = True
-    cloth.collision_settings.self_distance_min = 0.002
-    cloth.collision_settings.distance_min = 0.003
-    scene = bpy.context.scene
-    cloth.point_cache.frame_start = 1
-    cloth.point_cache.frame_end = frames_to_run
-    scene.frame_start = 1
-    scene.frame_end = frames_to_run
-    for f in range(1, frames_to_run + 1):
-        scene.frame_set(f)
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.modifier_apply(modifier=cloth.name)
-    scene.frame_set(1)
-    human.modifiers.remove(col)
-    obj.vertex_groups.remove(obj.vertex_groups["pin"])
+    along the cuff band, so it buckles into folds against the arm
+    (blender_cloth). The last `reach` above the cuff is cut `bunch` times
+    `reach` longer and the cuff pushed home over the glove while only that
+    part is free and its weight pulls toward the cuff, so the sleeve stacks
+    up above the cuff. (A shrink vertex group did this before; Blender 4.3
+    ignores it.)"""
+    import blender_cloth
+
+    n = rings * segs
+    ring = np.arange(n) // segs
+    pin = np.zeros(n)
+    pin[: segs * 2] = 1.0
+    pin[(rings - cuff_rings) * segs:] = 1.0
+    free = 1.0 - pin
+    d = blender_cloth.Drape(obj, 0, obj.name)
+    start = coords(obj)
+    goal = np.full_like(start, np.nan)
+    passes = [{"free": free, "slack": slack, "frames": frames_to_run}]
+    if axis is not None and bunch > 0:
+        a = np.array(tuple(axis))
+        from_cuff = (rings - 1 - ring) / max(rings - 1, 1) * length
+        k = np.clip((reach - from_cuff) / reach, 0.0, 1.0) ** 3
+        cuff = ring >= rings - cuff_rings
+        goal[cuff] = start[cuff]
+        start = start + np.outer(k * bunch * reach, a)
+        zone = smoothstep(reach + 0.04, reach, from_cuff)
+        passes.append({"free": free * zone, "frames": frames_to_run, "goal": goal, "gravity": 60.0, "down": a})
+        passes.append({"free": free, "frames": frames_to_run // 2})
+    d.run(start, passes, blender_cloth.FP_RIPSTOP, seed=1, collider=human)
+    set_coords(obj, coords(d.sim))
+    d.free()
 
 
 def detail_sleeve(high, hand: Hand, start: Vector, end: Vector, arm: Vector):
