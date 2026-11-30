@@ -13,9 +13,9 @@ the range (-32..32 in x and z, the shader's `layout_rect`):
   corners and along the walls the wind piles it on) and in the lee of big
   cover; G the vehicle route's tyre tracks from the gate to the ammunition container; B grime packed into
   the line where anything meets the slab; A broken slab (spalled corners where
-  joints cross, the ramp's foot, the culvert mouths and the gate).
+  joints cross, the ramp's foot and the gate).
 - layout_b: R oil (under the covered car, at the container doors, by the
-  gate); G the scorch of practice frags; B damp round the drains, the
+  gate); G unused; B damp round the drains, the
   scuppers and the culvert.
 
 Seeded, so a rerun writes the same images. Everything placed here mirrors the
@@ -50,6 +50,7 @@ FOOTPRINTS = [
     (25.7, 27.5, 26.4, 30.8),                                     # covered car
     (-31.9, -26.0, -25.25, -24.75),                               # sandbag position
     (27.5, 29.4, -7.4, -5.9),                                     # barrels by the container
+    (30.9, 32.0, 3.0, 27.0),                                      # HESCO backstop
 ]
 TOWER_LEGS = [(26.6, -31.2), (31.2, -31.2), (26.6, -26.1), (31.2, -26.1)]
 BENCHES = [(-7.0, 9.6 + 2.2 * k) for k in range(8)]
@@ -187,7 +188,7 @@ def main() -> int:
             else:
                 cz += rng.uniform(-1.6, 1.6)
         broken = np.maximum(broken, rng.uniform(0.55, 0.9) * blob(x, z, cx, cz, rng.uniform(0.22, 0.45)))
-    for cx, cz, r in ((16.0, -4.8, 1.2), (-10.0, -15.2, 0.9), (-10.0, -20.8, 0.9), (21.0, 30.6, 1.3),
+    for cx, cz, r in ((16.0, -4.8, 1.2), (21.0, 30.6, 1.3),
                       (19.5, 29.2, 0.8), (-24.5, 28.6, 0.7)):
         broken = np.maximum(broken, blob(x, z, cx, cz, r))
     broken *= np.clip(0.6 + 0.8 * n3, 0.0, 1.0)
@@ -201,11 +202,8 @@ def main() -> int:
         oil = np.maximum(oil, s * blob(x, z, cx, cz, r * (0.8 + 0.5 * n3)))
     oil = np.clip(oil * (0.8 + 0.4 * n2), 0.0, 1.0)
 
+    # No frag scorch: from eye height it read as a stray shadow.
     scorch = np.zeros_like(x)
-    for cx, cz, r in ((-3.0, -21.0, 1.1), (3.5, -24.5, 0.9), (-6.5, -26.0, 1.0), (1.0, -27.5, 0.7)):
-        d = np.hypot(x - cx, z - cz) / (r * (0.7 + 0.6 * n2))
-        scorch = np.maximum(scorch, np.clip(1.0 - d, 0.0, 1.0) ** 0.8)
-    scorch = np.clip(scorch * (0.7 + 0.5 * n3), 0.0, 1.0)
 
     damp = np.zeros_like(x)
     for cx, cz in DRAINS:

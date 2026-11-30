@@ -11,7 +11,7 @@
 // cover and kit; dark grime packed into the corners where things meet the
 // slab; the vehicle route's tyre tracks; spalled and broken slab (shaded and
 // tilted pits, purely visual, so the collision stays flat); oil; damp round
-// the drains and culvert; and the scorch of practice frags. The vertex colour carries each slab's authored
+// the drains and culvert. The vertex colour carries each slab's authored
 // shade (tools/map_dressing.py ta_floor_shade) and roughness.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
@@ -88,7 +88,7 @@ void fragment() {
 	vec2 luv = (p - layout_rect.xy) / layout_rect.zw;
 	// r sand, g tyre tracks, b grime, a broken slab.
 	vec4 la = texture(layout_a, luv);
-	// r oil, g scorch, b damp.
+	// r oil, b damp (g unused).
 	vec4 lb = texture(layout_b, luv);
 
 	// Broken slab: the damage tile's pits, shaded and tilted, without a
@@ -154,11 +154,6 @@ void fragment() {
 	// Damp round the drains and the culvert: darker and a little smoother.
 	col *= 1.0 - 0.3 * lb.b;
 	rough = mix(rough, rough * 0.6, lb.b);
-	// Frag scorch: a soot fan, darkest at its heart, matte.
-	float soot = smoothstep(0.0, 1.0, lb.g * (0.7 + 0.6 * edge));
-	col = mix(col, vec3(0.035, 0.032, 0.03), soot * 0.85);
-	rough = mix(rough, 0.95, soot);
-
 	float inside = smoothstep(0.02, 0.15, spall);
 	if (inside > 0.0) {
 		float aggregate = texture(damage, pp / damage_size).g;

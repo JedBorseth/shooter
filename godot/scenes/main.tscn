@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://cjgr4ynhu2rk"]
+[gd_scene format=3 uid="uid://d0mdtcmt8jgsm"]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="LightmapGIData" uid="uid://bo87p12pwjuom" path="res://scenes/main.lmbake" id="2_fv21b"]
@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="5_pause"]
 [ext_resource type="PackedScene" uid="uid://qwgli5xgme3n" path="res://assets/models/map_testing_dressing/map_testing_dressing.gltf" id="6_dress"]
 [ext_resource type="Script" uid="uid://dc3lq2kfheq1v" path="res://scripts/map_render.gd" id="7_render"]
-[ext_resource type="PackedScene" path="res://scenes/props/weapon_rack.tscn" id="9_rack"]
+[ext_resource type="PackedScene" path="res://scenes/props/range_bench.tscn" id="9_rack"]
 [ext_resource type="PackedScene" path="res://scenes/props/sentry.tscn" id="10_sentry"]
 [ext_resource type="PackedScene" uid="uid://f4nuvi0vah4o" path="res://assets/weapons/m4/m4.glb" id="11_m4"]
 [ext_resource type="PackedScene" uid="uid://cyygpfwlyiqpr" path="res://assets/weapons/ak47/ak47.glb" id="12_ak47"]
@@ -22,19 +22,33 @@
 [ext_resource type="Shader" uid="uid://cg0wji0m4cgxn" path="res://shaders/day_sky.gdshader" id="21_daysky"]
 [ext_resource type="Texture2D" uid="uid://h2jj3jeti64r" path="res://assets/skies/testing_horizon.png" id="22_horizon"]
 [ext_resource type="Texture2D" uid="uid://b4wpcwl4xoinh" path="res://assets/skies/testing_horizon_depth.png" id="23_horizon_depth"]
+[ext_resource type="PackedScene" uid="uid://lk1bkly7g2fc" path="res://assets/props/gas_bottle/gas_bottle.gltf" id="c_gas_bottle"]
+[ext_resource type="PackedScene" uid="uid://c8m74bvkkh6l7" path="res://assets/props/generator/generator.gltf" id="c_generator"]
+[ext_resource type="PackedScene" uid="uid://5ma6m0fxxmbw" path="res://assets/props/metal_rack/metal_rack.gltf" id="c_metal_rack"]
+[ext_resource type="PackedScene" uid="uid://btarc0qyyo07d" path="res://assets/props/steel_shelves/steel_shelves.gltf" id="c_steel_shelves"]
+[ext_resource type="PackedScene" uid="uid://b6ce8mkfpysy0" path="res://assets/props/storage_tote/storage_tote.gltf" id="c_storage_tote"]
+[ext_resource type="PackedScene" uid="uid://c3joepcb1yojm" path="res://assets/props/tool_cart/tool_cart.gltf" id="c_tool_cart"]
+[ext_resource type="PackedScene" uid="uid://cyuvrqsmcb2qo" path="res://assets/props/work_lights/work_light_tripod.gltf" id="c_work_light_tripod"]
 [ext_resource type="Material" path="res://materials/world/range_cover.tres" id="m_cover"]
 [ext_resource type="Material" path="res://materials/world/range_crate.tres" id="m_crate"]
 [ext_resource type="Material" path="res://materials/world/range_floor.tres" id="m_floor"]
 [ext_resource type="Material" path="res://materials/world/range_platform.tres" id="m_platform"]
 [ext_resource type="Material" path="res://materials/world/range_tunnel.tres" id="m_tunnel"]
 [ext_resource type="Material" path="res://materials/world/range_wall.tres" id="m_wall"]
+[ext_resource type="PackedScene" uid="uid://cqyrpn5ypmx7w" path="res://assets/props/ammo_box/ammo_box.gltf" id="p_ammo_box"]
 [ext_resource type="PackedScene" uid="uid://1n24gf2ivekm" path="res://assets/props/barrel_blue/barrel_blue.gltf" id="p_barrel_blue"]
 [ext_resource type="PackedScene" uid="uid://bouhhxxxokimq" path="res://assets/props/barrel_red/barrel_red.gltf" id="p_barrel_red"]
 [ext_resource type="PackedScene" uid="uid://bajabhpp86tw6" path="res://assets/props/barrel_steel/barrel_steel.gltf" id="p_barrel_steel"]
 [ext_resource type="PackedScene" uid="uid://cayar0f4m6ipg" path="res://assets/props/barrier/barrier.gltf" id="p_barrier"]
 [ext_resource type="PackedScene" uid="uid://dj6bx0x8mjabk" path="res://assets/props/covered_car/covered_car.gltf" id="p_covered_car"]
 [ext_resource type="PackedScene" uid="uid://cw3bhh3if7on2" path="res://assets/props/crate/crate.gltf" id="p_crate"]
+[ext_resource type="PackedScene" uid="uid://b02gwwuqqya1g" path="res://assets/props/field_crate/field_crate.gltf" id="p_field_crate"]
+[ext_resource type="PackedScene" uid="uid://b45hd2xex4n8k" path="res://assets/props/fire_extinguisher/fire_extinguisher.gltf" id="p_fire_extinguisher"]
+[ext_resource type="PackedScene" uid="uid://bdnqd2pdex8r" path="res://assets/props/fuel_can/fuel_can.gltf" id="p_fuel_can"]
+[ext_resource type="PackedScene" uid="uid://bp6gvtjiw0i6f" path="res://assets/props/jerrycan/jerrycan.gltf" id="p_jerrycan"]
 [ext_resource type="PackedScene" uid="uid://6gxyxjfrt8n5" path="res://assets/props/military_crate/military_crate.gltf" id="p_military_crate"]
+[ext_resource type="PackedScene" uid="uid://c1wgxas3i5ij4" path="res://assets/props/plastic_crate/plastic_crate.gltf" id="p_plastic_crate"]
+[ext_resource type="PackedScene" uid="uid://b1lvysyiqgbgh" path="res://assets/props/toolbox/toolbox.gltf" id="p_toolbox"]
 [ext_resource type="PackedScene" uid="uid://b1p1uago5j3cy" path="res://assets/props/tyre/tyre.gltf" id="p_tyre"]
 [ext_resource type="PackedScene" uid="uid://330cd5sbdyvp" path="res://assets/props/utility_box/utility_box.gltf" id="p_utility_box"]
 [ext_resource type="PackedScene" path="res://scenes/props/steel_plate_round.tscn" id="w_plate_round"]
@@ -103,6 +117,30 @@ size = Vector3(0.13, 5.85, 0.32)
 
 [sub_resource type="BoxShape3D" id="Shape_culvert_cover"]
 size = Vector3(4, 0.02, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_br3_4"]
+size = Vector3(0.28, 0.659, 0.367)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_lsw6_2"]
+size = Vector3(0.798, 0.255, 0.538)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_ak47_5"]
+size = Vector3(0.361, 0.5, 0.172)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_ak47_6"]
+size = Vector3(0.361, 0.5, 0.172)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_pdw9_3"]
+size = Vector3(1.241, 0.464, 0.519)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_m40_4"]
+size = Vector3(0.28, 0.659, 0.367)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_m1911_3"]
+size = Vector3(0.798, 0.255, 0.538)
+
+[sub_resource type="BoxShape3D" id="Shape_kit_m1911_4"]
+size = Vector3(0.798, 0.255, 0.538)
 
 [node name="Main" type="Node3D" unique_id=451316195]
 
@@ -603,6 +641,76 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.55, 0.45, -6.65)
 size = Vector3(1.4, 0.9, 1.5)
 material = ExtResource("m_platform")
 
+[node name="TowerGeneratorBlock" type="CSGBox3D" parent="MapMetal" unique_id=1959167398]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.6, 0.2885, -30.9)
+size = Vector3(0.822, 0.577, 0.564)
+material = ExtResource("m_platform")
+
+[node name="TowerJerrycan0Block" type="CSGBox3D" parent="MapMetal" unique_id=2084727110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.4, 0.25, -31.55)
+size = Vector3(0.361, 0.5, 0.172)
+material = ExtResource("m_platform")
+
+[node name="StoreShelf0Block" type="CSGBox3D" parent="MapMetal" unique_id=1099975904]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.62, 0.9, 10)
+size = Vector3(0.422, 1.8, 0.923)
+material = ExtResource("m_platform")
+
+[node name="StoreShelf1Block" type="CSGBox3D" parent="MapMetal" unique_id=1190580830]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.62, 0.9, 11)
+size = Vector3(0.422, 1.8, 0.923)
+material = ExtResource("m_platform")
+
+[node name="StoreTote0Block" type="CSGBox3D" parent="MapMetal" unique_id=1361399321]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.45, 0.2105, 12.3)
+size = Vector3(0.632, 0.421, 0.457)
+material = ExtResource("m_platform")
+
+[node name="StoreCartBlock" type="CSGBox3D" parent="MapMetal" unique_id=1826362772]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30.95, 0.4825, 8.3)
+size = Vector3(0.755, 0.965, 1.278)
+material = ExtResource("m_platform")
+
+[node name="OfficeGeneratorBlock" type="CSGBox3D" parent="MapMetal" unique_id=302128585]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.6, 0.2885, 31.2)
+size = Vector3(0.822, 0.577, 0.564)
+material = ExtResource("m_platform")
+
+[node name="OfficeGas0Block" type="CSGBox3D" parent="MapMetal" unique_id=751549248]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.55, 0.321, 31.4)
+size = Vector3(0.41, 0.642, 0.41)
+material = ExtResource("m_platform")
+
+[node name="OfficeGas1Block" type="CSGBox3D" parent="MapMetal" unique_id=294713490]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.05, 0.321, 31.45)
+size = Vector3(0.41, 0.642, 0.41)
+material = ExtResource("m_platform")
+
+[node name="OfficeJerrycan0Block" type="CSGBox3D" parent="MapMetal" unique_id=1838698399]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.45, 0.25, 31.55)
+size = Vector3(0.361, 0.5, 0.172)
+material = ExtResource("m_platform")
+
+[node name="OfficeJerrycan1Block" type="CSGBox3D" parent="MapMetal" unique_id=1589147795]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.05, 0.25, 31.5)
+size = Vector3(0.361, 0.5, 0.172)
+material = ExtResource("m_platform")
+
+[node name="ContainerCrate0Block" type="CSGBox3D" parent="MapMetal" unique_id=189937331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.2, 0.1275, -1.4)
+size = Vector3(0.538, 0.255, 0.798)
+material = ExtResource("m_platform")
+
+[node name="ContainerCrate1Block" type="CSGBox3D" parent="MapMetal" unique_id=950747065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.22, 0.3825, -1.42)
+size = Vector3(0.538, 0.255, 0.798)
+material = ExtResource("m_platform")
+
+[node name="ContainerRackBlock" type="CSGBox3D" parent="MapMetal" unique_id=1504287947]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.55, 0.95, -9.3)
+size = Vector3(0.6, 1.9, 0.915)
+material = ExtResource("m_platform")
+
 [node name="MapDirt" type="CSGCombiner3D" parent="." unique_id=175728938]
 visible = false
 use_collision = true
@@ -631,6 +739,11 @@ material = ExtResource("m_cover")
 [node name="SandbagsCulvert3" type="CSGBox3D" parent="MapDirt" unique_id=1620703556]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.35, 0.22, -20.4)
 size = Vector3(1.2, 0.44, 0.44)
+material = ExtResource("m_cover")
+
+[node name="HescoBackstop" type="CSGBox3D" parent="MapDirt" unique_id=1739204551]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.43, 0.685, 15)
+size = Vector3(1.06, 1.37, 24)
 material = ExtResource("m_cover")
 
 [node name="Dressing" parent="." unique_id=1569497570 instance=ExtResource("6_dress")]
@@ -716,9 +829,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 0, -31.2)
 [node name="WallCrate1" parent="Props3D" unique_id=173325694 instance=ExtResource("p_military_crate")]
 transform = Transform3D(0.99875027, 0, 0.04997917, 0, 1, 0, -0.04997917, 0, 0.99875027, 29.5, 0.46, -31.2)
 
-[node name="WallUtility" parent="Props3D" unique_id=2096097035 instance=ExtResource("p_utility_box")]
-transform = Transform3D(-3.6199901e-06, 0, -1, 0, 1, 0, 1, 0, -3.6199901e-06, 31.7, 0, 12)
-
 [node name="ContainerBarrel0" parent="Props3D" unique_id=359268883 instance=ExtResource("p_barrel_blue")]
 transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, 28.75, 0, -6.3)
 
@@ -737,6 +847,69 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30.2, 0, -27)
 [node name="GateCar" parent="Props3D" unique_id=932986035 instance=ExtResource("p_covered_car")]
 transform = Transform3D(0.995, 0, 0.1, 0, 1, 0, -0.1, 0, 0.995, 26.6, 0, 28.6)
 
+[node name="TowerGenerator" parent="Props3D" unique_id=1071477686 instance=ExtResource("c_generator")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.6, 0, -30.9)
+
+[node name="TowerLight" parent="Props3D" unique_id=1302102035 instance=ExtResource("c_work_light_tripod")]
+transform = Transform3D(-0.819152, 0, 0.573576, 0, 1, 0, -0.573576, 0, -0.819152, 23.3, 0, -30.1)
+
+[node name="TowerJerrycan0" parent="Props3D" unique_id=1940099285 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, 25.4, 0, -31.55)
+
+[node name="StoreShelf0" parent="Props3D" unique_id=1777652994 instance=ExtResource("c_steel_shelves")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -31.62, 0, 10)
+
+[node name="StoreShelf1" parent="Props3D" unique_id=1070302523 instance=ExtResource("c_steel_shelves")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -31.62, 0, 11)
+
+[node name="StoreTote0" parent="Props3D" unique_id=1936196520 instance=ExtResource("c_storage_tote")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -31.45, 0, 12.3)
+
+[node name="StoreTote1" parent="Props3D" unique_id=507811516 instance=ExtResource("c_storage_tote")]
+transform = Transform3D(-0.052336, 0, 0.99863, 0, 1, 0, -0.99863, 0, -0.052336, -31.45, 0.421, 12.32)
+
+[node name="StoreCart" parent="Props3D" unique_id=496555068 instance=ExtResource("c_tool_cart")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -30.95, 0, 8.3)
+
+[node name="StoreAmmo0" parent="Props3D" unique_id=1199315425 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.62, 0.49, 9.8)
+
+[node name="StoreAmmo1" parent="Props3D" unique_id=1121693763 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.62, 0.49, 9.92)
+
+[node name="StoreAmmo2" parent="Props3D" unique_id=1452662844 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.997564, 0, 0.0697565, 0, 1, 0, -0.0697565, 0, 0.997564, -31.62, 0.49, 10.04)
+
+[node name="StoreAmmo3" parent="Props3D" unique_id=1418466550 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.6, 0.88, 10.9)
+
+[node name="StoreAmmo4" parent="Props3D" unique_id=1802904873 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.99863, 0, -0.052336, 0, 1, 0, 0.052336, 0, 0.99863, -31.6, 0.88, 11.02)
+
+[node name="OfficeGenerator" parent="Props3D" unique_id=499804946 instance=ExtResource("c_generator")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.6, 0, 31.2)
+
+[node name="OfficeGas0" parent="Props3D" unique_id=1059051491 instance=ExtResource("c_gas_bottle")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.55, 0, 31.4)
+
+[node name="OfficeGas1" parent="Props3D" unique_id=404502734 instance=ExtResource("c_gas_bottle")]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -21.05, 0, 31.45)
+
+[node name="OfficeJerrycan0" parent="Props3D" unique_id=1256835503 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.45, 0, 31.55)
+
+[node name="OfficeJerrycan1" parent="Props3D" unique_id=2012077536 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(0.994522, 0, 0.104528, 0, 1, 0, -0.104528, 0, 0.994522, -20.05, 0, 31.5)
+
+[node name="ContainerCrate0" parent="Props3D" unique_id=1462476977 instance=ExtResource("p_field_crate")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 27.2, 0, -1.4)
+
+[node name="ContainerCrate1" parent="Props3D" unique_id=1378690149 instance=ExtResource("p_field_crate")]
+transform = Transform3D(0.052336, 0, 0.99863, 0, 1, 0, -0.99863, 0, 0.052336, 27.22, 0.255, -1.42)
+
+[node name="ContainerRack" parent="Props3D" unique_id=1072799061 instance=ExtResource("c_metal_rack")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 31.55, 0, -9.3)
+
 [node name="Armory" type="Node3D" parent="." unique_id=1354870362]
 
 [node name="Rack_br3" parent="Armory" unique_id=1309023544 instance=ExtResource("9_rack")]
@@ -746,12 +919,51 @@ display_scale = 0.15
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 11.8)
 collision_layer = 9
 
+[node name="Kit" type="Node3D" parent="Armory/Rack_br3" unique_id=1437671202]
+
+[node name="Toolbox0" parent="Armory/Rack_br3/Kit" unique_id=648563996 instance=ExtResource("p_toolbox")]
+transform = Transform3D(0.997564, 0, 0.0697565, 0, 1, 0, -0.0697565, 0, 0.997564, -0.33, 0.33, 0)
+
+[node name="AmmoBox1" parent="Armory/Rack_br3/Kit" unique_id=1692975436 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0.33, 0)
+
+[node name="AmmoBox2" parent="Armory/Rack_br3/Kit" unique_id=869949150 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.99863, 0, -0.052336, 0, 1, 0, 0.052336, 0, 0.99863, 0.19, 0.33, 0.01)
+
+[node name="AmmoBox3" parent="Armory/Rack_br3/Kit" unique_id=1807665179 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, 0.3, 0.33, -0.01)
+
+[node name="FireExtinguisher4" parent="Armory/Rack_br3/Kit" unique_id=1582723311 instance=ExtResource("p_fire_extinguisher")]
+transform = Transform3D(0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, 0.173648, -0.98, 0, 0.12)
+
+[node name="FireExtinguisher4Block" type="CollisionShape3D" parent="Armory/Rack_br3" unique_id=2123896565]
+transform = Transform3D(0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, 0.173648, -0.98, 0.3295, 0.12)
+shape = SubResource("Shape_kit_br3_4")
+
 [node name="Rack_lsw6" parent="Armory" unique_id=819814965 instance=ExtResource("9_rack")]
 weapon = "lsw6"
 display_model = ExtResource("17_lsw6")
 display_scale = 0.14
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 9.6)
 collision_layer = 9
+
+[node name="Kit" type="Node3D" parent="Armory/Rack_lsw6" unique_id=1907131032]
+
+[node name="PlasticCrate0" parent="Armory/Rack_lsw6/Kit" unique_id=1688920084 instance=ExtResource("p_plastic_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 0.33, 0)
+
+[node name="Jerrycan1" parent="Armory/Rack_lsw6/Kit" unique_id=1500227407 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, 0.3, 0.33, 0)
+
+[node name="FieldCrate2" parent="Armory/Rack_lsw6/Kit" unique_id=2080677840 instance=ExtResource("p_field_crate")]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, 0.05, 0, 0.64)
+
+[node name="AmmoBox3" parent="Armory/Rack_lsw6/Kit" unique_id=162288247 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.994522, 0, 0.104528, 0, 1, 0, -0.104528, 0, 0.994522, 0.63, 1.02, 0.02)
+
+[node name="FieldCrate2Block" type="CollisionShape3D" parent="Armory/Rack_lsw6" unique_id=1238251922]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, 0.05, 0.1275, 0.64)
+shape = SubResource("Shape_kit_lsw6_2")
 
 [node name="Rack_m4" parent="Armory" unique_id=1821848319 instance=ExtResource("9_rack")]
 weapon = "m4"
@@ -760,12 +972,57 @@ display_scale = 0.163
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 14)
 collision_layer = 9
 
+[node name="Kit" type="Node3D" parent="Armory/Rack_m4" unique_id=1904633855]
+
+[node name="AmmoBox0" parent="Armory/Rack_m4/Kit" unique_id=1099917037 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0.33, 0)
+
+[node name="AmmoBox1" parent="Armory/Rack_m4/Kit" unique_id=1766358331 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, -0.29, 0.33, 0)
+
+[node name="FuelCan2" parent="Armory/Rack_m4/Kit" unique_id=2125843130 instance=ExtResource("p_fuel_can")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 0.33, 0.33, -0.01)
+
+[node name="AmmoBox3" parent="Armory/Rack_m4/Kit" unique_id=634836507 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.997564, 0, -0.0697565, 0, 1, 0, 0.0697565, 0, 0.997564, -0.63, 1.02, -0.03)
+
 [node name="Rack_ak47" parent="Armory" unique_id=548887637 instance=ExtResource("9_rack")]
 weapon = "ak47"
 display_model = ExtResource("12_ak47")
 display_scale = 0.163
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 16.2)
 collision_layer = 9
+
+[node name="Kit" type="Node3D" parent="Armory/Rack_ak47" unique_id=1493662250]
+
+[node name="Toolbox0" parent="Armory/Rack_ak47/Kit" unique_id=211354012 instance=ExtResource("p_toolbox")]
+transform = Transform3D(0.994522, 0, -0.104528, 0, 1, 0, 0.104528, 0, 0.994522, 0.3, 0.33, 0)
+
+[node name="AmmoBox1" parent="Armory/Rack_ak47/Kit" unique_id=2034669085 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45, 0.33, 0)
+
+[node name="AmmoBox2" parent="Armory/Rack_ak47/Kit" unique_id=436835654 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999848, 0, 0.0174524, 0, 1, 0, -0.0174524, 0, 0.999848, -0.34, 0.33, 0)
+
+[node name="AmmoBox3" parent="Armory/Rack_ak47/Kit" unique_id=343107963 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, -0.23, 0.33, 0)
+
+[node name="AmmoBox4" parent="Armory/Rack_ak47/Kit" unique_id=898420159 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, -0.12, 0.33, 0)
+
+[node name="Jerrycan5" parent="Armory/Rack_ak47/Kit" unique_id=1107318097 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, 0.42, 0, 0.46)
+
+[node name="Jerrycan6" parent="Armory/Rack_ak47/Kit" unique_id=629511124 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(0.996195, 0, -0.0871557, 0, 1, 0, 0.0871557, 0, 0.996195, 0.82, 0, 0.47)
+
+[node name="Jerrycan5Block" type="CollisionShape3D" parent="Armory/Rack_ak47" unique_id=1964972416]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, 0.42, 0.25, 0.46)
+shape = SubResource("Shape_kit_ak47_5")
+
+[node name="Jerrycan6Block" type="CollisionShape3D" parent="Armory/Rack_ak47" unique_id=917671399]
+transform = Transform3D(0.996195, 0, -0.0871557, 0, 1, 0, 0.0871557, 0, 0.996195, 0.82, 0.25, 0.47)
+shape = SubResource("Shape_kit_ak47_6")
 
 [node name="Rack_pdw9" parent="Armory" unique_id=1918315886 instance=ExtResource("9_rack")]
 weapon = "pdw9"
@@ -774,12 +1031,41 @@ display_scale = 0.15
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 18.4)
 collision_layer = 9
 
+[node name="Kit" type="Node3D" parent="Armory/Rack_pdw9" unique_id=1267717556]
+
+[node name="PlasticCrate0" parent="Armory/Rack_pdw9/Kit" unique_id=318988355 instance=ExtResource("p_plastic_crate")]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, 0.25, 0.33, 0)
+
+[node name="AmmoBox1" parent="Armory/Rack_pdw9/Kit" unique_id=1332529314 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 0.33, 0)
+
+[node name="AmmoBox2" parent="Armory/Rack_pdw9/Kit" unique_id=635433644 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, -0.24, 0.33, 0)
+
+[node name="MilitaryCrate3" parent="Armory/Rack_pdw9/Kit" unique_id=128162508 instance=ExtResource("p_military_crate")]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, -0.05, 0, 0.7)
+
+[node name="MilitaryCrate3Block" type="CollisionShape3D" parent="Armory/Rack_pdw9" unique_id=1670205072]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, -0.05, 0.232, 0.7)
+shape = SubResource("Shape_kit_pdw9_3")
+
 [node name="Rack_m870" parent="Armory" unique_id=1127045623 instance=ExtResource("9_rack")]
 weapon = "m870"
 display_model = ExtResource("14_m870")
 display_scale = 0.17
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 20.6)
 collision_layer = 9
+
+[node name="Kit" type="Node3D" parent="Armory/Rack_m870" unique_id=565423697]
+
+[node name="Jerrycan0" parent="Armory/Rack_m870/Kit" unique_id=976497718 instance=ExtResource("p_jerrycan")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0.33, 0)
+
+[node name="Toolbox1" parent="Armory/Rack_m870/Kit" unique_id=700183822 instance=ExtResource("p_toolbox")]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, 0.3, 0.33, 0)
+
+[node name="AmmoBox2" parent="Armory/Rack_m870/Kit" unique_id=491004504 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, 0.63, 1.02, 0)
 
 [node name="Rack_m40" parent="Armory" unique_id=814807905 instance=ExtResource("9_rack")]
 weapon = "m40"
@@ -788,12 +1074,58 @@ display_scale = 0.15
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 22.8)
 collision_layer = 9
 
+[node name="Kit" type="Node3D" parent="Armory/Rack_m40" unique_id=2067836688]
+
+[node name="AmmoBox0" parent="Armory/Rack_m40/Kit" unique_id=1962854222 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 0.33, 0)
+
+[node name="AmmoBox1" parent="Armory/Rack_m40/Kit" unique_id=1744382882 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999848, 0, -0.0174524, 0, 1, 0, 0.0174524, 0, 0.999848, -0.31, 0.33, 0)
+
+[node name="AmmoBox2" parent="Armory/Rack_m40/Kit" unique_id=936310264 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, -0.2, 0.33, 0)
+
+[node name="PlasticCrate3" parent="Armory/Rack_m40/Kit" unique_id=442747439 instance=ExtResource("p_plastic_crate")]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, 0.3, 0.33, 0)
+
+[node name="FireExtinguisher4" parent="Armory/Rack_m40/Kit" unique_id=1736222395 instance=ExtResource("p_fire_extinguisher")]
+transform = Transform3D(-0.0871557, 0, -0.996195, 0, 1, 0, 0.996195, 0, -0.0871557, 0.98, 0, 0.1)
+
+[node name="FireExtinguisher4Block" type="CollisionShape3D" parent="Armory/Rack_m40" unique_id=1811860139]
+transform = Transform3D(-0.0871557, 0, -0.996195, 0, 1, 0, 0.996195, 0, -0.0871557, 0.98, 0.3295, 0.1)
+shape = SubResource("Shape_kit_m40_4")
+
 [node name="Rack_m1911" parent="Armory" unique_id=1626394570 instance=ExtResource("9_rack")]
 weapon = "m1911"
 display_model = ExtResource("16_pistol")
 display_scale = 0.12
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -7, 0, 25)
 collision_layer = 9
+
+[node name="Kit" type="Node3D" parent="Armory/Rack_m1911" unique_id=254472228]
+
+[node name="Toolbox0" parent="Armory/Rack_m1911/Kit" unique_id=398000757 instance=ExtResource("p_toolbox")]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, -0.25, 0.33, 0)
+
+[node name="AmmoBox1" parent="Armory/Rack_m1911/Kit" unique_id=1426986382 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.33, 0)
+
+[node name="AmmoBox2" parent="Armory/Rack_m1911/Kit" unique_id=1425969189 instance=ExtResource("p_ammo_box")]
+transform = Transform3D(0.999391, 0, 0.0348995, 0, 1, 0, -0.0348995, 0, 0.999391, 0.31, 0.33, 0)
+
+[node name="FieldCrate3" parent="Armory/Rack_m1911/Kit" unique_id=1055277375 instance=ExtResource("p_field_crate")]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, 0, 0, 0.66)
+
+[node name="FieldCrate4" parent="Armory/Rack_m1911/Kit" unique_id=383985084 instance=ExtResource("p_field_crate")]
+transform = Transform3D(0.997564, 0, 0.0697565, 0, 1, 0, -0.0697565, 0, 0.997564, 0.03, 0.255, 0.66)
+
+[node name="FieldCrate3Block" type="CollisionShape3D" parent="Armory/Rack_m1911" unique_id=372084531]
+transform = Transform3D(0.999391, 0, -0.0348995, 0, 1, 0, 0.0348995, 0, 0.999391, 0, 0.1275, 0.66)
+shape = SubResource("Shape_kit_m1911_3")
+
+[node name="FieldCrate4Block" type="CollisionShape3D" parent="Armory/Rack_m1911" unique_id=103811480]
+transform = Transform3D(0.997564, 0, 0.0697565, 0, 1, 0, -0.0697565, 0, 0.997564, 0.03, 0.3825, 0.66)
+shape = SubResource("Shape_kit_m1911_4")
 
 [node name="Sentry" parent="." unique_id=1421555667 instance=ExtResource("10_sentry")]
 range = 32.0

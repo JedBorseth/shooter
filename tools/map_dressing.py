@@ -37,7 +37,6 @@ LOOKS.update({
     "weed_green": {"color": (0.3, 0.36, 0.17), "rough": 0.85, "metal": 0},
     "weed_dry": {"color": (0.52, 0.47, 0.3), "rough": 0.9, "metal": 0},
     "cardboard": {"color": (0.6, 0.5, 0.36), "rough": 0.95, "metal": 0},
-    "target_zone": {"color": (0.42, 0.33, 0.23), "rough": 0.95, "metal": 0},
     "hole": {"color": (0.03, 0.03, 0.03), "rough": 1.0, "metal": 0},
     "lead_splash": {"color": (0.42, 0.42, 0.43), "rough": 0.6, "metal": 0},
     "flag_red": {"color": (0.62, 0.06, 0.05), "rough": 0.85, "metal": 0},
@@ -55,6 +54,13 @@ LOOKS.update({
     "plank_deck": _t("planks", 1.2, (0.7, 0.6, 0.46), grime=0.2),
     "steel_target": _t("painted_metal", 2.0, (0.9, 0.9, 0.88), metal=0.0, rough=0.9, grime=0.0),
     "rubber_mat": _t("tread_plate", 1.0, (0.12, 0.12, 0.12), metal=0.0, rough=1.6, grime=0.0),
+    # Printed cardboard targets (tools/range_target_texture.py).
+    "paper_target": {"special": "paper_target"},
+    # HESCO-type bastions: their own material (CUSTOM_MATERIALS below).
+    "hesco": {"special": "hesco"},
+    # Windows by day: the rooms behind them unlit, with blinds part drawn.
+    "window_site": {"special": "pane", "room_light": 0.16, "lit": 0.0, "depth": 2.2, "blinds": 0.7},
+    "window_tower": {"special": "pane", "room_light": 0.12, "lit": 0.0, "depth": 2.4, "blinds": 0.55},
 })
 
 
@@ -243,9 +249,12 @@ def pallet_stack(b: Model, count=4, seed=0):
         pallet(b, rng.uniform(-0.03, 0.03), k * 0.144, rng.uniform(-0.03, 0.03), rng.uniform(-0.04, 0.04))
 
 
-def target_stand(b: Model, seed=0, holes=10):
+def target_stand(b: Model, seed=0, holes=10, variant=0):
     """A cardboard silhouette target stapled to two timber uprights in a
-    steel stand, its face toward +z."""
+    steel stand, its face toward +z: the practical-shooting pattern printed
+    on it, shot and patched, one of the four variants in
+    assets/textures/range/paper_targets.png (tools/range_target_texture.py).
+    `holes` is unused (the holes are in the print)."""
     rng = random.Random(seed)
     # The stand: a steel foot frame and two sockets.
     b.box(-0.45, 0.45, 0.0, 0.04, -0.03, 0.03, "steel_dark")
@@ -254,21 +263,29 @@ def target_stand(b: Model, seed=0, holes=10):
     for x in (-0.3, 0.3):
         b.box(x - 0.035, x + 0.035, 0.0, 0.18, -0.035, 0.035, "steel_dark")
         b.box(x - 0.022, x + 0.022, 0.04, 1.95, -0.022, 0.022, "plank_deck")
-    # The target: torso and head in one cardboard sheet.
+    # The board: torso and head cut from one cardboard sheet, its back and
+    # edges plain, its face printed.
     t0, t1 = 0.03, 0.036
     torso = [(-0.3, 0.95), (0.3, 0.95), (0.3, 1.55), (0.22, 1.63), (-0.22, 1.63), (-0.3, 1.55)]
     b.hull([(x, y, z) for x, y in torso for z in (t0, t1)], "cardboard")
-    head = [(math.cos(a) * 0.1, 1.73 + math.sin(a) * 0.11) for a in (k * PI / 4 for k in range(8))]
+    head = [(math.cos(a) * 0.1, 1.73 + math.sin(a) * 0.11) for a in (k * PI / 8 for k in range(16))]
     b.hull([(x, y, z) for x, y in head for z in (t0, t1)], "cardboard")
     b.box(-0.04, 0.04, 1.6, 1.66, t0, t1, "cardboard")
-    # The scoring zones, printed darker.
-    zone = [(-0.12, 1.12), (0.12, 1.12), (0.12, 1.45), (0.08, 1.5), (-0.08, 1.5), (-0.12, 1.45)]
-    b.hull([(x, y, z) for x, y in zone for z in (t1, t1 + 0.0015)], "target_zone", detail=True)
-    head_zone = [(math.cos(a) * 0.05, 1.74 + math.sin(a) * 0.05) for a in (k * PI / 3 for k in range(6))]
-    b.hull([(x, y, z) for x, y in head_zone for z in (t1, t1 + 0.0015)], "target_zone", detail=True)
-    for _ in range(holes):
-        hx, hy = rng.gauss(0.0, 0.09), rng.gauss(1.3, 0.13)
-        b.cyl("z", t1, t1 + 0.003, (hx, hy), 0.008, "hole", sides=5, detail=True)
+    neck = [(-0.04, 1.6), (0.04, 1.6), (0.04, 1.66), (-0.04, 1.66)]
+
+    def uv(x, y):
+        return ((variant + (x + 0.3) / 0.6) / 4.0, (1.85 - y) / 0.9)
+
+    z = t1 + 0.0006
+    for poly in (torso, head, neck):
+        verts = [(x, y, z) for x, y in poly]
+        faces = [_wound(verts, (0, k, k + 1), (0, 0, 1)) for k in range(1, len(poly) - 1)]
+        b.main.add("paper_target", verts, faces, False, [[uv(*poly[i][:2]) for i in f] for f in faces])
+    # A few staples along the uprights.
+    for x in (-0.3, 0.3):
+        for y in (1.0, 1.25, 1.5):
+            yy = y + rng.uniform(-0.03, 0.03)
+            b.box(x - 0.008, x + 0.008, yy - 0.002, yy + 0.002, t1, t1 + 0.0012, "steel_galv", detail=True)
 
 
 def steel_frame(b: Model, seed=0):
@@ -281,7 +298,7 @@ def steel_frame(b: Model, seed=0):
     for x in (-0.75, 0.75):
         b.box(x - 0.025, x + 0.025, 0.0, 1.85, -0.025, 0.025, "steel_dark")
         b.box(x - 0.2, x + 0.2, 0.0, 0.015, -0.25, 0.25, "steel_dark")
-        _bag(b, x, 0.12, -0.12, PI / 2, rng, length=0.55, height=0.18, depth=0.3)
+        _bag(b, x, 0.1, 0.0, PI / 2, rng, length=0.5, height=0.18, depth=0.3)
     b.box(-0.8, 0.8, 1.8, 1.86, -0.03, 0.03, "steel_dark")
 
 
@@ -291,8 +308,16 @@ def _steel_plate(b: Model, kind: str, seed: int):
     where it is hit."""
     rng = random.Random(seed)
     top = -0.35
+    # Two chains of welded links (alternate links turned a quarter), each on
+    # a shackle under the bar and an eye bolt in the plate.
     for dx in (-0.08, 0.08):
-        b.tube([(dx, 0.0, 0.0), (dx, top, 0.0)], 0.005, "steel_dark", sides=4)
+        n = 9
+        for k in range(n):
+            y = -0.02 - k * (-top - 0.04) / n
+            ring = [(0.012 * math.cos(a), 0.019 * math.sin(a)) for a in (j * PI / 4 for j in range(9))]
+            pts = [(dx + u, y + v, 0.0) if k % 2 else (dx, y + v, u) for u, v in ring]
+            b.tube(pts, 0.0035, "steel_dark", sides=4)
+        b.box(dx - 0.012, dx + 0.012, -0.03, 0.0, -0.02, 0.02, "steel_dark")
     if kind == "round":
         b.cyl("z", -0.006, 0.006, (0.0, top - 0.2), 0.2, "steel_target", sides=20)
         centre, spread = (0.0, top - 0.2), 0.08
@@ -447,6 +472,80 @@ def casing(b: Model, x, y, z, yaw, look="brass"):
     b.tube([(x - dx, y + 0.005, z - dz), (x + dx, y + 0.005, z + dz)], 0.005, look, sides=5)
 
 
+def _pillow_face(b: Model, look, origin, u, v, normal, bulge, shade, nu=4, nv=4):
+    """A grid across `u` and `v` from `origin` whose middle bulges `bulge`
+    metres along `normal` (a filled bastion cell's fabric pressing out
+    between its mesh panel's edges)."""
+    verts, shades, faces = [], [], []
+    for j in range(nv + 1):
+        for i in range(nu + 1):
+            a, c = i / nu, j / nv
+            k = bulge * math.sin(PI * a) * math.sin(PI * c)
+            verts.append(tuple(origin[m] + u[m] * a + v[m] * c + normal[m] * k for m in range(3)))
+            shades.append(shade)
+    for j in range(nv):
+        for i in range(nu):
+            q = j * (nu + 1) + i
+            faces.append(_wound(verts, (q, q + 1, q + nu + 2, q + nu + 1), normal))
+    raw(b, look, verts, faces, shades)
+
+
+def hesco_run(b: Model, x0, x1, z0, z1, tiers=1, height=1.37, faces=("x-", "x+", "z-", "z+", "y+"), seed=0,
+              cell=1.0):
+    """A line of HESCO-type bastion cells filling the footprint, `tiers`
+    high: geotextile bags of sand in welded mesh, each cell's fabric bulging
+    between its panel edges and sagging on top, galvanised coil joints at
+    the cells' corners and a rim along their tops. Only the faces named in
+    `faces` are built (the footprint's outer sides and its top). The mesh
+    itself is in the fabric's texture (tools/range_hesco_texture.py)."""
+    rng = random.Random(seed)
+    along_x = (x1 - x0) >= (z1 - z0)
+    length = (x1 - x0) if along_x else (z1 - z0)
+    n = max(1, round(length / cell))
+    step = length / n
+    for t in range(tiers):
+        y0, y1 = t * height, (t + 1) * height
+        for k in range(n):
+            if along_x:
+                cx0, cx1, cz0, cz1 = x0 + k * step, x0 + (k + 1) * step, z0, z1
+            else:
+                cx0, cx1, cz0, cz1 = x0, x1, z0 + k * step, z0 + (k + 1) * step
+            m = rng.uniform(0.72, 1.1)
+            shade = (m, m * rng.uniform(0.95, 1.0), m * rng.uniform(0.88, 1.0), 0.5 * rng.uniform(0.9, 1.1))
+            bulge = rng.uniform(0.04, 0.08)
+            sides = {
+                "x-": ((cx0, y0, cz1), (0, 0, cz0 - cz1), (0, y1 - y0, 0), (-1, 0, 0)),
+                "x+": ((cx1, y0, cz0), (0, 0, cz1 - cz0), (0, y1 - y0, 0), (1, 0, 0)),
+                "z-": ((cx0, y0, cz0), (cx1 - cx0, 0, 0), (0, y1 - y0, 0), (0, 0, -1)),
+                "z+": ((cx1, y0, cz1), (cx0 - cx1, 0, 0), (0, y1 - y0, 0), (0, 0, 1)),
+            }
+            for name, (o, u, v, nrm) in sides.items():
+                if name not in faces:
+                    continue
+                # Ends of the run only on the first and last cell.
+                if along_x and name in ("x-", "x+") and not ((name == "x-" and k == 0) or (name == "x+" and k == n - 1)):
+                    continue
+                if not along_x and name in ("z-", "z+") and not ((name == "z-" and k == 0) or (name == "z+" and k == n - 1)):
+                    continue
+                _pillow_face(b, "hesco", o, u, v, nrm, bulge, shade, nu=4, nv=5)
+            if t == tiers - 1 and "y+" in faces:
+                _pillow_face(b, "hesco", (cx0, y1, cz0), (cx1 - cx0, 0, 0), (0, 0, cz1 - cz0), (0, 1, 0),
+                             -rng.uniform(0.03, 0.07), shade, nu=4, nv=4)
+            # Coil joints up the cell's corners on the built faces, and the
+            # top rim.
+            for x, z in ((cx0, cz0), (cx1, cz0), (cx0, cz1), (cx1, cz1)):
+                exposed = (("x-" in faces and x == x0) or ("x+" in faces and x == x1)
+                           or ("z-" in faces and z == z0) or ("z+" in faces and z == z1))
+                if exposed:
+                    b.cyl("y", y0 + 0.01, y1 - 0.01, (x, z), 0.009, "steel_galv", sides=6, cap=False)
+            if t == tiers - 1:
+                for name, (a, c) in {"z-": ((cx0, cz0), (cx1, cz0)), "z+": ((cx0, cz1), (cx1, cz1)),
+                                     "x-": ((cx0, cz0), (cx0, cz1)), "x+": ((cx1, cz0), (cx1, cz1))}.items():
+                    if name in faces:
+                        b.tube([(a[0], y1 + 0.004, a[1]), (c[0], y1 + 0.004, c[1])], 0.005, "steel_galv", sides=4,
+                               detail=False)
+
+
 def range_tower(b: Model):
     """A range control tower: a steel-legged cabin over the range, its floor
     at 4 m, glazed all round under a deep roof, reached by a ladder to a
@@ -474,6 +573,25 @@ def range_tower(b: Model):
         b.box(ax0, ax1, fl + 0.12, sill, az0, az1, "cabin_wall")
         b.box(ax0, ax1, head, top - 0.15, az0, az1, "cabin_wall")
         b.box(ax0 + 0.02, ax1 - 0.02, sill + 0.01, head - 0.01, az0 + 0.02, az1 - 0.02, "glass_dark")
+    # The glazing: a pane per bay with the cabin's room behind it (interior
+    # mapping, window_pane.gdshader), except over the door.
+    for normal, plane in (((0, 0, -1), z0 - 0.003), ((0, 0, 1), z1 + 0.003), ((-1, 0, 0), x0 - 0.003),
+                          ((1, 0, 0), x1 + 0.003)):
+        along_x = normal[0] == 0
+        a0, a1 = (x0, x1) if along_x else (z0, z1)
+        for k in range(3):
+            t0, t1 = a0 + k * (a1 - a0) / 3 + 0.06, a0 + (k + 1) * (a1 - a0) / 3 - 0.06
+            if normal == (-1, 0, 0) and k == 1:
+                continue
+            # Corners bottom-left, bottom-right, top-right, top-left, seen
+            # from outside.
+            right = {(0, 0, -1): -1, (0, 0, 1): 1, (-1, 0, 0): 1, (1, 0, 0): -1}[normal]
+            ends = (t0, t1) if right > 0 else (t1, t0)
+            pts = []
+            for y, (ta, tb) in ((sill + 0.04, ends), (head - 0.04, ends[::-1])):
+                for t in (ta, tb):
+                    pts.append((t, y, plane) if along_x else (plane, y, t))
+            b._add({"kind": "pane", "corners": pts, "normal": normal, "look": "window_tower"}, False)
     for x, z in ((x0, z0), (x1, z0), (x0, z1), (x1, z1)):
         b.box(x - 0.07, x + 0.07, fl + 0.12, top - 0.15, z - 0.07, z + 0.07, "cabin_trim")
     for k in (1, 2):
@@ -539,12 +657,13 @@ def site_office(b: Model):
     for x in (x0, x1):
         for z in (z0, z1):
             b.box(x - 0.06, x + 0.06, y0, y1, z - 0.06, z + 0.06, "cabin_trim")
-    # Windows: lit office rooms behind the glass, in frames.
+    # Windows: the office rooms behind the glass (unlit by day, blinds part
+    # drawn), in frames.
     for wx in (-1.6, 1.4):
         b.box(wx - 0.62, wx + 0.62, 1.05, 2.05, z1 - 0.02, z1 + 0.04, "window_frame")
         b._add({"kind": "pane", "corners": [(wx - 0.56, 1.11, z1 + 0.045), (wx + 0.56, 1.11, z1 + 0.045),
                                             (wx + 0.56, 1.99, z1 + 0.045), (wx - 0.56, 1.99, z1 + 0.045)],
-                "normal": (0, 0, 1), "look": "window_office"}, False)
+                "normal": (0, 0, 1), "look": "window_site"}, False)
         b.box(wx - 0.66, wx + 0.66, 1.0, 1.05, z1, z1 + 0.09, "cabin_trim")
     # The door and its steps.
     b.box(-0.05, 0.85, y0 + 0.12, 2.25, z1 - 0.01, z1 + 0.04, "cabin_trim")
@@ -752,6 +871,40 @@ def dressing(fn):
 # The range's slabs: shaders/range_floor.gdshader over the concrete_floor scan,
 # with the masks painted by tools/range_floor_masks.py and Warehouse's tiling
 # crack/stain and spall textures.
+CUSTOM_MATERIALS["paper_target"] = """[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/range/paper_targets.png" id="1_tex"]
+
+[resource]
+resource_name = "Printed cardboard target"
+albedo_texture = ExtResource("1_tex")
+roughness = 0.92
+texture_filter = 5
+"""
+CUSTOM_MATERIALS["hesco"] = """[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/world_extras.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/hesco_albedo.jpg" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/hesco_normal.jpg" id="3_normal"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/hesco_orm.jpg" id="4_orm"]
+
+[resource]
+resource_name = "HESCO fabric and mesh"
+shader = ExtResource("1_shader")
+shader_parameter/albedo_tex = ExtResource("2_albedo")
+shader_parameter/normal_tex = ExtResource("3_normal")
+shader_parameter/orm_tex = ExtResource("4_orm")
+shader_parameter/textured = true
+shader_parameter/tile_size = 0.6096
+shader_parameter/use_vertex_color = true
+shader_parameter/metallic_scale = 1
+shader_parameter/grime = 0.45
+shader_parameter/grime_height = 0.5
+shader_parameter/normal_strength = 1.2
+shader_parameter/anti_tile = 1
+shader_parameter/variation = 0.3
+shader_parameter/object_space = true
+"""
 CUSTOM_MATERIALS["range_panel"] = """[gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://shaders/range_wall.gdshader" id="1"]
@@ -824,7 +977,10 @@ def map_testing_dressing(b: Model):
     # Its tyre tracks are in the floor's masks (tools/range_floor_masks.py).
     # Impact area along the east wall: target stands, then steel.
     for k, z in enumerate((15.0, 17.6, 20.2, 22.8, 25.4)):
-        place(b, target_stand, (30.4, 0.0, z), -PI / 2, seed=k, holes=6 + k * 3)
+        place(b, target_stand, (30.4, 0.0, z), -PI / 2, seed=k, variant=(k * 3 + 1) % 4)
+    # A backstop of HESCO-type bastions along the impact wall's foot, behind
+    # the targets (its collision is HescoBackstop in the scene).
+    hesco_run(b, 30.9, 31.96, 3.0, 27.0, tiers=1, height=1.37, faces=("x-", "z-", "z+", "y+"), seed=21)
     # The frames only: their plates are steel_plate_* models in the scene.
     for k, z in enumerate((5.0, 8.0)):
         place(b, steel_frame, (30.6, 0.0, z), -PI / 2, seed=10 + k)
@@ -855,8 +1011,7 @@ def map_testing_dressing(b: Model):
         yaw = math.atan2(-x, -z)
         place(b, floodlight_mast, (x, 6.12, z), yaw, height=4.6, heads=3)
     # A cable tray along the east wall from the tower to the targets, on
-    # brackets every 2 m, its cables dropping to each target group. It hangs
-    # clear of the wall's posts (12 cm proud).
+    # brackets every 2 m, clear of the wall's posts (12 cm proud).
     for z in [-26.0 + k * 2.0 for k in range(27)]:
         b.box(31.43, 32.0, 3.0, 3.03, z - 0.03, z + 0.03, "steel_galv")
         b.box(31.97, 32.0, 2.9, 3.05, z - 0.04, z + 0.04, "steel_galv", detail=True)
@@ -864,13 +1019,11 @@ def map_testing_dressing(b: Model):
     b.box(31.38, 31.85, 3.03, 3.04, -26.0, 26.0, "steel_galv")
     for k, dy in enumerate((0.05, 0.07)):
         b.tube([(31.58 + k * 0.08, 3.03 + dy, -26.0), (31.58 + k * 0.08, 3.03 + dy, 26.0)], 0.014, "cable", sides=5)
-    for z in (6.5, 19.0):
-        b.tube([(31.63, 3.05, z), (31.9, 1.5, z), (31.9, 0.02, z), (31.0, 0.0, z)], 0.012, "cable", sides=4)
     b.tube([(31.33, 3.08, -26.0), (31.1, 3.6, -27.5), (30.1, 4.0, -26.1)], 0.014, "cable", sides=4)
     # A cable from the office across the floor to the armoury, in a
     # protector where it crosses the walkway.
     place(b, cable_protector, (-17.0, 0.0, 27.6), 0.0, length=13.5)
-    b.tube([(-25.0, 1.4, 29.0), (-25.0, 0.02, 29.0), (-24.0, 0.02, 27.6), (-23.75, 0.02, 27.6)], 0.012,
+    b.tube([(-25.0, 1.4, 29.19), (-25.0, 0.02, 29.19), (-24.0, 0.02, 27.6), (-23.75, 0.02, 27.6)], 0.012,
            "cable", sides=4)
     b.tube([(-10.25, 0.02, 27.6), (-8.0, 0.02, 27.4), (-7.3, 0.02, 26.0)], 0.012, "cable", sides=4)
     # Drains: grates in the floor, and scuppers through the walls' feet.
@@ -928,17 +1081,6 @@ def map_testing_dressing(b: Model):
     for _ in range(20):
         x, z = rng.uniform(15.0, 29.0), rng.uniform(-14.0, -5.0)
         casing(b, x, 0.0, z, rng.uniform(0, 2 * PI))
-    for x, z, yaw in ((-6.2, 12.4, 0.3), (-6.4, 16.9, 1.2), (-5.9, 23.1, 2.0), (-6.5, 19.3, 0.8)):
-        c, s = math.cos(yaw), math.sin(yaw)
-        b.hull([(x + px * c + pz * s, py, z - px * s + pz * c) for px in (-0.09, 0.09) for py in (0.0, 0.055)
-                for pz in (-0.05, 0.05)], "cardboard", detail=True)
-    for _ in range(14):
-        x, z = rng.uniform(28.0, 30.5), rng.uniform(14.0, 26.0)
-        yaw = rng.uniform(0, PI)
-        c, s = math.cos(yaw), math.sin(yaw)
-        w, d = rng.uniform(0.06, 0.18), rng.uniform(0.04, 0.12)
-        b.hull([(x + px * c + pz * s, py, z - px * s + pz * c) for px in (-w, w) for py in (0.0, 0.002)
-                for pz in (-d, d)], "cardboard", detail=True)
     for x, z, kind in ((-25.2, 28.6, "can"), (-26.9, 28.3, "bottle"), (-30.6, 28.2, "can"), (-22.0, 30.9, "bottle"),
                        (25.4, -24.5, "can"), (29.0, -24.2, "bottle")):
         yaw = rng.uniform(0, 2 * PI)

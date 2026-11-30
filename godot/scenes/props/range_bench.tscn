@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/range_bench/range_bench.gltf" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="Shape_rack"]
+size = Vector3(1.4, 1.1, 0.5)
+
+[node name="RangeBench" type="WeaponPickup"]
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+shape = SubResource("Shape_rack")
+
+[node name="Bench" parent="." instance=ExtResource("1_model")]
+
+[node name="Display" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.032, 0)
+
+[node name="Label" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+billboard = 1
+pixel_size = 0.004
+outline_size = 8
+font_size = 40
+text = "Weapon"

@@ -103,42 +103,42 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":32,
+			"count":928,
 			"max":[
-				0.08500000089406967,
-				0,
-				0.004999999888241291
+				0.09538605064153671,
+				0.0024999999441206455,
+				0.019999999552965164
 			],
 			"min":[
-				-0.08500000089406967,
-				-0.3499999940395355,
-				-0.004999999888241291
+				-0.09549999982118607,
+				-0.31805557012557983,
+				-0.019999999552965164
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":32,
+			"count":928,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":32,
+			"count":928,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":32,
+			"count":928,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":72,
+			"count":3744,
 			"type":"SCALAR"
 		},
 		{
@@ -227,98 +227,98 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":384,
+			"byteLength":11136,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":384,
-			"byteOffset":384,
+			"byteLength":11136,
+			"byteOffset":11136,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":256,
-			"byteOffset":768,
+			"byteLength":7424,
+			"byteOffset":22272,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":256,
-			"byteOffset":1024,
+			"byteLength":7424,
+			"byteOffset":29696,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":144,
-			"byteOffset":1280,
+			"byteLength":7488,
+			"byteOffset":37120,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":960,
-			"byteOffset":1424,
+			"byteOffset":44608,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":960,
-			"byteOffset":2384,
+			"byteOffset":45568,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":640,
-			"byteOffset":3344,
+			"byteOffset":46528,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":640,
-			"byteOffset":3984,
+			"byteOffset":47168,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":456,
-			"byteOffset":4624,
+			"byteOffset":47808,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":2592,
-			"byteOffset":5080,
+			"byteOffset":48264,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2592,
-			"byteOffset":7672,
+			"byteOffset":50856,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1728,
-			"byteOffset":10264,
+			"byteOffset":53448,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1728,
-			"byteOffset":11992,
+			"byteOffset":55176,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1080,
-			"byteOffset":13720,
+			"byteOffset":56904,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":14800,
+			"byteLength":57984,
 			"uri":"steel_plate_round.bin"
 		}
 	]
