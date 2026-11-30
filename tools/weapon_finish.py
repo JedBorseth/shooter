@@ -1365,8 +1365,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
     # models, whose seams cut smooth surfaces, refill them.
     if finish.get("seam_fix") and finish.get("seam_fix") != "edges":
         normal = _refill_seams(normal, own > 0)
-    markings = stencils = handled = heat = None
-    if finish.get("markings") or finish.get("stencils") or finish.get("handled") or finish.get("heat"):
+    markings = stencils = handled = rubbed = heat = None
+    if finish.get("markings") or finish.get("stencils") or finish.get("handled") or finish.get("rubbed") or finish.get("heat"):
         n = Nodes(material)
         _position_material(n)
         position = _bake(targets, material, _new_image("Position", size), "EMIT", 1)
@@ -1385,6 +1385,11 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         if finish.get("handled"):
             handled = _handled(finish["handled"], position[..., :3] - 1.0, covered)
             log(f"  handled: {float((handled > 0.5).sum()) / max(int(covered.sum()), 1):.1%} of the surface")
+        if finish.get("rubbed"):
+            # Where it rubs against kit, slings and holsters (`rubbed`, as
+            # `handled`): edges wear through far sooner.
+            rubbed = _handled(finish["rubbed"], position[..., :3] - 1.0, covered)
+            log(f"  rubbed: {float((rubbed > 0.5).sum()) / max(int(covered.sum()), 1):.1%} of the surface")
     if _PAIRS:
         _hide_from_rays(list(objects.values()), False)
         for _, twin in _PAIRS:
@@ -1408,6 +1413,7 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "markings": markings,
         "stencils": stencils,
         "handled": handled,
+        "rubbed": rubbed,
         "heat": heat,
         "heat_spec": finish.get("heat"),
         "wood": wood,
@@ -1443,7 +1449,18 @@ def _handled(holds: list, position: np.ndarray, covered: np.ndarray) -> np.ndarr
 HELD_EDGE = 2.5
 HELD_RUB = 0.35
 HELD_POLISH = 0.2
-HELD_OIL = 0.32
+HELD_OIL = 0.22
+# Where it rubs (`rubbed`): how much sooner edges wear through, and how far
+# the flats rub thin in patches.
+RUB_EDGE = 3.0
+RUB_FLAT = 0.45
+# Oily smudges and fingerprints where it is held: smoother and a touch
+# darker, in blobs (the blotch noise broken by the grain).
+SMUDGE_ROUGH = 0.16
+SMUDGE_DARK = 0.05
+# Broad roughness breakup on hard finishes (peak to peak), on top of each
+# finish's own, so highlights break up instead of sliding over one sheen.
+BREAKUP = 0.14
 
 
 def _smoothstep(lo: float, hi: float, x: np.ndarray) -> np.ndarray:
@@ -1474,6 +1491,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     grain, blotch, scratch = maps["grain"], maps["blotch"], maps["scratch"]
     edge = np.clip(maps["edge"] * 4.0 * maps.get("wear_gain", 1.0), 0.0, 1.0)
     held = maps["handled"] if maps.get("handled") is not None else np.zeros(shape, np.float32)
+    rubbed = maps["rubbed"] if maps.get("rubbed") is not None else np.zeros(shape, np.float32)
     up = maps["up"] * 2.0 - 1.0
     color = np.zeros(shape + (3,), np.float32)
     rough = np.full(shape, 0.6, np.float32)
@@ -1521,8 +1539,11 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         # Where hands hold it the edges wear through sooner, and the flats
         # rub thin in patches (a pump's receiver sides, a grip's palm swell).
         h = held[m]
-        wear[m] = _smoothstep(0.4, 0.8, edge[m] * (0.25 + 1.3 * blotch[m]) * f["wear"] * (1.0 + HELD_EDGE * h)) * exposed[m]
+        r = rubbed[m]
+        wear[m] = _smoothstep(0.4, 0.8, edge[m] * (0.25 + 1.3 * blotch[m]) * f["wear"]
+                              * (1.0 + HELD_EDGE * h + RUB_EDGE * r)) * exposed[m]
         wear[m] = np.maximum(wear[m], HELD_RUB * h * f["wear"] * _smoothstep(0.5, 0.9, blotch[m]))
+        wear[m] = np.maximum(wear[m], RUB_FLAT * r * f["wear"] * _smoothstep(0.45, 0.85, blotch[m]))
         # Fine scratches only burnish the coating: they show in reflections
         # (smoother, a touch lighter), not as bare metal.
         if name not in ("polymer", "rubber", "leather", "walnut"):
@@ -1532,8 +1553,16 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         # Hands polish what they hold; wood and leather also darken with
         # hand oil.
         rough[m] -= HELD_POLISH * h
+        smudge = _smoothstep(0.6, 0.7, blotch[m] + (grain[m] - 0.5) * 0.35) * np.clip(h * 1.3, 0.0, 1.0)
+        rough[m] -= SMUDGE_ROUGH * smudge
+        color[m] *= (1.0 - SMUDGE_DARK * smudge)[:, None]
+        if not f.get("wood") and name not in ("rubber", "leather"):
+            rough[m] += (blotch[m] - 0.5) * BREAKUP
         if f.get("wood") or name == "leather":
-            color[m] *= (1.0 - HELD_OIL * h)[:, None]
+            # In patches, not a clean disc: a sphere's edge read as a dark
+            # ring on the M870's wrist, right under the aimed eye.
+            oil = h * (0.35 + 0.9 * blotch[m])
+            color[m] *= (1.0 - HELD_OIL * np.clip(oil, 0.0, 1.0))[:, None]
         bc, br, bm = f["bare"]
         bare_color[m] = np.asarray(bc, np.float32) * (0.9 + 0.2 * grain[m])[:, None]
         bare_rough[m] = br

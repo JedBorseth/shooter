@@ -509,6 +509,8 @@ def build() -> tuple[dict, dict]:
 # Where hands hold it (`weapon_finish` `handled`): the firing hand round the
 # wrist, the guard and the safety, the support hand over the whole pump.
 HANDLED = {"GripRight": 0.075, "GripLeft": 0.1}
+# Where it rubs (`rubbed`): the muzzle, against walls, doors and slings.
+RUBBED = {"Muzzle": 0.05}
 
 # Its edges are modelled round, so wear is looked for over a wider band.
 FINISH = {

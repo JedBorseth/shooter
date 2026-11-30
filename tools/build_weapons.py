@@ -52,8 +52,10 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import weapon_ak_cover
 import weapon_attachments
 import weapon_finish
+import weapon_hands
 import weapon_m4_detail
 import weapon_m4_sight
 import weapon_m870
@@ -143,6 +145,10 @@ AK_BARE_MAX = 0.42
 # share one set: their covers are the same faces with the same UVs, and the
 # AK-47 build paints it (`share`).
 AK_COVER = {
+    # The dust cover itself is modelled (tools/weapon_ak_cover.py): the
+    # pack's was a lumpy sculpt that read as waves aimed. Its faces are
+    # painted from the finish alone (`blend_cover`), in the pack's tone.
+    "model": True,
     "box": (-0.33, 0.08, 0.09, 0.03),
     "size": 2048,
     # Texel density of side and under faces against the top's, and the
@@ -162,6 +168,10 @@ AK_COVER = {
     # face the eye.
     "plain": (0.02, 0.02, -0.03, 0.6),
     "tone": 0.85,
+    # The modelled cover's paint (`blend_cover`): its colour (sRGB, before
+    # `tone`), a shift on the finish's roughness, its metallic, and the
+    # finish metallic above which it counts as bare worn steel.
+    "modelled": {"tone": (0.118, 0.118, 0.124), "rough_shift": -0.09, "metal": 0.25, "metal_from": 0.85},
     "share": "ak47",
     "finish": {
         "default": "ak_steel",
@@ -169,8 +179,11 @@ AK_COVER = {
         "scans": True,
         "seam_fix": "edges",
         "uv_margin": 6.0,
-        "wear_radius": 0.0012,
-        "scratch_depth": 0.05,
+        # Wide enough to find the pressed ribs' crowns and the bend, which
+        # rub bare first.
+        "wear_radius": 0.0022,
+        "wear_gain": 1.6,
+        "scratch_depth": 0.08,
     },
 }
 
@@ -247,6 +260,9 @@ WEAPONS = {
             "seam_fix": "edges",
             # Hands round the pistol grip and along the handguard.
             "handled_markers": {"GripRight": 0.06, "GripLeft": 0.1},
+            # Where it rubs: the flash hider and front sight, the magazine
+            # well's lips, the trigger guard, the selector.
+            "rubbed_markers": {"Muzzle": 0.05, "part:Magazine:top": 0.035, "part:Trigger": 0.035, "part:Selector": 0.025},
             "bore": (-0.0008, 0.0209),
             "zones": [
                 # The modelled pins and controls (weapon_m4_detail).
@@ -766,6 +782,41 @@ WEAPONS = {
 }
 
 # Source materials that are not the weapon's own texture set.
+# Where each atlas-painted gun is held and rubs (`hands`, weapon_hands): a
+# marker, source point or "part:<node>", and its reach in metres. Hands
+# polish and smudge what they hold; edges wear to bare steel sooner there,
+# and much sooner where the gun rubs (muzzle, trigger guard, magazine well
+# lip, selector). Every gun's grip, support hand and controls; rub spots
+# from where a slung or holstered gun meets kit. `rough`: the mean
+# roughness its dark steel is brought to (the packs paint it one matte
+# grey: a phosphated, painted or blued gun is satin).
+HANDS = {
+    "ak47": {
+        "held": {"GripRight": 0.06, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Selector": 0.045,
+                 "part:MagRelease": 0.025},
+        "rub": {"Muzzle": 0.045, "part:Trigger": 0.035, "part:Magazine:top": 0.035, "part:Selector": 0.03},
+        "wear": 1.0,
+        "rough": 0.56,
+    },
+    "pdw9": {
+        "held": {"GripRight": 0.06, "GripLeft": 0.09, "part:ChargingHandle": 0.03, "part:Selector": 0.035,
+                 "part:MagRelease": 0.025},
+        "rub": {"Muzzle": 0.04, "part:Trigger": 0.03, "part:Magazine:top": 0.03},
+        "wear": 1.0,
+        "rough": 0.56,
+    },
+    "m1911": {
+        "held": {"GripRight": 0.06, "part:Safety": 0.03, "part:SlideStop": 0.025, "part:Hammer": 0.025,
+                 "part:MagRelease": 0.02},
+        # Holster wear: the slide's front and the muzzle, the trigger guard.
+        "rub": {"Muzzle": 0.05, "part:Trigger": 0.03, "part:Safety": 0.025},
+        "wear": 1.1,
+        "rough": 0.46,
+    },
+}
+for _key, _hands in HANDS.items():
+    WEAPONS[_key]["hands"] = _hands
+
 CARTRIDGE_MATERIALS = ("BULLETS",)
 GLOW_MATERIALS = ("GlowSight",)
 
@@ -1722,11 +1773,12 @@ def transfer_pack(obj, spec: dict, size: int) -> tuple[np.ndarray, np.ndarray, n
     color, normal, orm = pack_maps(spec)
     material = obj.data.materials[0]
     out = []
+    masks = {"Plain": PLAIN_ATTRIBUTE, "Modelled": weapon_ak_cover.MODELLED}
     for name, pixels, kind in (("PackColor", color, "EMIT"), ("PackOrm", orm, "EMIT"), ("PackNormal", normal, "NORMAL"),
-                               ("Plain", None, "MASK")):
+                               ("Plain", None, "MASK"), ("Modelled", None, "MASK")):
         if kind == "MASK":
             n = weapon_finish.Nodes(material)
-            attr = n.new("ShaderNodeAttribute", _attribute_name=PLAIN_ATTRIBUTE)
+            attr = n.new("ShaderNodeAttribute", _attribute_name=masks[name])
             n.link(n.new("ShaderNodeEmission", Color=attr.outputs["Fac"]).outputs[0], n.out.inputs["Surface"])
             target = weapon_finish._new_image(name, size)
             out.append(weapon_finish._bake([obj], material, target, "EMIT", 1)[..., 0].copy())
@@ -1753,7 +1805,7 @@ def transfer_pack(obj, spec: dict, size: int) -> tuple[np.ndarray, np.ndarray, n
     material.node_tree.nodes.clear()
     material.use_nodes = False
     obj.data.attributes.remove(obj.data.attributes[PLAIN_ATTRIBUTE])
-    return out[0], out[2], out[1], out[3]
+    return out[0], out[2], out[1], out[3], out[4]
 
 
 def blend_cover(pack: tuple, painted: tuple, info: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -1762,19 +1814,38 @@ def blend_cover(pack: tuple, painted: tuple, info: dict) -> tuple[np.ndarray, np
     it (scan grain, scratches, rounded edges, crevice grime and occlusion),
     as satin steel rather than the source's matte grey, its bright worn
     rims held down (`rim_max`)."""
-    pc, pn, po, plain = pack
+    pc, pn, po, plain, modelled = pack
     fc, fn, fo = painted
     blend = info["blend"]
     lum = lambda c: c @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     flum = lum(fc)
     rel = np.clip(flum / max(float(np.median(flum)), 1e-4), 0.4, 2.0)
     base = np.minimum(pc, info["rim_max"])
+    # Modelled faces (the dust cover) have no pack art under them: they
+    # take the pack's cover tone (the median of its own faces) with the
+    # painted finish's detail, its normal map and its ORM.
+    mod = np.clip(modelled, 0.0, 1.0)
+    own = (mod < 0.5) & (lum(pc) > 0.01)
+    paint = info["modelled"]
+    tone = np.asarray(paint["tone"], np.float32)
+    base = base * (1.0 - mod[..., None]) + tone * mod[..., None]
+    pn = pn * (1.0 - mod[..., None]) + np.array([0.5, 0.5, 1.0], np.float32) * mod[..., None]
+    # Satin enamel over phosphate: smoother than the pack's matte grey and
+    # mostly dielectric, the bare steel where it wears through metallic.
+    bare = np.clip((fo[..., 2] - paint["metal_from"]) / (1.0 - paint["metal_from"]), 0.0, 1.0)
+    m_rough = np.clip(fo[..., 1] + paint["rough_shift"], 0.05, 1.0)
+    m_metal = paint["metal"] + (1.0 - paint["metal"]) * bare
+    po = po * (1.0 - mod[..., None]) + np.stack([np.ones_like(mod), m_rough, m_metal], axis=2) * mod[..., None]
     # Plain faces take the cover's mean colour and only the painted detail.
     m = np.clip(plain, 0.0, 1.0)
     mean = base[m > 0.5].mean(axis=0) if (m > 0.5).any() else base.mean(axis=(0, 1))
     base = base * (1.0 - m[..., None]) + mean * m[..., None]
     pn = pn * (1.0 - m[..., None]) + np.array([0.5, 0.5, 1.0], np.float32) * m[..., None]
     color = base * info["tone"] * (1.0 + (rel - 1.0) * blend["color"])[..., None]
+    # The modelled faces take the painted finish whole (its worn edges at
+    # full strength), scaled so its median lands on the paint's tone.
+    fmed = np.median(fc[mod > 0.5], axis=0) if (mod > 0.5).any() else np.ones(3, np.float32)
+    color = color * (1.0 - mod[..., None]) + fc * (tone / np.maximum(fmed, 1e-4)) * mod[..., None]
     # Whiteout blend of the two normal maps, the pack's own at `pack_normal`
     # strength: its broad bumps made the stamped cover read lumpy, like clay.
     a, b = pn * 2.0 - 1.0, fn * 2.0 - 1.0
@@ -1783,7 +1854,9 @@ def blend_cover(pack: tuple, painted: tuple, info: dict) -> tuple[np.ndarray, np
                        a[..., 2] * b[..., 2]], axis=2)
     normal = normal / np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-6) * 0.5 + 0.5
     rough = po[..., 1] * (1.0 - blend["rough"]) + fo[..., 1] * blend["rough"]
+    rough = rough * (1.0 - mod) + po[..., 1] * mod
     metal = np.maximum(po[..., 2], fo[..., 2] * blend["metal"])
+    metal = metal * (1.0 - mod) + po[..., 2] * mod
     ao = np.minimum(po[..., 0], fo[..., 0])
     return color.astype(np.float32), normal.astype(np.float32), np.stack([ao, rough, metal], axis=2).astype(np.float32)
 
@@ -2197,7 +2270,36 @@ def even_out(color: np.ndarray, share: float) -> np.ndarray:
     return (color * scale[..., None]).astype(np.float32)
 
 
-def build_textures(key: str, spec: dict, out: Path, mask=None):
+def spot(spec: dict, source: Source, objects: dict, name) -> tuple:
+    """A point in the placed parts' space: a marker's name, a source point
+    or bone, or "part:<node>" for that part's centre (the top centre with
+    "part:<node>:top")."""
+    if isinstance(name, str) and name.startswith("part:"):
+        node, _, where = name[5:].partition(":")
+        obj = objects[node]
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        centre = sum(corners, Vector()) / 8.0
+        if where == "top":
+            centre.z = max(c.z for c in corners)
+        return tuple(centre)
+    return tuple(source_point(spec, source, spec["markers"].get(name, name) if isinstance(name, str) else name))
+
+
+def hands_masks(spec: dict, source: Source, objects: dict):
+    """The hand wear's masks and spots (weapon_hands) for a gun whose spec
+    has `hands`: `held` and `rub`, each a map of where (a marker's name, a
+    source point or bone, or "part:<node>" for that part's centre) to its
+    reach in metres, and `wear`."""
+    if "hands" not in spec:
+        return None
+    info = spec["hands"]
+    spots = {k: [(spot(spec, source, objects, n), r) for n, r in info.get(k, {}).items()] for k in ("held", "rub")}
+    bpy.context.view_layer.update()
+    masks = weapon_hands.bake_masks(objects, TEXTURE_SIZE)
+    return masks, {**spots, "wear": info.get("wear", 1.0), **({"rough": info["rough"]} if "rough" in info else {})}
+
+
+def build_textures(key: str, spec: dict, out: Path, mask=None, hands=None):
     textures = spec["textures"]
     if isinstance(textures, list) and len(textures) == 1:
         color = resize(load_pixels(textures[0], True), TEXTURE_SIZE)[..., :3]
@@ -2207,6 +2309,8 @@ def build_textures(key: str, spec: dict, out: Path, mask=None):
         metal = orm[..., 2] > 0.5
         orm[..., 1] = np.where(metal, np.maximum(orm[..., 1], METAL_ROUGHNESS_MIN), orm[..., 1])
         color = np.where(metal[..., None], np.minimum(color, spec.get("bare_max", BARE_STEEL_MAX)), color)
+        if hands is not None:
+            color, orm = weapon_hands.apply(color, orm, *hands, spec.get("bare_max", BARE_STEEL_MAX))
         if mask is not None:
             color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
         save_png(out / f"{key}_albedo.png", color, srgb=True)
@@ -2214,6 +2318,8 @@ def build_textures(key: str, spec: dict, out: Path, mask=None):
         save_png(out / f"{key}_orm.png", orm, srgb=False)
         return
     color, normal, orm = pack_maps(spec)
+    if hands is not None:
+        color, orm = weapon_hands.apply(color, orm, *hands, spec.get("bare_max", BARE_STEEL_MAX))
     if mask is not None:
         color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
     log("  roughness mean", float(orm[..., 1].mean()), "metal mean", float(orm[..., 2].mean()),
@@ -2518,6 +2624,8 @@ def build_modelled(key: str):
     # Hands hold it round its grip markers (`HANDLED` in the tool: each
     # marker's reach in metres).
     finish["handled"] = [(tuple(points[name]), reach) for name, reach in getattr(tool, "HANDLED", {}).items()]
+    # And where it rubs against kit (`RUBBED`, the same way).
+    finish["rubbed"] = [(tuple(points[name]), reach) for name, reach in getattr(tool, "RUBBED", {}).items()]
     for obj in objects.values():
         weapon_finish.assign_zones(obj, finish, None)
     bpy.context.view_layer.update()
@@ -2576,6 +2684,8 @@ def build(key: str):
     source = Source(spec)
     # Before any edit, so every gun from this source lays it out alike.
     if "cover" in spec:
+        if spec["cover"].get("model"):
+            source.obj = weapon_ak_cover.apply(source.obj)
         tag_cover(source, spec)
     if "subdivide" in spec:
         subdivide(source, spec["subdivide"])
@@ -2627,6 +2737,9 @@ def build(key: str):
             (tuple(source_point(spec, source, spec["markers"][name])), reach)
             for name, reach in spec["finish"].get("handled_markers", {}).items()
         ]
+        spec["finish"]["rubbed"] = [
+            (spot(spec, source, objects, name), reach) for name, reach in spec["finish"].get("rubbed_markers", {}).items()
+        ]
         bpy.context.view_layer.update()
         painted = weapon_finish.paint(objects, spec, to_view(spec), TEXTURE_SIZE)
         for obj in objects.values():
@@ -2637,6 +2750,10 @@ def build(key: str):
         objects["Scope"] = riflescope(spec)
     if "cover" in spec:
         paint_cover(objects, spec, key)
+    for obj in objects.values():
+        attr = obj.data.attributes.get(weapon_ak_cover.MODELLED) if obj.type == "MESH" else None
+        if attr is not None:
+            obj.data.attributes.remove(attr)
     if "drum" in spec:
         drum = objects["Magazine"]
         PART_MAPS["drum"] = paint_part(drum, "Drum", ["black_paint"] * len(drum.data.polygons), DRUM_FINISH,
@@ -2673,7 +2790,7 @@ def build(key: str):
             for stale in (out / f"{stem}{suffix}", out / f"{stem}{suffix}.import"):
                 stale.unlink(missing_ok=True)
     else:
-        build_textures(stem, spec, out, uv_mask(objects))
+        build_textures(stem, spec, out, uv_mask(objects), hands_masks(spec, source, objects))
         write_material(stem, out, spec["dir"])
     for part in ("scope", "drum", "cover"):
         if part in PART_MAPS:
