@@ -17,3 +17,5 @@ shader_parameter/masks = ExtResource("4")
 shader_parameter/layout_a = ExtResource("5")
 shader_parameter/layout_b = ExtResource("6")
 shader_parameter/damage = ExtResource("7")
+shader_parameter/burn_film = 0.75
+shader_parameter/ash_drifts = 0.8
