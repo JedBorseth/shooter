@@ -5,10 +5,8 @@ The map's architecture is `map_testing_area` in tools/gear_models.py. This modul
 
 - Surfaces shaded per vertex (`shaded_grid`): each floor slab and wall panel
   is its own small grid whose vertex colours carry a per-slab tint and
-  roughness, grime toward walls and cover, damp and oil, and streaks under
-  copings. The colours multiply the look's tint in the shared material, so
-  this costs nothing per pixel and no extra draw calls, and it breaks up the
-  repeat of a texture set across a whole floor.
+  roughness, grime toward walls and cover, damp and oil. The floor's and
+  walls' own shaders (range_floor, range_wall) multiply them in.
 - Stains laid on those surfaces (`stain`): thin fans in the same material
   as the surface under them, so their rims blend into it; no decals (a Decal
   turns decal shading on for the whole frame). The floor's tyre tracks, sand
@@ -673,23 +671,16 @@ def ta_floor_shade(p):
 
 
 def _wall_panels(seed):
-    """Per 4 m panel of a perimeter wall: a tint, a roughness, and the dark
-    streaks (across position, half width, length, darkness) that run down
-    from its coping."""
+    """Per 4 m panel of a perimeter wall: a tint and a roughness (the panels'
+    shader, range_wall.gdshader, adds the streaks, rust and strikes)."""
     rng = random.Random(seed)
-    panels = []
-    for _ in range(16):
-        m = rng.uniform(0.86, 1.06)
-        streaks = [(rng.uniform(0.4, 3.6), rng.uniform(0.15, 0.4), rng.uniform(1.0, 3.8), rng.uniform(0.1, 0.28))
-                   for _ in range(rng.randint(1, 4))]
-        panels.append((m, rng.uniform(0.95, 1.08), streaks))
-    return panels
+    return [(rng.uniform(0.86, 1.06), rng.uniform(0.95, 1.08)) for _ in range(16)]
 
 
-def _wall_quad(b: Model, axis, face, sign, t0, t1, y0, y1, shade, nu=1, nv=1, lift=0.0):
+def _wall_quad(b: Model, axis, face, sign, t0, t1, y0, y1, shade, nu=1, nv=1):
     """A shaded grid on a perimeter wall's inner face, from t0 to t1 along it
-    and y0 to y1 up, `lift` in front of the face."""
-    f = face - sign * lift
+    and y0 to y1 up."""
+    f = face
     if axis == "z":
         shaded_grid(b, "range_panel", (t0, y0, f), (t1 - t0, 0.0, 0.0), (0.0, y1 - y0, 0.0), nu, nv, shade,
                     (0, 0, -sign))
@@ -702,8 +693,8 @@ def testing_floor_and_walls(b: Model):
     """The range's floor slabs and the perimeter walls' inner faces, each slab
     and panel shaded on its own (map_testing_area calls this instead of plain
     boxes). Surfaces stay one quad each: finer grids cost GPU time where they
-    turn to slivers in the distance. Streaks and rust lie over them as thin
-    strips in the same material."""
+    turn to slivers in the distance. Their shaders (range_floor and
+    range_wall) do the rest."""
     for i in range(16):
         for j in range(16):
             x0, z0 = -32.0 + i * 4.0, -32.0 + j * 4.0
@@ -712,28 +703,9 @@ def testing_floor_and_walls(b: Model):
     top = 5.85
     for side, (axis, sign) in enumerate((("z", -1), ("z", 1), ("x", -1), ("x", 1))):
         face = sign * 32.0
-        for k, (m, rough, streaks) in enumerate(_wall_panels(40 + side)):
+        for k, (m, rough) in enumerate(_wall_panels(40 + side)):
             t0 = -32.0 + k * 4.0
             _wall_quad(b, axis, face, sign, t0, t0 + 4.0, 0.25, top, lambda p, m=m, r=rough: (m, m, m, r))
-            # Streaks down from the coping: each strip darkest down its middle
-            # and at the top, fading to the panel at its edges and foot.
-            for n, (su, sw, length, d) in enumerate(streaks):
-                def streak(p, m=m, r=rough, su=su, sw=sw, length=length, d=d, t0=t0, axis=axis):
-                    u = (p[0] if axis == "z" else p[2]) - t0
-                    across = max(0.0, 1.0 - abs(u - su) / sw)
-                    down = max(0.0, 1.0 - (top - p[1]) / length) ** 0.7
-                    mm = m * (1.0 - d * across * down)
-                    return (mm, mm, mm, r * (1.0 - 0.2 * across * down))
-                _wall_quad(b, axis, face, sign, t0 + su - sw, t0 + su + sw, max(0.25, top - length), top, streak,
-                           nu=2, nv=2, lift=0.002 + 0.001 * n)
-            # A scupper at the middle of every other panel bleeds rust down
-            # over the kick strip's top.
-            if k % 2:
-                def rust(p, m=m, r=rough, t0=t0, axis=axis):
-                    u = (p[0] if axis == "z" else p[2]) - t0
-                    w = max(0.0, 1.0 - abs(u - 2.0) / 0.5) * max(0.0, 1.0 - (p[1] - 0.25) / 0.7)
-                    return (m * (1 - 0.06 * w), m * (1 - 0.16 * w), m * (1 - 0.26 * w), r)
-                _wall_quad(b, axis, face, sign, t0 + 1.5, t0 + 2.5, 0.25, 0.95, rust, nu=2, nv=1, lift=0.002)
         # The wall's body behind the face, for shadows; no inner face.
         if axis == "z":
             lo, hi = sorted((face, face + sign * 0.5))
@@ -780,6 +752,24 @@ def dressing(fn):
 # The range's slabs: shaders/range_floor.gdshader over the concrete_floor scan,
 # with the masks painted by tools/range_floor_masks.py and Warehouse's tiling
 # crack/stain and spall textures.
+CUSTOM_MATERIALS["range_panel"] = """[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/range_wall.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_panels/albedo.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_panels/normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/warehouse/floor_masks.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_a.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_b.png" id="6"]
+
+[resource]
+resource_name = "Range wall panel"
+shader = ExtResource("1")
+shader_parameter/detail_albedo = ExtResource("2")
+shader_parameter/detail_normal = ExtResource("3")
+shader_parameter/masks = ExtResource("4")
+shader_parameter/layout_a = ExtResource("5")
+shader_parameter/layout_b = ExtResource("6")
+"""
 CUSTOM_MATERIALS["range_slab"] = """[gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://shaders/range_floor.gdshader" id="1"]
@@ -840,11 +830,7 @@ def map_testing_dressing(b: Model):
         place(b, steel_frame, (30.6, 0.0, z), -PI / 2, seed=10 + k)
     # On one panel, between two of the wall's posts.
     b.text("IMPACT AREA", 31.99, 4.3, 14.0, -PI / 2, 0.52, "sign_red", depth=0.006, detail=False)
-    # Strike marks on the wall behind the targets.
-    for _ in range(70):
-        z = rng.uniform(3.0, 27.0)
-        y = rng.uniform(0.6, 2.4)
-        b.cyl("x", 31.985, 31.999, (y, z), rng.uniform(0.01, 0.035), "hole", sides=5, detail=True)
+    # The strikes on the wall behind the targets are in its shader.
     # Sandbags: a fighting position across the north-west corner, and bags
     # banked against the culvert's headwalls.
     place(b, sandbag_wall, (-28.95, 0.0, -25.0), 0.0, length=5.9, layers=4, seed=3)

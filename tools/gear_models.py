@@ -635,11 +635,15 @@ LOOKS.update({
     "range_slab": {"special": "range_floor"},
     # 5.3 m a repeat on 4 m panels, so no two neighbouring panels show the
     # same stains (at 4 m every panel was the same picture).
-    "range_panel": _t("concrete_panels", 5.3, (0.97, 0.95, 0.9), grime=0.3),
+    # Its own shader: each panel a casting of its own, with inserts, rain
+    # streaks, damp and the impact wall's strikes (tools/map_dressing.py).
+    "range_panel": {"special": "range_wall"},
+    "range_post": _t("concrete_panels", 5.3, (0.97, 0.95, 0.9), grime=0.3),
     "range_coping": _t("concrete_smooth", 2.0, (0.72, 0.71, 0.69), grime=0.0),
-    "range_block": _t("concrete_smooth", 1.6, (0.8, 0.79, 0.76), grime=0.35),
-    "range_block_b": _t("concrete_smooth", 1.6, (0.7, 0.69, 0.67), grime=0.35),
+    "range_block": _t("concrete_smooth", 1.6, (0.56, 0.555, 0.53), grime=0.35),
+    "range_block_b": _t("concrete_smooth", 1.6, (0.5, 0.495, 0.475), grime=0.35),
     "culvert": _t("concrete_stained", 3.0, (0.6, 0.59, 0.57), grime=0.45),
+    "culvert_head": _t("concrete_stained", 3.0, (0.7, 0.69, 0.66), grime=0.45),
     "culvert_lining": _t("corrugated", 1.2, (0.55, 0.57, 0.52), metal=0.6, grime=0.0),
     "tower_steel": _t("painted_metal", 2.0, (0.2, 0.33, 0.52), metal=0.5, rough=0.9, grime=0.3),
     "tower_panel": _t("corrugated", 1.5, (0.24, 0.38, 0.58), metal=0.5, grime=0.3),
@@ -718,9 +722,9 @@ def map_testing_area(b: Model):
         for k in range(1, 16):
             t = -32.0 + k * 4.0
             if axis == "z":
-                b.box(t - 0.16, t + 0.16, 0.0, 5.85, face - sign * 0.12, face + sign * 0.01, "range_panel", bevel=0.02)
+                b.box(t - 0.16, t + 0.16, 0.0, 5.85, face - sign * 0.12, face + sign * 0.01, "range_post", bevel=0.02)
             else:
-                b.box(face - sign * 0.12, face + sign * 0.01, 0.0, 5.85, t - 0.16, t + 0.16, "range_panel", bevel=0.02)
+                b.box(face - sign * 0.12, face + sign * 0.01, 0.0, 5.85, t - 0.16, t + 0.16, "range_post", bevel=0.02)
         letter = "NSWE"[side]
         for k in range(0, 16, 2):
             t = -30.0 + k * 4.0
@@ -741,9 +745,9 @@ def map_testing_area(b: Model):
     # The headwalls stand 2 cm proud of the box's ends, so their faces never
     # share a plane with it.
     for z0, z1 in ((-20.02, -19.85), (-16.15, -15.98)):
-        b.box(-12.03, -10.97, 0.0, 1.93, z0, z1, "range_coping", bevel=0.02)
-        b.box(-9.03, -7.97, 0.0, 1.93, z0, z1, "range_coping", bevel=0.02)
-        b.box(-12.03, -7.97, 1.38, 1.93, z0, z1, "range_coping", bevel=0.02)
+        b.box(-12.03, -10.97, 0.0, 1.93, z0, z1, "culvert_head", bevel=0.02)
+        b.box(-9.03, -7.97, 0.0, 1.93, z0, z1, "culvert_head", bevel=0.02)
+        b.box(-12.03, -7.97, 1.38, 1.93, z0, z1, "culvert_head", bevel=0.02)
     # The platform: a steel frame clad in ribbed panels, a tread-plate deck
     # with a painted safety edge.
     x0, x1, z0, z1, top = 12.0, 20.0, -20.0, -12.0, 3.0

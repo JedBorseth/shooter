@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://c1hgenck1b1tt"]
+[gd_scene format=3 uid="uid://cjgr4ynhu2rk"]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="LightmapGIData" uid="uid://bo87p12pwjuom" path="res://scenes/main.lmbake" id="2_fv21b"]
@@ -120,7 +120,7 @@ light_data = ExtResource("2_fv21b")
 transform = Transform3D(0.8253356, -0.41894627, 0.37855667, 0, 0.670436, 0.7419673, -0.5646425, -0.61237204, 0.5533347, 0, 0, 0)
 light_color = Color(1, 0.96, 0.9, 1)
 light_energy = 2.0
-light_indirect_energy = 1.45
+light_indirect_energy = 2.2
 shadow_enabled = true
 shadow_blur = 1.2
 directional_shadow_max_distance = 90.0

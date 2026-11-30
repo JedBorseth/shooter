@@ -138,7 +138,7 @@ void fragment() {
 	float edge = clamp(lum * 2.4 - 0.2, 0.0, 1.0);
 	// Sand blown in and drifted against walls, cover and kit: pale, matte,
 	// thinning into the slab's grain at its edge.
-	float sand = smoothstep(0.05, 0.95, la.r * (0.55 + 0.9 * (1.0 - edge)) + (macro - 0.5) * 0.2) * sand_strength;
+	float sand = smoothstep(0.05, 0.95, la.r * (0.8 + 0.4 * (1.0 - edge)) + (macro - 0.5) * 0.2) * sand_strength;
 	vec3 sand_col = sand_color * mix(0.86, 1.08, lum * 1.6);
 	col = mix(col, sand_col, sand);
 	rough = mix(rough, 0.95, sand);
@@ -179,14 +179,19 @@ void fragment() {
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	SPECULAR = 0.5;
 
+	// The scan's normal map in world space (the slabs carry no UVs, so their
+	// mesh tangents are meaningless): image right is +x, image up is -z.
+	// Normal maps are stored two-channel: rebuild z from x and y.
+	vec3 nt = vec3(nmap.xy * 2.0 - 1.0, 0.0);
+	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
+	nt.xy *= normal_strength * (1.0 - 0.6 * inside);
+	vec3 nw = normalize(vec3(nt.x, nt.z, -nt.y));
 	if (inside > 0.0) {
 		float e = damage_size / 512.0 * 1.5;
 		float dx = broken(pp + vec2(e, 0.0), la.a) - broken(pp - vec2(e, 0.0), la.a);
 		float dz = broken(pp + vec2(0.0, e), la.a) - broken(pp - vec2(0.0, e), la.a);
 		vec2 slope = vec2(dx, dz) * damage_depth / (2.0 * e);
-		vec3 n_world = normalize(vec3(slope.x, 1.0, slope.y));
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n_world, 0.0)).xyz, inside));
+		nw = normalize(mix(nw, normalize(vec3(slope.x, 1.0, slope.y)), inside));
 	}
-	NORMAL_MAP = nmap;
-	NORMAL_MAP_DEPTH = normal_strength * (1.0 - 0.6 * inside);
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }
