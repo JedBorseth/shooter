@@ -112,7 +112,9 @@ is one) from the photo pass's clean models: drive motors and gearboxes, cable
 trays, filter-regulators, flex conduit, a pulled access panel with its wiring
 out, board dumped on top, and pallets of banded sheet on the racks in place of
 the curved formers. Each is unwrapped into its own atlas and baked in Cycles
-with chipped edges, crevice grime, rust and water runs, ash on every upward
+with chipped edges, crevice grime, rust and water runs (broken into streaks
+a metre or so long: run the full height of a face, they read as a stretched
+texture), ash on every upward
 face, smoke soot by height and burn, and rounded edges in the normal map, into
 one material (`assets/props/warehouse_photo/baked/`):
 
@@ -139,7 +141,21 @@ a few, white or black straps, the label yellowed, sooted or torn away, a damp
 band and tide line at the foot of some, soot by height. No textures beyond the
 bake.
 
-![Before (left) and after, Medium: the Field's box truck past the fence, and a rack run in the Stock Hall](media/warehouse-truck-racks-before-after.jpg) The tilt-up walls' shader streaks them with rain from
+![Before (left) and after, Medium: the Field's box truck past the fence, and a rack run in the Stock Hall](media/warehouse-truck-racks-before-after.jpg)
+
+The two pallet stacks beside the breach, under the pick mezzanine's deck, faced
+away from every fire and read as black voids; a small bake-only fill
+(`ZombiesLayout/BakedFireLights/BakedBreachStackFill`, firelight thrown back
+off the slab) lifts them to dark kraft without changing the floor's light
+levels round the breach.
+
+![Before (left) and after, Medium: the die cutter's side, the die-cut feed, the flexo line, and the stacks by the breach](media/warehouse-machine-runs-before-after.jpg)
+
+The paper-roll stacks unwrap one island a face (`unwrap="faces"`): Smart UV
+Project packed their sides into thin strips in a quarter of the atlas, and
+they smeared vertically.
+
+![Before (left) and after, Medium: the start room's paper rolls](media/warehouse-roll-stacks-before-after.jpg) The tilt-up walls' shader streaks them with rain from
 the roof line, blackens their heads where smoke poured out under the roof's
 edge, and grimes their feet.
 
