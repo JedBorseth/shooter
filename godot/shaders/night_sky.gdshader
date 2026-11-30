@@ -160,15 +160,30 @@ void sky() {
 		// rolled off here and come back soft from the glow strip below.
 		vec3 lit_town = land.rgb * land_light;
 		lit_town = lit_town / (1.0 + max(max(lit_town.r, lit_town.g), lit_town.b) * 6.0);
+		// Where the glow strip has a flame, the town render's own copy of it
+		// (its hard outline) is dropped: only the broken-up glow draws fire.
+		lit_town *= 1.0 - smoothstep(0.03, 0.25, dot(textureLod(horizon_glow, uv, 0.0).rgb, vec3(0.333)));
 		vec3 sil = lit_town + fire_horizon * 0.035 * land.a * smoothstep(0.0, 0.3, 1.0 - v);
 		col = col * (1.0 - land.a) + sil;
 		// The fires: a little of their sharp shapes, most of it as a soft
 		// glow (a blurrier mip), and their light thrown up into the smoke
 		// over them (a blurred sample from below), so they burn in smoky air
 		// instead of reading as flat cut-outs.
-		vec3 flames = textureLod(horizon_glow, uv, 0.0).rgb * 0.06
-			+ textureLod(horizon_glow, uv, 2.0).rgb * 0.6
+		// The render's flames are smooth low-poly blobs, and even softened
+		// they read as hard orange cut-outs. Break each into tongues: look
+		// the glow up shifted by streaky noise, upward more at its top, and
+		// let the tongues flare and gutter across it. Fixed noise, not TIME:
+		// time in a sky shader redraws its radiance every frame.
+		float tongues = vnoise2(vec2(uv.x * 900.0, uv.y * 7.0)) * 0.6
+			+ vnoise2(vec2(uv.x * 2300.0, uv.y * 15.0)) * 0.4;
+		float sway = vnoise2(vec2(uv.x * 420.0, uv.y * 4.0)) - 0.5;
+		vec2 fuv = uv + vec2(sway * 0.0022, (tongues - 0.45) * 0.1);
+		// The body from blurrier mips, so no outline survives; the tongues
+		// carry the detail.
+		vec3 flames = textureLod(horizon_glow, fuv, 1.0).rgb * 0.08
+			+ textureLod(horizon_glow, fuv, 3.0).rgb * 0.55
 			+ textureLod(horizon_glow, uv + vec2(0.0, 0.06), 4.0).rgb * 0.35;
+		flames *= 0.25 + 1.35 * smoothstep(0.15, 0.9, tongues);
 		// Soft-clipped, so the near estate's big fires (whole sheds alight,
 		// large on screen) glow orange instead of saturating to white slabs.
 		vec3 fire_light = flames * glow_energy;

@@ -12,6 +12,8 @@ extends Node3D
 ##   BreachSun, and green Field vegetation.
 
 const GraphicsQuality := preload("res://scripts/graphics.gd")
+const CONTAINER_RUST := preload("res://materials/warehouse/container_rust.tres")
+const WEATHERED_CAP := preload("res://materials/warehouse/weathered_cap_board.tres")
 const ASH_SHADER := preload("res://shaders/ash_flake.gdshader")
 const HORIZON_FLASH_SHADER := preload("res://shaders/horizon_flash.gdshader")
 const FIREBALL_TEX := preload("res://assets/textures/effects/fireball_a.png")
@@ -208,10 +210,19 @@ func _apply_night_overrides() -> void:
 					mesh.surface_set_material(s, copy)
 					_fixture_led_mats.append(copy)
 
-	# Kill emissive LED panels on broken hanging high-bay props so dead fixtures stay dark.
+	# Broken hanging high-bays: their LED panels dead (a grey frosted
+	# diffuser, unlit), their housings sooted. A black panel inside a clean
+	# bright housing, lit from below by the fires, read as a lit white outline
+	# floating in the dark; the diffuser takes the fires' light as the rim does.
 	var dead_led := StandardMaterial3D.new()
-	dead_led.albedo_color = Color(0.08, 0.08, 0.085)
-	dead_led.roughness = 0.65
+	dead_led.resource_name = "LED panel, dead"
+	dead_led.albedo_color = Color(0.3, 0.29, 0.27)
+	dead_led.roughness = 0.6
+	var sooted := StandardMaterial3D.new()
+	sooted.resource_name = "Fixture housing, sooted"
+	sooted.albedo_color = Color(0.1, 0.095, 0.09)
+	sooted.metallic = 0.35
+	sooted.roughness = 0.72
 	var apoc_props := get_node_or_null("Props")
 	if apoc_props != null:
 		for child in apoc_props.get_children():
@@ -221,10 +232,17 @@ func _apply_night_overrides() -> void:
 				var mi := mesh_node as MeshInstance3D
 				if mi.mesh == null:
 					continue
+				# The lightmap was baked with the panel lit (the glTF's
+				# emission 18): lit from the probes instead.
+				mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 				for s in mi.mesh.get_surface_count():
 					var mat := mi.mesh.surface_get_material(s)
-					if mat != null and mat.resource_name == "LED panel":
+					if mat == null:
+						continue
+					if mat.resource_name == "LED panel":
 						mi.set_surface_override_material(s, dead_led)
+					elif mat.resource_name == "Fixture housing":
+						mi.set_surface_override_material(s, sooted)
 
 	# Tint Field grass/weed/shrub/sapling materials to dead scorched dry-brown tones,
 	# and soot-darken the stark white Field guard hut & bright dirt mound.
@@ -244,6 +262,41 @@ func _apply_night_overrides() -> void:
 				_tint_foliage_node(node, dead_tint)
 			elif "guardhut" in p_lower or "dirtmound" in p_lower:
 				_tint_foliage_node(node, soot_tint)
+	# Carton stacks left outdoors (the substation pad, the dock apron): their
+	# clean cap boards soaked, sooted and ash-dusted, not a plain tan slab.
+	var stock := scene.get_node_or_null("PhotoPass/Stock")
+	if stock != null:
+		for child in stock.get_children():
+			var spot := (child as Node3D).global_position if child is Node3D else Vector3.ZERO
+			if not child.name.begins_with("StackSingle") or not _outdoors(spot):
+				continue
+			for mesh_node in child.find_children("*", "MeshInstance3D", true, false):
+				var mi := mesh_node as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				for s in mi.mesh.get_surface_count():
+					var mat := mi.mesh.surface_get_material(s)
+					if mat != null and mat.resource_name == "Cap board":
+						mi.set_surface_override_material(s, WEATHERED_CAP)
+	# The Field's rusted container: rust where containers rust through, not
+	# the scan's islands tiled edge to edge (shaders/warehouse_container_rust).
+	var container := (
+		scene.get_node_or_null(
+			"PhotoPass/Detail/FieldRustedContainer/field_container_rust2/field_container_rust"
+		)
+		as MeshInstance3D
+	)
+	if container != null and container.mesh != null:
+		for s in container.mesh.get_surface_count():
+			var mat := container.mesh.surface_get_material(s)
+			if mat != null and mat.resource_name == "Faded blue with exposed rust":
+				container.set_surface_override_material(s, CONTAINER_RUST)
+
+
+## Outside the hall's walls: the Field and substation pad north of it (z
+## below -26), the dock apron south of it (a metre down).
+static func _outdoors(spot: Vector3) -> bool:
+	return spot.z < -26.0 or spot.y < -1.0
 
 
 func _tint_foliage_node(node: Node, tint: Color) -> void:

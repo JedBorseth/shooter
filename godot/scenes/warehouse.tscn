@@ -52757,7 +52757,7 @@ script = ExtResource("zl_26")
 keep_light_on_low = false
 
 [node name="DockBarrel" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=949947669]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, -0.4, 38.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, -0.4, 35.3)
 script = ExtResource("zl_26")
 light_energy_scale = 1.05
 
@@ -52841,7 +52841,7 @@ transform = Transform3D(0.804347, 0, -0.674927, 0, 1.05, 0, 0.674927, 0, 0.80434
 transform = Transform3D(0.359121, 0, 0.986677, 0, 1.05, 0, -0.986677, 0, 0.359121, 29.8, 0, 19.5)
 
 [node name="FireBarrelDock" parent="ZombiesLayout/Apocalypse/Props" unique_id=635108536 instance=ExtResource("zl_28")]
-transform = Transform3D(-0.986677, 0, 0.359121, 0, 1.05, 0, -0.359121, 0, -0.986677, 10.5, -1.25, 38.2)
+transform = Transform3D(-0.986677, 0, 0.359121, 0, 1.05, 0, -0.359121, 0, -0.986677, 10.5, -1.25, 35.3)
 
 [node name="FireBarrelFieldPower" parent="ZombiesLayout/Apocalypse/Props" unique_id=2014741251 instance=ExtResource("zl_28")]
 transform = Transform3D(0.890451, 0, 0.556415, 0, 1.05, 0, -0.556415, 0, 0.890451, -29.8, 0.05, -24.8)
@@ -53124,7 +53124,7 @@ distance_fade_begin = 18.0
 distance_fade_length = 6.0
 
 [node name="ScorchDockBarrel" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1117879169]
-transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 10.5, -1.25, 38.2)
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 10.5, -1.25, 35.3)
 size = Vector3(2.8, 0.42, 2.8)
 texture_albedo = ExtResource("zl_46")
 modulate = Color(1, 1, 1, 0.9)
@@ -53812,7 +53812,7 @@ omni_range = 13.0
 omni_attenuation = 1.35
 
 [node name="BakedDockBarrel" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1483488511]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.35, 38.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.35, 35.3)
 light_color = Color(1, 0.44, 0.14, 1)
 light_energy = 6.5
 light_indirect_energy = 1.6

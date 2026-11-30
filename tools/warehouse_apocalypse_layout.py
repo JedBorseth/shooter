@@ -47,8 +47,10 @@ FIRES = [
     ("BreachRoofWest", "roof_breach", 7.65, 9.4, 3.8, False, 0.0, False, 7.0, 14.5),
     ("BreachRoofEast", "roof_breach", 19.35, 9.4, 4.5, False, 0.0, False, 6.5, 14.0),
     ("HallBarrel", "barrel", 29.8, 0.85, 19.5, True, 1.0, False, 6.5, 13.0),
-    # Docks (outside south)
-    ("DockBarrel", "barrel", 10.5, -0.40, 38.2, True, 1.05, True, 6.5, 13.0),
+    # Docks (outside south). The barrel stands clear of the blue container's
+    # south end: its live light has no shadow, and set just behind the
+    # container (z 38.2) it lit a streak on the wet apron in front of it.
+    ("DockBarrel", "barrel", 10.5, -0.40, 35.3, True, 1.05, True, 6.5, 13.0),
     ("DockDebris", "debris", -11.8, -1.12, 38.8, False, 0.0, False, 6.0, 12.0),
     # The Field (outside north-west)
     ("FieldSedan", "vehicle", -8.5, 0.55, -35.8, True, 1.15, True, 8.5, 16.0),
@@ -71,7 +73,7 @@ PROPS = [
     ("FireBarrelPad", CAT_PROPS + "fire_barrel/fire_barrel.gltf", 23.0, 0.0, -30.5, 0, 110, 0, 1.05),
     ("FireBarrelProd", CAT_PROPS + "fire_barrel/fire_barrel.gltf", -9.0, 0.0, -18.5, 0, -40, 0, 1.05),
     ("FireBarrelHall", CAT_PROPS + "fire_barrel/fire_barrel.gltf", 29.8, 0.0, 19.5, 0, 70, 0, 1.05),
-    ("FireBarrelDock", CAT_PROPS + "fire_barrel/fire_barrel.gltf", 10.5, -1.25, 38.2, 0, 160, 0, 1.05),
+    ("FireBarrelDock", CAT_PROPS + "fire_barrel/fire_barrel.gltf", 10.5, -1.25, 35.3, 0, 160, 0, 1.05),
     ("FireBarrelFieldPower", CAT_PROPS + "fire_barrel/fire_barrel.gltf", -29.8, 0.05, -24.8, 0, 32, 0, 1.05),
     # --- Rusted / tipped barrels ---
     ("RustedBarrel01", CAT_PROPS + "barrel_steel/barrel_steel.gltf", 32.3, 0.0, -17.7, 0, 15, 0, 1.0),
@@ -175,7 +177,7 @@ DIRECT_DECALS = [
     ("ScorchProdForklift", SCORCH_LONG, "", "", -15.0, 0.0, -8.6, "down", 3.6, 3.4, 22, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchBreach2", SCORCH_LONG, "", "", 12.6, 0.0, 4.5, "down", 3.8, 3.4, 75, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchHallBarrel", SCORCH_ROUND, "", "", 29.8, 0.0, 19.5, "down", 2.6, 2.6, -40, (1.0, 1.0, 1.0, 0.9)),
-    ("ScorchDockBarrel", SCORCH_ROUND, "", "", 10.5, -1.25, 38.2, "down", 2.8, 2.8, 60, (1.0, 1.0, 1.0, 0.9)),
+    ("ScorchDockBarrel", SCORCH_ROUND, "", "", 10.5, -1.25, 35.3, "down", 2.8, 2.8, 60, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchDockDebris", SCORCH_LONG, "", "", -11.8, -1.25, 38.8, "down", 3.4, 3.0, 110, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchFieldSedan", SCORCH_LONG, "", "", -8.5, 0.05, -35.8, "down", 4.6, 3.8, 0, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchFieldPower", SCORCH_ROUND, "", "", -29.8, 0.05, -24.8, "down", 2.6, 2.6, 42, (1.0, 1.0, 1.0, 0.9)),

@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/warehouse_container_rust.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://bwvskrtoswqdv" path="res://assets/props/warehouse_field/textures/rusty_paint_albedo.jpg" id="2_albedo"]
+[ext_resource type="Texture2D" uid="uid://gye0vd0gl35t" path="res://assets/props/warehouse_field/textures/rusty_paint_normal.jpg" id="3_normal"]
+[ext_resource type="Texture2D" uid="uid://dnf63lrvb206c" path="res://assets/props/warehouse_field/textures/rusty_paint_orm.png" id="4_orm"]
+
+[resource]
+resource_name = "Faded blue with exposed rust"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/paint_albedo = ExtResource("2_albedo")
+shader_parameter/paint_normal = ExtResource("3_normal")
+shader_parameter/paint_orm = ExtResource("4_orm")
