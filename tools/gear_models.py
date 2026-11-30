@@ -213,6 +213,28 @@ def weapon_rack(b: Model):
     b.text("RACK 2", 0.0, 0.995, -0.262, PI, 0.035, "sign_white", depth=0.002)
 
 
+@model
+def range_bench(b: Model):
+    """The Testing Area's armoury bench (scenes/props/range_bench.tscn): the
+    weapon rack's bench with its shelf left clear, since each bench's kit is
+    real props placed in scenes/main.tscn. Origin on the ground; the mat's top
+    is 1.03 m high, the top 1.4 x 0.5 m, the shelf 0.33 m high."""
+    b.box(-0.7, 0.7, 0.99, 1.02, -0.25, 0.25, "plywood", bevel=0.004)
+    for side in (-1, 1):
+        b.box(-0.71, 0.71, 0.96, 1.025, side * 0.25 - 0.012, side * 0.25 + 0.012, "steel_dark", bevel=0.004)
+        b.box(side * 0.7 - 0.012, side * 0.7 + 0.012, 0.96, 1.025, -0.25, 0.25, "steel_dark", bevel=0.004)
+    b.box(-0.56, 0.56, 1.02, 1.03, -0.18, 0.18, "rubber", bevel=0.004)
+    for x in (-0.6, 0.6):
+        for z in (-0.2, 0.2):
+            b.box(x - 0.022, x + 0.022, 0.02, 0.96, z - 0.022, z + 0.022, "steel_dark", bevel=0.005)
+            b.box(x - 0.045, x + 0.045, 0.0, 0.012, z - 0.045, z + 0.045, "steel_dark")
+        b.box(x - 0.018, x + 0.018, 0.86, 0.9, -0.2, 0.2, "steel_dark", bevel=0.004)
+        b.tube([(x, 0.12, -0.2), (x, 0.84, 0.2)], 0.012, "steel_dark", sides=6, detail=False)
+    b.box(-0.6, 0.6, 0.3, 0.33, -0.2, 0.2, "plywood", bevel=0.004)
+    b.box(-0.6, 0.6, 0.27, 0.3, -0.21, -0.19, "steel_dark")
+    b.box(-0.6, 0.6, 0.27, 0.3, 0.19, 0.21, "steel_dark")
+
+
 # --- Zombies: window boards and the door barricade -----------------------------------
 def _plank(b: Model, length, height, thick, look, rng, at=(0.0, 0.0, 0.0), roll=0.0, nails=True):
     """A rough-sawn board along x, centred on `at`, turned `roll` about z: its
@@ -644,8 +666,8 @@ LOOKS.update({
     "range_block_b": _t("concrete_smooth", 1.6, (0.5, 0.495, 0.475), grime=0.35),
     "culvert": _t("concrete_stained", 3.0, (0.6, 0.59, 0.57), grime=0.45),
     "culvert_head": _t("concrete_stained", 3.0, (0.7, 0.69, 0.66), grime=0.45),
-    "culvert_lining": _t("corrugated", 1.2, (0.55, 0.57, 0.52), metal=0.6, grime=0.0),
-    "tower_steel": _t("painted_metal", 2.0, (0.2, 0.33, 0.52), metal=0.5, rough=0.9, grime=0.3),
+    "culvert_lining": _t("corrugated", 1.2, (0.5, 0.51, 0.47), metal=0.0, rough=1.3, grime=0.0),
+    "tower_steel": _t("painted_metal", 2.0, (0.27, 0.29, 0.21), metal=0.5, rough=0.9, grime=0.3),
     "tower_panel": _t("corrugated", 1.5, (0.24, 0.38, 0.58), metal=0.5, grime=0.3),
 })
 
@@ -748,21 +770,23 @@ def map_testing_area(b: Model):
         b.box(-12.03, -10.97, 0.0, 1.93, z0, z1, "culvert_head", bevel=0.02)
         b.box(-9.03, -7.97, 0.0, 1.93, z0, z1, "culvert_head", bevel=0.02)
         b.box(-12.03, -7.97, 1.38, 1.93, z0, z1, "culvert_head", bevel=0.02)
-    # The platform: a steel frame clad in ribbed panels, a tread-plate deck
-    # with a painted safety edge.
+    # The platform: two tiers of HESCO-type bastion cells round its edge
+    # (tools/map_dressing.py hesco_run), a timber sleeper course on top, and
+    # a tread-plate deck with a painted safety edge.
     x0, x1, z0, z1, top = 12.0, 20.0, -20.0, -12.0, 3.0
-    b.box(x0 + 0.03, x1 - 0.03, 0.0, top - 0.02, z0 + 0.03, z1 - 0.03, "tower_panel")
-    for x in (x0, 16.0, x1):
-        for z in (z0, -16.0, z1):
-            if x in (x0, x1) or z in (z0, z1):
-                b.box(x - 0.12, x + 0.12, 0.0, top - 0.02, z - 0.12, z + 0.12, "tower_steel", bevel=0.01)
-    for y0_ in (0.0, top - 0.25):
-        b.box(x0 - 0.005, x1 + 0.005, y0_, y0_ + 0.22, z0 - 0.005, z1 + 0.005, "tower_steel", bevel=0.01)
+    tier = 1.4
+    for rx0, rx1, rz0, rz1, faces in ((x0, x1, z1 - 1.0, z1, ("z+", "x-", "x+")),
+                                      (x0, x1, z0, z0 + 1.0, ("z-", "x-", "x+")),
+                                      (x0, x0 + 1.0, z0 + 1.0, z1 - 1.0, ("x-",)),
+                                      (x1 - 1.0, x1, z0 + 1.0, z1 - 1.0, ("x+",))):
+        map_dressing.hesco_run(b, rx0, rx1, rz0, rz1, tiers=2, height=tier, faces=faces, seed=int(rx0 * 7 + rz0))
+    b.box(x0 + 0.02, x1 - 0.02, 2 * tier - 0.04, top - 0.06, z0 + 0.02, z1 - 0.02, "plank_deck", bevel=0.01)
+    b.box(x0 - 0.01, x1 + 0.01, top - 0.06, top - 0.02, z0 - 0.01, z1 + 0.01, "tower_steel", bevel=0.005)
     b.box(x0, x1, top - 0.02, top, z0, z1, "tread_plate")
     for (ax0, ax1, az0, az1) in ((x0, x1, z0, z0 + 0.12), (x0, x1, z1 - 0.12, z1), (x0, x0 + 0.12, z0, z1),
                                 (x1 - 0.12, x1, z0, z1)):
         if az1 == z1 and ax1 - ax0 > 1:
-            # The ramp lands on the north edge: leave its mouth unpainted.
+            # The ramp lands on this edge: leave its mouth unpainted.
             b.box(ax0, 14.0, top, top + 0.003, az0, az1, "safety_yellow")
             b.box(18.0, ax1, top, top + 0.003, az0, az1, "safety_yellow")
         else:
@@ -780,6 +804,11 @@ def map_testing_area(b: Model):
     for z in (-3.6, 3.6):
         strip = _rx(_box_points(-1.95, 1.95, 0.2, 0.203, z - 0.06, z + 0.06), angle, centre)
         b.hull(strip, "safety_yellow")
+    # Steel angle cleats across the deck every 0.4 m, for grip.
+    for k in range(18):
+        z = -3.4 + k * 0.4
+        cleat = _rx(_box_points(-1.9, 1.9, 0.2, 0.225, z - 0.02, z + 0.02), angle, centre)
+        b.hull(cleat, "steel_galv")
 
 
 LOOKS.update({

@@ -282,16 +282,33 @@ MINIMAPS=breakwater godot --headless --path godot --script res://tools/build_min
 A 64 m square concrete training range by day, inside 6 m precast walls with
 open country beyond (a horizon strip from `tools/build_horizon.py`). It is
 where players try movement and weapons offline: an armoury line of weapon
-benches to pick guns from, target dummies and swinging steel plates in front
-of the east wall, a lined culvert to crawl through, a steel platform with a
-ramp, two block walls for tall cover, and a control tower with a ladder. Only
-offline, `T` refills all ammo here.
+benches to pick guns from, target dummies, printed cardboard silhouettes and
+steel plates swinging on chains in front of a HESCO-type backstop along the
+east wall, a lined culvert to crawl through, a platform of HESCO-type
+bastions with a steel ramp, two block walls for tall cover, and a control
+tower with a ladder. Only offline, `T` refills all ammo here.
 
 - **Spawns.** None are authored, so a server lines the teams up round the
   player start, 14 m apart, and CTF and Domination fall back to points worked
   out from those spawns.
 - **Hardpoint:** Crossroads, The Platform, Tunnel, Target Range.
 - **Bots** have no lanes.
+
+Each armoury bench (`scenes/props/range_bench.tscn`, the `range_bench`
+model) carries its own kit of Poly Haven props under `Armory/<rack>/Kit`
+(ammunition cans, toolboxes, jerrycans, crates, extinguishers), and the gun
+lies on the bench's mat. Real props also stand along the walls: a range
+store of shelving, totes and a tool cart on the west wall, a generator and a
+work light under the tower, generators, gas bottles and fuel by the office,
+crates and a rack by the container; each has a hidden collision box. The
+HESCO-type cells (`hesco_run` in `tools/map_dressing.py`) are geotextile
+bags in welded mesh, each bulging between its panel's edges and sagging on
+top, with galvanised coil joints; the mesh is in their texture
+(`tools/range_hesco_texture.py`, from the canvas scan). The silhouettes'
+faces are printed (`tools/range_target_texture.py`): the practical-shooting
+zones on tan cardboard, shot and patched, four variants. The control tower's
+glazing and the site office's windows show their rooms (interior mapping),
+unlit by day.
 
 **Built with:** `map_testing_area` in `tools/gear_models.py`, dressed by
 `tools/map_dressing.py` (per-slab shading, stains, the tower, office,
@@ -317,7 +334,7 @@ saw-cut joints drawn in the shader. Over that lie masks painted by
 12 px a metre): sand blown in and drifted against the walls (deepest on the
 north and west walls and in the corners) and round cover and kit, grime where
 anything meets the slab, the vehicle route's tyre tracks, spalled slab corners,
-oil, damp round the drains and culvert, and the scorch of practice frags. Rerun
+oil, and damp round the drains and culvert. Rerun
 the tool after moving anything on the floor. The lightmap bakes at high quality
 with four bounces at 1.5 times the import's texel density, and the sun's
 indirect energy (2.2) lifts the bake's 2.0 a little past the 2.9 `looks.gd`
