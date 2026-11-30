@@ -1749,6 +1749,13 @@ def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
         if o["role"] == "mask":
             decimate(o, spec.get("cover_decimate", 1.0))
     shirt = next((o for o in clothes if o["role"] == "uniform"), None)
+    if shirt is not None and "plate_carrier" in want:
+        import blender_vest as vest
+
+        # The shoulder straps ride on the shirt over the shoulders.
+        for o in out:
+            if o.name.startswith("shoulder_strap"):
+                vest.ride_shirt(o, shirt, spec["plate_carrier"][1] + 0.03, 0.04)
     if shirt is not None:
         plates = [o for o in out if o.name.startswith(("plate_", "cummerbund", "back_panel"))]
         # About 3 cm of cloth left under each plate's edge (four rings of the

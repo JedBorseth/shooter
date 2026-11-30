@@ -711,8 +711,10 @@ KITS = {
             # and the first-person arms' gloves with fewer triangles
             # (tools/blender_hilo.py), baked from their high-detail sources.
             # The shirt and trousers are draped by Blender's cloth solver
-            # (tools/blender_cloth.py; fixed settings and seed).
-            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.16,
+            # (tools/blender_cloth.py; fixed settings and seed). The shirt
+            # gives up a few triangles to the carrier's side flaps (the
+            # soldier's budget is 48,000).
+            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.155,
                                "drape": {"level": 1, "frames": 60, "seed": 1}},
                      "trousers": {"waist": 1.07, "ratio": 0.4, "drape": {"level": 1, "frames": 90, "seed": 1}},
                      "boots": {"faces": 1150},

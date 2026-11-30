@@ -517,6 +517,56 @@ def cummerbund(body: gear.Body, name: str, z: float, sx: int, seed: int, back_x:
                  lambda c: Vector((c.x, c.y, 0.0)), detail=detail, seed=seed, offset=1.0, **props)
 
 
+def sleeve_flap(body: gear.Body, name: str, z: float, sx: int, seed: int, back_x: float, **props):
+    """The back plate bag's side flap over one cummerbund's end, as a real
+    carrier's rear bag closes over the cummerbund it takes in: a bound panel
+    a little taller than the cummerbund, from 4 cm before its turn into the
+    bag to inside the bag, lying just over it. Without it the cummerbund's
+    end stood beside the bag as a stiff flap with a dark notch where it
+    dived under the bag's edge."""
+    height = 0.165
+    radius_hint = 0.17
+
+    def ray(u, v):
+        a = u / radius_hint
+        dvec = Vector((sx * math.cos(a), math.sin(a), 0.0))
+        centre = Vector((0.0, 0.0, v))
+        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1), dvec
+
+    # Where the cummerbund turns into the bag (as `cummerbund` finds it).
+    lo_u, hi_u = 0.0, 0.95 * radius_hint
+    for _ in range(30):
+        mid = (lo_u + hi_u) / 2
+        hit, dvec = ray(mid, z)
+        if abs((hit + dvec * 0.01).x) > back_x:
+            lo_u = mid
+        else:
+            hi_u = mid
+
+    def cast(u, v):
+        # Over the cummerbund (10 mm thick, 10 mm off the body), and turned
+        # back into the bag with it.
+        hit, dvec = ray(u, v)
+        return hit + dvec * 0.025 + Vector((0.0, 0.035 * float(smoothstep(lo_u - 0.03, lo_u, u)), 0.0))
+
+    u_range = (lo_u - 0.04, lo_u + 0.012)
+    v_range = (z - height / 2, z + height / 2)
+    pts_fn = smooth_cast(cast, u_range, v_range, 5, 4)
+
+    def detail(p, n, u, v, edge, rows):
+        binding = 0.006
+        tape = smoothstep(binding + 0.0007, binding - 0.0003, edge)
+        off = 0.0008 * tape
+        stitch = smoothstep(0.0005, 0.0, np.abs(edge - 0.004))
+        off -= 0.0003 * stitch
+        rows[:, ALBEDO] -= 0.03 * tape
+        worn(rows, p, edge, seed)
+        return off
+
+    return shell(name, pts_fn, u_range, v_range, 0.0, (3, 4), 0.004, 0.003, "vest", "molle",
+                 lambda c: Vector((c.x, c.y, 0.0)), detail=detail, seed=seed, offset=1.0, **props)
+
+
 def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
     """A padded shoulder strap from the front plate over the shoulder to the
     back plate, bound along both edges with two lengthwise stitch channels.
@@ -596,6 +646,48 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
             collar.add([v.index], share, "REPLACE")
     low["prebound"] = True
     return low
+
+
+def ride_shirt(strap, shirt, top: float, reach: float = 0.05):
+    """Skins a shoulder strap's crown from the shirt under it: above the
+    plates' top (`top`), blending in over `reach`, each vertex takes the
+    weights of the shirt's nearest vertices. On the chest and collar bones
+    alone the strap and the shirt (on the shoulder's and upper arm's bones
+    as well) parted as the arms came down from the rest pose: the shirt
+    rose over the strap, which was hidden under it in every pose and showed
+    through it as a black slit on the shoulder in a crouch."""
+    from mathutils.kdtree import KDTree
+
+    verts = shirt.data.vertices
+    mw = shirt.matrix_world
+    tree = KDTree(len(verts))
+    for i, v in enumerate(verts):
+        tree.insert(mw @ v.co, i)
+    tree.balance()
+    shirt_names = {g.index: g.name for g in shirt.vertex_groups}
+    groups = {g.name: g for g in strap.vertex_groups}
+    smw = strap.matrix_world
+    for v in strap.data.vertices:
+        p = smw @ v.co
+        t = float(smoothstep(top, top + reach, p.z))
+        if t <= 0.0:
+            continue
+        theirs: dict[str, float] = {}
+        total = 0.0
+        for _co, i, d in tree.find_n(p, 4):
+            k = 1.0 / (d + 1e-4)
+            total += k
+            for g in verts[i].groups:
+                name = shirt_names[g.group]
+                theirs[name] = theirs.get(name, 0.0) + k * g.weight
+        own = {strap.vertex_groups[g.group].name: g.weight for g in v.groups}
+        mixed = {n: (1.0 - t) * own.get(n, 0.0) + t * theirs.get(n, 0.0) / total for n in set(own) | set(theirs)}
+        mass = sum(mixed.values())
+        for name, w in mixed.items():
+            if name not in groups:
+                groups[name] = strap.vertex_groups.new(name=name)
+            groups[name].add([v.index], w / mass, "REPLACE")
+    log(f"{strap.name}: crown skinned from {shirt.name}")
 
 
 # --- Pouches ------------------------------------------------------------------------------
@@ -793,8 +885,12 @@ def radio(name: str, centre: Vector, frame: Matrix, **props) -> list:
     for k, (dx, r, hgt) in enumerate(((-0.014, 0.008, 0.014), (0.012, 0.0055, 0.011))):
         a = top + m @ Vector((dx, 0.0, 0.034))
         out.append(gear.cylinder(f"{name}_knob_{k}", a, a + m @ Vector((0, 0, hgt)), r, "metal", "polymer", segments=10, **props))
+    # The antenna on a gooseneck, bent back and out behind the arm: upright,
+    # its 15 cm whip stood up beside the armpit, and the sleeve came down
+    # over it in a crouch (its tip showed through as a black slit on the
+    # shoulder). Clear of the shirt in every pose by the skinned meshes.
     base = top + m @ Vector((0.012, 0.004, 0.045))
-    out.append(gear.cylinder(f"{name}_antenna", base, base + m @ Vector((0.03, -0.02, 0.15)), 0.0035, "metal", "polymer",
+    out.append(gear.cylinder(f"{name}_antenna", base, base + m @ Vector((0.085, -0.085, 0.06)), 0.0035, "metal", "polymer",
                              segments=6, **props))
     return out
 
@@ -820,6 +916,8 @@ def plate_carrier(body: gear.Body, chest_z: tuple[float, float]) -> list[bpy.typ
     # from its ends.
     out.append(cummerbund(body, "cummerbund_l", cb_z, 1, 13, back_x=back_x, bones=spine))
     out.append(cummerbund(body, "cummerbund_r", cb_z, -1, 14, back_x=back_x, bones=spine))
+    out.append(sleeve_flap(body, "cummerbund_flap_l", cb_z, 1, 17, back_x, bones=spine))
+    out.append(sleeve_flap(body, "cummerbund_flap_r", cb_z, -1, 18, back_x, bones=spine))
     for k, sx in enumerate((-1, 1)):
         out.append(shoulder_strap(body, sx, hi, 15 + k, bones=["DEF-spine.003", "DEF-shoulder"]))
     fy = min(v.co.y for v in front.data.vertices)  # the plate's front face
