@@ -149,7 +149,13 @@ away from every fire and read as black voids; a small bake-only fill
 off the slab) lifts them to dark kraft without changing the floor's light
 levels round the breach.
 
-![Before (left) and after, Medium: the die cutter's side, the die-cut feed, the flexo line, and the stacks by the breach](media/warehouse-machine-runs-before-after.jpg) The tilt-up walls' shader streaks them with rain from
+![Before (left) and after, Medium: the die cutter's side, the die-cut feed, the flexo line, and the stacks by the breach](media/warehouse-machine-runs-before-after.jpg)
+
+The paper-roll stacks unwrap one island a face (`unwrap="faces"`): Smart UV
+Project packed their sides into thin strips in a quarter of the atlas, and
+they smeared vertically.
+
+![Before (left) and after, Medium: the start room's paper rolls](media/warehouse-roll-stacks-before-after.jpg) The tilt-up walls' shader streaks them with rain from
 the roof line, blackens their heads where smoke poured out under the roof's
 edge, and grimes their feet.
 

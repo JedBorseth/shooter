@@ -94,12 +94,12 @@ _PLAIN = dict(motor=None, tray=False, panel=None, cardboard=None, plumbed=False)
 MACHINES.update({
     "walkthrough_trailer": dict(_PLAIN, burn=0.3),
     "shipping_container_blue": dict(_PLAIN, burn=0.3),
-    "roll_stack_kraft": dict(_PLAIN, burn=0.4),
-    "roll_stack_kraft_crushed": dict(_PLAIN, burn=0.55),
-    "roll_stack_kraft_torn": dict(_PLAIN, burn=0.55),
-    "roll_stack_mixed": dict(_PLAIN, burn=0.4),
-    "roll_stack_mixed_crushed": dict(_PLAIN, burn=0.55),
-    "roll_stack_mixed_torn": dict(_PLAIN, burn=0.55),
+    "roll_stack_kraft": dict(_PLAIN, burn=0.4, unwrap="faces"),
+    "roll_stack_kraft_crushed": dict(_PLAIN, burn=0.55, unwrap="faces"),
+    "roll_stack_kraft_torn": dict(_PLAIN, burn=0.55, unwrap="faces"),
+    "roll_stack_mixed": dict(_PLAIN, burn=0.4, unwrap="faces"),
+    "roll_stack_mixed_crushed": dict(_PLAIN, burn=0.55, unwrap="faces"),
+    "roll_stack_mixed_torn": dict(_PLAIN, burn=0.55, unwrap="faces"),
     "delivery_truck_crashed": dict(_PLAIN, burn=0.45, dir="warehouse_outdoors"),
     "truck_breach": dict(_PLAIN, burn=0.5, dir="warehouse_outdoors"),
     # The Field's box truck: one of the original flat-colour .glb models,
@@ -832,9 +832,16 @@ def build(name: str):
     bpy.context.view_layer.objects.active = whole
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=1.0,
-                             correct_aspect=True, scale_to_bounds=False)
-    bpy.ops.uv.pack_islands(margin=4.0 / side, rotate=True, margin_method="FRACTION")
+    if cfg.get("unwrap") == "faces":
+        # Smart UV Project packs the paper rolls' sides into thin strips in a
+        # quarter of the atlas, so they smear vertically; one island a face
+        # fills it evenly.
+        bpy.ops.uv.lightmap_pack(PREF_CONTEXT="ALL_FACES", PREF_PACK_IN_ONE=True, PREF_NEW_UVLAYER=False,
+                                 PREF_BOX_DIV=12, PREF_MARGIN_DIV=0.3)
+    else:
+        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=1.0,
+                                 correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.pack_islands(margin=4.0 / side, rotate=True, margin_method="FRACTION")
     bpy.ops.object.mode_set(mode="OBJECT")
     for uv in whole.data.uv_layers:
         uv.active_render = uv.name == "BakeUV"

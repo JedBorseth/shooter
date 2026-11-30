@@ -1,162 +1,162 @@
 {
-  "asset": {
-    "generator": "Khronos glTF Blender I/O v4.5.51",
-    "version": "2.0"
-  },
-  "scene": 0,
-  "scenes": [
-    {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
-    }
-  ],
-  "nodes": [
-    {
-      "mesh": 0,
-      "name": "roll_stack_mixed_torn"
-    }
-  ],
-  "materials": [
-    {
-      "doubleSided": true,
-      "name": "roll_stack_mixed_torn worn",
-      "normalTexture": {
-        "index": 0
-      },
-      "occlusionTexture": {
-        "index": 1
-      },
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 2
-        },
-        "metallicRoughnessTexture": {
-          "index": 1
-        }
-      }
-    }
-  ],
-  "meshes": [
-    {
-      "name": "stringer",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
-          },
-          "indices": 3,
-          "material": 0
-        }
-      ]
-    }
-  ],
-  "textures": [
-    {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/png",
-      "name": "roll_stack_mixed_torn_normal",
-      "uri": "baked/roll_stack_mixed_torn_normal.png"
-    },
-    {
-      "mimeType": "image/png",
-      "name": "roll_stack_mixed_torn_orm",
-      "uri": "baked/roll_stack_mixed_torn_orm.png"
-    },
-    {
-      "mimeType": "image/png",
-      "name": "roll_stack_mixed_torn_albedo",
-      "uri": "baked/roll_stack_mixed_torn_albedo.png"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 3613,
-      "max": [
-        2.208087921142578,
-        3.5350000858306885,
-        1.0402394533157349
-      ],
-      "min": [
-        -0.829887866973877,
-        0,
-        -0.741899847984314
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 3613,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 3613,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 9312,
-      "type": "SCALAR"
-    }
-  ],
-  "bufferViews": [
-    {
-      "buffer": 0,
-      "byteLength": 43356,
-      "byteOffset": 0,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 43356,
-      "byteOffset": 43356,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 28904,
-      "byteOffset": 86712,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 18624,
-      "byteOffset": 115616,
-      "target": 34963
-    }
-  ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
-  ],
-  "buffers": [
-    {
-      "byteLength": 134240,
-      "uri": "roll_stack_mixed_torn.bin"
-    }
-  ]
+	"asset":{
+		"generator":"Khronos glTF Blender I/O v4.5.51",
+		"version":"2.0"
+	},
+	"scene":0,
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
+		}
+	],
+	"nodes":[
+		{
+			"mesh":0,
+			"name":"roll_stack_mixed_torn"
+		}
+	],
+	"materials":[
+		{
+			"doubleSided":true,
+			"name":"roll_stack_mixed_torn worn",
+			"normalTexture":{
+				"index":0
+			},
+			"occlusionTexture":{
+				"index":1
+			},
+			"pbrMetallicRoughness":{
+				"baseColorTexture":{
+					"index":2
+				},
+				"metallicRoughnessTexture":{
+					"index":1
+				}
+			}
+		}
+	],
+	"meshes":[
+		{
+			"name":"stringer",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2
+					},
+					"indices":3,
+					"material":0
+				}
+			]
+		}
+	],
+	"textures":[
+		{
+			"sampler":0,
+			"source":0
+		},
+		{
+			"sampler":0,
+			"source":1
+		},
+		{
+			"sampler":0,
+			"source":2
+		}
+	],
+	"images":[
+		{
+			"mimeType":"image/png",
+			"name":"roll_stack_mixed_torn_normal",
+			"uri":"baked/roll_stack_mixed_torn_normal.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"roll_stack_mixed_torn_orm",
+			"uri":"baked/roll_stack_mixed_torn_orm.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"roll_stack_mixed_torn_albedo",
+			"uri":"baked/roll_stack_mixed_torn_albedo.png"
+		}
+	],
+	"accessors":[
+		{
+			"bufferView":0,
+			"componentType":5126,
+			"count":9312,
+			"max":[
+				2.208087921142578,
+				3.5350000858306885,
+				1.0402394533157349
+			],
+			"min":[
+				-0.829887866973877,
+				0,
+				-0.741899847984314
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":1,
+			"componentType":5126,
+			"count":9312,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":2,
+			"componentType":5126,
+			"count":9312,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"componentType":5123,
+			"count":9312,
+			"type":"SCALAR"
+		}
+	],
+	"bufferViews":[
+		{
+			"buffer":0,
+			"byteLength":111744,
+			"byteOffset":0,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":111744,
+			"byteOffset":111744,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":74496,
+			"byteOffset":223488,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":18624,
+			"byteOffset":297984,
+			"target":34963
+		}
+	],
+	"samplers":[
+		{
+			"magFilter":9729,
+			"minFilter":9987
+		}
+	],
+	"buffers":[
+		{
+			"byteLength":316608,
+			"uri":"roll_stack_mixed_torn.bin"
+		}
+	]
 }

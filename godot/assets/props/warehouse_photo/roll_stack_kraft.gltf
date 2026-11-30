@@ -1,162 +1,162 @@
 {
-  "asset": {
-    "generator": "Khronos glTF Blender I/O v4.5.51",
-    "version": "2.0"
-  },
-  "scene": 0,
-  "scenes": [
-    {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
-    }
-  ],
-  "nodes": [
-    {
-      "mesh": 0,
-      "name": "roll_stack_kraft"
-    }
-  ],
-  "materials": [
-    {
-      "doubleSided": true,
-      "name": "roll_stack_kraft worn",
-      "normalTexture": {
-        "index": 0
-      },
-      "occlusionTexture": {
-        "index": 1
-      },
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 2
-        },
-        "metallicRoughnessTexture": {
-          "index": 1
-        }
-      }
-    }
-  ],
-  "meshes": [
-    {
-      "name": "stringer",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
-          },
-          "indices": 3,
-          "material": 0
-        }
-      ]
-    }
-  ],
-  "textures": [
-    {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/png",
-      "name": "roll_stack_kraft_normal",
-      "uri": "baked/roll_stack_kraft_normal.png"
-    },
-    {
-      "mimeType": "image/png",
-      "name": "roll_stack_kraft_orm",
-      "uri": "baked/roll_stack_kraft_orm.png"
-    },
-    {
-      "mimeType": "image/png",
-      "name": "roll_stack_kraft_albedo",
-      "uri": "baked/roll_stack_kraft_albedo.png"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 1926,
-      "max": [
-        0.76511549949646,
-        3.734999895095825,
-        0.7701664566993713
-      ],
-      "min": [
-        -0.7728565335273743,
-        0,
-        -0.7680414319038391
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 1926,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 1926,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 4788,
-      "type": "SCALAR"
-    }
-  ],
-  "bufferViews": [
-    {
-      "buffer": 0,
-      "byteLength": 23112,
-      "byteOffset": 0,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 23112,
-      "byteOffset": 23112,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 15408,
-      "byteOffset": 46224,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 9576,
-      "byteOffset": 61632,
-      "target": 34963
-    }
-  ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
-  ],
-  "buffers": [
-    {
-      "byteLength": 71208,
-      "uri": "roll_stack_kraft.bin"
-    }
-  ]
+	"asset":{
+		"generator":"Khronos glTF Blender I/O v4.5.51",
+		"version":"2.0"
+	},
+	"scene":0,
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
+		}
+	],
+	"nodes":[
+		{
+			"mesh":0,
+			"name":"roll_stack_kraft"
+		}
+	],
+	"materials":[
+		{
+			"doubleSided":true,
+			"name":"roll_stack_kraft worn",
+			"normalTexture":{
+				"index":0
+			},
+			"occlusionTexture":{
+				"index":1
+			},
+			"pbrMetallicRoughness":{
+				"baseColorTexture":{
+					"index":2
+				},
+				"metallicRoughnessTexture":{
+					"index":1
+				}
+			}
+		}
+	],
+	"meshes":[
+		{
+			"name":"stringer",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2
+					},
+					"indices":3,
+					"material":0
+				}
+			]
+		}
+	],
+	"textures":[
+		{
+			"sampler":0,
+			"source":0
+		},
+		{
+			"sampler":0,
+			"source":1
+		},
+		{
+			"sampler":0,
+			"source":2
+		}
+	],
+	"images":[
+		{
+			"mimeType":"image/png",
+			"name":"roll_stack_kraft_normal",
+			"uri":"baked/roll_stack_kraft_normal.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"roll_stack_kraft_orm",
+			"uri":"baked/roll_stack_kraft_orm.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"roll_stack_kraft_albedo",
+			"uri":"baked/roll_stack_kraft_albedo.png"
+		}
+	],
+	"accessors":[
+		{
+			"bufferView":0,
+			"componentType":5126,
+			"count":4788,
+			"max":[
+				0.76511549949646,
+				3.734999895095825,
+				0.7701664566993713
+			],
+			"min":[
+				-0.7728565335273743,
+				0,
+				-0.7680414319038391
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":1,
+			"componentType":5126,
+			"count":4788,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":2,
+			"componentType":5126,
+			"count":4788,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"componentType":5123,
+			"count":4788,
+			"type":"SCALAR"
+		}
+	],
+	"bufferViews":[
+		{
+			"buffer":0,
+			"byteLength":57456,
+			"byteOffset":0,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":57456,
+			"byteOffset":57456,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":38304,
+			"byteOffset":114912,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":9576,
+			"byteOffset":153216,
+			"target":34963
+		}
+	],
+	"samplers":[
+		{
+			"magFilter":9729,
+			"minFilter":9987
+		}
+	],
+	"buffers":[
+		{
+			"byteLength":162792,
+			"uri":"roll_stack_kraft.bin"
+		}
+	]
 }
