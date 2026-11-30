@@ -36,9 +36,12 @@ void fragment() {
 	float h1 = hash(node);
 	float h2 = hash(node + vec3(3.1, 7.7, 1.3));
 	float h3 = hash(node + vec3(9.2, 1.4, 5.5));
-	// One noise fetch serves every term (the texture is grey; the terms
-	// read it at different thresholds).
+	// A broad noise for soot and the tide line, a fine one for grime and dust.
 	float n = texture(noise_tex, world_pos.xz * 0.37 + world_pos.y * 0.21 + h1).r;
+	vec3 wn = FRONT_FACING ? world_normal : -world_normal;
+	// Tops read the fine noise in plan, sides along their face.
+	vec2 face = abs(wn.y) > 0.6 ? world_pos.xz : vec2(world_pos.x + world_pos.z, world_pos.y);
+	float fine = texture(noise_tex, face * 1.9 + h2).r;
 
 	vec4 base;
 #ifdef LABEL
@@ -65,10 +68,9 @@ void fragment() {
 	col = mix(col, vec3(grey), h2 * 0.12 * wear);
 
 	// Grime blotches.
-	col *= 1.0 - wear * 0.22 * smoothstep(0.45, 0.8, fract(n * 3.7));
+	col *= 1.0 - wear * 0.22 * smoothstep(0.5, 0.85, fine);
 
 	// Water drawn up from the floor (sides only, on some stacks).
-	vec3 wn = FRONT_FACING ? world_normal : -world_normal;
 	float side = 1.0 - smoothstep(0.5, 0.8, abs(wn.y));
 	if (h3 > 1.0 - damp_share) {
 		float line = 0.12 + 0.35 * h1 + 0.07 * (n - 0.5);
@@ -81,13 +83,15 @@ void fragment() {
 
 	// Soot, heavier higher up (smoke banked under the roof).
 	float soot = smoothstep(0.6, 5.0, world_pos.y) * (0.35 + 0.65 * h2) * (0.6 + 0.6 * n) * wear;
-	col *= 1.0 - 0.55 * clamp(soot, 0.0, 1.0);
+	col *= 1.0 - 0.4 * clamp(soot, 0.0, 1.0);
 
 	// Dust and ash on upward faces.
 	float up = smoothstep(0.55, 0.9, wn.y);
 	// Patchy, so the board shows through; an even grey wash read lilac
 	// under the moon.
-	float dust = up * smoothstep(0.35, 0.75, n) * (0.15 + 0.25 * h3) * wear;
+	// Fine and soft: coarse, hard-edged patches read as camouflage on a
+	// big flat top.
+	float dust = up * mix(0.5, 1.0, smoothstep(0.2, 0.8, fine)) * (0.12 + 0.2 * h3) * wear;
 	col = mix(col, vec3(0.17, 0.15, 0.12), dust);
 
 	ALBEDO = col;
