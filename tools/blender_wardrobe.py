@@ -1101,9 +1101,12 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     # Softer than the shirt's: the seat's cleft took the deeper contact as a
     # dark crease above the belt.
     high["contact"] = 1.3
-    # The thighs touch in the rest pose the occlusion is baked in.
+    # The thighs touch in the rest pose the occlusion is baked in, and the
+    # knees and calves stand 4 to 6 cm apart: the other leg shaded the inner
+    # knee to a tenth, a ragged dark band over the knee-pad strap once the
+    # legs part.
     high["ao_floor"] = 0.6
-    high["ao_floor_region"] = (0.1, 0.5, 0.97)
+    high["ao_floor_region"] = (0.1, 0.3, 0.97)
     high["cage"] = 0.005
     high["ray"] = 0.011
     log(f"trousers: {len(low.data.polygons)} faces, high {len(high.data.polygons)}")
