@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://b4tlawva8wv17"]
+[gd_scene format=3 uid="uid://c1hgenck1b1tt"]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="LightmapGIData" uid="uid://bo87p12pwjuom" path="res://scenes/main.lmbake" id="2_fv21b"]
@@ -44,6 +44,7 @@
 [sub_resource type="ShaderMaterial" id="SkyMat"]
 shader = ExtResource("21_daysky")
 shader_parameter/panorama = ExtResource("20_sky")
+shader_parameter/blur_haze = false
 shader_parameter/energy = 1.0
 shader_parameter/horizon = ExtResource("22_horizon")
 shader_parameter/horizon_depth = ExtResource("23_horizon_depth")
@@ -55,6 +56,16 @@ shader_parameter/sky_turn = 1.576
 shader_parameter/sun_azimuth = 0.0
 shader_parameter/haze_density = 0.0024
 shader_parameter/haze_start = 0.0
+shader_parameter/far_sea = false
+shader_parameter/sea_level = -2.2
+shader_parameter/sea_deep = Color(0.03, 0.065, 0.06, 1)
+shader_parameter/sea_grazing = Color(0.07, 0.11, 0.1, 1)
+shader_parameter/sea_blur = 3.0
+shader_parameter/sea_glint = 1.0
+shader_parameter/sea_gain = 1.0
+shader_parameter/sea_haze_density = 0.0026
+shader_parameter/sun_disc = 0.0
+shader_parameter/sun_radius = 0.0047
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMat")
@@ -99,6 +110,9 @@ size = Vector3(4, 0.02, 4)
 environment = SubResource("Env")
 
 [node name="LightmapGI" type="LightmapGI" parent="." unique_id=416227241]
+quality = 2
+bounces = 4
+texel_scale = 1.5
 max_texture_size = 4096
 light_data = ExtResource("2_fv21b")
 
@@ -106,6 +120,7 @@ light_data = ExtResource("2_fv21b")
 transform = Transform3D(0.8253356, -0.41894627, 0.37855667, 0, 0.670436, 0.7419673, -0.5646425, -0.61237204, 0.5533347, 0, 0, 0)
 light_color = Color(1, 0.96, 0.9, 1)
 light_energy = 2.0
+light_indirect_energy = 1.45
 shadow_enabled = true
 shadow_blur = 1.2
 directional_shadow_max_distance = 90.0

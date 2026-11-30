@@ -9,10 +9,10 @@ The map's architecture is `map_testing_area` in tools/gear_models.py. This modul
   copings. The colours multiply the look's tint in the shared material, so
   this costs nothing per pixel and no extra draw calls, and it breaks up the
   repeat of a texture set across a whole floor.
-- Stains and tyre marks laid on those surfaces (`stain`, `tracks`): thin
-  fans and strips in the same material as the surface under them, so their
-  rims blend into it; no decals (a Decal turns decal shading on for the whole
-  frame).
+- Stains laid on those surfaces (`stain`): thin fans in the same material
+  as the surface under them, so their rims blend into it; no decals (a Decal
+  turns decal shading on for the whole frame). The floor's tyre tracks, sand
+  and spalls are painted masks (tools/range_floor_masks.py).
 - Props modelled here (a range tower, a site office, a shipping container,
   target stands, steel targets, sandbags, pallets, flags, floodlights, cable
   runs, drains, litter, and weeds), merged into `map_*_dressing` models that
@@ -31,7 +31,7 @@ from __future__ import annotations
 import math
 import random
 
-from gear_models import LOOKS, MODELS, NO_ANTI_TILE, PI, SPLIT, _t, model
+from gear_models import CUSTOM_MATERIALS, LOOKS, MODELS, PI, SPLIT, _t, model
 from slamcity_models import Model
 
 LOOKS.update({
@@ -148,48 +148,6 @@ def stain(b: Model, look, x, y, z, r, dark, rng, gloss=1.0, base=None, detail=Fa
         faces.append(_wound(verts, (0, 1 + k, 1 + k1), (0, 1, 0)))
         faces.append(_wound(verts, (1 + k, 1 + segments + k, 1 + segments + k1, 1 + k1), (0, 1, 0)))
     raw(b, look, verts, faces, shades, detail=detail)
-
-
-def tracks(b: Model, look, path, y, width, dark, base=None, gauge=1.6, rng=None):
-    """A pair of tyre tracks along `path` [(x, z), ...] on a level surface at
-    height y: each a strip darkest down its middle, fading in and out at the
-    ends and unevenly along its length."""
-    rng = rng or random.Random(0)
-    base = base or (lambda p: (1.0, 1.0, 1.0, 1.0))
-    pts = _resample(path, 0.8)
-    n = len(pts)
-    for side in (-1, 1):
-        verts, shades, faces = [], [], []
-        for i, (x, z) in enumerate(pts):
-            x1, z1 = pts[min(i + 1, n - 1)]
-            x0, z0 = pts[max(i - 1, 0)]
-            dx, dz = x1 - x0, z1 - z0
-            ln = math.hypot(dx, dz) or 1.0
-            nx, nz = -dz / ln, dx / ln
-            cx, cz = x + nx * side * gauge / 2, z + nz * side * gauge / 2
-            fade = min(1.0, i / 4, (n - 1 - i) / 4) * rng.uniform(0.6, 1.0)
-            for off, d in ((-width / 2, 0.0), (0.0, dark * fade), (width / 2, 0.0)):
-                p = (cx + nx * off, y, cz + nz * off)
-                verts.append(p)
-                shades.append(_mul(base(p), (1 - d, 1 - d, 1 - d, 1 - d * 0.6)))
-        for i in range(n - 1):
-            for k in range(2):
-                a = i * 3 + k
-                faces.append(_wound(verts, (a, a + 1, a + 4, a + 3), (0, 1, 0)))
-        raw(b, look, verts, faces, shades)
-
-
-def _resample(path, step):
-    out = [path[0]]
-    for (x0, z0), (x1, z1) in zip(path, path[1:]):
-        d = math.hypot(x1 - x0, z1 - z0)
-        n = max(1, round(d / step))
-        out += [(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n) for k in range(1, n + 1)]
-    # Round the corners: average each point with its neighbours twice.
-    for _ in range(2):
-        out = [out[0]] + [((a[0] + 2 * p[0] + c[0]) / 4, (a[1] + 2 * p[1] + c[1]) / 4)
-                          for a, p, c in zip(out, out[1:], out[2:])] + [out[-1]]
-    return out
 
 
 def _mul(a, b):
@@ -785,39 +743,6 @@ def testing_floor_and_walls(b: Model):
             raw_box(b, "range_panel", lo, hi, 0.0, top, -32.0, 32.0, skip=("x+" if sign < 0 else "x-", "y-", "y+"))
 
 
-def testing_joints(b: Model):
-    """The saw-cut joints between the range's slabs: one connected strip per
-    joint line (one lightmap chart each: thousands of loose pieces broke the
-    bake), its width wandering slab by slab and its shade along its length,
-    so the joints read as cut and sealed by hand, dirt-filled in places and
-    with the sealant gone pale in others, not as a ruled grid."""
-    rng = random.Random(77)
-    for k in range(1, 16):
-        t = -32.0 + k * 4.0
-        for along_x in (False, True):
-            y = 0.0024 if along_x else 0.002
-            spots = [(rng.uniform(-32.0, 32.0), rng.uniform(0.3, 1.2), rng.uniform(-0.5, 0.8)) for _ in range(32)]
-            verts, shades, faces = [], [], []
-            steps = 128
-            halves = [rng.uniform(0.004, 0.011) for _ in range(17)]
-            for n in range(steps + 1):
-                s_ = -32.0 + 64.0 * n / steps
-                half = halves[min(int((s_ + 32.0) // 4), 16)]
-                m = 1.0
-                for su, sw, d in spots:
-                    m *= 1.0 + d * max(0.0, 1.0 - abs(s_ - su) / sw)
-                for side in (-1.0, 1.0):
-                    if along_x:
-                        verts.append((s_, y, t + side * half))
-                    else:
-                        verts.append((t + side * half, y, s_))
-                    shades.append((m, m, m, 1.0))
-            for n in range(steps):
-                a = 2 * n
-                faces.append(_wound(verts, (a, a + 1, a + 3, a + 2), (0, 1, 0)))
-            raw(b, "range_joint", verts, faces, shades)
-
-
 def _chunk(c, size, detail):
     """A dressing part's mesh: small parts (`detail`) by quadrant, so each
     quarter's litter hides on its own beyond its range; what lies flat on the
@@ -852,8 +777,29 @@ def dressing(fn):
     return fn
 
 
-# The range's slabs are shaded one by one: their material needs no anti-tiling.
-NO_ANTI_TILE.add("range_slab")
+# The range's slabs: shaders/range_floor.gdshader over the concrete_floor scan,
+# with the masks painted by tools/range_floor_masks.py and Warehouse's tiling
+# crack/stain and spall textures.
+CUSTOM_MATERIALS["range_slab"] = """[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/range_floor.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_floor/albedo.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_floor/normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/warehouse/floor_masks.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_a.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_b.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/textures/warehouse/floor_damage.png" id="7"]
+
+[resource]
+resource_name = "Range slab"
+shader = ExtResource("1")
+shader_parameter/detail_albedo = ExtResource("2")
+shader_parameter/detail_normal = ExtResource("3")
+shader_parameter/masks = ExtResource("4")
+shader_parameter/layout_a = ExtResource("5")
+shader_parameter/layout_b = ExtResource("6")
+shader_parameter/damage = ExtResource("7")
+"""
 # The architecture: its floor goes in a mesh of its own that casts no shadow.
 SPLIT["map_testing_area"] = _ground_only
 
@@ -885,8 +831,7 @@ def map_testing_dressing(b: Model):
     for y in (0.05, 1.45, 2.8):
         b.box(gx0, gx1, y, y + 0.1, 31.82, 31.86, "cabin_trim")
     b.box(gx0 - 0.3, gx1 + 0.3, 0.0, 0.006, 31.6, 31.7, "steel_dark")
-    tracks(b, "range_slab", TA_ROUTE, 0.004, 0.32, 0.32, base=floor, rng=rng)
-    tracks(b, "range_slab", [(19.5, 31.5), (19.0, 25.0), (20.5, 18.0)], 0.004, 0.32, 0.12, base=floor, rng=rng)
+    # Its tyre tracks are in the floor's masks (tools/range_floor_masks.py).
     # Impact area along the east wall: target stands, then steel.
     for k, z in enumerate((15.0, 17.6, 20.2, 22.8, 25.4)):
         place(b, target_stand, (30.4, 0.0, z), -PI / 2, seed=k, holes=6 + k * 3)

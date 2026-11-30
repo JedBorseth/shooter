@@ -21,7 +21,7 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"painted_metal_0",
+			"name":"painted_metal_1",
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
 					0.800000011920929,
