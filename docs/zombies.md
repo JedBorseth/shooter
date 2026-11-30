@@ -777,14 +777,18 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   open on raw flesh, and scorched (charred patches with a singed rim: the
   warehouse burned round them). Collars ride the chest and are cut down to
   the neck's base (`collar_on_chest`): the shamble pitches the neck forward,
-  which swung a tall collar up behind the head. In the shader every zombie
+  which swung a tall collar up behind the head; and the cloth over each
+  shoulder blade follows the collar bone and chest rather than the upper arm
+  (`blades_on_shoulders`, as the soldier's shirt), since the shamble's
+  reaching arms swung it up into a flat, pale card. In the shader every zombie
   wears its body's clothes in its own colours (`recolour` in
   `shaders/character.gdshader`: the shirt and the trousers each turned round
   the hue wheel, saturated, and darkened by the zombie's seed), so a horde of
   five bodies reads as many people. Each zombie's painted crop and stubble take
   a hair colour from its seed (`palette::zombie_hair`: any of the soldiers'
   colours, greyed by death and ash), dead skin is dry and dull (rougher, but
-  for blood and the mouth), and zombies draw two-sided (`TWO_SIDED`, a copy of
+  for blood and the mouth) and drained a third of the way to a grey-green of
+  its own value, so firelight does not warm it back to life, and zombies draw two-sided (`TWO_SIDED`, a copy of
   the shader made in `palette.rs`), so a torn neckline, cuff, or hem shows the
   garment's dark inside instead of a hole through the body, which is removed
   under the clothes.
@@ -805,7 +809,7 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   `tools/blender_characters.py` cuts the bald patches and tears). The hair
   takes the zombie's hair colour, clumps dark with grime and dried blood, and
   is lost in patches that differ per zombie, the painted crop showing through
-  as scalp. The cards follow the head shapes, and coverage is lifted as the
+  as scalp, and what is left is matted into stringy clumps. The cards follow the head shapes, and coverage is lifted as the
   texture minifies so the hair does not thin away with distance. The hair
   costs about 0.1 ms with 24 zombies in view on Medium (GTX 1060).
 - **Gore.** Black Ops III's zombies are gibbed and opened up as geometry,

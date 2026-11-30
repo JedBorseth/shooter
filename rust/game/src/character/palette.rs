@@ -570,7 +570,9 @@ pub fn hound_eye_material() -> Gd<ShaderMaterial> {
             let mut m = ShaderMaterial::new_gd();
             m.set_shader(&load::<Shader>("res://shaders/zombie_eye_glow.gdshader"));
             m.set_shader_parameter("colour", &HOUND_EYE_COLOUR.to_variant());
-            m.set_shader_parameter("energy", &4.0_f32.to_variant());
+            // Below the zombies' 4: in the hound's narrow sockets the cards
+            // read as flares that wash out the head.
+            m.set_shader_parameter("energy", &2.6_f32.to_variant());
             // Set on the sides of a long skull: pulled further toward the
             // camera so the brow and muzzle do not hide them head-on.
             m.set_shader_parameter("pull", &0.07_f32.to_variant());

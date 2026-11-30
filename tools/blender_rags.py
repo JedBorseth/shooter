@@ -40,8 +40,9 @@ def log(*args):
     print("[rags]", *args, flush=True)
 
 
-def torn_hems(obj, rng, share: float = 0.35, length=(0.02, 0.08)):
-    """Pulls runs of `obj`'s bottom edges down into ragged strips."""
+def torn_hems(obj, rng, share: float = 0.35, length=(0.02, 0.08), below: float | None = None):
+    """Pulls runs of `obj`'s bottom edges (those under `below`, if given)
+    down into ragged strips."""
     me = obj.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -52,6 +53,8 @@ def torn_hems(obj, rng, share: float = 0.35, length=(0.02, 0.08)):
         if not e.is_boundary or len(e.link_faces) != 1:
             continue
         z = sum((mw @ v.co).z for v in e.verts) / 2
+        if below is not None and z > below:
+            continue
         if (mw @ e.link_faces[0].calc_center_median()).z > z + 0.002:
             bottom.append(e)
     if not bottom:
@@ -149,7 +152,9 @@ def hivis_vest(body_parts, spec: dict, rng) -> list:
     for i in np.nonzero(low)[0]:
         vest.data.vertices[int(i)].co.z += rng.uniform(-0.01, 0.025)
     rips(vest, rng, spec.get("rips", 4))
-    torn_hems(vest, rng, 0.3, (0.02, 0.06))
+    # Strips only from the hem: torn from the armholes' and straps' edges
+    # they stood off the shoulders as spikes.
+    torn_hems(vest, rng, 0.3, (0.02, 0.06), below=hem + 0.06)
     # Colour: fluorescent cloth, grimy and scorched in patches, the bands.
     co = np.array([tuple(v.co) for v in vest.data.vertices])
     n = len(co)

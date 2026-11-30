@@ -387,10 +387,10 @@ def sculpt_pieces(js) -> list[tuple]:
         y = 0.655 + t * (0.79 - 0.655)
         top = 0.8 - t * (0.8 - 0.756)
         bottom = 0.722 - t * (0.722 - 0.712)
-        half_w = 0.038 - t * (0.038 - 0.019)
+        half_w = 0.034 - t * (0.034 - 0.016)
         ell((0, y, (top + bottom) / 2), (0.02, half_w, (top - bottom) / 2), fwd, k=0.016)
     for sx in (1.0, -1.0):
-        cone((0.028 * sx, 0.66, 0.725), (0.014 * sx, 0.76, 0.716), 0.012, 0.007, k=0.012)
+        cone((0.025 * sx, 0.66, 0.725), (0.012 * sx, 0.76, 0.716), 0.011, 0.006, k=0.012)
     ell((0, 0.798, 0.735), (0.014, 0.019, 0.017), fwd, k=0.008)
     for side, sx in (("l", 1.0), ("r", -1.0)):
         S = np.array([sx, 1.0, 1.0])
@@ -695,7 +695,7 @@ def ear(sx) -> tuple[list, list]:
 # The muzzle's lip line and the jaw's, as the sculpt lays them out
 # (`sculpt_pieces`, `sculpt_jaw`): from the corner of the mouth (y 0.655) to
 # the nose (0.79), the muzzle's underside drops from 0.722 to 0.712 m and
-# narrows from 3.8 to 1.9 cm a side; the mandible's top runs from 0.712 to
+# narrows from 3.4 to 1.6 cm a side; the mandible's top runs from 0.712 to
 # 0.706 m, its halves closing from 3 to 0.8 cm off the middle.
 MOUTH_FROM, MOUTH_TO = 0.655, 0.79
 
@@ -705,7 +705,7 @@ def mouth_line(upper: bool, y: float, sx: float) -> Vector:
     t = min(max((y - MOUTH_FROM) / (MOUTH_TO - MOUTH_FROM), 0.0), 1.0)
     if upper:
         bottom = 0.722 - 0.01 * t
-        half = (0.038 - 0.019 * t) * 0.72
+        half = (0.034 - 0.018 * t) * 0.72
         return Vector((sx * half, y, bottom + 0.002))
     u = min(max((y - 0.615) / (0.765 - 0.615), 0.0), 1.0)
     top = 0.692 + 0.004 * u + 0.02 - 0.01 * u
@@ -735,11 +735,11 @@ def parts(js, body) -> list[bpy.types.Object]:
         for k, y in enumerate(np.linspace(0.64, 0.775, 8)):
             canine = k == 6
             base = mouth_line(True, y, sx) + Vector((0, 0, 0.002))
-            length = 0.026 if canine else (0.008 if k < 5 else 0.011)
+            length = 0.026 if canine else (0.011 if k < 5 else 0.014)
             out.append(mesh_object("Tooth", *cone(base, base + Vector((0.0, 0.003, -length)), 0.004 if canine else 0.0028, 5),
                                    TOOTH, "head"))
             base = mouth_line(False, y - 0.006, sx) - Vector((0, 0, 0.002))
-            length = 0.02 if k == 5 else (0.007 if k < 4 else 0.009)
+            length = 0.02 if k == 5 else (0.01 if k < 4 else 0.012)
             out.append(mesh_object("Tooth", *cone(base, base + Vector((0.0, 0.004, length)), 0.0036 if k == 5 else 0.0026, 5),
                                    TOOTH, "jaw"))
         # Paws: four toes with pads under and claws.
@@ -1172,8 +1172,8 @@ def run_pose(t):
     pose["chest"] = (-0.08 * flex, 0.0, 0.0)
     # The head carried low and level, the neck stretched out ahead (negative
     # pitches the neck down).
-    pose["neck"] = (-0.35 + 0.1 * flex, 0.0, 0.0)
-    pose["head"] = (0.18 - 0.08 * flex, 0.0, 0.0)
+    pose["neck"] = (-0.6 + 0.1 * flex, 0.0, 0.0)
+    pose["head"] = (0.38 - 0.08 * flex, 0.0, 0.0)
     pose["jaw"] = (0.28 + 0.06 * math.sin(tau * t * 2.0), 0.0, 0.0)
     pose["tail_1"] = (0.25 + 0.2 * math.sin(tau * t + 1.0), 0.0, 0.0)
     pose["tail_2"] = (0.2 * math.sin(tau * t + 2.0), 0.0, 0.0)
@@ -1190,7 +1190,7 @@ def bite_pose(t):
     return {
         "neck": (-0.45 * k, 0.0, 0.0),
         "head": (0.3 * k, 0.0, 0.0),
-        "jaw": (0.75 * gape, 0.0, 0.0),
+        "jaw": (0.95 * gape, 0.0, 0.0),
         "chest": (-0.15 * k, 0.0, 0.0),
         "fore_upper_l": (-0.25 * k, 0.0, 0.0),
         "fore_upper_r": (-0.25 * k, 0.0, 0.0),

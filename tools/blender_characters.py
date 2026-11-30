@@ -1788,6 +1788,8 @@ def main():
             split_legs(o, part["split_legs"])
         if part.get("collar_on_chest"):
             collar_on_chest(o, *part["collar_on_chest"])
+        if part.get("blades_on_shoulders"):
+            blades_on_shoulders(o, rest_frames(ual), *part["blades_on_shoulders"])
     if spec.get("heads"):
         add_head_shapes(human, clothes, spec, config["assets"], ual)
     pairs = []
