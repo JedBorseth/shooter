@@ -27,6 +27,10 @@ SPLIT: dict = {}
 # Looks whose material skips the world shader's anti-tiling (see
 # tools/build_models.py): surfaces already broken up some other way.
 NO_ANTI_TILE: set = set()
+# Materials a map writes itself (name -> .tres text), for looks marked
+# {"special": ...} that need a shader of their own; tools/build_models.py
+# writes them into godot/materials/models/ beside the folded ones.
+CUSTOM_MATERIALS: dict[str, str] = {}
 
 
 def model(fn):
@@ -626,12 +630,13 @@ def sentry_eye(b: Model):
 # so its own space is the world's, and grime gathers at the floor.
 LOOKS.update({
     # 5.3 m a repeat, not the slabs' 4 m: no two slabs show the same patch.
-    "range_slab": _t("concrete_floor", 5.3, (0.8, 0.79, 0.77), grime=0.0),
-    "range_joint": {"color": (0.24, 0.23, 0.22), "rough": 0.9},
+    # Its own shader: each slab a pour of its own, with sand, tracks and spalls
+    # from painted masks (tools/map_dressing.py RANGE_FLOOR).
+    "range_slab": {"special": "range_floor"},
     # 5.3 m a repeat on 4 m panels, so no two neighbouring panels show the
     # same stains (at 4 m every panel was the same picture).
     "range_panel": _t("concrete_panels", 5.3, (0.97, 0.95, 0.9), grime=0.3),
-    "range_coping": _t("concrete_smooth", 2.0, (0.92, 0.91, 0.9), grime=0.0),
+    "range_coping": _t("concrete_smooth", 2.0, (0.72, 0.71, 0.69), grime=0.0),
     "range_block": _t("concrete_smooth", 1.6, (0.8, 0.79, 0.76), grime=0.35),
     "range_block_b": _t("concrete_smooth", 1.6, (0.7, 0.69, 0.67), grime=0.35),
     "culvert": _t("concrete_stained", 3.0, (0.6, 0.59, 0.57), grime=0.45),
@@ -693,8 +698,8 @@ def map_testing_area(b: Model):
     # The floor: 4 m slabs with sealed joints, and a painted firing line in
     # front of the armoury benches.
     # Each slab and wall panel is shaded on its own (tools/map_dressing.py).
+    # The saw-cut joints are drawn by the floor's shader (range_floor.gdshader).
     map_dressing.testing_floor_and_walls(b)
-    map_dressing.testing_joints(b)
     b.box(-6.2, -6.05, 0.0, 0.003, 7.5, 24.0, "paint_yellow")
     b.box(-31.6, 31.6, 0.0, 0.003, 31.25, 31.4, "paint_yellow")
     # Perimeter walls: precast panels 4 m wide slotted between cast posts, a
@@ -733,7 +738,9 @@ def map_testing_area(b: Model):
     b.box(-11.0, -10.98, 0.0, 1.4, -20.0, -16.0, "culvert_lining")
     b.box(-9.02, -9.0, 0.0, 1.4, -20.0, -16.0, "culvert_lining")
     b.box(-11.0, -9.0, 1.38, 1.4, -20.0, -16.0, "culvert_lining")
-    for z0, z1 in ((-20.0, -19.85), (-16.15, -16.0)):
+    # The headwalls stand 2 cm proud of the box's ends, so their faces never
+    # share a plane with it.
+    for z0, z1 in ((-20.02, -19.85), (-16.15, -15.98)):
         b.box(-12.03, -10.97, 0.0, 1.93, z0, z1, "range_coping", bevel=0.02)
         b.box(-9.03, -7.97, 0.0, 1.93, z0, z1, "range_coping", bevel=0.02)
         b.box(-12.03, -7.97, 1.38, 1.93, z0, z1, "range_coping", bevel=0.02)

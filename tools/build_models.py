@@ -207,6 +207,9 @@ def main():
     for name, builder in sorted(G.MODELS.items(), key=lambda item: (item[0].endswith("_dressing"), item[0])):
         build(name, builder, mats)
     mats.write()
+    for name, text in sorted(G.CUSTOM_MATERIALS.items()):
+        if name in mats.used:
+            (MATERIALS / f"{name}.tres").write_text(text)
     # Surfaces broken up per slab or panel need no anti-tiling (two more
     # texture reads a pixel): each look in G.NO_ANTI_TILE must have its
     # material to itself.

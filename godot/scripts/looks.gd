@@ -103,6 +103,9 @@ const MAPS := {
 			"highlights": Color(1.04, 1.0, 0.95),
 			"balance": 0.5,
 			"toe": 0.12,
+			# Opens the shade a little, as bounce off the sunlit slab would,
+			# without greying black.
+			"lift": 0.12,
 		},
 		"flare": 1.0,
 	},

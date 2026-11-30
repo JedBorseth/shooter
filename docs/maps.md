@@ -275,7 +275,19 @@ container, targets, sandbags, floodlights), built by
 `blender -b --python tools/build_models.py`. Hidden CSG in the scene keeps the
 collision. The dressing is described in [art-direction.md](art-direction.md).
 The perimeter wall's precast texture repeats every 5.3 m on 4 m panels, so
-neighbouring panels never show the same stains; the floor's slabs vary more in
-shade and carry small damp and oil patches as well as the broad ones; the
-sandbags are slumped and squarer, with the folded end tucked under; the
-culvert is darker, weathered concrete.
+neighbouring panels never show the same stains; the sandbags are slumped and
+squarer, with the folded end tucked under; the culvert is darker, weathered
+concrete. The floor is drawn by its own shader (`shaders/range_floor.gdshader`,
+after Warehouse's slab): every 4 m slab is its own pour with its own patch of
+the concrete scan, turned and shifted so the range never repeats, a few newer
+patch pours ringed in sealant, cracks and stains from a tiling mask, and
+saw-cut joints drawn in the shader. Over that lie masks painted by
+`tools/range_floor_masks.py` (`assets/textures/range/floor_layout_{a,b}.png`,
+12 px a metre): sand blown in and drifted against the walls (deepest on the
+north and west walls and in the corners) and round cover and kit, grime where
+anything meets the slab, the vehicle route's tyre tracks, spalled slab corners,
+oil, damp round the drains and culvert, and the scorch of practice frags. Rerun
+the tool after moving anything on the floor. The lightmap bakes at high quality
+with four bounces at 1.5 times the import's texel density, and the sun's
+indirect energy (1.45) brings the bake's 2.0 up to the 2.9 `looks.gd` gives
+the sun in game, so the bounce off the sunlit slab matches it.
