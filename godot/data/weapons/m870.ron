@@ -47,7 +47,14 @@
     hands: Some((
         right: (fingers: ((60, 80, 44.5), (71, 74, 45.5), (67.5, 74, 45.5), (80, 80, 45), (-18.5, 7, 52.5)), spread: Some((-6, -1.5, 2.5, 7, 39)), seat: (-0.003, -0.012, -0.012)),
         index_off: (4, 6, 4),
-        left: (fingers: ((12.5, 74.5, 54.5), (45.5, 71, 51), (51, 80, 77.5), (50, 88, 55), (-1, 15.5, 11)), spread: Some((-2, -1, 2, 4, 45)), seat: (0, -0.003, 0)),
+        left: (fingers: ((16, 75.5, 55), (45.5, 74, 51.5), (54.5, 80, 77.5), (50, 88, 55), (-1, 14, 9)), spread: Some((-2, -1.5, 2, 4, 45)), seat: (0, -0.002, 0)),
         left_foregrip: Some((fingers: ((38.5, 40.5, 23), (73.5, 80, 64.5), (80, 85, 45), (85, 85, 45), (21.5, 45.5, 65.5)), spread: Some((-2, 0, 2, 4, 40)), seat: (0.012, 0.01, -0.011))),
+    )),
+    // The support thumb laid forward along the pump's near side (stream X3,
+    // a search over thumb poses clear of the pump): the fit left it straight
+    // and hanging below the forend, which read as a flat open hand from
+    // outside in third person.
+    hand_tuning: Some((
+        left: Some((fingers: (None, None, None, None, Some((-10, 0, 30))), spread: (None, None, None, None, Some(30)))),
     )),
 )

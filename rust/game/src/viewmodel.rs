@@ -1070,11 +1070,28 @@ impl WeaponView {
 
     /// The points the hands reach for in this weapon's clips.
     pub fn anchors(&self, kind: ClipKind) -> Anchors {
+        // An extended magazine is the standard one stretched down from its
+        // top, so its origin sits lower. The reload's anchors stay where the
+        // standard magazine's are: the hand takes the longer magazine by its
+        // body just as high under the well, instead of dropping with its
+        // origin until only the thumb shows beside the well (a "stub" in
+        // the M4's extended-magazine reload).
         let mag_rest = self
             .parts
             .as_ref()
             .and_then(|p| p.magazine.as_ref())
-            .map(Part::rest_in_view);
+            .map(|part| {
+                let stretch = part.rest.basis.col_b().length();
+                match magazine_top(&part.node) {
+                    Some(top) if stretch > 1.0 + 1e-4 => {
+                        // The unstretched magazine's centre, on the stretched
+                        // part (its local units are scaled by `stretch`).
+                        let up = top * (1.0 - 1.0 / stretch);
+                        part.to_view * (part.rest * Vector3::new(0.0, up, 0.0))
+                    }
+                    _ => part.rest_in_view(),
+                }
+            });
         Anchors::new(
             kind,
             self.hand_rest.unwrap_or_default(),

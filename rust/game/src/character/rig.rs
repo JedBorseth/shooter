@@ -1688,10 +1688,12 @@ impl SoldierRig {
                 // support elbow bends and drops under the weapon. The fingers
                 // keep the pose fitted where the first-person hand holds, 7 cm
                 // further forward on the same handguard, so they still wrap
-                // it; the seat is left out, as the palm rests on the section.
-                // (On a foregrip the hand stays where its pose was fitted.)
+                // it. The fitted seat stays: the fingers were closed round
+                // the handguard from there, and without it the hand sat
+                // 8 mm high on the M4 with its fingertips through the top of
+                // the handguard. (On a foregrip the hand stays where its
+                // pose was fitted.)
                 g.left.z += carry::SUPPORT_BACK;
-                g.seats[1] = Vector3::ZERO;
             }
             // The server poses the arm hit zones from the weapon file's grips
             // (`carry::hand_targets`), so the palm rests on the section the
