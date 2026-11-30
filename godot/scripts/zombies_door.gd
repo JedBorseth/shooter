@@ -43,9 +43,14 @@ func _ready() -> void:
 		return
 	# Interactable (layer 4) as well as solid.
 	collision_layer |= 1 << 3
+	# The price faces both sides of the gate: a one-sided label on each face,
+	# so neither side reads it mirrored.
 	var label := get_node_or_null("Price") as Label3D
 	if label != null:
 		label.text = str(price)
+		var back := label.get_node_or_null("Back") as Label3D
+		if back != null:
+			back.text = label.text
 
 
 ## Sizes the block to the opening and shows debris or a shutter in it.
