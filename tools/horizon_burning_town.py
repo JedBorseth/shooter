@@ -200,7 +200,7 @@ def smoke_material():
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol.inputs["Color"].default_value = (0.16, 0.15, 0.145, 1)
+    vol.inputs["Color"].default_value = (0.07, 0.065, 0.062, 1)
     vol.inputs["Anisotropy"].default_value = 0.35
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
@@ -221,10 +221,23 @@ def smoke_material():
     nt.links.new(sep.outputs["X"], comb.inputs["X"])
     nt.links.new(sep.outputs["Y"], comb.inputs["Y"])
     nt.links.new(comb.outputs[0], rad.inputs[0])
+    # The cone's own radius at this height, in generated units (it widens
+    # from a third of its top's width): fade to nothing at its skin.
+    rz = nt.nodes.new("ShaderNodeMapRange")
+    rz.inputs["From Min"].default_value = 0.0
+    rz.inputs["From Max"].default_value = 1.0
+    rz.inputs["To Min"].default_value = 0.5 / 3.0
+    rz.inputs["To Max"].default_value = 0.5
+    nt.links.new(sep.outputs["Z"], rz.inputs["Value"])
+    ratio = nt.nodes.new("ShaderNodeMath")
+    ratio.operation = "DIVIDE"
+    nt.links.new(rad.outputs["Value"], ratio.inputs[0])
+    nt.links.new(rz.outputs["Result"], ratio.inputs[1])
     edge = nt.nodes.new("ShaderNodeMapRange")
-    edge.inputs["From Min"].default_value = 0.5
-    edge.inputs["From Max"].default_value = 0.15
-    nt.links.new(rad.outputs["Value"], edge.inputs["Value"])
+    edge.interpolation_type = "SMOOTHSTEP"
+    edge.inputs["From Min"].default_value = 1.0
+    edge.inputs["From Max"].default_value = 0.25
+    nt.links.new(ratio.outputs[0], edge.inputs["Value"])
     up = nt.nodes.new("ShaderNodeMapRange")
     up.inputs["From Min"].default_value = 1.0
     up.inputs["From Max"].default_value = 0.0
@@ -241,9 +254,24 @@ def smoke_material():
     nt.links.new(up.outputs[0], d2.inputs[1])
     dens = nt.nodes.new("ShaderNodeMath")
     dens.operation = "MULTIPLY"
-    dens.inputs[1].default_value = 0.05
+    dens.inputs[1].default_value = 0.08
     nt.links.new(d2.outputs[0], dens.inputs[0])
     nt.links.new(dens.outputs[0], vol.inputs["Density"])
+    # The column's foot glows with the fire under it.
+    foot = nt.nodes.new("ShaderNodeMath")
+    foot.operation = "POWER"
+    foot.inputs[1].default_value = 6.0
+    nt.links.new(up.outputs[0], foot.inputs[0])
+    shaped = nt.nodes.new("ShaderNodeMath")
+    shaped.operation = "MULTIPLY"
+    nt.links.new(foot.outputs[0], shaped.inputs[0])
+    nt.links.new(d1.outputs[0], shaped.inputs[1])  # the same ragged, soft-edged shape
+    glow = nt.nodes.new("ShaderNodeMath")
+    glow.operation = "MULTIPLY"
+    glow.inputs[1].default_value = 0.015
+    nt.links.new(shaped.outputs[0], glow.inputs[0])
+    nt.links.new(glow.outputs[0], vol.inputs["Emission Strength"])
+    vol.inputs["Emission Color"].default_value = (1.0, 0.32, 0.07, 1)
     nt.links.new(vol.outputs[0], out.inputs["Volume"])
     return m
 
@@ -332,7 +360,7 @@ def build(far: float, preview: bool):
     for _ in range(70 if not preview else 30):
         x, z, az = place(rng, 150, 430, 1.4)
         y = ground_h(x, z)
-        L, D, H = rng.uniform(25, 60), rng.uniform(15, 30), rng.uniform(8, 15)
+        L, D, H = rng.uniform(25, 60), rng.uniform(15, 30), rng.uniform(9, 20)
         yaw = rng.uniform(0, math.pi)
         tint = walls[rng.choice((1, 2, 4))]
         b.box("wall", G(x, z, y + H / 2), (L, D, H), yaw, tint)
@@ -345,7 +373,33 @@ def build(far: float, preview: bool):
         if rng.random() < 0.15:
             b.box("pole", G(x, z + D * 0.4, y + H * 2.2), (1.2, 1.2, H * 4.4))
         if rng.random() < 0.28 * sector(az):
-            burn(x, z, y + H, min(L, 30.0), 1.5e5)
+            burn(x, z, y + H, min(L, 30.0), 3e4)
+
+    # Tall things near the plant: a grain elevator, pylons with their lines,
+    # a lattice phone mast, so the skyline has height close in.
+    for k in range(3):
+        x, z, az = place(rng, 260, 480, 1.0)
+        y = ground_h(x, z)
+        for i in range(4):
+            b.cylinder("wall", G(x + i * 7.5, z, y), 3.6, 3.6, 34 + rng.uniform(-2, 4), 14, walls[2])
+        b.box("wall", G(x + 11, z - 5, y + 42), (34, 6, 10), 0.0, walls[1])
+        b.box("wall", G(x + 30, z - 5, y + 24), (6, 6, 48), 0.0, walls[1])
+        if k == 0:
+            burn(x + 11, z - 5, y + 44, 22, 4e4)
+    a0 = rng.uniform(-math.pi, math.pi)
+    for k in range(9):
+        a = a0 + k * 0.32
+        x, z = math.sin(a) * 300, math.cos(a) * 300
+        y = ground_h(x, z)
+        for sx in (-3.0, 3.0):
+            for sz in (-3.0, 3.0):
+                b.box("pole", G(x + sx * 0.5, z + sz * 0.5, y + 14), (0.5, 0.5, 28))
+        b.box("pole", G(x, z, y + 26), (14, 0.5, 0.6), a)
+        b.box("pole", G(x, z, y + 21), (11, 0.5, 0.6), a)
+        b.cylinder("pole", G(x, z, y + 28), 2.2, 0.1, 6, 4)
+    x, z, _az = place(rng, 220, 400, 0.0)
+    y = ground_h(x, z)
+    b.cylinder("pole", G(x, z, y), 1.6, 0.4, 45, 4)
 
     # The edge of town: houses.
     for _ in range(420 if not preview else 120):
@@ -453,13 +507,14 @@ def flames(fires, rng):
     smoke = smoke_material()
     wind = Vector((0.35, 0.12, 0.0))
     for pos, size, power in fires:
-        n = max(5, int(size / 2))
+        n = max(4, int(size / 3))
         for _k in range(n):
-            off = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 3, size / 3), -size * 0.05))
-            h = size * rng.uniform(0.12, 0.45) * rng.uniform(0.5, 1.0)
+            off = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 3, size / 3), 0))
+            r = size * rng.uniform(0.07, 0.16)
             heat = rng.uniform(0.5, 1.0)
-            fb.cylinder("flame", pos + off, size * rng.uniform(0.04, 0.09), 0.0, h, 5,
-                        (1.0 * heat, 0.26 * heat * heat, 0.03 * heat))
+            # A ragged tongue: a lumpy blob stretched upward, hottest low.
+            fb.blob("flame", pos + off + Vector((0, 0, r * 1.2)), r, rng.uniform(1.8, 3.2), rng,
+                    (1.0 * heat, 0.22 * heat * heat, 0.025 * heat))
         light = bpy.data.lights.new("fire", "POINT")
         light.energy = power
         light.color = (1.0, 0.42, 0.12)
@@ -467,17 +522,15 @@ def flames(fires, rng):
         lo = bpy.data.objects.new("fire", light)
         lo.location = pos + Vector((0, 0, size * 0.3))
         bpy.context.scene.collection.objects.link(lo)
-        # Smoke: a tall cylinder leaning downwind.
+        # Smoke: a tall cone leaning downwind.
         tall = size * rng.uniform(5.0, 9.0)
         base = pos + Vector((0, 0, size * 0.45))  # above the flames
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=size * 0.7, depth=tall,
-                                            location=base + Vector((0, 0, tall / 2)))
+        # Widening as it climbs: a cone from just above the flames.
+        bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=size * 0.6, radius2=size * 1.8, depth=tall,
+                                        location=base + Vector((0, 0, tall / 2)))
         col = bpy.context.active_object
         col.name = "smoke"
         bpy.context.view_layer.update()
-        sk = col.modifiers.new("lean", "SIMPLE_DEFORM")
-        sk.deform_method = "TAPER"
-        sk.factor = 1.4
         col.data.materials.append(smoke)
         mat = Matrix.Translation(base) @ Matrix(((1, 0, wind.x), (0, 1, wind.y), (0, 0, 1))).to_4x4() @ Matrix.Translation(-base)
         col.matrix_world = mat @ col.matrix_world
