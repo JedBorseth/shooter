@@ -493,7 +493,7 @@ revives. Kills by Kaboom and the fence pay nothing of their own.
 
 ## Wall weapons and debris
 
-Wall weapons hang on racks: look at one and press use. A weapon costs its
+Wall weapons lie on armoury benches (`scenes/props/weapon_rack.tscn`, the gun resting on the bench's rubber mat; it floated 9 cm above it until the bench's `Display` was lowered to the mat's top, as the Testing Area's `range_bench` does): look at one and press use. A weapon costs its
 price. Ammo for one already carried costs half (Black Ops). Ammo for a
 weapon carried upgraded costs 4500 (`get_upgraded_ammo_cost`). The weapon
 goes into its own slot, primary or sidearm, as every pickup does.
