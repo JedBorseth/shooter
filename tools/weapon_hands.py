@@ -37,7 +37,10 @@ BARE = (0.40, 0.40, 0.41)
 BARE_ROUGH = 0.30
 # Hands polish what they hold (roughness), and the floor it polishes to.
 POLISH = 0.22
-POLISH_FLOOR = 0.26
+POLISH_FLOOR = 0.34
+# No steel goes smoother than this: a large flat below it mirrored the
+# world like chrome (the BR-3's receiver side).
+STEEL_FLOOR = 0.36
 # Oily smudges and fingerprints: how much smoother and darker.
 SMUDGE_ROUGH = 0.18
 SMUDGE_DARK = 0.06
@@ -186,11 +189,12 @@ def _spheres(points: list, position: np.ndarray, covered: np.ndarray) -> np.ndar
     return out * covered
 
 
-def apply(color: np.ndarray, orm: np.ndarray, masks: dict, info: dict, bare_max: float):
+def apply(color: np.ndarray, orm: np.ndarray, masks: dict, info: dict, bare_max: float, furniture=None):
     """Mixes the hand wear into a pack's colour (sRGB, rows from the
     bottom) and ORM. `info`: `held` and `rub` as lists of (point, reach)
-    in the placed parts' space, and `wear` (edge wear strength). Returns
-    (colour, ORM)."""
+    in the placed parts' space, and `wear` (edge wear strength).
+    `furniture`: texels refinished from wood (the KR-12's polymer), which
+    polish but never wear to steel. Returns (colour, ORM)."""
     covered = masks["covered"]
     held = _spheres(info["held"], masks["position"], covered)
     rub = _spheres(info["rub"], masks["position"], covered)
@@ -206,13 +210,15 @@ def apply(color: np.ndarray, orm: np.ndarray, masks: dict, info: dict, bare_max:
     # Wood and tinted polymer take polish and oil but never wear to steel;
     # dark grey finishes (blued, parkerised, painted steel) do.
     wood = (chroma > 0.06) & (color[..., 0] > color[..., 2] + 0.03)
+    if furniture is not None:
+        wood |= furniture
     steel = covered & ~wood & ((metal > 0.5) | ((lum < 0.32) & (chroma < 0.05)))
     # 0. The pack paints its dark steel one matte roughness: bring it to the
     # gun's own finish (`rough`, the steel's mean), keeping the pack's
     # variation round it, so the sheen has something to break up.
     if "rough" in info and steel.any():
         mean = float(rough[steel].mean())
-        rough = np.where(steel, info["rough"] + (rough - mean) * 0.8, rough)
+        rough = np.where(steel, info["rough"] + (rough - mean) * 0.6, rough)
     # 1. Edge wear: every sharp exposed edge a little, much more where it is
     # held or rubs; flats rub thin in patches where it rubs most.
     gain = info.get("wear", 1.0)
@@ -233,6 +239,7 @@ def apply(color: np.ndarray, orm: np.ndarray, masks: dict, info: dict, bare_max:
     color = color * (1.0 - SMUDGE_DARK * smudges)[..., None]
     floor = np.where(held > 0.0, POLISH_FLOOR, 0.0)
     rough = np.maximum(rough, floor)
+    rough = np.where(steel & (wear < 0.5), np.maximum(rough, STEEL_FLOOR), rough)
     # 4. Dust settles in recesses and on what faces up, duller and lighter.
     dust = (cavity * 0.7 + np.clip(masks["up"], 0.0, 1.0) ** 2 * 0.3) * _smoothstep(0.45, 0.8, blotch) * DUST_SHARE
     dust *= (1.0 - held) * covered

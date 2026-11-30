@@ -260,6 +260,9 @@ WEAPONS = {
             "seam_fix": "edges",
             # Hands round the pistol grip and along the handguard.
             "handled_markers": {"GripRight": 0.06, "GripLeft": 0.1},
+            # Anodising wears to bright aluminium on the rail teeth, the
+            # handguard's holes and every sharp edge of a carried carbine.
+            "wear_gain": 1.8,
             # Where it rubs: the flash hider and front sight, the magazine
             # well's lips, the trigger guard, the selector.
             "rubbed_markers": {"Muzzle": 0.05, "part:Magazine:top": 0.035, "part:Trigger": 0.035, "part:Selector": 0.025},
@@ -767,6 +770,11 @@ WEAPONS = {
             # camouflage) at full density, the butt behind the cheek and the
             # barrel's far end less.
             "density": {"eye": (0.0, -0.05, 0.0), "near": 0.3, "floor": 0.4, "under": 0.6, "behind": (-0.12, 0.4)},
+            # The wrist and forend held, the bolt worked; the muzzle, the
+            # trigger guard and the magazine's floor rub.
+            "handled_markers": {"GripRight": 0.07, "GripLeft": 0.1},
+            "rubbed_markers": {"Muzzle": 0.05, "part:Trigger": 0.035, "part:Bolt": 0.03},
+            "wear_gain": 1.5,
             "zones": [
                 {"zone": "bolt", "parts": ["BOLT"]},
                 {"zone": "fibreglass", "parts": ["CHEEK"]},
@@ -804,6 +812,40 @@ HANDS = {
         "rub": {"Muzzle": 0.04, "part:Trigger": 0.03, "part:Magazine:top": 0.03},
         "wear": 1.0,
         "rough": 0.56,
+    },
+    "kr12": {
+        "held": {"GripRight": 0.06, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Selector": 0.045,
+                 "part:MagRelease": 0.025},
+        "rub": {"Muzzle": 0.045, "part:Trigger": 0.035, "part:Magazine:top": 0.035, "part:Selector": 0.03},
+        "wear": 1.0,
+        "rough": 0.56,
+    },
+    "cq10": {
+        "held": {"GripRight": 0.06, "GripLeft": 0.08, "ChargingHandle": 0.025, "part:Selector": 0.03,
+                 "part:MagRelease": 0.025},
+        "rub": {"Muzzle": 0.04, "part:Magazine:top": 0.03},
+        "wear": 1.0,
+        "rough": 0.56,
+    },
+    "bp9": {
+        "held": {"GripRight": 0.06, "GripLeft": 0.07, "part:ChargingHandle": 0.025, "part:MagRelease": 0.02},
+        "rub": {"Muzzle": 0.04, "part:Trigger": 0.03, "part:Magazine:top": 0.03},
+        "wear": 1.0,
+        "rough": 0.52,
+    },
+    "br3": {
+        "held": {"GripRight": 0.07, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Safety": 0.025,
+                 "part:MagRelease": 0.025},
+        "rub": {"Muzzle": 0.05, "part:Trigger": 0.035, "part:Magazine:top": 0.035},
+        "wear": 1.0,
+        "rough": 0.54,
+    },
+    "dm7": {
+        "held": {"GripRight": 0.07, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Safety": 0.025,
+                 "part:MagRelease": 0.025},
+        "rub": {"Muzzle": 0.05, "part:Trigger": 0.035, "part:Magazine:top": 0.035},
+        "wear": 1.0,
+        "rough": 0.54,
     },
     "m1911": {
         "held": {"GripRight": 0.06, "part:Safety": 0.03, "part:SlideStop": 0.025, "part:Hammer": 0.025,
@@ -2319,7 +2361,13 @@ def build_textures(key: str, spec: dict, out: Path, mask=None, hands=None):
         return
     color, normal, orm = pack_maps(spec)
     if hands is not None:
-        color, orm = weapon_hands.apply(color, orm, *hands, spec.get("bare_max", BARE_STEEL_MAX))
+        furniture = None
+        if "wood_to" in spec:
+            # The furniture refinished from wood (`refinish_wood`'s mask on
+            # the pack's own maps) polishes but never wears to steel.
+            raw, _, raw_orm = pack_maps({k: v for k, v in spec.items() if k != "wood_to"})
+            furniture = ((raw[..., 0] - raw[..., 2]) > 0.06) & (raw[..., 0] >= raw[..., 1]) & (raw_orm[..., 2] < 0.5)
+        color, orm = weapon_hands.apply(color, orm, *hands, spec.get("bare_max", BARE_STEEL_MAX), furniture)
     if mask is not None:
         color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
     log("  roughness mean", float(orm[..., 1].mean()), "metal mean", float(orm[..., 2].mean()),
