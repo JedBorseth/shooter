@@ -162,10 +162,17 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   procedural discs it replaced), High-only heat shimmer
   (`shaders/heat_haze.gdshader`), and a strict
   budget of nine shadowless flickering warm `OmniLight3D`s (five on Low;
-  below High each reaches 60% as far and on High 90%, which on the GTX 1060
-  saves a few tenths of a millisecond where several overlap and drops only
-  the faint edge of its pool; the haze's glow round each fire and its baked
-  light carry that edge).
+  on High each reaches 90% as far, and below High a debris or vehicle fire
+  reaches 60%, which on the GTX 1060 saves a few tenths of a millisecond
+  where several overlap and drops only the faint edge of its pool; the haze's
+  glow round each fire and its baked light carry that edge. Barrels keep the
+  90% on every preset: their light is short already, they burn where the
+  fighting is, and cut to 60% a zombie six metres off the start room's barrel
+  stood black on Medium, lit only by its eyes. The baked fire lights bake
+  only bounce, so nothing else lights a moving body there).
+
+  ![Before (left) and after, Medium: a zombie six metres off the start room's barrel, its face, and a hound dying (its flare's hot white disc on the floor before)](media/zombies-medium-fire-fill-before-after.jpg)
+
   Seventeen bake-only fire lights (`ZombiesLayout/BakedFireLights`)
   bake warm firelight bounce into the lightmap; a fire with no live light
   (the roof breach's flames, the Production forklift, the Field truck)
@@ -766,7 +773,10 @@ edge-on spikes; and the forearms, wrists, hocks, and paws carry more bone and
 tendon, so the legs do not read as stilts. The body is detailed at about 3 mm and baked onto a game mesh
 of about 12,800 triangles with one 2048 px atlas (albedo, normal, occlusion
 and roughness, glow). When it dies
-its eyes and embers go out as it flares and crumbles. Its strike is a cold light
+its eyes and embers go out, the cracks in its hide blaze five times as bright
+and fade as it crumbles, and a cold flare a metre over it lights the floor
+round it (low and bright, it had lit a hot white disc in front of the body
+with no visible source). Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
 (`scripts/zombies_hound_strike.gd`). The positional thunder continues
 after the flash fades. There is no fog change for the round, and hound spots are spread over every zone and only used once their zone is open.
