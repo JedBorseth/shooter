@@ -2038,9 +2038,26 @@ impl WeaponView {
         // A gun built by `tools/build_gunshots.py` has no body or tail: each
         // snap is the whole shot, room and echo included, and shots overlap
         // in full so full auto builds into one dense wall.
-        let whole = audio::variations(&format!("{dir}/tail"), 1.0).is_none();
-        let snap_voices = if whole { audio::WHOLE_SHOT_VOICES } else { 4 };
+        // A gun built for the four acoustic spaces (`tools/build_gun_spaces.py`)
+        // has a short close layer as its snap and one tail per space.
+        let spaced = audio::variations(&format!("{dir}/tail_open"), 1.0).is_some();
+        let whole = !spaced && audio::variations(&format!("{dir}/tail"), 1.0).is_none();
+        let snap_voices = if spaced {
+            audio::CLOSE_VOICES
+        } else if whole {
+            audio::WHOLE_SHOT_VOICES
+        } else {
+            4
+        };
         let snap = layer("snap", "GunshotSnap", snap_db, snap_voices)?;
+        let spaces = acoustics::SPACES.map(|space| {
+            layer(
+                &format!("tail_{space}"),
+                &format!("GunshotTail_{space}"),
+                tail_db,
+                audio::TAIL_VOICES,
+            )
+        });
         let body = layer("body", "GunshotBody", body_db, 4);
         // One echo at a time: each shot cuts the last one's tail, so full
         // auto stays tight instead of piling up reverb. Outdoors and indoors
@@ -2093,6 +2110,7 @@ impl WeaponView {
             body,
             tail,
             tail_indoor,
+            spaces,
             distant,
             suppressed: false,
         })
@@ -2124,6 +2142,9 @@ struct Gunshot {
     tail: Option<Gd<AudioStreamPlayer>>,
     /// The tail indoors (a room's early reflections and decay, no terrain echo).
     tail_indoor: Option<Gd<AudioStreamPlayer>>,
+    /// One tail per acoustic space (`acoustics::SPACES`), for guns built that
+    /// way; mixed by where the listener is (`acoustics::listener_space`).
+    spaces: [Option<Gd<AudioStreamPlayer>>; 4],
     /// The shot from a distance, played off nearby walls outdoors.
     distant: Option<Gd<AudioStreamRandomizer>>,
     suppressed: bool,
@@ -2156,13 +2177,24 @@ impl Gunshot {
             player.set_pitch_scale(pitch);
             player.play();
         }
-        // Outdoors the terrain echo, indoors the room: cross-faded by how far
-        // indoors the listener is (`acoustics::listener_indoors`).
+        let base_tail = self.volumes[2] - if self.suppressed { 12.0 } else { 0.0 };
+        // A four-space gun: each space's tail by how much of it the listener
+        // hears (open ground, near walls, small room, big hall).
+        let mix = acoustics::listener_space();
+        for (player, share) in self.spaces.iter_mut().zip(mix) {
+            let Some(player) = player else { continue };
+            if share > 0.02 {
+                player.set_volume_db(base_tail + 20.0 * share.log10());
+                player.set_pitch_scale(pitch);
+                player.play();
+            }
+        }
+        // Older guns: outdoors the terrain echo, indoors the room, cross-faded
+        // by how far indoors the listener is (`acoustics::listener_indoors`).
         let indoors = match &self.tail_indoor {
             Some(_) => acoustics::listener_indoors(),
             None => 0.0,
         };
-        let base_tail = self.volumes[2] - if self.suppressed { 12.0 } else { 0.0 };
         for (player, share) in [
             (self.tail.as_mut(), 1.0 - indoors),
             (self.tail_indoor.as_mut(), indoors),

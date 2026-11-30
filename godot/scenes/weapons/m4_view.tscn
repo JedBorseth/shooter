@@ -9,6 +9,9 @@ size = Vector2(0.2, 0.2)
 
 [node name="M4" type="WeaponView"]
 weapon = "m4"
+# Four-space gun (tools/build_gun_spaces.py): its tails carry their balance
+# against the close layer, so they play at the snap's level.
+tail_db = 2.0
 grip_rake = 22.0
 hip_position = Vector3(0.135, -0.090, -0.24)
 hip_rotation = Vector3(0, 5, 4)

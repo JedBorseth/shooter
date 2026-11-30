@@ -6,8 +6,11 @@
 //!
 //! - **Near** (under about 50 m): the crack and punch (`snap`, `body`) fall
 //!   off with the square of distance, and the echo (`tail`) only with
-//!   distance, outdoors the terrain echo and, from a shooter inside a reverb
-//!   zone, the room (`tail_indoor`).
+//!   distance. A gun built for the four acoustic spaces has one tail per
+//!   space (`tail_open`, `tail_walls`, `tail_small`, `tail_hall`), mixed by
+//!   `acoustics::shot_space`: the shooter's room, or outdoors open ground or
+//!   near walls as the listener hears it. Older guns have the terrain echo
+//!   and, from a shooter inside a reverb zone, the room (`tail_indoor`).
 //! - **Mid** (about 25 to 200 m) and **far** (beyond about 100 m): real
 //!   recordings of the same gun from down the range (`mid`, `far`), already
 //!   dark with distance, cross-faded in as the near layers fade out, falling
@@ -25,7 +28,7 @@ use godot::global::randf_range;
 use godot::prelude::*;
 use shooter_sim::weapon::WeaponId;
 
-use crate::acoustics::{self, SPEED_OF_SOUND};
+use crate::acoustics::{self, SPEED_OF_SOUND, SpaceMix};
 use crate::audio;
 use crate::viewmodel::view_scene_property;
 
@@ -76,6 +79,8 @@ struct GunSounds {
     body: Option<Gd<AudioStreamRandomizer>>,
     tail: Option<Gd<AudioStreamRandomizer>>,
     tail_indoor: Option<Gd<AudioStreamRandomizer>>,
+    /// One tail per acoustic space (`acoustics::SPACES`), if built that way.
+    spaces: [Option<Gd<AudioStreamRandomizer>>; 4],
     mid: Option<Gd<AudioStreamRandomizer>>,
     far: Option<Gd<AudioStreamRandomizer>>,
     /// Snap, body, and tail levels in dB, and the shot's overall level.
@@ -90,7 +95,7 @@ struct Pending {
     weapon: WeaponId,
     muzzle: Vector3,
     distance: f32,
-    indoors: bool,
+    space: SpaceMix,
 }
 
 /// The gunshot players of one other player, at their muzzle.
@@ -98,6 +103,8 @@ pub struct Gunfire {
     snap: Gd<AudioStreamPlayer3D>,
     body: Gd<AudioStreamPlayer3D>,
     tail: Gd<AudioStreamPlayer3D>,
+    /// One player per acoustic space, for four-space guns.
+    spaces: [Gd<AudioStreamPlayer3D>; 4],
     mid: Gd<AudioStreamPlayer3D>,
     far: Gd<AudioStreamPlayer3D>,
     guns: HashMap<WeaponId, Option<GunSounds>>,
@@ -120,6 +127,14 @@ impl Gunfire {
             owner.add_child(&player);
             player
         };
+        let spaces = acoustics::SPACES.map(|space| {
+            make(
+                &format!("ShotTail_{space}"),
+                AttenuationModel::INVERSE_DISTANCE,
+                FAR_UNIT,
+                audio::TAIL_VOICES,
+            )
+        });
         let mut mid = make("ShotMid", AttenuationModel::DISABLED, 1.0, 2);
         let mut far = make("ShotFar", AttenuationModel::DISABLED, 1.0, 2);
         // Distant fire gives way to close fire (`acoustics::request_duck`).
@@ -141,6 +156,7 @@ impl Gunfire {
             ),
             // One echo at a time, as for the local gun, so full auto does not smear.
             tail: make("ShotTail", AttenuationModel::INVERSE_DISTANCE, FAR_UNIT, 1),
+            spaces,
             // Their level comes from `distance_db`; the recordings are already
             // dark with distance.
             mid,
@@ -152,14 +168,15 @@ impl Gunfire {
     }
 
     /// One shot of `weapon` from `muzzle`. It plays once its sound reaches
-    /// `listener` (now, without one); `indoors` when the shooter is inside a
-    /// reverb zone. False when the weapon has no gunshot layers.
+    /// `listener` (now, without one); `space` is the shot's mix of acoustic
+    /// spaces (`acoustics::shot_space`). False when the weapon has no gunshot
+    /// layers.
     pub fn fire(
         &mut self,
         weapon: WeaponId,
         muzzle: Vector3,
         listener: Option<Vector3>,
-        indoors: bool,
+        space: SpaceMix,
     ) -> bool {
         if self.sounds(weapon).is_none() {
             return false;
@@ -167,14 +184,14 @@ impl Gunfire {
         let distance = listener.map_or(0.0, |l| l.distance_to(muzzle));
         let delay = distance / SPEED_OF_SOUND;
         if delay < 0.01 || self.pending.len() >= PENDING_MAX {
-            self.play(weapon, muzzle, distance, indoors);
+            self.play(weapon, muzzle, distance, space);
         } else {
             self.pending.push(Pending {
                 left: delay,
                 weapon,
                 muzzle,
                 distance,
-                indoors,
+                space,
             });
         }
         true
@@ -189,14 +206,14 @@ impl Gunfire {
         self.pending.retain_mut(|p| {
             p.left -= delta;
             if p.left <= 0.0 {
-                due.push((p.weapon, p.muzzle, p.distance, p.indoors));
+                due.push((p.weapon, p.muzzle, p.distance, p.space));
                 false
             } else {
                 true
             }
         });
-        for (weapon, muzzle, distance, indoors) in due {
-            self.play(weapon, muzzle, distance, indoors);
+        for (weapon, muzzle, distance, space) in due {
+            self.play(weapon, muzzle, distance, space);
         }
     }
 
@@ -207,19 +224,24 @@ impl Gunfire {
             .clone()
     }
 
-    fn play(&mut self, weapon: WeaponId, muzzle: Vector3, distance: f32, indoors: bool) {
+    fn play(&mut self, weapon: WeaponId, muzzle: Vector3, distance: f32, space: SpaceMix) {
         let Some(gun) = self.sounds(weapon) else {
             return;
         };
         let pitch = randf_range(0.97, 1.03) as f32 * gun.pitch;
         let (near, mid, far) = layer_weights(distance);
         acoustics::request_duck(acoustics::duck_for_distance(distance));
-        let gain = |w: f32| 20.0 * w.max(1e-4).log10();
+        // Older guns: the room's tail from a shooter indoors.
+        let indoors = space[2] + space[3] > 0.5;
         let tail = if indoors {
             gun.tail_indoor.as_ref().or(gun.tail.as_ref())
         } else {
             gun.tail.as_ref()
         };
+        for ((player, stream), share) in self.spaces.iter_mut().zip(&gun.spaces).zip(space) {
+            let Some(stream) = stream else { continue };
+            play_layer(player, stream, muzzle, gun.levels[2], near * share, pitch);
+        }
         let layers = [
             (&mut self.snap, Some(&gun.snap), gun.levels[0], near),
             (&mut self.body, gun.body.as_ref(), gun.levels[1], near),
@@ -239,23 +261,35 @@ impl Gunfire {
         ];
         for (player, stream, level, weight) in layers {
             let Some(stream) = stream else { continue };
-            if weight < 0.02 {
-                continue;
-            }
-            player.set_global_position(muzzle);
-            // Changing the stream would cut off shots still ringing.
-            if player.get_stream().map(|s| s.instance_id()) != Some(stream.instance_id()) {
-                player.set_stream(stream);
-            }
-            let level = level + gain(weight);
-            player.set_volume_db(level);
-            // Never louder than the gun's own level up close.
-            player.set_max_db(level.max(-80.0));
-            player.set_pitch_scale(pitch);
-            player.play();
+            play_layer(player, stream, muzzle, level, weight, pitch);
         }
         self.shots_played += 1;
     }
+}
+
+/// Plays one layer of a shot at `muzzle`, `weight` (0 to 1) of its `level`.
+fn play_layer(
+    player: &mut Gd<AudioStreamPlayer3D>,
+    stream: &Gd<AudioStreamRandomizer>,
+    muzzle: Vector3,
+    level: f32,
+    weight: f32,
+    pitch: f32,
+) {
+    if weight < 0.02 {
+        return;
+    }
+    player.set_global_position(muzzle);
+    // Changing the stream would cut off shots still ringing.
+    if player.get_stream().map(|s| s.instance_id()) != Some(stream.instance_id()) {
+        player.set_stream(stream);
+    }
+    let level = level + 20.0 * weight.max(1e-4).log10();
+    player.set_volume_db(level);
+    // Never louder than the gun's own level up close.
+    player.set_max_db(level.max(-80.0));
+    player.set_pitch_scale(pitch);
+    player.play();
 }
 
 /// A weapon's gunshot layers: its own (or borrowed, `sound_from`) folder and
@@ -289,6 +323,7 @@ fn load(weapon: WeaponId) -> Option<GunSounds> {
         body: layer("body"),
         tail: layer("tail"),
         tail_indoor: layer("tail_indoor"),
+        spaces: acoustics::SPACES.map(|space| layer(&format!("tail_{space}"))),
         mid: distant("mid"),
         far: distant("far"),
         levels: [

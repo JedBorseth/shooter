@@ -59,8 +59,9 @@ Every sound plays from a fixed set of players; nothing is made per shot.
 | Source | Voices |
 | --- | --- |
 | Your gun (`WeaponView`): snap, body, tail, indoor tail, mech, hollow | snap 4 (14 for a whole shot), body 4, each tail 1, mech and hollow 3 |
+| Your four-space gun: close layer, one tail per space, hollow | close 6, each space tail 8 (`audio::TAIL_VOICES`), hollow 3 |
 | Your weapon's handling (`WeaponFoley`) | 4, round-robin |
-| Each other player's gunfire (`Gunfire`): snap, body, tail, mid, far | snap 14, body 4, tail 1, mid 2, far 2 |
+| Each other player's gunfire (`Gunfire`): snap, body, tail, space tails, mid, far | snap 14, body 4, tail 1, each space tail 8, mid 2, far 2 |
 | Each other player's movement (`footsteps::Foley`): steps, body, gear | 3, 2, 2 |
 | Impacts and ricochets, everyone's (`ShotTracer`) | 10, taken in turn |
 | Near misses | 2 |
@@ -92,9 +93,49 @@ A borrowing gun still uses its own folder for any layer it has (`mech`,
 `hollow`, foley), and its own `mid` and `far` first. Once a `snap` exists in its
 own folder, its own shot takes over with no code change.
 
-Guns are remade one at a time with the
-[gun-sound-design](../.agents/skills/gun-sound-design/SKILL.md) skill, each
-approved by ear before it merges.
+Guns are made with the
+[gun-sound-design](../.agents/skills/gun-sound-design/SKILL.md) skill.
+
+### Four-space shots (`tools/build_gun_spaces.py`): the M4
+
+The way Black Ops 3 and 2 build a gunshot: a close layer and a tail for the
+space it is fired in. Black Ops 3's KN-44 and ICR-1 are the M4's reference
+(measured only; no game audio is used). Every layer is a real recording or a
+real recording through a real measured space; nothing is synthesized.
+
+| File | What it is |
+| --- | --- |
+| `snap_N.wav` | The close layer: the first 19 ms of one shot heard by the muzzle, beside and behind microphones at once (lined up to the sample), driven and EQ'd so a spray has the reference's tone. It stops before the recording range's first echo at 21 ms, which no game space has. |
+| `tail_open_N.ogg` | Open ground: the same shot's own recorded terrain echo, plus the close layer through a forest (OpenAIR Wheldrake Wood). |
+| `tail_walls_N.ogg` | Near walls: the open tail plus the close layer through a limestone gorge, outdoors (OpenAIR Creswell Crags). |
+| `tail_small_N.ogg` | Small room: the close layer through a 35 m³ live room (OpenAIR Genesis 6) and a small stone vault (Falkland Palace bottle dungeon, its ring shortened to about 0.8 s) for boom. Dies by about 0.5 s. |
+| `tail_hall_N.ogg` | Big hall: the close layer through a 3500 m³ concrete hall (OpenAIR R1 reactor hall), its ring shortened from about 5 s to 3.5 s. |
+
+The tails carry their level against the close layer, so the view scene plays
+them at the snap's level (`tail_db` = `snap_db`). Each tail has 8 voices
+(`audio::TAIL_VOICES`): a burst builds up its space instead of each shot
+cutting the last one's ring, and the space fills the gaps between rounds the
+way it does in Black Ops. A four-space gun has no body, single tail or mech
+layer (the library has no separate recording of the action; it is inside the
+close mix). Its `mid`, `far`, `hollow` and foley are as before.
+
+Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMix`):
+
+- **Your gun** uses `acoustics::listener_space`: indoors by the reverb zone
+  around you (a zone's `space` is `SmallRoom` or `Hall`; `Auto` makes it a hall
+  from 1500 m³ or a 22 m side), outdoors by the slapback rays: each of the
+  eight directions with a wall between 3 and 15 m makes it a third more "near
+  walls". Indoors and outdoors blend over about a quarter second, walls over
+  about a third of a second.
+- **Someone else's gun** uses `acoustics::shot_space`: the shooter's room if
+  they are in an indoor zone, else your own open/walls split.
+
+Map tags: every Breakwater room and the Testing Area's tunnel are small rooms;
+Warehouse's hall is a hall and its shift office a small room.
+
+`build_gun_spaces.py match <gun>` prints the EQ that matches a spray to the
+reference clips (third octaves 90 Hz to 12.5 kHz; the sub is never boosted).
+The M4's spray is within 2 dB per band of the KN-44/ICR-1 average.
 
 ### Whole shots (`tools/build_gunshots.py`): the AK-47
 
@@ -133,7 +174,8 @@ more off the slapback.
 
 ### Space around a shot
 
-Outdoors, your shot answers off the two nearest walls between 3 and 45 m: the
+Outdoors, your shot answers off the two nearest walls between 3 and 45 m (on top
+of a four-space gun's near-walls tail): the
 `AudioEnvironment` tracks the walls around the listener with one ray a frame
 over eight directions and plays the gun's `mid` recording at each wall, delayed
 by the round trip at 343 m/s, 8 dB under the snap and 6 dB quieter per doubling
@@ -319,7 +361,8 @@ All in `acoustics.rs`, judged from where the listener (the current camera) is.
 
 - **Reverb zones.** A map marks its rooms and tunnels with `ReverbZone` boxes.
   While the camera is inside one, a reverb blends onto Effects and Footsteps
-  toward that zone's settings. Gunshots carry their own tails instead. A zone
+  toward that zone's settings. Gunshots carry their own tails instead; a zone's
+  `space` (small room or hall) picks a four-space gun's tail. A zone
   with `outdoor = true` or `wet` under 0.10 adds its
   light reflection but keeps the listener outdoors for the soundscape, the
   gunshot tails, and slapback.
@@ -528,7 +571,8 @@ hears the room.
   listening clips of your own gunfire mixed the way `viewmodel.rs` plays it
   (three single shots, then a burst at the fire rate, through an approximation
   of the Weapons compressor and the limiter), several builds back to back, with
-  loudness numbers. Every gunshot change goes to a person as a clip first.
+  loudness numbers. `--space walls|small|hall` renders a four-space gun's other
+  tails.
 - `tools/build_steps_and_hits.py preview OUT --old DIR` renders listening clips
   of the footsteps (walking, then sprinting with the kit, at the game's stride,
   levels, and random pitch), being shot, and rounds into a body, old then new.

@@ -1191,6 +1191,7 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 3, -16)
 [node name="ReverbZones" type="Node3D" parent="." unique_id=1351527726]
 
 [node name="Tunnel" type="ReverbZone" parent="ReverbZones" unique_id=224551738]
+space = 1
 size = Vector3(2.2, 1.8, 4)
 room_size = 0.3
 damping = 0.2

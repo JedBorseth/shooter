@@ -83,14 +83,25 @@ func _gunshots(player: FpsPlayer) -> void:
 				takes != null and takes.get_stream(0).resource_path.contains("/rl4/"),
 				"the RL-4 launches with its own sound"
 			)
-		# A gun built whole (tools/build_gunshots.py) is its snap alone, the
-		# recording's own action included, with voices for shots to overlap.
-		var whole := view.get_node_or_null("GunshotTail") == null
+		# A gun built for the four acoustic spaces (tools/build_gun_spaces.py)
+		# has a short close layer and one tail per space, each with voices to
+		# overlap in full auto. A gun built whole (tools/build_gunshots.py) is
+		# its snap alone, the recording's own action included.
+		var spaced := view.get_node_or_null("GunshotTail_open") != null
+		var whole := not spaced and view.get_node_or_null("GunshotTail") == null
 		var key: String = view.get("weapon")
 		# The RL-4's launch is a snap and its tails, outdoors and in
 		# (tools/build_launcher_audio.py): no separate punch, and no action.
 		var launcher := key == "rl4"
-		if whole:
+		if spaced:
+			for space in ["open", "walls", "small", "hall"]:
+				var tail := view.get_node_or_null("GunshotTail_" + space) as AudioStreamPlayer
+				_check(
+					tail != null and tail.stream != null and tail.max_polyphony >= 8,
+					"%s has its %s tail" % [view.name, space]
+				)
+			_check(view.get_node_or_null("GunshotBody") == null, "%s has no body layer" % view.name)
+		elif whole:
 			_check(
 				view.get_node_or_null("GunshotBody") == null and snap.max_polyphony >= 12,
 				"%s whole gunshot overlaps in full" % view.name
@@ -112,7 +123,7 @@ func _gunshots(player: FpsPlayer) -> void:
 					"%s gunshot has body and tail layers" % view.name
 				)
 		# Every gun has an action; magazine-fed guns ring when nearly empty.
-		if not whole and not launcher:
+		if not whole and not launcher and not spaced:
 			var mech := view.get_node_or_null("GunshotMech") as AudioStreamPlayer
 			_check(mech != null and mech.stream != null, "%s has a mechanical layer" % view.name)
 		# A gun borrowing another's sound until its own is approved

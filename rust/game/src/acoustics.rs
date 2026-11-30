@@ -7,8 +7,17 @@
 //! outside. Judging by the listener rather than by each source (as `Area3D`
 //! reverb buses do) covers sounds that are not positional, and a fight in one
 //! room is heard in that room's acoustics. Gunshots carry their own baked
-//! tails, outdoor and indoor, so the Weapons bus gets no engine reverb on top:
-//! [`listener_indoors`] says which tail to play.
+//! tails, so the Weapons bus gets no engine reverb on top.
+//!
+//! **Acoustic spaces.** A gun's tail comes in four spaces, the way Black Ops
+//! builds them: open ground, near walls (outdoors with walls close by), a
+//! small room and a big hall. [`listener_space`] says how much of each the
+//! listener hears now: indoors by the reverb zone around them (a zone is a
+//! small room or a hall by its `space`, or by its size), outdoors by how many
+//! walls the slapback rays find close by. [`shot_space`] does the same for
+//! someone else's shot: the shooter's room if they are inside one, else the
+//! listener's outdoor mix. Guns built before the four spaces still pick their
+//! outdoor or indoor tail by [`listener_indoors`].
 //!
 //! **Slapback.** Outdoors, a shot answers off the nearest walls: the
 //! environment keeps the distance to the walls around the listener (one ray
@@ -52,6 +61,20 @@ const WALL_DIRECTIONS: usize = 8;
 const SLAPBACK_RANGE: f32 = 45.0;
 /// Walls closer than this are part of the shot itself.
 const SLAPBACK_MIN: f32 = 3.0;
+/// Walls within this distance make the listener "near walls" (metres); this
+/// many directions with one makes it fully so.
+const NEAR_WALLS_RANGE: f32 = 15.0;
+const NEAR_WALLS_FULL: usize = 3;
+/// A zone left on `Auto` is a big hall from this volume (m³) or this longest
+/// side (m); smaller ones are small rooms.
+const HALL_VOLUME: f32 = 1500.0;
+const HALL_SIDE: f32 = 22.0;
+
+/// The acoustic spaces a gun's tail is built for, in this order: the files are
+/// `tail_<name>_N` in the gun's folder.
+pub const SPACES: [&str; 4] = ["open", "walls", "small", "hall"];
+/// How much of each of [`SPACES`] is heard, summing to 1.
+pub type SpaceMix = [f32; 4];
 /// Speed of sound, m/s.
 pub const SPEED_OF_SOUND: f32 = 343.0;
 
@@ -67,6 +90,8 @@ const DUCK_NAME: &str = "PriorityDuck";
 thread_local! {
     /// How far indoors the listener is, 0 to 1, blended.
     static LISTENER_INDOORS: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+    /// The listener's mix of acoustic spaces, blended.
+    static LISTENER_SPACE: std::cell::Cell<SpaceMix> = const { std::cell::Cell::new([1.0, 0.0, 0.0, 0.0]) };
     /// The strongest duck asked for since the environment last looked.
     static DUCK_REQUEST: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
 }
@@ -86,6 +111,58 @@ pub fn duck_for_distance(distance: f32) -> f32 {
 /// zone, blended over about a quarter second. Gunshots pick their tail by it.
 pub fn listener_indoors() -> f32 {
     LISTENER_INDOORS.with(|c| c.get())
+}
+
+/// How much of each acoustic space ([`SPACES`]) the listener hears now.
+pub fn listener_space() -> SpaceMix {
+    LISTENER_SPACE.with(|c| c.get())
+}
+
+/// The space mix for `indoors` (0 to 1), how much of the indoor part is a
+/// big hall (`hall`, 0 to 1), and how much of the outdoor part is near walls
+/// (`walls`, 0 to 1).
+pub fn space_mix(indoors: f32, hall: f32, walls: f32) -> SpaceMix {
+    let (indoors, hall, walls) = (
+        indoors.clamp(0.0, 1.0),
+        hall.clamp(0.0, 1.0),
+        walls.clamp(0.0, 1.0),
+    );
+    let outdoors = 1.0 - indoors;
+    [
+        outdoors * (1.0 - walls),
+        outdoors * walls,
+        indoors * (1.0 - hall),
+        indoors * hall,
+    ]
+}
+
+/// How "near walls" `walls` (distances to the nearest wall around the
+/// listener, by direction) makes the listener: 0 with none within
+/// `NEAR_WALLS_RANGE`, 1 with `NEAR_WALLS_FULL` or more directions closed in.
+pub fn near_walls(walls: &[f32]) -> f32 {
+    let close = walls
+        .iter()
+        .filter(|d| (SLAPBACK_MIN..=NEAR_WALLS_RANGE).contains(*d))
+        .count();
+    (close as f32 / NEAR_WALLS_FULL as f32).min(1.0)
+}
+
+/// The space mix of a shot fired at `muzzle`, as the listener hears it: the
+/// room the shooter is in, if any, else the listener's own outdoor mix (open
+/// ground or near walls).
+pub fn shot_space(tree: &Gd<SceneTree>, muzzle: Vector3) -> SpaceMix {
+    if let Some(zone) = zone_at(tree, muzzle).filter(|z| z.bind().is_indoor()) {
+        let hall = if zone.bind().is_hall() { 1.0 } else { 0.0 };
+        return space_mix(1.0, hall, 0.0);
+    }
+    let [open, walls, ..] = listener_space();
+    let outdoors = open + walls;
+    let walls = if outdoors > 1e-3 {
+        walls / outdoors
+    } else {
+        0.0
+    };
+    space_mix(0.0, 0.0, walls)
 }
 /// Name of the reverb effect this module adds to each bus.
 const REVERB_NAME: &str = "ZoneReverb";
@@ -172,6 +249,11 @@ pub struct ReverbZone {
     #[export]
     #[init(val = false)]
     outdoor: bool,
+    /// Which indoor space gunshots ring in here: a small room or a big hall
+    /// (`Auto`: a hall from 1500 m³ or a 22 m side). Ignored outdoors.
+    #[export(enum = (Auto = 0, SmallRoom = 1, Hall = 2))]
+    #[init(val = 0)]
+    space: i32,
     base: Base<Node3D>,
 }
 
@@ -213,6 +295,20 @@ impl ReverbZone {
     #[func]
     pub fn is_indoor(&self) -> bool {
         is_indoor_zone_params(self.outdoor, self.wet)
+    }
+
+    /// True if gunshots in here ring like a big hall rather than a small room.
+    pub fn is_hall(&self) -> bool {
+        is_hall_zone(self.space, self.size)
+    }
+}
+
+/// Pure classification of a zone's indoor space (see `ReverbZone::space`).
+pub fn is_hall_zone(space: i32, size: Vector3) -> bool {
+    match space {
+        1 => false,
+        2 => true,
+        _ => size.x * size.y * size.z >= HALL_VOLUME || size.x.max(size.z) >= HALL_SIDE,
     }
 }
 
@@ -274,6 +370,10 @@ pub struct AudioEnvironment {
     cursor: usize,
     /// How far indoors the listener is, blended (see `listener_indoors`).
     indoors: f32,
+    /// How much of the indoors is a big hall, and how much of the outdoors is
+    /// near walls, each blended 0 to 1 (see `listener_space`).
+    hall: f32,
+    near_walls: f32,
     /// Distance to the nearest wall in each of `WALL_DIRECTIONS` directions
     /// (infinite for none), and which direction is checked next.
     walls: [f32; WALL_DIRECTIONS],
@@ -341,6 +441,7 @@ impl INode for AudioEnvironment {
         // Leave the buses as the project defines them for the next scene.
         set_reverb(None);
         LISTENER_INDOORS.with(|c| c.set(0.0));
+        LISTENER_SPACE.with(|c| c.set(space_mix(0.0, 0.0, 0.0)));
         set_duck(0.0);
         for source in self.sources.values_mut() {
             if source.player.is_instance_valid() {
@@ -411,6 +512,12 @@ impl AudioEnvironment {
     #[func]
     fn indoors_amount(&self) -> f32 {
         self.indoors
+    }
+
+    /// The listener's mix of acoustic spaces, in `SPACES` order (tests).
+    #[func]
+    fn space_amounts(&self) -> PackedFloat32Array {
+        PackedFloat32Array::from(&listener_space()[..])
     }
 
     /// How many of the tracked directions have a wall close enough to
@@ -558,8 +665,24 @@ impl AudioEnvironment {
         } else {
             0.0
         };
-        self.indoors += (inside - self.indoors) * (1.0 - (-8.0 * delta).exp());
+        let hall = if zone
+            .as_ref()
+            .is_some_and(|z| z.bind().is_indoor() && z.bind().is_hall())
+        {
+            1.0
+        } else {
+            0.0
+        };
+        let blend = 1.0 - (-8.0 * delta).exp();
+        self.indoors += (inside - self.indoors) * blend;
+        // A room's kind changes with the room; walls come and go more gently.
+        if inside > 0.5 {
+            self.hall += (hall - self.hall) * blend;
+        }
+        let walls = near_walls(&self.walls);
+        self.near_walls += (walls - self.near_walls) * (1.0 - (-3.0 * delta).exp());
         LISTENER_INDOORS.with(|c| c.set(self.indoors));
+        LISTENER_SPACE.with(|c| c.set(space_mix(self.indoors, self.hall, self.near_walls)));
         let target = zone.map(|z| z.bind().settings());
         let current = match (self.reverb, target) {
             (None, None) => return,
@@ -890,6 +1013,43 @@ fn set_reverb(reverb: Option<Reverb>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn space_mix_sums_to_one_and_splits_by_kind() {
+        for (i, h, w) in [
+            (0.0, 0.0, 0.0),
+            (1.0, 0.0, 0.3),
+            (0.4, 0.7, 0.5),
+            (1.0, 1.0, 1.0),
+        ] {
+            let m = space_mix(i, h, w);
+            assert!((m.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+        }
+        assert_eq!(space_mix(0.0, 1.0, 0.0), [1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(space_mix(0.0, 0.0, 1.0), [0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(space_mix(1.0, 0.0, 1.0), [0.0, 0.0, 1.0, 0.0]);
+        assert_eq!(space_mix(1.0, 1.0, 0.0), [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn walls_close_in_from_three_directions() {
+        let inf = f32::INFINITY;
+        assert_eq!(near_walls(&[inf; 8]), 0.0);
+        // Too close (part of the shot) or too far (slapback only) do not count.
+        assert_eq!(near_walls(&[1.0, 30.0, inf, inf, inf, inf, inf, inf]), 0.0);
+        assert!((near_walls(&[6.0, inf, inf, inf, inf, inf, inf, inf]) - 1.0 / 3.0).abs() < 1e-5);
+        assert_eq!(near_walls(&[6.0, 9.0, 12.0, 14.0, inf, inf, inf, inf]), 1.0);
+    }
+
+    #[test]
+    fn zones_are_halls_by_choice_or_size() {
+        let small = Vector3::new(8.0, 4.0, 10.0);
+        let big = Vector3::new(30.0, 8.0, 20.0);
+        assert!(!is_hall_zone(0, small));
+        assert!(is_hall_zone(0, big));
+        assert!(is_hall_zone(2, small));
+        assert!(!is_hall_zone(1, big));
+    }
 
     #[test]
     fn outdoor_reverb_zones_do_not_count_as_indoors() {

@@ -131,7 +131,9 @@ func _check_remote(level: Node3D, player: FpsPlayer, env: AudioEnvironment) -> v
 		remote.apply_test_sample(at, 0, false, true, 2, false, STEP)
 		await process_frame
 	_check(remote.shots_heard() - shots == 2, "two shots, two gunshots")
-	for layer in ["ShotSnap", "ShotBody", "ShotTail"]:
+	# The M4 is built for the four acoustic spaces: its close layer, and outdoors
+	# its open-ground tail.
+	for layer in ["ShotSnap", "ShotTail_open"]:
 		var node := remote.get_node(layer) as AudioStreamPlayer3D
 		_check(node.stream != null and node.bus == &"Weapons", "%s is on the Weapons bus" % layer)
 	# From 150 m, the recordings from down the range play instead, half a

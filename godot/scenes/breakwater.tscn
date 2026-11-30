@@ -6133,6 +6133,7 @@ transform = Transform3D(-3.6199901e-06, 0, 1, 0, 1, 0, -1, 0, -3.6199901e-06, 25
 [node name="ReverbZones" type="Node3D" parent="." unique_id=1316409181]
 
 [node name="ControlW" type="ReverbZone" parent="ReverbZones" unique_id=1693655406]
+space = 1
 size = Vector3(11.3, 3.4, 24.3)
 damping = 0.55
 wet = 0.22
@@ -6140,6 +6141,7 @@ predelay_ms = 12.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 1.9, -14.5)
 
 [node name="ControlUpW" type="ReverbZone" parent="ReverbZones" unique_id=1489573383]
+space = 1
 size = Vector3(11.3, 3.4, 24.3)
 damping = 0.6
 wet = 0.2
@@ -6147,6 +6149,7 @@ predelay_ms = 12.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 5.6, -14.5)
 
 [node name="MeterW" type="ReverbZone" parent="ReverbZones" unique_id=320190801]
+space = 1
 size = Vector3(3.3, 3, 10.3)
 room_size = 0.35
 wet = 0.2
@@ -6154,6 +6157,7 @@ predelay_ms = 10.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.9, -7.5)
 
 [node name="WorkshopW" type="ReverbZone" parent="ReverbZones" unique_id=277177906]
+space = 1
 size = Vector3(11.3, 4, 14.3)
 room_size = 0.55
 damping = 0.35
@@ -6162,12 +6166,14 @@ predelay_ms = 16.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 2.2, 13.5)
 
 [node name="DrumsW" type="ReverbZone" parent="ReverbZones" unique_id=1205676194]
+space = 1
 size = Vector3(7.3, 3.2, 7.3)
 wet = 0.22
 predelay_ms = 12.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 1.9, 10)
 
 [node name="PumpShedW" type="ReverbZone" parent="ReverbZones" unique_id=462384975]
+space = 1
 size = Vector3(11.3, 3.6, 6.3)
 room_size = 0.5
 damping = 0.35
@@ -6175,6 +6181,7 @@ predelay_ms = 14.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 2, 17.5)
 
 [node name="PumpWW" type="ReverbZone" parent="ReverbZones" unique_id=1599907022]
+space = 1
 size = Vector3(6.8, 4.6, 8.3)
 room_size = 0.5
 damping = 0.3
@@ -6183,6 +6190,7 @@ predelay_ms = 14.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 2.4, -31.5)
 
 [node name="PumpEW" type="ReverbZone" parent="ReverbZones" unique_id=1452768442]
+space = 1
 size = Vector3(6.8, 4.6, 13.3)
 room_size = 0.5
 damping = 0.3
@@ -6191,6 +6199,7 @@ predelay_ms = 14.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 2.4, -29)
 
 [node name="ControlE" type="ReverbZone" parent="ReverbZones" unique_id=954637202]
+space = 1
 size = Vector3(11.3, 3.4, 24.3)
 damping = 0.55
 wet = 0.22
@@ -6198,6 +6207,7 @@ predelay_ms = 12.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 1.9, 14.5)
 
 [node name="ControlUpE" type="ReverbZone" parent="ReverbZones" unique_id=1965603885]
+space = 1
 size = Vector3(11.3, 3.4, 24.3)
 damping = 0.6
 wet = 0.2
@@ -6205,6 +6215,7 @@ predelay_ms = 12.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 5.6, 14.5)
 
 [node name="MeterE" type="ReverbZone" parent="ReverbZones" unique_id=848018369]
+space = 1
 size = Vector3(3.3, 3, 10.3)
 room_size = 0.35
 wet = 0.2
@@ -6212,6 +6223,7 @@ predelay_ms = 10.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.9, 7.5)
 
 [node name="WorkshopE" type="ReverbZone" parent="ReverbZones" unique_id=956823550]
+space = 1
 size = Vector3(11.3, 4, 14.3)
 room_size = 0.55
 damping = 0.35
@@ -6220,12 +6232,14 @@ predelay_ms = 16.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 2.2, -13.5)
 
 [node name="DrumsE" type="ReverbZone" parent="ReverbZones" unique_id=2010309863]
+space = 1
 size = Vector3(7.3, 3.2, 7.3)
 wet = 0.22
 predelay_ms = 12.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 1.9, -10)
 
 [node name="PumpShedE" type="ReverbZone" parent="ReverbZones" unique_id=982279069]
+space = 1
 size = Vector3(11.3, 3.6, 6.3)
 room_size = 0.5
 damping = 0.35
@@ -6233,6 +6247,7 @@ predelay_ms = 14.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 2, -17.5)
 
 [node name="PumpWE" type="ReverbZone" parent="ReverbZones" unique_id=1161146408]
+space = 1
 size = Vector3(6.8, 4.6, 8.3)
 room_size = 0.5
 damping = 0.3
@@ -6241,6 +6256,7 @@ predelay_ms = 14.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 2.4, 31.5)
 
 [node name="PumpEE" type="ReverbZone" parent="ReverbZones" unique_id=132856462]
+space = 1
 size = Vector3(6.8, 4.6, 13.3)
 room_size = 0.5
 damping = 0.3
@@ -6249,6 +6265,7 @@ predelay_ms = 14.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.25, 2.4, 29)
 
 [node name="Crossing" type="ReverbZone" parent="ReverbZones" unique_id=1844581120]
+space = 1
 size = Vector3(3, 3.2, 3)
 room_size = 0.25
 damping = 0.4
