@@ -797,6 +797,36 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   as scalp. The cards follow the head shapes, and coverage is lifted as the
   texture minifies so the hair does not thin away with distance. The hair
   costs about 0.1 ms with 24 zombies in view on Medium (GTX 1060).
+- **Gore.** Black Ops III's zombies are gibbed and opened up as geometry,
+  not paint, gritty rather than splatter. Each body carries three pieces of
+  modelled gore (`tools/blender_gore.py`, placed per body in the zombie kits'
+  `gore`), each as a pair of part groups on the one mesh, so a zombie wears
+  the intact piece or the gore with no extra draw call: an open chest (the
+  cloth and skin over it cut out, and in their place a hollow of raw muscle
+  going black inside, sunk from the cloth's torn edge, with three ribs across
+  it); the lower jaw torn off (a raw throat, the upper teeth bared under the
+  lip, the tongue hanging out, strips of torn flesh; it follows the head
+  shapes); and a forearm gone at the elbow (a stump of torn muscle with the
+  two forearm bones sticking out, splintered, the sleeve ending ragged). The
+  gore is coloured per vertex and baked into the atlas like the rest: raw
+  muscle at the edges going dark and wet inside, bone ivory and
+  blood-stained, teeth yellowed. Each zombie's seed picks its gore
+  (`palette::zombie_gore`): an open chest two in five, no jaw one in six, no
+  forearm one in five, never all three, so most of a horde reads as people
+  and the worst stand out. Occlusion bakes the intact pieces and the gore in
+  separate rounds so neither darkens the other.
+- **Rags.** The clothes are worn to rags as geometry (`tools/blender_rags.py`):
+  runs of every bottom hem pulled down into ragged strips of the same cloth,
+  small rips torn through it (showing the garment's dark inside), and on two
+  of the bodies a plant worker's hi-vis vest modelled over the dressed torso:
+  open down the front, armholes and shoulder straps, a ragged hem, rips, and
+  two reflective bands round the body and over the shoulders, the
+  fluorescent cloth gone grimy and scorched. The vest keeps its colour (the
+  `vest` role is drawn on zombies and not recoloured). The clothes keep the
+  colours they were baked with (the zombie kits are untinted: their atlas
+  holds the garment's own colour, its blood, scorch, and dirt), and each
+  zombie turns its shirt and trousers round the hue wheel without touching
+  the blood on them.
 - **Eyes.** A zombie's eyes burn amber, as Black Ops' zombies' do (Black Ops
   III's Shadows of Evil and The Giant: two hot points that read across a dark
   map before the body does). The eyeballs glow in the character shader, and a

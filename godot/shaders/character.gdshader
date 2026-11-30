@@ -35,6 +35,7 @@ const int SKIN = 0;
 const int UNIFORM = 1;
 const int PANTS = 3;
 const int VISOR = 7;
+const int VEST = 8;
 const int EYES = 11;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // Ground-in dirt on zombies' clothes (linear albedo).
@@ -218,13 +219,24 @@ void fragment() {
 		// value (a white shirt reads soiled grey, not lit), then dirt is
 		// worked in, heaviest as mud up the legs. How filthy varies per
 		// zombie.
-		base = recolour(base, variant + (role == PANTS ? 3.1 : 0.0));
+		// Blood, rot, and scorch keep their colour: only the cloth turns, and
+		// a hi-vis vest stays hi-vis.
+		if (role == UNIFORM || role == PANTS) {
+			float redness = clamp((base.r - max(base.g, base.b)) / max(base.r, 1e-3), 0.0, 1.0);
+			base = mix(recolour(base, variant + (role == PANTS ? 3.1 : 0.0)), base, smoothstep(0.35, 0.7, redness));
+		}
 		float l = max(dot(base, LUMA), 1e-3);
-		base *= 1.0 / (1.0 + 3.0 * l);
 		float filthy = 0.6 + 0.6 * fract(variant * 0.531);
-		float dirt = (0.25 + 0.35 * noise(UV * 7.0 + variant * 3.7)) * filthy;
-		dirt += (1.0 - smoothstep(0.08, 0.6, height)) * 0.5 * filthy;
-		base = mix(base, DIRT * (0.6 + 0.8 * l), clamp(dirt, 0.0, 0.85));
+		if (role == VEST) {
+			// The vest's grime and scorch are baked; it stays bright enough
+			// to read as hi-vis across the room.
+			base = mix(base, DIRT * (0.6 + 0.8 * l), 0.15 * filthy * noise(UV * 7.0 + variant * 3.7));
+		} else {
+			base *= 1.0 / (1.0 + 3.0 * l);
+			float dirt = (0.25 + 0.35 * noise(UV * 7.0 + variant * 3.7)) * filthy;
+			dirt += (1.0 - smoothstep(0.08, 0.6, height)) * 0.5 * filthy;
+			base = mix(base, DIRT * (0.6 + 0.8 * l), clamp(dirt, 0.0, 0.85));
+		}
 	}
 	if (zombie > 0.0) {
 		// Wounds, blood, rips, and grime are painted into each zombie body's

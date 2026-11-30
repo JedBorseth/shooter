@@ -604,6 +604,11 @@ MATERIALS = {
     # Mirror-coated lenses: metallic, so they reflect the sky (a smoked grey
     # mirror) rather than reading as black slabs.
     "lens": {"colour": (0.2, 0.21, 0.23), "roughness": 0.08, "metallic": 1.0},
+    # Zombies' modelled gore (tools/blender_gore.py): colour and roughness
+    # per vertex, wet fibrous relief.
+    "gore": {"gore": True, "roughness": 0.35},
+    # Modelled clothes coloured per vertex (the hi-vis vest, tools/blender_rags.py).
+    "vertex": {"gore": True, "bump": 0.12, "roughness": 0.8},
     # Zombies' clothes: the garment's own texture, worn matte.
     "civilian": {"detail": {"kind": "grain", "scale": 400, "strength": 0.15, "distance": 0.001}, "roughness": 0.92},
 }
@@ -630,6 +635,13 @@ BLOATED = {"head-fat-incr": 1.6, "neck-double-incr": 1.5, "l-eye-bag-incr": 1.5,
 HEAVY = {"head-square": 1.2, "chin-width-incr": 1.0, "chin-prognathism-incr": 1.0, "l-cheek-volume-decr": 0.8,
          "r-cheek-volume-decr": 0.8, "nose-hump-incr": 1.2, "nose-trans-in": 0.6, "forehead-nubian-incr": 0.8,
          "forehead-scale-vert-decr": 0.6}
+
+
+# Occlusion rounds for zombie kits: the intact pieces (the cloth over a chest
+# wound, the lower jaw, the forearm) bake with the body as it is; the gore
+# that replaces them bakes with the intact pieces hidden, so neither darkens
+# the other (part groups in tools/blender_gore.py).
+ZOMBIE_AO = [[[0, 6, 7, 9], [0, 6, 7, 9]], [[5, 8, 10], [0, 5, 8, 10]]]
 
 
 def zombie_heads(macro: dict) -> list[dict]:
@@ -789,6 +801,10 @@ KITS = {
                 {"asset": "hair_short02", "role": "hair", "type": "Hair", "torn": [[0.05, 0.0, 0.09, 0.035]]},
             ],
             "heads": zombie_heads({"weight": 0.5}),
+            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
+            "rags": {"seed": 11, "rips": 3, "hems": 0.4},
+            # Modelled gore, worn per zombie (tools/blender_gore.py).
+            "gore": {"seed": 1, "ribs": [0.115, 1.2, 0.055], "jaw": True, "arm": "L"},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
                           "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -805,6 +821,7 @@ KITS = {
         "size": 2048,
         "far_ratio": 0.3,
         "tinted": False,
+        "ao_rounds": ZOMBIE_AO,
         "meshes": {"Body": None},
     },
     # More of the undead, each a different person in their own clothes. Zombie
@@ -822,6 +839,10 @@ KITS = {
                 {"asset": "hair_short04", "role": "hair", "type": "Hair", "bald": [0.075, 0.075, 0.045]},
             ],
             "heads": zombie_heads({"weight": 0.75}),
+            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
+            "rags": {"seed": 12, "rips": 3, "hems": 0.35, "hivis": {"hem": 0.98, "top": 1.55, "bands": [1.1, 1.22]}},
+            # Modelled gore, worn per zombie (tools/blender_gore.py).
+            "gore": {"seed": 2, "ribs": [-0.12, 1.18, 0.06], "jaw": True, "arm": "R"},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
                                     "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -830,6 +851,7 @@ KITS = {
             "decay": {"seed": 2, "grime": 0.65, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[-0.16, -0.03, 1.46, 0.04], [0.09, -0.13, 1.32, 0.03]], "tears": [[-0.09, -0.08, 0.5, 0.05], [0.03, -0.14, 1.25, 0.04]]},
         },
         "tinted": False,
+        "ao_rounds": ZOMBIE_AO,
         "density": {"skin": 2.5, "eyes": 2.0},
         "size": 1024,
         "far_ratio": 0.3,
@@ -847,6 +869,10 @@ KITS = {
                 {"asset": "hair_short01", "role": "hair", "type": "Hair", "bald": [0.115, 0.02, 0.085]},
             ],
             "heads": zombie_heads({"weight": 0.45}),
+            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
+            "rags": {"seed": 13, "rips": 2, "hems": 0.3},
+            # Modelled gore, worn per zombie (tools/blender_gore.py).
+            "gore": {"seed": 3, "ribs": [0.115, 1.22, 0.05], "jaw": True, "arm": "R"},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
                           "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -855,6 +881,7 @@ KITS = {
             "decay": {"seed": 3, "grime": 0.6, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[-0.06, -0.01, 1.48, 0.03], [0.75, 0.05, 1.43, 0.025], [-0.06, -0.12, 1.12, 0.035]], "tears": [[0.0, 0.13, 1.3, 0.06], [0.09, -0.06, 0.35, 0.04]]},
         },
         "tinted": False,
+        "ao_rounds": ZOMBIE_AO,
         "density": {"skin": 2.5, "eyes": 2.0},
         "size": 1024,
         "far_ratio": 0.3,
@@ -872,6 +899,10 @@ KITS = {
                 {"asset": "hair_short01", "role": "hair", "type": "Hair", "torn": [[-0.07, 0.04, 0.03, 0.04]]},
             ],
             "heads": zombie_heads({"weight": 0.4}),
+            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
+            "rags": {"seed": 14, "rips": 3, "hems": 0.45, "hivis": {"hem": 1.0, "top": 1.55, "bands": [1.12, 1.24], "rips": 6}},
+            # Modelled gore, worn per zombie (tools/blender_gore.py).
+            "gore": {"seed": 4, "ribs": [-0.11, 1.2, 0.055], "jaw": True, "arm": "L"},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
                                     "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -880,6 +911,7 @@ KITS = {
             "decay": {"seed": 4, "grime": 0.5, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[0.6, 0.03, 1.43, 0.035], [-0.3, -0.02, 1.47, 0.03], [0.0, -0.12, 1.3, 0.03], [0.09, -0.12, 1.34, 0.045], [0.0, 0.13, 1.3, 0.07]], "tears": [[0.12, -0.09, 1.15, 0.07], [0.09, -0.08, 0.5, 0.06]]},
         },
         "tinted": False,
+        "ao_rounds": ZOMBIE_AO,
         "density": {"skin": 2.5, "eyes": 2.0},
         "size": 1024,
         "far_ratio": 0.3,
@@ -901,6 +933,10 @@ KITS = {
                  "decimate": 0.4},
             ],
             "heads": zombie_heads({"weight": 0.5}),
+            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
+            "rags": {"seed": 15, "rips": 2, "hems": 0.3},
+            # Modelled gore, worn per zombie (tools/blender_gore.py).
+            "gore": {"seed": 5, "ribs": [0.1, 1.18, 0.05], "jaw": True, "arm": "L"},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-shin.", "DEF-spine.003"],
                           "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -909,6 +945,7 @@ KITS = {
             "decay": {"seed": 5, "grime": 0.5, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[0.055, 0.0, 1.47, 0.032], [-0.09, 0.03, 0.3, 0.035], [0.42, 0.0, 1.43, 0.03]], "tears": [[0.12, -0.06, 1.42, 0.045], [-0.06, -0.1, 0.62, 0.05]]},
         },
         "tinted": False,
+        "ao_rounds": ZOMBIE_AO,
         "density": {"skin": 2.5, "eyes": 2.0},
         "size": 1024,
         "far_ratio": 0.3,
@@ -1004,15 +1041,16 @@ def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: P
     w.save(path)
 
 
-def write_textures(name: str, work: Path, out_dir: Path) -> None:
-    """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM."""
+def write_textures(name: str, work: Path, out_dir: Path, tinted: bool = True) -> None:
+    """albedo (tinted roles reduced to detail centred on 0.5, unless the kit
+    keeps its colours: the zombies'), normal, and ORM."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
     linear = srgb_to_linear(albedo)
     lum = linear @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     for i, role in enumerate(ROLES):
-        if role not in TINTED:
+        if role not in TINTED or not tinted:
             continue
         mask = roles == i
         if not mask.any():
@@ -1101,7 +1139,7 @@ def main() -> None:
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
-        write_textures(name, work, out_dir)
+        write_textures(name, work, out_dir, kit.get("tinted", True))
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")
         build_animations(Gltf(args.ual2), UAL2_ANIMATIONS, OUT / "animations" / "ual2.glb")

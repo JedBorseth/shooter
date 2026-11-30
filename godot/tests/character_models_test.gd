@@ -15,7 +15,9 @@ extends SceneTree
 
 const SOLDIER_TRIANGLES := 48000
 const ARMS_TRIANGLES := 26000
-const ZOMBIE_TRIANGLES := 14000
+## A zombie body carries both pieces of each gore pair (tools/blender_gore.py); a
+## zombie draws one of each, about 2,000 fewer triangles.
+const ZOMBIE_TRIANGLES := 18000
 const SOLDIER_HEAD_SHAPES := 4
 ## A zombie's hair cards (the near mesh's second surface).
 const ZOMBIE_HAIR_TRIANGLES := 4000
