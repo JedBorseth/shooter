@@ -48,6 +48,13 @@ uniform float pull = 0.0;
 uniform float min_view = 0.0;
 /// The quad mesh's width (metres), for `min_view`.
 uniform float quad_size = 0.7;
+/// How see-through a puff drawn bigger by `min_view` may get (dust thins
+/// so it reads as a puff over the target; a blood mist keeps its body, so
+/// it reads as red at 30 m instead of a grey smudge).
+uniform float thin_floor = 0.55;
+/// The share of the colour that shows unlit: a blood mist keeps its red in
+/// shade and against a blue sky instead of going purple-grey.
+uniform float self_lit = 0.0;
 /// Which puff: 0 dust, 1 dirt, 2 blood mist.
 instance uniform float variant = 0.0;
 
@@ -66,7 +73,7 @@ void vertex() {
 	size *= grown;
 	// Drawn bigger, it is thinner, so far off it reads as a puff over the
 	// target rather than a tint across it.
-	thin = clamp(inversesqrt(grown), 0.55, 1.0);
+	thin = clamp(inversesqrt(grown), thin_floor, 1.0);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - origin);
 	vec3 axis = MODEL_MATRIX[1].xyz / max(length(MODEL_MATRIX[1].xyz), 1e-4);
 	vec3 along = axis - to_camera * dot(axis, to_camera);
@@ -95,6 +102,7 @@ void fragment() {
 	vec4 b = texture(flipbook_b, UV);
 	float lit = mix(sixway_ambient(a, b), sixway_light(a, b, normalize(sun_cell)), sun_share);
 	ALBEDO = COLOR.rgb * lit * light_gain;
+	EMISSION = COLOR.rgb * lit * self_lit;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	ALPHA = COLOR.a * a.a * thin;
