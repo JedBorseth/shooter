@@ -170,7 +170,7 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":10172,
+			"count":10680,
 			"max":[
 				2.4000000953674316,
 				2.572999954223633,
@@ -186,13 +186,13 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":10172,
+			"count":10680,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":10172,
+			"count":10680,
 			"type":"VEC2"
 		},
 		{
@@ -307,98 +307,98 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":122064,
+			"byteLength":128160,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":122064,
-			"byteOffset":122064,
+			"byteLength":128160,
+			"byteOffset":128160,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":81376,
-			"byteOffset":244128,
+			"byteLength":85440,
+			"byteOffset":256320,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":43230,
-			"byteOffset":325504,
+			"byteOffset":341760,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":288,
-			"byteOffset":368736,
+			"byteOffset":384992,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":288,
-			"byteOffset":369024,
+			"byteOffset":385280,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":192,
-			"byteOffset":369312,
+			"byteOffset":385568,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":72,
-			"byteOffset":369504,
+			"byteOffset":385760,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":1848,
-			"byteOffset":369576,
+			"byteOffset":385832,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1848,
-			"byteOffset":371424,
+			"byteOffset":387680,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1232,
-			"byteOffset":373272,
+			"byteOffset":389528,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":720,
-			"byteOffset":374504,
+			"byteOffset":390760,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":1764,
-			"byteOffset":375224,
+			"byteOffset":391480,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1764,
-			"byteOffset":376988,
+			"byteOffset":393244,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1176,
-			"byteOffset":378752,
+			"byteOffset":395008,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":720,
-			"byteOffset":379928,
+			"byteOffset":396184,
 			"target":34963
 		}
 	],
@@ -410,7 +410,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":380648,
+			"byteLength":396904,
 			"uri":"die_cutter_feed.bin"
 		}
 	]

@@ -17,7 +17,7 @@
 [ext_resource type="PackedScene" uid="uid://mch3wyxhmhbd" path="res://assets/props/warehouse/office_chair.glb" id="22_um5et"]
 [ext_resource type="PackedScene" uid="uid://g64wgdwkea11" path="res://assets/props/warehouse/office_desk.glb" id="25_hnr3s"]
 [ext_resource type="PackedScene" uid="uid://kawbyj2x0xbl" path="res://assets/props/warehouse/office_files.glb" id="27_bgw0u"]
-[ext_resource type="PackedScene" path="res://assets/props/warehouse/delivery_truck.gltf" id="29_gtc5v"]
+[ext_resource type="PackedScene" uid="uid://d2lhjurbx0t7w" path="res://assets/props/warehouse/delivery_truck.gltf" id="29_gtc5v"]
 [ext_resource type="PackedScene" uid="uid://b8tr6vrhfvai7" path="res://assets/props/warehouse_photo/shipping_container_blue.gltf" id="30_thpny"]
 [ext_resource type="PackedScene" uid="uid://ccf5o15uufnyr" path="res://assets/props/warehouse_photo/qc_bench.gltf" id="31_tun83"]
 [ext_resource type="PackedScene" uid="uid://bqcjwyc7i0mkp" path="res://assets/props/warehouse_photo/steel_column_10.gltf" id="38_2cweb"]
@@ -169,11 +169,11 @@
 [ext_resource type="Texture2D" uid="uid://cbu0822hw3ws3" path="res://assets/textures/zombies/graffiti_warning_3.png" id="208_xo2i2"]
 [ext_resource type="Texture2D" uid="uid://cnu2kelon0cs0" path="res://assets/textures/zombies/ash_ground_albedo.png" id="fire_ash"]
 [ext_resource type="Texture2D" uid="uid://ccca4su37k8d3" path="res://assets/textures/zombies/burned_concrete_albedo.png" id="fire_concrete"]
-[ext_resource type="ArrayMesh" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris.tres" id="rubble_debris"]
-[ext_resource type="ArrayMesh" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris_001.tres" id="rubble_debris_001"]
-[ext_resource type="ArrayMesh" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris_004.tres" id="rubble_debris_004"]
-[ext_resource type="ArrayMesh" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris_008.tres" id="rubble_debris_008"]
-[ext_resource type="ArrayMesh" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/foil_scrap.tres" id="rubble_foil_scrap"]
+[ext_resource type="ArrayMesh" uid="uid://cxut7106hel1k" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris.tres" id="rubble_debris"]
+[ext_resource type="ArrayMesh" uid="uid://cfd26q2scy3c8" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris_001.tres" id="rubble_debris_001"]
+[ext_resource type="ArrayMesh" uid="uid://ceemb7nc6jysc" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris_004.tres" id="rubble_debris_004"]
+[ext_resource type="ArrayMesh" uid="uid://6odf1gutlrn1" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/debris_008.tres" id="rubble_debris_008"]
+[ext_resource type="ArrayMesh" uid="uid://ydtdrdij31wj" path="res://assets/props/warehouse_photo/rubble_scatter_meshes/foil_scrap.tres" id="rubble_foil_scrap"]
 [ext_resource type="Script" uid="uid://np5oopsjqiej" path="res://scripts/warehouse_atmosphere.gd" id="w3_atmos"]
 [ext_resource type="Texture2D" uid="uid://ciuhyrkhp8jij" path="res://assets/textures/effects/scorch_albedo.png" id="w4_ash_scorch"]
 [ext_resource type="PackedScene" uid="uid://c1pys2gse8hwi" path="res://assets/props/warehouse_photo/stack_tall_b.gltf" id="zl_1"]
@@ -53864,6 +53864,13 @@ light_bake_mode = 1
 shadow_enabled = true
 omni_range = 13.5
 omni_attenuation = 1.35
+
+[node name="BakedBreachStackFill" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1437671202]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 1.6, 9.8)
+light_color = Color(1, 0.6, 0.38, 1)
+light_energy = 3.0
+light_indirect_energy = 0.8
+omni_attenuation = 1.4
 
 [node name="WorkLights" type="Node3D" parent="ZombiesLayout" unique_id=567018409]
 

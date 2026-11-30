@@ -46,6 +46,7 @@ from __future__ import annotations
 import math
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 import bmesh
@@ -430,7 +431,7 @@ def augment(name: str, cfg: dict, objs):
     if cfg["panel"]:
         pulled_panel(p, *cfg["panel"])
     if cfg["cardboard"]:
-        cardboard(p, cfg["cardboard"][0], cfg["cardboard"][1], hi.z, hash(name) % 1000)
+        cardboard(p, cfg["cardboard"][0], cfg["cardboard"][1], hi.z, zlib.crc32(name.encode()) % 1000)
     if not cfg.get("plumbed", True):
         return
     # Every machine is plumbed and wired at its operator-side end, on
@@ -593,6 +594,15 @@ def wear_group():
     sq.inputs[1].default_value = (7.0, 7.0, 0.35)
     L.new(pos, sq.inputs[0])
     n_run = noise(1.0, 3.0, sq.outputs[0], 0.6)
+    # ...broken into streaks of their own length: squashed only 1.6 in Z, so
+    # a run starts and stops within a metre or so. Unbroken, every run went
+    # the full height of a face in even stripes and read as a stretched
+    # texture (the die cutter's long side).
+    sq2 = N.new("ShaderNodeVectorMath")
+    sq2.operation = "MULTIPLY"
+    sq2.inputs[1].default_value = (7.0, 7.0, 1.6)
+    L.new(pos, sq2.inputs[0])
+    n_seg = noise(1.0, 2.0, sq2.outputs[0], 0.5)
 
     # Ambient occlusion: wide (grime) and tight (crevices; open edges).
     ao_w = N.new("ShaderNodeAmbientOcclusion")
@@ -645,6 +655,7 @@ def wear_group():
     # Runs down vertical faces (water, rust), more on paint.
     wall = smooth(0.75, 0.2, math_("ABSOLUTE", up))
     run = math_("MULTIPLY", smooth(0.56, 0.72, n_run), wall)
+    run = math_("MULTIPLY", run, smooth(0.42, 0.68, n_seg))
     run = math_("MULTIPLY", run, 0.8)
     col = mix(math_("MULTIPLY", run, gi.outputs["Painted"]), col, (0.11, 0.06, 0.03))
     col = mix(math_("MULTIPLY", run, 0.35), col, (0.04, 0.035, 0.03))
@@ -982,7 +993,8 @@ def build(name: str):
                 if found:
                     img["uri"] = "textures/" + found[0]
     drop_missing_images(g, OUT)
-    path.write_text(json.dumps(g, indent=2))
+    # The exporter's own layout, so a rebuild only shows real changes.
+    path.write_text(json.dumps(g, indent="\t", separators=(",", ":")))
     log(f"  exported {name}.gltf")
 
 
