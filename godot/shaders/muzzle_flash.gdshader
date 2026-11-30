@@ -63,10 +63,12 @@ void fragment() {
 	// shows as well as the white-hot middle.
 	float heat = pow(texture(flipbook, (vec2(column, row) + cell) * 0.125).r, 0.6);
 	if (shape == 0) {
-		// A soft, round hot core and a faint halo under the petals, so the
-		// flash reads as a layered burst of gas rather than a drawn star.
+		// A small white-hot core under the rendered one, so the middle never
+		// drops out between frames. Kept tight: the old wide halo and big
+		// round core lifted the whole quad over the bloom threshold, and the
+		// petals (Black Ops 3's star of prongs) melted into a round blob.
 		float r = length(cell - 0.5) * 2.0;
-		heat = max(heat, exp(-r * r * 9.0) * 0.75 + exp(-r * r * 2.5) * 0.12);
+		heat = max(heat, exp(-r * r * 40.0) * 0.6);
 	}
 	vec3 tint = mix(color.rgb, core_color.rgb, smoothstep(0.45, 0.95, heat));
 	ALBEDO = tint * energy * heat * 3.2;

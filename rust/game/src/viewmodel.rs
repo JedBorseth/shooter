@@ -518,7 +518,9 @@ const SHELL_HANDOFF: f32 = 0.09;
 /// rises off it (seconds).
 const BARREL_HOT_ROUNDS: f32 = 6.0;
 const BARREL_COOLING: f32 = 2.0;
-const WISP_TIME: f32 = 3.6;
+/// The wisp emits over one particle lifetime and is kept until its last
+/// puffs have faded (they used to be cut off at 3.6 s, mid-fade).
+const WISP_TIME: f32 = 6.0;
 /// The share of a shot's smoke puffs drawn while aiming down the sights.
 const AIMED_SMOKE_SHARE: f32 = 0.25;
 /// Enough for 0.8 s of the fastest automatic (900 rounds a minute) and a margin.
@@ -2534,7 +2536,9 @@ fn wisp_emitter(shader: &Gd<Shader>) -> Gd<GpuParticles3D> {
 
     let mut particles = GpuParticles3D::new_alloc();
     particles.set_amount(12);
-    particles.set_lifetime(2.6);
+    // Each puff hangs for about three seconds, as Modern Warfare's barrel
+    // smoke does after a spray.
+    particles.set_lifetime(3.0);
     particles.set_one_shot(true);
     particles.set_explosiveness_ratio(0.0);
     particles.set_use_local_coordinates(false);
