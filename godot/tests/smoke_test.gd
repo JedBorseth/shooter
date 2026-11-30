@@ -100,6 +100,13 @@ func _gunshots(player: FpsPlayer) -> void:
 					tail != null and tail.stream != null and tail.max_polyphony >= 8,
 					"%s has its %s tail" % [view.name, space]
 				)
+				# The tails carry their balance against the close layer, so the
+				# view plays them at the snap's level (tail_db = snap_db).
+				if tail != null:
+					_check(
+						is_equal_approx(tail.volume_db, snap.volume_db),
+						"%s plays its %s tail at the snap's level" % [view.name, space]
+					)
 			_check(view.get_node_or_null("GunshotBody") == null, "%s has no body layer" % view.name)
 		elif whole:
 			_check(
