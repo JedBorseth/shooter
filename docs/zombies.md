@@ -123,7 +123,9 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   plumes) combine upright flipbook flames (`shaders/map_fire_flame.gdshader`,
   without a depth-buffer copy), vertex-lit rising smoke columns, drifting
   embers, High-only heat shimmer (`shaders/heat_haze.gdshader`), and a strict
-  budget of nine shadowless flickering warm `OmniLight3D`s (five on Low).
+  budget of nine shadowless flickering warm `OmniLight3D`s (five on Low;
+  below High each reaches 70% as far, which on the GTX 1060 saves about
+  0.2 ms where several overlap, and drops only the faint edge of its pool).
   Seventeen bake-only fire lights (`ZombiesLayout/BakedFireLights`)
   bake warm firelight bounce into the lightmap; a fire with no live light
   (the roof breach's flames, the Production forklift, the Field truck)
