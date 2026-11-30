@@ -25,12 +25,18 @@ varying float v_across;
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	vec3 to_camera = CAMERA_POSITION_WORLD - centre;
-	to_camera.y = 0.0;
-	vec3 forward = length(to_camera) > 0.001 ? normalize(to_camera) : vec3(0.0, 0.0, 1.0);
+	vec3 flat_dir = vec3(to_camera.x, 0.0, to_camera.z);
+	vec3 forward = length(flat_dir) > 0.001 ? normalize(flat_dir) : vec3(0.0, 0.0, 1.0);
+	// Seen from well below (the roof's fires from the floor), an upright card
+	// foreshortens into a short, wide slab: lean it back toward the camera.
+	vec3 view_dir = normalize(to_camera);
+	float below = smoothstep(0.3, 0.85, -view_dir.y) * 0.75;
+	forward = normalize(mix(forward, view_dir, below));
 	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
+	vec3 up = cross(forward, right);
 	float width = length(MODEL_MATRIX[0].xyz);
 	float height = length(MODEL_MATRIX[1].xyz);
-	vec3 world = centre + right * VERTEX.x * width + vec3(0.0, 1.0, 0.0) * (VERTEX.y + 0.5) * height;
+	vec3 world = centre + right * VERTEX.x * width + up * (VERTEX.y + 0.5) * height;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	// Pass normalized vertical height (0 at foot, 1 at tip) to fragment().
 	v_height = 1.0 - UV.y;

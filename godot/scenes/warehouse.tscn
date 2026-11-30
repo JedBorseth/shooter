@@ -67,7 +67,7 @@
 [ext_resource type="PackedScene" uid="uid://cnm501cq67g3h" path="res://assets/props/warehouse_photo/stack_tall_b_picked.gltf" id="65_xhmni"]
 [ext_resource type="PackedScene" uid="uid://i11w35apestp" path="res://assets/props/warehouse_photo/office_lvp_north.gltf" id="66_jefcl"]
 [ext_resource type="PackedScene" uid="uid://cf5six8soksbe" path="res://assets/props/warehouse_photo/deck_sheet_bent.gltf" id="66_um5et"]
-[ext_resource type="PackedScene" uid="uid://mhttmfyx2anf" path="res://assets/props/warehouse_photo/insulation_flaps.gltf" id="67_7ejol"]
+[ext_resource type="PackedScene" path="res://assets/props/warehouse_apocalypse/roof_flaps.gltf" id="67_7ejol"]
 [ext_resource type="PackedScene" uid="uid://1bfltssj74dk" path="res://assets/props/warehouse_photo/office_lvp_south.gltf" id="67_334s2"]
 [ext_resource type="PackedScene" uid="uid://d06xl684dgi75" path="res://assets/props/warehouse_photo/stack_single.gltf" id="67_jefcl"]
 [ext_resource type="PackedScene" uid="uid://bdjgvbmygkdsw" path="res://assets/props/warehouse_photo/mop_bucket.gltf" id="68_4u7ou"]
@@ -210,6 +210,7 @@
 [ext_resource type="PackedScene" uid="uid://dke7ehg0b4ah2" path="res://assets/props/warehouse_apocalypse/collapsed_roof_panel.gltf" id="zl_32"]
 [ext_resource type="PackedScene" uid="uid://boqodvlvqyjti" path="res://assets/props/warehouse_apocalypse/burnt_pallet.gltf" id="zl_33"]
 [ext_resource type="PackedScene" uid="uid://dt34q4xarnex1" path="res://assets/props/warehouse_apocalypse/burnt_crate.gltf" id="zl_34"]
+[ext_resource type="PackedScene" path="res://assets/props/warehouse_apocalypse/burnt_stack.gltf" id="w5_burnt_stack"]
 [ext_resource type="PackedScene" uid="uid://bhg14ar5205cg" path="res://assets/props/warehouse_apocalypse/ash_pile.gltf" id="zl_35"]
 [ext_resource type="PackedScene" uid="uid://5ma6m0fxxmbw" path="res://assets/props/metal_rack/metal_rack.gltf" id="zl_36"]
 [ext_resource type="PackedScene" uid="uid://btarc0qyyo07d" path="res://assets/props/steel_shelves/steel_shelves.gltf" id="zl_37"]
@@ -43875,8 +43876,7 @@ shape = SubResource("BoxShape3D_c36om")
 [node name="StackWideLow122" type="StaticBody3D" parent="PhotoPass/Stock" unique_id=1059404113]
 transform = Transform3D(0.9976724, 0, 0.06818941, 0, 1, 0, -0.06818941, 0, 0.9976724, 8.5, 0, 5.5)
 
-[node name="stack_wide_low" parent="PhotoPass/Stock/StackWideLow122" unique_id=1838444191 instance=ExtResource("69_qhy4m")]
-transform = Transform3D(0.77448, 0, 0, 0, 0.82115936, 0, 0, 0, 0.94090325, -0.0131564345, 0, 0.025577467)
+[node name="burnt_stack" parent="PhotoPass/Stock/StackWideLow122" unique_id=1838444191 instance=ExtResource("w5_burnt_stack")]
 
 [node name="Clip00" type="CollisionShape3D" parent="PhotoPass/Stock/StackWideLow122" unique_id=363813567]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.96886516, 0.5830232, -0.009235874)
@@ -52728,7 +52728,7 @@ kind = "debris"
 light_energy_scale = 1.15
 
 [node name="BreachRoofNorth" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=642617347]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.2, 9.55, -3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.2, 9.4, -2.35)
 script = ExtResource("zl_26")
 kind = "roof_breach"
 use_light = false
@@ -52736,7 +52736,7 @@ light_energy_scale = 0.0
 keep_light_on_low = false
 
 [node name="BreachRoofWest" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=299539416]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 9.55, 3.8)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 7.65, 9.4, 3.8)
 script = ExtResource("zl_26")
 kind = "roof_breach"
 use_light = false
@@ -52744,7 +52744,7 @@ light_energy_scale = 0.0
 keep_light_on_low = false
 
 [node name="BreachRoofEast" type="Node3D" parent="ZombiesLayout/Apocalypse/Fires" unique_id=2075553240]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 9.55, 4.5)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 19.35, 9.4, 4.5)
 script = ExtResource("zl_26")
 kind = "roof_breach"
 use_light = false

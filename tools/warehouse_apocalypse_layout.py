@@ -37,12 +37,15 @@ FIRES = [
     ("ProdForklift", "debris", -15.05, 0.78, -8.7, False, 0.0, False, 5.5, 11.0),
     # Stock Hall & collapsed roof breach
     ("BreachCore", "debris", 10.4, 0.22, 2.8, True, 1.15, True, 9.0, 16.5),
-    # The roof still burning round the breach: on the deck (its top is at
-    # 9.55) just past the hole's edges (x 7.5 and 19.5, z -2.5), so from
-    # below the flames lick over the torn edge instead of hanging in the air.
-    ("BreachRoofNorth", "roof_breach", 13.2, 9.55, -3.0, False, 0.0, False, 7.5, 15.0),
-    ("BreachRoofWest", "roof_breach", 7.0, 9.55, 3.8, False, 0.0, False, 7.0, 14.5),
-    ("BreachRoofEast", "roof_breach", 20.0, 9.55, 4.5, False, 0.0, False, 6.5, 14.0),
+    # The roof still burning round the breach, on the hole's torn rim (x 7.5
+    # and 19.5, z -2.5; the deck's top is at 9.55). Set 0.5 m back on the
+    # deck, the deck cut every flame off in a straight line seen from the
+    # floor (lit rectangles). The scene turns West and East 90 degrees about
+    # Y so their spawn boxes (warehouse_fire.gd) run along the rim; this tool
+    # has no rotation field, so keep that by hand when patching the scene.
+    ("BreachRoofNorth", "roof_breach", 13.2, 9.4, -2.35, False, 0.0, False, 7.5, 15.0),
+    ("BreachRoofWest", "roof_breach", 7.65, 9.4, 3.8, False, 0.0, False, 7.0, 14.5),
+    ("BreachRoofEast", "roof_breach", 19.35, 9.4, 4.5, False, 0.0, False, 6.5, 14.0),
     ("HallBarrel", "barrel", 29.8, 0.85, 19.5, True, 1.0, False, 6.5, 13.0),
     # Docks (outside south)
     ("DockBarrel", "barrel", 10.5, -0.40, 38.2, True, 1.05, True, 6.5, 13.0),
