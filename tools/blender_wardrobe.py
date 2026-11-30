@@ -1422,14 +1422,24 @@ def tuck_trousers(pants, boot, foot: Foot):
     # Everything below the bloused cuff (blender_gear.blouses) goes, and on
     # MakeHuman's cargo trousers their ankle straps, which would hang out
     # under it (modelled trousers have none).
-    inside = mine & (h < BOOT_HEIGHT + 0.015)
-    if not pants.get("modelled"):
-        inside |= mine & (h < BOOT_HEIGHT + 0.09) & (r0 > 0.072)
     bm = bmesh.new()
     bm.from_mesh(pants.data)
     bm.faces.ensure_lookup_table()
-    gone = [f for f in bm.faces if all(inside[v.index] for v in f.verts)]
-    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    if pants.get("modelled"):
+        # Cut cleanly across the leg halfway up the cuff: deleting whole
+        # faces below a height left a ragged edge at the cuff's top, and the
+        # cloth bloused over it opened a gap that showed the leg's inside as
+        # a black notch.
+        before = len(bm.faces)
+        faces = [f for f in bm.faces if any(mine[v.index] for v in f.verts)]
+        cut = foot.ankle + foot.up * (BOOT_HEIGHT + 0.006)
+        bisect(bm, tuple(cut), tuple(-foot.up), faces, clear_outer=True)
+        gone = range(max(0, before - len(bm.faces)))
+    else:
+        inside = mine & (h < BOOT_HEIGHT + 0.015)
+        inside |= mine & (h < BOOT_HEIGHT + 0.09) & (r0 > 0.072)
+        gone = [f for f in bm.faces if all(inside[v.index] for v in f.verts)]
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
     bm.to_mesh(pants.data)

@@ -718,14 +718,11 @@ def remove_hidden(obj, covers: list, depth: float, margin: int = 0):
 
 
 def band(body: Body, name: str, centre: Vector, axis: Vector, hint: Vector, height: float, offset: float,
-         thickness: float, role: str, material: str, segments=24, start=0.0, arc=2 * math.pi, reach=0.6, outward=False,
-         top_offset: float | None = None, **props):
-    """A strap or cummerbund around a limb or the torso. `top_offset`, if
-    given, sets the top edge's own distance off the surface."""
+         thickness: float, role: str, material: str, segments=24, start=0.0, arc=2 * math.pi, reach=0.6, outward=False, **props):
+    """A strap or cummerbund around a limb or the torso."""
     a = axis.normalized()
     lo = body.ring(centre - a * height / 2, a, hint, segments, offset, start, arc, reach, outward)
-    hi = body.ring(centre + a * height / 2, a, hint, segments, offset if top_offset is None else top_offset, start, arc,
-                   reach, outward)
+    hi = body.ring(centre + a * height / 2, a, hint, segments, offset, start, arc, reach, outward)
     closed = abs(arc - 2 * math.pi) < 1e-6
     n = len(lo)
     obj = new_object(name, lo + hi, grid_faces(2, n, closed=closed), role, material, **props)
@@ -930,11 +927,8 @@ def blouses(body: Body, legs: dict[str, tuple[Vector, Vector]], height: float) -
     for side, (knee, ankle) in legs.items():
         up = (knee - ankle).normalized()
         centre = ankle + up * (height + 0.008)
-        # The band's top edge tucks under the cloth bloused over it: standing
-        # off it, it left a gap above the boot that showed the leg's cut
-        # inside as a black notch.
         out.append(band(body, f"blouse_{side}", centre, up, Vector((0, -1, 0)), 0.042, 0.005, 0.004, "pants", "pants",
-                        segments=24, reach=0.09, top_offset=-0.004, rigid=f"DEF-shin.{side}"))
+                        segments=24, reach=0.09, rigid=f"DEF-shin.{side}"))
     return out
 
 
