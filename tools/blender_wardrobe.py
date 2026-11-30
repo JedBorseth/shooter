@@ -710,7 +710,7 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
     for arm in arms:
         t, _, _ = arm.coords(co)
         on_arms = np.maximum(on_arms, smoothstep(0.03, 0.1, t) * ((co[:, 0] * arm.sign) > 0.1))
-    hl.taubin_smooth(base, 24, mask=on_arms)
+    hl.taubin_smooth(base, 40, mask=on_arms)
     loosen_sleeves(base, arms)
     if drape:
         d = drape_shirt(base, arms, hem, collar, waist, **drape)

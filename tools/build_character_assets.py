@@ -679,10 +679,14 @@ KITS = {
                 "torso-scale-depth-incr": 0.25,
                 "torso-vshape-incr": 0.3,
                 "neck-scale-horiz-incr": 0.3,
-                **{f"{s}-upperarm-muscle-incr": 0.3 for s in "lr"},
+                # The arms only shape the sleeves (the body under the shirt is
+                # removed): defined biceps and deltoids read as cloth over a
+                # bodybuilder's arm, so the arms keep their girth but little
+                # muscle definition.
+                **{f"{s}-upperarm-muscle-incr": 0.1 for s in "lr"},
                 **{f"{s}-upperarm-scale-horiz-incr": 0.15 for s in "lr"},
                 **{f"{s}-upperarm-scale-depth-incr": 0.15 for s in "lr"},
-                **{f"{s}-lowerarm-muscle-incr": 0.4 for s in "lr"},
+                **{f"{s}-lowerarm-muscle-incr": 0.2 for s in "lr"},
                 **{f"{s}-upperleg-muscle-incr": 0.25 for s in "lr"},
                 **{f"{s}-upperleg-scale-horiz-incr": 0.2 for s in "lr"},
             },
