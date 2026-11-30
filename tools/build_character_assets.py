@@ -643,10 +643,11 @@ HEAVY = {"head-square": 1.2, "chin-width-incr": 1.0, "chin-prognathism-incr": 1.
 
 
 # Occlusion rounds for zombie kits: the intact pieces (the cloth over a chest
-# wound, the lower jaw, the forearm) bake with the body as it is; the gore
-# that replaces them bakes with the intact pieces hidden, so neither darkens
-# the other (part groups in tools/blender_gore.py).
-ZOMBIE_AO = [[[0, 6, 7, 9], [0, 6, 7, 9]], [[5, 8, 10], [0, 5, 8, 10]]]
+# wound, the lower jaw, the forearm, the shoulder, the scalp) bake with the
+# body as it is; the gore that replaces them bakes with the intact pieces
+# hidden, so neither darkens the other, and the hanging jaw (the jaw's
+# second tear) apart from the first (part groups in tools/blender_gore.py).
+ZOMBIE_AO = [[[0, 6, 7, 9, 12, 14], [0, 6, 7, 9, 12, 14]], [[5, 8, 10, 13, 15], [0, 5, 8, 10, 13, 15]], [[11], [0, 11]]]
 
 
 def zombie_heads(macro: dict) -> list[dict]:
@@ -801,10 +802,13 @@ KITS = {
             },
             "skin": "skin_young_caucasian_male",
             "parts": [
-                {"asset": "cargo", "role": "pants", "material": "civilian", "subdiv": 1},
+                {"asset": "cargo", "role": "pants", "material": "civilian", "subdiv": 1,
+                 "drape": {"kind": "bottom", "fabric": "twill", "slack": 0.07, "rips": 2, "strips": 0.3,
+                           "legs": [0.02, 0.06], "seed": 1}},
                 {"asset": "shirt", "role": "uniform", "material": "civilian", "tighten": 0.018, "decimate": 0.75,
                  "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES},
+                 "blades_on_shoulders": BLADES,
+                 "drape": {"kind": "top", "fabric": "knit", "slack": 0.07, "rips": 3, "strips": 0.4, "seed": 2}},
                 {"asset": "boots", "role": "boots", "material": "civilian", "decimate": 0.4},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # Matted, messy hair, torn out over the scalp wound.
@@ -814,7 +818,8 @@ KITS = {
             # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
             "rags": {"seed": 11, "rips": 3, "hems": 0.4},
             # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 1, "ribs": [0.115, 1.2, 0.055], "jaw": True, "arm": "L"},
+            "gore": {"seed": 1, "ribs": [0.115, 1.2, 0.055], "jaw": True, "jaw_hanging": True, "arm": "L", "shoulder": "R",
+                     "scalp": [0.05, 0.0, 0.09, 0.03]},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
                           "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -844,16 +849,20 @@ KITS = {
             "skin": "skin_middleage_african_male",
             "parts": [
                 {"asset": "overalls", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES},
+                 "blades_on_shoulders": BLADES,
+                 "drape": {"kind": "suit", "fabric": "canvas", "slack": 0.07, "rips": 3, "strips": 0.35,
+                           "legs": [0.02, 0.06], "seed": 3}},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # Slicked back and receding at the temples.
-                {"asset": "hair_short04", "role": "hair", "type": "Hair", "bald": [0.075, 0.075, 0.045]},
+                {"asset": "hair_short04", "role": "hair", "type": "Hair", "bald": [0.075, 0.075, 0.045],
+                 "torn": [[-0.04, 0.04, 0.1, 0.035]]},
             ],
             "heads": zombie_heads({"weight": 0.75}),
             # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
             "rags": {"seed": 12, "rips": 3, "hems": 0.35, "hivis": {"hem": 0.98, "top": 1.55, "bands": [1.1, 1.22]}},
             # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 2, "ribs": [-0.12, 1.18, 0.06], "jaw": True, "arm": "R"},
+            "gore": {"seed": 2, "gut": [-0.06, 1.1, 0.06], "jaw": True, "jaw_hanging": True, "arm": "R", "shoulder": "L",
+                     "scalp": [-0.04, 0.04, 0.1, 0.03]},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
                                     "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -875,7 +884,9 @@ KITS = {
             "skin": "skin_old_caucasian_male",
             "parts": [
                 {"asset": "jacket", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES},
+                 "blades_on_shoulders": BLADES,
+                 "drape": {"kind": "suit", "fabric": "twill", "slack": 0.08, "rips": 2, "strips": 0.3,
+                           "legs": [0.02, 0.06], "seed": 4}},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # An old man's fringe: the crown bald.
                 {"asset": "hair_short01", "role": "hair", "type": "Hair", "bald": [0.115, 0.02, 0.085]},
@@ -884,7 +895,8 @@ KITS = {
             # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
             "rags": {"seed": 13, "rips": 2, "hems": 0.3},
             # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 3, "ribs": [0.115, 1.22, 0.05], "jaw": True, "arm": "R"},
+            "gore": {"seed": 3, "ribs": [0.115, 1.22, 0.05], "jaw": True, "jaw_hanging": True, "arm": "R", "shoulder": "L",
+                     "scalp": [0.03, 0.0, 0.11, 0.03]},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
                           "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -906,7 +918,9 @@ KITS = {
             "skin": "skin_young_asian_male",
             "parts": [
                 {"asset": "tshirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES},
+                 "blades_on_shoulders": BLADES,
+                 "drape": {"kind": "suit", "fabric": "denim", "slack": 0.07, "rips": 3, "strips": 0.4,
+                           "legs": [0.02, 0.06], "seed": 5}},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # Short and spiky, a clump torn out behind the ear.
                 {"asset": "hair_short01", "role": "hair", "type": "Hair", "torn": [[-0.07, 0.04, 0.03, 0.04]]},
@@ -915,7 +929,8 @@ KITS = {
             # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
             "rags": {"seed": 14, "rips": 3, "hems": 0.45, "hivis": {"hem": 1.0, "top": 1.55, "bands": [1.12, 1.24], "rips": 6}},
             # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 4, "ribs": [-0.11, 1.2, 0.055], "jaw": True, "arm": "L"},
+            "gore": {"seed": 4, "gut": [0.05, 1.1, 0.06], "jaw": True, "jaw_hanging": True, "arm": "L", "shoulder": "R",
+                     "scalp": [-0.07, 0.04, 0.05, 0.03]},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
                                     "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,
@@ -939,7 +954,8 @@ KITS = {
             "skin": "skin_middleage_caucasian_female",
             "parts": [
                 {"asset": "blouse_skirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES},
+                 "blades_on_shoulders": BLADES,
+                 "drape": {"kind": "suit", "fabric": "jersey", "slack": 0.06, "rips": 2, "strips": 0.3, "seed": 6}},
                 {"asset": "ankle_boots", "role": "boots", "material": "civilian", "decimate": 0.35},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # A bob, matted and torn on one side.
@@ -950,7 +966,8 @@ KITS = {
             # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
             "rags": {"seed": 15, "rips": 2, "hems": 0.3},
             # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 5, "ribs": [0.1, 1.18, 0.05], "jaw": True, "arm": "L"},
+            "gore": {"seed": 5, "ribs": [0.1, 1.18, 0.05], "jaw": True, "jaw_hanging": True, "arm": "L", "shoulder": "R",
+                     "scalp": [0.07, 0.0, 0.04, 0.03]},
             "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-shin.", "DEF-spine.003"],
                           "threshold": 0.35, "uncovered": 0.03},
             "body_decimate": 0.32,

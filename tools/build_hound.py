@@ -698,15 +698,16 @@ def ear(sx) -> tuple[list, list]:
     a little forward, with a torn notch; 3 mm thick."""
     rows, cols = 7, 5
     verts, faces = [], []
-    root = Vector((0.045 * sx, 0.565, 0.812))
+    # Its base sunk into the skull, so it grows out of the head.
+    root = Vector((0.043 * sx, 0.567, 0.8))
     # Up the ear: out to the side, back, and up; across it, side to side,
     # turned so the opening looks forward and out.
-    up = Vector((0.026 * sx, -0.016, 0.06))
+    up = Vector((0.028 * sx, -0.016, 0.07))
     facing = Vector((0.45 * sx, 1.0, 0.0)).normalized()
     across = Vector((1.0, -0.45 * sx, 0.0)).normalized()
     for r in range(rows):
         t = r / (rows - 1)
-        width = 0.054 * (1.0 - t) ** 0.6 + 0.004
+        width = 0.056 * (1.0 - t) ** 0.6 + 0.004
         if 0.5 < t < 0.72:
             width *= 0.6  # the tear
         fold = facing * 0.012 * max(t - 0.6, 0.0) / 0.4

@@ -22,7 +22,7 @@ import math
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 import blender_gear as gear
@@ -30,6 +30,9 @@ import blender_gear as gear
 # Part groups (palette.rs keeps the same numbers). Groups 1-4 are the
 # soldiers' face coverings.
 RIBS_OPEN, RIBS_CLOSED, JAW_ON, JAW_OFF, ARM_ON, ARM_OFF = 5, 6, 7, 8, 9, 10
+# The jaw's second tear (its intact piece is JAW_ON's), a shoulder bitten
+# open to the collarbone, and a scalp torn off the skull.
+JAW_HANGING, SHOULDER_ON, SHOULDER_OFF, SCALP_ON, SCALP_OFF = 11, 12, 13, 14, 15
 
 # Linear albedo.
 MUSCLE = np.array([0.2, 0.025, 0.02])
@@ -38,6 +41,7 @@ DRIED = np.array([0.06, 0.012, 0.008])
 BONE = np.array([0.45, 0.38, 0.27])
 TOOTH = np.array([0.36, 0.3, 0.18])
 TONGUE = np.array([0.11, 0.03, 0.035])
+GUT = np.array([0.24, 0.07, 0.06])
 
 
 def log(*args):
@@ -130,120 +134,251 @@ def tube_points(points, radii, sides=8, cap=True):
 # --- Chest wound ------------------------------------------------------------------
 
 
-def ribs_wound(spec, body_parts, rng) -> list:
-    """An open wound in the chest: the shirt and skin torn away over a hollow
-    of raw muscle going black inside, three ribs across it, and a ragged rim
-    of torn flesh where it meets the cloth. `spec`: [x, z, radius] on the
-    front of the body."""
-    x, z, radius = spec
-    probe = gear.Body(body_parts)
-    hit = probe.surface(Vector((x, -1.0, z)), Vector((0, 1, 0)))
-    n = Vector((0, -1, 0))
-    up = Vector((0, 0, 1))
-    u = up.cross(n).normalized()
-    v = n.cross(u).normalized()
-    # How far the ragged edge runs from the centre, round the wound.
-    jag = 1.0 + 0.22 * np.sin(np.linspace(0, math.tau, 25)[:-1] * 3 + rng.uniform(0, 6)) \
-        + 0.12 * rng.standard_normal(24)
+class Wound:
+    """An open wound through the clothes and skin of `body_parts`: the cloth
+    and skin torn away over a hollow (the intact piece goes to group
+    `intact`), its edge sunk from the cut's own boundary so the torn cloth
+    turns straight into raw flesh. Found by casting from `origin` along
+    `direction` onto the body; `radius` is how far the ragged edge runs from
+    the centre, `depth` how deep the hollow sinks, `floor` what shows at its
+    bottom (DEEP muscle going black, or BONE for a scalp torn off the
+    skull)."""
 
-    def edge(theta):
-        k = (theta % math.tau) / math.tau * 24
-        i = int(k) % 24
-        t = k - int(k)
-        return radius * (jag[i] * (1 - t) + jag[(i + 1) % 24] * t)
+    def __init__(self, name, body_parts, rng, origin, direction, up, radius, depth, intact, gore, floor=None,
+                 rigid=None, wet=0.15, lift=0.2, reach=2.0, segs=28, rings=5):
+        self.probe = gear.Body(body_parts)
+        self.rng = rng
+        self.lift = lift
+        # Only what is within `reach`: a cast through a gap in the clothes
+        # (the body is removed under them) must not land on a leg.
+        self.hit = self.probe.surface(origin, direction, fallback=origin + direction.normalized() * reach * 0.5,
+                                      distance=reach)
+        n = -direction.normalized()
+        up = (up - n * up.dot(n)).normalized()
+        self.n, self.v = n, up
+        self.u = up.cross(n).normalized()
+        u, v = self.u, self.v
+        hit = self.hit
+        jag = 1.0 + 0.22 * np.sin(np.linspace(0, math.tau, 25)[:-1] * 3 + rng.uniform(0, 6)) \
+            + 0.12 * rng.standard_normal(24)
 
-    def on_surface(du, dv, inset):
+        def edge(theta):
+            k = (theta % math.tau) / math.tau * 24
+            i = int(k) % 24
+            t = k - int(k)
+            return radius * (jag[i] * (1 - t) + jag[(i + 1) % 24] * t)
+
+        # The patch: cloth and skin with any corner inside the ragged edge
+        # (the hollow reaches past the cut on every side).
+        def pick(o, centres):
+            co = world(o)
+            d = co - np.array(hit)
+            du, dv = d @ np.array(u), d @ np.array(v)
+            dn = d @ np.array(n)
+            theta = np.arctan2(dv, du)
+            reach = np.array([edge(t) for t in theta])
+            inside = (np.hypot(du, dv) < reach) & (np.abs(dn) < 0.06)
+            return np.array([inside[list(f.vertices)].any() for f in o.data.polygons])
+
+        self.patch = cut(body_parts, pick, intact, f"{name}_patch")
+        hu, hv = np.array(u), np.array(v)
+        pts = []
+        for o in body_parts:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            mw = o.matrix_world
+            for e in bm.edges:
+                if not e.is_boundary:
+                    continue
+                for vert in e.verts:
+                    q = np.array(mw @ vert.co)
+                    d = q - np.array(hit)
+                    if np.hypot(d @ hu, d @ hv) < radius * 2.2 and abs(d @ np.array(n)) < 0.06:
+                        pts.append(q)
+            bm.free()
+        pts = np.unique(np.round(np.array(pts), 5), axis=0) if pts else np.zeros((0, 3))
+        segs = self.segs = segs
+        edge_at = []
+        if len(pts) >= 8:
+            d = pts - np.array(hit)
+            ang = np.arctan2(d @ hv, d @ hu)
+            rad = np.hypot(d @ hu, d @ hv)
+            for sidx in range(segs):
+                th = -math.pi + sidx * math.tau / segs
+                diff = np.abs((ang - th + math.pi) % math.tau - math.pi)
+                near = diff < math.tau / segs * 1.5
+                edge_at.append(float(rad[near].max()) if near.any() else edge(th))
+        else:
+            edge_at = [edge(-math.pi + sidx * math.tau / segs) for sidx in range(segs)]
+        self.edge_at = edge_at
+        self.reach = float(np.median(edge_at))
+        verts, cols, rough = [], [], []
+        for r in range(rings + 1):
+            t = 1.0 - r / rings
+            for sidx in range(segs):
+                th = -math.pi + sidx * math.tau / segs
+                # From just past the cloth's cut edge, under it, down to the
+                # middle; a little uneven.
+                rho = edge_at[sidx] * (1.08 * t + 0.03) * (1.0 + 0.06 * rng.standard_normal() * (0 < r < rings))
+                dd = 0.003 + depth * (1 - t ** 1.4) + 0.003 * rng.standard_normal() * min(depth / 0.05, 1.0)
+                verts.append(self.on_surface(math.cos(th) * rho, math.sin(th) * rho, dd))
+                k = float(np.clip((1 - t) * 1.3, 0, 1))
+                edge_k = 1.0 if r == 0 else 0.0
+                inner = MUSCLE * (1 - k) + (DEEP if floor is None else floor) * k
+                cols.append(DRIED * edge_k + inner * (1 - edge_k))
+                # Fresh and wet inside (blood catching the light), crusted at
+                # the torn edge.
+                rough.append(0.55 if r == 0 else wet + 0.1 * (1 - k))
+        faces = gear.grid_faces(rings + 1, segs, closed=True)
+        self.hollow = gore_object(f"{name}_hollow", verts, faces, gore, rigid=rigid)
+        colour(self.hollow, np.array(cols), np.array(rough))
+        self.gore = gore
+        self.rigid = rigid
+        self.lift = lift
+        self.name = name
+
+    def on_surface(self, du, dv, inset):
         # Cast back onto the body from in front of it.
-        o = hit + u * du + v * dv + n * 0.2
-        p = probe.surface(o, -n, fallback=hit + u * du + v * dv)
-        return p - n * inset
+        o = self.hit + self.u * du + self.v * dv + self.n * self.lift
+        p = self.probe.surface(o, -self.n, fallback=self.hit + self.u * du + self.v * dv, distance=self.lift + 0.06)
+        return p - self.n * inset
 
-    # The patch: cloth and skin with any corner inside the ragged edge (the
-    # rim below reaches past the cut on every side).
-    def pick(o, centres):
-        co = world(o)
-        d = co - np.array(hit)
-        du, dv = d @ np.array(u), d @ np.array(v)
-        dn = d @ np.array(n)
-        theta = np.arctan2(dv, du)
-        reach = np.array([edge(t) for t in theta])
-        inside = (np.hypot(du, dv) < reach) & (np.abs(dn) < 0.06)
-        return np.array([inside[list(f.vertices)].any() for f in o.data.polygons])
+    def inside(self, pu, pv, margin=1.02) -> bool:
+        th = math.atan2(pv, pu)
+        sidx = int(round((th + math.pi) / math.tau * self.segs)) % self.segs
+        return math.hypot(pu, pv) <= self.edge_at[sidx] * margin
 
-    patch = cut(body_parts, pick, RIBS_CLOSED, "wound_patch")
-    # The hole's edge: the cut's boundary on the cloth (and skin), round the
-    # wound in order. The hollow sinks from it, so the torn edge of the cloth
-    # turns straight into raw muscle with no gap and no seam on top.
-    hu, hv = np.array(u), np.array(v)
-    pts = []
-    for o in body_parts:
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        mw = o.matrix_world
-        for e in bm.edges:
-            if not e.is_boundary:
+    def bar(self, name, dv, slope, depth, radius, span=1.05):
+        """A bone across the hollow (a rib, the collarbone), only where the
+        hole is: each end stops under the cloth's edge."""
+        pts = []
+        for du in np.linspace(-span, span, 9):
+            pu, pv = du * self.reach, (dv - slope * du) * self.reach
+            if not self.inside(pu, pv):
                 continue
-            for vert in e.verts:
-                q = np.array(mw @ vert.co)
-                d = q - np.array(hit)
-                if np.hypot(d @ hu, d @ hv) < radius * 2.2 and abs(d @ np.array(n)) < 0.06:
-                    pts.append(q)
-        bm.free()
-    pts = np.unique(np.round(np.array(pts), 5), axis=0) if pts else np.zeros((0, 3))
-    segs = 28
-    edge_at = []
-    if len(pts) >= 8:
-        d = pts - np.array(hit)
-        ang = np.arctan2(d @ hv, d @ hu)
-        rad = np.hypot(d @ hu, d @ hv)
-        for sidx in range(segs):
-            th = -math.pi + sidx * math.tau / segs
-            diff = np.abs((ang - th + math.pi) % math.tau - math.pi)
-            near = diff < math.tau / segs * 1.5
-            edge_at.append(float(rad[near].max()) if near.any() else edge(th))
-    else:
-        edge_at = [edge(-math.pi + sidx * math.tau / segs) for sidx in range(segs)]
-    rings = 5
-    verts, cols, rough = [], [], []
-    for r in range(rings + 1):
-        t = 1.0 - r / rings
-        for sidx in range(segs):
-            th = -math.pi + sidx * math.tau / segs
-            # From just past the cloth's cut edge, under it, down to the
-            # middle; a little uneven.
-            rho = edge_at[sidx] * (1.08 * t + 0.03) * (1.0 + 0.06 * rng.standard_normal() * (0 < r < rings))
-            depth = 0.003 + 0.05 * (1 - t ** 1.4) + 0.003 * rng.standard_normal()
-            verts.append(on_surface(math.cos(th) * rho, math.sin(th) * rho, depth))
-            k = float(np.clip((1 - t) * 1.3, 0, 1))
-            edge_k = 1.0 if r == 0 else 0.0
-            cols.append(DRIED * edge_k + (MUSCLE * (1 - k) + DEEP * k) * (1 - edge_k))
-            rough.append(0.55 if r == 0 else 0.35 - 0.15 * k)
-    faces = gear.grid_faces(rings + 1, segs, closed=True)
-    hollow = gore_object("wound_hollow", verts, faces, RIBS_OPEN)
-    colour(hollow, np.array(cols), np.array(rough))
-    # Ribs: bars across the hollow, sloping down toward the front, just
-    # under the surface, bone showing through stained blood.
-    reach = float(np.median(edge_at))
-    pieces = [hollow]
+            pts.append(self.on_surface(pu, pv, depth + 0.008 * (1 - du * du)))
+        if len(pts) < 3:
+            return None
+        rv, rf = tube_points(pts, [radius] * len(pts), 5)
+        bone = gore_object(f"{self.name}_{name}", rv, rf, self.gore, rigid=self.rigid)
+        stain = np.clip(self.rng.uniform(0.2, 0.9, len(rv)), 0, 1)
+        colour(bone, BONE * (1 - stain[:, None] * 0.8) + DRIED * stain[:, None] * 0.8, np.full(len(rv), 0.35))
+        return bone
+
+
+def ribs_wound(spec, body_parts, rng) -> list:
+    """An open wound in the chest: a hollow of raw muscle going black
+    inside, three ribs across it. `spec`: [x, z, radius] on the front."""
+    x, z, radius = spec
+    w = Wound("wound", body_parts, rng, Vector((x, -1.0, z)), Vector((0, 1, 0)), Vector((0, 0, 1)), radius, 0.05,
+              RIBS_CLOSED, RIBS_OPEN)
+    pieces = [w.hollow]
     for k, dv in enumerate((-0.5, 0.05, 0.6)):
-        pts_r = []
-        for du in np.linspace(-1.05, 1.05, 9):
-            pu, pv = du * reach, (dv - 0.15 * du) * reach
-            # Only across the hole: each end stops under the cloth's edge.
-            th = math.atan2(pv, pu)
-            sidx = int(round((th + math.pi) / math.tau * segs)) % segs
-            if math.hypot(pu, pv) > edge_at[sidx] * 1.02:
+        rib = w.bar(f"rib{k}", dv, 0.15, 0.014, 0.0055)
+        if rib is not None:
+            pieces.append(rib)
+    return w.patch + pieces
+
+
+def gut_wound(spec, body_parts, rng) -> list:
+    """The belly torn open (the chest pair's other wound, on some bodies):
+    a dark hollow with loops of gut bulging out of it, one sagging out over
+    the lip. `spec`: [x, z, radius] on the front."""
+    x, z, radius = spec
+    w = Wound("gut", body_parts, rng, Vector((x, -1.0, z)), Vector((0, 1, 0)), Vector((0, 0, 1)), radius, 0.045,
+              RIBS_CLOSED, RIBS_OPEN, segs=22, rings=4)
+    pieces = [w.hollow]
+    # Coils: bent tubes, each lying a little proud of the hollow's floor.
+    for k in range(4):
+        a0 = rng.uniform(0, math.tau)
+        turn = rng.uniform(1.6, 2.6) * (1 if rng.random() < 0.5 else -1)
+        rr = w.reach * rng.uniform(0.25, 0.55)
+        cu, cv = rng.uniform(-0.35, 0.35) * w.reach, rng.uniform(-0.3, 0.3) * w.reach
+        pts = []
+        for t in np.linspace(0, 1, 9):
+            a = a0 + turn * t
+            pu, pv = cu + math.cos(a) * rr, cv + math.sin(a) * rr * 0.7
+            if not w.inside(pu, pv, 0.95):
                 continue
-            pts_r.append(on_surface(pu, pv, 0.014 + 0.008 * (1 - du * du)))
-        if len(pts_r) < 3:
+            pts.append(w.on_surface(pu, pv, 0.02 - 0.012 * math.sin(t * math.pi)))
+        if len(pts) < 3:
             continue
-        rv, rf = tube_points(pts_r, [0.0055] * len(pts_r), 5)
-        rib = gore_object(f"wound_rib{k}", rv, rf, RIBS_OPEN)
-        rp = np.array([tuple(q) for q in rv])
-        stain = np.clip(rng.uniform(0.2, 0.9, len(rp)), 0, 1)
-        colour(rib, BONE * (1 - stain[:, None] * 0.8) + DRIED * stain[:, None] * 0.8, np.full(len(rp), 0.4))
-        pieces.append(rib)
-    return patch + pieces
+        rv, rf = tube_points(pts, [0.011 + 0.002 * rng.standard_normal()] * len(pts), 5)
+        coil = gore_object(f"gut_coil{k}", rv, rf, RIBS_OPEN)
+        shade = rng.uniform(0.0, 1.0, len(rv))
+        colour(coil, GUT * (1 - 0.35 * shade[:, None]) + DRIED * 0.35 * shade[:, None], np.full(len(rv), 0.14))
+        pieces.append(coil)
+    # A loop hanging out over the bottom lip, down the front.
+    lip = w.on_surface(rng.uniform(-0.3, 0.3) * w.reach, -w.reach * 0.75, 0.01)
+    pts = [w.on_surface(0.0, -w.reach * 0.2, 0.02), lip - w.n * 0.0 + w.n * 0.015,
+           lip + w.n * 0.03 - Vector((0, 0, 0.04)), lip + w.n * 0.025 - Vector((0, 0, 0.08)),
+           lip + w.n * 0.01 - Vector((0, 0, 0.1))]
+    rv, rf = tube_points(pts, [0.011, 0.012, 0.012, 0.011, 0.009], 5)
+    loop = gore_object("gut_loop", rv, rf, RIBS_OPEN)
+    colour(loop, np.tile(GUT, (len(rv), 1)) * 0.9, np.full(len(rv), 0.14))
+    pieces.append(loop)
+    return w.patch + pieces
+
+
+def shoulder_wound(side: str, body_parts, frames, rng) -> list:
+    """The top of a shoulder bitten away: cloth and skin gone between the
+    neck and the shoulder joint, torn muscle with the collarbone across
+    it."""
+    sign = 1.0 if side == "L" else -1.0
+    joint = frames[f"DEF-upper_arm.{side}"][0]
+    # Cast straight down onto the top of the shoulder, out where the cloth
+    # covers it (the trapezius is nearly level there; a slanted cast missed
+    # its back and left the hollow's far side floating as a flat sheet, and
+    # nearer the neck a cast fell through the cut collar onto the thigh).
+    centre = Vector((joint.x * 0.8, joint.y - 0.015, joint.z + 0.1))
+    direction = Vector((0.0, 0.0, -1.0))
+    w = Wound(f"shoulder_{side}", body_parts, rng, centre, direction, Vector((0, -1, 0)), 0.042,
+              0.03, SHOULDER_ON, SHOULDER_OFF, lift=0.06, reach=0.2, segs=20, rings=4)
+    pieces = [w.hollow]
+    # The collarbone runs out across the hole toward the shoulder (along u,
+    # which points across the body).
+    bone = w.bar("clavicle", -0.15, 0.1 * sign, 0.01, 0.0065, span=1.2)
+    if bone is not None:
+        pieces.append(bone)
+    # Torn strips of muscle hanging off the hole's front lip.
+    for i in range(3):
+        a = w.on_surface(rng.uniform(-0.6, 0.6) * w.reach, -w.reach * 0.9, 0.004)
+        length = rng.uniform(0.025, 0.05)
+        wd = rng.uniform(0.006, 0.01)
+        sdir = w.u
+        tip = a - Vector((0, 0, length)) - w.v * 0.005
+        verts = [a - sdir * wd, a + sdir * wd, tip + sdir * wd * 0.3, tip - sdir * wd * 0.3]
+        strip = gore_object(f"shoulder_strip{i}_{side}", verts, [(0, 1, 2, 3)], SHOULDER_OFF)
+        colour(strip, np.array([MUSCLE, MUSCLE, DRIED, DRIED]), np.array([0.2, 0.2, 0.45, 0.45]))
+        pieces.append(strip)
+    return w.patch + pieces
+
+
+def scalp_wound(spec, human, eye_z: float, rng) -> list:
+    """A flap of scalp torn off the skull: the skin cut out (where the hair
+    is already torn out or bald), a shallow wound with bare, blood-streaked
+    skull at its floor. `spec`: [x, y, z, radius], the centre as the hair's
+    `torn` clumps place it (x across, y behind the head's middle, z above
+    the eyes)."""
+    x, y, z, radius = spec
+    co = world(human)
+    top = co[co[:, 2] > eye_z + 0.02]
+    mid_y = float((top[:, 1].min() + top[:, 1].max()) / 2)
+    head = Vector((0.0, mid_y, eye_z + 0.04))
+    centre = Vector((x, mid_y + y, eye_z + z))
+    out = (centre - head).normalized()
+    w = Wound("scalp", [human], rng, centre + out * 0.5, -out, Vector((0, 0, 1)) if abs(out.z) < 0.8 else Vector((0, -1, 0)),
+              radius, 0.006, SCALP_ON, SCALP_OFF, floor=BONE, rigid="DEF-head", wet=0.2, segs=18, rings=3)
+    # Cracks through the bone and blood run into them: dark streaks.
+    co = world(w.hollow)
+    cols = np.zeros((len(co), 4), np.float32)
+    w.hollow.data.color_attributes["gore_col"].data.foreach_get("color", cols.ravel())
+    d = co - np.array(w.hit)
+    crack = np.abs(np.sin((d @ np.array(w.u)) * 260 + np.sin((d @ np.array(w.v)) * 180) * 2.0)) < 0.18
+    base = cols[:, :3]
+    base[crack] = base[crack] * 0.25 + DRIED * 0.75
+    colour(w.hollow, base, np.where(crack, 0.25, 0.4))
+    return w.patch + [w.hollow]
 
 
 # --- Missing forearm --------------------------------------------------------------
@@ -319,10 +454,13 @@ def arm_off(side: str, parts, frames, rng) -> list:
 # --- Missing lower jaw ------------------------------------------------------------
 
 
-def jaw_off(human, eye_z: float, mouth_z: float, front: float, rng) -> list:
+def jaw_off(human, eye_z: float, mouth_z: float, front: float, rng, hanging: bool = False) -> list:
     """The lower jaw torn away: the chin, lower lip, and jaw's skin cut out
     (the intact piece), and in their place a raw throat, the upper teeth
-    bared under the lip, a tongue hanging out, and strips of torn flesh."""
+    bared under the lip, a tongue hanging out, and strips of torn flesh.
+    With `hanging`, a second tear (JAW_HANGING) over the same cut: the jaw
+    still there but broken off its hinge on one side, hanging open and
+    askew with its lower teeth bared, the throat behind."""
     names = [g.name for g in human.vertex_groups]
     head = names.index("DEF-head") if "DEF-head" in names else -1
     hw = np.zeros(len(human.data.vertices))
@@ -347,10 +485,12 @@ def jaw_off(human, eye_z: float, mouth_z: float, front: float, rng) -> list:
     co = world(human)
     ring = co[rim] if rim else np.array([[0, front + 0.03, mouth_z - 0.03]])
     centre = Vector(ring.mean(axis=0))
-    out = []
-    # The throat: a dark, wet hollow sunk back into the head behind the hole,
-    # a fan from the rim to a point inside.
-    if len(rim) >= 6:
+
+    def throat(group, tag):
+        # A dark, wet hollow sunk back into the head behind the hole, a fan
+        # from the rim to a point inside.
+        if len(rim) < 6:
+            return []
         ang = np.arctan2(ring[:, 2] - centre.z, ring[:, 0] - centre.x)
         order = np.argsort(ang)
         loop = [Vector(ring[i]) for i in order]
@@ -359,23 +499,49 @@ def jaw_off(human, eye_z: float, mouth_z: float, front: float, rng) -> list:
         n = len(loop)
         verts = loop + inner + [deep]
         faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [(n + i, n + (i + 1) % n, 2 * n) for i in range(n)]
-        throat = gore_object("throat", verts, faces, JAW_OFF, rigid="DEF-head")
+        t = gore_object(f"throat{tag}", verts, faces, group, rigid="DEF-head")
         k = np.array([0.0] * n + [0.6] * n + [1.0])
-        colour(throat, MUSCLE * (1 - k[:, None]) + DEEP * k[:, None], 0.3 - 0.1 * k)
-        out.append(throat)
-    # The upper teeth along the lip, bared.
-    for i, t in enumerate(np.linspace(-1, 1, 10)):
-        x = 0.022 * t
-        y = front + 0.006 + 0.018 * t * t
-        a = Vector((x, y, mouth_z + 0.001))
-        length = 0.009 + 0.002 * rng.standard_normal() + (0.002 if abs(t) > 0.6 else 0.0)
-        tv, tf = tube_points([a, a + Vector((0, 0.001, -length * 0.6)), a + Vector((0, 0.002, -length))],
-                             [0.0035, 0.0033, 0.0015], 4)
-        tooth = gore_object(f"tooth{i}", tv, tf, JAW_OFF, rigid="DEF-head")
-        zz = np.array([p.z for p in tv])
-        stain = np.clip((zz - (mouth_z - 0.004)) / 0.005, 0, 1)
-        colour(tooth, TOOTH * (1 - 0.6 * stain[:, None]) + DRIED * 0.6 * stain[:, None], np.full(len(tv), 0.35))
-        out.append(tooth)
+        colour(t, MUSCLE * (1 - k[:, None]) + DEEP * k[:, None], 0.18 - 0.06 * k)
+        return [t]
+
+    def teeth(group, tag, z, sign=1.0, transform=None):
+        # A row of teeth along the lip, bared (`sign` -1: lower teeth,
+        # pointing up).
+        out = []
+        for i, t in enumerate(np.linspace(-1, 1, 10)):
+            x = 0.022 * t
+            y = front + 0.006 + 0.018 * t * t
+            a = Vector((x, y, z))
+            length = 0.009 + 0.002 * rng.standard_normal() + (0.002 if abs(t) > 0.6 else 0.0)
+            tv, tf = tube_points([a, a + Vector((0, 0.001, -length * 0.6 * sign)), a + Vector((0, 0.002, -length * sign))],
+                                 [0.0035, 0.0033, 0.0015], 4)
+            if transform is not None:
+                tv = [transform(p) for p in tv]
+            tooth = gore_object(f"tooth{tag}{i}", tv, tf, group, rigid="DEF-head")
+            zz = np.array([p.z for p in tv])
+            stain = np.clip((zz - (z - 0.004 * sign)) / 0.005 * sign, 0, 1)
+            colour(tooth, TOOTH * (1 - 0.6 * stain[:, None]) + DRIED * 0.6 * stain[:, None], np.full(len(tv), 0.3))
+            out.append(tooth)
+        return out
+
+    def strips(group, tag, count):
+        out = []
+        front_rim = ring[ring[:, 1] < np.percentile(ring[:, 1], 40)] if len(ring) else ring
+        for i in range(count):
+            if not len(front_rim):
+                break
+            p = Vector(front_rim[rng.integers(len(front_rim))])
+            length = rng.uniform(0.02, 0.04)
+            w = rng.uniform(0.005, 0.009)
+            side = Vector((1, 0, 0))
+            tip = p + Vector((rng.uniform(-0.006, 0.006), rng.uniform(-0.01, 0.0), -length))
+            verts = [p - side * w, p + side * w, tip + side * w * 0.3, tip - side * w * 0.3]
+            strip = gore_object(f"strip{tag}{i}", verts, [(0, 1, 2, 3)], group, rigid="DEF-head")
+            colour(strip, np.array([MUSCLE, MUSCLE, DRIED, DRIED]), np.array([0.2, 0.2, 0.45, 0.45]))
+            out.append(strip)
+        return out
+
+    out = throat(JAW_OFF, "") + teeth(JAW_OFF, "", mouth_z + 0.001)
     # The tongue, hanging out of the throat and down over the neck.
     root = centre + Vector((0, 0.03, 0.0))
     pts = [root, root + Vector((0, -0.025, -0.012)), root + Vector((0, -0.045, -0.035)), root + Vector((0, -0.05, -0.065)),
@@ -383,22 +549,34 @@ def jaw_off(human, eye_z: float, mouth_z: float, front: float, rng) -> list:
     tv, tf = tube_points(pts, [0.012, 0.011, 0.01, 0.008, 0.003], 6)
     tv = [Vector((p.x * 1.6 - centre.x * 0.6, p.y, p.z)) for p in tv]  # flatter and wider
     tongue = gore_object("tongue", tv, tf, JAW_OFF, rigid="DEF-head")
-    colour(tongue, np.tile(TONGUE, (len(tv), 1)), np.full(len(tv), 0.3))
+    colour(tongue, np.tile(TONGUE, (len(tv), 1)), np.full(len(tv), 0.18))
     out.append(tongue)
-    # Strips of torn flesh hanging from the cut's edge.
-    front_rim = ring[ring[:, 1] < np.percentile(ring[:, 1], 40)] if len(ring) else ring
-    for i in range(4):
-        if not len(front_rim):
-            break
-        p = Vector(front_rim[rng.integers(len(front_rim))])
-        length = rng.uniform(0.02, 0.04)
-        w = rng.uniform(0.005, 0.009)
-        side = Vector((1, 0, 0))
-        tip = p + Vector((rng.uniform(-0.006, 0.006), rng.uniform(-0.01, 0.0), -length))
-        verts = [p - side * w, p + side * w, tip + side * w * 0.3, tip - side * w * 0.3]
-        strip = gore_object(f"strip{i}", verts, [(0, 1, 2, 3)], JAW_OFF, rigid="DEF-head")
-        colour(strip, np.array([MUSCLE, MUSCLE, DRIED, DRIED]), np.array([0.3, 0.3, 0.5, 0.5]))
-        out.append(strip)
+    out += strips(JAW_OFF, "", 4)
+    if hanging and intact:
+        # The jaw broken off its hinge on one side: turned down about the
+        # other side's hinge and twisted, so it hangs open and askew.
+        side = 1.0 if rng.random() < 0.5 else -1.0
+        hinge = Vector((0.055 * side, front + 0.085, mouth_z + 0.012))
+        # Positive about X swings the chin down (and a little back).
+        rot = (Matrix.Rotation(math.radians(30), 4, "X") @ Matrix.Rotation(math.radians(14 * side), 4, "Y"))
+
+        def swing(p):
+            return hinge + (rot @ (p - hinge).to_4d()).to_3d()
+
+        jaws = []
+        for piece in intact:
+            j = piece.copy()
+            j.data = piece.data.copy()
+            j.name = f"{piece.name}.hanging"
+            bpy.context.scene.collection.objects.link(j)
+            j["group"] = JAW_HANGING
+            for v in j.data.vertices:
+                v.co = j.matrix_world.inverted() @ swing(j.matrix_world @ v.co)
+            jaws.append(j)
+        out += jaws
+        out += throat(JAW_HANGING, "_h") + teeth(JAW_HANGING, "_h", mouth_z + 0.001)
+        out += teeth(JAW_HANGING, "_hl", mouth_z - 0.006, -1.0, swing)
+        out += strips(JAW_HANGING, "_h", 3)
     return intact, out
 
 
@@ -432,19 +610,28 @@ def head_offsets(pieces, human):
 
 
 def build(spec: dict, human, clothes, parts, frames, eye_z: float, mouth: tuple[float, float]) -> list:
-    """Every gore variant `spec` asks for (`ribs` [x, z, radius], `jaw`,
-    `arm` "L" or "R"). Returns the new objects (intact pieces and gore);
-    the parts they were cut from are trimmed in place."""
+    """Every gore variant `spec` asks for (`ribs` or `gut` [x, z, radius],
+    `jaw` (and `jaw_hanging`), `arm` "L" or "R", `shoulder` "L" or "R",
+    `scalp` [x, y, z, radius]). Returns the new objects (intact pieces and
+    gore); the parts they were cut from are trimmed in place."""
     rng = np.random.default_rng(spec.get("seed", 1))
     out = []
     dressed = [o for o in parts if o["role"] not in ("eyes", "hair")]
     if spec.get("ribs"):
         out += ribs_wound(spec["ribs"], dressed, rng)
+    elif spec.get("gut"):
+        out += gut_wound(spec["gut"], dressed, rng)
+    if spec.get("shoulder"):
+        out += shoulder_wound(spec["shoulder"], dressed, frames, rng)
     if spec.get("arm"):
         out += arm_off(spec["arm"], dressed, frames, rng)
+    if spec.get("scalp"):
+        scalp = scalp_wound(spec["scalp"], human, eye_z, rng)
+        head_offsets([o for o in scalp if o.get("material") == "gore"], human)
+        out += scalp
     if spec.get("jaw"):
-        intact, gore = jaw_off(human, eye_z, mouth[0], mouth[1], rng)
-        head_offsets(gore, human)
+        intact, gore = jaw_off(human, eye_z, mouth[0], mouth[1], rng, hanging=spec.get("jaw_hanging", False))
+        head_offsets([o for o in gore if o.get("material") == "gore"], human)
         out += intact + gore
     for o in out:
         if o.get("material") == "gore":

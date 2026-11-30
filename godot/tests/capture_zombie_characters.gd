@@ -22,9 +22,13 @@ const HOUND := preload("res://scenes/zombies/hound.tscn")
 const BIG_CAT := preload("res://scenes/zombies/big_cat.tscn")
 const BODIES := 5
 ## Part groups hidden to show all of a body's gore (tools/blender_gore.py):
-## the face coverings, the cloth over the chest wound, the lower jaw, and
-## the forearm.
-const ALL_GORE := (1 << 1) | (1 << 2) | (1 << 6) | (1 << 7) | (1 << 9)
+## the face coverings, the cloth over the chest wound, the lower jaw, the
+## forearm, the shoulder, the scalp, and the jaw's second tear (hanging).
+const ALL_GORE := (
+	(1 << 1) | (1 << 2) | (1 << 6) | (1 << 7) | (1 << 9) | (1 << 11) | (1 << 12) | (1 << 14)
+)
+## The same with the jaw hanging off one hinge instead of torn off.
+const HANGING_JAW := (ALL_GORE & ~(1 << 11)) | (1 << 8)
 
 ## Stages: where the subject stands and the direction (yaw, radians, 0 looks
 ## from +Z toward -Z) the camera looks along. "fire" is lit by the start
@@ -331,6 +335,20 @@ func _gore() -> void:
 		_camera.global_position = head + ahead * 0.8 + Vector3.DOWN * 0.3
 		_camera.look_at(head + Vector3.DOWN * 0.1)
 		await _shot("gore%d_face" % body)
+		# The scalp and shoulders from above, a little in front.
+		_camera.global_position = head + ahead * 0.25 + Vector3.UP * 0.6
+		_camera.look_at(head)
+		await _shot("gore%d_scalp" % body)
+		_camera.fov = 50.0
+		zombie.free()
+		await _frames(2)
+		zombie = _zombie(at, yaw, body, HANGING_JAW)
+		await _move(zombie, 0.0, 20)
+		head = _head(zombie)
+		_camera.fov = 35.0
+		_camera.global_position = head + ahead * 0.8 + Vector3.DOWN * 0.3
+		_camera.look_at(head + Vector3.DOWN * 0.1)
+		await _shot("gore%d_jaw2" % body)
 		_camera.fov = 50.0
 		zombie.free()
 		await _frames(2)

@@ -1447,7 +1447,8 @@ def add_decay(nt, decay: dict, skin: bool, base, normal, rough):
         out = mix_rgb(out, (0.35, 0.32, 0.28, 1.0), n.math("MULTIPLY", lip, 0.6))
         torn = mix_rgb((0.17, 0.15, 0.13, 1.0), (0.14, 0.02, 0.015, 1.0), smooth(0.4, 0.7, stretched_noise(80.0, (1.0, 1.0, 1.0), 2.0)))
         out = mix_rgb(out, torn, smooth(0.6, 0.95, rip))
-    wet = n.math("MULTIPLY", n.math("MULTIPLY", blood, age), 0.22)
+    # Fresh blood is wet (the game's shader turns smooth, red texels glossy).
+    wet = n.math("MULTIPLY", n.math("MULTIPLY", blood, age), 0.35)
     rough = n.math("SUBTRACT", rough, wet, clamp=True)
     rough = n.math("ADD", rough, n.math("MULTIPLY", grime, 0.05), clamp=True)
     if not skin:
@@ -1790,6 +1791,21 @@ def main():
             collar_on_chest(o, *part["collar_on_chest"])
         if part.get("blades_on_shoulders"):
             blades_on_shoulders(o, rest_frames(ual), *part["blades_on_shoulders"])
+    draped = [(o, part) for o, part in zip(clothes, spec.get("parts", [])) if part.get("drape")]
+    if draped:
+        # Zombies' clothes worn to rags and hung as cloth
+        # (tools/blender_zombie_cloth.py), on the whole body before it is cut.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import blender_zombie_cloth
+
+        # The collider: the same body built again with nothing on (MakeHuman
+        # deletes the skin under a garment, and cloth with no body under it
+        # falls through).
+        bare, bare_rig, _ = make_human({k: v for k, v in spec.items() if k not in ("parts", "heads")}, config["assets"])
+        fit_to_skeleton(bare, bare_rig, [], ual)
+        blender_zombie_cloth.drape_all(draped, bare, rest_frames(ual), spec.get("rags", {}).get("seed", 7),
+                                       shoes=[o for o in clothes if o["role"] == "boots"])
+        bpy.data.objects.remove(bare)
     if spec.get("heads"):
         add_head_shapes(human, clothes, spec, config["assets"], ual)
     pairs = []
