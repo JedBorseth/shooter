@@ -1468,6 +1468,7 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "wood": wood,
         "scan": scan,
         "wear_gain": finish.get("wear_gain", 1.0),
+        "rough_shift": finish.get("rough_shift", 0.0),
         "covered": (own > 0) if finish.get("seam_fix") and finish.get("seam_fix") != "edges" else None,
     }
     # WEAPON_FINISH_DEBUG=<dir> keeps the baked masks, to tune `compose`
@@ -1640,6 +1641,9 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         k *= 1.0 - np.clip(wear * 2.0, 0.0, 1.0)
         color = color * (1.0 - k[..., None]) + np.asarray(spec["color"], np.float32) * k[..., None]
         rough = rough + 0.1 * k
+    # A part's own sheen (`rough_shift`): a riflescope's hard anodising is
+    # satin, not the receiver's matte.
+    rough = rough + maps.get("rough_shift", 0.0) * (1.0 - wear) * (1.0 - g)
     # Dust settles on faces that point up, thickest in the corners.
     dust = np.clip(up, 0.0, 1.0) ** 2 * _smoothstep(0.5, 0.85, blotch) * 0.12 * exposed
     color = color * (1.0 - dust[..., None]) + np.asarray(DUST, np.float32) * dust[..., None]
