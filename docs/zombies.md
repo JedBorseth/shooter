@@ -278,7 +278,7 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
 
   ![Before (left) and after, Medium: the sheet stack burned where it stood in the breach fire, the breach's hanging rim, and the roof's flames on the rim](media/warehouse-breach-debris-before-after.jpg)
 
-  ![Before (left) and after: a broken hanging fixture (Medium), the Docks' barrel moved clear of the blue container (Medium), the Field's rusted container (High), and an outdoor carton stack's cap board (Medium)](media/warehouse-y3-fixes-before-after.jpg)
+  ![Before (left) and after: a broken hanging fixture (Medium), the Docks' barrel moved clear of the blue container (Medium), the Field's rusted container (High), and the outdoor carton stacks on the substation pad (Medium)](media/warehouse-y3-fixes-before-after.jpg)
 
   ![Before (left) and after, Medium: the burning town's fires on the skyline, and a zombie's torn vest seen from above](media/warehouse-y3-skyline-lining-before-after.jpg)
 

@@ -282,7 +282,8 @@ func _apply_night_overrides() -> void:
 
 
 ## Carton stacks left outdoors (the substation pad, the dock apron): their
-## clean cap boards soaked, sooted and ash-dusted, not a plain tan slab.
+## clean cap boards (or, on an opened load, the top liner) soaked, sooted and
+## ash-dusted, not a plain tan slab.
 func _weather_outdoor_stacks(scene: Node) -> void:
 	var stock := scene.get_node_or_null("PhotoPass/Stock")
 	if stock != null:
@@ -296,7 +297,9 @@ func _weather_outdoor_stacks(scene: Node) -> void:
 					continue
 				for s in mi.mesh.get_surface_count():
 					var mat := mi.mesh.surface_get_material(s)
-					if mat != null and mat.resource_name == "Cap board":
+					# The top liner too: an opened load has no cap board
+					# (PropVariation), and its sheets' liner is its top.
+					if mat != null and mat.resource_name in ["Cap board", "Kraft liner"]:
 						mi.set_surface_override_material(s, WEATHERED_CAP)
 
 
