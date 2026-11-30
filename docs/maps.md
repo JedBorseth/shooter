@@ -50,7 +50,10 @@ godot --headless --path godot --script res://tests/zombies_layout_test.gd
 ```
 
 **Look.** Night, burning: a procedural night sky (`shaders/night_sky.gdshader`)
-over the day's horizon strip as a silhouette, baked moonlight and firelight
+over a burning town on the horizon strip (`tools/build_horizon.py --map warehouse`,
+`tools/horizon_burning_town.py`: an industrial estate, houses, the town and the
+city on its ridge, rendered at night lit by their own fires, with leaning smoke
+columns; the fires' emission is a second strip the sky adds so they bloom), baked moonlight and firelight
 (both static lights in the bake, shadows and all), fog and volumetric haze,
 a few sodium night lamps and the work lights' floods in the bake, and the
 high-bays the power switch brings on ([zombies.md](zombies.md#night-and-apocalyptic-fire)).
@@ -62,6 +65,8 @@ each other. `tools/warehouse_dressing_fixes.py` repairs the photo pass's
 dressing that met nothing: it brings the conduit drops down the walls onto
 disconnect boxes (they used to stop in the air) and drops the threaded rods
 that hung from the deck with nothing on them.
+
+![Before (left) and after, Medium: the burning town past the Field fence, the docks and the substation pad](media/warehouse-skyline-before-after.jpg)
 
 The hero machines (the flexo lines, the die cutter and its feed, the folder
 gluer, the strappers, the stretch wrapper, the inspection bank, the auxiliary

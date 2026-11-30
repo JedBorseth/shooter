@@ -108,7 +108,11 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
 `scripts/warehouse_apocalypse.gd`):
 
 - **Sky and air.** A dark smoke-choked night sky lit from below by uneven
-  orange-red horizon fire sectors behind the land's silhouette, sparse stars
+  orange-red horizon fire sectors behind a burning town (sheds, silos and
+  stacks of the industrial estate round the plant, houses, the town's blocks,
+  spire and water tower, the city's towers on its ridge; whole buildings
+  alight with leaning smoke columns lit from below, most of them under the
+  sky's hottest glow; `tools/horizon_burning_town.py`), sparse stars
   peeking through ash clouds, a veiled moon, dark fire-tinted height and
   volumetric fog (volumetric on High only), camera-local falling ash and
   cinders, and occasional distant horizon flashes and fireballs (visual only;

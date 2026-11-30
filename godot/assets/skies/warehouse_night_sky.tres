@@ -2,6 +2,7 @@
 
 [ext_resource type="Shader" uid="uid://ue1m7x7pv15c" path="res://shaders/night_sky.gdshader" id="1_shader"]
 [ext_resource type="Texture2D" uid="uid://b75q4vans5oxb" path="res://assets/skies/warehouse_horizon.png" id="2_horizon"]
+[ext_resource type="Texture2D" uid="uid://dnj5ti4sdlxp7" path="res://assets/skies/warehouse_horizon_glow.png" id="3_glow"]
 
 [sub_resource type="ShaderMaterial" id="SkyMat"]
 shader = ExtResource("1_shader")
@@ -17,8 +18,10 @@ shader_parameter/moon_energy = 2.6
 shader_parameter/horizon = ExtResource("2_horizon")
 shader_parameter/strip_min = -0.0610865
 shader_parameter/strip_span = 0.3436117
-shader_parameter/sky_turn = -1.14
-shader_parameter/land_light = 0.025
+shader_parameter/sky_turn = 0.0
+shader_parameter/land_light = 0.7
+shader_parameter/horizon_glow = ExtResource("3_glow")
+shader_parameter/glow_energy = 6.0
 
 [resource]
 sky_material = SubResource("SkyMat")
