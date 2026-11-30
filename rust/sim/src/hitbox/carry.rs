@@ -51,6 +51,10 @@ pub const SUPPORT_BACK: f32 = 0.07;
 /// `GripLeft` marker: down onto the grip under the handguard (the drawn
 /// weapon moves its marker the same way, `viewmodel.rs`).
 pub const FOREGRIP_SHIFT: Vec3 = Vec3::new(0.0, -0.045, 0.004);
+/// Degrees the support hand on a shotgun's pump is rolled in about the
+/// barrel from the handguard hold (palm turned toward the gun), so the pump
+/// lies in the hollow of the palm and the thumb along its near side.
+pub const PUMP_ROLL: f32 = 30.0;
 /// How far the support palm's centre sits off the surface it rests on: the
 /// glove and the flesh of the palm.
 pub const PALM_SKIN: f32 = 0.019;
@@ -299,6 +303,18 @@ impl Grips {
             // A fist round a vertical grip: knuckles forward, palm up and in.
             _ if foregrip => {
                 basis_from_y_z(Vec3::new(0.25, 0.05, -0.97), Vec3::new(0.35, 0.94, 0.0))
+            }
+            // Round a shotgun's pump: the hand rolled in under it from its
+            // lower left (the palm's normal turned toward the gun), so the
+            // pump sits in the hollow of the palm, the fingers come under
+            // and up its far side, and the thumb lies forward along its
+            // near side instead of hanging below it.
+            Hold::Pump => {
+                let roll = Mat3::from_axis_angle(Vec3::Z, -PUMP_ROLL.to_radians());
+                basis_from_y_z(
+                    roll * Vec3::new(0.75, 0.05, -0.66),
+                    roll * Vec3::new(0.15, 0.99, 0.0),
+                )
             }
             // Under the handguard from its lower left, as a rifleman's
             // support hand holds it: palm up and in toward the handguard,
@@ -697,6 +713,29 @@ mod tests {
         for key in ["m4", "ak47", "m40", "pdw9"] {
             assert_eq!(hold(key), Hold::Handguard, "{key}");
         }
+    }
+
+    #[test]
+    fn the_pump_hand_is_rolled_in_toward_the_gun() {
+        let held = |hold| {
+            Grips {
+                hold,
+                section: Some(Section {
+                    centre: Vec2::new(0.0, -0.05),
+                    half: Vec2::new(0.023, 0.02),
+                }),
+                ..Grips::default()
+            }
+            .hand_bases()
+            .1
+        };
+        let (pump, handguard) = (held(Hold::Pump), held(Hold::Handguard));
+        // Both palms face up into what they hold; the pump's turns toward
+        // the gun's side by the roll, the handguard's barely.
+        assert!(pump.z_axis.y > 0.7 && handguard.z_axis.y > 0.9);
+        let lean = |n: Vec3| n.x.atan2(n.y).to_degrees();
+        let rolled = lean(pump.z_axis) - lean(handguard.z_axis);
+        assert!((rolled - PUMP_ROLL).abs() < 0.5, "{rolled}");
     }
 
     #[test]
