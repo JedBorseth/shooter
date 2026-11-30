@@ -69,93 +69,93 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 745,
+      "count": 182,
       "max": [
-        0.10151875764131546,
-        0.0738111063838005,
-        0.08829011023044586
+        0.09054753184318542,
+        0.07074195891618729,
+        0.08468714356422424
       ],
       "min": [
-        -0.16315563023090363,
+        -0.1640566736459732,
         -0.009999999776482582,
-        -0.08276506513357162
+        -0.07446827739477158
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 745,
+      "count": 182,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 745,
+      "count": 182,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5121,
-      "count": 745,
+      "count": 182,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 745,
+      "count": 182,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 5,
       "componentType": 5123,
-      "count": 1296,
+      "count": 324,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 8940,
+      "byteLength": 2184,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 8940,
-      "byteOffset": 8940,
+      "byteLength": 2184,
+      "byteOffset": 2184,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 5960,
-      "byteOffset": 17880,
+      "byteLength": 1456,
+      "byteOffset": 4368,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 2980,
-      "byteOffset": 23840,
+      "byteLength": 728,
+      "byteOffset": 5824,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 5960,
-      "byteOffset": 26820,
+      "byteLength": 1456,
+      "byteOffset": 6552,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 2592,
-      "byteOffset": 32780,
+      "byteLength": 648,
+      "byteOffset": 8008,
       "target": 34963
     }
   ],
   "buffers": [
     {
-      "byteLength": 35372,
+      "byteLength": 8656,
       "uri": "charred_debris_chunk.bin"
     }
   ],
