@@ -43,6 +43,11 @@ instance uniform float pull = 0.04;
 /// bigger, so a hit at 30 m still reads (a blood spray: Call of Duty draws
 /// hit puffs larger with range). 0: true size.
 instance uniform float min_view = 0.0;
+/// How see-through a burst drawn bigger by `min_view` may get, and the
+/// share of its colour that shows unlit (a blood spray: kept dense and red
+/// at range and in shade; dust bursts: 0.55 and 0).
+instance uniform float thin_floor = 0.55;
+instance uniform float self_lit = 0.0;
 /// The quad mesh's width (metres), for `min_view`.
 uniform float quad_size = 0.9;
 /// Which burst: 0 concrete, 1 wood, 2 dirt, 3 metal, 4 blood.
@@ -62,7 +67,7 @@ void vertex() {
 	size *= grown;
 	// Drawn bigger, it is thinner, so far off it reads as a puff over the
 	// target rather than a tint across it.
-	thin = clamp(inversesqrt(grown), 0.55, 1.0);
+	thin = clamp(inversesqrt(grown), thin_floor, 1.0);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - origin);
 	vec3 axis = MODEL_MATRIX[1].xyz / max(length(MODEL_MATRIX[1].xyz), 1e-4);
 	// The normal as it shows on screen: shorter as it turns toward the eye.
@@ -97,6 +102,7 @@ void fragment() {
 	vec4 b = mix(texture(flipbook_b, cells.xy + UV), texture(flipbook_b, cells.zw + UV), blend);
 	float lit = mix(sixway_ambient(a, b), sixway_light(a, b, normalize(sun_cell)), sun_share);
 	ALBEDO = COLOR.rgb * lit * light_gain;
+	EMISSION = COLOR.rgb * lit * self_lit;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	// Faded toward the cell's sides and top, so a burst that reaches them

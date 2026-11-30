@@ -36,6 +36,11 @@ const BLOOD_JET_SCALE := 0.65
 ## 10 m it is drawn bigger, so a hit at 30 m still reads, as Call of Duty's
 ## hit puffs do.
 const BLOOD_MIN_VIEW := 0.05
+## Drawn bigger at range, the blood spray stays this dense (dust thins to
+## 0.55), and this share of its red shows unlit, so a hit at 15 to 30 m
+## reads as red in sun and shade, not a grey smudge.
+const BLOOD_THIN_FLOOR := 0.9
+const BLOOD_SELF_LIT := 0.35
 
 ## Per surface: spark colour and whether sparks fly (only metal: concrete,
 ## wood, dirt, and glass throw chips and dust, not sparks), dust colour,
@@ -206,6 +211,8 @@ func setup(
 		_jet.set_instance_shader_parameter(&"variant", 4.0)
 		_jet.set_instance_shader_parameter(&"pull", 0.25)
 		_jet.set_instance_shader_parameter(&"min_view", BLOOD_MIN_VIEW)
+		_jet.set_instance_shader_parameter(&"thin_floor", BLOOD_THIN_FLOOR)
+		_jet.set_instance_shader_parameter(&"self_lit", BLOOD_SELF_LIT)
 		var spray := _jet.process_material as ParticleProcessMaterial
 		spray.spread = 25.0
 		spray.color = BLOOD_JET_COLOR
@@ -217,6 +224,8 @@ func setup(
 	_jet.amount_ratio = 1.0 / 3.0
 	_jet.set_instance_shader_parameter(&"pull", 0.04)
 	_jet.set_instance_shader_parameter(&"min_view", 0.0)
+	_jet.set_instance_shader_parameter(&"thin_floor", 0.55)
+	_jet.set_instance_shader_parameter(&"self_lit", 0.0)
 	(_jet.process_material as ParticleProcessMaterial).spread = 6.0
 
 	var look: Dictionary = SURFACES.get(surface, SURFACES["concrete"])

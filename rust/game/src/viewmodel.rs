@@ -519,6 +519,8 @@ const SHELL_HANDOFF: f32 = 0.09;
 const BARREL_HOT_ROUNDS: f32 = 6.0;
 const BARREL_COOLING: f32 = 2.0;
 const WISP_TIME: f32 = 3.6;
+/// The share of a shot's smoke puffs drawn while aiming down the sights.
+const AIMED_SMOKE_SHARE: f32 = 0.25;
 /// Enough for 0.8 s of the fastest automatic (900 rounds a minute) and a margin.
 const SHELL_POOL: usize = 24;
 
@@ -1851,6 +1853,15 @@ impl WeaponView {
                 let at = self.muzzle_in_world();
                 self.smoke[index].set_global_transform(at);
             }
+            // Aimed, the puff sits on the sight line at the muzzle, over
+            // the target: one faint puff instead of four, so a hit's blood
+            // reads through it (Call of Duty keeps the sight picture clear).
+            let ratio = if self.flash_aimed {
+                AIMED_SMOKE_SHARE
+            } else {
+                1.0
+            };
+            self.smoke[index].set_amount_ratio(ratio);
             self.smoke[index].restart();
             self.smoke_next = index + 1;
             self.smoke_cooldown = 0.14;

@@ -190,6 +190,12 @@ pub const REMOTE_CASE_RANGE: f32 = 30.0;
 /// How far below an impact its chips look for a floor to land on (metres).
 const FLOOR_SEARCH: f32 = 4.0;
 
+/// A round that hits a body and then the world within this many metres, on
+/// the same frame, passed through it: that impact keeps its hole, chips and
+/// grit but raises no dust puff or burst, which in shade read as a blue-grey
+/// cloud over the hit and drowned the blood (Call of Duty shows the blood).
+const PASS_THROUGH_REACH: f32 = 4.0;
+
 /// A basis whose +Y is `up` (unit), turned `angle` radians about it.
 fn basis_along(up: Vector3, angle: f32) -> Basis {
     let reference = if up.dot(Vector3::UP).abs() < 0.99 {
@@ -559,6 +565,10 @@ pub struct CombatEffects {
     remote_rounds: HashMap<String, u32>,
     /// Tracers started so far (tests).
     tracers_started: u32,
+    /// Where blood was last drawn, and on which frame: the same round's
+    /// impact on the wall or floor behind the body (it passes through) is
+    /// drawn without its dust ([`PASS_THROUGH_REACH`]).
+    bled: Option<(Vector3, u64)>,
     /// Per `HOLE_CLASSES` entry, its variants' albedo, normal, and ORM maps.
     hole_textures: Vec<Vec<[Gd<Texture2D>; 3]>>,
     splat_textures: Vec<[Gd<Texture2D>; 3]>,
@@ -1126,6 +1136,8 @@ impl CombatEffects {
         if direction != Vector3::ZERO {
             self.place_splat(position, direction);
         }
+        let frame = godot::classes::Engine::singleton().get_process_frames();
+        self.bled = Some((position, frame));
     }
 
     /// Draws what another player's traced round hit (`ShotTracer`'s
@@ -1368,7 +1380,12 @@ impl CombatEffects {
         hole: bool,
         exit: bool,
     ) {
-        self.play_impact(position, normal, look, Vector3::ZERO, hole || exit, exit);
+        let frame = godot::classes::Engine::singleton().get_process_frames();
+        let behind_body = self
+            .bled
+            .is_some_and(|(at, on)| on == frame && at.distance_to(position) < PASS_THROUGH_REACH);
+        let puff = (hole || exit) && !behind_body;
+        self.play_impact(position, normal, look, Vector3::ZERO, puff, exit);
         if hole {
             self.place_hole(position, normal, look, exit);
         }
