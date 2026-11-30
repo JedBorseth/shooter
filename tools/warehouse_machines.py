@@ -56,9 +56,9 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parent.parent
 import os
 
-# WAREHOUSE_MACHINES_OUT writes somewhere else (to try changes out).
-OUT = Path(os.environ.get("WAREHOUSE_MACHINES_OUT", ROOT / "godot/assets/props/warehouse_photo"))
-BAKED = OUT / "baked"
+# WAREHOUSE_MACHINES_OUT writes somewhere else (to try changes out); each
+# model goes to <props>/<its folder>/, its bake to <folder>/baked/.
+PROPS = Path(os.environ.get("WAREHOUSE_MACHINES_OUT", ROOT / "godot/assets/props"))
 SRC = ROOT / "builds/warehouse_machines_src"
 # The commit whose models are the clean photo-pass sources.
 SOURCE_COMMIT = "c08c8ee08a28bc24317612575df2e1a63e3ba8f6"
@@ -87,6 +87,21 @@ MACHINES = {
     "strapping_cart": dict(burn=0.35, motor=None, tray=False, panel=None, cardboard=None),
     "pallet_rack_orange": dict(burn=0.35, motor=None, tray=False, panel=None, cardboard=None),
 }
+# Not machines: the trailers, the container, the wrecked truck and the paper
+# rolls get the wear and soot, without the machine kit.
+_PLAIN = dict(motor=None, tray=False, panel=None, cardboard=None, plumbed=False)
+MACHINES.update({
+    "walkthrough_trailer": dict(_PLAIN, burn=0.3),
+    "shipping_container_blue": dict(_PLAIN, burn=0.3),
+    "roll_stack_kraft": dict(_PLAIN, burn=0.4),
+    "roll_stack_kraft_crushed": dict(_PLAIN, burn=0.55),
+    "roll_stack_kraft_torn": dict(_PLAIN, burn=0.55),
+    "roll_stack_mixed": dict(_PLAIN, burn=0.4),
+    "roll_stack_mixed_crushed": dict(_PLAIN, burn=0.55),
+    "roll_stack_mixed_torn": dict(_PLAIN, burn=0.55),
+    "delivery_truck_crashed": dict(_PLAIN, burn=0.45, dir="warehouse_outdoors"),
+    "truck_breach": dict(_PLAIN, burn=0.5, dir="warehouse_outdoors"),
+})
 
 # Parts that keep their own material: glass, film, lit lenses and screens.
 SPECIAL = ("glass", "glazing", "film", "lens", "display", "led panel", "beacon")
@@ -99,11 +114,11 @@ def log(*a):
 # --- sources ----------------------------------------------------------------------
 
 
-def fetch_source(name: str) -> Path:
+def fetch_source(name: str, folder: str = "warehouse_photo") -> Path:
     """Write the model (gltf, bin, textures) as it was at SOURCE_COMMIT."""
-    rel = f"godot/assets/props/warehouse_photo/{name}.gltf"
-    out = SRC / f"{name}.gltf"
-    SRC.mkdir(parents=True, exist_ok=True)
+    rel = f"godot/assets/props/{folder}/{name}.gltf"
+    out = SRC / folder / f"{name}.gltf"
+    out.parent.mkdir(parents=True, exist_ok=True)
     import json
 
     text = subprocess.run(["git", "-C", str(ROOT), "show", f"{SOURCE_COMMIT}:{rel}"],
@@ -114,11 +129,11 @@ def fetch_source(name: str) -> Path:
         uri = item.get("uri")
         if not uri or uri.startswith("data:"):
             continue
-        dst = SRC / uri
+        dst = SRC / folder / uri
         dst.parent.mkdir(parents=True, exist_ok=True)
         if not dst.exists():
             blob = subprocess.run(["git", "-C", str(ROOT), "show",
-                                   f"{SOURCE_COMMIT}:godot/assets/props/warehouse_photo/{uri}"],
+                                   f"{SOURCE_COMMIT}:godot/assets/props/{folder}/{uri}"],
                                   check=True, capture_output=True).stdout
             if blob.startswith(b"version https://git-lfs"):
                 blob = subprocess.run(["git", "-C", str(ROOT), "lfs", "smudge"], input=blob,
@@ -378,6 +393,8 @@ def augment(name: str, cfg: dict, objs):
         pulled_panel(p, *cfg["panel"])
     if cfg["cardboard"]:
         cardboard(p, cfg["cardboard"][0], cfg["cardboard"][1], hi.z, hash(name) % 1000)
+    if not cfg.get("plumbed", True):
+        return
     # Every machine is plumbed and wired at its operator-side end, on
     # whatever face is really there (a ray in from the front).
     for x, z, fn in ((hi.x - 0.3, min(hi.z - 0.3, 1.45), "frl"), (lo.x + 0.4, min(hi.z - 0.2, 1.6), "conduit")):
@@ -705,7 +722,10 @@ def build(name: str):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _mats.clear()
     setup_cycles()
-    bpy.ops.import_scene.gltf(filepath=str(fetch_source(name)))
+    folder = cfg.get("dir", "warehouse_photo")
+    OUT = PROPS / folder
+    BAKED = OUT / "baked"
+    bpy.ops.import_scene.gltf(filepath=str(fetch_source(name, folder)))
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     for o in bpy.context.scene.objects:
         o.select_set(o.type == "MESH")
@@ -906,7 +926,13 @@ def build(name: str):
         uri = img.get("uri", "")
         if uri.startswith("baked/") and not uri.startswith(f"baked/{name}_"):
             (OUT / uri).unlink(missing_ok=True)
-            img["uri"] = "textures/" + uri.split("/", 1)[1]
+            base = uri.split("/", 1)[1]
+            img["uri"] = "textures/" + base
+            if not (OUT / img["uri"]).exists():
+                # The folder names its scans by kind (painted_metal_albedo.jpg).
+                found = sorted(f.name for f in (OUT / "textures").glob(f"*{base}"))
+                if found:
+                    img["uri"] = "textures/" + found[0]
     path.write_text(json.dumps(g, indent=2))
     log(f"  exported {name}.gltf")
 
