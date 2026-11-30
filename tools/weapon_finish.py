@@ -91,6 +91,20 @@ FINISHES = {
         "bump": 0.00003,
         "tint": 0.012,
     },
+    # Hard anodising inside a machined hole or slot (a quad rail's vents,
+    # its slots' flanks): the coat goes in with the part, nothing rubs it,
+    # and dirt collects there, so it stays black.
+    "hole_wall": {
+        "id": 31,
+        "color": (0.1, 0.101, 0.105),
+        "roughness": 0.6,
+        "metallic": 0.15,
+        "bare": ((0.5, 0.51, 0.52), 0.36, 1.0),
+        "wear": 0.12,
+        "grime": 1.0,
+        "bump": 0.00003,
+        "tint": 0.012,
+    },
     # Manganese-phosphated (parkerised) steel: the barrel, front sight, pins,
     # dust cover, trigger, and selector. Greyer, rougher, slightly green.
     "steel": {
@@ -575,6 +589,14 @@ def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: f
     return True
 
 
+def _faces_within(obj, poly, distance: float) -> bool:
+    """Whether the face looks at the same mesh within `distance` along its
+    normal: the wall of a hole or a slot, facing the wall across it."""
+    start = poly.center + poly.normal * 0.0001
+    hit, _location, _normal, _index = obj.ray_cast(start, poly.normal, distance=distance)
+    return hit
+
+
 def assign_zones(obj, finish: dict, metallic: np.ndarray | None, color: np.ndarray | None = None):
     """Stores each face's finish zone as the face attribute ZONE_ATTRIBUTE.
     `metallic` and `color` are the source's metallic and colour maps (rows
@@ -608,13 +630,18 @@ def assign_zones(obj, finish: dict, metallic: np.ndarray | None, color: np.ndarr
             wood = is_wood(color[min(int(mid[1] % 1.0 * h), h - 1), min(int(mid[0] % 1.0 * w), w - 1)])
         zone = default
         for rule in rules:
-            if _rule_matches(rule, part, centre, bore_r, metal, wood):
+            if _rule_matches(rule, part, centre, bore_r, metal, wood) and (
+                    "facing_within" not in rule or _faces_within(obj, poly, rule["facing_within"])):
                 zone = FINISHES[rule["zone"]]["id"]
                 break
         zones.append(zone)
         counts[ZONE_NAMES[zone]] = counts.get(ZONE_NAMES[zone], 0) + 1
     attr = mesh.attributes.get(ZONE_ATTRIBUTE) or mesh.attributes.new(ZONE_ATTRIBUTE, "INT", "FACE")
     attr.data.foreach_set("value", zones)
+    if os.environ.get("WEAPON_ZONES_DEBUG"):
+        np.savez_compressed(os.environ["WEAPON_ZONES_DEBUG"], zones=np.array(zones),
+                            centre=np.array([p.center[:] for p in mesh.polygons]),
+                            normal=np.array([p.normal[:] for p in mesh.polygons]))
     log("  zones (faces):", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 
 
@@ -833,6 +860,11 @@ def _noise_material(n: Nodes):
 # grain crossing a face at a steep angle read as tiger stripes.
 WOOD_STOCK_Y = -0.07
 WOOD_STOCK_PITCH = -0.245
+# Late-wood lines fade by up to `WOOD_GRAZE_FADE` where the surface lies
+# along the bands (`_wood_graze` from the first to the second value): a band
+# 1.2 mm apart crossing a face at 15 degrees is drawn 4.6 mm wide.
+WOOD_GRAZE = (0.8, 0.97)
+WOOD_GRAZE_FADE = 0.85
 
 
 def _wood_wave(n: Nodes, pitch: float):
@@ -858,11 +890,28 @@ def _wood_bands(n: Nodes, stock_y: float = -0.07):
     return n.math("ADD", n.math("MULTIPLY", forend, n.math("SUBTRACT", 1.0, stock)), n.math("MULTIPLY", butt, stock))
 
 
+def _wood_graze(n: Nodes, stock_y: float = -0.07):
+    """How nearly the surface lies along the grain's bands: 1 where its
+    normal is the bands' (the bands then cross it far apart, each late-wood
+    line drawn out wide), 0 where it cuts across them."""
+    geo = n.new("ShaderNodeNewGeometry")
+    y = n.new("ShaderNodeSeparateXYZ", Vector=geo.outputs["Position"]).outputs["Y"]
+    stock = n.math("LESS_THAN", y, stock_y)
+    out = []
+    for pitch in (0.0, WOOD_STOCK_PITCH):
+        turned = n.new("ShaderNodeMapping", Vector=geo.outputs["Normal"], Rotation=(pitch, 0.0, 0.0),
+                       _vector_type="VECTOR")
+        z = n.new("ShaderNodeSeparateXYZ", Vector=turned.outputs[0]).outputs["Z"]
+        out.append(n.math("ABSOLUTE", z))
+    return n.math("ADD", n.math("MULTIPLY", out[0], n.math("SUBTRACT", 1.0, stock)), n.math("MULTIPLY", out[1], stock))
+
+
 def _wood_material(n: Nodes, stock_y: float = -0.07):
     """R: the grain (`_wood_bands`), G: the figure, slow light and dark
-    across the blank."""
+    across the blank, B: how nearly the surface lies along the bands
+    (`_wood_graze`)."""
     figure = _noise(n, (35.0, 9.0, 35.0), detail=3.0, roughness=0.55, w=9.1)
-    _emit(n, (_wood_bands(n, stock_y), figure, 0.0))
+    _emit(n, (_wood_bands(n, stock_y), figure, _wood_graze(n, stock_y)))
 
 
 def _new_image(name: str, size: int, fill=(0.0, 0.0, 0.0, 1.0)):
@@ -1346,7 +1395,7 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
     if any(f.get("wood") and (zones == f["id"]).any() for f in FINISHES.values()):
         n = Nodes(material)
         _wood_material(n, finish.get("wood_stock_y", WOOD_STOCK_Y))
-        wood = fill(_bake(targets, material, _new_image("Wood", size), "EMIT", 1))[..., :2]
+        wood = fill(_bake(targets, material, _new_image("Wood", size), "EMIT", 1))[..., :3]
     scan = None
     if finish.get("scans"):
         n = Nodes(material)
@@ -1520,8 +1569,14 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             color[m] = color[m] * (1.0 - web[:, None]) + np.asarray(web_color, np.float32) * web[:, None]
         if f.get("wood") and maps.get("wood") is not None:
             # Dark late-wood lines where the bands peak, and the figure.
+            # Where the surface lies along the bands (a rounded stock's
+            # comb and wrist, a forend's crown), one line is drawn out into
+            # a wide dark ring: those fade (a real blank's grain there
+            # spreads into soft cathedral figure, not a stain).
             bands, figure = maps["wood"][..., 0][m], maps["wood"][..., 1][m]
             lines = _smoothstep(0.6, 0.97, bands)
+            if maps["wood"].shape[-1] > 2:
+                lines *= 1.0 - WOOD_GRAZE_FADE * _smoothstep(*WOOD_GRAZE, maps["wood"][..., 2][m])
             shade = (1.0 - 0.24 * lines) * (0.86 + 0.3 * figure)
             color[m] = color[m] * shade[:, None] * np.asarray((1.0, 0.97, 0.93), np.float32) ** lines[:, None]
         rough[m] = f["roughness"] + (grain[m] - 0.5) * 0.08 + (blotch[m] - 0.5) * 0.08

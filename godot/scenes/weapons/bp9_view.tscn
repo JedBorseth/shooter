@@ -34,7 +34,7 @@ rear_z = 0.0
 front_z = -0.2525
 rear_base = -0.0122
 front_base = -0.0122
-glow = Color(0.45, 1, 0.4, 1)
+glow = Color(0.8, 0.79, 0.74, 1)
 
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0.0000, -0.0327, -0.2768)

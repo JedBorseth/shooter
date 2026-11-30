@@ -179,10 +179,14 @@ impl Style {
     /// How far the glow (tritium, fibre, or reticle) is lit past its colour.
     /// A red dot or chevron lit as hard as a tritium vial burns to white
     /// through the tonemap and bloom; lit less it stays red, with a halo.
+    /// The pistol's three dots are painted (0: no emission): lit, the
+    /// 1 mm dots burned to white stars in daylight, where a real three-dot
+    /// sight reads as flat white paint.
     fn glow_energy(self) -> f32 {
         match self {
             Self::Reflex => 1.1,
             Self::Acog => 2.8,
+            Self::Pistol => 0.0,
             _ => 6.0,
         }
     }
@@ -511,7 +515,7 @@ fn shotgun(p: &Params, parts: &mut Parts) {
     );
 }
 
-/// Pistol: a notched rear blade and a front post, each with tritium dots.
+/// Pistol: a notched rear blade and a front post, each with painted dots.
 fn pistol(p: &Params, parts: &mut Parts) {
     let s = p.size;
     let (zr, zf) = (p.rear_z, p.front_z);
@@ -990,9 +994,14 @@ fn parts_mesh(
     if glow.a > 0.0 {
         let mut lit = StandardMaterial3D::new_gd();
         lit.set_albedo(glow);
-        lit.set_feature(godot::classes::base_material_3d::Feature::EMISSION, true);
-        lit.set_emission(glow);
-        lit.set_emission_energy_multiplier(glow_energy);
+        if glow_energy > 0.0 {
+            lit.set_feature(godot::classes::base_material_3d::Feature::EMISSION, true);
+            lit.set_emission(glow);
+            lit.set_emission_energy_multiplier(glow_energy);
+        } else {
+            // Paint: matte, a touch of sheen.
+            lit.set_roughness(0.55);
+        }
         add(&parts.glow, lit.upcast());
     }
 
