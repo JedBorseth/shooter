@@ -42,6 +42,7 @@ written by `tools/warehouse_zombies_layout.py`:
 
 ```sh
 python3 tools/warehouse_zombies_layout.py
+python3 tools/warehouse_dressing_fixes.py
 python3 tools/warehouse_occluders.py
 uv run tools/warehouse_burn_masks.py
 tools/bake_lightmaps.sh res://scenes/warehouse.tscn
@@ -57,7 +58,12 @@ The slab and tilt-up walls keep their shaders
 (`shaders/warehouse_floor.gdshader`, `shaders/warehouse_tiltup.gdshader`; the
 walls' spalls and cracks draw on High only). `tools/warehouse_occluders.py`
 turns the shell's solid walls into occluders, so the yards and the hall hide
-each other. `scripts/warehouse.gd` must leave the scene alone when a tool
+each other. `tools/warehouse_dressing_fixes.py` repairs the photo pass's
+dressing that met nothing: it brings the conduit drops down the walls onto
+disconnect boxes (they used to stop in the air) and drops the threaded rods
+that hung from the deck with nothing on them.
+
+![Before (left) and after: the start room's conduit drops onto disconnect boxes, the Field's dried weeds, the deck's empty hanger rods gone](media/warehouse-fixes-before-after.jpg) `scripts/warehouse.gd` must leave the scene alone when a tool
 re-saves it (the bake's first step does): it checks the
 `keep_baked_lights` meta, as `scripts/baked_lights.gd` does.
 
