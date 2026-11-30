@@ -9,6 +9,7 @@ size = Vector2(0.3, 0.3)
 
 [node name="SG12" type="WeaponView"]
 weapon = "sg12"
+tail_db = 2.0
 sound_from = "m870"
 grip_rake = 22.0
 fire_volume_db = -3.0

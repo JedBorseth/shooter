@@ -53,6 +53,15 @@ SEMI = {"m1911": (6, 0.17), "m870": (3, 1.0), "m40": (3, 1.3), "br3": (3, 0.075)
 def settings(gun: str) -> dict[str, float]:
     values = dict(DEFAULTS)
     scene = SCENES / f"{gun}_view.tscn"
+    if not scene.exists():  # a view named otherwise (the M1911's is pistol_view)
+        scene = next(
+            (
+                p
+                for p in SCENES.glob("*_view.tscn")
+                if f'weapon = "{gun}"' in p.read_text()
+            ),
+            scene,
+        )
     if scene.exists():
         for key in values:
             m = re.search(rf"^{key} = (-?[\d.]+)", scene.read_text(), re.MULTILINE)

@@ -100,10 +100,13 @@ engine mixes the tails with `acoustics::listener_space` (your gun) and
 
 ## Status
 
-| Gun | Reference | State |
-| --- | --- | --- |
-| M4 | Black Ops 3 KN-44 / ICR-1 | Four spaces (2026-11-30) |
-| AK-47 | Counter-Strike 2 AK-47 | Whole shot (`tools/build_gunshots.py`); to be rebuilt in four spaces |
-| Others | (see `docs/audio.md`) | Old layered build; to be rebuilt in four spaces |
+Every gun but the RL-4 is a four-space gun (2026-11-30); the table of guns,
+recordings and references is in `docs/audio.md` ("Gunshots"), and each
+recipe notes its match. The RL-4 keeps its own launcher recordings
+(`tools/build_launcher_audio.py`, outdoor and indoor tails).
 
-Update this table as guns ship.
+Known gaps against the Black Ops footage: every gun is 2-6 dB peakier (crest)
+and 5-14 dB lower between rounds than its reference clip (the clips carry map
+ambience and their own fire cadence, so read these as upper bounds); the open
+tail falls faster than Black Ops 3's after 0.5 s; no gun has a separate
+mechanical layer.

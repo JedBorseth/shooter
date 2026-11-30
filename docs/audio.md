@@ -75,37 +75,46 @@ and slapback (4).
 
 ## Gunshots
 
-Each gun's shot is a folder under `godot/assets/audio/weapons/<key>/`, from the
-raw master tracks of the CC0 Free Firearm Sound Library. The BR-3 is an SKS and
-the LSW-6 a Mosin-Nagant, so each of the original nine has its own recording.
-Newer guns borrow a close one's folder until their own lands (`sound_from` on
-the view scene, `audio::shot_source`):
+Each gun's shot is a folder under `godot/assets/audio/weapons/<key>/`, built by
+`tools/build_gun_spaces.py` from the raw master tracks of the CC0 Free Firearm
+Sound Library and real measured spaces (below). Every gun but the RL-4 (its own
+launcher recordings, [below](#the-rl-4-toolsbuild_launcher_audiopy)) has its
+own close layer and space tails, matched by measurement to a Black Ops 3 or 2
+gun of its class:
 
-| Weapon | Plays |
-| --- | --- |
-| KR-12 | AK-47 |
-| CQ-10 | PDW-9 |
-| BP-9 | M1911 |
-| DM-7 | BR-3 |
-| SG-12 | M870 |
+| Weapon | Recording (library sessions) | Reference |
+| --- | --- | --- |
+| M4 | AR-15 (`D_27`–`D_32`) | Black Ops 3 KN-44 / ICR-1 |
+| AK-47 | AK-47 (`C_25`–`C_48`) | Black Ops 3 Man-O-War |
+| KR-12 | Arisaka (`E_20`–`E_25`) | Black Ops 2 Type 25 |
+| PDW-9 | Carl Gustav M45 (`G_25`–`G_32`) | Black Ops 2 MP7 |
+| CQ-10 | PPSh (`P_24`–`P_33`) | Black Ops 2 Skorpion EVO |
+| BP-9 | Walther PPQ (`X_38`–`X_41`) | Black Ops 3 L-CAR 9 |
+| M1911 | 1911 (`A_35`–`A_42`) | Black Ops 2 Tac-45 |
+| BR-3 | Norinco SKS (`U_12`–`U_15`) | Black Ops 3 XR-2 |
+| DM-7 | Marlin 336 (`I_19`–`I_22`) | Black Ops 3 Sheiva |
+| LSW-6 | Mosin-Nagant (`M_19`–`M_22`) | Black Ops 3 Dingo |
+| M40 | Tikka T3 (`W_26`–`W_29`) | Black Ops 3 Locus |
+| M870 | Benelli Nova, Charles Daly (`O_18`, `O_19`, `H_18`–`H_21`) | Black Ops 2 R870 MCS |
+| SG-12 | Winchester Model 12 (`K_19`–`K_22`) | Black Ops 3 205 Brecci |
 
-A borrowing gun still uses its own folder for any layer it has (`mech`,
-`hollow`, foley), and its own `mid` and `far` first. Once a `snap` exists in its
-own folder, its own shot takes over with no code change.
+A newer gun's view still names a close gun in `sound_from`: it borrows that
+gun's distance layers (`mid`, `far`), last-rounds ring and foley where it has
+none of its own (`audio::shot_source`).
 
 Guns are made with the
 [gun-sound-design](../.agents/skills/gun-sound-design/SKILL.md) skill.
 
-### Four-space shots (`tools/build_gun_spaces.py`): the M4
+### Four-space shots (`tools/build_gun_spaces.py`)
 
 The way Black Ops 3 and 2 build a gunshot: a close layer and a tail for the
-space it is fired in. Black Ops 3's KN-44 and ICR-1 are the M4's reference
-(measured only; no game audio is used). Every layer is a real recording or a
+space it is fired in. Each gun's Black Ops counterpart (the table above) is
+measured only; no game audio is used. Every layer is a real recording or a
 real recording through a real measured space; nothing is synthesized.
 
 | File | What it is |
 | --- | --- |
-| `snap_N.wav` | The close layer: the first 19 ms of one shot heard by the muzzle, beside and behind microphones at once (lined up to the sample), driven and EQ'd so a spray has the reference's tone. It stops before the recording range's first echo at 21 ms, which no game space has. |
+| `snap_N.wav` | The close layer: the first 19 ms (17 for the AK-47) of one shot heard by every microphone that caught it at once (muzzle, beside, behind; lined up to the sample), driven and EQ'd so a burst or string of shots has the reference's tone. It stops before the recording range's first echo (19-22 ms in every session), which no game space has. |
 | `tail_open_N.ogg` | Open ground: the same shot's own recorded terrain echo, plus the close layer through a forest (OpenAIR Wheldrake Wood). |
 | `tail_walls_N.ogg` | Near walls: the open tail plus the close layer through a limestone gorge, outdoors (OpenAIR Creswell Crags). |
 | `tail_small_N.ogg` | Small room: the close layer through a 35 m³ live room (OpenAIR Genesis 6) and a small stone vault (Falkland Palace bottle dungeon, its ring shortened to about 0.8 s) for boom. Dies by about 0.5 s. |
@@ -133,44 +142,30 @@ Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMi
 Map tags: every Breakwater room and the Testing Area's tunnel are small rooms;
 Warehouse's hall is a hall and its shift office a small room.
 
-`build_gun_spaces.py match <gun>` prints the EQ that matches a spray to the
-reference clips (third octaves 90 Hz to 12.5 kHz; the sub is never boosted).
-The M4's spray is within 2 dB per band of the KN-44/ICR-1 average.
+`build_gun_spaces.py match <gun>` prints the EQ that matches the gun, fired at
+its reference's cadence, to the reference footage (third octaves 90 Hz to
+12.5 kHz, measured over the frames within 20 dB of the loudest so reloads and
+map ambience between shots do not count; each round's correction is smoothed
+over neighbouring bands; the sub is never boosted). Every gun ends within 1-4 dB
+per band of its reference (RMS 0.4-1.5 dB), noted in its recipe. Each gun's
+preview loudness is kept at its old level, so the balance between guns holds
+(the KR-12's view plays 3 dB louder, `fire_volume_db = -3`, to reach it).
 
-### Whole shots (`tools/build_gunshots.py`): the AK-47
-
-Each take is one real shot mixed from every microphone that caught it (near the
-muzzle, beside and behind the shooter, lined up to the sample), put in a short
-bright room, squashed so it stays loud until the next round, and EQ'd so a spray
-matches the reference game's gun (Counter-Strike's AK for the AK-47). It is
-written whole, about 1.2 s with its room and echo, as `snap_N.wav`; the gun has
-no `body`, `tail`, `tail_indoor` or `mech`. With no tail, `WeaponView` and
-`Gunfire` give the snap 14 voices (`audio::WHOLE_SHOT_VOICES`), so full auto
-overlaps in full and builds into one dense wall instead of each shot cutting the
-last one's tail. Each gun's recipe (microphone mix, room, density, EQ) is in
-`build_gunshots.RECIPES`; `build_gunshots.py match` prints the EQ against
-reference clips, which are never committed. The AK-47 is the only gun built
-this way on `main`.
-
-### Layered shots (`tools/build_weapon_audio.py`): the other guns
+### Distance and the last rounds (`tools/build_weapon_audio.py`)
 
 | Layer | What it is |
 | --- | --- |
-| `snap` | The first 200 ms above 1.5 kHz: the crack, from the near microphone. |
-| `body` | The first 200 ms below 1.5 kHz: the blast, from behind the shooter, with a synthesized low body under it. |
-| `tail` | The recorded terrain echo with a synthesized outdoor room. |
-| `tail_indoor` | The shot through a synthesized room (early reflections, 0.55 s decay). `WeaponView` cross-fades the two by `acoustics::listener_indoors()`. |
-| `mid`, `far` | Real recordings from down the range, for other players' fire at distance. |
-| `mech` | The action cycling, synthesized (`mech` subcommand). |
-| `hollow` | The ring of a nearly empty magazine, synthesized: over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
+| `mid`, `far` | Real recordings from down the range, for other players' fire at distance (`layers`). |
+| `hollow` | The ring of a nearly empty magazine, synthesized (`mech`): over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
 
-`layers` cuts the recorded layers with a Linkwitz-Riley crossover, so snap,
-body, and tail at 0 dB add back to the recording. Each layer picks from up to
-eight numbered takes and never plays the same take twice running
-(`audio::variations`). The tail plays one at a time, so full auto stays tight.
+`layers` skips the near layers of a four-space gun and keeps its close layer and
+tails; `mech` writes no mechanical layer for one (the action is in its
+recording). Each layer picks from up to eight numbered takes and never plays the
+same take twice running (`audio::variations`). Older layered guns (`snap`,
+`body`, `tail`, `tail_indoor`, `mech`) still play if a folder has them.
 
-A suppressor takes 14 dB off the snap, 7 off the body, 12 off the tail, and 10
-more off the slapback.
+A suppressor takes 14 dB off the close layer and 12 off every tail, and 10 more
+off the slapback.
 
 ### Space around a shot
 
@@ -427,7 +422,7 @@ same sounds, at their position (`footsteps::Foley`).
 ### Movement sounds (`tools/build_movement_audio.py`)
 
 The jump, landing, mantle, vault, and sprint-out are real recordings, built
-the way gunshots are (`tools/build_gunshots.py`): CC0 recordings from
+the way gunshots are (`tools/build_gun_spaces.py`): CC0 recordings from
 Freesound, fetched by pinned hash, cut, layered, and processed in code
 (band limits, shelves, compression, a look-ahead limiter, loudness), never
 synthesized. Each is several takes, so repeats vary. The reference is modern

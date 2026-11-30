@@ -9,6 +9,7 @@ size = Vector2(0.16, 0.16)
 
 [node name="CQ10" type="WeaponView"]
 weapon = "cq10"
+tail_db = 2.0
 sound_from = "pdw9"
 grip_rake = 12.0
 hip_position = Vector3(0.115, -0.062, -0.31)

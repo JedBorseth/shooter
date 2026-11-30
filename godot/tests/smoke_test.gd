@@ -85,8 +85,8 @@ func _gunshots(player: FpsPlayer) -> void:
 			)
 		# A gun built for the four acoustic spaces (tools/build_gun_spaces.py)
 		# has a short close layer and one tail per space, each with voices to
-		# overlap in full auto. A gun built whole (tools/build_gunshots.py) is
-		# its snap alone, the recording's own action included.
+		# overlap in full auto. A gun built whole (an older recipe) is its snap
+		# alone, the recording's own action included.
 		var spaced := view.get_node_or_null("GunshotTail_open") != null
 		var whole := not spaced and view.get_node_or_null("GunshotTail") == null
 		var key: String = view.get("weapon")
