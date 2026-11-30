@@ -5,7 +5,7 @@
 """Builds the body's movement sounds from real recordings.
 
 What a jump, a landing, a mantle, a vault, and the weapon coming back up out
-of a sprint sound like, the way tools/build_gunshots.py builds a gun: real
+of a sprint sound like, the way tools/build_gun_spaces.py builds a gun: real
 CC0 recordings, fetched and checked against pinned hashes, cut, layered and
 processed in code (EQ, compression, loudness). Nothing is synthesized.
 

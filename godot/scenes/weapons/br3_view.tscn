@@ -9,6 +9,7 @@ size = Vector2(0.18, 0.18)
 
 [node name="BR3" type="WeaponView"]
 weapon = "br3"
+tail_db = 2.0
 grip_rake = 32.0
 hip_position = Vector3(0.130, -0.085, -0.29)
 hip_rotation = Vector3(0, 5, 4)

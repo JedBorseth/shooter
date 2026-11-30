@@ -9,6 +9,8 @@ size = Vector2(0.2, 0.2)
 
 [node name="KR12" type="WeaponView"]
 weapon = "kr12"
+tail_db = 2.0
+fire_volume_db = -3.0
 sound_from = "ak47"
 grip_rake = 25.0
 hip_position = Vector3(0.130, -0.085, -0.235)

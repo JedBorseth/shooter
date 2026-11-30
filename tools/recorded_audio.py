@@ -6,7 +6,7 @@ those recordings (checked against pinned SHA-256 hashes), processes them in
 code (band limits, shelves, varispeed, compression, look-ahead limiting,
 loudness), and writes the files and the listening clips. Nothing is
 synthesized: every sample comes from a real recording. It follows
-``tools/build_gunshots.py`` and the movement sounds' builder.
+``tools/build_gun_spaces.py`` and the movement sounds' builder.
 
 Indoor sounds are fired through a real room: ``ROOM_IR``, a recorded impulse
 response (public domain, from the OpenAIR library), by convolution

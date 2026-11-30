@@ -167,6 +167,10 @@ class Recipe:
     # bullet striking a steel target downrange); 0 is off.
     declick: float = 0.3
     takes: int = 8
+    # ``match`` measures the reference and the gun only over frames within this
+    # many dB of the loudest (None: the whole stretch between the first and
+    # last loud sample, as the M4 was matched on clean clips).
+    gate_db: float | None = 20.0
 
 
 # Black Ops 3's KN-44 (about 910 rounds a minute) and ICR-1 (about 830), from
@@ -176,6 +180,488 @@ BO3_RIFLES = (
     ("akZL9-CLqq0.wav", 379.4, 385.0),
     ("akZL9-CLqq0.wav", 418.8, 425.5),
 )
+
+
+# Black Ops showcases (in-game, measuring only): `BO3` is a Black Ops 3 gun
+# sounds video, `BO2` a Black Ops 2 weapons showcase; each segment is that
+# gun's chapter. `lufs` is each gun's preview level before it moved to the four
+# spaces (the lender's shot for a borrowing gun), so the balance between guns
+# holds. Sessions are the library's tracks that caught the same shots.
+BO3 = "eorC0mjEbCo.wav"
+BO2 = "oavLatMUc4Q.wav"
+
+
+def _gun(sessions, weights, reference, clip, lufs, spray, **kw):
+    return Recipe(
+        sessions=sessions,
+        weights=weights,
+        reference=reference,
+        reference_clips=(clip,),
+        lufs=lufs,
+        spray=spray,
+        **kw,
+    )
+
+
+OTHER_GUNS = {
+    "ak47": _gun(
+        (("C_25", "C_45", "C_39"), ("C_28", "C_48", "C_42")),
+        (0.0, -3.0, -3.0),
+        "Black Ops 3 Man-O-War",
+        (BO3, 56, 71),
+        -19.9,
+        (12, 0.1),
+        close_end=0.017,
+        # Match: largest gap 3.9 dB, rms 1.5 dB (90 Hz-12.5 kHz).
+        eq=(
+            1.0,
+            1.5,
+            4.2,
+            4.8,
+            -4.1,
+            -15.1,
+            -15.1,
+            -3.5,
+            2.5,
+            -1.0,
+            -2.2,
+            -5.8,
+            -7.3,
+            -3.5,
+            -2.1,
+            0.0,
+            1.2,
+            1.3,
+            3.2,
+            5.4,
+            9.0,
+            11.8,
+            12.2,
+            12.2,
+            12.2,
+            12.2,
+            11.9,
+        ),
+    ),
+    "kr12": _gun(
+        (("E_25", "E_20"), ("E_22",)),
+        (0.0, -3.0),
+        "Black Ops 2 Type 25",
+        (BO2, 98, 114),
+        -20.1,
+        (12, 60 / 540),
+        # Match: largest gap 2.8 dB, rms 1.0 dB (90 Hz-12.5 kHz).
+        eq=(
+            0.0,
+            1.1,
+            3.7,
+            3.0,
+            -1.0,
+            -0.9,
+            -1.1,
+            -3.7,
+            -2.2,
+            -1.3,
+            0.6,
+            4.0,
+            2.1,
+            -1.1,
+            0.0,
+            3.0,
+            0.8,
+            -4.4,
+            -6.4,
+            -3.3,
+            4.6,
+            11.4,
+            12.4,
+            12.4,
+            12.4,
+            12.4,
+            12.4,
+        ),
+    ),
+    "pdw9": _gun(
+        (("G_25", "G_26"), ("G_31", "G_32")),
+        (0.0, 0.0),
+        "Black Ops 2 MP7",
+        (BO2, 245, 260),
+        -25.8,
+        (12, 0.06),
+        # Match: largest gap 1.6 dB, rms 0.8 dB (90 Hz-12.5 kHz).
+        eq=(
+            0.3,
+            0.8,
+            1.4,
+            4.3,
+            8.1,
+            2.3,
+            -4.6,
+            -0.2,
+            1.6,
+            -2.3,
+            -1.7,
+            0.0,
+            3.2,
+            5.8,
+            3.1,
+            -1.2,
+            -5.3,
+            -6.8,
+            -7.5,
+            -7.8,
+            -3.4,
+            1.0,
+            1.9,
+            3.3,
+            4.2,
+            2.8,
+            1.9,
+        ),
+    ),
+    "cq10": _gun(
+        (("P_30", "P_31"), ("P_24", "P_25"), ("P_32", "P_33")),
+        (0.0, 0.0),
+        "Black Ops 2 Skorpion EVO",
+        (BO2, 329, 343),
+        -25.6,
+        (12, 60 / 1150),
+        # Match: largest gap 2.3 dB, rms 1.0 dB (90 Hz-12.5 kHz).
+        eq=(
+            -0.9,
+            -0.7,
+            -0.6,
+            -0.2,
+            0.0,
+            -1.8,
+            -5.0,
+            -1.5,
+            2.6,
+            -0.1,
+            -1.0,
+            -0.2,
+            2.0,
+            3.7,
+            3.4,
+            1.2,
+            -1.8,
+            -3.4,
+            -5.9,
+            -5.0,
+            1.1,
+            5.3,
+            6.8,
+            7.4,
+            6.7,
+            6.4,
+            5.5,
+        ),
+    ),
+    "bp9": _gun(
+        (("X_39", "X_38"), ("X_41", "X_40")),
+        (0.0, -3.0),
+        "Black Ops 3 L-CAR 9",
+        (BO3, 245, 270),
+        -23.4,
+        (12, 60 / 1150),
+        # Match: largest gap 3.2 dB, rms 1.0 dB (90 Hz-12.5 kHz).
+        eq=(
+            0.4,
+            0.1,
+            0.2,
+            0.7,
+            -0.6,
+            -7.9,
+            -13.7,
+            -8.7,
+            -2.9,
+            -3.1,
+            -2.0,
+            -1.0,
+            0.0,
+            4.6,
+            7.8,
+            6.0,
+            1.8,
+            -2.3,
+            -2.0,
+            5.9,
+            12.3,
+            10.9,
+            9.1,
+            10.9,
+            12.3,
+            11.3,
+            9.8,
+        ),
+    ),
+    "m1911": _gun(
+        (("A_41", "A_37", "A_35"), ("A_42", "A_38", "A_36")),
+        (0.0, -3.0, -3.0),
+        "Black Ops 2 Tac-45",
+        (BO2, 24, 36),
+        -25.9,
+        (6, 0.17),
+        # Match: largest gap 1.9 dB, rms 0.9 dB (90 Hz-12.5 kHz).
+        eq=(
+            -3.5,
+            -4.4,
+            -4.8,
+            -3.0,
+            2.4,
+            0.7,
+            -6.1,
+            -5.4,
+            -4.2,
+            -2.1,
+            1.1,
+            -0.7,
+            -0.1,
+            0.6,
+            0.9,
+            0.0,
+            -5.8,
+            -7.4,
+            -6.2,
+            -3.7,
+            1.9,
+            7.7,
+            10.7,
+            10.4,
+            11.3,
+            11.3,
+            9.4,
+        ),
+    ),
+    "br3": _gun(
+        (("U_12", "U_13"), ("U_14", "U_15")),
+        (0.0, -3.0),
+        "Black Ops 3 XR-2",
+        (BO3, 86, 100),
+        -24.0,
+        (9, 0.075),
+        # Match: largest gap 2.2 dB, rms 1.3 dB (90 Hz-12.5 kHz).
+        eq=(
+            -1.8,
+            -0.2,
+            0.5,
+            -6.1,
+            -12.5,
+            -13.4,
+            -13.6,
+            -11.2,
+            -8.6,
+            -6.7,
+            -6.8,
+            -6.0,
+            0.7,
+            0.0,
+            -2.6,
+            1.4,
+            3.2,
+            1.5,
+            -0.3,
+            2.7,
+            7.6,
+            7.0,
+            6.8,
+            8.8,
+            6.3,
+            4.6,
+            3.7,
+        ),
+    ),
+    "dm7": _gun(
+        (("I_20", "I_19"), ("I_22", "I_21")),
+        (0.0, -3.0),
+        "Black Ops 3 Sheiva",
+        (BO3, 71, 86),
+        -22.6,
+        (6, 0.2),
+        # Match: largest gap 1.1 dB, rms 0.4 dB (90 Hz-12.5 kHz).
+        eq=(
+            -0.5,
+            -0.0,
+            -1.4,
+            -2.7,
+            -2.1,
+            -3.4,
+            -5.4,
+            -3.8,
+            -4.3,
+            -5.6,
+            -3.2,
+            -2.0,
+            -0.8,
+            0.0,
+            -1.0,
+            0.0,
+            2.2,
+            2.8,
+            3.4,
+            5.7,
+            7.1,
+            8.2,
+            9.5,
+            9.6,
+            8.9,
+            6.8,
+            5.0,
+        ),
+    ),
+    "lsw6": _gun(
+        (("M_19", "M_20"), ("M_21", "M_22")),
+        (0.0, -3.0),
+        "Black Ops 3 Dingo",
+        (BO3, 469, 492),
+        -20.2,
+        (12, 60 / 650),
+        # Match: largest gap 2.3 dB, rms 1.1 dB (90 Hz-12.5 kHz).
+        eq=(
+            0.5,
+            1.7,
+            4.2,
+            3.3,
+            -1.0,
+            -4.1,
+            -6.7,
+            -5.5,
+            -3.3,
+            -3.2,
+            -3.9,
+            -5.2,
+            -2.7,
+            -2.0,
+            0.0,
+            2.7,
+            0.5,
+            1.5,
+            3.8,
+            3.3,
+            6.7,
+            9.4,
+            7.3,
+            8.7,
+            10.2,
+            6.7,
+            3.7,
+        ),
+    ),
+    "m40": _gun(
+        (("W_27", "W_26"), ("W_29", "W_28")),
+        (0.0, -3.0),
+        "Black Ops 3 Locus",
+        (BO3, 298, 320),
+        -26.6,
+        (3, 1.3),
+        # Match: largest gap 2.4 dB, rms 1.0 dB (90 Hz-12.5 kHz).
+        eq=(
+            -4.8,
+            -7.4,
+            -10.3,
+            -13.3,
+            -6.7,
+            -0.9,
+            -3.6,
+            -4.5,
+            -3.1,
+            -4.3,
+            -4.3,
+            -2.0,
+            0.4,
+            0.0,
+            -2.8,
+            -2.1,
+            0.7,
+            4.8,
+            7.2,
+            9.1,
+            12.0,
+            12.0,
+            12.0,
+            11.7,
+            12.0,
+            11.2,
+            11.5,
+        ),
+    ),
+    "m870": _gun(
+        (("O_19", "O_18"), ("H_19", "H_18"), ("H_21", "H_20")),
+        (0.0, -3.0),
+        "Black Ops 2 R870 MCS",
+        (BO2, 362, 384),
+        -27.0,
+        (3, 1.0),
+        # Match: largest gap 1.9 dB, rms 0.8 dB (90 Hz-12.5 kHz).
+        eq=(
+            -7.2,
+            -11.0,
+            -11.9,
+            -11.6,
+            -5.0,
+            -4.5,
+            -8.3,
+            -3.2,
+            -1.7,
+            -2.5,
+            1.4,
+            2.5,
+            1.9,
+            1.9,
+            0.9,
+            0.6,
+            0.0,
+            -2.9,
+            -6.2,
+            -7.4,
+            -3.0,
+            4.0,
+            9.0,
+            11.0,
+            8.0,
+            3.5,
+            0.5,
+        ),
+    ),
+    "sg12": _gun(
+        (("K_20", "K_19"), ("K_22",)),
+        (0.0, -3.0),
+        "Black Ops 3 205 Brecci",
+        (BO3, 354, 369),
+        -22.8,
+        (6, 60 / 450),
+        # Match: largest gap 1.6 dB, rms 0.8 dB (90 Hz-12.5 kHz).
+        eq=(
+            -1.5,
+            -0.3,
+            -2.8,
+            -5.2,
+            -2.7,
+            -2.5,
+            -9.3,
+            -10.8,
+            -5.4,
+            -2.0,
+            -0.7,
+            -0.5,
+            2.4,
+            3.6,
+            0.0,
+            -2.1,
+            -0.4,
+            2.0,
+            2.8,
+            3.4,
+            4.0,
+            6.1,
+            7.9,
+            8.2,
+            6.8,
+            3.5,
+            1.5,
+        ),
+    ),
+}
 
 RECIPES = {
     # The M4: the AR-15 (5.56) from the muzzle, beside and behind the shooter,
@@ -217,7 +703,9 @@ RECIPES = {
         spray=(12, 60 / 750),
         # The layered M4's preview level on main, so the guns stay balanced.
         lufs=-22.6,
+        gate_db=None,
     ),
+    **OTHER_GUNS,
 }
 
 
@@ -413,6 +901,31 @@ def close_layer(c: np.ndarray, recipe: Recipe) -> np.ndarray:
     return y / np.abs(y).max() * 0.89
 
 
+def until_event(
+    echo: np.ndarray, after: float = 0.6, below_db: float = 10.0
+) -> np.ndarray:
+    """The recorded echo up to the first late event (a next shot, a steel
+    target, a voice): a 10 ms frame after ``after`` seconds that rises 12 dB
+    over the quietest frame before it and comes within ``below_db`` of the
+    echo's first slap (its loudest frame before ``after``). The terrain's own
+    later returns are quieter than that. Cut 30 ms earlier, faded."""
+    hop = RATE // 100
+    n = len(echo) // hop
+    level = 10 * np.log10((echo[: n * hop] ** 2).sum(1).reshape(n, hop).mean(1) + 1e-20)
+    start = int(after * 100)
+    if n <= start:
+        return echo
+    slap = level[:start].max()
+    floor = np.minimum.accumulate(level[start:])
+    hits = np.nonzero((level[start:] > floor + 12) & (level[start:] > slap - below_db))[
+        0
+    ]
+    if len(hits) == 0:
+        return echo
+    cut = (start + int(hits[0]) - 3) * hop
+    return fade(echo[:cut].copy(), cut / RATE - 0.03, cut / RATE)
+
+
 def through(dry: np.ndarray, ir: np.ndarray, seconds: float) -> np.ndarray:
     y = signal.fftconvolve(dry, ir, axes=0)[: int(seconds * RATE)]
     return fade(y, seconds * 0.6, seconds)
@@ -458,9 +971,10 @@ def takes(
             rms = np.sqrt(np.mean(y[int(a * RATE) : int(b * RATE)] ** 2))
             return y / rms * ref * 10 ** (db / 20)
 
-        e = highpass(echo, 50)
+        e = until_event(highpass(echo, 50))
         e = e + squash(e, -36, 20, 0.005, 0.25) * 2.0
-        e = fade(e[: int(2.6 * RATE)], 1.8, 2.6)
+        end = min(len(e), int(2.6 * RATE)) / RATE
+        e = fade(e[: int(end * RATE)], end * 0.7, end)
         open_ = mix(
             at(e, lv.echo, 0.15, 0.5),
             at(through(cl, irs["forest"], 1.4), lv.forest, 0.03, 0.3),
@@ -524,9 +1038,18 @@ def leveled(gun: str, built: list, lufs: float) -> list:
 # --- Matching against the reference ---------------------------------------------
 
 
-def third_octaves(x: np.ndarray) -> np.ndarray:
+def third_octaves(x: np.ndarray, gate_db: float | None = None) -> np.ndarray:
+    """Third-octave shares of ``x``. With ``gate_db``, only the 43 ms frames
+    within that many dB of the loudest count: the shots and their first
+    ring, not the reloads, footsteps or map ambience between them."""
     m = x.mean(1)
-    f, p = signal.welch(m, RATE, nperseg=4096)
+    if gate_db is None:
+        f, p = signal.welch(m, RATE, nperseg=4096)
+    else:
+        f, _, z = signal.stft(m, RATE, nperseg=2048, noverlap=1536)
+        power = np.abs(z) ** 2
+        level = 10 * np.log10(power.sum(0) + 1e-20)
+        p = power[:, level >= level.max() - gate_db].mean(1)
     tot = p[(f >= 20) & (f < 16000)].sum()
     return np.array(
         [
@@ -550,9 +1073,11 @@ def reference_tilt(recipe: Recipe, refs: Path) -> np.ndarray:
             always_2d=True,
         )
         x = to_rate(x, info.samplerate)
-        e = 20 * np.log10(np.abs(x).max(1) + 1e-9)
-        loud = np.nonzero(e > e.max() - 30)[0]
-        tilts.append(third_octaves(x[loud[0] : loud[-1]]))
+        if recipe.gate_db is None:
+            e = 20 * np.log10(np.abs(x).max(1) + 1e-9)
+            loud = np.nonzero(e > e.max() - 30)[0]
+            x = x[loud[0] : loud[-1]]
+        tilts.append(third_octaves(x, recipe.gate_db))
     return np.mean(tilts, 0)
 
 
@@ -564,24 +1089,38 @@ def spray(folder: Path, gun: str, cadence: tuple[int, float]) -> np.ndarray:
     return x[: int((shots * gap + 0.08) * RATE)]
 
 
-def match(gun: str, cache: Path, refs: Path, ir_cache: Path, rounds: int = 5) -> None:
+def match(gun: str, cache: Path, refs: Path, ir_cache: Path, rounds: int = 6) -> None:
+    """Fits the gun's EQ to its reference. Each round's correction is smoothed
+    over neighbouring bands, so the curve stays a gentle tilt rather than a
+    comb of narrow boosts and cuts that would ring."""
     from dataclasses import replace
 
     recipe = RECIPES[gun]
     target = reference_tilt(recipe, refs)
     eq = np.zeros(len(CENTERS))
     sel = (CENTERS >= 90) & (CENTERS <= 12500)
-    for k in range(rounds):
+
+    def gap_for(eq: np.ndarray) -> np.ndarray:
         built = takes(replace(recipe, eq=tuple(eq)), cache, ir_cache)
         with tempfile.TemporaryDirectory() as tmp:
             write_gun(Path(tmp) / gun, built)
-            got = third_octaves(spray(Path(tmp), gun, recipe.spray))
+            got = third_octaves(spray(Path(tmp), gun, recipe.spray), recipe.gate_db)
         gap = target - got
         gap -= np.median(gap[sel])
         gap[CENTERS < 60] = np.minimum(gap[CENTERS < 60], 0)  # never chase the sub
+        return gap
+
+    for k in range(rounds):
+        gap = gap_for(eq)
         print(f"round {k}: largest gap 90 Hz-12.5 kHz {np.abs(gap[sel]).max():.1f} dB")
-        eq = np.clip(eq + 0.8 * gap, -15, 12.3)
+        smooth = np.convolve(np.pad(gap, 1, mode="edge"), [0.25, 0.5, 0.25], "valid")
+        eq = np.clip(eq + 0.8 * smooth, -15, 12.3)
         eq -= np.median(eq[sel])
+    gap = gap_for(eq)
+    print(
+        f"final: largest gap {np.abs(gap[sel]).max():.1f} dB, "
+        f"rms {np.sqrt(np.mean(gap[sel] ** 2)):.1f} dB (90 Hz-12.5 kHz)"
+    )
     print("eq=(" + ", ".join(f"{g:.1f}" for g in eq) + "),")
 
 

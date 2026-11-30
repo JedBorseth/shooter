@@ -9,6 +9,7 @@ size = Vector2(0.2, 0.2)
 
 [node name="LSW6" type="WeaponView"]
 weapon = "lsw6"
+tail_db = 2.0
 fire_volume_db = -5.0
 grip_rake = 22.0
 hip_position = Vector3(0.130, -0.115, -0.235)

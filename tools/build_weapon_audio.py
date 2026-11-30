@@ -687,8 +687,9 @@ def near_layers(tracks: dict[str, Path], gun: Weapon) -> dict[str, np.ndarray]:
 
 
 def whole_shot_guns() -> set[str]:
-    """Guns whose shot build_gunshots.py writes whole (snap only)."""
-    from build_gunshots import RECIPES
+    """Guns whose shot ``build_gun_spaces.py`` writes (a close layer and four
+    space tails): this tool only builds their distance layers."""
+    from build_gun_spaces import RECIPES
 
     return set(RECIPES)
 
@@ -703,8 +704,8 @@ def build_layers(cache: Path, only: set[str]) -> None:
     for gun in GUNS:
         if only and gun.key not in only:
             continue
-        # A gun built whole by build_gunshots.py keeps its snap; this only
-        # rebuilds its mid and far.
+        # A gun built by build_gun_spaces.py keeps its close layer and space
+        # tails; this only rebuilds its mid and far.
         whole = gun.key in whole_shot_guns()
         files = {} if whole else near_layers(tracks, gun)
         # Other players' gunfire from mid and far away: real recordings from
@@ -729,10 +730,11 @@ def build_layers(cache: Path, only: set[str]) -> None:
 
         out = WEAPONS / gun.key
         # Remove sounds this build no longer makes (the mechanical layers are
-        # another command's, a whole gun's snap build_gunshots.py's), but keep
+        # another command's, a four-space gun's shot build_gun_spaces.py's), but keep
         # the .import files of the ones it rewrites, so their Godot UIDs stay
         # the same.
-        keep = ("mech_", "hollow_", "snap_") if whole else ("mech_", "hollow_")
+        spaces = tuple(f"tail_{s}_" for s in ("open", "walls", "small", "hall"))
+        keep = ("mech_", "hollow_", "snap_", *spaces) if whole else ("mech_", "hollow_")
         for old in out.glob("*") if out.exists() else []:
             name = old.name.removesuffix(".import")
             if old.is_file() and name not in files and not name.startswith(keep):
@@ -740,7 +742,7 @@ def build_layers(cache: Path, only: set[str]) -> None:
         for name, data in files.items():
             write(out / name, data, ogg=name.endswith(".ogg"))
         takes = sum(name.startswith("snap_") for name in files)
-        near = "whole shot kept" if whole else f"{takes} takes"
+        near = "four-space shot kept" if whole else f"{takes} takes"
         print(f"{gun.key}: {near}, {len(mid)} mid, {len(far)} far")
 
 
@@ -897,7 +899,7 @@ def build_mech() -> None:
     whole = whole_shot_guns()
     for mech in MECHS:
         base = sum(ord(c) for c in mech.key) * 101
-        # A whole gun's action is already in its recording.
+        # A four-space gun's action is already in its recording.
         for i in range(0 if mech.key in whole else MECH_VARIATIONS):
             path = WEAPONS / mech.key / f"mech_{i + 1}.wav"
             write(path, mech_sound(mech, base + i), ogg=False)
