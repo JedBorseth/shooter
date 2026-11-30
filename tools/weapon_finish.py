@@ -16,6 +16,8 @@ A weapon opts in with a `finish` entry in its WEAPONS spec:
         "font": path,                    # a TrueType font for the markings
         "wear_radius": 0.0018,           # optional: width of the edge wear
         "scratch_depth": 0.25,           # optional: SCRATCH_DEPTH
+        "breakup": 0.14,                 # optional: BREAKUP, the broad roughness swing
+        "scan_gain": 1.0,                # optional: how strongly the scans show
         "markings": [                    # engraved text on the receiver
             {"text": "SAFE", "at": (y, z), "side": "-x", "size": 0.0052},
             ...
@@ -104,6 +106,24 @@ FINISHES = {
         "grime": 1.0,
         "bump": 0.00003,
         "tint": 0.012,
+    },
+    # Inside a handguard's tube (the heat shield, the barrel under it):
+    # black, matte, and enclosed (`occlusion` 0, so viewmodel.gdshader
+    # takes it out of the sun and the sky's reflection). The 30 mm AO bake
+    # leaves it as open as a flat face, rays leaving through the vents, and
+    # with the viewmodel casting no shadow on itself the sun and the sky lit
+    # it through the M4's side vents as silver crescents.
+    "rail_inside": {
+        "id": 32,
+        "color": (0.09, 0.091, 0.095),
+        "roughness": 0.85,
+        "occlusion": 0.0,
+        "metallic": 0.1,
+        "bare": ((0.5, 0.51, 0.52), 0.36, 1.0),
+        "wear": 0.05,
+        "grime": 1.0,
+        "bump": 0.00003,
+        "tint": 0.01,
     },
     # Manganese-phosphated (parkerised) steel: the barrel, front sight, pins,
     # dust cover, trigger, and selector. Greyer, rougher, slightly green.
@@ -529,8 +549,9 @@ SCANS = {
 def _scan_path(name: str, kind: str) -> Path:
     return SCAN_DIR / f"{name}_1K-JPG" / f"{name}_1K-JPG_{kind}.jpg"
 
-# Zone ids are baked as a fraction of this (so up to 31 zones).
-ZONE_SCALE = 32.0
+# Zone ids are baked as a fraction of this into a float image (so up to 63
+# zones).
+ZONE_SCALE = 64.0
 
 # Engraved into anodising, letters show the bare aluminium under it.
 MARKING_FINISH = ((0.42, 0.43, 0.44), 0.45, 0.8)
@@ -570,7 +591,8 @@ def is_wood(rgb) -> bool:
     return r - b > 0.06 and r >= g
 
 
-def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: float, wood: bool) -> bool:
+def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: float, wood: bool,
+                  inward: float = 0.0) -> bool:
     if "parts" in rule and part not in rule["parts"]:
         return False
     if "source_metal_below" in rule and not metal < rule["source_metal_below"]:
@@ -585,6 +607,11 @@ def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: f
     if "bore_radius_above" in rule and not bore_r > rule["bore_radius_above"]:
         return False
     if "bore_radius_below" in rule and not bore_r < rule["bore_radius_below"]:
+        return False
+    # `facing_bore`: the face looks in toward the bore (the cosine between
+    # its normal and the way to the bore across the gun is above this): the
+    # inside of a tube round the barrel.
+    if "facing_bore" in rule and not inward > rule["facing_bore"]:
         return False
     return True
 
@@ -628,9 +655,11 @@ def assign_zones(obj, finish: dict, metallic: np.ndarray | None, color: np.ndarr
             mid = np.mean([uv.data[i].uv[:] for i in poly.loop_indices], axis=0)
             h, w = color.shape[:2]
             wood = is_wood(color[min(int(mid[1] % 1.0 * h), h - 1), min(int(mid[0] % 1.0 * w), w - 1)])
+        across = Vector((bx - centre.x, 0.0, bz - centre.z))
+        inward = poly.normal.dot(across.normalized()) if across.length > 1e-6 else 0.0
         zone = default
         for rule in rules:
-            if _rule_matches(rule, part, centre, bore_r, metal, wood) and (
+            if _rule_matches(rule, part, centre, bore_r, metal, wood, inward) and (
                     "facing_within" not in rule or _faces_within(obj, poly, rule["facing_within"])):
                 zone = FINISHES[rule["zone"]]["id"]
                 break
@@ -1469,6 +1498,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "scan": scan,
         "wear_gain": finish.get("wear_gain", 1.0),
         "rough_shift": finish.get("rough_shift", 0.0),
+        "breakup": finish.get("breakup", BREAKUP),
+        "scan_gain": finish.get("scan_gain", 1.0),
         "covered": (own > 0) if finish.get("seam_fix") and finish.get("seam_fix") != "edges" else None,
     }
     # WEAPON_FINISH_DEBUG=<dir> keeps the baked masks, to tune `compose`
@@ -1587,8 +1618,9 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             spec = SCANS[name]
             lum, sr = maps["scan"][..., 0][m], maps["scan"][..., 1][m]
             lum_rel = np.clip(lum / max(float(lum.mean()), 1e-4) - 1.0, -1.0, 1.0)
-            color[m] *= (1.0 + spec["tint"] * lum_rel)[:, None]
-            rough[m] += spec["rough"] * (sr - float(sr.mean()))
+            gain = maps.get("scan_gain", 1.0)
+            color[m] *= (1.0 + gain * spec["tint"] * lum_rel)[:, None]
+            rough[m] += gain * spec["rough"] * (sr - float(sr.mean()))
         metal[m] = f["metallic"]
         # Wear: the edge mask broken up by blotches so it is patchy, not a
         # uniform outline.
@@ -1613,7 +1645,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         rough[m] -= SMUDGE_ROUGH * smudge
         color[m] *= (1.0 - SMUDGE_DARK * smudge)[:, None]
         if not f.get("wood") and name not in ("rubber", "leather"):
-            rough[m] += (blotch[m] - 0.5) * BREAKUP
+            rough[m] += (blotch[m] - 0.5) * maps.get("breakup", BREAKUP)
         if f.get("wood") or name == "leather":
             # In patches, not a clean disc: a sphere's edge read as a dark
             # ring on the M870's wrist, right under the aimed eye.
@@ -1666,6 +1698,9 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     color[unused] = 0.15
     rough[unused] = 0.6
     occlusion = 0.35 + 0.65 * ao
+    for f in FINISHES.values():
+        if "occlusion" in f:
+            occlusion = np.where(zone == f["id"], occlusion * f["occlusion"], occlusion)
     orm = np.stack([occlusion, np.clip(rough, 0.05, 1.0), np.clip(metal, 0.0, 1.0)], axis=2)
     for name, f in FINISHES.items():
         m = zone == f["id"]

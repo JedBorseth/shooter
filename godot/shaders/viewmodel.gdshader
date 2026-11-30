@@ -66,10 +66,19 @@ void fragment() {
 	vec3 n = NORMAL;
 	float occlusion = 1.0;
 	float studio_share = 1.0;
+	float open_face = 1.0;
 	if (use_maps) {
 		vec3 orm = texture(orm_texture, UV).rgb;
 		AO = orm.r;
-		AO_LIGHT_AFFECT = 0.3;
+		// The viewmodel casts no shadows on itself, and the renderer
+		// reflects the sky on every face, so the inside of a handguard
+		// lit up through its vents as if it stood in the open (silver
+		// crescents in the M4's vents). Texels baked as enclosed (no
+		// occlusion left: tools/weapon_finish.py `rail_inside`, and a
+		// source pack's deepest crevices) take their occlusion on direct
+		// light in full and lose most of their reflection.
+		open_face = smoothstep(0.02, 0.1, orm.r);
+		AO_LIGHT_AFFECT = mix(1.0, 0.3, open_face);
 		occlusion = orm.r;
 		ROUGHNESS = orm.g;
 		METALLIC = orm.b;
@@ -97,7 +106,7 @@ void fragment() {
 		ROUGHNESS = roughness;
 		METALLIC = metallic;
 	}
-	SPECULAR = 0.5 * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a);
+	SPECULAR = 0.5 * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a) * mix(0.1, 1.0, open_face);
 	EMISSION = glow;
 	if (viewmodel_key.w > 0.0) {
 		EMISSION += viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC, occlusion);

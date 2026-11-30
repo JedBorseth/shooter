@@ -279,9 +279,15 @@ WEAPONS = {
                 {"zone": "magazine", "parts": ["Magazine"]},
                 # The quad rail round the barrel is aluminium, black inside
                 # its vents and slots (walls facing a wall within 12 mm) and
-                # on the heat shield the vents look onto (within 23 mm of
-                # the bore); the barrel, the front sight, and the flash hider
-                # are steel.
+                # on the heat shield (within 23 mm of the bore). Its tube's
+                # inside is enclosed (`rail_inside`): the barrel and the
+                # heat shield the vents look onto (within 18 mm of the
+                # bore, under the rail) and the plates' inner faces (facing
+                # the bore). The barrel ahead of the rail, the front sight,
+                # and the flash hider are steel.
+                {"zone": "rail_inside", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_below": 0.018},
+                {"zone": "rail_inside", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_below": 0.023,
+                 "facing_bore": 0.7},
                 {"zone": "hole_wall", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014,
                  "bore_radius_below": 0.023},
                 {"zone": "hole_wall", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014,
@@ -518,6 +524,15 @@ WEAPONS = {
         # into ragged white chips. The number goes; the mount is black.
         "inpaint": [(1052, 961, 1076, 980)],
         "recoat": [(985, 950, 1140, 1085)],
+        # The mount's rear face itself (its UV outline): the pack's lighter
+        # paint inside it, along its top corners and its lower edge, still
+        # showed as small white chips; it takes the face's own coat.
+        "recoat_faces": [[
+            (1035, 956), (1091, 956), (1104, 967), (1104, 970), (1093, 982), (1103, 985), (1121, 991),
+            (1135, 1007), (1135, 1070), (1125, 1079), (1121, 1079), (1121, 1010), (1114, 1002),
+            (1012, 1002), (1005, 1010), (1005, 1079), (1001, 1079), (990, 1071), (991, 1007),
+            (1004, 991), (1023, 985), (1033, 982), (1033, 974), (1022, 970), (1022, 967),
+        ]],
         "normal_dx": True,
         # An MP5A5 is 700 mm long with its stock out; 9x19 mm rounds.
         "scale": 0.98,
@@ -558,6 +573,15 @@ WEAPONS = {
         # row), which read as a seam down the rail under the aimed eye:
         # painted over with the lower half's teeth beside it.
         "erase": [(0, 899, 929, 909, 0, 8)],
+        # The teeth's rear faces, which the aimed eye looks straight at down
+        # the rail, carry the same split on their own patches (each tooth
+        # side's strip): a light and a dark texel row across the middle,
+        # a crease in the normal map that read as a line down every slot.
+        # The rows either side of it are filled across it.
+        "grooves": [
+            (1292, 1036, 1362, 1041), (1292, 1160, 1373, 1165), (1, 1841, 86, 1846), (101, 1822, 201, 1827),
+            (53, 1935, 148, 1940), (1652, 1116, 1726, 1121), (1976, 872, 2047, 877), (1854, 1437, 1931, 1442),
+        ],
         "normal_dx": True,
         "scale": 1.08,
         "cartridge": 1,
@@ -2285,6 +2309,20 @@ def inpaint(pixels: np.ndarray, box: tuple):
     pixels[r0:r1, x0:x1] = left[:, None] * (1.0 - t) + right[:, None] * t
 
 
+def inpaint_rows(pixels: np.ndarray, box: tuple, columns: np.ndarray):
+    """Fills a box of the atlas (as `inpaint`) column by column between the
+    texels above and below it, in the chosen `columns` only: a groove the
+    pack bakes across a strip where it splits a face into two islands."""
+    x0, y0, x1, y1 = box
+    size = pixels.shape[0]
+    r0, r1 = size - y1, size - y0
+    low, high = pixels[r0 - 1, x0:x1], pixels[r1, x0:x1]
+    t = ((np.arange(r1 - r0) + 1.0) / (r1 - r0 + 1.0))[:, None, None]
+    fill = low[None] * (1.0 - t) + high[None] * t
+    region = pixels[r0:r1, x0:x1]
+    region[:, columns] = fill[:, columns]
+
+
 def recoat(color: np.ndarray, orm: np.ndarray, box: tuple):
     """Paints the pack's bare-steel texels inside a box (as `inpaint`) in the
     coat beside them (the box's median coated colour and roughness): a
@@ -2304,6 +2342,35 @@ def recoat(color: np.ndarray, orm: np.ndarray, box: tuple):
     o[..., 1][bare] = np.median(o[..., 1][coat])
     o[..., 2][bare] = np.median(o[..., 2][coat])
     log(f"  recoated {bare.mean():.0%} of a box")
+
+
+def inside_polygon(size: int, points: list) -> np.ndarray:
+    """A mask of the atlas texels (rows from the bottom, as the maps are
+    stored) whose centres lie inside a polygon of texel points (x, y from
+    the top-left corner)."""
+    pts = np.asarray(points, np.float64)
+    ys, xs = np.mgrid[0:size, 0:size]
+    x, y = xs + 0.5, (size - 1 - ys) + 0.5
+    inside = np.zeros((size, size), bool)
+    for (ax, ay), (bx, by) in zip(pts, np.roll(pts, -1, axis=0)):
+        crosses = (ay > y) != (by > y)
+        at = ax + (y - ay) * (bx - ax) / np.where(by == ay, 1.0, by - ay)
+        inside ^= crosses & (x < at)
+    return inside
+
+
+def recoat_face(color: np.ndarray, orm: np.ndarray, points: list, lighter: float = 0.04):
+    """Paints the texels inside a face's UV outline (`inside_polygon`) that
+    are lighter than its coat in that coat (the median colour, roughness,
+    and metal inside it): the pack's light paint and outline texels that
+    the low-poly face's UVs take in at its edges and show as white chips."""
+    mask = inside_polygon(color.shape[0], points)
+    lum = color[..., :3].mean(axis=2)
+    coat = float(np.median(lum[mask]))
+    chips = mask & (lum > coat + lighter)
+    color[chips] = np.median(color[mask], axis=0)
+    orm[chips] = np.median(orm[mask], axis=0)
+    log(f"  recoated {chips.sum()} of {mask.sum()} face texels")
 
 
 def checkered_grips(color, normal, orm, info: dict):
@@ -2465,8 +2532,13 @@ def pack_maps(spec: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     for box in spec.get("inpaint", []):
         for maps in (color, normal, orm):
             inpaint(maps, box)
+    for box in spec.get("grooves", []):
+        for maps in (color, normal, orm):
+            inpaint_rows(maps, box, np.ones(box[2] - box[0], bool))
     for box in spec.get("recoat", []):
         recoat(color, orm, box)
+    for points in spec.get("recoat_faces", []):
+        recoat_face(color, orm, points)
     if "grips" in spec:
         color, normal, orm = checkered_grips(color, normal, orm, spec["grips"])
     # Weapon steel is blued, parkerised, or worn, never polished: below
@@ -2734,6 +2806,9 @@ def build_modelled(key: str):
     finish["handled"] = [(tuple(points[name]), reach) for name, reach in getattr(tool, "HANDLED", {}).items()]
     # And where it rubs against kit (`RUBBED`, the same way).
     finish["rubbed"] = [(tuple(points[name]), reach) for name, reach in getattr(tool, "RUBBED", {}).items()]
+    # And places that are not markers (`rub_points`: name: (point, reach)).
+    if hasattr(tool, "rub_points"):
+        finish["rubbed"] += [(tuple(point), reach) for point, reach in tool.rub_points().values()]
     for obj in objects.values():
         weapon_finish.assign_zones(obj, finish, None)
     bpy.context.view_layer.update()
