@@ -300,7 +300,8 @@ FINISH_EXTRA = {"acog": {}, "reddot": {"wear_gain": 0.45}}
 MARKINGS = {
     # The magnification on the left of the prism housing.
     "acog": [{"text": "2.5X", "at": (0.022, -0.0085), "size": 0.0050}],
-    "reddot": [],
+    # The dot's size on the left of the body, under the hood.
+    "reddot": [{"text": "2 MOA", "at": (-0.002, -0.0117), "size": 0.0024}],
 }
 
 

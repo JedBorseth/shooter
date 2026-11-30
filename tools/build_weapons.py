@@ -1653,7 +1653,11 @@ SCOPE_FINISH = {
     "wear_gain": 0.4,
     "wear_radius": 0.003,
     "scratch_depth": 0.06,
-    "markings": [{"text": "3.5-10 X 40", "at": (0.098, 0.0), "side": "-x", "size": 0.0042}],
+    # Satin, with Metal038's polishing marks in the sheen: matte and even,
+    # the tube read as a plastic pipe.
+    "scans": True,
+    "rough_shift": -0.14,
+    "markings": [{"text": "3.5-10 X 40", "at": (0.098, 0.0), "side": "-x", "size": 0.0055}],
     "font": REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf",
 }
 # Painted part maps (the scope, a drum), waiting for `build` to save them
@@ -3063,9 +3067,11 @@ ATTACHMENT_FINISH = {
         "heat": {"y": (0.07, 0.165), "color": (0.2, 0.16, 0.12), "strength": 0.75},
         "font": REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf",
     },
+    # The support hand closes round the grip (polish and smudges) and the
+    # end cap knocks on walls and cover (worn edges).
     "foregrip": {"default": "polymer", "zones": [{"zone": z, "parts": [z]} for z in ("polymer", "steel")],
                  "unwrap": True, "scans": True, "seam_fix": "edges", "uv_margin": 6.0, "wear_radius": 0.0012,
-                 "scratch_depth": 0.08},
+                 "scratch_depth": 0.08, "handled": [((0.0, 0.0, -0.06), 0.06)], "rubbed": [((0.0, 0.0, -0.105), 0.025)]},
 }
 
 
