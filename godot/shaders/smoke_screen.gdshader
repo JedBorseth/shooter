@@ -80,6 +80,12 @@ uniform float variation = 0.0;
 uniform float ragged = 0.0;
 /// Mip bias for the flipbook: above 0 softens each billow's lobes.
 uniform float soften = 0.0;
+/// More mip bias as a billow thins out (its alpha over its life falls from
+/// 1 to 0): a fading billow blurs and dissipates instead of keeping the
+/// flipbook's crisp lobed outline, which over a thinning frag column read as
+/// a faint sheet with hard arc-shaped edges; its rim fade also widens toward
+/// its middle. 0 keeps the outline and the rim.
+uniform float fade_soften = 0.0;
 /// How far each billow's own light is pulled toward an even middle grey (0
 /// to 1). A billow's thick middle shades itself and its thin rim glows, which
 /// outlines every ball in a bank; flattened, neighbouring billows blend into
@@ -163,11 +169,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 tex = texture(flipbook, UV, soften);
-	vec4 tex_b = texture(flipbook_b, UV, soften);
+	float thinning = fade_soften > 0.0 ? 1.0 - clamp(COLOR.a, 0.0, 1.0) : 0.0;
+	float bias = soften + fade_soften * thinning;
+	vec4 tex = texture(flipbook, UV, bias);
+	vec4 tex_b = texture(flipbook_b, UV, bias);
 	if (blend > 0.0) {
-		tex = mix(tex, texture(flipbook, next_uv, soften), blend);
-		tex_b = mix(tex_b, texture(flipbook_b, next_uv, soften), blend);
+		tex = mix(tex, texture(flipbook, next_uv, bias), blend);
+		tex_b = mix(tex_b, texture(flipbook_b, next_uv, bias), blend);
 	}
 	float mean = mix(sixway_ambient(tex, tex_b), 0.38, flatten);
 #if SIXWAY_PIXEL
@@ -189,7 +197,9 @@ void fragment() {
 	float density = clamp((tex.a - cut) / max(1.0 - cut, 0.05), 0.0, 1.0);
 	// A billow grown large shows its frame's square edge where the cloud
 	// reaches it: fade every billow out toward the rim of its quad.
-	float rim = 1.0 - smoothstep(0.72, 1.0, length(corner_uv * 2.0 - 1.0));
+	// A thinning billow (`fade_soften`) fades from much nearer its middle,
+	// so its blurred outline never meets the quad's round edge as an arc.
+	float rim = 1.0 - smoothstep(mix(0.72, 0.15, thinning), 1.0, length(corner_uv * 2.0 - 1.0));
 	ALPHA = min(density * opacity * thick, 1.0) * COLOR.a * ground * rim;
 #if SOFT_EDGE
 	float raw = texture(depth_tex, SCREEN_UV).r;

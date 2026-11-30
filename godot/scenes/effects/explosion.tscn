@@ -164,6 +164,7 @@ shader_parameter/opacity = 0.85
 shader_parameter/frame_rate = 3.0
 shader_parameter/size_scale = 1.0
 shader_parameter/ground_fade = 0.5
+shader_parameter/fade_soften = 2.0
 
 [sub_resource type="QuadMesh" id="Mesh_column"]
 material = SubResource("Mat_dust")
