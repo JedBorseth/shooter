@@ -312,6 +312,13 @@ def _ellipsoid(p, c, radii, rot):
     return k0 * (k0 - 1.0) / np.maximum(k1, 1e-9)
 
 
+def _rbox(p, c, half, rot, r):
+    """Distance to a box (`half` extents along `rot`'s columns) with its edges
+    rounded by `r`."""
+    q = np.abs((p - c) @ rot) - (np.asarray(half) - r)
+    return np.linalg.norm(np.maximum(q, 0.0), axis=1) + np.minimum(q.max(axis=1), 0.0) - r
+
+
 def _smin(a, b, k):
     if k <= 0:
         return np.minimum(a, b)
@@ -352,6 +359,12 @@ def sculpt_pieces(js) -> list[tuple]:
         r = max(radii) + k
         out.append((lambda p, c=c, radii=radii, rot=rot: _ellipsoid(p, c, radii, rot), (c - r, c + r), k, sub))
 
+    def box(c, half, toward=(0.0, 1.0, 0.0), r=0.01, k=0.015):
+        c = np.asarray(c, float)
+        rot = _frame(toward)
+        e = float(np.linalg.norm(half)) + k
+        out.append((lambda p, c=c, half=half, rot=rot, r=r: _rbox(p, c, half, rot, r), (c - e, c + e), k, False))
+
     fwd = (0.0, 1.0, 0.0)
     # Trunk: the ribcage, deep and keeled down to the elbows and widest
     # behind the shoulders; the forechest; the last ribs sweeping up; a
@@ -376,22 +389,37 @@ def sculpt_pieces(js) -> list[tuple]:
     # the stop to the nose, its top line sloping gently down and its lip
     # line nearly level, so the head narrows and shallows to the nose; the
     # upper lips (flews) hang a little at the corners.
-    ell((0, 0.585, 0.79), (0.065, 0.056, 0.045), (0, 1, -0.1), k=0.02)
-    ell((0, 0.545, 0.795), (0.03, 0.028, 0.035), fwd, k=0.02)
+    # The cranium: broad and flat-topped between the ears, a low crest down
+    # the middle, the occiput behind.
+    ell((0, 0.585, 0.788), (0.066, 0.06, 0.04), (0, 1, -0.1), k=0.02)
+    ell((0, 0.575, 0.808), (0.05, 0.012, 0.018), (0, 1, -0.15), k=0.012)
+    ell((0, 0.545, 0.795), (0.03, 0.03, 0.035), fwd, k=0.02)
     for sx in (1.0, -1.0):
+        # The brow over each eye, the cheekbone (zygomatic arch) flaring out
+        # under and behind it, and the jaw muscle under the arch: from the
+        # front the head is a wedge, broad at the cheeks, narrowing to the
+        # muzzle.
         ell((0.03 * sx, 0.635, 0.806), (0.02, 0.016, 0.008), fwd, k=0.014)
-        ell((0.046 * sx, 0.632, 0.768), (0.035, 0.013, 0.016), (0, 1, -0.15), k=0.014)
-        ell((0.045 * sx, 0.6, 0.752), (0.03, 0.022, 0.028), (0, 1, -0.3), k=0.02)
-    for k in range(7):
-        t = k / 6
-        y = 0.655 + t * (0.79 - 0.655)
-        top = 0.8 - t * (0.8 - 0.756)
-        bottom = 0.722 - t * (0.722 - 0.712)
-        half_w = 0.034 - t * (0.034 - 0.016)
-        ell((0, y, (top + bottom) / 2), (0.02, half_w, (top - bottom) / 2), fwd, k=0.016)
+        ell((0.048 * sx, 0.618, 0.768), (0.04, 0.012, 0.015), (0.25 * sx, 1, -0.1), k=0.024)
+        ell((0.04 * sx, 0.598, 0.745), (0.03, 0.014, 0.024), (0, 1, -0.3), k=0.025)
+    # The face between the cheeks and the muzzle, so the head runs from the
+    # cheekbones into the muzzle as one wedge, not a tube between two pods.
+    box((0, 0.63, 0.758), (0.03, 0.04, 0.034), fwd, r=0.018, k=0.022)
+    # The muzzle: a tapering box from the stop to the nose, flat on top (the
+    # bridge of the nose) and on the sides, its top line sloping gently down
+    # and its lip line nearly level; then the nose pad, a little wider than
+    # the muzzle's end and flat in front.
+    for k in range(6):
+        t = k / 5
+        y = 0.655 + t * (0.775 - 0.655)
+        top = 0.797 - t * (0.797 - 0.757)
+        bottom = 0.721 - t * (0.721 - 0.713)
+        half_w = 0.034 - t * (0.034 - 0.019)
+        box((0, y, (top + bottom) / 2), (0.014, half_w, (top - bottom) / 2), fwd, r=0.011 - 0.003 * t, k=0.016)
+    box((0, 0.786, 0.737), (0.009, 0.0205, 0.0165), fwd, r=0.008, k=0.008)
     for sx in (1.0, -1.0):
-        cone((0.025 * sx, 0.66, 0.725), (0.012 * sx, 0.76, 0.716), 0.011, 0.006, k=0.012)
-    ell((0, 0.798, 0.735), (0.014, 0.019, 0.017), fwd, k=0.008)
+        # The upper lips (flews) hanging a little at the corners.
+        cone((0.024 * sx, 0.66, 0.724), (0.014 * sx, 0.765, 0.716), 0.01, 0.006, k=0.012)
     for side, sx in (("l", 1.0), ("r", -1.0)):
         S = np.array([sx, 1.0, 1.0])
         sh, el, wr, ft = (j[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist", "fore_toe"))
@@ -403,12 +431,14 @@ def sculpt_pieces(js) -> list[tuple]:
         ell(np.array([0.072, 0.35, 0.6]) * S, (0.085, 0.02, 0.05), (0, 0.3, -1), k=0.04)
         cone(sh, el, 0.05, 0.03, k=0.03)
         ell(np.array([0.1, 0.25, 0.42]) * S, (0.075, 0.032, 0.04), (0, -0.25, -1), k=0.03)
-        ell(el + np.array([0, -0.012, 0.006]), (0.022, 0.02, 0.02), k=0.012)
-        cone(el + np.array([0, 0.008, -0.01]), el + (wr - el) * 0.55, 0.026, 0.018, k=0.02)
-        cone(el + (wr - el) * 0.55, wr, 0.017, 0.014, k=0.015)
-        ell(wr, (0.017, 0.019, 0.017), k=0.01)
-        cone(wr, ft + np.array([0, -0.01, 0.012]), 0.014, 0.015, k=0.012)
-        ell(ft + np.array([0, -0.002, 0.0]), (0.025, 0.022, 0.016), fwd, k=0.012)
+        ell(el + np.array([0, -0.014, 0.006]), (0.026, 0.024, 0.024), k=0.012)
+        cone(el + np.array([0, 0.008, -0.01]), el + (wr - el) * 0.55, 0.035, 0.024, k=0.02)
+        cone(el + (wr - el) * 0.55, wr, 0.023, 0.019, k=0.015)
+        # The wrist's knob (the carpal pad behind it), then the pastern.
+        ell(wr + np.array([0, -0.003, 0.0]), (0.021, 0.023, 0.022), k=0.01)
+        ell(wr + np.array([0, -0.02, 0.004]), (0.01, 0.012, 0.012), k=0.008)
+        cone(wr, ft + np.array([0, -0.01, 0.012]), 0.017, 0.017, k=0.012)
+        ell(ft + np.array([0, -0.002, 0.0]), (0.027, 0.026, 0.017), fwd, k=0.012)
         # Hind leg: the haunch (gluteals over the hip), the thigh broad and
         # deep, the quadriceps in front of the femur and the hamstrings
         # behind it, the stifle, the gaskin with the calf muscle bulging at
@@ -425,11 +455,11 @@ def sculpt_pieces(js) -> list[tuple]:
         ell(st, (0.03, 0.028, 0.03), k=0.015)
         gas = st + (hk - st) * 0.3 + np.array([0, -0.022, 0])
         ell(gas, (0.065, 0.026, 0.032), hk - st, k=0.025)
-        cone(st + (hk - st) * 0.2, hk + np.array([0, 0.008, 0.0]), 0.026, 0.015, k=0.015)
+        cone(st + (hk - st) * 0.2, hk + np.array([0, 0.008, 0.0]), 0.03, 0.019, k=0.015)
         cone(gas + np.array([0, -0.022, -0.02]), hk + np.array([0, -0.026, 0.012]), 0.009, 0.007, k=0.01)
-        ell(hk + np.array([0, -0.022, 0.006]), (0.016, 0.014, 0.014), k=0.008)
-        cone(hk, ht + np.array([0, -0.012, 0.014]), 0.015, 0.014, k=0.012)
-        ell(ht + np.array([0, -0.002, 0.0]), (0.025, 0.022, 0.016), fwd, k=0.012)
+        ell(hk + np.array([0, -0.022, 0.006]), (0.019, 0.017, 0.017), k=0.008)
+        cone(hk, ht + np.array([0, -0.012, 0.014]), 0.018, 0.017, k=0.012)
+        ell(ht + np.array([0, -0.002, 0.0]), (0.027, 0.026, 0.017), fwd, k=0.012)
     # The belly tucked up hard behind the ribs, and the flank's hollow in
     # front of the thigh.
     ell((0, -0.09, 0.455), (0.15, 0.16, 0.08), (0, 1, 0.25), k=0.03, sub=True)
@@ -569,8 +599,8 @@ def sculpt_jaw(js) -> bpy.types.Object:
     root, chin = j["jaw_root"], j["chin"]
     for sx in (1.0, -1.0):
         # Each half of the mandible, deep at the angle under the ear.
-        cone(np.array([0.03 * sx, 0.615, 0.692]), np.array([0.008 * sx, 0.765, 0.696]), 0.02, 0.01, k=0.012)
-        cone(np.array([0.032 * sx, 0.6, 0.7]), np.array([0.03 * sx, 0.64, 0.685]), 0.022, 0.018, k=0.012)
+        cone(np.array([0.03 * sx, 0.615, 0.694]), np.array([0.009 * sx, 0.765, 0.698]), 0.016, 0.008, k=0.01)
+        cone(np.array([0.032 * sx, 0.6, 0.7]), np.array([0.03 * sx, 0.64, 0.688]), 0.02, 0.015, k=0.012)
     cone(np.array([0, 0.75, 0.696]), np.array([0, 0.778, 0.699]), 0.012, 0.009, k=0.01)
     # The flat top: cut off above the lip line.
     top = np.array([0.0, (root[1] + chin[1]) / 2, max(root[2], chin[2]) + 0.03])
@@ -662,33 +692,41 @@ def tube(points, radius, sides=6):
 
 
 def ear(sx) -> tuple[list, list]:
-    """A pointed ear, swept back and cupped, with a torn notch, 3 mm thick."""
-    rows = 6
+    """An ear at the top corner of the skull: a broad, rounded triangle set
+    back and tipped out, its opening facing forward and a little out (so
+    head-on it reads as an ear, not a spike), deeply cupped, its tip folded
+    a little forward, with a torn notch; 3 mm thick."""
+    rows, cols = 7, 5
     verts, faces = [], []
-    root = Vector((0.042 * sx, 0.57, 0.81))
+    root = Vector((0.045 * sx, 0.565, 0.812))
+    # Up the ear: out to the side, back, and up; across it, side to side,
+    # turned so the opening looks forward and out.
+    up = Vector((0.026 * sx, -0.016, 0.06))
+    facing = Vector((0.45 * sx, 1.0, 0.0)).normalized()
+    across = Vector((1.0, -0.45 * sx, 0.0)).normalized()
     for r in range(rows):
         t = r / (rows - 1)
-        width = 0.046 * (1.0 - t) ** 0.7 + 0.002
-        if 0.45 < t < 0.7:
-            width *= 0.55  # the tear
-        up = Vector((0.03 * sx, -0.04, 0.115)) * t
-        for c, s in enumerate((-1.0, 0.0, 1.0)):
-            cup = -0.008 * (1.0 - s * s) * (1.0 - t)
-            p = root + up + Vector((cup * sx * 0.3, s * width, cup))
+        width = 0.054 * (1.0 - t) ** 0.6 + 0.004
+        if 0.5 < t < 0.72:
+            width *= 0.6  # the tear
+        fold = facing * 0.012 * max(t - 0.6, 0.0) / 0.4
+        for c in range(cols):
+            s_ = (c / (cols - 1)) * 2.0 - 1.0
+            cup = 0.013 * (1.0 - s_ * s_) * (1.0 - 0.6 * t)
+            p = root + up * t + across * (s_ * width * 0.5) - facing * cup + fold
             verts.append(p)
     for r in range(rows - 1):
-        for c in range(2):
-            a = r * 3 + c
-            faces.append((a, a + 1, a + 4, a + 3))
-    # Thickness.
+        for c in range(cols - 1):
+            a_ = r * cols + c
+            faces.append((a_, a_ + 1, a_ + cols + 1, a_ + cols))
     n = len(verts)
-    off = Vector((0.003 * sx, 0.0, 0.0))
-    verts += [v - off for v in verts]
+    off = -facing * 0.003
+    verts += [v + off for v in verts]
     faces += [tuple(i + n for i in reversed(f)) for f in faces]
     for r in range(rows - 1):
-        for c in (0, 2):
-            a, b = r * 3 + c, (r + 1) * 3 + c
-            faces.append((a, b, b + n, a + n) if c == 0 else (b, a, a + n, b + n))
+        for c in (0, cols - 1):
+            a_, b_ = r * cols + c, (r + 1) * cols + c
+            faces.append((a_, b_, b_ + n, a_ + n) if c == 0 else (b_, a_, a_ + n, b_ + n))
     return verts, faces
 
 
