@@ -104,6 +104,9 @@ const SPECS := {
 	},
 }
 
+## How far a live fire light reaches below High, of its full range.
+const MEDIUM_REACH := 0.7
+
 static var _flame_mat: ShaderMaterial
 static var _smoke_mat: ShaderMaterial
 static var _ember_mat: ShaderMaterial
@@ -118,6 +121,7 @@ static var _noise_tex: NoiseTexture2D
 var _light: OmniLight3D
 var _flames: GPUParticles3D
 var _base_energy := 0.0
+var _base_range := 1.0
 var _phase := 0.0
 var _flicker := 0.5
 var _rng := RandomNumberGenerator.new()
@@ -165,6 +169,13 @@ func _apply_preset(settings: Node) -> void:
 	if _light != null:
 		var show_light := keep_light_on_low or preset != GraphicsQuality.Preset.LOW
 		_light.visible = show_light
+		# Below High the live light reaches 70% as far. With its steep falloff
+		# the outer 30% carried only a few percent of its light, and on the
+		# GTX 1060 a fire's reach is what its clustered lighting costs (the
+		# catwalk view lies inside three of them).
+		_light.omni_range = (
+			_base_range * (1.0 if preset == GraphicsQuality.Preset.HIGH else MEDIUM_REACH)
+		)
 	if _flames != null:
 		_flames.amount_ratio = 0.65 if preset == GraphicsQuality.Preset.LOW else 1.0
 
@@ -348,6 +359,7 @@ func _add_light(spec: Dictionary) -> void:
 	light.light_bake_mode = Light3D.BAKE_DISABLED
 	light.shadow_enabled = false
 	light.omni_range = float(spec["light_range"])
+	_base_range = light.omni_range
 	light.omni_attenuation = 1.35
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 18.0
