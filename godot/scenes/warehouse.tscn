@@ -171,6 +171,7 @@
 [ext_resource type="Texture2D" uid="uid://ccca4su37k8d3" path="res://assets/textures/zombies/burned_concrete_albedo.png" id="fire_concrete"]
 [ext_resource type="Texture2D" uid="uid://k85pug2ce8kp" path="res://assets/textures/zombies/burned_concrete_normal.png" id="fire_concrete_n"]
 [ext_resource type="Script" uid="uid://np5oopsjqiej" path="res://scripts/warehouse_atmosphere.gd" id="w3_atmos"]
+[ext_resource type="Texture2D" uid="uid://ciuhyrkhp8jij" path="res://assets/textures/effects/scorch_albedo.png" id="w4_ash_scorch"]
 [ext_resource type="PackedScene" uid="uid://c1pys2gse8hwi" path="res://assets/props/warehouse_photo/stack_tall_b.gltf" id="zl_1"]
 [ext_resource type="PackedScene" uid="uid://bgpgvbgqi0k55" path="res://assets/props/warehouse_photo/pallet_rack_orange.gltf" id="zl_2"]
 [ext_resource type="PackedScene" uid="uid://djsjgvw4nl2hp" path="res://assets/props/warehouse_photo/stack_wide_c.gltf" id="zl_3"]
@@ -53371,6 +53372,96 @@ transform = Transform3D(0.743145, 0, 0.669131, 0, 1, 0, -0.669131, 0, 0.743145, 
 size = Vector3(2.6, 0.42, 2.6)
 texture_albedo = ExtResource("zl_46")
 modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchBreach1" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2002874260]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 10.4, 0, 2.8)
+size = Vector3(6.4, 0.42, 5.6)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchBreach2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1968116217]
+transform = Transform3D(-0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, -0.258819, 12.2, 0, 4.4)
+size = Vector3(5, 0.42, 4.4)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchStart1" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=91691706]
+transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 21.2, 0, -16.5)
+size = Vector3(4.8, 0.42, 4.2)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchStart2" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1988457182]
+transform = Transform3D(0.139173, 0, 0.990268, 0, 1, 0, -0.990268, 0, 0.139173, 33.2, 0, -18.2)
+size = Vector3(3.7, 0.42, 3.3)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchPad" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1762644488]
+transform = Transform3D(-0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, -0.984808, 33.2, 0, -31.8)
+size = Vector3(5, 0.42, 4.4)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchProd" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=450510857]
+transform = Transform3D(0.573576, 0, -0.819152, 0, 1, 0, 0.819152, 0, 0.573576, -9, 0, -18.5)
+size = Vector3(4, 0.42, 3.5)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchDock" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=2026284066]
+transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, -11.8, -1.25, 38.8)
+size = Vector3(5.3, 0.42, 4.6)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchSedan" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1636496981]
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -8.5, 0.05, -35)
+size = Vector3(5.9, 0.42, 5.2)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
+normal_fade = 0.5
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 6.0
+
+[node name="AshScorchTyres" type="Decal" parent="ZombiesLayout/Apocalypse/Decals" unique_id=1846755203]
+transform = Transform3D(-0.819152, 0, 0.573576, 0, 1, 0, -0.573576, 0, -0.819152, -30.6, 0.05, -30.5)
+size = Vector3(5.5, 0.42, 4.8)
+texture_albedo = ExtResource("w4_ash_scorch")
+modulate = Color(1, 1, 1, 0.95)
 normal_fade = 0.5
 distance_fade_enabled = true
 distance_fade_begin = 18.0

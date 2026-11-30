@@ -156,6 +156,10 @@ SCORCH_ROUND = ART + "scorch_decal_1.png"
 SCORCH_LONG = ART + "scorch_decal_2.png"
 SOOT_PLUME = ART + "soot_plume_wall_decal_1.png"
 BLOOD_POOL = ART + "blood_pool_decal_1.png"
+# The soft, round soot of a burn (tools/build_combat_fx.py, CC0), laid under
+# every ash pile so the pile's charcoal rim settles into soot rather than
+# ending at a line on the floor.
+ASH_SCORCH = "res://assets/textures/effects/scorch_albedo.png"
 ZOMB_BLOOD = [f"res://assets/textures/zombies/blood_smear_decal_{i}.png" for i in (1, 2, 3)]
 
 DIRECT_DECALS = [
@@ -172,6 +176,16 @@ DIRECT_DECALS = [
     ("ScorchDockDebris", SCORCH_LONG, "", "", -11.8, -1.25, 38.8, "down", 3.4, 3.0, 110, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchFieldSedan", SCORCH_LONG, "", "", -8.5, 0.05, -35.8, "down", 4.6, 3.8, 0, (1.0, 1.0, 1.0, 0.9)),
     ("ScorchFieldPower", SCORCH_ROUND, "", "", -29.8, 0.05, -24.8, "down", 2.6, 2.6, 42, (1.0, 1.0, 1.0, 0.9)),
+    # --- Soft soot under each ash pile (4.4 m a unit of the pile's scale) ---
+    ("AshScorchBreach1", ASH_SCORCH, "", "", 10.4, 0.0, 2.8, "down", 6.4, 5.6, 15, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchBreach2", ASH_SCORCH, "", "", 12.2, 0.0, 4.4, "down", 5.0, 4.4, 105, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchStart1", ASH_SCORCH, "", "", 21.2, 0.0, -16.5, "down", 4.8, 4.2, 40, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchStart2", ASH_SCORCH, "", "", 33.2, 0.0, -18.2, "down", 3.7, 3.3, 82, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchPad", ASH_SCORCH, "", "", 33.2, 0.0, -31.8, "down", 5.0, 4.4, 190, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchProd", ASH_SCORCH, "", "", -9.0, 0.0, -18.5, "down", 4.0, 3.5, -55, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchDock", ASH_SCORCH, "", "", -11.8, -1.25, 38.8, "down", 5.3, 4.6, 25, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchSedan", ASH_SCORCH, "", "", -8.5, 0.05, -35.0, "down", 5.9, 5.2, 60, (1.0, 1.0, 1.0, 0.95)),
+    ("AshScorchTyres", ASH_SCORCH, "", "", -30.6, 0.05, -30.5, "down", 5.5, 4.8, 145, (1.0, 1.0, 1.0, 0.95)),
     # --- Rising soot & fire-stain decals on walls ---
     ("SootWallStartN1", SOOT_PLUME, "", "", 21.8, 2.4, -26.0, "-z", 3.4, 3.6, 0, (1.0, 1.0, 1.0, 0.9)),
     ("SootWallStartN2", SOOT_PLUME, "", "", 32.8, 2.8, -26.0, "-z", 3.6, 3.4, 0, (1.0, 1.0, 1.0, 0.9)),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build reproducible charred/apocalyptic Blender props for Warehouse Zombies.
 
-    blender -b --python tools/build_warehouse_apocalypse_props.py
+    blender -b --python tools/build_warehouse_apocalypse_props.py [-- name ...]
 
 Writes glTF scenes to godot/assets/props/warehouse_apocalypse/ and rewrites
 their image URIs to reference shared textures under godot/assets/textures/.
@@ -392,44 +392,96 @@ def build_burnt_crate() -> None:
 
 
 def build_ash_pile() -> None:
-    """Low sculpted ash & cinder mound (~2.4 x 2.0 x 0.22 m) with charred timber chunks."""
+    """Low ash and cinder mound (~2.6 x 2.2 m, 0.2 m at its crown) where
+    something burned down to nothing.
+
+    The mound is a fine, smooth-shaded mesh (12 rings of 64) whose ragged rim
+    sinks just under the floor, so the floor cuts its outline along a broken,
+    wandering line instead of a polygon's straight edges, and its vertex
+    colour darkens from pale ash at the crown to charcoal at the rim, where it
+    meets the soft scorch decal laid under every pile
+    (`tools/warehouse_apocalypse_layout.py`). Cinders and charred timber ends
+    lie half-buried in it."""
     clear_scene()
-    mat_ash = make_fire_damage_material("AshMound", "ash_ground", roughness=0.98)
+    mat_ash = make_pbr_material(
+        "AshMound", "zombies", (1.0, 1.0, 1.0), rough_mult=0.98, use_vertex_color=True,
+        albedo_override="zombies/ash_ground_albedo.png",
+    )
     mat_char = make_fire_damage_material("AshCharWood", "charred_wood", (0.75, 0.72, 0.68), roughness=0.98)
 
-    bm = bmesh.new()
-    rings = 5
-    segs = 18
     rng = random.Random(308)
-    center_v = bm.verts.new((0.0, 0.0, 0.21))
-    ring_verts = []
+    rings, segs = 12, 64
+    rx, ry = 1.3, 1.1
+    # Two phases per harmonic: the rim wanders like spilled ash, not a star.
+    harm = [(k, rng.uniform(0.02, 0.09) / (1 + k * 0.15), rng.uniform(0, math.tau)) for k in (2, 3, 5, 7, 11, 17)]
+
+    def rim(ang: float) -> float:
+        return 1.0 + sum(a * math.sin(k * ang + ph) for k, a, ph in harm)
+
+    def lump(x: float, y: float) -> float:
+        return (0.018 * math.sin(7.1 * x + 1.3) * math.sin(6.3 * y + 0.4)
+                + 0.010 * math.sin(15.0 * x - 2.0) * math.cos(13.0 * y + 1.1))
+
+    bm = bmesh.new()
+    col = bm.loops.layers.color.new("Col")
+    centre = bm.verts.new((0.0, 0.0, 0.2))
+    shade = {centre: (1.0, 1.0)}
+    rows = []
     for r in range(1, rings + 1):
         frac = r / rings
         row = []
         for s in range(segs):
-            ang = (s / segs) * math.tau
-            wobble = 1.0 + 0.16 * math.sin(ang * 3.0 + 0.5) + 0.11 * math.cos(ang * 5.0 - 0.7)
-            rx = 1.25 * frac * wobble
-            ry = 1.05 * frac * wobble
-            h = 0.21 * ((1.0 - frac) ** 1.45)
-            if r < rings:
-                h = max(0.015, h + rng.uniform(-0.02, 0.025))
-            else:
-                h = 0.0
-            row.append(bm.verts.new((math.cos(ang) * rx, math.sin(ang) * ry, h)))
-        ring_verts.append(row)
+            ang = (s + (0.5 if r % 2 else 0.0)) / segs * math.tau
+            w = rim(ang) * (1.0 + rng.uniform(-0.035, 0.035) * frac)
+            x, y = math.cos(ang) * rx * frac * w, math.sin(ang) * ry * frac * w
+            h = 0.2 * (1.0 - frac) ** 1.6 + lump(x, y) * (1.0 - frac) + rng.uniform(-0.006, 0.006)
+            # The last two rings dip under the slab by varying amounts, so the
+            # floor plane draws the visible edge.
+            if r == rings:
+                h = -0.03
+            elif r == rings - 1:
+                h = rng.uniform(-0.012, 0.01)
+            v = bm.verts.new((x, y, h))
+            # Pale ash at the crown, charcoal toward the rim, mottled; the
+            # outer third thins out to nothing (vertex alpha, drawn with
+            # alpha hash by ash_mound.tres) so it feathers into the soot.
+            g = max(0.2, min(1.0, 1.05 - 0.85 * frac ** 1.7 + rng.uniform(-0.12, 0.08)))
+            fade = min(1.0, max(0.0, (1.0 - frac) / 0.38 + rng.uniform(-0.18, 0.12)))
+            shade[v] = (g, fade)
+            row.append(v)
+        rows.append(row)
 
+    faces = []
     for s in range(segs):
-        sn = (s + 1) % segs
-        f = bm.faces.new((center_v, ring_verts[0][s], ring_verts[0][sn]))
-        f.material_index = 0
+        faces.append(bm.faces.new((centre, rows[0][s], rows[0][(s + 1) % segs])))
     for r in range(rings - 1):
         for s in range(segs):
             sn = (s + 1) % segs
-            f = bm.faces.new((ring_verts[r][s], ring_verts[r + 1][s], ring_verts[r + 1][sn], ring_verts[r][sn]))
-            f.material_index = 0
+            faces.append(bm.faces.new((rows[r][s], rows[r + 1][s], rows[r + 1][sn], rows[r][sn])))
+    for f in faces:
+        f.material_index = 0
+        f.smooth = True
 
-    # Add a few half-buried charred timber splinters
+    # Cinders: lumps of charcoal half sunk in the ash, smooth not faceted.
+    for k in range(26):
+        a = rng.uniform(0, math.tau)
+        d = rng.random() ** 0.8 * 0.85
+        x, y = math.cos(a) * d * rx, math.sin(a) * d * ry
+        frac = d
+        ground = 0.2 * (1.0 - frac) ** 1.6
+        size = rng.uniform(0.025, 0.07)
+        ret = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+        for v in ret["verts"]:
+            n = v.co.copy()
+            v.co = Vector((n.x * size * rng.uniform(1.0, 1.6), n.y * size, n.z * size * 0.6)) * rng.uniform(0.85, 1.1)
+            v.co.rotate(Euler((0.0, 0.0, rng.uniform(0, math.tau))))
+            v.co += Vector((x, y, ground - size * 0.15))
+            shade[v] = (1.0, 1.0)
+        for f in {f for v in ret["verts"] for f in v.link_faces}:
+            f.material_index = 1
+            f.smooth = True
+
+    # Charred timber ends, half buried.
     splinters = [
         ((0.62, 0.07, 0.045), (-0.18, 0.14, 0.14), (0.12, -0.22, 0.45)),
         ((0.48, 0.08, 0.04), (0.28, -0.22, 0.11), (-0.18, 0.16, 1.85)),
@@ -437,7 +489,13 @@ def build_ash_pile() -> None:
         ((0.36, 0.09, 0.05), (0.12, 0.26, 0.13), (-0.12, -0.15, 0.95)),
     ]
     for sz, pos, rot in splinters:
-        add_box(bm, sz, pos, rot, 1)
+        for v in add_box(bm, sz, pos, rot, 1):
+            shade[v] = (1.0, 1.0)
+
+    for f in bm.faces:
+        for loop in f.loops:
+            g, a = shade.get(loop.vert, (1.0, 1.0))
+            loop[col] = (g, g * 0.98, g * 0.95, a)
 
     box_uv(bm, scale=0.85)
     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -624,15 +682,25 @@ def build_charred_debris_chunk() -> None:
     export_gltf("charred_debris_chunk", [obj], [mat_char])
 
 
+BUILDERS = {
+    "charred_beam": lambda: build_charred_beam(),
+    "collapsed_roof_panel": lambda: build_collapsed_roof_panel(),
+    "burnt_pallet": lambda: build_burnt_pallet(),
+    "burnt_crate": lambda: build_burnt_crate(),
+    "ash_pile": lambda: build_ash_pile(),
+    "covered_body": lambda: build_covered_body(),
+    "scattered_paper": lambda: build_scattered_paper(),
+    "charred_debris_chunk": lambda: build_charred_debris_chunk(),
+}
+
+
 def main() -> None:
-    build_charred_beam()
-    build_collapsed_roof_panel()
-    build_burnt_pallet()
-    build_burnt_crate()
-    build_ash_pile()
-    build_covered_body()
-    build_scattered_paper()
-    build_charred_debris_chunk()
+    """Build every prop, or only those named after `--`."""
+    import sys
+
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(BUILDERS)
+    for name in names:
+        BUILDERS[name]()
 
 
 if __name__ == "__main__":
