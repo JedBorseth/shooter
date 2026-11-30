@@ -16,6 +16,10 @@ uniform vec3 tint : source_color = vec3(0.945, 0.975, 1.0);
 uniform vec3 coating : source_color = vec3(0.72, 0.82, 0.87);
 // Lens radius in the mesh's units; the lens is centred on its local origin in XY.
 uniform float radius = 0.0118;
+// Seen off its axis (from the hip, on inspect) coated glass passes less and
+// casts its coating's colour: without it the window read as an empty ring
+// from the hip. None head on, so the aimed picture keeps its clear centre.
+uniform vec3 oblique_tint : source_color = vec3(0.74, 0.83, 0.9);
 
 varying vec2 lens;
 
@@ -30,5 +34,6 @@ void vertex() {
 
 void fragment() {
 	float rim = smoothstep(0.72, 1.0, length(lens));
-	ALBEDO = mix(tint, coating, rim);
+	float off_axis = smoothstep(0.97, 0.75, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	ALBEDO = mix(tint, coating, rim) * mix(vec3(1.0), oblique_tint, off_axis);
 }
