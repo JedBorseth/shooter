@@ -261,16 +261,25 @@ func _view_lanes(turn: float) -> Array:
 	var ahead := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := ahead.cross(Vector3.UP)
 	var eye := _w(STAND) + Vector3.UP * 1.6
-	# High enough to clear the yard's props, so they fly against the sky
-	# (the hardest background for a tracer to read on).
+	# Across the view at 10, 30 and 60 m against the sky (the hardest
+	# background for a tracer to read on), one at 15 m low against the
+	# shaded yard, and one coming past the camera.
 	return [
 		[
-			eye + ahead * 9.0 - right * 16.0 + Vector3.UP * 2.2,
-			eye + ahead * 10.0 + right * 16.0 + Vector3.UP * 2.6
+			eye + ahead * 10.0 - right * 16.0 + Vector3.UP * 2.6,
+			eye + ahead * 10.0 + right * 16.0 + Vector3.UP * 3.2
 		],
 		[
-			eye + ahead * 22.0 - right * 20.0 + Vector3.UP * 5.0,
-			eye + ahead * 24.0 + right * 20.0 + Vector3.UP * 4.0
+			eye + ahead * 30.0 - right * 24.0 + Vector3.UP * 18.0,
+			eye + ahead * 30.0 + right * 24.0 + Vector3.UP * 17.0
+		],
+		[
+			eye + ahead * 60.0 - right * 30.0 + Vector3.UP * 28.0,
+			eye + ahead * 60.0 + right * 30.0 + Vector3.UP * 30.0
+		],
+		[
+			eye + ahead * 15.0 + right * 14.0 + Vector3.UP * 0.2,
+			eye + ahead * 15.0 - right * 14.0 + Vector3.UP * 0.4
 		],
 		[
 			eye + ahead * 30.0 + right * 4.0 + Vector3.UP * 3.0,
@@ -342,10 +351,14 @@ func _capture() -> void:
 		# the Testing Area they fly past the low cover wall; elsewhere the
 		# player turns round to face the open yard.
 		var tracer := get_first_node_in_group("shot_tracer")
-		# On Breakwater, turned a little right and looking up, off the
-		# terminal's canopy, so the lanes cross open sky.
-		var turn := 0.0 if _map == "testing" else PI + 0.25
+		# On Breakwater, turned toward the yard's low east wall and looking up,
+		# clear of the terminal's canopy, so the far lanes cross open sky.
+		var turn := 0.0 if _map == "testing" else 4.3
 		var look_up := 0.05 if _map == "testing" else 0.3
+		if OS.get_environment("FX_TURN").is_valid_float():
+			turn = float(OS.get_environment("FX_TURN"))
+		if OS.get_environment("FX_LOOK_UP").is_valid_float():
+			look_up = float(OS.get_environment("FX_LOOK_UP"))
 		if not _wants("tracers"):
 			tracer = null
 		var lanes := [
@@ -365,7 +378,7 @@ func _capture() -> void:
 					tracer.trace_test_shot("m40", eye, (lane[1] - eye).normalized())
 			_place(turn, look_up)
 			await process_frame
-			if i in [2, 3, 5]:
+			if i in [3, 5, 7]:
 				await _shot("%s_tracers_%02d" % [preset, i])
 		# An explosion in front of the wall, and the scorch it leaves.
 		if effects != null and effects.has_method("explosion") and _wants("explosion"):

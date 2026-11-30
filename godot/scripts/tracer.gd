@@ -7,7 +7,7 @@ extends MeshInstance3D
 
 ## Metres per second. Real rounds are faster; this keeps the streak visible.
 @export var speed: float = 320.0
-@export var length: float = 9.0
+@export var length: float = 14.0
 ## The core's true width in metres; the shader keeps it at least three pixels
 ## wide and draws a glow round it.
 @export var width: float = 0.018
