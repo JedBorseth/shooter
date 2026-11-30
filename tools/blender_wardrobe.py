@@ -1093,8 +1093,11 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     # Each leg's cloth follows its own leg only (blender_characters.legs_by_side).
     low["legs_by_side"] = 0.9
     # Bloused over the boot under a band rigid to the shin (blender_gear.blouses):
-    # the leg there follows the shin alone.
-    low["shin_rigid"] = (BOOT_HEIGHT + 0.045, 0.07)
+    # the leg follows the shin alone up to a hand below the knee. Rigid only
+    # just above the band, the cloth there took the knee's weights, and a
+    # bent knee pulled it back off the band's front, opening a gap that
+    # showed the leg's inside as a black notch.
+    low["shin_rigid"] = (BOOT_HEIGHT + 0.11, 0.08)
     # The waistband follows the pelvis under the belt.
     low["waist_on_hips"] = (waist - 0.12, waist - 0.06)
     high["kind"] = "trousers"
