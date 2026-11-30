@@ -261,7 +261,7 @@ WEAPONS = {
             # Hands round the pistol grip and along the handguard.
             "handled_markers": {"GripRight": 0.06, "GripLeft": 0.1},
             # Anodising wears to bright aluminium on the rail teeth, the
-            # handguard's holes and every sharp edge of a carried carbine.
+            # handguard holes' rims and every sharp edge of a carried carbine.
             "wear_gain": 1.8,
             # Where it rubs: the flash hider and front sight, the magazine
             # well's lips, the trigger guard, the selector.
@@ -277,8 +277,15 @@ WEAPONS = {
                 {"zone": "sight", "parts": ["Sight", "Sight_2"]},
                 {"zone": "sight", "parts": ["Barrel"], "y_above": 0.31, "y_below": 0.37, "z_above": 0.04},
                 {"zone": "magazine", "parts": ["Magazine"]},
-                # The quad rail round the barrel is aluminium; the barrel,
-                # the front sight, and the flash hider are steel.
+                # The quad rail round the barrel is aluminium, black inside
+                # its vents and slots (walls facing a wall within 12 mm) and
+                # on the heat shield the vents look onto (within 23 mm of
+                # the bore); the barrel, the front sight, and the flash hider
+                # are steel.
+                {"zone": "hole_wall", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014,
+                 "bore_radius_below": 0.023},
+                {"zone": "hole_wall", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014,
+                 "facing_within": 0.012},
                 {"zone": "aluminium", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014},
                 {"zone": "steel", "parts": ["Barrel", "Ejector_Lid", "Firemode_Selector", "Trigger",
                                             "Switch1", "Switch2"]},
@@ -505,6 +512,12 @@ WEAPONS = {
         "scene": "pdw9",
         "fbx": CLASSIC / "MP5/SKM_MP5.fbx",
         "textures": [CLASSIC / f"MP5/T_MP5_{s}.png" for s in ("C", "N", "RMAO")],
+        # The claw mount's rear face, right under the aimed eye: the pack
+        # paints an "08" on it (colour and normal map) and outlines the
+        # whole mount in bright bare steel, which its low-poly faces cut
+        # into ragged white chips. The number goes; the mount is black.
+        "inpaint": [(1052, 961, 1076, 980)],
+        "recoat": [(985, 950, 1140, 1085)],
         "normal_dx": True,
         # An MP5A5 is 700 mm long with its stock out; 9x19 mm rounds.
         "scale": 0.98,
@@ -540,6 +553,11 @@ WEAPONS = {
         # magazine; scaled so its rounds are 9x19 mm.
         "fbx": CLASSIC / "Mac10/SKM_Mac10.fbx",
         "textures": [CLASSIC / f"Mac10/T_Mac10_{s}" for s in ("C.png", "N.png", "RMAO.PNG")],
+        # The pack splits the top rail's teeth down the middle into two
+        # islands and bakes the split as a groove (a light and a dark texel
+        # row), which read as a seam down the rail under the aimed eye:
+        # painted over with the lower half's teeth beside it.
+        "erase": [(0, 899, 929, 909, 0, 8)],
         "normal_dx": True,
         "scale": 1.08,
         "cartridge": 1,
@@ -2251,6 +2269,39 @@ def erase(pixels: np.ndarray, patch: tuple, feather: int = 3):
     pixels[r0:r1, x0:x1] = pixels[r0:r1, x0:x1] * (1.0 - weight) + source * weight
 
 
+def inpaint(pixels: np.ndarray, box: tuple):
+    """Fills a box of the atlas (x0, y0, x1, y1 in texels of the
+    TEXTURE_SIZE image from its top-left corner) row by row between the
+    texels either side of it: a pack's painted number on a plain face."""
+    x0, y0, x1, y1 = box
+    size = pixels.shape[0]
+    r0, r1 = size - y1, size - y0
+    left, right = pixels[r0:r1, x0 - 1], pixels[r0:r1, x1]
+    t = ((np.arange(x1 - x0) + 1.0) / (x1 - x0 + 1.0))[None, :, None]
+    pixels[r0:r1, x0:x1] = left[:, None] * (1.0 - t) + right[:, None] * t
+
+
+def recoat(color: np.ndarray, orm: np.ndarray, box: tuple):
+    """Paints the pack's bare-steel texels inside a box (as `inpaint`) in the
+    coat beside them (the box's median coated colour and roughness): a
+    small part the pack outlines in bright worn steel, whose low-poly faces
+    cut through the outline into ragged white chips. Hand wear
+    (weapon_hands) still wears its edges."""
+    x0, y0, x1, y1 = box
+    size = color.shape[0]
+    rows, cols = slice(size - y1, size - y0), slice(x0, x1)
+    bare = orm[rows, cols, 2] > 0.5
+    coat = ~bare
+    if not coat.any():
+        return
+    c = color[rows, cols]
+    c[bare] = np.median(c[coat], axis=0)
+    o = orm[rows, cols]
+    o[..., 1][bare] = np.median(o[..., 1][coat])
+    o[..., 2][bare] = np.median(o[..., 2][coat])
+    log(f"  recoated {bare.mean():.0%} of a box")
+
+
 def checkered_grips(color, normal, orm, info: dict):
     """Re-tones a pack's checkered wooden grip panels inside `box` (texels
     from the atlas's top-left): the source paints the checkering as light
@@ -2407,6 +2458,11 @@ def pack_maps(spec: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     for patch in spec.get("erase", []):
         for maps in (color, normal, orm):
             erase(maps, patch)
+    for box in spec.get("inpaint", []):
+        for maps in (color, normal, orm):
+            inpaint(maps, box)
+    for box in spec.get("recoat", []):
+        recoat(color, orm, box)
     if "grips" in spec:
         color, normal, orm = checkered_grips(color, normal, orm, spec["grips"])
     # Weapon steel is blued, parkerised, or worn, never polished: below
