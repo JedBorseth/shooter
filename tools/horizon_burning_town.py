@@ -363,11 +363,57 @@ def build(far: float, preview: bool):
         L, D, H = rng.uniform(25, 60), rng.uniform(15, 30), rng.uniform(9, 20)
         yaw = rng.uniform(0, math.pi)
         tint = walls[rng.choice((1, 2, 4))]
-        b.box("wall", G(x, z, y + H / 2), (L, D, H), yaw, tint)
-        if rng.random() < 0.5:
-            b.gable("roof", G(x, z, y + H), L + 0.5, D + 0.5, D * 0.18, yaw)
+        c, sn = math.cos(yaw), math.sin(yaw)
+
+        def at(u, v, h):
+            """A point on the shed: u along its length, v across, h up."""
+            return G(x, z, y) + Vector((u * c - v * sn, u * sn + v * c, h))
+
+        style = rng.random()
+        if style < 0.3:
+            # Gutted by fire: the walls burned down unevenly and the roof gone
+            # to its bare frames, a few fallen, a skeleton against the glow.
+            for k in range(4):
+                seg = L / 4
+                hk = H * rng.uniform(0.45, 0.9)
+                b.box("wall", at(-L / 2 + seg * (k + 0.5), 0, hk / 2), (seg + 0.1, D, hk), yaw, tint)
+            bays = max(3, int(L / 6))
+            for i in range(bays + 1):
+                u = -L / 2 + i * L / bays
+                if rng.random() < 0.2:
+                    continue
+                for side in (-1, 1):
+                    b.box("pole", at(u, side * D / 2, H / 2), (0.45, 0.45, H), yaw)
+                if rng.random() < 0.25:
+                    # A frame that came down, lying across at a slant.
+                    b.box("pole", at(u, 0, H * 0.55), (0.4, D * 0.9, 0.5), yaw + rng.uniform(-0.2, 0.2))
+                else:
+                    pitch = D * 0.12
+                    for side in (-1, 1):
+                        mid = at(u, side * D / 4, H + pitch / 2)
+                        b.box("pole", mid, (0.4, math.hypot(D / 2, pitch), 0.45), yaw)
+            # Most have burned down to embers; a few still burn low inside.
+            if rng.random() < 0.35:
+                burn(x + rng.uniform(-L / 4, L / 4), z, y + 1.0, min(L, 30.0) * 0.3, 1.2e4)
         else:
-            b.box("roof", G(x, z, y + H + 0.3), (L + 0.4, D + 0.4, 0.6), yaw)
+            b.box("wall", G(x, z, y + H / 2), (L, D, H), yaw, tint)
+            if style < 0.55:
+                # A north-light (sawtooth) roof: a row of ridges across it.
+                teeth = max(3, int(L / 7))
+                for i in range(teeth):
+                    u = -L / 2 + (i + 0.5) * L / teeth
+                    b.gable("roof", at(u, 0, H), D + 0.5, L / teeth + 0.1, rng.uniform(2.2, 3.2), yaw + math.pi / 2)
+            elif style < 0.75:
+                b.gable("roof", G(x, z, y + H), L + 0.5, D + 0.5, D * 0.18, yaw)
+            else:
+                b.box("roof", G(x, z, y + H + 0.3), (L + 0.4, D + 0.4, 0.6), yaw)
+                # Plant on the flat roof: units, ducts, a vent stack.
+                for _k in range(rng.randint(2, 5)):
+                    pw, pd, ph = rng.uniform(2, 5), rng.uniform(2, 4), rng.uniform(1.2, 3.0)
+                    b.box("wall", at(rng.uniform(-L / 2.5, L / 2.5), rng.uniform(-D / 3, D / 3), H + 0.6 + ph / 2),
+                          (pw, pd, ph), yaw, walls[2])
+                b.cylinder("wall", at(rng.uniform(-L / 3, L / 3), rng.uniform(-D / 4, D / 4), H), 0.6, 0.5,
+                           rng.uniform(4, 9), 8, walls[4])
         if rng.random() < 0.35:
             b.cylinder("wall", G(x + rng.uniform(-L / 3, L / 3), z + D, y), 3.5, 3.5, H * rng.uniform(1.3, 2.0), 12, walls[2])
         if rng.random() < 0.15:

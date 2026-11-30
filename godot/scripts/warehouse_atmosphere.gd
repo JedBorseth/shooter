@@ -15,7 +15,6 @@ const GLOW_SHADER := preload("res://shaders/warehouse_glow_haze.gdshader")
 const SHAFT_SHADER := preload("res://shaders/warehouse_light_shaft.gdshader")
 
 const FIRES := "../ZombiesLayout/Apocalypse/Fires"
-const FLOODS := "../ZombiesLayout/WorkLights/Floods"
 const TRIPODS := "../ZombiesLayout/WorkLights"
 const MOON := "../ZombiesLayout/Moon"
 
@@ -29,11 +28,9 @@ const GLOW := {
 	"distant": [8.0, 2.6, 0.16],
 }
 const GLOW_COLOUR := Color(1.0, 0.42, 0.13)
-## The survivors' LED floods: a cold glow in the haze round each lamp head
-## (radius, strength), and how bright their LED faces are (the glTF's
-## emission is 1, which reads as grey paint at night).
-const FLOOD_GLOW := [1.5, 0.3]
-const FLOOD_COLOUR := Color(0.82, 0.9, 1.0)
+## How bright the survivors' LED floods' faces are (the glTF's emission is
+## 1, which reads as grey paint at night). No glow card: seen from behind the
+## lamp heads it read as a disc behind them.
 const FLOOD_FACE_ENERGY := 14.0
 
 ## The roof's breach: where the shafts start (world x/z), the deck's height,
@@ -94,14 +91,6 @@ func _build_glow() -> void:
 		# A barrel's fire sits on its rim; the others on what burns.
 		var ground := base.y - (0.85 if kind == "barrel" else 0.12)
 		spots.append([base + Vector3(0, spec[1], 0), spec[0], spec[2], ground, GLOW_COLOUR, 1.0])
-	var floods := get_node_or_null(FLOODS)
-	if floods != null:
-		for flood in floods.get_children():
-			if flood is Node3D:
-				var head := (flood as Node3D).global_transform
-				# Just in front of the lamp face; the floods stand on the slab.
-				var at := head.origin - head.basis.z * 0.35
-				spots.append([at, FLOOD_GLOW[0], FLOOD_GLOW[1], 0.0, FLOOD_COLOUR, 0.0])
 	if spots.is_empty():
 		return
 	var quad := QuadMesh.new()

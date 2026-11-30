@@ -112,7 +112,9 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   stacks of the industrial estate round the plant, houses, the town's blocks,
   spire and water tower, the city's towers on its ridge; whole buildings
   alight with leaning smoke columns lit from below, most of them under the
-  sky's hottest glow; `tools/horizon_burning_town.py`), sparse stars
+  sky's hottest glow; the estate's sheds have sawtooth and pitched roofs,
+  roof plant and vent stacks, and a third of them are gutted to their bare
+  roof frames against the glow; `tools/horizon_burning_town.py`), sparse stars
   peeking through ash clouds, a smoke deck whose underside the burning
   districts light far up the dome, smoke columns climbing from them into it
   (dark against the glow, lit orange at their feet), smoke drifting across
@@ -133,20 +135,21 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   MultiMesh draw), and cool moonlight shafts falling through the smoke in the
   roof's breach, laid along the moon's own direction so they land on the
   lightmap's moonlit patch (`shaders/warehouse_light_shaft.gdshader`), and
-  the survivors' tripod floods with lit LED faces and a cold glow round each
-  head. The flame cards and horizon flashes leave the scene fog out (on an
-  added card it adds the fog's colour over the whole quad, a lit rectangle
-  round every flame in the smoke ceiling) and fade with distance in their
-  own shaders.
-
-  ![Before (left) and after: the roof flames' lit rectangles gone (Medium), a tripod flood lit in Production, the burning town from the docks (High) and the smoke deck over the dock road](media/warehouse-sky-flames-before-after.jpg) High
-  adds real volumetric fog lit by the fires (the shadowless live moon is
-  kept out of it, so it does not glow inside the hall), held off the sky so
-  the horizon keeps its glow. The bloom and grade come from `scripts/looks.gd`:
-  cool blue-grey shade against warm firelit highlights, with the lens dirt
-  turned down to a trace (every fire in a dark frame lit it into smudges).
+  the survivors' tripod floods with lit LED faces. The flame cards and
+  horizon flashes leave the scene fog out (on an added card it adds the
+  fog's colour over the whole quad, a lit rectangle round every flame in the
+  smoke ceiling) and fade with distance in their own shaders. High adds real
+  volumetric fog lit by the fires (the shadowless live moon is kept out of
+  it, so it does not glow inside the hall), held off the sky so the horizon
+  keeps its glow. The bloom and grade come from `scripts/looks.gd`: cool
+  blue-grey shade against warm firelit highlights, with the lens dirt turned
+  down to a trace (every fire in a dark frame lit it into smudges).
 
   ![Before (left) and after: the roof breach (Medium, and High from the mezzanine), a burning barrel in Production, the Field, the Stock Hall's rack aisle](media/warehouse-atmosphere-before-after.jpg)
+
+  ![Before (left) and after: the roof flames' lit rectangles gone (Medium), a tripod flood lit in Production, the burning town from the docks (High) and the smoke deck over the dock road](media/warehouse-sky-flames-before-after.jpg)
+
+  ![Before (left) and after: the estate's gutted sheds, sawtooth roofs and roof plant on the horizon, and its fires glowing orange instead of white (Medium, docks on High)](media/warehouse-estate-before-after.jpg)
 - **Fires and dark exterior.** Twenty burning fires (burning barrels, the
   burning Field sedan and delivery truck, burning tyre and debris piles,
   flames licking out of the collapsed roof breach, and distant wasteland
@@ -184,7 +187,7 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
     its shadows (`light_bake_mode` static), so it falls through the roof
     breach and the windows and lights the yards, the Field, and the Docks;
   - the bake sees a cool moonlit night sky (`LightmapGI` environment: custom
-    colour `(0.5, 0.58, 0.8)` at `0.12`) instead of the near-black sky shader,
+    colour `(0.5, 0.58, 0.8)` at `0.2`) instead of the near-black sky shader,
     so walls turned away from the moon keep a dim blue fill instead of going
     black;
   - eighteen wide, soft, cool spots under the roof

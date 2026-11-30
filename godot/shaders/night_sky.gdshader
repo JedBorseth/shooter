@@ -159,17 +159,20 @@ void sky() {
 		// Its flames are in that render too, as hard bright shapes: they are
 		// rolled off here and come back soft from the glow strip below.
 		vec3 lit_town = land.rgb * land_light;
-		lit_town = lit_town / (1.0 + max(max(lit_town.r, lit_town.g), lit_town.b) * 2.5);
+		lit_town = lit_town / (1.0 + max(max(lit_town.r, lit_town.g), lit_town.b) * 6.0);
 		vec3 sil = lit_town + fire_horizon * 0.035 * land.a * smoothstep(0.0, 0.3, 1.0 - v);
 		col = col * (1.0 - land.a) + sil;
 		// The fires: a little of their sharp shapes, most of it as a soft
 		// glow (a blurrier mip), and their light thrown up into the smoke
 		// over them (a blurred sample from below), so they burn in smoky air
 		// instead of reading as flat cut-outs.
-		vec3 flames = textureLod(horizon_glow, uv, 0.0).rgb * 0.12
+		vec3 flames = textureLod(horizon_glow, uv, 0.0).rgb * 0.06
 			+ textureLod(horizon_glow, uv, 2.0).rgb * 0.6
 			+ textureLod(horizon_glow, uv + vec2(0.0, 0.06), 4.0).rgb * 0.35;
-		col += flames * glow_energy;
+		// Soft-clipped, so the near estate's big fires (whole sheds alight,
+		// large on screen) glow orange instead of saturating to white slabs.
+		vec3 fire_light = flames * glow_energy;
+		col += fire_light / (1.0 + max(max(fire_light.r, fire_light.g), fire_light.b) * 0.6);
 		// Smoke drifting across the town in front of the fires: depth between
 		// the near estate and the far city, and the glow showing through.
 		float band = smoothstep(0.04, 0.22, v) * (1.0 - smoothstep(0.35, 0.75, v));
