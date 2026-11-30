@@ -46,6 +46,10 @@ uniform float grime_strength = 0.85;
 uniform float damage_size = 2.0;
 uniform float damage_depth = 0.035;
 uniform float parallax_distance = 26.0;
+// After the fire (0 off): a patchy film of smoke soot over the whole slab,
+// and pale ash drifted against walls and stock where the dust lies.
+uniform float burn_film = 0.0;
+uniform float ash_drifts = 0.0;
 
 varying vec3 world_pos;
 varying float facing_up;
@@ -179,6 +183,16 @@ void fragment() {
 	float grime = smoothstep(0.0, 1.0, la.r * (0.6 + 0.8 * edge)) * grime_strength;
 	col = mix(col, col * vec3(0.55, 0.51, 0.45), grime);
 	rough = mix(rough, 0.86, grime);
+	// Soot settled out of the smoke: broad patches, thinner where traffic or
+	// water moved it, and matte.
+	float film = smoothstep(0.3, 0.8, (1.0 - macro) * 0.75 + m.g * 0.45 + (edge - 0.5) * 0.2) * burn_film;
+	col *= 1.0 - 0.5 * film;
+	col = mix(col, col * vec3(1.0, 0.96, 0.9), film);
+	rough = mix(rough, 0.9, film);
+	// Ash drifted where the dust banks: pale grey, powdery.
+	float ash = smoothstep(0.15, 0.7, la.r * (0.5 + 0.9 * edge) + m.b * 0.15) * ash_drifts;
+	col = mix(col, vec3(0.22, 0.215, 0.205), ash * 0.75);
+	rough = mix(rough, 0.97, ash);
 	// Tyre tracks: black rubber in the lines, the slab polished between.
 	float tyre = smoothstep(0.3, 0.9, la.g);
 	col *= 1.0 - 0.38 * tyre;
