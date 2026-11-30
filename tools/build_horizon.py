@@ -3,7 +3,9 @@
     blender -b --factory-startup --python tools/build_horizon.py [-- --preview] [--map breakwater]
 
 By default it renders the Testing Area's country by day; `--map breakwater`
-renders Breakwater's harbour instead (tools/horizon_harbour.py).
+renders Breakwater's harbour instead (tools/horizon_harbour.py), and
+`--map warehouse` the burning town round Warehouse at night
+(tools/horizon_burning_town.py, which also writes the fires' glow on its own).
 
 Writes two images that shaders/day_sky.gdshader lays round the horizon:
 
@@ -67,7 +69,7 @@ EYE = 1.7
 SUN_ELEVATION = 47.9
 # Depth range stored in the depth image, in metres. Keep it in step with the
 # sky shader's `depth_range` for the map.
-MIST_DEPTH = 8000.0 if MAP == "breakwater" else 3000.0
+MIST_DEPTH = 8000.0 if MAP == "breakwater" else 3500.0 if MAP == "warehouse" else 3000.0
 SAMPLES = 128 if MAP == "breakwater" else 96
 
 PREVIEW = "--preview" in sys.argv
@@ -76,7 +78,7 @@ SECTOR = "--sector" in sys.argv
 
 # The range's walls stand 32.5 m out; nothing here is nearer than this.
 CLEAR = 110.0
-FAR = 7000.0 if MAP == "breakwater" else 3200.0
+FAR = 7000.0 if MAP == "breakwater" else 3400.0 if MAP == "warehouse" else 3200.0
 
 
 def reset() -> None:
@@ -669,7 +671,7 @@ def silo(m: Matrix, radius: float, tall: float, mat, name: str) -> None:
 # --- Render and pack ----------------------------------------------------
 
 
-def render() -> tuple[np.ndarray, np.ndarray]:
+def render(emit: bool = False):
     scene = bpy.context.scene
     scene.view_layers[0].use_pass_mist = True
     scene.use_nodes = True
@@ -686,6 +688,9 @@ def render() -> tuple[np.ndarray, np.ndarray]:
     out.file_slots.new("mist_")
     tree.links.new(layers.outputs["Image"], out.inputs[0])
     tree.links.new(layers.outputs["Mist"], out.inputs[1])
+    if emit:
+        out.file_slots.new("emit_")
+        tree.links.new(layers.outputs["Emit"], out.inputs[2])
     composite = tree.nodes.new("CompositorNodeComposite")
     tree.links.new(layers.outputs["Image"], composite.inputs[0])
     scene.frame_set(1)
@@ -700,6 +705,8 @@ def render() -> tuple[np.ndarray, np.ndarray]:
         # Blender's rows run bottom to top.
         return px.reshape(h, w, 4)[::-1]
 
+    if emit:
+        return load("rgba_"), load("mist_"), load("emit_")
     return load("rgba_"), load("mist_")
 
 
@@ -729,9 +736,21 @@ def pack(name: str) -> None:
     """Render, and write `<name>_horizon.png` (land premultiplied by
     coverage, and coverage) and `<name>_horizon_depth.png`."""
     rgba, mist = render()
+    write_strip(name, rgba, mist)
+
+
+def write_strip(name: str, rgba: np.ndarray, mist: np.ndarray, top_fade: bool = False) -> None:
     alpha = np.clip(rgba[..., 3], 0.0, 1.0)
     # Cycles' colour is already premultiplied by coverage.
     colour = np.clip(rgba[..., :3], 0.0, None)
+    if top_fade:
+        # Smoke columns rise past the strip's top: fade them out over its
+        # top fifth instead of cutting them off.
+        rows = np.linspace(0.0, 1.0, alpha.shape[0])[:, None]
+        fade = np.clip(rows / 0.2, 0.0, 1.0)
+        fade = fade * fade * (3.0 - 2.0 * fade)
+        alpha = alpha * fade
+        colour = colour * fade[..., None]
     peak = float(colour.max())
     print(f"horizon: brightest land {peak:.3f}, top row coverage {alpha[0].max():.3f}")
     rgb8 = np.round(srgb(colour) * 255.0).astype(np.uint8)
@@ -761,9 +780,41 @@ def main_breakwater() -> None:
     pack("breakwater")
 
 
+def main_warehouse() -> None:
+    import horizon_burning_town as town
+
+    reset()
+    scene = bpy.context.scene
+    scene.cycles.max_bounces = 3
+    scene.cycles.volume_bounces = 1
+    scene.cycles.volume_step_rate = 4.0
+    town.lighting()
+    scene.world.mist_settings.start = 0.0
+    scene.world.mist_settings.depth = MIST_DEPTH
+    scene.world.mist_settings.falloff = "LINEAR"
+    camera()
+    town.build(FAR, PREVIEW)
+    scene.view_layers[0].use_pass_emit = True
+    rgba, mist, emit = render(emit=True)
+    write_strip("warehouse", rgba, mist, top_fade=True)
+    # The fires' own light, scaled so the brightest is 1; the sky adds it
+    # back at `glow_energy` (the peak printed here).
+    glow = np.clip(emit[..., :3], 0.0, None)
+    peak = max(float(np.percentile(glow, 99.95)), 1e-6)
+    print(f"horizon: glow peak {peak:.3f}")
+    g8 = np.round(srgb(np.clip(glow / peak, 0.0, 1.0)) * 255.0).astype(np.uint8)
+    a8 = np.full(g8.shape[:2] + (1,), 255, np.uint8)
+    suffix = "_sector" if SECTOR else "_preview" if PREVIEW else ""
+    target = SCRATCH if PREVIEW or SECTOR else OUT
+    write_png(target / f"warehouse_horizon_glow{suffix}.png", np.ascontiguousarray(np.concatenate([g8, a8], axis=2)))
+
+
 def main() -> None:
     if MAP == "breakwater":
         main_breakwater()
+        return
+    if MAP == "warehouse":
+        main_warehouse()
         return
     reset()
     lighting()

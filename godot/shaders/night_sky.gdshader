@@ -2,7 +2,7 @@ shader_type sky;
 // Warehouse's apocalyptic fire night sky for Zombies: a dark smoke-choked sky
 // lit from below by an uneven orange-red glow from distant fires along the
 // horizon, ragged backlit ash cloud banks, sparse stars peeking through breaks
-// in the smoke, a hazy dim moon, and the horizon strip as a dark silhouette.
+// in the smoke, a hazy dim moon, and the burning town on the horizon strip.
 // Static (no TIME): avoids redrawing the sky radiance cubemap every frame.
 
 uniform vec3 zenith : source_color = vec3(0.003, 0.003, 0.007);
@@ -19,8 +19,14 @@ uniform sampler2D horizon : source_color, filter_linear_mipmap, hint_default_tra
 uniform float strip_min = -0.0610865;
 uniform float strip_span = 0.3436117;
 uniform float sky_turn = 0.0;
-// Silhouette lit fraction: keep distant land dark against the firelit horizon.
+// The strip's own light (tools/horizon_burning_town.py renders the town lit
+// by its fires and a veiled moon), scaled to the sky's exposure.
 uniform float land_light = 0.025;
+// The fires' emission on its own (warehouse_horizon_glow.png, the brightest
+// at 1), added at glow_energy so the flames bloom. No flicker: TIME here
+// would redraw the radiance cubemap every frame.
+uniform sampler2D horizon_glow : source_color, filter_linear_mipmap, hint_default_black;
+uniform float glow_energy = 0.0;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -107,9 +113,11 @@ void sky() {
 		float az_s = az + sky_turn;
 		vec2 uv = vec2(fract(0.5 - az_s / TAU), 1.0 - max(v, 0.012));
 		vec4 land = texture(horizon, uv);
-		// Dark silhouette with a faint warm fire underglow on distant structures.
-		vec3 sil = land.rgb * land_light + fire_horizon * 0.035 * smoothstep(0.0, 0.3, 1.0 - v);
-		col = mix(col, sil, land.a);
+		// The lit town (premultiplied by its coverage) over the sky, with a
+		// faint warm underglow from the fires behind it.
+		vec3 sil = land.rgb * land_light + fire_horizon * 0.035 * land.a * smoothstep(0.0, 0.3, 1.0 - v);
+		col = col * (1.0 - land.a) + sil;
+		col += texture(horizon_glow, uv).rgb * glow_energy;
 	}
 	COLOR = col;
 }
