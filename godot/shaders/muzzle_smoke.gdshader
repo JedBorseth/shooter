@@ -17,7 +17,9 @@ render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, diffus
 #define SOFT_SMOKE 0
 
 uniform sampler2D flipbook : source_color, filter_linear_mipmap, repeat_disable;
-uniform vec4 tint : source_color = vec4(0.7, 0.7, 0.72, 1.0);
+// Warm grey: burnt powder smoke, which the blue sky in shade otherwise
+// turned blue-grey.
+uniform vec4 tint : source_color = vec4(0.78, 0.75, 0.7, 1.0);
 uniform float opacity = 0.85;
 #if SOFT_SMOKE
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;

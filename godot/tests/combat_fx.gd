@@ -23,7 +23,7 @@ extends SceneTree
 ##   FX_FRAMES   frames measured per preset (default 360).
 ##   FX_OUT      JSON results file (firefight, optional).
 ##   FX_ONLY     comma list of capture parts: blood, surfaces, persurface,
-##               tracers, explosion, fire, firefight (default: all but fire, which
+##               tracers, explosion, fire, muzzle, firefight (default: all but fire, which
 ##               nothing in the game starts any more).
 ##   FX_MAP      breakwater (default: the north yard's building wall) or
 ##               testing (the Testing Area's cover wall, while it lasts).
@@ -398,6 +398,8 @@ func _capture() -> void:
 					_place(0.0, -0.12)
 					await process_frame
 				await _shot("%s_fire_%03d" % [preset, moment])
+		if _wants("muzzle"):
+			await _muzzle(preset)
 		if not _wants("firefight"):
 			await _unload()
 			continue
@@ -677,3 +679,44 @@ func _stay(feet: Vector3, target: Vector3, frames: int, turn := Vector2.ZERO) ->
 		var to := (target - eye).normalized()
 		_player.set_look(atan2(-to.x, -to.z) + turn.x, asin(clampf(to.y, -1.0, 1.0)) + turn.y)
 		await process_frame
+
+
+## The player's own muzzle flash and gun smoke, with nothing else firing: a
+## held burst from the hip toward the shaded wall with every frame saved (a
+## flash shows for about three frames a round, so some frames catch one), the
+## smoke the burst leaves at 0.5, 1.5, 2.5 and 4 s after the trigger is let go,
+## then the same burst aimed down the sights.
+func _muzzle(preset: String) -> void:
+	for i in _soldiers.size():
+		_soldiers[i].global_position = _w(STAND + Vector3(i * 2.0 - 1.0, 0, 8))
+	await _hold(AIM_YAW, AIM_PITCH, 60)
+	Input.action_press("fire")
+	for i in 40:
+		_player.refill_all_ammo()
+		_place(AIM_YAW, AIM_PITCH)
+		await process_frame
+		if i >= 28:
+			await _shot("%s_muzzle_hip_%02d" % [preset, i - 28])
+	Input.action_release("fire")
+	var held := 0
+	for moment: int in [30, 90, 150, 240]:
+		await _hold(AIM_YAW, AIM_PITCH, moment - held)
+		held = moment
+		await _shot("%s_muzzle_after_%03d" % [preset, moment])
+	await _hold(AIM_YAW, AIM_PITCH, 240)
+	Input.action_press("aim")
+	await _hold(AIM_YAW, AIM_PITCH, 30)
+	Input.action_press("fire")
+	for i in 24:
+		_player.refill_all_ammo()
+		_place(AIM_YAW, AIM_PITCH)
+		await process_frame
+		if i >= 16:
+			await _shot("%s_muzzle_ads_%02d" % [preset, i - 16])
+	Input.action_release("fire")
+	await _hold(AIM_YAW, AIM_PITCH, 60)
+	await _shot("%s_muzzle_ads_after" % preset)
+	Input.action_release("aim")
+	await _hold(AIM_YAW, AIM_PITCH, 240)
+	for i in _soldiers.size():
+		_soldiers[i].global_position = _w(TARGETS[i])
