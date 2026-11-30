@@ -153,19 +153,27 @@ const UPPER_HEAD: i32 = 1 << 4;
 
 /// The zombies' modelled gore (`tools/blender_gore.py`): pairs of part
 /// groups, the intact piece and the gore that replaces it. Each zombie draws
-/// one of each pair.
+/// one of each pair (the jaw: intact, torn off, or hanging off one hinge).
 const RIBS_OPEN: i32 = 1 << 5;
 const RIBS_CLOSED: i32 = 1 << 6;
 const JAW_ON: i32 = 1 << 7;
 const JAW_OFF: i32 = 1 << 8;
 const ARM_ON: i32 = 1 << 9;
 const ARM_OFF: i32 = 1 << 10;
+const JAW_HANGING: i32 = 1 << 11;
+const SHOULDER_ON: i32 = 1 << 12;
+const SHOULDER_OFF: i32 = 1 << 13;
+const SCALP_ON: i32 = 1 << 14;
+const SCALP_OFF: i32 = 1 << 15;
 
 /// Which of its body's gore a zombie wears, as the part groups it does not
-/// draw: an open chest with the ribs showing (two in five), the lower jaw
-/// torn off (one in six), a forearm gone at the elbow (one in five), never
-/// more than two at once, so most of a horde is whole enough to read as
-/// people and the worst stand out, as Black Ops' gibbed zombies do.
+/// draw: the chest or belly torn open (one in three), the lower jaw torn off
+/// or hanging off one hinge (one in five), a forearm gone at the elbow (one
+/// in six), a shoulder bitten open to the collarbone (one in four), the
+/// scalp torn off the skull (one in four), never more than two at once, so
+/// most of a horde is whole enough to read as people and the worst stand
+/// out, as Black Ops' gibbed zombies do, and no two bodies wear the same
+/// wound.
 pub fn zombie_gore(seed: u64) -> i32 {
     let mut x = seed ^ 0x6A09_E667_F3BC_C908;
     let mut roll = || {
@@ -174,20 +182,25 @@ pub fn zombie_gore(seed: u64) -> i32 {
         x ^= x >> 31;
         (x % 1000) as f32 / 1000.0
     };
-    let mut ribs = roll() < 0.4;
-    let jaw = roll() < 0.17;
-    let mut arm = roll() < 0.2;
-    if ribs && jaw && arm {
-        // Never all three: keep the jaw and one other by the seed.
-        if roll() < 0.5 {
-            ribs = false;
-        } else {
-            arm = false;
-        }
+    // Chest, jaw, arm, shoulder, scalp.
+    let odds = [0.33, 0.2, 0.17, 0.25, 0.25];
+    let mut worn = odds.map(|p| roll() < p);
+    while worn.iter().filter(|&&w| w).count() > 2 {
+        // Keep two, dropped by the seed.
+        let on: Vec<usize> = (0..worn.len()).filter(|&i| worn[i]).collect();
+        worn[on[(roll() * on.len() as f32) as usize % on.len()]] = false;
     }
-    (if ribs { RIBS_CLOSED } else { RIBS_OPEN })
-        | (if jaw { JAW_ON } else { JAW_OFF })
+    let hanging = roll() < 0.5;
+    let [chest, jaw, arm, shoulder, scalp] = worn;
+    (if chest { RIBS_CLOSED } else { RIBS_OPEN })
+        | match (jaw, hanging) {
+            (false, _) => JAW_OFF | JAW_HANGING,
+            (true, false) => JAW_ON | JAW_HANGING,
+            (true, true) => JAW_ON | JAW_OFF,
+        }
         | (if arm { ARM_ON } else { ARM_OFF })
+        | (if shoulder { SHOULDER_ON } else { SHOULDER_OFF })
+        | (if scalp { SCALP_ON } else { SCALP_OFF })
 }
 
 /// Which part groups a character does not wear, from a per-character seed: a
@@ -691,12 +704,13 @@ mod tests {
     #[test]
     fn every_zombie_wears_one_of_each_gore_pair() {
         let mut seen = std::collections::HashSet::new();
-        for seed in 0..500u64 {
+        for seed in 0..1000u64 {
             let hidden = hidden_parts(seed, Team::Zombies);
             for (on, off) in [
                 (RIBS_OPEN, RIBS_CLOSED),
-                (JAW_OFF, JAW_ON),
                 (ARM_OFF, ARM_ON),
+                (SHOULDER_OFF, SHOULDER_ON),
+                (SCALP_OFF, SCALP_ON),
             ] {
                 assert_eq!(
                     (hidden & on != 0) as u8 + (hidden & off != 0) as u8,
@@ -704,15 +718,34 @@ mod tests {
                     "seed {seed}"
                 );
             }
-            let gore = [RIBS_CLOSED, JAW_ON, ARM_ON]
+            // The jaw: one of intact, torn off, or hanging.
+            let jaw = [JAW_ON, JAW_OFF, JAW_HANGING]
+                .iter()
+                .filter(|&&g| hidden & g == 0)
+                .count();
+            assert_eq!(jaw, 1, "seed {seed}");
+            let gore = [RIBS_CLOSED, JAW_ON, ARM_ON, SHOULDER_ON, SCALP_ON]
                 .iter()
                 .filter(|&&g| hidden & g != 0)
                 .count();
             assert!(gore <= 2, "seed {seed}");
             seen.insert(hidden);
         }
-        // Whole, and every gore alone and in pairs, turn up.
-        assert!(seen.len() >= 7, "{}", seen.len());
+        // Whole, every wound alone, both jaw tears, and pairs turn up.
+        assert!(seen.len() >= 20, "{}", seen.len());
+        for g in [
+            RIBS_OPEN,
+            JAW_OFF,
+            JAW_HANGING,
+            ARM_OFF,
+            SHOULDER_OFF,
+            SCALP_OFF,
+        ] {
+            assert!(
+                (0..1000u64).any(|s| hidden_parts(s, Team::Zombies) & g == 0),
+                "{g:#x} never worn"
+            );
+        }
     }
 
     #[test]

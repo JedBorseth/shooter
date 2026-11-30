@@ -180,7 +180,8 @@ def build(spec: dict, parts) -> list:
     """Wears the clothes in `parts` to rags per `spec` (`hems`, `rips`) and
     adds the garments it asks for (`hivis`). Returns the new objects."""
     rng = np.random.default_rng(spec.get("seed", 7))
-    cloth = [o for o in parts if o["role"] in ("uniform", "pants")]
+    # Draped garments were torn before they were hung (blender_zombie_cloth).
+    cloth = [o for o in parts if o["role"] in ("uniform", "pants") and not o.get("draped")]
     for o in cloth:
         rips(o, rng, spec.get("rips", 3), lambda c: (c[:, 2] > 0.5) & (c[:, 2] < 1.45))
         torn_hems(o, rng, spec.get("hems", 0.35))

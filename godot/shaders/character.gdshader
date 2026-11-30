@@ -180,6 +180,7 @@ void fragment() {
 	float metal = orm.b;
 	vec3 nm = texture(normal_texture, UV).rgb;
 	bool skin = ((skin_roles >> role) & 1) != 0;
+	float wet = 0.0;
 	if (skin) {
 		// Per character: darker or lighter, warmer or cooler.
 		float tone = fract(variant * 0.618) * 2.0 - 1.0;
@@ -218,6 +219,13 @@ void fragment() {
 			// Dead skin is dry and dull, not oily: rougher everywhere but
 			// where the bake left it wet (blood, the mouth).
 			rough = mix(rough, 0.78, smoothstep(0.35, 0.6, rough) * 0.7);
+			// Fresh blood and torn flesh are wet: the gore and the bleeding
+			// wound cores are baked smooth and red, and here go glossy, so
+			// they catch the fires and the moon in a sharp highlight instead
+			// of reading as dark paint (dried blood and bone stay dull).
+			float bloody = clamp((base.r - max(base.g, base.b)) / max(base.r, 1e-3), 0.0, 1.0);
+			wet = smoothstep(0.3, 0.16, rough) * smoothstep(0.25, 0.55, bloody);
+			rough = mix(rough, 0.07, wet);
 		}
 	} else if (zombie > 0.0 && role != EYES) {
 		// Each zombie's garments in their own colour (shirt and trousers
@@ -268,7 +276,7 @@ void fragment() {
 	// coated gear and spreads it wider: at 4% and the baked roughness the tan
 	// cloth read as satin in the sun.
 	bool woven = role == UNIFORM || role == PANTS;
-	SPECULAR = role == EYES || role == VISOR ? 0.6 : (skin ? 0.35 : (woven ? 0.22 : 0.4));
+	SPECULAR = role == EYES || role == VISOR ? 0.6 : (skin ? mix(0.35, 0.6, wet) : (woven ? 0.22 : 0.4));
 	if (woven) {
 		ROUGHNESS = min(rough + 0.06, 1.0);
 	}
