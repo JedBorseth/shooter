@@ -38,7 +38,7 @@ LOOKS.update({
     "weed_dry": {"color": (0.52, 0.47, 0.3), "rough": 0.9, "metal": 0},
     "cardboard": {"color": (0.6, 0.5, 0.36), "rough": 0.95, "metal": 0},
     "hole": {"color": (0.03, 0.03, 0.03), "rough": 1.0, "metal": 0},
-    "lead_splash": {"color": (0.42, 0.42, 0.43), "rough": 0.6, "metal": 0},
+    "lead_splash": {"color": (0.66, 0.66, 0.68), "rough": 0.45, "metal": 0},
     "flag_red": {"color": (0.62, 0.06, 0.05), "rough": 0.85, "metal": 0},
     "sign_red": {"color": (0.66, 0.08, 0.07), "rough": 0.5, "metal": 0},
     "sign_blue": {"color": (0.08, 0.26, 0.56), "rough": 0.5, "metal": 0},
@@ -297,7 +297,7 @@ def steel_frame(b: Model, seed=0):
     rng = random.Random(seed)
     for x in (-0.75, 0.75):
         b.box(x - 0.025, x + 0.025, 0.0, 1.85, -0.025, 0.025, "steel_dark")
-        b.box(x - 0.2, x + 0.2, 0.0, 0.015, -0.25, 0.25, "steel_dark")
+        b.box(x - 0.2, x + 0.2, 0.0, 0.035, -0.25, 0.25, "steel_dark", bevel=0.004)
         _bag(b, x, 0.1, 0.0, PI / 2, rng, length=0.5, height=0.18, depth=0.3)
     b.box(-0.8, 0.8, 1.8, 1.86, -0.03, 0.03, "steel_dark")
 
@@ -762,6 +762,9 @@ TA_BLOTCHES += [
 ]
 TA_COVER = [(9.6, 10.4, 7.5, 12.5), (-17.0, -11.0, -2.4, -1.6), (-12.0, -8.0, -20.0, -16.0), (12.0, 20.0, -20.0, -12.0),
             (29.5, 31.94, -7.0, -0.94), (-31.0, -25.0, 29.2, 31.6), (-31.9, -26.0, -25.6, -24.4)]
+# The firing line east of the benches: a rest per lane (x, then the lanes' z).
+FIRING_X = 2.5
+FIRING_POINTS = (10.0, 13.5, 17.0, 20.5, 24.0)
 TA_DRAINS = [(-4.0, -12.0), (8.0, -24.0), (4.0, 16.0), (-20.0, 8.0), (24.0, -8.0), (-24.0, -20.0), (20.0, 20.0)]
 # The vehicle route in from the gate (south wall, x 18..24) to the container.
 TA_ROUTE = [(21.0, 31.5), (21.0, 26.0), (22.0, 18.0), (24.5, 10.0), (27.0, 4.0), (28.4, 1.0)]
@@ -1003,6 +1006,13 @@ def map_testing_dressing(b: Model):
         b.hull([(-31.95, 0.0, zz - 0.05), (-31.95, 0.0, zz + 0.05), (-31.66, 0.0, zz - 0.05),
                 (-31.66, 0.0, zz + 0.05), (-31.98, 1.2, zz - 0.05), (-31.98, 1.2, zz + 0.05),
                 (-31.93, 1.2, zz - 0.05), (-31.93, 1.2, zz + 0.05)], "pallet_wood")
+    # Firing points: a sandbag rest per lane on the firing line east of the
+    # benches, a rubber shooting mat behind it and the lane's number painted
+    # on the slab (their collision is FiringPoint* in the scene).
+    for k, z in enumerate(FIRING_POINTS):
+        place(b, sandbag_wall, (FIRING_X, 0.0, z), PI / 2, length=1.4, layers=2, seed=60 + k)
+        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.012, z - 0.9, z + 0.9, "rubber_mat", bevel=0.004)
+        place(b, _floor_text, (FIRING_X - 2.0, 0.003, z), -PI / 2, -PI / 2, body=str(k + 1), size=0.55)
     # The range flag at the head of the armoury line.
     place(b, flag, (-7.0, 0.0, 7.6), 0.0, pole_h=3.4, w=0.9, h=0.55, seed=5)
     b.cyl("y", 0.0, 0.12, (-7.0, 7.6), 0.14, "range_coping", sides=10)
@@ -1023,7 +1033,7 @@ def map_testing_dressing(b: Model):
     # A cable from the office across the floor to the armoury, in a
     # protector where it crosses the walkway.
     place(b, cable_protector, (-17.0, 0.0, 27.6), 0.0, length=13.5)
-    b.tube([(-25.0, 1.4, 29.19), (-25.0, 0.02, 29.19), (-24.0, 0.02, 27.6), (-23.75, 0.02, 27.6)], 0.012,
+    b.tube([(-25.6, 1.4, 29.18), (-25.6, 0.02, 29.18), (-24.0, 0.02, 27.6), (-23.75, 0.02, 27.6)], 0.012,
            "cable", sides=4)
     b.tube([(-10.25, 0.02, 27.6), (-8.0, 0.02, 27.4), (-7.3, 0.02, 26.0)], 0.012, "cable", sides=4)
     # Drains: grates in the floor, and scuppers through the walls' feet.
@@ -1044,7 +1054,8 @@ def map_testing_dressing(b: Model):
              (30.6, 30.6, 0.7, 0.2, 0.8), (21.5, 22.0, 0.6, 0.2, 0.6), (23.0, 14.0, 0.5, 0.18, 0.6),
              (-5.5, 16.0, 0.5, 0.1, 0.9), (-5.5, 21.0, 0.6, 0.1, 0.9), (-26.0, 28.4, 0.7, 0.16, 0.7)]
     for x, z, r, dark, gloss in spots:
-        stain(b, "range_slab", x, 0.003, z, r, dark, rng, gloss=gloss, base=floor)
+        # Under the floor paint (3 mm), so the two never fight.
+        stain(b, "range_slab", x, 0.0015, z, r, dark, rng, gloss=gloss, base=floor)
     # Painted floor: lane numbers in front of the armoury line, a hatched
     # keep-clear box at the ramp's foot.
     for k, z in enumerate((10.7, 13.0, 15.2, 17.4, 19.6, 21.8, 24.0)):
@@ -1059,10 +1070,10 @@ def map_testing_dressing(b: Model):
                "paint_yellow")
     # Signs on the walls.
     for x, y, z, yaw, plate, text, size, w in (
-            (-31.98, 2.4, 14.0, PI / 2, "sign_blue", "EAR PROTECTION", 0.13, 1.9),
-            (-31.98, 2.4, 18.0, PI / 2, "sign_red", "LIVE FIRE", 0.2, 1.6),
-            (14.0, 2.4, -31.98, 0.0, "sign_red", "DANGER", 0.22, 1.4),
-            (31.98, 2.6, 13.0, -PI / 2, "sign_red", "CEASE FIRE", 0.17, 1.6)):
+            (-31.98, 2.4, 14.0, PI / 2, "sign_blue", "EAR PROTECTION", 0.19, 1.9),
+            (-31.98, 2.4, 18.0, PI / 2, "sign_red", "LIVE FIRE", 0.27, 1.6),
+            (14.0, 2.4, -31.98, 0.0, "sign_red", "DANGER", 0.31, 1.4),
+            (31.98, 2.6, 13.0, -PI / 2, "sign_red", "CEASE FIRE", 0.25, 1.6)):
         c, s = math.cos(yaw), math.sin(yaw)
         # The plate, 2 cm proud of the wall, and its text on its face.
         hx_, hy_ = w / 2, 0.24
@@ -1091,8 +1102,8 @@ def map_testing_dressing(b: Model):
         else:
             b.tube([(x - dx * 0.11, 0.035, z - dz * 0.11), (x + dx * 0.08, 0.035, z + dz * 0.08),
                     (x + dx * 0.13, 0.035, z + dz * 0.13)], 0.035, "bottle", sides=8)
-    # Chips knocked off the block walls and the culvert.
-    for x0, x1, z0, z1 in ((9.0, 11.0, 7.0, 13.0), (-17.5, -10.5, -3.0, -1.0), (-12.5, -7.5, -21.0, -15.0)):
+    # Chips knocked off the block walls.
+    for x0, x1, z0, z1 in ((9.0, 11.0, 7.0, 13.0), (-17.5, -10.5, -3.0, -1.0)):
         for _ in range(10):
             x, z = rng.uniform(x0, x1), rng.uniform(z0, z1)
             s = rng.uniform(0.03, 0.08)

@@ -300,7 +300,10 @@ model) carries its own kit of Poly Haven props under `Armory/<rack>/Kit`
 lies on the bench's mat. Real props also stand along the walls: a range
 store of shelving, totes and a tool cart on the west wall, a generator and a
 work light under the tower, generators, gas bottles and fuel by the office,
-crates and a rack by the container; each has a hidden collision box. The
+crates and a rack by the container; each has a hidden collision box. A
+second firing line 2.5 m east of the benches has a sandbag rest per lane
+(`FiringPoint*` collision), a rubber shooting mat behind it and the lane's
+number painted on the slab. The
 HESCO-type cells (`hesco_run` in `tools/map_dressing.py`) are geotextile
 bags in welded mesh, each bulging between its panel's edges and sagging on
 top, with galvanised coil joints; the mesh is in their texture

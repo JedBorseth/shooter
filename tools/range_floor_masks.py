@@ -13,7 +13,7 @@ the range (-32..32 in x and z, the shader's `layout_rect`):
   corners and along the walls the wind piles it on) and in the lee of big
   cover; G the vehicle route's tyre tracks from the gate to the ammunition container; B grime packed into
   the line where anything meets the slab; A broken slab (spalled corners where
-  joints cross, the ramp's foot and the gate).
+  joints cross, and the gate's apron).
 - layout_b: R oil (under the covered car, at the container doors, by the
   gate); G unused; B damp round the drains, the
   scuppers and the culvert.
@@ -51,7 +51,7 @@ FOOTPRINTS = [
     (-31.9, -26.0, -25.25, -24.75),                               # sandbag position
     (27.5, 29.4, -7.4, -5.9),                                     # barrels by the container
     (30.9, 32.0, 3.0, 27.0),                                      # HESCO backstop
-]
+] + [(2.26, 2.74, z - 0.7, z + 0.7) for z in (10.0, 13.5, 17.0, 20.5, 24.0)]  # firing points
 TOWER_LEGS = [(26.6, -31.2), (31.2, -31.2), (26.6, -26.1), (31.2, -26.1)]
 BENCHES = [(-7.0, 9.6 + 2.2 * k) for k in range(8)]
 ROUTE = [(21.0, 31.5), (21.0, 26.0), (22.0, 18.0), (24.5, 10.0), (27.0, 4.0), (28.4, 1.0)]
@@ -142,7 +142,7 @@ def main() -> int:
         reach = 0.25 + 0.6 * n1
         sand = np.maximum(sand, 0.5 * np.clip(1.0 - rect_dist(x, z, r) / reach, 0.0, 1.0) ** 2.0)
     # Sand blown through the culvert.
-    sand = np.maximum(sand, 0.7 * np.clip(1.0 - rect_dist(x, z, (-11.0, -9.0, -20.0, -16.0)) / 1.5, 0, 1)
+    sand = np.maximum(sand, 0.4 * np.clip(1.0 - rect_dist(x, z, (-11.0, -9.0, -20.0, -16.0)) / 1.5, 0, 1)
                       * (rect_dist(x, z, (-11.0, -9.0, -21.5, -14.5)) <= 0.0))
     # Thin sheets over open slab, swept clear along the walkways.
     sheet = np.clip((n1 - 0.55) * 2.2, 0.0, 1.0) * 0.45
@@ -188,7 +188,7 @@ def main() -> int:
             else:
                 cz += rng.uniform(-1.6, 1.6)
         broken = np.maximum(broken, rng.uniform(0.55, 0.9) * blob(x, z, cx, cz, rng.uniform(0.22, 0.45)))
-    for cx, cz, r in ((16.0, -4.8, 1.2), (21.0, 30.6, 1.3),
+    for cx, cz, r in ((21.0, 30.6, 1.3),
                       (19.5, 29.2, 0.8), (-24.5, 28.6, 0.7)):
         broken = np.maximum(broken, blob(x, z, cx, cz, r))
     broken *= np.clip(0.6 + 0.8 * n3, 0.0, 1.0)
