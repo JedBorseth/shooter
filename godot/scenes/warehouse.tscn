@@ -17,7 +17,7 @@
 [ext_resource type="PackedScene" uid="uid://mch3wyxhmhbd" path="res://assets/props/warehouse/office_chair.glb" id="22_um5et"]
 [ext_resource type="PackedScene" uid="uid://g64wgdwkea11" path="res://assets/props/warehouse/office_desk.glb" id="25_hnr3s"]
 [ext_resource type="PackedScene" uid="uid://kawbyj2x0xbl" path="res://assets/props/warehouse/office_files.glb" id="27_bgw0u"]
-[ext_resource type="PackedScene" uid="uid://b8nb5ehc87tp7" path="res://assets/props/warehouse/delivery_truck.glb" id="29_gtc5v"]
+[ext_resource type="PackedScene" path="res://assets/props/warehouse/delivery_truck.gltf" id="29_gtc5v"]
 [ext_resource type="PackedScene" uid="uid://b8tr6vrhfvai7" path="res://assets/props/warehouse_photo/shipping_container_blue.gltf" id="30_thpny"]
 [ext_resource type="PackedScene" uid="uid://ccf5o15uufnyr" path="res://assets/props/warehouse_photo/qc_bench.gltf" id="31_tun83"]
 [ext_resource type="PackedScene" uid="uid://bqcjwyc7i0mkp" path="res://assets/props/warehouse_photo/steel_column_10.gltf" id="38_2cweb"]

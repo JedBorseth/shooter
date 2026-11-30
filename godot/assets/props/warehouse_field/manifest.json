@@ -495,7 +495,7 @@
         "industrial",
         "trailer"
       ],
-      "source": "res://assets/props/warehouse/delivery_truck.glb",
+      "source": "res://assets/props/warehouse/delivery_truck.gltf",
       "asset": "walkthrough_trailer",
       "authors": [
         "Shooter contributors"

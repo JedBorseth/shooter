@@ -115,8 +115,23 @@ blender -b --python tools/warehouse_machines.py [-- name ...]
 ![Before (left) and after, High: the racks' pallets of sheet, the die cutter and the flexo line sooted and worn](media/warehouse-machines-before-after.jpg)
 
 The same bake, without the machine kit, wears the walkthrough trailers, the
-blue container, the crashed delivery truck, the truck through the wall and the
-six paper-roll stacks. The tilt-up walls' shader streaks them with rain from
+blue container, the crashed delivery truck, the truck through the wall, the
+six paper-roll stacks, and the Field's box truck (from the photo pass's
+flat-colour `delivery_truck.glb`, written out as `delivery_truck.gltf`; it was
+the one white, untextured box left on the map), heavily sooted by the Field's
+fires.
+
+All twelve rack runs share one model, so they carried the same loads at the
+same heights with the same label in the same place. The bake tags each load's
+parts in its vertex colour (the part, the load's number, the height above its
+pallet), and `shaders/warehouse_rack.gdshader` varies every load on every rack
+from a hash of that and the rack's position: the stack squashed to its own
+height, kraft lighter or darker or grey chipboard, a white-lined cap board on
+a few, white or black straps, the label yellowed, sooted or torn away, a damp
+band and tide line at the foot of some, soot by height. No textures beyond the
+bake.
+
+![Before (left) and after, Medium: the Field's box truck past the fence, and a rack run in the Stock Hall](media/warehouse-truck-racks-before-after.jpg) The tilt-up walls' shader streaks them with rain from
 the roof line, blackens their heads where smoke poured out under the roof's
 edge, and grimes their feet.
 
