@@ -218,9 +218,16 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   pallets and crates, ash piles, overturned metal shelving, dead broken
   hanging fixtures, rusted barrels, concrete barricades, covered bodies,
   MultiMesh-scattered singed papers, charred debris chunks, and dead weeds
-  (the Field's CC0 leaf and grass photos dried to a scorched tan by
-  `tools/warehouse_dead_foliage.py`, lit through from behind; tinting the
-  green leaves brown had left them black at night),
+  (the Field's CC0 leaf, clover and grass photos dried by
+  `tools/warehouse_dead_foliage.py`: each leaf shrunk back from its outline
+  by a ragged amount, holes eaten between its veins, a straw-to-rust-to-scorch
+  ramp darkest at its curled edges, and a crinkle normal map (not the
+  grass, too thin to show one); drawn by
+  `shaders/warehouse_dead_foliage.gdshader`, which bends both faces of every
+  card's normal toward the sky so a clump no longer reads as a pile of flat
+  grey facets under the moon; the pine saplings are drained rust-brown, and
+  every Field clump batch is killed, the straw and short clumps included,
+  which had kept their green grass),
   plus floor scorch marks, wall soot plumes, blood pools, blood smears and
   drag trails around the windows and doors, and original scrawled warnings.
   An ash pile is a low, smooth mound of pale ash and cinders whose ragged rim
@@ -234,6 +241,9 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   Requested ChatGPT textures for dedicated claw marks, handprints, scorch,
   and graffiti decals are tracked in
   `godot/assets/textures/zombies/TEXTURE_REQUESTS.md`.
+
+  ![Before (left) and after, Medium: the Field's weeds by the rusted container (grey slabs and green grass before) and at the hall's foot](media/warehouse-dead-weeds-before-after.jpg)
+
 - **Power-on transition.** Unpowered ceiling LED fixtures start dark, and four
   dim amber emergency lamps flicker beside the fires. When the power switch is
   thrown, a dozen high-bays strike up one after another outwards from the

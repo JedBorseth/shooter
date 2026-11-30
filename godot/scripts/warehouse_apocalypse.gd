@@ -18,13 +18,19 @@ const FIREBALL_TEX := preload("res://assets/textures/effects/fireball_a.png")
 const PAPER_SCENE := "res://assets/props/warehouse_apocalypse/scattered_paper_sheet.gltf"
 const CHUNK_SCENE := "res://assets/props/warehouse_apocalypse/charred_debris_chunk.gltf"
 const WEED_SCENE := "res://assets/props/warehouse_field/field_weed.gltf"
-## Fire-dried versions of the Field's CC0 leaf and grass photos
-## (tools/warehouse_dead_foliage.py): swapped in for the green ones, since
-## multiplying green leaves by brown left them black at night.
+## Fire-dried versions of the Field's CC0 leaf and grass photos, the leaves
+## with crinkle normal maps (tools/warehouse_dead_foliage.py): swapped in for the
+## green ones, since multiplying green leaves by brown left them black at
+## night. Drawn by DEAD_FOLIAGE_SHADER, which bends each card's normal up so
+## a clump doesn't read as a pile of flat grey facets.
 const DEAD_FOLIAGE := {
-	"weed_plant_02": "res://assets/props/warehouse_field/textures/weed_plant_02_dead.png",
-	"grass_medium_01": "res://assets/props/warehouse_field/textures/grass_medium_01_dead.png",
+	"weed_plant_02": "res://assets/props/warehouse_field/textures/weed_plant_02_dead",
+	"grass_medium_01": "res://assets/props/warehouse_field/textures/grass_medium_01_dead",
+	"shrub_sorrel_01": "res://assets/props/warehouse_field/textures/shrub_sorrel_01_dead",
 }
+const DEAD_FOLIAGE_SHADER := preload("res://shaders/warehouse_dead_foliage.gdshader")
+## Pine needles with no dried photo: drained and turned rust brown.
+const DEAD_NEEDLES := "pine_sapling_small_twig"
 
 ## Horizon flash positions (far beyond the perimeter fence, visual only).
 const HORIZON_SITES: Array[Vector3] = [
@@ -78,6 +84,8 @@ var _scatter_batches: Array[MultiMeshInstance3D] = []
 var _fixture_led_mats: Array[StandardMaterial3D] = []
 var _power_lights: Node
 var _last_powered := false
+## Dead copies of the Field's foliage materials (_dead_foliage), by original.
+var _dead_cache := {}
 
 
 func _ready() -> void:
@@ -231,6 +239,7 @@ func _apply_night_overrides() -> void:
 				or "weed" in p_lower
 				or "shrub" in p_lower
 				or "sapling" in p_lower
+				or "clump" in p_lower
 			):
 				_tint_foliage_node(node, dead_tint)
 			elif "guardhut" in p_lower or "dirtmound" in p_lower:
@@ -257,20 +266,52 @@ func _tint_foliage_node(node: Node, tint: Color) -> void:
 				mi.set_surface_override_material(s, _dead_foliage(mat, tint))
 
 
-## A dead copy of a foliage material: the dried photo where there is one (lit
-## through from behind, as thin dry leaves are), else the plain tint.
-func _dead_foliage(mat: StandardMaterial3D, tint: Color) -> StandardMaterial3D:
-	var copy := mat.duplicate() as StandardMaterial3D
+## A dead copy of a foliage material: the dried photo and its crinkle where
+## there is one, drained
+## rust-brown pine needles, else the plain tint. Materials are shared between
+## the Field's batches, so each is made once (_dead_cache).
+func _dead_foliage(mat: StandardMaterial3D, tint: Color) -> Material:
+	if _dead_cache.has(mat):
+		return _dead_cache[mat]
 	var path := mat.albedo_texture.resource_path if mat.albedo_texture != null else ""
+	var dead: Material = null
 	for key: String in DEAD_FOLIAGE:
-		if key in path:
-			copy.albedo_texture = load(DEAD_FOLIAGE[key]) as Texture2D
-			copy.albedo_color = Color(0.92, 0.9, 0.88)
-			copy.backlight_enabled = true
-			copy.backlight = Color(0.32, 0.24, 0.16)
-			return copy
-	copy.albedo_color = copy.albedo_color * tint
-	return copy
+		if key in path or key in mat.resource_name:
+			dead = _dead_shader(
+				load(DEAD_FOLIAGE[key] + ".png") as Texture2D,
+				(
+					load(DEAD_FOLIAGE[key] + "_normal.png") as Texture2D
+					if ResourceLoader.exists(DEAD_FOLIAGE[key] + "_normal.png")
+					else null
+				),
+				0.0,
+				Color(1.0, 1.0, 1.0)
+			)
+	if dead == null and DEAD_NEEDLES in mat.resource_name and mat.albedo_texture != null:
+		dead = _dead_shader(mat.albedo_texture, null, 0.85, Color(0.62, 0.4, 0.22))
+	if dead == null:
+		var copy := mat.duplicate() as StandardMaterial3D
+		copy.albedo_color = copy.albedo_color * tint
+		dead = copy
+	_dead_cache[mat] = dead
+	# A batch sharing a mesh another batch already killed passes its dead copy
+	# back in: tint it once, not once per batch.
+	_dead_cache[dead] = dead
+	return dead
+
+
+func _dead_shader(
+	albedo: Texture2D, normal: Texture2D, drain: float, tint: Color
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = DEAD_FOLIAGE_SHADER
+	sm.set_shader_parameter(&"albedo_tex", albedo)
+	sm.set_shader_parameter(&"use_normal_map", normal != null)
+	if normal != null:
+		sm.set_shader_parameter(&"normal_tex", normal)
+	sm.set_shader_parameter(&"drain", drain)
+	sm.set_shader_parameter(&"tint", tint)
+	return sm
 
 
 func _set_fixture_emissive(powered: bool) -> void:
