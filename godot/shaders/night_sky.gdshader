@@ -174,8 +174,8 @@ void sky() {
 		// the glow up shifted by streaky noise, upward more at its top, and
 		// let the tongues flare and gutter across it. Fixed noise, not TIME:
 		// time in a sky shader redraws its radiance every frame.
-		float tongues = vnoise2(vec2(uv.x * 900.0, uv.y * 7.0)) * 0.6
-			+ vnoise2(vec2(uv.x * 2300.0, uv.y * 15.0)) * 0.4;
+		float tongues = vnoise2(vec2(uv.x * 900.0, uv.y * 20.0)) * 0.6
+			+ vnoise2(vec2(uv.x * 1700.0, uv.y * 42.0)) * 0.4;
 		float sway = vnoise2(vec2(uv.x * 420.0, uv.y * 4.0)) - 0.5;
 		vec2 fuv = uv + vec2(sway * 0.0022, (tongues - 0.45) * 0.1);
 		// The body from blurrier mips, so no outline survives; the tongues

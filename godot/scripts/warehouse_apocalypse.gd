@@ -262,8 +262,28 @@ func _apply_night_overrides() -> void:
 				_tint_foliage_node(node, dead_tint)
 			elif "guardhut" in p_lower or "dirtmound" in p_lower:
 				_tint_foliage_node(node, soot_tint)
-	# Carton stacks left outdoors (the substation pad, the dock apron): their
-	# clean cap boards soaked, sooted and ash-dusted, not a plain tan slab.
+	# Carton stacks left outdoors: deferred, after scripts/warehouse.gd's
+	# PropVariation (it runs when the whole map is ready and would put its
+	# own tinted board back).
+	_weather_outdoor_stacks.call_deferred(scene)
+	# The Field's rusted container: rust where containers rust through, not
+	# the scan's islands tiled edge to edge (shaders/warehouse_container_rust).
+	var container := (
+		scene.get_node_or_null(
+			"PhotoPass/Detail/FieldRustedContainer/field_container_rust2/field_container_rust"
+		)
+		as MeshInstance3D
+	)
+	if container != null and container.mesh != null:
+		for s in container.mesh.get_surface_count():
+			var mat := container.mesh.surface_get_material(s)
+			if mat != null and mat.resource_name == "Faded blue with exposed rust":
+				container.set_surface_override_material(s, CONTAINER_RUST)
+
+
+## Carton stacks left outdoors (the substation pad, the dock apron): their
+## clean cap boards soaked, sooted and ash-dusted, not a plain tan slab.
+func _weather_outdoor_stacks(scene: Node) -> void:
 	var stock := scene.get_node_or_null("PhotoPass/Stock")
 	if stock != null:
 		for child in stock.get_children():
@@ -278,19 +298,6 @@ func _apply_night_overrides() -> void:
 					var mat := mi.mesh.surface_get_material(s)
 					if mat != null and mat.resource_name == "Cap board":
 						mi.set_surface_override_material(s, WEATHERED_CAP)
-	# The Field's rusted container: rust where containers rust through, not
-	# the scan's islands tiled edge to edge (shaders/warehouse_container_rust).
-	var container := (
-		scene.get_node_or_null(
-			"PhotoPass/Detail/FieldRustedContainer/field_container_rust2/field_container_rust"
-		)
-		as MeshInstance3D
-	)
-	if container != null and container.mesh != null:
-		for s in container.mesh.get_surface_count():
-			var mat := container.mesh.surface_get_material(s)
-			if mat != null and mat.resource_name == "Faded blue with exposed rust":
-				container.set_surface_override_material(s, CONTAINER_RUST)
 
 
 ## Outside the hall's walls: the Field and substation pad north of it (z

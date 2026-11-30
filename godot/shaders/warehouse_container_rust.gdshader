@@ -80,7 +80,10 @@ void fragment() {
 	// Paint: the scan's grain and dents, in the faded colour, chalkier in
 	// slow patches where the sun bleached it.
 	float luma = dot(scan.rgb, vec3(0.299, 0.587, 0.114));
-	float grain = mix(clamp(luma / paint_luma, 0.6, 1.35), 1.0, scan_rust);
+	// The scan's islands (and their fringes) leave no ghost in the paint: its
+	// grain only where it was paint, and gently.
+	float island = smoothstep(-0.04, 0.03, scan.r - scan.g);
+	float grain = mix(clamp(luma / paint_luma, 0.85, 1.15), 1.0, island);
 	float chalk = noise(vec2(along * 0.8, h * 0.6) + 13.0);
 	vec3 paint = paint_colour * grain * (0.85 + 0.35 * chalk);
 	paint = mix(paint, vec3(dot(paint, vec3(0.333))), 0.25 * chalk);
@@ -95,5 +98,5 @@ void fragment() {
 	AO = orm.r;
 	// The scan's chipped edges only where its rust shows.
 	NORMAL_MAP = texture(paint_normal, UV).rgb;
-	NORMAL_MAP_DEPTH = normal_depth * mix(0.35, 1.0, max(rust, 1.0 - scan_rust));
+	NORMAL_MAP_DEPTH = normal_depth * mix(0.15, 1.0, max(rust, 1.0 - island));
 }
