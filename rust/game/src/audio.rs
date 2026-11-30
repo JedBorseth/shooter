@@ -8,6 +8,15 @@ use godot::prelude::*;
 /// cuts a ringing shot short.
 pub const WHOLE_SHOT_VOICES: i32 = 14;
 
+/// Voices for each acoustic-space tail of a gun (`tail_open`, `tail_walls`,
+/// `tail_small`, `tail_hall`): full auto lets a few seconds of tails overlap,
+/// so a hall builds up under a long burst instead of each shot cutting the
+/// last one's ring.
+pub const TAIL_VOICES: i32 = 8;
+
+/// Voices for the close layer of a four-space gun (its first ~50 ms).
+pub const CLOSE_VOICES: i32 = 6;
+
 /// Loads `<base>.ogg`, or `<base>_1.ogg`, `<base>_2.ogg`, ... into a randomizer
 /// that never repeats the same file twice in a row. `.wav` files work too; short
 /// transient sounds use them because Vorbis smears sharp attacks. Returns `None`

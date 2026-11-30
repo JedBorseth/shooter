@@ -17,6 +17,7 @@ spoken-free gap of silence between them, and prints loudness numbers for each.
 
     uv run tools/audio_preview.py compare OUT.mp3 m4 godot/assets/audio/weapons /tmp/new
     uv run tools/audio_preview.py compare OUT.mp3 m4 old=DIR new=DIR
+    uv run tools/audio_preview.py compare OUT.mp3 m4 --space hall DIR
 """
 
 from __future__ import annotations
@@ -150,7 +151,21 @@ def limiter(x: np.ndarray, ceiling_db: float = -0.5) -> np.ndarray:
     return x * g[:, None]
 
 
-def render(folder: Path, gun: str, seed: int = 7) -> np.ndarray:
+# Voices per space tail, as `audio::TAIL_VOICES`.
+TAIL_VOICES = 8
+
+
+def render(
+    folder: Path,
+    gun: str,
+    seed: int = 7,
+    space: str = "open",
+    times: list[float] | None = None,
+) -> np.ndarray:
+    """``space`` picks a four-space gun's tail (open, walls, small, hall);
+    ``times`` overrides the shots (seconds), else three singles and a burst."""
+    if (folder / gun / "tail_open_1.ogg").exists():
+        return render_spaces(folder, gun, seed, space, times)
     rng = np.random.default_rng(seed)
     s = settings(gun)
     layers = {}
@@ -166,8 +181,9 @@ def render(folder: Path, gun: str, seed: int = 7) -> np.ndarray:
                 Picker(found, rng),
                 10 ** ((s["fire_volume_db"] + offset) / 20),
             )
-    count, gap = burst(gun)
-    times = [0.0, 0.7, 1.4] + [2.6 + i * gap for i in range(count)]
+    if times is None:
+        count, gap = burst(gun)
+        times = [0.0, 0.7, 1.4] + [2.6 + i * gap for i in range(count)]
     total = int((times[-1] + 3.5) * RATE)
     mix = np.zeros((total, 2))
     tail_end = None
@@ -200,6 +216,49 @@ def render(folder: Path, gun: str, seed: int = 7) -> np.ndarray:
     return limiter(mix)  # Master
 
 
+def render_spaces(
+    folder: Path, gun: str, seed: int, space: str, times: list[float] | None
+) -> np.ndarray:
+    """A four-space gun: the close layer on every shot, overlapping in full,
+    and the space's tail with `TAIL_VOICES` voices (the oldest cut with a 5 ms
+    fade), as `viewmodel.rs` plays them."""
+    rng = np.random.default_rng(seed)
+    s = settings(gun)
+    close = Picker(takes(folder / gun, "snap"), rng)
+    tail = Picker(takes(folder / gun, f"tail_{space}"), rng)
+    g_close = 10 ** ((s["fire_volume_db"] + s["snap_db"]) / 20)
+    g_tail = 10 ** ((s["fire_volume_db"] + s["tail_db"]) / 20)
+    if times is None:
+        count, gap = burst(gun)
+        times = [0.0, 0.7, 1.4] + [2.6 + i * gap for i in range(count)]
+    total = int((times[-1] + 5.0) * RATE)
+    mix = np.zeros((total, 2))
+    voices: list[tuple[np.ndarray, int]] = []
+
+    def place(x: np.ndarray, at: int) -> None:
+        end = min(at + len(x), total)
+        mix[at:end] += x[: end - at]
+
+    for t in times:
+        at = int(t * RATE)
+        pitch = rng.uniform(0.96, 1.04)
+        place(repitch(close.pick(), pitch) * g_close, at)
+        y = repitch(tail.pick(), pitch) * g_tail
+        if len(voices) >= TAIL_VOICES:
+            old, old_at = voices.pop(0)
+            off = at - old_at
+            if off < len(old):
+                rest = old[off:].copy()
+                f = min(int(0.005 * RATE), len(rest))
+                ramp = np.ones(len(rest))
+                ramp[:f] = np.linspace(0, 1, f)
+                place(-rest * ramp[:, None], at)
+        voices.append((y, at))
+        place(y, at)
+    mix = compressor(mix, -12.0, 4.0, 0.002, 0.12, 3.0)  # Weapons bus
+    return limiter(mix)  # Master
+
+
 def numbers(x: np.ndarray) -> str:
     meter = pyloudnorm.Meter(RATE)
     lufs = meter.integrated_loudness(x)
@@ -218,7 +277,9 @@ def numbers(x: np.ndarray) -> str:
     )
 
 
-def compare(out: Path, gun: str, sources: list[str], match: bool = False) -> None:
+def compare(
+    out: Path, gun: str, sources: list[str], match: bool = False, space: str = "open"
+) -> None:
     """With ``match``, every build is brought to the first one's integrated
     loudness, so a comparison is not won by whichever is louder."""
     parts = []
@@ -227,7 +288,7 @@ def compare(out: Path, gun: str, sources: list[str], match: bool = False) -> Non
     for i, src in enumerate(sources):
         label, _, path = src.rpartition("=")
         label = label or f"#{i + 1}"
-        x = render(Path(path), gun)
+        x = render(Path(path), gun, space=space)
         if match:
             lufs = meter.integrated_loudness(x)
             if reference is None:
@@ -270,8 +331,14 @@ def main() -> None:
     c.add_argument("gun")
     c.add_argument("sources", nargs="+", help="[label=]weapons folder")
     c.add_argument("--match", action="store_true", help="match loudness to the first")
+    c.add_argument(
+        "--space",
+        default="open",
+        choices=["open", "walls", "small", "hall"],
+        help="which tail of a four-space gun",
+    )
     args = parser.parse_args()
-    compare(args.out, args.gun, args.sources, args.match)
+    compare(args.out, args.gun, args.sources, args.match, args.space)
 
 
 if __name__ == "__main__":

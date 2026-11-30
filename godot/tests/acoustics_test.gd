@@ -45,6 +45,14 @@ func _run() -> void:
 	_check(
 		env.indoors_amount() > 0.9, "gunshots take their indoor tail (%.2f)" % env.indoors_amount()
 	)
+	# A 6 m room is a small room for four-space guns; marked a hall, it rings
+	# like one.
+	var mix := env.space_amounts()
+	_check(mix[2] > 0.9, "a small zone gives the small-room tail (%s)" % mix)
+	zone.space = 2
+	await _sixtieths(60)
+	mix = env.space_amounts()
+	_check(mix[3] > 0.9, "a zone marked Hall gives the hall tail (%s)" % mix)
 	player.teleport(Vector3(0, 0.05, 0), 0.0)
 	await _sixtieths(150)
 	_check(env.reverb_wet() == 0.0, "reverb fades out after leaving (%.3f)" % env.reverb_wet())
@@ -57,6 +65,11 @@ func _run() -> void:
 	# checked one a frame.
 	await _sixtieths(10)
 	_check(env.walls_in_reach() >= 1, "a wall 5 m away is in reach for slapback")
+	var outdoors := env.space_amounts()
+	_check(
+		outdoors[0] + outdoors[1] > 0.95 and outdoors[1] > 0.1,
+		"outdoors with a wall close by, part of the tail is near-walls (%s)" % outdoors
+	)
 	var behind := _looping_sound(level, Vector3(0, 1.5, -10))
 	var on_face := _looping_sound(level, Vector3(2, 1.5, -4.84))
 	await _sixtieths(30)

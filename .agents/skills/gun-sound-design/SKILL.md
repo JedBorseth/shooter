@@ -1,134 +1,109 @@
 ---
 name: gun-sound-design
-description: Make or remake a gun's firing sound (any weapon in godot/data/weapons). Build it from real CC0 recordings with tools/build_gunshots.py, match its tone and density to a reference game's gun, send loudness-matched listening clips, and ship only what the user approved by ear.
+description: Make or remake a gun's firing sound (any weapon in godot/data/weapons). Build it from real recordings and real measured spaces with tools/build_gun_spaces.py (a close layer plus one tail per acoustic space), match its tone to the gun's Black Ops 3/2 counterpart by measurement, check it against the reference, and ship it.
 ---
 
 # Gun sound design
 
-Use this whenever a gunshot is made, changed, or judged. Agents cannot hear,
-so every gun goes to the user as a listening clip before it ships. In
-November 2026 the user rejected several rounds of gunshots that were judged by
-measurement alone ("still so fake"), then approved the method below for the
-AK-47. Work the same way for every other gun.
+Use this whenever a gunshot is made, changed, or judged.
 
-## What the user wants
+## What the owner wants
 
-- Guns that sound like a good modern shooter: Counter-Strike and Call of Duty
-  are the references. For the AK they asked for "one from a video game like
-  CoD or Counter-Strike", then picked Counter-Strike's.
-- Clappy, not deep. A low, boomy shot read as wrong; a bright, dense one
-  that stays loud between rounds read as right.
-- Real recordings only. No AI audio models (rejected and deleted), and no
-  synthesized layers under a shot (kicks, sub thumps, noise "weight"): they
-  made shots sound fake. Processing the real recording is fine: EQ, a room,
-  compression, saturation.
+- **Black Ops 3 / Black Ops 2** is the reference (2026-11-27): the tone, punch,
+  density between rounds in full auto, and tail behaviour of their guns.
+  Their audio is a measuring stick only: never commit, ship, attach, or
+  publish it, and never resample it into our sounds.
+- **A different sound per space**, Black Ops style: open ground (rings out),
+  near walls (slapback), small room (tight, boomy), big hall (big and long),
+  plus distance.
+- **Real recordings only.** No AI audio, and no synthesized layers (kicks, sub
+  thumps, noise, synthetic reverbs): they made shots sound fake. Processing
+  real recordings is fine: EQ, compression, saturation, convolution with a
+  real measured space.
+- **No listening gate** (2026-11-30: "stop holding stuff for listening just go
+  ahead and merge"). Judge by measurement against the reference, have a fresh
+  reviewer challenge the numbers, then ship with the ship-pr skill. Earlier
+  versions of this skill held every gun for approval by ear; that is gone.
 
-## Why the old shots sounded fake
+## Sources and licences
 
-1. Layers cut from different shots: one shot's crack over another's blast,
-   and the game picking each layer's take on its own. Fix: mix one shot from
-   every microphone that recorded it at the same moment (a coherent
-   multi-mic mix) and ship it as one file.
-2. Synthesized layers (room, weight, kick). Fix: none.
-3. A short spike with silence between rounds. Counter-Strike's AK stays
-   within about 5 dB of its peak for the whole 100 ms until the next round,
-   with strong lows and 5–16 kHz and the 0.5–4 kHz mids pulled back. Ours
-   was a 25 ms spike with mids and no top. Boosting ~1.7 kHz for "clap" was
-   the wrong fix; the clap comes from the top end and the density.
+- **Gunshots:** bart's Free Firearm Sound Library raw tracks (CC0), master
+  sheet `/mnt/slamdrive/slammer/shooter-weapon-raw/meta/master.xlsx`, tracks
+  beside it (pass `--cache /mnt/slamdrive/slammer/shooter-weapon-raw`). Pin
+  every new track's SHA-256 in `build_weapon_audio.RAW_SHA256`.
+- **Spaces:** OpenAIR impulse responses, fetched from
+  `https://webfiles.york.ac.uk/OPENAIR/IRs/<space>/` (openairlib.net is
+  IPv6-only from Josh's dev box) and pinned in `build_gun_spaces.IRS`. Each
+  space has its own licence (CC BY 4.0, CC BY-SA 3.0, or public domain): read
+  its OpenAIR page and credit it in `godot/assets/CREDITS.md`; a tail made with
+  a CC BY-SA space is CC BY-SA too. Read the page's category and size before
+  calling a space a room: "Tyndall Bruce Monument" is a 40 m³ stone chamber,
+  "Spring Lane Building" a 6000 m³ atrium.
+- **Not allowed in this public repo:** the Sonniss GDC bundles. Their licence
+  (v2.0, 27 Aug 2026, restriction (c)) forbids publishing the sounds, even
+  re-designed, as sound files. Freesound CC0 is fine.
 
-## The pipeline (`tools/build_gunshots.py`)
+## The pipeline (`tools/build_gun_spaces.py`)
 
-Each gun has a `Recipe` in `RECIPES`:
+Per gun, a `Recipe` in `RECIPES`:
 
 | Field | What it does |
 | --- | --- |
-| `sessions`, `weights` | Raw tracks that caught the same shots at once (muzzle, beside the shooter, behind), and each one's level in the mix. Shots are lined up by envelope cross-correlation and polarity-checked. |
-| `room`, `wet_db` | A bright small-yard room (slaps at 7–47 ms, then a decay whose highs die first) on the real shot, so it sustains. |
-| `dense` | Parallel compression: lifts what follows the hit. |
-| `drive`, `shave_db` | tanh saturation, then a soft clip under the peak. Lowers the crest so the gun reads loud. |
-| `seconds` | Length of each whole shot (the last half fades). |
-| `eq` | Third-octave gains from `match` (below). |
-| `reference`, `low_db` | The reference clips for `match`, and an optional cut below 250 Hz against them. |
-| `lufs` | Loudness of the gun's preview through the Weapons bus. Rifles −20; set the others so the guns sit level. |
+| `sessions`, `weights` | Tracks that caught the same shots at once (muzzle, beside, behind) and each one's level. Shots are lined up by envelope cross-correlation, polarity-checked, and kept only if every microphone heard them. |
+| `close_end` | Where the close layer stops: before the recording range's first echo (21 ms on the rifle sessions). Compressing past it turns the range's echoes into a double tap in every space. |
+| `dense`, `drive`, `shave_db` | Light parallel squash, tanh drive, soft clip under the peak: the punch. |
+| `eq` | Third-octave gains from `match`. |
+| `reference`, `reference_clips` | The Black Ops gun it matches, and clip segments (file, start, end) under `--refs`. |
+| `levels` | Each tail part's level against the close layer (see `Levels`). |
+| `lufs` | The gun's open-ground preview loudness, so the guns sit level with each other. |
 
-Every shot is written whole (`snap_N.wav`, ~1.2 s) and the gun's old body,
-tail, indoor tail and mech go. The engine plays a gun with no `tail` as a
-whole-shot gun: snap only, 14 overlapping voices (`audio::WHOLE_SHOT_VOICES`
-in `viewmodel.rs` and `gunfire.rs`). `build_weapon_audio.py layers` still
-builds the gun's real `mid` and `far` recordings and skips its near layers;
-`mech` skips it too.
+Each take is written as `snap_N.wav` (the close layer) and
+`tail_{open,walls,small,hall}_N.ogg`: the close layer through each space (open
+also carries the recording's own terrain echo of the same shot). The view
+scene sets `tail_db` equal to `snap_db`, since the files carry the balance. The
+engine mixes the tails with `acoustics::listener_space` (your gun) and
+`acoustics::shot_space` (others'), 8 voices each; see `docs/audio.md`.
 
 ## Steps for a gun
 
-1. **Pick the reference.** Ask the user which game's gun it should sound like
-   if they have not said. Defaults to propose, from Counter-Strike 2: M4 →
-   M4A4, PDW-9 → MP7 or MP9, BR-3 → FAMAS burst, LSW-6 → Negev or M249,
-   M1911 → P2000 or USP unsuppressed, M870 → Nova, M40 → SSG 08.
-2. **Get reference clips** (for measuring only: never commit, attach, or
-   ship them). Search, look at durations and titles, and pull in-game
-   "sound effect" or greenscreen clips with long full-auto sprays and no
-   music:
-
-   ```sh
-   cd ~/.cache/shooter-audio-redo/ref/cs   # one folder per game
-   yt-dlp --print "%(id)s | %(duration)s | %(title)s" "ytsearch12:CS2 M4A4 sound effect"
-   yt-dlp --js-runtimes node -x --audio-format wav -o "%(id)s.%(ext)s" "https://www.youtube.com/watch?v=ID"
-   ```
-
-   Plot each clip's 1 ms loudness envelope and pick spray segments
-   (start/end seconds) with no reload or voice in them. Semi-automatic and
-   bolt guns: use spaced single shots and compare the single-shot envelope
-   instead of a spray. Add them to the recipe's `reference`.
-3. **Find the recordings.** The library's master sheet is
-   `/mnt/slamdrive/slammer/shooter-weapon-raw/meta/master.xlsx`; the raw
-   tracks are in the same folder, so pass `--cache
-   /mnt/slamdrive/slammer/shooter-weapon-raw`. Sessions recorded at once:
-   - AK-47: (`C_25` near, `C_45` beside, `C_39` behind),
-     (`C_28`, `C_48`, `C_42`).
-   - AR-15 (M4): (`D_31`, `D_28`, `D_27`), (`D_32`, `D_30`, `D_29`), only
-     5 shots in all.
-   - Beside-the-shooter microphones exist only for the 1911 (`A_37`/`A_38`),
-     the Springfield 1917 (`B_19`/`B_20`), the AK, the AR-15, the Arisaka
-     and the suppressed .22. For other guns mix the near and behind
-     microphones of the same session.
-   Pin every new track's SHA-256 in `build_weapon_audio.RAW_SHA256`.
-4. **Prototype variants** in `~/.cache/shooter-audio-redo/proto/` (the AK's
-   are `run_cs.py`, `real.py`). Start from the AK recipe and make 3–4 that
-   differ in one direction each (more room, less low end, heavier squash).
-   Run `match` for each, so tone is not what separates them.
-5. **Measure against the reference**: band shares over the spray, the
-   per-shot envelope in a spray, crest factor, and a spectrogram beside the
-   reference's. The AK's numbers to beat: tone within 3 dB per band, sustain
-   above −13 dB through each 100 ms, crest about 17 dB (Counter-Strike's is
-   10–13).
-6. **Send one clip**: the reference first, then the previous version, then
-   the variants, all at the reference's spray loudness (match on the burst,
-   not the whole clip). Name each, say what changed in plain words, and give
-   the numbers. Clips go in `~/.cache/shooter-audio-redo/clips/`.
-   `tools/audio_preview.py compare` renders a gun the way the game plays it.
-   Iterate on what the user says.
-7. **Ship the approved one.** Put its recipe in `RECIPES` with the `eq` from
-   `uv run tools/build_gunshots.py match <gun> --cache ...`, then
-   `build --only <gun>`, check the built files equal the approved prototype
-   (difference below −40 dB), `godot --headless --path godot --import`, and
-   compare old and new loudness with `audio_preview.py compare`. Update
-   `godot/assets/CREDITS.md` (tracks used) and `docs/audio.md`, and land it
-   with the ship-pr skill.
+1. **Pick its Black Ops counterpart** by class and calibre (the M4 is the BO3
+   KN-44/ICR-1). Get in-game clips with `yt-dlp` into
+   `~/.cache/shooter-realism/evidence/gun-sounds-v2/ref/` (weapon showcases
+   with a silent floor are best), plot their envelopes, and pick spray or
+   single-shot segments with no reload, voice or music.
+2. **Find coherent sessions**: check the tracks really caught the same shots
+   (onset times line up within 20 ms); many "sessions" in the library do not.
+3. **Match**: `uv run tools/build_gun_spaces.py match <gun> --cache ...` and
+   paste the printed EQ into the recipe.
+4. **Measure against the reference**: band shares over a spray, crest factor,
+   level between rounds (median in each gap, at the reference's fire rate),
+   and the tail after the last shot (20 ms RMS against the burst's mean power,
+   at 0.1/0.2/0.5/1/1.5 s, from a burst end whose next shot is >2 s away).
+   M4 against the KN-44: bands within 2 dB, tail −13/−17/−29/−35/−44 dB
+   against −12/−17/−23/−30/−34.
+5. **Review**: give a fresh subagent only the bar, the clips, the reference
+   numbers and the space descriptions, and check every claim it makes against
+   the audio before acting.
+6. **Build and ship**: `build --only <gun>`, check the files equal the
+   prototype you measured, `godot --headless --editor --path godot --import`,
+   render `tools/audio_preview.py compare OUT.mp3 <gun> --space <space> DIR`
+   for each space and keep the clips with the PR, update `CREDITS.md` and
+   `docs/audio.md`, and land it with the ship-pr skill.
 
 ## Tests that know the layers
 
-- `godot/tests/smoke_test.gd` `_gunshots`: a gun without a tail must have no
-  body and at least 12 snap voices; layered guns need body, tail and mech.
-- `godot/tests/sound_engine_test.gd` fires a remote M4 and checks
-  `ShotSnap`, `ShotBody` and `ShotTail` have streams. When the M4 goes
-  whole, check only `ShotSnap` there.
+- `godot/tests/smoke_test.gd` `_gunshots`: a four-space gun has all four
+  tails with at least 8 voices and no body; a whole-shot gun has no body and
+  at least 12 snap voices; a layered gun needs body, tail and mech.
+- `godot/tests/sound_engine_test.gd` fires a remote M4 and checks `ShotSnap`
+  and `ShotTail_open`.
 
 ## Status
 
 | Gun | Reference | State |
 | --- | --- | --- |
-| AK-47 | Counter-Strike 2 AK-47 | Whole shot, approved 2026-11-19 (variant "K4") |
-| M4 | (ask) | Coherent real mix direction approved; needs the whole-shot treatment |
-| PDW-9, BR-3, LSW-6, M1911, M870, M40 | (ask) | Old layered build |
+| M4 | Black Ops 3 KN-44 / ICR-1 | Four spaces (2026-11-30) |
+| AK-47 | Counter-Strike 2 AK-47 | Whole shot (`tools/build_gunshots.py`); to be rebuilt in four spaces |
+| Others | (see `docs/audio.md`) | Old layered build; to be rebuilt in four spaces |
 
 Update this table as guns ship.
