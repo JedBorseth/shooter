@@ -97,6 +97,8 @@ const MAPS := {
 		"grade":
 		{
 			"contrast": 1.3,
+			# Gentler above the pivot, so sunlit pale concrete stays off white.
+			"highlight_contrast": 1.12,
 			"pivot": 0.45,
 			"saturation": 1.08,
 			"shadows": Color(0.94, 0.98, 1.06),

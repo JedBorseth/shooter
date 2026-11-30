@@ -274,8 +274,15 @@ offline, `T` refills all ammo here.
 container, targets, sandbags, floodlights), built by
 `blender -b --python tools/build_models.py`. Hidden CSG in the scene keeps the
 collision. The dressing is described in [art-direction.md](art-direction.md).
-The perimeter wall's precast texture repeats every 5.3 m on 4 m panels, so
-neighbouring panels never show the same stains; the sandbags are slumped and
+The perimeter wall's panels have their own shader (`shaders/range_wall.gdshader`,
+after Warehouse's tilt-up panels without their damage pass): every 4 m panel
+between the posts is its own casting with its own patch of the concrete scan,
+with a grid of lifting-insert pockets (some weeping rust), rain streaks down
+from the coping on some panels, grime and a damp band with a salt line at the
+foot, and sand banked against it where the floor's masks drift it. Behind the
+targets, the east wall's inner face is pocked by rounds that missed, densest
+round the target and steel heights, under a grey haze of lead and dust. The
+sandbags are slumped and
 squarer, with the folded end tucked under; the culvert is darker, weathered
 concrete. The floor is drawn by its own shader (`shaders/range_floor.gdshader`,
 after Warehouse's slab): every 4 m slab is its own pour with its own patch of
@@ -289,5 +296,8 @@ anything meets the slab, the vehicle route's tyre tracks, spalled slab corners,
 oil, damp round the drains and culvert, and the scorch of practice frags. Rerun
 the tool after moving anything on the floor. The lightmap bakes at high quality
 with four bounces at 1.5 times the import's texel density, and the sun's
-indirect energy (1.45) brings the bake's 2.0 up to the 2.9 `looks.gd` gives
-the sun in game, so the bounce off the sunlit slab matches it.
+indirect energy (2.2) lifts the bake's 2.0 a little past the 2.9 `looks.gd`
+gives the sun in game, so shaded walls take a strong bounce off the sunlit
+slab, as Modern Warfare's sunlit spaces do. The floor and wall shaders apply
+their scans' normal maps in world space: the quads carry no UVs, so their mesh
+tangents are meaningless.
