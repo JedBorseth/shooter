@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/warehouse_weathered_board.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://dela2vcxyrrw8" path="res://assets/props/warehouse_photo/textures/cap_board_albedo.png" id="2_albedo"]
+
+[resource]
+resource_name = "Cap board, weathered"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_tex = ExtResource("2_albedo")
+shader_parameter/tint = Color(0.6, 0.53, 0.45, 1)

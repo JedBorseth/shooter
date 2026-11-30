@@ -121,7 +121,11 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   districts light far up the dome, smoke columns climbing from them into it
   (dark against the glow, lit orange at their feet), smoke drifting across
   the town in front of its fires, the fires themselves mostly as a soft glow
-  thrown up into that smoke (the strip's sharp flame shapes are rolled off),
+  thrown up into that smoke (the strip render's flames are smooth low-poly
+  blobs, so the sky drops them from the town layer and draws the glow from
+  blurred mips looked up through fixed streak noise, which breaks each into
+  flaring tongues instead of a hard orange cut-out; fixed noise, since TIME
+  in a sky shader would redraw its radiance every frame),
   a moon veiled by smoke into a wide pale patch of sky, camera-local
   falling ash and glowing cinders (the ash is lit, so it shows where a fire
   or the moon lights it, and fades out within a couple of metres of the lens
@@ -231,7 +235,10 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   foam boards with real thickness, cracked, bent and charred at the ends,
   crumpled foil and the black membrane draped over the edge; they were flat
   paper-thin cards), ash piles, overturned metal shelving, dead broken
-  hanging fixtures, rusted barrels, concrete barricades, covered bodies,
+  hanging fixtures (sooted housings round a dead grey diffuser, lit from the
+  probes: a black panel in a clean bright housing, lit from below by the
+  fires, read as a white outline floating in the dark), rusted barrels,
+  concrete barricades, covered bodies,
   MultiMesh-scattered singed papers, charred debris chunks, and dead weeds
   (the Field's CC0 leaf, clover and grass photos dried by
   `tools/warehouse_dead_foliage.py`: each leaf shrunk back from its outline
@@ -243,6 +250,16 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   grey facets under the moon; the pine saplings are drained rust-brown, and
   every Field clump batch is killed, the straw and short clumps included,
   which had kept their green grass),
+  the Field's rusted container (`shaders/warehouse_container_rust.gdshader`:
+  faded blue paint with its scan's rust only along the bottom rail, under the
+  roof edge, round the corner posts and in the odd patch, with runs down the
+  panels; the scan tiled five times along the box had read as camouflage),
+  the carton stacks left outdoors on the substation pad and the dock apron
+  with their cap boards soaked into tide-lined stains, sooted and dusted
+  with ash (`shaders/warehouse_weathered_board.gdshader`; they were clean tan
+  slabs), the Docks' burning barrel clear of the blue container's end (its
+  live light has no shadow, and set just behind the container it lit a
+  streak on the wet apron in front of it),
   plus floor scorch marks, wall soot plumes, blood pools, blood smears and
   drag trails around the windows and doors, and original scrawled warnings.
   An ash pile is a low, smooth mound of pale ash and cinders whose ragged rim
@@ -260,6 +277,10 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   ![Before (left) and after, Medium: the Field's weeds by the rusted container (grey slabs and green grass before) and at the hall's foot](media/warehouse-dead-weeds-before-after.jpg)
 
   ![Before (left) and after, Medium: the sheet stack burned where it stood in the breach fire, the breach's hanging rim, and the roof's flames on the rim](media/warehouse-breach-debris-before-after.jpg)
+
+  ![Before (left) and after: a broken hanging fixture (Medium), the Docks' barrel moved clear of the blue container (Medium), the Field's rusted container (High), and the outdoor carton stacks on the substation pad (Medium)](media/warehouse-y3-fixes-before-after.jpg)
+
+  ![Before (left) and after, Medium: the burning town's fires on the skyline, and a zombie's torn vest seen from above](media/warehouse-y3-skyline-lining-before-after.jpg)
 
 - **Power-on transition.** Unpowered ceiling LED fixtures start dark, and four
   dim amber emergency lamps flicker beside the fires. When the power switch is
@@ -878,8 +899,9 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   for blood and the mouth) and drained a third of the way to a grey-green of
   its own value, so firelight does not warm it back to life, and zombies draw two-sided (`TWO_SIDED`, a copy of
   the shader made in `palette.rs`), so a torn neckline, cuff, or hem shows the
-  garment's dark inside instead of a hole through the body, which is removed
-  under the clothes.
+  garment's shadowed inside instead of a hole through the body, which is removed
+  under the clothes (at 40% of the cloth's colour; near black, every rip seen
+  from the mezzanine or the catwalk broke the cloth into confetti).
 - **Heads and hair.** Black Ops III builds each zombie from swapped heads, so a
   horde never repeats a face; ours does it with blend shapes. Each body
   carries three other faces built from its own MakeHuman human with region

@@ -310,9 +310,12 @@ void fragment() {
 #ifdef TWO_SIDED
 	if (!FRONT_FACING) {
 		// The inside of a garment, seen through a torn neckline, a cuff, or a
-		// hem: a dark, unlit lining rather than a hole to the far side.
-		ALBEDO *= 0.12;
-		AO = 0.15;
+		// hem: a shadowed lining rather than a hole to the far side. Near
+		// black (0.12), every rip seen from above (the mezzanine, the
+		// catwalk) broke the cloth into confetti: the garment's colour
+		// against black holes.
+		ALBEDO *= 0.4;
+		AO = 0.4;
 		ROUGHNESS = 1.0;
 		glow = vec3(0.0);
 	}
