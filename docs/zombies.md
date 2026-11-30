@@ -980,7 +980,10 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
     each wall weapon, `blood_smear_decal_N.png` and `grime_wall_decal_N.png`
     around the windows, and `barrier_boards_albedo.png` (with its normal) on
     the window boards. The machines are palette-mapped models, so their art
-    goes on as decals rather than as their materials.
+    goes on as decals rather than as their materials. The boards have no
+    UVs, so `zombies_barrier.gd` projects the board art in each plank's own
+    space (triplanar), one of its four painted boards per plank; mapped by
+    UV it had drawn every plank as one flat grey texel.
 
 The layout and lighting are described in [maps.md](maps.md).
 
