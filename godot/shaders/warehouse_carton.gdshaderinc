@@ -81,7 +81,7 @@ void fragment() {
 
 	// Soot, heavier higher up (smoke banked under the roof).
 	float soot = smoothstep(0.6, 5.0, world_pos.y) * (0.35 + 0.65 * h2) * (0.6 + 0.6 * n) * wear;
-	col *= 1.0 - 0.55 * clamp(soot, 0.0, 1.0);
+	col *= 1.0 - 0.4 * clamp(soot, 0.0, 1.0);
 
 	// Dust and ash on upward faces.
 	float up = smoothstep(0.55, 0.9, wn.y);
