@@ -20,7 +20,6 @@ extends Node3D
 
 ## The crossover deck under a torn tray's sparks (world height).
 const DECK_Y := 2.75
-const SMOKE_SHADER := preload("res://shaders/smoke.gdshader")
 const SPARK_SHADER := preload("res://shaders/spark.gdshader")
 const CRASH_FIRE := preload("res://scenes/effects/crash_fire.tscn")
 const PLUME_SHADER := preload("res://shaders/warehouse_plume.gdshader")
@@ -77,7 +76,7 @@ func _ready() -> void:
 		"embers":
 			_build_embers()
 		"wisp":
-			add_child(_smoke_column(26, 7.0, 0.4, 0.35, 1.8, Color(0.2, 0.2, 0.2), 0.5))
+			add_child(_smoke_column(12, 7.0, 0.4, 0.35, 1.8, Color(0.2, 0.2, 0.2), 0.5))
 		"drip":
 			_build_drip()
 		"dangle":
@@ -237,7 +236,8 @@ func _smoke_column(
 	size_min: float,
 	size_max: float,
 	shade: Color,
-	opacity: float
+	opacity: float,
+	glow := 0.0
 ) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = amount
@@ -280,21 +280,21 @@ func _smoke_column(
 	age_tex.gradient = age
 	pm.color_ramp = age_tex
 	p.process_material = pm
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.02
-	noise.fractal_octaves = 4
-	var noise_tex := NoiseTexture2D.new()
-	noise_tex.width = 256
-	noise_tex.height = 256
-	noise_tex.seamless = true
-	noise_tex.noise = noise
+	# The smoke grenade's Blender-rendered six-way billows, as the breach's
+	# plume and the fires use: half the puffs the old soft discs needed.
 	var mat := ShaderMaterial.new()
-	mat.shader = SMOKE_SHADER
-	mat.set_shader_parameter("noise_tex", noise_tex)
-	mat.set_shader_parameter("softness", 0.55)
+	mat.shader = PLUME_SHADER
+	mat.set_shader_parameter(&"flipbook", CLOUD_A)
+	mat.set_shader_parameter(&"flipbook_b", CLOUD_B)
+	mat.set_shader_parameter(&"tint", shade * 1.2)
+	mat.set_shader_parameter(&"opacity", 1.0)
+	mat.set_shader_parameter(&"sun_direction", Vector3(0.0, -1.0, 0.0))
+	mat.set_shader_parameter(&"fire_base_y", global_position.y)
+	mat.set_shader_parameter(&"fire_glow", glow)
+	mat.set_shader_parameter(&"fire_falloff", 1.5)
+	mat.set_shader_parameter(&"variation", 0.35)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
+	quad.size = Vector2(1.6, 1.6)
 	quad.material = mat
 	p.draw_pass_1 = quad
 	return p
@@ -304,7 +304,7 @@ func _smoke_column(
 ## spreads as it reaches the roof, a haze pooling under the deck round it,
 ## and a faint glow from the embers inside.
 func _build_smolder() -> void:
-	add_child(_smoke_column(30, 13.0, 1.1, 0.9, 4.4, Color(0.17, 0.16, 0.15), 0.78))
+	add_child(_smoke_column(16, 13.0, 1.1, 0.9, 4.4, Color(0.17, 0.16, 0.15), 0.78, 0.5))
 	var haze := FogVolume.new()
 	haze.size = Vector3(13.0, 2.6, 13.0)
 	haze.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
@@ -495,9 +495,12 @@ func _build_beacon() -> void:
 ## light the deck round the hole). It thins on Medium and Low (PLUME_SHARE).
 func _build_plume() -> void:
 	var p := GPUParticles3D.new()
-	p.amount = 26
-	p.lifetime = 16.0
-	p.preprocess = 16.0
+	# A short, dense column that thins into the sky's smoke deck a dozen
+	# metres over the roof: a longer life left lone billows hanging high over
+	# the roof, which read from the yards as soft discs on the lens.
+	p.amount = 22
+	p.lifetime = 9.0
+	p.preprocess = 9.0
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.visibility_aabb = AABB(Vector3(-16, -3, -16), Vector3(40, 44, 32))
 	var pm := ParticleProcessMaterial.new()
@@ -525,7 +528,7 @@ func _build_plume() -> void:
 	var age := Gradient.new()
 	age.set_color(0, Color(1, 1, 1, 0))
 	age.add_point(0.1, Color(1, 1, 1, 1))
-	age.add_point(0.65, Color(0.9, 0.9, 0.9, 0.8))
+	age.add_point(0.45, Color(0.9, 0.9, 0.9, 0.75))
 	age.set_color(age.get_point_count() - 1, Color(0.85, 0.85, 0.85, 0))
 	var age_tex := GradientTexture1D.new()
 	age_tex.gradient = age

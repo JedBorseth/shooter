@@ -184,6 +184,45 @@ const MAPS := {
 			"sun_disc": 12.0,
 		},
 	},
+	# Warehouse (Zombies): a burning factory under a smoke-veiled moon. Cold
+	# blue-grey moonlight in the shade against the orange of the fires, as in
+	# Black Ops 3's night Zombies maps; the shade keeps its detail so a zombie
+	# reads at 10 to 30 m. The scene's own Environment (night sky, smoke fog,
+	# exposure) stays; only the bloom and the grade come from here.
+	"res://scenes/warehouse.tscn":
+	{
+		"env":
+		{
+			# The fires, lamps and embers bloom; firelit walls stay under it.
+			"glow_hdr_threshold": 0.95,
+			"glow_intensity": 0.6,
+			# Two levels, as the map's authored glow had: the shared six cost
+			# about 0.25 ms more on the GTX 1060 for a halo the haze already
+			# gives the fires.
+			"glow_levels/2": 0.0,
+			"glow_levels/3": 0.9,
+			"glow_levels/4": 0.0,
+			"glow_levels/5": 0.55,
+			"glow_levels/6": 0.0,
+			"glow_levels/7": 0.0,
+			# The lens dirt lit by every fire in a dark frame read as smudges
+			# on the screen: only a trace of it here.
+			"glow_map_strength": 0.12,
+			"adjustment_contrast": 1.0,
+			"adjustment_saturation": 1.0,
+		},
+		"grade":
+		{
+			"contrast": 1.12,
+			"pivot": 0.35,
+			"saturation": 1.06,
+			"shadows": Color(0.86, 0.95, 1.14),
+			"highlights": Color(1.08, 0.99, 0.87),
+			"balance": 0.32,
+			"toe": 0.0,
+			"lift": 0.15,
+		},
+	},
 }
 
 ## Bloom for every listed map: only what is brighter than white blooms (no
