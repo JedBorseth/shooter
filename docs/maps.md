@@ -63,6 +63,24 @@ dressing that met nothing: it brings the conduit drops down the walls onto
 disconnect boxes (they used to stop in the air) and drops the threaded rods
 that hung from the deck with nothing on them.
 
+The hero machines (the flexo lines, the die cutter and its feed, the folder
+gluer, the strappers, the stretch wrapper, the inspection bank, the auxiliary
+station) and the orange pallet racks are rebuilt by
+`tools/warehouse_machines.py` (Blender 4.5; it bakes on a CUDA card when there
+is one) from the photo pass's clean models: drive motors and gearboxes, cable
+trays, filter-regulators, flex conduit, a pulled access panel with its wiring
+out, board dumped on top, and pallets of banded sheet on the racks in place of
+the curved formers. Each is unwrapped into its own atlas and baked in Cycles
+with chipped edges, crevice grime, rust and water runs, ash on every upward
+face, smoke soot by height and burn, and rounded edges in the normal map, into
+one material (`assets/props/warehouse_photo/baked/`):
+
+```sh
+blender -b --python tools/warehouse_machines.py [-- name ...]
+```
+
+![Before (left) and after, High: the racks' pallets of sheet, the die cutter and the flexo line sooted and worn](media/warehouse-machines-before-after.jpg)
+
 ![Before (left) and after: the start room's conduit drops onto disconnect boxes, the Field's dried weeds, the deck's empty hanger rods gone](media/warehouse-fixes-before-after.jpg) `scripts/warehouse.gd` must leave the scene alone when a tool
 re-saves it (the bake's first step does): it checks the
 `keep_baked_lights` meta, as `scripts/baked_lights.gd` does.
