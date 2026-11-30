@@ -101,7 +101,12 @@ MACHINES.update({
     "roll_stack_mixed_torn": dict(_PLAIN, burn=0.55),
     "delivery_truck_crashed": dict(_PLAIN, burn=0.45, dir="warehouse_outdoors"),
     "truck_breach": dict(_PLAIN, burn=0.5, dir="warehouse_outdoors"),
+    # The Field's box truck: one of the original flat-colour .glb models,
+    # taken as it was at TRUCK_COMMIT and written out as a .gltf beside it.
+    "delivery_truck": dict(_PLAIN, burn=0.8, dir="warehouse", glb=True),
 })
+# The commit whose delivery_truck.glb is the clean source.
+TRUCK_COMMIT = "7976f4ec7e54086361f9e167c2943e1631907b49"
 
 # Parts that keep their own material: glass, film, lit lenses and screens.
 SPECIAL = ("glass", "glazing", "film", "lens", "display", "led panel", "beacon")
@@ -112,6 +117,19 @@ def log(*a):
 
 
 # --- sources ----------------------------------------------------------------------
+
+
+def fetch_glb(name: str, folder: str) -> Path:
+    """Write a .glb model as it was at TRUCK_COMMIT."""
+    out = SRC / folder / f"{name}.glb"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    blob = subprocess.run(["git", "-C", str(ROOT), "show", f"{TRUCK_COMMIT}:godot/assets/props/{folder}/{name}.glb"],
+                          check=True, capture_output=True).stdout
+    if blob.startswith(b"version https://git-lfs"):
+        blob = subprocess.run(["git", "-C", str(ROOT), "lfs", "smudge"], input=blob,
+                              check=True, capture_output=True).stdout
+    out.write_bytes(blob)
+    return out
 
 
 def fetch_source(name: str, folder: str = "warehouse_photo") -> Path:
@@ -343,22 +361,42 @@ def cardboard(p, x, y, z, seed):
             (rng.uniform(0.7, 1.1), rng.uniform(0.5, 0.8), 0.006), p["kraft"], rot_z=float(rng.uniform(-0.6, 0.6)))
 
 
+# Rack loads carry a "LoadTag" colour attribute (exported as COLOR_0) so
+# shaders/warehouse_rack.gdshader can vary every load on every rack: R the
+# part (LOAD_PARTS), G the load's number on its rack, B the vertex's height
+# above the pallet's deck in metres (the shader squashes the stack toward the
+# deck to vary its height). Everything else on the rack is white (Blender's
+# join fills an attribute a part lacks with white), so no part code is 1.
+LOAD_PARTS = {"pallet": 0.2, "sheet": 0.4, "strap": 0.5, "cap": 0.6, "label": 0.8}
+LOADS_PER_RACK = 16.0
+
+
+def _tag(o, part: str, k: int, deck_z: float):
+    attr = o.data.color_attributes.new("LoadTag", "FLOAT_COLOR", "POINT")
+    for i, v in enumerate(o.data.vertices):
+        lift = 0.0 if part == "pallet" else max(0.0, v.co.z - deck_z)
+        attr.data[i].color = (LOAD_PARTS[part], (k + 0.5) / LOADS_PER_RACK, lift, 1.0)
+    return o
+
+
 def rack_load(p, x, y, z, w, d, h, seed):
     """A pallet of banded corrugated sheet: three stringers, deck boards, the
     stack, a cap board, two straps and a freight label."""
     rng = np.random.default_rng(seed)
-    for sy in (-d / 2 + 0.05, 0.0, d / 2 - 0.05):
-        box("Pallet stringer", (x, y + sy, z + 0.05), (w, 0.09, 0.09), p["pallet"])
-    for i in range(7):
-        box("Pallet deck board", (x - w / 2 + 0.07 + i * (w - 0.14) / 6, y, z + 0.115), (0.12, d, 0.02), p["pallet"])
     hz = z + 0.125
+    for sy in (-d / 2 + 0.05, 0.0, d / 2 - 0.05):
+        _tag(box("Pallet stringer", (x, y + sy, z + 0.05), (w, 0.09, 0.09), p["pallet"]), "pallet", seed, hz)
+    for i in range(7):
+        _tag(box("Pallet deck board", (x - w / 2 + 0.07 + i * (w - 0.14) / 6, y, z + 0.115), (0.12, d, 0.02),
+                 p["pallet"]), "pallet", seed, hz)
     lean = float(rng.uniform(-0.02, 0.02))
-    box("Sheet stack", (x, y, hz + h / 2), (w - 0.04, d - 0.04, h), p["sheet"], rot_z=lean)
-    box("Cap board", (x, y, hz + h + 0.01), (w, d, 0.02), p["cap"], rot_z=lean)
+    _tag(box("Sheet stack", (x, y, hz + h / 2), (w - 0.04, d - 0.04, h), p["sheet"], rot_z=lean), "sheet", seed, hz)
+    _tag(box("Cap board", (x, y, hz + h + 0.01), (w, d, 0.02), p["cap"], rot_z=lean), "cap", seed, hz)
     for sx in (-w * 0.28, w * 0.28):
-        box("Band", (x + sx, y, hz + h / 2), (0.016, d - 0.02, h + 0.035), p["strap"])
-        box("Band top", (x + sx, y, hz + h + 0.024), (0.016, d, 0.004), p["strap"])
-    box("Freight label", (x + w * 0.1, y - d / 2 + 0.02, hz + h * 0.62), (0.15, 0.004, 0.1), p["label"])
+        _tag(box("Band", (x + sx, y, hz + h / 2), (0.016, d - 0.02, h + 0.035), p["strap"]), "strap", seed, hz)
+        _tag(box("Band top", (x + sx, y, hz + h + 0.024), (0.016, d, 0.004), p["strap"]), "strap", seed, hz)
+    _tag(box("Freight label", (x + w * 0.1, y - d / 2 + 0.02, hz + h * 0.62), (0.15, 0.004, 0.1), p["label"]),
+         "label", seed, hz)
 
 
 # --- per-model --------------------------------------------------------------------
@@ -725,7 +763,8 @@ def build(name: str):
     folder = cfg.get("dir", "warehouse_photo")
     OUT = PROPS / folder
     BAKED = OUT / "baked"
-    bpy.ops.import_scene.gltf(filepath=str(fetch_source(name, folder)))
+    src = fetch_glb(name, folder) if cfg.get("glb") else fetch_source(name, folder)
+    bpy.ops.import_scene.gltf(filepath=str(src))
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     for o in bpy.context.scene.objects:
         o.select_set(o.type == "MESH")
@@ -911,10 +950,19 @@ def build(name: str):
     whole.select_set(True)
     if special:
         special.select_set(True)
+    tagged = "LoadTag" in whole.data.color_attributes
+    if tagged:
+        # Godot reads only COLOR_0: the tag must be the mesh's one colour layer.
+        for ca in [ca for ca in whole.data.color_attributes if ca.name != "LoadTag"]:
+            whole.data.color_attributes.remove(ca)
+        whole.data.color_attributes.active_color = whole.data.color_attributes["LoadTag"]
+        whole.data.color_attributes.render_color_index = whole.data.color_attributes.active_color_index
+        log("  colour layers:", [(ca.name, ca.domain, ca.data_type) for ca in whole.data.color_attributes])
     bpy.ops.export_scene.gltf(
         filepath=str(OUT / f"{name}.gltf"), export_format="GLTF_SEPARATE", use_selection=True,
         export_texture_dir="baked", export_image_format="NONE" if False else "AUTO", export_apply=True,
         export_yup=True, export_materials="EXPORT", export_tangents=False,
+        export_vertex_color="ACTIVE" if tagged else "MATERIAL", export_all_vertex_colors=False,
     )
     # The lenses and screens keep the photo pass's shared paint scan: point
     # them back at it instead of a copy beside the bake.
@@ -933,8 +981,39 @@ def build(name: str):
                 found = sorted(f.name for f in (OUT / "textures").glob(f"*{base}"))
                 if found:
                     img["uri"] = "textures/" + found[0]
+    drop_missing_images(g, OUT)
     path.write_text(json.dumps(g, indent=2))
     log(f"  exported {name}.gltf")
+
+
+def drop_missing_images(g: dict, out: Path) -> None:
+    """A part that kept its own material can come out naming a scan its folder
+    doesn't have (the .glb sources carry none): leave it its flat colour."""
+    missing = {i for i, img in enumerate(g.get("images", [])) if not (out / img.get("uri", "")).exists()}
+    if not missing:
+        return
+    dead_tex = {i for i, t in enumerate(g.get("textures", [])) if t.get("source") in missing}
+    for m in g.get("materials", []):
+        pbr = m.get("pbrMetallicRoughness", {})
+        for key in ("baseColorTexture", "metallicRoughnessTexture"):
+            if pbr.get(key, {}).get("index") in dead_tex:
+                pbr.pop(key)
+        for key in ("normalTexture", "occlusionTexture", "emissiveTexture"):
+            if m.get(key, {}).get("index") in dead_tex:
+                m.pop(key)
+    # Renumber what is left.
+    keep_img = [i for i in range(len(g["images"])) if i not in missing]
+    keep_tex = [i for i in range(len(g["textures"])) if i not in dead_tex]
+    img_map = {old: new for new, old in enumerate(keep_img)}
+    tex_map = {old: new for new, old in enumerate(keep_tex)}
+    g["images"] = [g["images"][i] for i in keep_img]
+    g["textures"] = [dict(g["textures"][i], source=img_map[g["textures"][i]["source"]]) for i in keep_tex]
+    for m in g.get("materials", []):
+        pbr = m.get("pbrMetallicRoughness", {})
+        for ref in [pbr.get(k) for k in ("baseColorTexture", "metallicRoughnessTexture")] + \
+                [m.get(k) for k in ("normalTexture", "occlusionTexture", "emissiveTexture")]:
+            if ref is not None:
+                ref["index"] = tex_map[ref["index"]]
 
 
 def main():

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b8nb5ehc87tp7"
-path="res://.godot/imported/delivery_truck.glb-ee9bbcec49a1726ab4e6c8828274d406.scn"
+uid="uid://d2lhjurbx0t7w"
+path="res://.godot/imported/delivery_truck.gltf-33f1a3c4dd51742645d6b28d8e73dd0a.scn"
 
 [deps]
 
-source_file="res://assets/props/warehouse/delivery_truck.glb"
-dest_files=["res://.godot/imported/delivery_truck.glb-ee9bbcec49a1726ab4e6c8828274d406.scn"]
+source_file="res://assets/props/warehouse/delivery_truck.gltf"
+dest_files=["res://.godot/imported/delivery_truck.gltf-33f1a3c4dd51742645d6b28d8e73dd0a.scn"]
 
 [params]
 
@@ -26,7 +26,7 @@ nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
-meshes/light_baking=1
+meshes/light_baking=3
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true
