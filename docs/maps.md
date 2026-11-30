@@ -66,7 +66,7 @@ dressing that met nothing: it brings the conduit drops down the walls onto
 disconnect boxes (they used to stop in the air) and drops the threaded rods
 that hung from the deck with nothing on them.
 
-![Before (left) and after, Medium: the burning town past the Field fence, the docks and the substation pad](media/warehouse-skyline-before-after.jpg)
+![Before (left) and after, Medium: the burning town past the Field fence and from both ends of the docks](media/warehouse-skyline-before-after.jpg)
 
 The hero machines (the flexo lines, the die cutter and its feed, the folder
 gluer, the strappers, the stretch wrapper, the inspection bank, the auxiliary

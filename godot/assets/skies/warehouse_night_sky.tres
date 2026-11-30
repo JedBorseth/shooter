@@ -21,7 +21,7 @@ shader_parameter/strip_span = 0.3436117
 shader_parameter/sky_turn = 0.0
 shader_parameter/land_light = 0.7
 shader_parameter/horizon_glow = ExtResource("3_glow")
-shader_parameter/glow_energy = 6.0
+shader_parameter/glow_energy = 6.26
 
 [resource]
 sky_material = SubResource("SkyMat")
