@@ -118,7 +118,7 @@ pub const BUDGETS: [Budget; 3] = [
         fires: 2,
         smokes: 2,
         cases: 12,
-        tracer_heads: false,
+        tracer_heads: true,
     },
     Budget {
         impacts: 20,
@@ -161,9 +161,9 @@ const TRACER_SCENE: &str = "res://scenes/effects/tracer.tscn";
 pub const TRACER_SPEED: f32 = 320.0;
 /// The streak's length and its core's true width (metres). The shader keeps
 /// the core at least three pixels wide at any range and draws a glow round it.
-pub const TRACER_LENGTH: f32 = 9.0;
+pub const TRACER_LENGTH: f32 = 14.0;
 const TRACER_WIDTH: f32 = 0.018;
-/// The glow at a tracer's head (High only).
+/// The glow at a tracer's head (every preset: it is one small quad).
 const TRACER_HEAD_SHADER: &str = "res://shaders/tracer_head.gdshader";
 
 /// The fired cases weapons eject (`tools/build_weapons.py`), by node name.
