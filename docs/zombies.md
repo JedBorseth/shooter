@@ -685,8 +685,16 @@ tucked up hard behind the ribs, heavy haunches with the thigh's quadriceps and
 hamstrings curving down to the hock, a calf and Achilles tendon to the point
 of the hock, lean forearms on sloping pasterns, a muscled neck, and a skull
 with cheekbones and eye sockets over a wedge of a muzzle, the lower jaw deep
-at its angle. The body is detailed at about 3 mm and baked onto a game mesh
-of about 13,000 triangles with one 2048 px atlas (albedo, normal, occlusion
+at its angle. Head-on it reads as a dog's head, not a tube: a broad,
+flat-topped cranium with a low crest, cheekbones flaring under the brows and
+the jaw muscles under them, joined to the muzzle by the face so the head
+narrows from the cheeks to the nose as one wedge; the muzzle is a tapering box
+(a flat bridge, flat sides) ending in a nose pad, the lower jaw slim; the ears
+are broad, cupped, rounded triangles at the top corners of the skull whose
+openings face forward and out, so they read as ears from the front instead of
+edge-on spikes; and the forearms, wrists, hocks, and paws carry more bone and
+tendon, so the legs do not read as stilts. The body is detailed at about 3 mm and baked onto a game mesh
+of about 12,800 triangles with one 2048 px atlas (albedo, normal, occlusion
 and roughness, glow). When it dies
 its eyes and embers go out as it flares and crumbles. Its strike is a cold light
 that crackles on the spot for 1.5 s before the bolt falls
