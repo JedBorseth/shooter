@@ -113,19 +113,44 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   spire and water tower, the city's towers on its ridge; whole buildings
   alight with leaning smoke columns lit from below, most of them under the
   sky's hottest glow; `tools/horizon_burning_town.py`), sparse stars
-  peeking through ash clouds, a veiled moon, dark fire-tinted height and
-  volumetric fog (volumetric on High only), camera-local falling ash and
-  cinders, and occasional distant horizon flashes and fireballs (visual only;
-  no sky cubemap redraws).
+  peeking through ash clouds, smoke columns climbing from the burning
+  districts into the smoke deck (dark against the glow, lit orange at their
+  feet), a moon veiled by smoke into a wide pale patch of sky, camera-local
+  falling ash and glowing cinders (the ash is lit, so it shows where a fire
+  or the moon lights it, and fades out within a couple of metres of the lens
+  so no flake fills the frame), and occasional distant horizon flashes and
+  fireballs (visual only; no sky cubemap redraws).
+- **Smoke in the air.** As in The Giant and Shadows of Evil, the air itself
+  carries the fire: the fires' smoke pools under the roof, so the height fog
+  thickens upward from 4.5 m (a dim, firelit brown smoke ceiling the roof
+  trusses fade into) instead of lying on the floor, and a warm depth haze
+  steps the far end of each hall back (`warehouse_environment.tres`).
+  `scripts/warehouse_atmosphere.gd` adds, on Medium and High: a soft glow in
+  the haze round every fire (`shaders/warehouse_glow_haze.gdshader`, one
+  MultiMesh draw), and cool moonlight shafts falling through the smoke in the
+  roof's breach, laid along the moon's own direction so they land on the
+  lightmap's moonlit patch (`shaders/warehouse_light_shaft.gdshader`). High
+  adds real volumetric fog lit by the fires (the shadowless live moon is
+  kept out of it, so it does not glow inside the hall), held off the sky so
+  the horizon keeps its glow. The bloom and grade come from `scripts/looks.gd`:
+  cool blue-grey shade against warm firelit highlights, with the lens dirt
+  turned down to a trace (every fire in a dark frame lit it into smudges).
+
+  ![Before (left) and after: the roof breach (Medium, and High from the mezzanine), a burning barrel in Production, the Field, the Stock Hall's rack aisle](media/warehouse-atmosphere-before-after.jpg)
 - **Fires and dark exterior.** Twenty burning fires (burning barrels, the
   burning Field sedan and delivery truck, burning tyre and debris piles,
   flames licking out of the collapsed roof breach, and distant wasteland
   plumes) combine upright flipbook flames (`shaders/map_fire_flame.gdshader`,
-  without a depth-buffer copy), vertex-lit rising smoke columns, drifting
-  embers, High-only heat shimmer (`shaders/heat_haze.gdshader`), and a strict
+  without a depth-buffer copy), drifting embers, smoke rising in the smoke
+  grenade's Blender-rendered six-way billows lit by the flames under them
+  (`shaders/warehouse_plume.gdshader`; twice as many puffs as the soft
+  procedural discs it replaced), High-only heat shimmer
+  (`shaders/heat_haze.gdshader`), and a strict
   budget of nine shadowless flickering warm `OmniLight3D`s (five on Low;
-  below High each reaches 70% as far, which on the GTX 1060 saves about
-  0.2 ms where several overlap, and drops only the faint edge of its pool).
+  below High each reaches 60% as far and on High 90%, which on the GTX 1060
+  saves a few tenths of a millisecond where several overlap and drops only
+  the faint edge of its pool; the haze's glow round each fire and its baked
+  light carry that edge).
   Seventeen bake-only fire lights (`ZombiesLayout/BakedFireLights`)
   bake warm firelight bounce into the lightmap; a fire with no live light
   (the roof breach's flames, the Production forklift, the Field truck)
@@ -148,6 +173,10 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   - the moon (`ZombiesLayout/Moon`, `0.7`, cool blue-white) is baked with
     its shadows (`light_bake_mode` static), so it falls through the roof
     breach and the windows and lights the yards, the Field, and the Docks;
+  - the bake sees a cool moonlit night sky (`LightmapGI` environment: custom
+    colour `(0.5, 0.58, 0.8)` at `0.12`) instead of the near-black sky shader,
+    so walls turned away from the moon keep a dim blue fill instead of going
+    black;
   - eighteen wide, soft, cool spots under the roof
     (`ZombiesLayout/MoonSpill`, `MOON_SPILLS` in
     `tools/warehouse_zombies_layout.py`), moonlight spilling in through the

@@ -14,6 +14,10 @@ uniform float glow_height = 0.17;
 uniform float stars = 0.35;
 uniform float moon_radius = 0.022;
 uniform float moon_energy = 2.6;
+// The moon's wide halo in the smoke.
+uniform float moon_veil = 0.012;
+// Smoke columns round the horizon.
+const int COLUMNS = 9;
 
 uniform sampler2D horizon : source_color, filter_linear_mipmap, hint_default_transparent;
 uniform float strip_min = -0.0610865;
@@ -82,6 +86,29 @@ void sky() {
 		col = mix(col, cloud_col, smoke * smoothstep(-0.02, 0.14, up) * 0.72);
 	}
 
+	// Smoke columns climbing from the burning districts into the deck: dark
+	// against the glow, lit orange at their feet by the fires under them,
+	// leaning downwind and spreading as they rise, so the sky has layers
+	// (glow, columns, deck) instead of one gradient.
+	float column = 0.0;
+	if (up > -0.02 && up < 0.7) {
+		float rough = vnoise2(vec2(az * 14.0, up * 9.0)) - 0.5;
+		for (int i = 0; i < COLUMNS; i++) {
+			float fi = float(i);
+			float base_az = fi * (TAU / float(COLUMNS)) + 0.37 * sin(fi * 2.3);
+			// Lean east with height (the plume's wind), wider as it rises.
+			float centre = base_az + up * (0.55 + 0.25 * sin(fi * 1.7));
+			float width = 0.022 + up * (0.16 + 0.05 * cos(fi * 3.1));
+			float d = abs(mod(az - centre + PI, TAU) - PI) / width + rough * 1.4;
+			float strength = 0.55 + 0.45 * sin(fi * 4.1 + 1.0);
+			column = max(column, exp(-d * d) * strength
+				* smoothstep(-0.01, 0.03, up) * (1.0 - smoothstep(0.3, 0.62, up)));
+		}
+		vec3 column_col = mix(vec3(0.006, 0.005, 0.006), fire_horizon * 0.9,
+			exp(-max(up, 0.0) / 0.05) * 0.8);
+		col = mix(col, column_col, column * 0.85);
+	}
+
 	col = mix(col, ground, smoothstep(0.0, -0.08, up));
 
 	if (!AT_CUBEMAP_PASS && up > 0.08) {
@@ -91,7 +118,7 @@ void sky() {
 		if (h > 0.9968) {
 			vec3 centre = (cell + 0.5) / 260.0;
 			float d = length(dir - normalize(centre)) * 260.0;
-			float clear_sky = 1.0 - smoke * 0.82;
+			float clear_sky = (1.0 - smoke * 0.82) * (1.0 - column);
 			col += vec3(0.85, 0.82, 0.88) * stars * clear_sky
 				* smoothstep(0.6, 0.0, d) * smoothstep(0.08, 0.35, up) * (h - 0.9968) * 280.0;
 		}
@@ -100,7 +127,10 @@ void sky() {
 	if (LIGHT0_ENABLED) {
 		float c = dot(dir, LIGHT0_DIRECTION);
 		float disc = smoothstep(cos(moon_radius * 1.2), cos(moon_radius), c);
-		float halo = pow(max(c, 0.0), 180.0) * 0.08 + pow(max(c, 0.0), 22.0) * 0.022;
+		// A tight glow round the disc and a wide one where the smoke
+		// scatters it: through smoke the moon is a bright patch of sky.
+		float halo = pow(max(c, 0.0), 180.0) * 0.08 + pow(max(c, 0.0), 22.0) * 0.022
+			+ pow(max(c, 0.0), 5.0) * moon_veil;
 		// Smoke veils the moon into a pale eerie ember-grey glow.
 		vec3 moon_col = mix(LIGHT0_COLOR, vec3(0.95, 0.72, 0.52), 0.35);
 		float veil = 1.0 - smoke * 0.55;

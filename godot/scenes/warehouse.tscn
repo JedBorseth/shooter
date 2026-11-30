@@ -170,6 +170,7 @@
 [ext_resource type="Texture2D" uid="uid://cnu2kelon0cs0" path="res://assets/textures/zombies/ash_ground_albedo.png" id="fire_ash"]
 [ext_resource type="Texture2D" uid="uid://ccca4su37k8d3" path="res://assets/textures/zombies/burned_concrete_albedo.png" id="fire_concrete"]
 [ext_resource type="Texture2D" uid="uid://k85pug2ce8kp" path="res://assets/textures/zombies/burned_concrete_normal.png" id="fire_concrete_n"]
+[ext_resource type="Script" uid="uid://np5oopsjqiej" path="res://scripts/warehouse_atmosphere.gd" id="w3_atmos"]
 [ext_resource type="PackedScene" uid="uid://c1pys2gse8hwi" path="res://assets/props/warehouse_photo/stack_tall_b.gltf" id="zl_1"]
 [ext_resource type="PackedScene" uid="uid://bgpgvbgqi0k55" path="res://assets/props/warehouse_photo/pallet_rack_orange.gltf" id="zl_2"]
 [ext_resource type="PackedScene" uid="uid://djsjgvw4nl2hp" path="res://assets/props/warehouse_photo/stack_wide_c.gltf" id="zl_3"]
@@ -52133,8 +52134,14 @@ quality = 0
 bounce_indirect_energy = 0.9
 texel_scale = 0.7
 max_texture_size = 4096
+environment_mode = 3
+environment_custom_color = Color(0.5, 0.58, 0.8, 1)
+environment_custom_energy = 0.12
 generate_probes_subdiv = 3
 light_data = ExtResource("165_lksdq")
+
+[node name="Atmosphere" type="Node3D" parent="." unique_id=1904417361]
+script = ExtResource("w3_atmos")
 
 [node name="Soundscape" type="Soundscape" parent="." unique_id=727852586]
 preset = "warehouse"

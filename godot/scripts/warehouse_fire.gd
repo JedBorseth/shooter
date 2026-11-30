@@ -1,16 +1,19 @@
 extends Node3D
 ## A burning apocalyptic fire for Warehouse: upright flipbook flames
-## (`shaders/map_fire_flame.gdshader`), a rising vertex-lit smoke column
-## (`shaders/smoke.gdshader`), drifting embers (`shaders/spark.gdshader`),
-## an optional High-only heat shimmer (`shaders/heat_haze.gdshader`), and a
-## shadowless flickering warm OmniLight3D.
+## (`shaders/map_fire_flame.gdshader`), a rising column of the smoke grenade's
+## Blender-rendered six-way billows lit by the fire under it
+## (`shaders/warehouse_plume.gdshader`, as the roof breach's plume), drifting
+## embers (`shaders/spark.gdshader`), an optional High-only heat shimmer
+## (`shaders/heat_haze.gdshader`), and a shadowless flickering warm OmniLight3D.
 ##
 ## Preset kinds: "barrel", "debris", "vehicle", "roof_breach", "distant".
 ## Everything is cosmetic and scales down on Low/Medium via GraphicsQuality.
 
 const GraphicsQuality := preload("res://scripts/graphics.gd")
 const FLAME_SHADER := preload("res://shaders/map_fire_flame.gdshader")
-const SMOKE_SHADER := preload("res://shaders/smoke.gdshader")
+const PLUME_SHADER := preload("res://shaders/warehouse_plume.gdshader")
+const CLOUD_A := preload("res://assets/textures/effects/smoke_cloud_a.png")
+const CLOUD_B := preload("res://assets/textures/effects/smoke_cloud_b.png")
 const SPARK_SHADER := preload("res://shaders/spark.gdshader")
 const HEAT_SHADER := preload("res://shaders/heat_haze.gdshader")
 const FLAME_TEX := preload("res://assets/textures/zombies/flame_apocalypse_8x4.png")
@@ -87,9 +90,11 @@ const SPECS := {
 	},
 	"distant":
 	{
-		"box": Vector3(2.2, 0.2, 2.2),
-		"flame_count": 4,
-		"flame_size": Vector2(2.4, 4.8),
+		"box": Vector3(3.2, 0.2, 1.6),
+		# Many smaller flames along a burning wreck, not four big cards: at
+		# 60 to 80 m four cards merged into one white blob.
+		"flame_count": 10,
+		"flame_size": Vector2(1.5, 3.2),
 		"flame_scale": Vector2(0.9, 1.45),
 		"smoke_count": 3,
 		"smoke_rise": 2.3,
@@ -104,11 +109,15 @@ const SPECS := {
 	},
 }
 
+## Flame brightness for the far fires beyond the fence (near ones use 3.6).
+const DISTANT_FLAME_ENERGY := 1.8
 ## How far a live fire light reaches below High, of its full range.
-const MEDIUM_REACH := 0.7
+const MEDIUM_REACH := 0.6
+## How far it reaches on High: the haze's glow round each fire
+## (scripts/warehouse_atmosphere.gd) and its baked light carry the far edge.
+const HIGH_REACH := 0.9
 
 static var _flame_mat: ShaderMaterial
-static var _smoke_mat: ShaderMaterial
 static var _ember_mat: ShaderMaterial
 static var _heat_mat: ShaderMaterial
 static var _noise_tex: NoiseTexture2D
@@ -169,12 +178,12 @@ func _apply_preset(settings: Node) -> void:
 	if _light != null:
 		var show_light := keep_light_on_low or preset != GraphicsQuality.Preset.LOW
 		_light.visible = show_light
-		# Below High the live light reaches 70% as far. With its steep falloff
-		# the outer 30% carried only a few percent of its light, and on the
-		# GTX 1060 a fire's reach is what its clustered lighting costs (the
-		# catwalk view lies inside three of them).
+		# Below High the live light reaches 60% as far, on High 90%. With its
+		# steep falloff the outer part carried only a few percent of its
+		# light, and on the GTX 1060 a fire's reach is what its clustered
+		# lighting costs (the catwalk view lies inside three of them).
 		_light.omni_range = (
-			_base_range * (1.0 if preset == GraphicsQuality.Preset.HIGH else MEDIUM_REACH)
+			_base_range * (HIGH_REACH if preset == GraphicsQuality.Preset.HIGH else MEDIUM_REACH)
 		)
 	if _flames != null:
 		_flames.amount_ratio = 0.65 if preset == GraphicsQuality.Preset.LOW else 1.0
@@ -227,6 +236,12 @@ func _add_flames(spec: Dictionary) -> void:
 	var quad := QuadMesh.new()
 	quad.size = fsize
 	quad.material = _flame_mat
+	if kind == "distant":
+		# Seen from 60 m and more the flames are small on screen and bloom
+		# together: dimmer, so they stay orange instead of clipping white.
+		var far := _flame_mat.duplicate() as ShaderMaterial
+		far.set_shader_parameter(&"energy", DISTANT_FLAME_ENERGY)
+		quad.material = far
 	p.draw_pass_1 = quad
 	p.visibility_range_end = 280.0 if kind == "distant" else 52.0
 	p.visibility_range_end_margin = 20.0 if kind == "distant" else 6.0
@@ -273,25 +288,40 @@ func _add_smoke(spec: Dictionary) -> void:
 	var grow_tex := CurveTexture.new()
 	grow_tex.curve = grow
 	pm.scale_curve = grow_tex
+	# A quarter more puffs, overlapping: a few soft puffs read as discs.
+	p.amount = int(ceilf(int(spec["smoke_count"]) * 1.25))
 	var opacity: float = spec["smoke_opacity"]
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.14, 0.55, 1.0])
-	# Warm soot glow at base cooling into heavy charcoal-black smoke.
+	grad.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
 	grad.colors = PackedColorArray(
 		[
-			Color(0.24, 0.12, 0.06, 0.0),
-			Color(0.14, 0.09, 0.07, opacity),
-			Color(0.08, 0.08, 0.085, opacity * 0.65),
-			Color(0.12, 0.12, 0.13, 0.0),
+			Color(1, 1, 1, 0.0),
+			Color(1, 1, 1, opacity),
+			Color(1, 1, 1, opacity * 0.7),
+			Color(1, 1, 1, 0.0),
 		]
 	)
 	var gtex := GradientTexture1D.new()
 	gtex.gradient = grad
 	pm.color_ramp = gtex
 	p.process_material = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = PLUME_SHADER
+	mat.set_shader_parameter(&"flipbook", CLOUD_A)
+	mat.set_shader_parameter(&"flipbook_b", CLOUD_B)
+	# Burning stock, tyres and paint: dark brown-grey smoke.
+	mat.set_shader_parameter(&"tint", Color(0.2, 0.18, 0.17))
+	mat.set_shader_parameter(&"opacity", 1.0)
+	mat.set_shader_parameter(&"sun_direction", Vector3(0.0, -1.0, 0.0))
+	# Lit from below by its own flames, fading over a couple of metres.
+	mat.set_shader_parameter(&"fire_base_y", global_position.y + p.position.y)
+	mat.set_shader_parameter(&"fire_glow", 0.9)
+	mat.set_shader_parameter(&"fire_falloff", srange.y * 0.9)
+	mat.set_shader_parameter(&"variation", 0.35)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.0, 1.0)
-	quad.material = _smoke_mat
+	# The billows fill less of their card than the old puffs did.
+	quad.size = Vector2(1.6, 1.6)
+	quad.material = mat
 	p.draw_pass_1 = quad
 	p.visibility_range_end = 280.0 if kind == "distant" else 48.0
 	p.visibility_range_end_margin = 20.0 if kind == "distant" else 6.0
@@ -386,11 +416,6 @@ static func _ensure_shared_materials() -> void:
 	_noise_tex.height = 128
 	_noise_tex.seamless = true
 	_noise_tex.noise = noise
-
-	_smoke_mat = ShaderMaterial.new()
-	_smoke_mat.shader = SMOKE_SHADER
-	_smoke_mat.set_shader_parameter(&"noise_tex", _noise_tex)
-	_smoke_mat.set_shader_parameter(&"softness", 0.55)
 
 	_ember_mat = ShaderMaterial.new()
 	_ember_mat.render_priority = 1
