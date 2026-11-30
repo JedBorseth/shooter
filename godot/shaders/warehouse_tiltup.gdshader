@@ -357,7 +357,8 @@ void fragment() {
 	col *= mix(vec3(1.0), vec3(1.02, 1.0, 0.96), h2);
 	col *= mix(0.88, 1.08, m.g);
 	col *= 1.0 - 0.10 * smoothstep(0.55, 1.0, m.r) * (1.0 - smoothstep(4.0, 9.0, world_pos.y));
-	col *= mix(0.72, 1.0, smoothstep(0.0, grime_height, world_pos.y));
+	// Grime splashed up the foot from the yard and the slab.
+	col *= mix(0.6, 1.0, smoothstep(0.0, grime_height * 1.6, world_pos.y));
 	col *= 1.0 - 0.18 * m.b;
 	float wall_rough = rough + (h3 - 0.5) * 0.08;
 
@@ -366,10 +367,17 @@ void fragment() {
 		// some panels and absent on others.
 		vec2 sg = vec2(u * 2.3, world_pos.y * 0.07);
 		float streaks = texture(masks, sg + vec2(h1 * 5.0, 0.0)).g;
-		float leak = smoothstep(0.55, 0.85, streaks) * smoothstep(roof_line - 5.5 - h2 * 2.0, roof_line - 0.3, world_pos.y)
-			* smoothstep(0.35, 0.75, h3);
-		col *= 1.0 - 0.32 * leak;
+		float leak = smoothstep(0.5, 0.82, streaks) * smoothstep(roof_line - 7.0 - h2 * 2.0, roof_line - 0.3, world_pos.y)
+			* smoothstep(0.15, 0.55, h3);
+		col *= 1.0 - 0.48 * leak;
 		wall_rough = mix(wall_rough, 0.6, leak);
+		// Smoke from the fire inside has blackened the wall's head where it
+		// poured out under the roof's edge: a ragged band, deepest at the top.
+		float billow = texture(masks, vec2(u * 0.031, 0.61)).b;
+		float smoke = smoothstep(roof_line - 1.4 - billow * 1.8, roof_line - 0.1, world_pos.y);
+		smoke *= 0.6 + 0.4 * texture(masks, vec2(u * 0.37, world_pos.y * 0.21)).g;
+		col *= 1.0 - 0.45 * smoke;
+		wall_rough = mix(wall_rough, 0.92, smoke);
 		// Rust from the inserts.
 		col = mix(col, col * vec3(0.95, 0.62, 0.38), rust * 0.75);
 
