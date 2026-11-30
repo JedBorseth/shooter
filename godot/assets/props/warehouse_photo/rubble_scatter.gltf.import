@@ -39,7 +39,35 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={}
+_subresources={
+"materials": {
+"Broken concrete": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://materials/warehouse/rubble/rubble_concrete.tres",
+"use_external/path": "res://materials/warehouse/rubble/rubble_concrete.tres"
+},
+"Broken concrete dark": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://materials/warehouse/rubble/rubble_concrete_dark.tres",
+"use_external/path": "res://materials/warehouse/rubble/rubble_concrete_dark.tres"
+},
+"Foil facer": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://materials/warehouse/rubble/rubble_foil.tres",
+"use_external/path": "res://materials/warehouse/rubble/rubble_foil.tres"
+},
+"Polyiso foam": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://materials/warehouse/rubble/rubble_foam.tres",
+"use_external/path": "res://materials/warehouse/rubble/rubble_foam.tres"
+},
+"Roof ballast": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://materials/warehouse/rubble/rubble_ballast.tres",
+"use_external/path": "res://materials/warehouse/rubble/rubble_ballast.tres"
+}
+}
+}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
 gltf/texture_map_mode=1

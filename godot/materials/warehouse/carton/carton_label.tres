@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/warehouse_carton.gdshader" id="1_sh"]
+[ext_resource type="Texture2D" path="res://assets/props/warehouse_photo/textures/label_atlas_albedo.png" id="2_alb"]
+[ext_resource type="Texture2D" path="res://materials/warehouse/carton/carton_noise.tres" id="3_noise"]
+
+[resource]
+resource_name = "Freight label"
+shader = ExtResource("1_sh")
+shader_parameter/albedo_tex = ExtResource("2_alb")
+shader_parameter/noise_tex = ExtResource("3_noise")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/roughness = 0.7
+shader_parameter/wear = 0.8
+shader_parameter/is_label = true

@@ -72,6 +72,30 @@ that hung from the deck with nothing on them.
 
 ![Before (left) and after, Medium: the burning town past the Field fence and from both ends of the docks](media/warehouse-skyline-before-after.jpg)
 
+The rubble is modelled broken concrete (`tools/warehouse_rubble.py`, Blender):
+each chunk a dense rounded block broken by four to seven fracture planes and
+roughened only on its broken faces, smooth-shaded and split at the arrises,
+in the repository's CC0 concrete, gravel, plaster and foil scans with dust on
+its upper faces and grime and soot under it in vertex colour
+(`materials/warehouse/rubble/`). It rebuilds the debris thrown round the hall
+(`rubble_scatter`, whose meshes `tools/warehouse_rubble_meshes.gd` and
+`tools/warehouse_rubble_apply.py` put back into the scene's scatter
+multimeshes), the roofing heaped under the breach (`rubble_pile`, on its
+old dust bed), and the sooted lump `scripts/warehouse_apocalypse.gd` scatters
+round the fires (`charred_debris_chunk`); they had been flat-coloured,
+flat-shaded 20-sided balls.
+
+The carton and sheet stacks and their pallets are worn per stack
+(`shaders/warehouse_carton.gdshader`, mapped in through each stack's import
+settings): from a hash of the stack's position each gets its own shade and
+age, dust and ash on its top, soot heavier the higher it stood, on about
+half a damp band and a brown tide line where floor water was drawn up, and
+one of four freight labels (`textures/label_atlas_albedo.png`,
+`tools/warehouse_carton_labels.py`), or none, torn away. The Field's broken
+tilt-up panels wear the hall walls' own shader (`materials/warehouse/tiltup_stub.tres`),
+so they carry the same cast face, inserts, streaks and soot from the fires
+round them instead of a smooth pale cream that read pink in the firelight.
+
 The hero machines (the flexo lines, the die cutter and its feed, the folder
 gluer, the strappers, the stretch wrapper, the inspection bank, the auxiliary
 station) and the orange pallet racks are rebuilt by

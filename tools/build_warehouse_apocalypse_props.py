@@ -659,29 +659,6 @@ def build_scattered_paper() -> None:
     export_gltf("scattered_paper_sheet", [obj], [mat_paper])
 
 
-def build_charred_debris_chunk() -> None:
-    """Small jagged charred wood/rubble chunk (~0.32 x 0.14 x 0.11 m) for MultiMesh scatter."""
-    clear_scene()
-    mat_char = make_fire_damage_material("CharredChunk", "charred_wood")
-
-    bm = bmesh.new()
-    ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.14)
-    rng = random.Random(516)
-    for v in ret["verts"]:
-        v.co.x *= 1.45 * rng.uniform(0.75, 1.25)
-        v.co.y *= 0.85 * rng.uniform(0.75, 1.25)
-        v.co.z = max(0.0, (v.co.z + 0.12) * 0.55 * rng.uniform(0.7, 1.2))
-    box_uv(bm, scale=2.0)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("CharredDebrisChunk")
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new("CharredDebrisChunk", mesh)
-    bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(mat_char)
-    export_gltf("charred_debris_chunk", [obj], [mat_char])
-
-
 BUILDERS = {
     "charred_beam": lambda: build_charred_beam(),
     "collapsed_roof_panel": lambda: build_collapsed_roof_panel(),
@@ -690,12 +667,12 @@ BUILDERS = {
     "ash_pile": lambda: build_ash_pile(),
     "covered_body": lambda: build_covered_body(),
     "scattered_paper": lambda: build_scattered_paper(),
-    "charred_debris_chunk": lambda: build_charred_debris_chunk(),
 }
 
 
 def main() -> None:
-    """Build every prop, or only those named after `--`."""
+    """Build every prop, or only those named after `--`. (The charred debris
+    chunk is built by tools/warehouse_rubble.py.)"""
     import sys
 
     names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(BUILDERS)

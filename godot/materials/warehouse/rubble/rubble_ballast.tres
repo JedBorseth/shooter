@@ -1,0 +1,17 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://eu8oavlhxbj5" path="res://assets/textures/gravel/albedo.jpg" id="1_alb"]
+[ext_resource type="Texture2D" uid="uid://dbc2evmsey6hu" path="res://assets/textures/gravel/orm.jpg" id="2_orm"]
+[ext_resource type="Texture2D" uid="uid://b1cx832lpk3nc" path="res://assets/textures/gravel/normal.jpg" id="3_nrm"]
+
+[resource]
+resource_name = "Roof ballast"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.7, 0.68, 0.64, 1)
+albedo_texture = ExtResource("1_alb")
+orm_texture = ExtResource("2_orm")
+roughness = 0.9
+metallic = 0.0
+normal_enabled = true
+normal_scale = 0.8
+normal_texture = ExtResource("3_nrm")

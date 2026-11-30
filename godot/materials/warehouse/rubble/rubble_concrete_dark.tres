@@ -1,0 +1,17 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://dpn0gwoagqp4t" path="res://assets/textures/concrete_stained/albedo.jpg" id="1_alb"]
+[ext_resource type="Texture2D" uid="uid://csrhbru3uoldc" path="res://assets/textures/concrete_stained/orm.jpg" id="2_orm"]
+[ext_resource type="Texture2D" uid="uid://dakwaq4mplnq8" path="res://assets/textures/concrete_stained/normal.jpg" id="3_nrm"]
+
+[resource]
+resource_name = "Broken concrete dark"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.42, 0.4, 0.38, 1)
+albedo_texture = ExtResource("1_alb")
+orm_texture = ExtResource("2_orm")
+roughness = 0.95
+metallic = 0.0
+normal_enabled = true
+normal_scale = 0.8
+normal_texture = ExtResource("3_nrm")

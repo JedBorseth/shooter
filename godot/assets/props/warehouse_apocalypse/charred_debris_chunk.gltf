@@ -21,23 +21,29 @@
   "materials": [
     {
       "doubleSided": true,
-      "name": "CharredChunk",
+      "name": "Broken concrete dark",
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.42,
+          0.4,
+          0.38,
           1.0
         ],
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.96,
+        "roughnessFactor": 0.95,
         "baseColorTexture": {
           "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1
         }
       },
+      "occlusionTexture": {
+        "index": 1
+      },
       "normalTexture": {
-        "index": 1,
-        "scale": 0.75
+        "index": 2,
+        "scale": 0.8
       }
     }
   ],
@@ -49,9 +55,11 @@
           "attributes": {
             "POSITION": 0,
             "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "TEXCOORD_0": 2,
+            "COLOR_0": 3,
+            "COLOR_1": 4
           },
-          "indices": 3,
+          "indices": 5,
           "material": 0
         }
       ]
@@ -61,78 +69,108 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 60,
+      "count": 745,
       "max": [
-        0.17277610301971436,
-        0.1279868483543396,
-        0.09715995192527771
+        0.10151875764131546,
+        0.0738111063838005,
+        0.08829011023044586
       ],
       "min": [
-        -0.21451732516288757,
-        0,
-        -0.08932670950889587
+        -0.16315563023090363,
+        -0.009999999776482582,
+        -0.08276506513357162
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 60,
+      "count": 745,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 60,
+      "count": 745,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
+      "componentType": 5121,
+      "count": 745,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
       "componentType": 5123,
-      "count": 60,
+      "count": 745,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5123,
+      "count": 1296,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 720,
+      "byteLength": 8940,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 720,
-      "byteOffset": 720,
+      "byteLength": 8940,
+      "byteOffset": 8940,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 480,
-      "byteOffset": 1440,
+      "byteLength": 5960,
+      "byteOffset": 17880,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 120,
-      "byteOffset": 1920,
+      "byteLength": 2980,
+      "byteOffset": 23840,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 5960,
+      "byteOffset": 26820,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2592,
+      "byteOffset": 32780,
       "target": 34963
     }
   ],
   "buffers": [
     {
-      "byteLength": 2040,
+      "byteLength": 35372,
       "uri": "charred_debris_chunk.bin"
     }
   ],
   "images": [
     {
-      "uri": "../../textures/zombies/charred_wood_albedo.png",
-      "mimeType": "image/png"
+      "uri": "../../textures/concrete_stained/albedo.jpg",
+      "mimeType": "image/jpeg"
     },
     {
-      "uri": "../../textures/zombies/charred_wood_normal.png",
-      "mimeType": "image/png"
+      "uri": "../../textures/concrete_stained/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/concrete_stained/normal.jpg",
+      "mimeType": "image/jpeg"
     }
   ],
   "textures": [
@@ -141,6 +179,9 @@
     },
     {
       "source": 1
+    },
+    {
+      "source": 2
     }
   ]
 }
