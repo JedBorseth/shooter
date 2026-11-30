@@ -170,8 +170,10 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   bake warm firelight bounce into the lightmap; a fire with no live light
   (the roof breach's flames, the Production forklift, the Field truck)
   bakes its direct light too, with its shadows, so it still throws a warm
-  pool on the floor. The flames on the roof burn on the deck round the
-  breach's torn edges, and the slab and walls round each fire are scorched
+  pool on the floor. The flames on the roof burn along the breach's torn
+  rim (set back on the deck, the deck cut each flame off in a straight
+  line seen from below: lit rectangles), and a flame card seen from well
+  below leans back toward the camera instead of foreshortening into a slab, and the slab and walls round each fire are scorched
   (`tools/warehouse_burn_masks.py` paints the soot into the floor and wall
   masks the slab, yard, and wall shaders read). The stockpile's smoke pours
   out of the breach as a plume (`scripts/warehouse_fx.gd` kind `plume`,
@@ -215,7 +217,13 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   (`tools/build_warehouse_apocalypse_props.py` into
   `assets/props/warehouse_apocalypse/`) and catalog props dress every zone
   with charred fallen roof beams, buckled corrugated roof panels, burnt
-  pallets and crates, ash piles, overturned metal shelving, dead broken
+  pallets and crates, a pallet of sheet burned where it stood in the
+  breach fire (charred and slumped, its edges eaten back deepest toward the
+  fire; it was a clean carton stack), the breach's torn rim hanging down (the
+  steel deck curled over with its ribs and a ragged tear, broken foil-faced
+  foam boards with real thickness, cracked, bent and charred at the ends,
+  crumpled foil and the black membrane draped over the edge; they were flat
+  paper-thin cards), ash piles, overturned metal shelving, dead broken
   hanging fixtures, rusted barrels, concrete barricades, covered bodies,
   MultiMesh-scattered singed papers, charred debris chunks, and dead weeds
   (the Field's CC0 leaf, clover and grass photos dried by
@@ -243,6 +251,8 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   `godot/assets/textures/zombies/TEXTURE_REQUESTS.md`.
 
   ![Before (left) and after, Medium: the Field's weeds by the rusted container (grey slabs and green grass before) and at the hall's foot](media/warehouse-dead-weeds-before-after.jpg)
+
+  ![Before (left) and after, Medium: the sheet stack burned where it stood in the breach fire, the breach's hanging rim, and the roof's flames on the rim](media/warehouse-breach-debris-before-after.jpg)
 
 - **Power-on transition.** Unpowered ceiling LED fixtures start dark, and four
   dim amber emergency lamps flicker beside the fires. When the power switch is

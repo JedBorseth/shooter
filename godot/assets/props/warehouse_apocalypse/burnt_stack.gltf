@@ -1,0 +1,350 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.5.51",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "BurntStack"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "name": "BurntStackChar",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.55,
+          0.52,
+          0.5,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.95,
+        "baseColorTexture": {
+          "index": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "BurntStackScorched",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.36,
+          0.26,
+          0.17,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.92,
+        "baseColorTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "BurntStackAsh",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.62,
+          0.6,
+          0.57,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.98,
+        "baseColorTexture": {
+          "index": 4
+        }
+      },
+      "normalTexture": {
+        "index": 5,
+        "scale": 0.75
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "BurntStack",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 4,
+            "NORMAL": 5,
+            "TEXCOORD_0": 6
+          },
+          "indices": 7,
+          "material": 1
+        },
+        {
+          "attributes": {
+            "POSITION": 8,
+            "NORMAL": 9,
+            "TEXCOORD_0": 10
+          },
+          "indices": 11,
+          "material": 2
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4516,
+      "max": [
+        0.9502071738243103,
+        1.1895750761032104,
+        0.7250000238418579
+      ],
+      "min": [
+        -0.9502071738243103,
+        0,
+        -0.7250000238418579
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4516,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4516,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 5628,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 604,
+      "max": [
+        0.9304206967353821,
+        0.7032457590103149,
+        0.7131481170654297
+      ],
+      "min": [
+        -0.9428187608718872,
+        0.12200000137090683,
+        -0.7243348360061646
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 604,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 604,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5123,
+      "count": 906,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 126,
+      "max": [
+        0.9196311235427856,
+        0.99607253074646,
+        0.7092106342315674
+      ],
+      "min": [
+        -0.9269176721572876,
+        0.866818368434906,
+        -0.6916891932487488
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5126,
+      "count": 126,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 126,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5123,
+      "count": 126,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 54192,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 54192,
+      "byteOffset": 54192,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 36128,
+      "byteOffset": 108384,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 11256,
+      "byteOffset": 144512,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7248,
+      "byteOffset": 155768,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7248,
+      "byteOffset": 163016,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4832,
+      "byteOffset": 170264,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1812,
+      "byteOffset": 175096,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1512,
+      "byteOffset": 176908,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1512,
+      "byteOffset": 178420,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1008,
+      "byteOffset": 179932,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 252,
+      "byteOffset": 180940,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 181192,
+      "uri": "burnt_stack.bin"
+    }
+  ],
+  "images": [
+    {
+      "uri": "../../textures/zombies/charred_wood_albedo.png",
+      "mimeType": "image/png"
+    },
+    {
+      "uri": "../../textures/zombies/charred_wood_normal.png",
+      "mimeType": "image/png"
+    },
+    {
+      "uri": "../../textures/warehouse/stack_side_albedo.png",
+      "mimeType": "image/png"
+    },
+    {
+      "uri": "../../textures/warehouse/stack_side_normal.png",
+      "mimeType": "image/png"
+    },
+    {
+      "uri": "../../textures/zombies/ash_ground_albedo.png",
+      "mimeType": "image/png"
+    },
+    {
+      "uri": "../../textures/zombies/ash_ground_normal.png",
+      "mimeType": "image/png"
+    }
+  ],
+  "textures": [
+    {
+      "source": 0
+    },
+    {
+      "source": 1
+    },
+    {
+      "source": 2
+    },
+    {
+      "source": 3
+    },
+    {
+      "source": 4
+    },
+    {
+      "source": 5
+    }
+  ]
+}

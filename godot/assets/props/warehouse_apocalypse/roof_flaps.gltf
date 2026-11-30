@@ -1,0 +1,719 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.5.51",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "RoofFlaps"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "name": "TornDeck",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.3,
+          0.3,
+          0.3,
+          1.0
+        ],
+        "metallicFactor": 0.4,
+        "roughnessFactor": 0.75,
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1
+        }
+      },
+      "occlusionTexture": {
+        "index": 1,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 2,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "TornDeckCharred",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.2,
+          0.16,
+          0.13,
+          1.0
+        ],
+        "metallicFactor": 0.2,
+        "roughnessFactor": 0.9,
+        "baseColorTexture": {
+          "index": 3
+        },
+        "metallicRoughnessTexture": {
+          "index": 4
+        }
+      },
+      "occlusionTexture": {
+        "index": 4,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 5,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "FoilFacer",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.62,
+          0.61,
+          0.57,
+          1.0
+        ],
+        "metallicFactor": 0.75,
+        "roughnessFactor": 0.42,
+        "baseColorTexture": {
+          "index": 6
+        },
+        "metallicRoughnessTexture": {
+          "index": 7
+        }
+      },
+      "occlusionTexture": {
+        "index": 7,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 8,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "PolyisoFoam",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.5,
+          0.38,
+          0.2,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.92,
+        "baseColorTexture": {
+          "index": 9
+        },
+        "metallicRoughnessTexture": {
+          "index": 10
+        }
+      },
+      "occlusionTexture": {
+        "index": 10,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 11,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "CharredFoam",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.12,
+          0.1,
+          0.085,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.95,
+        "baseColorTexture": {
+          "index": 9
+        },
+        "metallicRoughnessTexture": {
+          "index": 10
+        }
+      },
+      "occlusionTexture": {
+        "index": 10,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 11,
+        "scale": 0.75
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "RoofMembrane",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.16,
+          0.16,
+          0.16,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.7,
+        "baseColorTexture": {
+          "index": 12
+        },
+        "metallicRoughnessTexture": {
+          "index": 13
+        }
+      },
+      "occlusionTexture": {
+        "index": 13,
+        "strength": 0.8
+      },
+      "normalTexture": {
+        "index": 14,
+        "scale": 0.75
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "RoofFlaps",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 4,
+            "NORMAL": 5,
+            "TEXCOORD_0": 6
+          },
+          "indices": 7,
+          "material": 1
+        },
+        {
+          "attributes": {
+            "POSITION": 8,
+            "NORMAL": 9,
+            "TEXCOORD_0": 10
+          },
+          "indices": 11,
+          "material": 2
+        },
+        {
+          "attributes": {
+            "POSITION": 12,
+            "NORMAL": 13,
+            "TEXCOORD_0": 14
+          },
+          "indices": 15,
+          "material": 3
+        },
+        {
+          "attributes": {
+            "POSITION": 16,
+            "NORMAL": 17,
+            "TEXCOORD_0": 18
+          },
+          "indices": 19,
+          "material": 4
+        },
+        {
+          "attributes": {
+            "POSITION": 20,
+            "NORMAL": 21,
+            "TEXCOORD_0": 22
+          },
+          "indices": 23,
+          "material": 5
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 1536,
+      "max": [
+        1.100000023841858,
+        1.942268967628479,
+        0.22480329871177673
+      ],
+      "min": [
+        -1.1003774404525757,
+        1.5320889949798584,
+        -0.20000000298023224
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 1536,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 1536,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 4812,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 1315,
+      "max": [
+        1.100000023841858,
+        1.5429625511169434,
+        0.2578712999820709
+      ],
+      "min": [
+        -1.1005209684371948,
+        1.1758582592010498,
+        0.10903048515319824
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1315,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1315,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5123,
+      "count": 3060,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 2012,
+      "max": [
+        1.153016448020935,
+        1.845839023590088,
+        0.23883894085884094
+      ],
+      "min": [
+        -0.943555474281311,
+        0.8816683292388916,
+        -0.03616610914468765
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5126,
+      "count": 2012,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 2012,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5123,
+      "count": 4068,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 587,
+      "max": [
+        1.153016448020935,
+        1.8459550142288208,
+        0.23951871693134308
+      ],
+      "min": [
+        -0.943555474281311,
+        0.8730337023735046,
+        -0.03616610914468765
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 587,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5126,
+      "count": 587,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 15,
+      "componentType": 5123,
+      "count": 2172,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 16,
+      "componentType": 5126,
+      "count": 234,
+      "max": [
+        1.1742336750030518,
+        1.42233407497406,
+        0.24946075677871704
+      ],
+      "min": [
+        -0.8694372773170471,
+        0.6608257293701172,
+        0.06606774777173996
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 17,
+      "componentType": 5126,
+      "count": 234,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 18,
+      "componentType": 5126,
+      "count": 234,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 19,
+      "componentType": 5123,
+      "count": 672,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 20,
+      "componentType": 5126,
+      "count": 1363,
+      "max": [
+        0.8980854153633118,
+        1.9452745914459229,
+        0.19790837168693542
+      ],
+      "min": [
+        -0.9382990598678589,
+        0.513412594795227,
+        0.0539114847779274
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 21,
+      "componentType": 5126,
+      "count": 1363,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 22,
+      "componentType": 5126,
+      "count": 1363,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 23,
+      "componentType": 5123,
+      "count": 4992,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 18432,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 18432,
+      "byteOffset": 18432,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 12288,
+      "byteOffset": 36864,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9624,
+      "byteOffset": 49152,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 15780,
+      "byteOffset": 58776,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 15780,
+      "byteOffset": 74556,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 10520,
+      "byteOffset": 90336,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 6120,
+      "byteOffset": 100856,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 24144,
+      "byteOffset": 106976,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 24144,
+      "byteOffset": 131120,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 16096,
+      "byteOffset": 155264,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 8136,
+      "byteOffset": 171360,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7044,
+      "byteOffset": 179496,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7044,
+      "byteOffset": 186540,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4696,
+      "byteOffset": 193584,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4344,
+      "byteOffset": 198280,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2808,
+      "byteOffset": 202624,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2808,
+      "byteOffset": 205432,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1872,
+      "byteOffset": 208240,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1344,
+      "byteOffset": 210112,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 16356,
+      "byteOffset": 211456,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 16356,
+      "byteOffset": 227812,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 10904,
+      "byteOffset": 244168,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9984,
+      "byteOffset": 255072,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 265056,
+      "uri": "roof_flaps.bin"
+    }
+  ],
+  "images": [
+    {
+      "uri": "../../textures/corrugated/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/corrugated/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/corrugated/normal.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/rust/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/rust/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/rust/normal.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/painted_metal/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/painted_metal/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/painted_metal/normal.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/plaster/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/plaster/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/plaster/normal.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/asphalt/albedo.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/asphalt/orm.jpg",
+      "mimeType": "image/jpeg"
+    },
+    {
+      "uri": "../../textures/asphalt/normal.jpg",
+      "mimeType": "image/jpeg"
+    }
+  ],
+  "textures": [
+    {
+      "source": 0
+    },
+    {
+      "source": 1
+    },
+    {
+      "source": 2
+    },
+    {
+      "source": 3
+    },
+    {
+      "source": 4
+    },
+    {
+      "source": 5
+    },
+    {
+      "source": 6
+    },
+    {
+      "source": 7
+    },
+    {
+      "source": 8
+    },
+    {
+      "source": 9
+    },
+    {
+      "source": 10
+    },
+    {
+      "source": 11
+    },
+    {
+      "source": 12
+    },
+    {
+      "source": 13
+    },
+    {
+      "source": 14
+    }
+  ]
+}

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://mhttmfyx2anf"
-path="res://.godot/imported/insulation_flaps.gltf-f58363d73fe48396d7cbf41516009443.scn"
+uid="uid://brhoqfnlxc211"
+path="res://.godot/imported/roof_flaps.gltf-573e798698e1a027364c685bf24d19c9.scn"
 
 [deps]
 
-source_file="res://assets/props/warehouse_photo/insulation_flaps.gltf"
-dest_files=["res://.godot/imported/insulation_flaps.gltf-f58363d73fe48396d7cbf41516009443.scn"]
+source_file="res://assets/props/warehouse_apocalypse/roof_flaps.gltf"
+dest_files=["res://.godot/imported/roof_flaps.gltf-573e798698e1a027364c685bf24d19c9.scn"]
 
 [params]
 
@@ -26,7 +26,7 @@ nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
-meshes/light_baking=2
+meshes/light_baking=3
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true

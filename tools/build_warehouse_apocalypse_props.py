@@ -659,6 +659,283 @@ def build_scattered_paper() -> None:
     export_gltf("scattered_paper_sheet", [obj], [mat_paper])
 
 
+def _sheet_grid(bm, nu, nv, pos, keep=None, mat_idx=0):
+    """A grid sheet: pos(u, v) -> (x, y, z) for u, v in 0..1; keep(u, v)
+    drops cells (a torn edge). Returns the faces made."""
+    verts = [[bm.verts.new(pos(i / nu, j / nv)) for j in range(nv + 1)] for i in range(nu + 1)]
+    faces = []
+    for i in range(nu):
+        for j in range(nv):
+            if keep is not None and not keep((i + 0.5) / nu, (j + 0.5) / nv):
+                continue
+            f = bm.faces.new((verts[i][j], verts[i + 1][j], verts[i + 1][j + 1], verts[i][j + 1]))
+            f.material_index = mat_idx
+            faces.append(f)
+    loose = [v for row in verts for v in row if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    return faces
+
+
+def _ragged_board(bm, rng, w, length, thick, mat_face, mat_edge, mat_char):
+    """A broken foil-faced foam board hanging from z = 0: its bottom snapped
+    off along a ragged line, its sides chipped, cracked part way down with
+    the lower part swung out, and charred toward the bottom. Foil on its
+    faces; on most boards the foil has peeled off one face, baring the foam."""
+    jag = [rng.uniform(-1.0, 1.0) for _ in range(9)]
+    chips = [rng.uniform(0.0, 1.0) for _ in range(11)]
+    crack = rng.uniform(0.3, 0.55)
+    swing = rng.uniform(0.25, 0.6) * rng.choice((-1, 1))
+    char_from = rng.uniform(0.6, 0.8)
+
+    def lerp_list(vals, t):
+        t = min(max(t, 0.0), 1.0) * (len(vals) - 1)
+        i = min(int(t), len(vals) - 2)
+        return vals[i] + (vals[i + 1] - vals[i]) * (t - i)
+
+    def pos(u, v):
+        bottom = length * (0.82 + 0.18 * lerp_list(jag, u))
+        z = -v * bottom
+        half = w / 2 * (1.0 - 0.12 * lerp_list(chips, v) * (1 if u > 0.5 else 0.7))
+        x = (u - 0.5) * 2 * half
+        y = 0.03 * math.sin(u * math.pi)
+        zc = -length * crack
+        if z < zc:
+            dz = z - zc
+            y += -dz * math.sin(swing) * 0.6
+            z = zc + dz * math.cos(swing * 0.6)
+        return (x, y, z)
+
+    faces = _sheet_grid(bm, 6, 12, pos, None, mat_face)
+    for f in faces:
+        f.material_index = mat_char if f.calc_center_median().z < -length * char_from else mat_face
+    before = set(bm.faces)
+    bmesh.ops.solidify(bm, geom=faces, thickness=thick)
+    peeled = rng.random() < 0.7
+    for f in set(bm.faces) - before:
+        # The shell's other face and its rim.
+        n = f.normal
+        if abs(n.y) < 0.6:
+            f.material_index = mat_char if f.material_index == mat_char else mat_edge
+        elif peeled and f.material_index != mat_char:
+            f.material_index = mat_edge
+    return faces
+
+
+def build_roof_flaps() -> None:
+    """What hangs off the roof breach's edge (2.2 m of it): the torn steel
+    deck curled down, broken polyiso boards with their foil facers, crumpled
+    foil, and the black roof membrane draped over the edge, everything with
+    real thickness and torn edges (the photo pass's flaps were flat cards)."""
+    clear_scene()
+    m_deck = make_pbr_material("TornDeck", "corrugated", (0.3, 0.3, 0.3), rough_mult=0.75, metallic=0.4)
+    m_deck_char = make_pbr_material("TornDeckCharred", "rust", (0.2, 0.16, 0.13), rough_mult=0.9, metallic=0.2)
+    m_foil = make_pbr_material("FoilFacer", "painted_metal", (0.62, 0.61, 0.57), rough_mult=0.42, metallic=0.75)
+    m_foam = make_pbr_material("PolyisoFoam", "plaster", (0.5, 0.38, 0.2), rough_mult=0.92)
+    m_char = make_pbr_material("CharredFoam", "plaster", (0.12, 0.1, 0.085), rough_mult=0.95)
+    m_membrane = make_pbr_material("RoofMembrane", "asphalt", (0.16, 0.16, 0.16), rough_mult=0.7)
+    mats = [m_deck, m_deck_char, m_foil, m_foam, m_char, m_membrane]
+    DECK, DECK_CHAR, FOIL, FOAM, CHAR, MEMBRANE = range(6)
+    rng = random.Random(4310)
+    top = 1.9
+    bm = bmesh.new()
+
+    # The deck: 1.5-inch trapezoid ribs at 152 mm, running across the edge;
+    # it ran 0.2 m back over the hole's rim, rolls down over a 0.1 m bend, then
+    # hangs, torn off at a ragged line.
+    pitch, depth = 0.152, 0.038
+    tear = [0.28 + 0.32 * rng.random() for _ in range(16)]
+
+    def rib(x):
+        f = (x / pitch) % 1.0
+        up = min(1.0, max(0.0, (f - 0.1) / 0.12)) - min(1.0, max(0.0, (f - 0.55) / 0.12))
+        return depth * up
+
+    def deck_pos(u, v):
+        x = (u - 0.5) * 2.2
+        s = v * 0.95 - 0.2  # metres along the sheet from the bend's start
+        r = rib(x)
+        if s < 0.0:
+            return (x, -s, top + r)
+        a = min(s / 0.16, 1.0) * (math.pi / 2 + 0.25)
+        if s < 0.16:
+            rr = 0.1 + r
+            return (x, -math.sin(a) * rr, top - 0.1 + math.cos(a) * rr)
+        hang = s - 0.16
+        a = math.pi / 2 + 0.25
+        y0, z0 = -math.sin(a) * (0.1 + r), top - 0.1 + math.cos(a) * (0.1 + r)
+        wob = 0.03 * math.sin(x * 5.0 + hang * 7.0)
+        return (x, y0 - hang * 0.18 + wob - r * 0.4, z0 - hang)
+
+    def tear_at(u):
+        x = (u - 0.5) * 2.2
+        i = min(15, int(u * 16))
+        frac = u * 16 - i
+        return tear[i] * (1 - frac) + tear[min(15, i + 1)] * frac + 0.05 * math.sin(x * 23.0)
+
+    def torn_pos(u, v):
+        # The grid stops at the tear line: no stair-stepped cells.
+        return deck_pos(u, min(v, (tear_at(u) + 0.36) / 0.95))
+
+    deck_faces = _sheet_grid(bm, 72, 8, torn_pos, None, DECK)
+    for f in deck_faces:
+        if f.calc_center_median().z < top - 0.38:
+            f.material_index = DECK_CHAR
+    bmesh.ops.solidify(bm, geom=deck_faces, thickness=0.004)
+
+    # Broken boards hanging from under the deck.
+    x = -0.95
+    while x < 0.9:
+        w = rng.uniform(0.28, 0.5)
+        length = rng.uniform(0.55, 1.3)
+        part = bmesh.new()
+        _ragged_board(part, rng, w, length, rng.uniform(0.035, 0.05), FOIL, FOAM, CHAR)
+        tilt = rng.uniform(-0.15, 0.15)
+        m = Matrix.Translation((x + w / 2, -0.12 + rng.uniform(-0.05, 0.05), top - 0.08)) @ Matrix.Rotation(tilt, 4, "Y")
+        bmesh.ops.transform(part, matrix=m, verts=part.verts)
+        tmp = bpy.data.meshes.new("tmp")
+        part.to_mesh(tmp)
+        part.free()
+        bm.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+        x += w + rng.uniform(0.05, 0.3)
+
+    # Crumpled foil torn off the boards, and the membrane over the edge.
+    for k in range(4):
+        w = rng.uniform(0.08, 0.2)
+        length = rng.uniform(0.35, 0.9)
+        x0 = rng.uniform(-1.0, 0.9)
+        seed = rng.random() * 10
+
+        def foil_pos(u, v, w=w, length=length, x0=x0, seed=seed):
+            return (x0 + (u - 0.5) * w * (1 - 0.4 * v) + 0.02 * math.sin(v * 17 + seed),
+                    -0.2 + 0.035 * math.sin(u * 13 + v * 11 + seed) + 0.05 * v,
+                    top - 0.1 - v * length)
+
+        fs = _sheet_grid(bm, 4, 10, lambda u, v, f=foil_pos, s=seed: f(u, min(v, 0.85 + 0.15 * math.sin(u * 9 + s))),
+                         None, FOIL)
+        bmesh.ops.solidify(bm, geom=fs, thickness=0.0025)
+    for k, (x0, w, length) in enumerate(((-0.55, 0.62, 1.45), (0.6, 0.5, 0.95))):
+        seed = 2.0 + k * 3.1
+
+        def mem_pos(u, v, w=w, length=length, x0=x0, seed=seed):
+            v = min(v, 0.86 + 0.14 * math.sin(u * 19 + seed) * math.cos(u * 7))
+            x = x0 + (u - 0.5) * w * (1.0 + 0.25 * v)
+            return (x, -0.06 - 0.1 * v * v + 0.05 * math.sin(x * 9 + v * 4 + seed) * v,
+                    top + 0.045 - v * length)
+
+        ms = _sheet_grid(bm, 10, 18, mem_pos, None, MEMBRANE)
+        bmesh.ops.solidify(bm, geom=ms, thickness=0.005)
+
+    box_uv(bm, scale=1.0)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("RoofFlaps")
+    bm.to_mesh(mesh)
+    bm.free()
+    # Smooth shading (shared vertices) except the deck's ribs, which keep
+    # their folds through the angle split.
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    mesh.set_sharp_from_angle(angle=math.radians(50))
+    obj = bpy.data.objects.new("RoofFlaps", mesh)
+    bpy.context.collection.objects.link(obj)
+    for m in mats:
+        obj.data.materials.append(m)
+    export_gltf("roof_flaps", [obj], mats)
+
+
+def build_burnt_stack() -> None:
+    """A pallet of corrugated sheet that burned where it stood by the breach
+    fire (1.9 x 1.45 m, ~1.05 m high, inside the stack it replaces): bundles
+    charred black on the outside and slumped, their edges eaten back in a
+    ragged line (deepest on the corner toward the fire, +X +Y), scorched
+    brown board showing low down and on the far side, curled sheets and ash
+    on top, on a charred pallet."""
+    clear_scene()
+    m_char = make_fire_damage_material("BurntStackChar", "charred_wood", (0.55, 0.52, 0.5), roughness=0.95)
+    m_kraft = make_pbr_material("BurntStackScorched", "warehouse", (0.36, 0.26, 0.17), rough_mult=0.92,
+                                albedo_override="warehouse/stack_side_albedo.png")
+    m_ash = make_fire_damage_material("BurntStackAsh", "ash_ground", (0.62, 0.6, 0.57), roughness=0.98)
+    mats = [m_char, m_kraft, m_ash]
+    CHAR, KRAFT, ASH = range(3)
+    rng = random.Random(5521)
+    bm = bmesh.new()
+    W, D = 1.9, 1.45
+
+    # Charred pallet.
+    for sy in (-D / 2 + 0.06, 0.0, D / 2 - 0.06):
+        add_box(bm, (W, 0.09, 0.1), (0.0, sy, 0.05), (0.0, 0.0, rng.uniform(-0.01, 0.01)), CHAR)
+    for i in range(9):
+        add_box(bm, (0.13, D, 0.022), (-W / 2 + 0.08 + i * (W - 0.16) / 8, 0.0, 0.111), (0.0, 0.0, 0.0), CHAR)
+
+    def eaten(x, y, z):
+        """How far the fire ate in from the outline here (m)."""
+        fire = max(0.0, (x / W + y / D)) * 0.9 + 0.1
+        return (0.015 + 0.16 * fire * (0.4 + z)) * (0.6 + 0.8 * rng.random())
+
+    z = 0.122
+    layers = 9
+    for li in range(layers):
+        h = rng.uniform(0.085, 0.115)
+        sag = 0.012 * li
+        n = 44
+        outline = []
+        for k in range(n):
+            t = k / n * 2 * math.pi
+            # A rounded rectangle walked by angle.
+            cx, cy = math.cos(t), math.sin(t)
+            m = max(abs(cx) / (W / 2), abs(cy) / (D / 2))
+            x, y = cx / m, cy / m
+            e = eaten(x, y, z)
+            r = math.hypot(x, y)
+            outline.append((x * (1 - e / max(r, 0.01)), y * (1 - e / max(r, 0.01))))
+        lean = (rng.uniform(-0.015, 0.015), rng.uniform(-0.015, 0.015))
+        base = [bm.verts.new((x + lean[0], y + lean[1], z - sag * (1 - (x * x / (W * W / 4))))) for x, y in outline]
+        f = bm.faces.new(base)
+        ret = bmesh.ops.extrude_face_region(bm, geom=[f], use_keep_orig=True)
+        top = [e for e in ret["geom"] if isinstance(e, bmesh.types.BMVert)]
+        for v in top:
+            # The top slumps toward the fire corner and the middle.
+            fire = max(0.0, v.co.x / W + v.co.y / D)
+            v.co.z += h - 0.05 * fire * (li / layers) - 0.02 * (1 - abs(v.co.x) / (W / 2))
+        bm.normal_update()
+        for fc in {fc for v in base + top for fc in v.link_faces}:
+            c = fc.calc_center_median()
+            if abs(fc.normal.z) > 0.5:
+                fc.material_index = ASH if (li == layers - 1 and fc.normal.z > 0) else CHAR
+            else:
+                fire = c.x / W + c.y / D
+                scorched = li < 3 or (fire < -0.25 and li < 6)
+                fc.material_index = KRAFT if scorched and rng.random() < 0.85 else CHAR
+        z += h
+
+    # Curled charred sheets lying on top, and a heap of ash.
+    for k in range(3):
+        cx, cy = rng.uniform(-0.6, 0.4), rng.uniform(-0.4, 0.3)
+        w, d = rng.uniform(0.5, 0.9), rng.uniform(0.35, 0.6)
+        rot = rng.uniform(0, math.pi)
+        curl = rng.uniform(0.08, 0.18)
+
+        def pos(u, v, cx=cx, cy=cy, w=w, d=d, rot=rot, curl=curl):
+            x, y = (u - 0.5) * w, (v - 0.5) * d
+            lift = curl * (u ** 3) + 0.02 * math.sin(v * 7)
+            return (cx + x * math.cos(rot) - y * math.sin(rot), cy + x * math.sin(rot) + y * math.cos(rot),
+                    z + 0.01 + lift)
+
+        fs = _sheet_grid(bm, 8, 4, pos, None, CHAR)
+        bmesh.ops.solidify(bm, geom=fs, thickness=0.006)
+
+    box_uv(bm, scale=1.2)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("BurntStack")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("BurntStack", mesh)
+    bpy.context.collection.objects.link(obj)
+    for m in mats:
+        obj.data.materials.append(m)
+    export_gltf("burnt_stack", [obj], mats)
+
+
 BUILDERS = {
     "charred_beam": lambda: build_charred_beam(),
     "collapsed_roof_panel": lambda: build_collapsed_roof_panel(),
@@ -667,6 +944,8 @@ BUILDERS = {
     "ash_pile": lambda: build_ash_pile(),
     "covered_body": lambda: build_covered_body(),
     "scattered_paper": lambda: build_scattered_paper(),
+    "roof_flaps": lambda: build_roof_flaps(),
+    "burnt_stack": lambda: build_burnt_stack(),
 }
 
 
