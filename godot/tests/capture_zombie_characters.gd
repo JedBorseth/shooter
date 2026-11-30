@@ -32,11 +32,12 @@ const HANGING_JAW := (ALL_GORE & ~(1 << 11)) | (1 << 8)
 
 ## Stages: where the subject stands and the direction (yaw, radians, 0 looks
 ## from +Z toward -Z) the camera looks along. "fire" is lit by the start
-## room's burning barrel, "moon" is out in the Field away from the fires,
-## "shade" is the Stock Hall's dark racking.
+## room's burning barrel, "moon" is out in the Field away from the fires
+## (on the Field's ground: past its fence there is no floor to fall on, so a
+## body dying there sank through), "shade" is the Stock Hall's dark racking.
 const STAGES := {
 	"fire": [Vector3(28.0, 0.0, -16.0), 1.18],
-	"moon": [Vector3(-36.0, 0.0, -42.0), 2.36],
+	"moon": [Vector3(2.0, 0.05, -31.0), 1.57],
 	"shade": [Vector3(20.0, 0.0, 10.0), 1.57],
 }
 const DISTANCES := [2.0, 6.0, 15.0]
@@ -45,7 +46,7 @@ const DISTANCES := [2.0, 6.0, 15.0]
 ## "shade" the Stock Hall's racking under the roof.
 const CAT_STAGES := {
 	"fire": [Vector3(-24.0, 0.05, -26.0), -0.64],
-	"moon": [Vector3(-36.0, 0.05, -42.0), 2.36],
+	"moon": [Vector3(2.0, 0.05, -31.0), 1.57],
 	"shade": [Vector3(20.0, 0.0, 12.0), 1.57],
 }
 ## One eye per zone, as the map viewer names them: where the player's feet
@@ -477,7 +478,11 @@ func _horde() -> void:
 			zombies.append(zombie)
 		for f in 45:
 			for zombie in zombies:
-				var speed := 1.4 if zombie.get_instance_id() % 3 != 0 else 4.0
+				# Each its own share of the gait's speed, as the server's
+				# (shooter_sim::zombies::chase::SPEED_JITTER, 8% either way):
+				# at one speed for all, the horde strode in step.
+				var jitter := 1.0 + 0.08 * (float(zombie.get_instance_id() % 17) / 8.0 - 1.0)
+				var speed := (1.4 if zombie.get_instance_id() % 3 != 0 else 4.0) * jitter
 				var dir := Vector3(-sin(zombie.facing()), 0, -cos(zombie.facing()))
 				zombie.net_apply(zombie.global_position, zombie.facing(), dir * speed, speed < 2.5)
 			await process_frame

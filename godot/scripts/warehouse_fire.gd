@@ -116,6 +116,11 @@ const SPECS := {
 const DISTANT_FLAME_ENERGY := 1.4
 ## How far a live fire light reaches below High, of its full range.
 const MEDIUM_REACH := 0.6
+## Barrels keep High's reach on every preset. Their light is short already
+## (9.5 m), they burn where the fighting is (the start room, the pad, the
+## hall), and cut to 60% (5.7 m) a zombie six metres off the start room's
+## barrel stood black on Medium, only its eyes lit, while High lit its face.
+const BARREL_REACH := 0.9
 ## How far it reaches on High: the haze's glow round each fire
 ## (scripts/warehouse_atmosphere.gd) and its baked light carry the far edge.
 const HIGH_REACH := 0.9
@@ -185,9 +190,12 @@ func _apply_preset(settings: Node) -> void:
 		# steep falloff the outer part carried only a few percent of its
 		# light, and on the GTX 1060 a fire's reach is what its clustered
 		# lighting costs (the catwalk view lies inside three of them).
-		_light.omni_range = (
-			_base_range * (HIGH_REACH if preset == GraphicsQuality.Preset.HIGH else MEDIUM_REACH)
-		)
+		var reach := MEDIUM_REACH
+		if preset == GraphicsQuality.Preset.HIGH:
+			reach = HIGH_REACH
+		elif kind == "barrel":
+			reach = BARREL_REACH
+		_light.omni_range = _base_range * reach
 	if _flames != null:
 		_flames.amount_ratio = 0.65 if preset == GraphicsQuality.Preset.LOW else 1.0
 

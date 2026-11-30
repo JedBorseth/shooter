@@ -28,8 +28,16 @@ const DEATH_SECONDS: f32 = 0.6;
 const FLINCH_DISTANCE: f32 = 0.12;
 const FLINCH_RECOVERY: f32 = 8.0;
 /// The death flare's light: enough to flash the floor round it, not so much
-/// that it washes the crumbling body flat grey.
-const FLARE_ENERGY: f32 = 2.5;
+/// that it washes the crumbling body flat grey. It hangs over the body: at
+/// 0.6 m and 2.5 it lit a hot white disc on the slab in front of the hound
+/// that read as a lamp with no source.
+const FLARE_ENERGY: f32 = 1.4;
+const FLARE_HEIGHT: f32 = 1.0;
+/// How much brighter the hide's cracks burn as it dies (fading with the
+/// crumble): the body is what throws the flare's light.
+const DEATH_BLAZE: f32 = 5.0;
+/// How much of a highlight the flare draws on glossy floors.
+const FLARE_SPECULAR: f32 = 0.1;
 /// The flare's colour, the hound's cold glow.
 const GLOW: Color = Color::from_rgb(0.55, 0.85, 1.0);
 
@@ -52,6 +60,9 @@ pub struct Hound {
     /// The drawn body's knock-back from a hit, easing out.
     flinch: Vector3,
     flare: Option<Gd<OmniLight3D>>,
+    /// The hide's glowing materials, copied at death to blaze, with their
+    /// own emission energy.
+    blaze: Vec<(Gd<godot::classes::BaseMaterial3D>, f32)>,
     /// When the local player's hit last flinched it (engine seconds), so the
     /// server's report of that hit does not flinch it again.
     flinched_at: Option<f64>,
@@ -205,9 +216,14 @@ impl Hound {
         flare.set_color(GLOW);
         flare.set_param(godot::classes::light_3d::Param::ENERGY, FLARE_ENERGY);
         flare.set_param(godot::classes::light_3d::Param::RANGE, 5.0);
-        flare.set_position(Vector3::UP * 0.6);
+        // Light the floor round it, but no mirror glint: on a polished slab
+        // the flare's highlight landed a metre in front of the body as a hot
+        // white pool with no visible source.
+        flare.set_param(godot::classes::light_3d::Param::SPECULAR, FLARE_SPECULAR);
+        flare.set_position(Vector3::UP * FLARE_HEIGHT);
         self.base_mut().add_child(&flare);
         self.flare = Some(flare);
+        self.blaze_hide();
     }
 }
 
@@ -220,6 +236,44 @@ const HOUND_EYES: [Vector3; 2] = [
 ];
 
 impl Hound {
+    /// Gives this hound its own copies of the hide's glowing materials, so
+    /// its cracks can blaze as it dies without lighting every hound's.
+    fn blaze_hide(&mut self) {
+        let Some(model) = &self.model else { return };
+        for node in model
+            .find_children_ex("*")
+            .type_("MeshInstance3D")
+            .recursive(true)
+            .owned(false)
+            .done()
+            .iter_shared()
+        {
+            let Ok(mut mesh) = node.try_cast::<godot::classes::MeshInstance3D>() else {
+                continue;
+            };
+            for surface in 0..mesh.get_surface_override_material_count() {
+                let Some(material) = mesh
+                    .get_active_material(surface)
+                    .and_then(|m| m.try_cast::<godot::classes::BaseMaterial3D>().ok())
+                else {
+                    continue;
+                };
+                if !material.get_feature(godot::classes::base_material_3d::Feature::EMISSION) {
+                    continue;
+                }
+                let Ok(copy) = material
+                    .duplicate_resource()
+                    .try_cast::<godot::classes::BaseMaterial3D>()
+                else {
+                    continue;
+                };
+                mesh.set_surface_override_material(surface, &copy);
+                let energy = copy.get_emission_energy_multiplier();
+                self.blaze.push((copy, energy));
+            }
+        }
+    }
+
     /// Glow cards on the eyes (`shaders/zombie_eye_glow.gdshader`), as the
     /// zombies have: they keep the eyes reading as two cold points at range,
     /// which the hide's emission map cannot (it is 8-bit, shared with the
@@ -292,6 +346,9 @@ impl Hound {
                 godot::classes::light_3d::Param::ENERGY,
                 FLARE_ENERGY * (1.0 - t),
             );
+        }
+        for (material, energy) in &mut self.blaze {
+            material.set_emission_energy_multiplier(*energy * (1.0 + DEATH_BLAZE * (1.0 - t)));
         }
         if t >= 1.0 {
             self.base_mut().queue_free();
