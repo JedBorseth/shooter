@@ -70,6 +70,13 @@ uniform float crack_depth = 0.012;
 // none or 1 + 2 * (wall runs along z) + (the crack leans toward +x along it).
 uniform vec4 opening_corners[16];
 uniform float parallax_distance = 14.0;
+// Steel-faced sandwich panels (the shift office): shallow trapezoid micro-ribs
+// this far apart across each panel (0: none, the concrete walls), raised by
+// rib_depth in the normal map, with the paint's dirt settled along their roots.
+uniform float rib_spacing = 0.0;
+uniform float rib_depth = 0.0;
+// Painted steel: scuffs where pallets and boots rub the panel's foot.
+uniform float scuff_amount = 0.0;
 // Beyond this the damage fades out over its last fifth, and past it is skipped.
 uniform float damage_distance = 45.0;
 
@@ -518,6 +525,28 @@ void fragment() {
 		float impact = (1.0 - smoothstep(1.82, 3.16, dent))
 			* smoothstep(2.75, 3.38, world_pos.y) * (1.0 - smoothstep(4.24, 4.65, world_pos.y));
 		col *= 1.0 - 0.21 * impact;
+	}
+	if (rib_spacing > 0.0 && !top) {
+		// A rib's flank leans the normal across the panel; dirt gathers in
+		// the flat between ribs, against the flanks. Ribs fade out with
+		// distance where they would alias.
+		float x = in_panel * panel_width / rib_spacing;
+		float f = fract(x);
+		float rib_aa = clamp(1.0 - fwidth(x) * 2.5, 0.0, 1.0);
+		float flank = smoothstep(0.08, 0.16, f) * (1.0 - smoothstep(0.16, 0.24, f))
+			- smoothstep(0.36, 0.44, f) * (1.0 - smoothstep(0.44, 0.52, f));
+		nmap.x = clamp(nmap.x + flank * rib_depth * rib_aa, 0.0, 1.0);
+		float root = 1.0 - smoothstep(0.0, 0.1, min(abs(f - 0.12), abs(f - 0.48)));
+		col *= 1.0 - 0.12 * root * rib_aa;
+	}
+	if (scuff_amount > 0.0 && !top) {
+		// Horizontal rubs and scrapes at pallet and boot height: grey primer
+		// and steel showing through the paint in streaks.
+		float band = smoothstep(0.08, 0.15, world_pos.y) * (1.0 - smoothstep(0.55, 0.95, world_pos.y));
+		float rub = texture(masks, vec2(u * 0.09, world_pos.y * 2.4)).g;
+		float scrape = smoothstep(0.62, 0.8, rub) * band * scuff_amount;
+		col = mix(col, vec3(0.2, 0.2, 0.2), scrape * 0.7);
+		wall_rough = mix(wall_rough, 0.4, scrape);
 	}
 	col *= 1.0 - 0.6 * joint;
 	col = mix(col, vec3(0.05, 0.05, 0.05), inserts * 0.85);
