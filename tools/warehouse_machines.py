@@ -78,7 +78,12 @@ SAMPLES = 48
 # the machine's length, -Y its operator side, Z up; extents in metres.
 MACHINES = {
     "flexo_line_blue": dict(burn=0.55, motor=(2.2, 1.72), tray=True, panel=(-2.15, -1.27), cardboard=(-1.0, 0.6)),
-    "die_cutter_white": dict(burn=0.5, motor=(-2.6, 2.12), tray=True, panel=(-1.32, -1.88), cardboard=(1.2, 1.0)),
+    "die_cutter_white": dict(burn=0.5, motor=(-2.6, 2.12), tray=True, panel=(-1.32, -1.88), cardboard=(1.2, 1.0),
+                             # Its back and its feed end were bare sheet (a 7.5 m flat panel; the end post
+                             # seen from the production aisle): guard doors there. (axis, outward sign,
+                             # face, u0, u1, z0, z1), u along the face.
+                             guards=[("y", 1, 2.0, -1.95, 3.55, 0.4, 2.38), ("x", 1, 3.8, -1.27, -0.09, 0.35, 2.45),
+                                     ("x", 1, 3.77, 0.06, 1.92, 0.72, 2.45)]),
     "die_cutter_feed": dict(burn=0.45, motor=(1.2, 1.18), tray=False, panel=None, cardboard=(0.6, 0.4)),
     "folder_gluer": dict(burn=0.6, motor=None, tray=False, panel=None, cardboard=None),
     "arch_strapper": dict(burn=0.4, motor=None, tray=False, panel=None, cardboard=None),
@@ -225,6 +230,7 @@ def kit_palette():
         "pallet": mat("Kit pallet pine", (0.55, 0.5, 0.42), 0.92, tex=PALLET_WOOD, tile=1.0),
         "strap": mat("Kit poly strap", (0.05, 0.06, 0.045), 0.45),
         "label": mat("Kit freight label", (0.75, 0.74, 0.7), 0.7),
+        "guard": mat("Guard enamel", (0.46, 0.46, 0.44), 0.5, tex=PAINT),
     }
 
 
@@ -403,6 +409,67 @@ def rack_load(p, x, y, z, w, d, h, seed):
 # --- per-model --------------------------------------------------------------------
 
 
+def guard_doors(p, axis, sign, face, u0, u1, z0, z1, seed):
+    """Bolted, hinged guard doors over a bare machine side, as a die cutter's
+    drive side carries: each with its hinges, a latch and a key lock, a
+    louvred vent on every other door, warning and ID plates, bolts at the
+    corners, and a kick rail under them. `axis` is the face's normal axis
+    ("x" or "y"), `sign` which way it faces, `face` its plane; u runs along it."""
+    rng = np.random.default_rng(seed)
+    rz = 0.0 if axis == "y" else -math.pi / 2
+    if sign < 0:
+        rz += math.pi
+
+    def at(u, d, z):
+        return (u, face + sign * d, z) if axis == "y" else (face + sign * d, u, z)
+
+    def part(name, u, d, z, size, material, tilt=0.0):
+        return box(name, at(u, d, z), size, material, rot_z=rz, rot_x=tilt)
+
+    n = max(1, round((u1 - u0) / 1.25))
+    w = (u1 - u0) / n
+    h = z1 - z0
+    zc = (z0 + z1) / 2
+    paint = p["guard"]
+    for i in range(n):
+        uc = u0 + w * (i + 0.5)
+        hinge_side = -1 if i % 2 == 0 else 1
+        part("Guard door", uc, 0.008, zc, (w - 0.03, 0.014, h), paint)
+        # The gap round it, dark.
+        part("Door gap", uc, 0.002, zc, (w + 0.004, 0.004, h + 0.02), p["black"])
+        # A raised stiffener pressed across the back of the skin.
+        part("Door stiffener", uc, 0.018, zc + h * 0.18, (w - 0.16, 0.008, 0.05), paint)
+        for k in range(3):
+            hz = z0 + 0.18 + k * (h - 0.36) / 2
+            hu = uc + hinge_side * (w / 2 - 0.035)
+            a, b = at(hu, 0.024, hz - 0.06), at(hu, 0.024, hz + 0.06)
+            cyl("Door hinge", a, b, 0.014, p["steel"], 10)
+            part("Hinge leaf", hu - hinge_side * 0.03, 0.018, hz, (0.06, 0.006, 0.1), p["steel"])
+        lu = uc - hinge_side * (w / 2 - 0.09)
+        part("Latch handle", lu, 0.035, zc, (0.03, 0.03, 0.17), p["black"])
+        part("Latch base", lu, 0.019, zc, (0.05, 0.012, 0.22), p["steel"])
+        cyl("Key lock", at(lu, 0.016, zc + 0.17), at(lu, 0.03, zc + 0.17), 0.016, p["steel"], 12)
+        if i % 2 == 0:
+            vz = z1 - 0.42
+            part("Vent frame", uc, 0.016, vz, (min(0.56, w - 0.3), 0.012, 0.34), paint)
+            part("Vent opening", uc, 0.0225, vz, (min(0.5, w - 0.36), 0.002, 0.28), p["black"])
+            for k in range(6):
+                part("Vent louvre", uc, 0.03, vz - 0.12 + k * 0.048, (min(0.5, w - 0.36), 0.008, 0.045),
+                     paint, tilt=math.radians(-40 * sign) if axis == "y" else math.radians(40))
+        if rng.random() < 0.7:
+            part("Warning plate", uc + rng.uniform(-0.15, 0.15) * w, 0.017, z0 + h * 0.58, (0.16, 0.004, 0.14),
+                 p["yellow"])
+            part("Warning glyph", uc, 0.0195, z0 + h * 0.58, (0.07, 0.002, 0.06), p["black"])
+        if i == n // 2:
+            part("ID plate", uc + w * 0.2, 0.017, z0 + 0.3, (0.18, 0.004, 0.09), p["steel"])
+        for du in (-1, 1):
+            for dz in (-1, 1):
+                a = at(uc + du * (w / 2 - 0.05), 0.015, zc + dz * (h / 2 - 0.05))
+                b = at(uc + du * (w / 2 - 0.05), 0.024, zc + dz * (h / 2 - 0.05))
+                cyl("Door bolt", a, b, 0.009, p["steel"], 8)
+    part("Kick rail", (u0 + u1) / 2, 0.02, z0 - 0.07, (u1 - u0, 0.04, 0.1), paint)
+
+
 def bounds(objs):
     lo = Vector((1e9,) * 3)
     hi = Vector((-1e9,) * 3)
@@ -432,6 +499,8 @@ def augment(name: str, cfg: dict, objs):
         pulled_panel(p, *cfg["panel"])
     if cfg["cardboard"]:
         cardboard(p, cfg["cardboard"][0], cfg["cardboard"][1], hi.z, zlib.crc32(name.encode()) % 1000)
+    for k, guard in enumerate(cfg.get("guards", [])):
+        guard_doors(p, *guard, seed=zlib.crc32(name.encode()) % 1000 + k)
     if not cfg.get("plumbed", True):
         return
     # Every machine is plumbed and wired at its operator-side end, on

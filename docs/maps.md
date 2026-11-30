@@ -124,6 +124,16 @@ blender -b --python tools/warehouse_machines.py [-- name ...]
 
 ![Before (left) and after, High: the racks' pallets of sheet, the die cutter and the flexo line sooted and worn](media/warehouse-machines-before-after.jpg)
 
+A machine's bare flank gets guard doors (`guard_doors`, listed per machine as
+`guards`): bolted sheet doors with their gaps, hinges, a latch and key lock,
+a louvred vent on every other door, warning and ID plates, corner bolts and a
+kick rail, all baked with the rest. The die cutter's back (a 7.5 m blank
+panel) and its feed end (the post plate the production aisle looks at) were
+flat faces with nothing on them; as on a real die cutter's drive side, they
+are now its guarding.
+
+![Before (left) and after, Medium: the die cutter's feed end from the production aisle, and its back](media/warehouse-die-cutter-guards-before-after.jpg)
+
 The same bake, without the machine kit, wears the walkthrough trailers, the
 blue container, the crashed delivery truck, the truck through the wall, the
 six paper-roll stacks, and the Field's box truck (from the photo pass's
@@ -147,7 +157,12 @@ The two pallet stacks beside the breach, under the pick mezzanine's deck, faced
 away from every fire and read as black voids; a small bake-only fill
 (`ZombiesLayout/BakedFireLights/BakedBreachStackFill`, firelight thrown back
 off the slab) lifts them to dark kraft without changing the floor's light
-levels round the breach.
+levels round the breach. It bakes its direct light, with shadows
+(`light_bake_mode` static): in the default dynamic mode a bake light leaves
+only its bounce in the lightmap, and the tall stack nearest the breach
+stayed near black.
+
+![Before (left) and after, High: the tall stack by the breach](media/warehouse-breach-stack-fill-before-after.jpg)
 
 ![Before (left) and after, Medium: the die cutter's side, the die-cut feed, the flexo line, and the stacks by the breach](media/warehouse-machine-runs-before-after.jpg)
 

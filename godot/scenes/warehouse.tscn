@@ -53866,10 +53866,13 @@ omni_range = 13.5
 omni_attenuation = 1.35
 
 [node name="BakedBreachStackFill" type="OmniLight3D" parent="ZombiesLayout/BakedFireLights" unique_id=1437671202]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 1.6, 9.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 2.2, 9.5)
 light_color = Color(1, 0.6, 0.38, 1)
-light_energy = 3.0
+light_energy = 0.9
 light_indirect_energy = 0.8
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 5.5
 omni_attenuation = 1.4
 
 [node name="WorkLights" type="Node3D" parent="ZombiesLayout" unique_id=567018409]
