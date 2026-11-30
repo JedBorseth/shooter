@@ -127,8 +127,11 @@ func _run() -> void:
 ## Views from a free camera at eye positions, with the HUD and the player
 ## hidden: plans from overhead and clean pictures.
 func _free_camera(views: Dictionary, map: String, preset: String) -> void:
+	# hud.gd shows itself again every frame while no match has ended, and with
+	# no match running it labels the score block "Testing Area": stop it first.
 	var hud := current_scene.get_node_or_null("HUD")
 	if hud != null:
+		hud.process_mode = Node.PROCESS_MODE_DISABLED
 		hud.set("visible", false)
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.visible = false
