@@ -72,9 +72,9 @@ const SPECS := {
 		"heat": true,
 	},
 	"roof_breach":
+	# Along the breach's torn rim (the node's x runs along the edge): set
+	# back on the deck, the deck cut every flame off in a straight line
 	{
-		# Along the breach's torn rim (the node's x runs along the edge): set
-		# back on the deck, the deck cut every flame off in a straight line
 		# seen from the floor below.
 		"box": Vector3(1.6, 0.1, 0.25),
 		"flame_count": 8,
