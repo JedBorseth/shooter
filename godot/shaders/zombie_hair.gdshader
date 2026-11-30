@@ -15,8 +15,8 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D hair_texture : hint_default_transparent, filter_linear_mipmap_anisotropic;
 // The share of the hair a zombie keeps, at least and at most.
-uniform float keep_min = 0.45;
-uniform float keep_max = 0.85;
+uniform float keep_min = 0.35;
+uniform float keep_max = 0.75;
 
 // The same per-character values the body's material reads, declared in the
 // same order (shaders/character.gdshader), so both materials of one body
@@ -52,7 +52,9 @@ void fragment() {
 	float patches = noise(UV * 14.0 + variant * 7.13) * 0.75 + noise(UV * 55.0 + variant * 3.1) * 0.25;
 	float keep = mix(keep_min, keep_max, fract(variant * 0.917));
 	float lost = smoothstep(keep - 0.06, keep + 0.06, patches);
-	ALPHA = coverage * (1.0 - lost);
+	// Matted into stringy clumps: the coverage broken along the strands.
+	float strings = noise(UV * vec2(90.0, 420.0) + variant * 5.7);
+	ALPHA = coverage * (1.0 - lost) * (0.55 + 0.9 * strings);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 
 	// Matted: strands clumped dark with grime and dried blood, a greasy

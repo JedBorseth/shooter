@@ -209,6 +209,12 @@ void fragment() {
 			float rot = noise(UV * 40.0 + variant * 2.1);
 			vec3 sick = mix(vec3(0.9, 1.0, 0.86), vec3(1.0, 0.88, 0.96), fract(variant * 0.813));
 			base *= sick * (0.8 + 0.2 * (1.0 - rot));
+			// Drained of blood: a third of the way to a grey-green of the
+			// same value, so warm firelight does not read as living skin
+			// (blood and the mouth keep their red).
+			float red = clamp((base.r - max(base.g, base.b)) / max(base.r, 1e-3), 0.0, 1.0);
+			float l = dot(base, LUMA);
+			base = mix(base, l * vec3(0.86, 1.0, 0.84), 0.35 * (1.0 - smoothstep(0.3, 0.6, red)));
 			// Dead skin is dry and dull, not oily: rougher everywhere but
 			// where the bake left it wet (blood, the mouth).
 			rough = mix(rough, 0.78, smoothstep(0.35, 0.6, rough) * 0.7);

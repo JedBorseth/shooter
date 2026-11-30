@@ -619,6 +619,11 @@ MATERIALS = {
 # the neck forward, which swung a tall collar up behind the head as a pale
 # flap.
 COLLAR = [1.42, 1.5, 1.47]
+# Zombies' shirts over the shoulder blades follow the collar bones and the
+# chest, not the upper arms (blades_on_shoulders, as the soldier's shirt):
+# the shamble reaches forward, which swung the cloth over each shoulder
+# blade up into a flat, pale card.
+BLADES = [0.06, 0.5]
 
 # Zombies' other faces, as head shapes (blend shapes; add_head_shapes in
 # tools/blender_characters.py) the game mixes per zombie (`zombie_head` in
@@ -794,7 +799,8 @@ KITS = {
             "parts": [
                 {"asset": "cargo", "role": "pants", "material": "civilian", "subdiv": 1},
                 {"asset": "shirt", "role": "uniform", "material": "civilian", "tighten": 0.018, "decimate": 0.75,
-                 "collar_on_chest": COLLAR},
+                 "collar_on_chest": COLLAR,
+                 "blades_on_shoulders": BLADES},
                 {"asset": "boots", "role": "boots", "material": "civilian", "decimate": 0.4},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # Matted, messy hair, torn out over the scalp wound.
@@ -833,7 +839,8 @@ KITS = {
                       "race": {"caucasian": 0.0, "african": 1.0, "asian": 0.0}},
             "skin": "skin_middleage_african_male",
             "parts": [
-                {"asset": "overalls", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
+                {"asset": "overalls", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
+                 "blades_on_shoulders": BLADES},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # Slicked back and receding at the temples.
                 {"asset": "hair_short04", "role": "hair", "type": "Hair", "bald": [0.075, 0.075, 0.045]},
@@ -863,7 +870,8 @@ KITS = {
                       "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
             "skin": "skin_old_caucasian_male",
             "parts": [
-                {"asset": "jacket", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
+                {"asset": "jacket", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
+                 "blades_on_shoulders": BLADES},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # An old man's fringe: the crown bald.
                 {"asset": "hair_short01", "role": "hair", "type": "Hair", "bald": [0.115, 0.02, 0.085]},
@@ -893,7 +901,8 @@ KITS = {
                       "race": {"caucasian": 0.0, "african": 0.0, "asian": 1.0}},
             "skin": "skin_young_asian_male",
             "parts": [
-                {"asset": "tshirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
+                {"asset": "tshirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
+                 "blades_on_shoulders": BLADES},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # Short and spiky, a clump torn out behind the ear.
                 {"asset": "hair_short01", "role": "hair", "type": "Hair", "torn": [[-0.07, 0.04, 0.03, 0.04]]},
@@ -925,7 +934,8 @@ KITS = {
                       "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
             "skin": "skin_middleage_caucasian_female",
             "parts": [
-                {"asset": "blouse_skirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR},
+                {"asset": "blouse_skirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
+                 "blades_on_shoulders": BLADES},
                 {"asset": "ankle_boots", "role": "boots", "material": "civilian", "decimate": 0.35},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
                 # A bob, matted and torn on one side.
