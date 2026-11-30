@@ -459,21 +459,45 @@ def plate(body: gear.Body, name: str, xs, zs, side: int, gap: float, thickness: 
                  detail=panel_detail(seed, pals_rows=rows_n, v0=v0), seed=seed, **props)
 
 
-def cummerbund(body: gear.Body, name: str, z: float, sx: int, seed: int, **props):
+def cummerbund(body: gear.Body, name: str, z: float, sx: int, seed: int, back_x: float | None = None, **props):
     """One side's cummerbund, round the ribs from the front plate to the back
-    plate: three PALS rows over laminate, bound at the top and bottom."""
+    plate: three PALS rows over laminate, bound at the top and bottom. With
+    `back_x` (where to end, |x|, inside the back plate bag), its back end
+    turns back into the bag over its last 3 cm, under the bag's side edge, as a
+    cummerbund feeds into the bag's sleeve: run on round the back it lay
+    along the bag's inner face and crossed it at a grazing angle for 8 cm,
+    a ragged seam; stopped at the bag's side it left its cut end showing."""
     height = 0.15
     radius_hint = 0.17
+
+    tuck = None  # (start, end) of the turn into the back plate bag, in u
 
     def cast(u, v):
         # u: arc length round the side (m); v: height (m).
         a = u / radius_hint
         dvec = Vector((sx * math.cos(a), math.sin(a), 0.0))
         centre = Vector((0.0, 0.0, v))
-        return body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.01
+        hit = body.surface(centre + dvec * 0.6, -dvec, centre + dvec * 0.1) + dvec * 0.01
+        if tuck is not None:
+            # Turned back into the bag.
+            hit += Vector((0.0, 0.035 * smoothstep(tuck[0], tuck[1], u), 0.0))
+        return hit
 
     half = 0.95 * radius_hint
-    u_range = (-half, half)
+    back = half
+    if back_x is not None:
+        # Where the side round the back reaches |x| = back_x (x falls as
+        # u grows past the side).
+        lo_u, hi_u = 0.0, half
+        for _ in range(30):
+            mid = (lo_u + hi_u) / 2
+            if abs(cast(mid, z).x) > back_x:
+                lo_u = mid
+            else:
+                hi_u = mid
+        back = lo_u + 0.005
+        tuck = (lo_u - 0.03, lo_u)
+    u_range = (-half, back)
     v_range = (z - height / 2, z + height / 2)
     pts_fn = smooth_cast(cast, u_range, v_range, 11, 4)
 
@@ -787,8 +811,15 @@ def plate_carrier(body: gear.Body, chest_z: tuple[float, float]) -> list[bpy.typ
     back = plate(body, "plate_back", (-0.14, 0.14), (lo - 0.01, hi + 0.01), 1, 0.012, 0.04, 12, bones=spine)
     out += [front, back]
     cb_z = lo + 0.075
-    out.append(cummerbund(body, "cummerbund_l", cb_z, 1, 13, bones=["DEF-spine"]))
-    out.append(cummerbund(body, "cummerbund_r", cb_z, -1, 14, bones=["DEF-spine"]))
+    # Each end of the cummerbund goes under the back plate bag's side edge
+    # and turns into the bag, its end 2 cm inside the bag's narrowest side
+    # (the bag's lower corners are rounded).
+    back_x = max(abs(v.co.x) for v in back.data.vertices) - 0.025
+    # The cummerbund follows the plates' bones, so the carrier moves as one:
+    # on the lower spine's, the bladed stance turned the back plate bag away
+    # from its ends.
+    out.append(cummerbund(body, "cummerbund_l", cb_z, 1, 13, back_x=back_x, bones=spine))
+    out.append(cummerbund(body, "cummerbund_r", cb_z, -1, 14, back_x=back_x, bones=spine))
     for k, sx in enumerate((-1, 1)):
         out.append(shoulder_strap(body, sx, hi, 15 + k, bones=["DEF-spine.003", "DEF-shoulder"]))
     fy = min(v.co.y for v in front.data.vertices)  # the plate's front face
