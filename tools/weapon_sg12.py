@@ -812,6 +812,27 @@ HANDLED = {"GripRight": 0.065, "GripLeft": 0.1, "ChargingHandle": 0.03}
 RUBBED = {"Muzzle": 0.055}
 
 
+def rub_points() -> dict:
+    """More places it rubs (`RUBBED`'s points that are not markers), in view
+    space: the magazine well's lips and the magazine's floor and front,
+    where it is rocked in and dropped; the trigger guard and the paddle
+    release; the long safety lever; and the stock's toe and heel, which
+    ride on the shoulder and the ground. Each reaches less than the
+    receiver's width: through it, a wider one wore the far side's rail
+    edges into a dotted line."""
+    view = view_matrix()
+    mag_mid = (MAG_OUTLINE[0][0] + MAG_OUTLINE[1][0]) / 2
+    return {
+        "MagWell": (view @ Vector((0.0, mag_mid, RECEIVER_BOTTOM - 0.006)), 0.03),
+        "MagFloor": (view @ Vector((0.0, MAG_OUTLINE[2][0] - 0.04, MAG_OUTLINE[2][1])), 0.045),
+        "Guard": (view @ Vector((0.0, mag_mid - 0.03, RECEIVER_BOTTOM - 0.022)), 0.03),
+        # Out on the right, so it never reaches the left side's rail.
+        "Safety": (view @ Vector((RECEIVER_HALF + 0.012, 0.10, -0.012)), 0.025),
+        "Toe": (view @ Vector((0.0, BUTT_Y, TUBE_Z - 0.065)), 0.04),
+        "Heel": (view @ Vector((0.0, BUTT_Y, TUBE_Z + 0.03)), 0.03),
+    }
+
+
 # Rounded edges meet at UV seams (see weapon_finish `_refill_seams`), but the
 # receiver's are hard: only the edge mask is refilled.
 FINISH = {
@@ -823,6 +844,15 @@ FINISH = {
     "wear_radius": 0.003,
     "wear_gain": 2.6,
     "scratch_depth": 0.15,
+    # It read flat: one even sheen over every black part. Its enamel's
+    # orange peel and cloudy sheen (the scans) show more, and the broad
+    # roughness swing is wider on the enamel and the rail, so a highlight
+    # breaks up as it crosses the receiver and the guard. (On every finish,
+    # the phosphated steel's scan blotched the ghost ring's wings pale,
+    # right under the aimed eye, as did weighting its texels toward the
+    # eye, which sharpened that steel's blotches into pale chips.)
+    "scan_gain": {"enamel": 1.7},
+    "breakup": {"enamel": 0.26, "anodised_grey": 0.22},
     "zones": [
         {"zone": z, "parts": [z]}
         for z in ("enamel", "steel", "aluminium", "anodised_grey", "polymer", "rubber", "bolt", "brass", "hull")
