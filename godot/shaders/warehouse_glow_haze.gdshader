@@ -18,6 +18,7 @@ uniform float energy = 1.0;
 
 varying float v_phase;
 varying float v_height;
+varying float v_flicker;
 
 void vertex() {
 	// Face the camera, keep the instance's scale.
@@ -34,6 +35,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 	v_phase = INSTANCE_CUSTOM.x;
 	v_height = world.y - INSTANCE_CUSTOM.y;
+	v_flicker = INSTANCE_CUSTOM.z;
 }
 
 void fragment() {
@@ -44,7 +46,7 @@ void fragment() {
 	float glow = exp(-r2 * 4.5) * (1.0 - smoothstep(0.6, 1.0, sqrt(r2)));
 	// Slow flicker, the fire's light breathing.
 	float t = TIME + v_phase;
-	float flicker = 0.82 + 0.1 * sin(t * 7.1) + 0.08 * sin(t * 12.7 + 1.3);
+	float flicker = mix(1.0, 0.82 + 0.1 * sin(t * 7.1) + 0.08 * sin(t * 12.7 + 1.3), v_flicker);
 	float soft = smoothstep(0.15, ground_fade, v_height);
 	float near = smoothstep(near_fade_start, near_fade_end, -VERTEX.z);
 	ALBEDO = COLOR.rgb * COLOR.a * glow * flicker * soft * near * energy;

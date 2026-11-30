@@ -2,12 +2,16 @@
 // Rendered far beyond the fence so distant battles/fires flash on the skyline
 // without redrawing the sky cubemap every frame.
 shader_type spatial;
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+// No scene fog: on an added card it would add the fog's colour over the whole
+// quad, a lit rectangle on the skyline while the flash plays.
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform sampler2D fireball_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float intensity = 0.0;
 uniform float progress = 0.0;
 uniform vec3 flash_color : source_color = vec3(1.0, 0.42, 0.12);
+// How much of it the haze lets through (the fog used to dim it as much).
+uniform float through_haze = 0.3;
 
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
@@ -32,5 +36,5 @@ void fragment() {
 	vec4 fb = texture(fireball_tex, fuv);
 	float plume = fb.a * smoothstep(0.0, 0.15, 1.0 - UV.y) * (1.0 - smoothstep(0.75, 1.0, 1.0 - UV.y));
 	vec3 col = flash_color * halo * 1.4 + mix(flash_color, vec3(1.0, 0.85, 0.45), fb.r) * plume * 2.2;
-	ALBEDO = col * intensity;
+	ALBEDO = col * intensity * through_haze;
 }

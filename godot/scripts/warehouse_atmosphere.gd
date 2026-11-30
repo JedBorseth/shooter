@@ -15,6 +15,8 @@ const GLOW_SHADER := preload("res://shaders/warehouse_glow_haze.gdshader")
 const SHAFT_SHADER := preload("res://shaders/warehouse_light_shaft.gdshader")
 
 const FIRES := "../ZombiesLayout/Apocalypse/Fires"
+const FLOODS := "../ZombiesLayout/WorkLights/Floods"
+const TRIPODS := "../ZombiesLayout/WorkLights"
 const MOON := "../ZombiesLayout/Moon"
 
 ## Glow per fire kind (scripts/warehouse_fire.gd): radius in metres, height of
@@ -27,6 +29,12 @@ const GLOW := {
 	"distant": [8.0, 2.6, 0.16],
 }
 const GLOW_COLOUR := Color(1.0, 0.42, 0.13)
+## The survivors' LED floods: a cold glow in the haze round each lamp head
+## (radius, strength), and how bright their LED faces are (the glTF's
+## emission is 1, which reads as grey paint at night).
+const FLOOD_GLOW := [1.5, 0.3]
+const FLOOD_COLOUR := Color(0.82, 0.9, 1.0)
+const FLOOD_FACE_ENERGY := 14.0
 
 ## The roof's breach: where the shafts start (world x/z), the deck's height,
 ## and the floor they fall to.
@@ -57,6 +65,7 @@ func _ready() -> void:
 		moon.light_volumetric_fog_energy = 0.0
 	_build_glow()
 	_build_shafts()
+	_light_lamp_faces()
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null:
 		settings.connect(&"changed", _apply_preset.bind(settings))
@@ -84,7 +93,15 @@ func _build_glow() -> void:
 		var base := (fire as Node3D).global_position
 		# A barrel's fire sits on its rim; the others on what burns.
 		var ground := base.y - (0.85 if kind == "barrel" else 0.12)
-		spots.append([base + Vector3(0, spec[1], 0), spec[0], spec[2], ground])
+		spots.append([base + Vector3(0, spec[1], 0), spec[0], spec[2], ground, GLOW_COLOUR, 1.0])
+	var floods := get_node_or_null(FLOODS)
+	if floods != null:
+		for flood in floods.get_children():
+			if flood is Node3D:
+				var head := (flood as Node3D).global_transform
+				# Just in front of the lamp face; the floods stand on the slab.
+				var at := head.origin - head.basis.z * 0.35
+				spots.append([at, FLOOD_GLOW[0], FLOOD_GLOW[1], 0.0, FLOOD_COLOUR, 0.0])
 	if spots.is_empty():
 		return
 	var quad := QuadMesh.new()
@@ -101,10 +118,12 @@ func _build_glow() -> void:
 		var radius: float = spots[i][1]
 		var basis := Basis.from_scale(Vector3(radius, radius * 1.15, 1.0))
 		mm.set_instance_transform(i, Transform3D(basis, spots[i][0]))
-		var c := GLOW_COLOUR
+		var c: Color = spots[i][4]
 		c.a = spots[i][2]
 		mm.set_instance_color(i, c)
-		mm.set_instance_custom_data(i, Color(rng.randf() * 100.0, spots[i][3], 0, 0))
+		# x: flicker phase, y: the ground's height, z: how much it flickers.
+		var custom := Color(rng.randf() * 100.0, spots[i][3], spots[i][5], 0)
+		mm.set_instance_custom_data(i, custom)
 	var mat := ShaderMaterial.new()
 	mat.shader = GLOW_SHADER
 	_glow = MultiMeshInstance3D.new()
@@ -172,3 +191,21 @@ func _build_shafts() -> void:
 	_shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shafts.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(_shafts)
+
+
+## Lights the LED faces of the floods' tripods (their light itself is baked).
+func _light_lamp_faces() -> void:
+	var rig := get_node_or_null(TRIPODS)
+	if rig == null:
+		return
+	for tripod in rig.get_children():
+		if not String(tripod.name).begins_with("Tripod"):
+			continue
+		for mesh: MeshInstance3D in tripod.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				var mat := mesh.get_active_material(surface) as StandardMaterial3D
+				if mat == null or not mat.emission_enabled:
+					continue
+				var lit := mat.duplicate() as StandardMaterial3D
+				lit.emission_energy_multiplier = FLOOD_FACE_ENERGY
+				mesh.set_surface_override_material(surface, lit)

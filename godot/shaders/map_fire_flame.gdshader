@@ -3,8 +3,11 @@
 // this avoids reading hint_depth_texture so always-on map fires never trigger a
 // full-screen depth copy on Low/Medium; base and top softness come from UV fade
 // evaluated in fragment().
+// The scene's fog is off: on an added card the renderer adds the fog's colour
+// across the whole quad (a glowing rectangle round every flame in Warehouse's
+// smoke ceiling), so the flames fade with distance here instead.
 shader_type spatial;
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 
 uniform sampler2D flipbook : source_color, filter_linear, repeat_disable;
 uniform int frames_across = 8;
@@ -12,6 +15,9 @@ uniform int frames_down = 4;
 uniform float speed = 22.0;
 uniform float energy = 3.6;
 uniform vec3 hot_tint : source_color = vec3(1.0, 0.78, 0.38);
+// How fast the flames fade into the haze with distance (per metre), matching
+// the map's depth fog (materials/warehouse/warehouse_environment.tres).
+uniform float haze = 0.02;
 
 varying float v_height;
 
@@ -37,5 +43,6 @@ void fragment() {
 	vec4 tex = texture(flipbook, UV);
 	float edge = smoothstep(0.0, 0.14, v_height) * (1.0 - smoothstep(0.88, 1.0, v_height));
 	float mask = tex.a * edge * COLOR.a;
-	ALBEDO = tex.rgb * hot_tint * COLOR.rgb * energy * mask;
+	float seen = exp(-haze * length(VERTEX));
+	ALBEDO = tex.rgb * hot_tint * COLOR.rgb * energy * mask * seen;
 }
