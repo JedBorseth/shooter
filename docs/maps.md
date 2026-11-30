@@ -59,9 +59,17 @@ a few sodium night lamps and the work lights' floods in the bake, and the
 high-bays the power switch brings on ([zombies.md](zombies.md#night-and-apocalyptic-fire)).
 The slab and tilt-up walls keep their shaders
 (`shaders/warehouse_floor.gdshader`, `shaders/warehouse_tiltup.gdshader`; the
-walls' spalls and cracks draw on High only). The hall's slab carries the fire's
+walls' spalls and cracks draw on High only). The same shader draws the shift
+office's and the maintenance room's walls as painted steel sandwich panels
+(`materials/warehouse/panel_white.tres`): aged off-white paint over a
+CC0 painted-metal scan, shallow micro-ribs every 20 cm in the normal map with
+dirt along their roots, boot and pallet scuffs at the foot, the floor's soot
+climbing them above the start room's barrel, and a smoke band under the
+office's top (they were flat pale boxes). The hall's slab carries the fire's
 aftermath everywhere, not just round the fires: a patchy film of settled soot
 (`burn_film`) and pale ash drifted where the dust banks (`ash_drifts`).
+
+![Before (left) and after, Medium (top) and High: the shift office's walls](media/warehouse-office-walls-before-after.jpg)
 
 ![Before (left) and after, Medium: the start room's slab and Production's aisle](media/warehouse-floor-before-after.jpg) `tools/warehouse_occluders.py`
 turns the shell's solid walls into occluders, so the yards and the hall hide
