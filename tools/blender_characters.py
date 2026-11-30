@@ -1062,6 +1062,34 @@ def bake_material(obj, role: str, role_index: int, settings: dict, decay: dict |
         bump.inputs["Strength"].default_value = settings.get("bump_strength", 0.3)
         links.new(tex.outputs[0], bump.inputs["Height"])
         normal = bump.outputs[0]
+    if settings.get("gore"):
+        # Modelled gore (tools/blender_gore.py): its colour and roughness per
+        # vertex, with wet, fibrous relief.
+        col = nodes.new("ShaderNodeAttribute")
+        col.attribute_name = "gore_col"
+        base = col.outputs["Color"]
+        gr = nodes.new("ShaderNodeAttribute")
+        gr.attribute_name = "gore_rough"
+        sep = nodes.new("ShaderNodeSeparateColor")
+        links.new(gr.outputs["Color"], sep.inputs[0])
+        n = Nodes(nt)
+        stretch = n.new("ShaderNodeMapping")
+        stretch.inputs["Scale"].default_value = (1.0, 1.0, 0.25)
+        nt.links.new(n.coord, stretch.inputs["Vector"])
+        fibres = n.math("ADD", n.noise(900.0, 3.0, stretch.outputs[0]), n.math("MULTIPLY", n.noise(150.0, 2.0), 0.6))
+        bump = n.new("ShaderNodeBump", Strength=settings.get("bump", 0.5), Distance=0.0015, Height=fibres)
+        normal = bump.outputs[0]
+        rough = n.math("ADD", sep.outputs[0], n.math("MULTIPLY", n.math("SUBTRACT", n.noise(300.0, 2.0), 0.5), 0.2), clamp=True)
+        links.new(base, bsdf.inputs["Base Color"])
+        links.new(base, bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 1.0
+        links.new(rough, bsdf.inputs["Roughness"])
+        links.new(normal, bsdf.inputs["Normal"])
+        for name, value in (("role", (role_index + 0.5) / 16.0), ("metal", 0.0), ("group", (int(obj.get("group", 0)) + 0.5) / 16.0)):
+            rgb = nodes.new("ShaderNodeRGB")
+            rgb.name = name
+            rgb.outputs[0].default_value = (value, value, value, 1.0)
+        return m
     hair_mask = None
     if "hair" in obj.data.attributes and obj.get("hair_colour"):
         base, normal, hair_mask = add_hair(nt, base, normal, tuple(obj["hair_colour"]))
@@ -1841,6 +1869,34 @@ def main():
         for o in hair:
             part = next(p for p in spec.get("parts", []) if p["asset"] == o["source"])
             trim_hair(o, eye_z, part)
+    if spec.get("rags"):
+        # Clothes worn to rags, and a hi-vis vest (tools/blender_rags.py).
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import blender_rags
+
+        for o in blender_rags.build(spec["rags"], parts):
+            transfer_weights(o, mannequin, allowed=("DEF-spine", "DEF-shoulder", "DEF-hips", "DEF-neck"),
+                             smooth=GEAR_WEIGHT_SMOOTHING)
+            parts.append(o)
+    if spec.get("gore"):
+        # Modelled gore as per-zombie variants (tools/blender_gore.py).
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import blender_gore
+
+        eyes = next(o for o in clothes if o["role"] == "eyes")
+        eye_z = float(np.mean([(eyes.matrix_world @ v.co).z for v in eyes.data.vertices]))
+        hv = np.array([tuple(human.matrix_world @ v.co) for v in human.data.vertices])
+        lip = hv[(np.abs(hv[:, 0]) < 0.015) & (np.abs(hv[:, 2] - (eye_z - 0.07)) < 0.01)]
+        front = float(lip[:, 1].min()) if len(lip) else -0.09
+        gore = blender_gore.build(spec["gore"], human, clothes, parts, rest_frames(ual), eye_z, (eye_z - 0.078, front))
+        for o in gore:
+            if o.get("material") != "gore":
+                continue  # cut from a part, it keeps the part's weights
+            if o.get("rigid"):
+                transfer_weights(o, mannequin, rigid=o["rigid"])
+            else:
+                transfer_weights(o, mannequin, smooth=4)
+        parts += gore
     decay = spec.get("decay")
     if decay and decay.get("mouth"):
         # The mouth's blood goes where this head's mouth is: below the eyes,

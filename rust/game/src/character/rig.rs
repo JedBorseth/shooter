@@ -353,6 +353,12 @@ pub struct SoldierRig {
     #[export]
     #[init(val = -1)]
     body: i32,
+    /// Draw these part groups hidden instead of the seed's pick (a bit per
+    /// group, as `hidden_parts` in the shader; -1 picks by seed): a zombie's
+    /// gore, for captures and tests.
+    #[export]
+    #[init(val = -1)]
+    hidden: i32,
 
     #[init(node = "Model")]
     model: OnReady<Gd<Node3D>>,
@@ -1949,7 +1955,11 @@ impl SoldierRig {
         };
         // The kit this character wears (face coverings), from a per-character seed.
         let seed = self.base().instance_id().to_i64().unsigned_abs();
-        let hidden_parts = palette::hidden_parts(seed, team);
+        let hidden_parts = if self.hidden >= 0 {
+            self.hidden
+        } else {
+            palette::hidden_parts(seed, team)
+        };
         // And a face: a head shape (blend shapes on the soldier's meshes) and
         // the skin tone that goes with it.
         let face = palette::face(seed, team);

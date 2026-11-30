@@ -131,15 +131,16 @@ pub fn colour(team: Team, role: &str) -> Color {
     }
 }
 
-/// Kit zombies have lost: the helmet, eye protection, face covering, plate
-/// carrier, belt, and pads, so they read as bodies, not soldiers (and a horde
-/// draws far fewer triangles). Their eyes glow instead (`SoldierRig` adds
-/// them).
+/// Kit zombies have lost: the helmet, eye protection, face covering, belt,
+/// and pads, so they read as bodies, not soldiers (and a horde draws far
+/// fewer triangles). Their eyes glow instead (`SoldierRig` adds them). No
+/// zombie body has a plate carrier; the `vest` role on a zombie is a plant
+/// worker's hi-vis vest (`tools/blender_rags.py`), drawn.
 fn hidden(team: Team, role: &str) -> bool {
     team == Team::Zombies
         && matches!(
             role,
-            "helmet" | "visor" | "mask" | "vest" | "webbing" | "metal" | "accent"
+            "helmet" | "visor" | "mask" | "webbing" | "metal" | "accent"
         )
 }
 
@@ -150,13 +151,52 @@ const GAITER: i32 = 1 << 2;
 const LOWER_FACE: i32 = 1 << 3;
 const UPPER_HEAD: i32 = 1 << 4;
 
+/// The zombies' modelled gore (`tools/blender_gore.py`): pairs of part
+/// groups, the intact piece and the gore that replaces it. Each zombie draws
+/// one of each pair.
+const RIBS_OPEN: i32 = 1 << 5;
+const RIBS_CLOSED: i32 = 1 << 6;
+const JAW_ON: i32 = 1 << 7;
+const JAW_OFF: i32 = 1 << 8;
+const ARM_ON: i32 = 1 << 9;
+const ARM_OFF: i32 = 1 << 10;
+
+/// Which of its body's gore a zombie wears, as the part groups it does not
+/// draw: an open chest with the ribs showing (two in five), the lower jaw
+/// torn off (one in six), a forearm gone at the elbow (one in five), never
+/// more than two at once, so most of a horde is whole enough to read as
+/// people and the worst stand out, as Black Ops' gibbed zombies do.
+pub fn zombie_gore(seed: u64) -> i32 {
+    let mut x = seed ^ 0x6A09_E667_F3BC_C908;
+    let mut roll = || {
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^= x >> 31;
+        (x % 1000) as f32 / 1000.0
+    };
+    let mut ribs = roll() < 0.4;
+    let jaw = roll() < 0.17;
+    let mut arm = roll() < 0.2;
+    if ribs && jaw && arm {
+        // Never all three: keep the jaw and one other by the seed.
+        if roll() < 0.5 {
+            ribs = false;
+        } else {
+            arm = false;
+        }
+    }
+    (if ribs { RIBS_CLOSED } else { RIBS_OPEN })
+        | (if jaw { JAW_ON } else { JAW_OFF })
+        | (if arm { ARM_ON } else { ARM_OFF })
+}
+
 /// Which part groups a character does not wear, from a per-character seed: a
 /// balaclava, a neck gaiter over the nose, or a bare face, so a squad is not
 /// a row of clones. A covering hides the skin it covers.
 pub fn hidden_parts(seed: u64, team: Team) -> i32 {
     if team == Team::Zombies {
-        // Bare heads: no coverings, every bit of skin shown.
-        return BALACLAVA | GAITER;
+        // Bare heads: no coverings, every bit of skin shown; and its gore.
+        return BALACLAVA | GAITER | zombie_gore(seed);
     }
     match seed % 3 {
         0 => BALACLAVA | LOWER_FACE,
@@ -644,6 +684,33 @@ mod tests {
         assert!((30..120).contains(&bare), "{bare}");
         assert!(used.iter().all(|&u| u), "{used:?}");
         assert!(zombie_head(5, 0).is_empty());
+    }
+
+    #[test]
+    fn every_zombie_wears_one_of_each_gore_pair() {
+        let mut seen = std::collections::HashSet::new();
+        for seed in 0..500u64 {
+            let hidden = hidden_parts(seed, Team::Zombies);
+            for (on, off) in [
+                (RIBS_OPEN, RIBS_CLOSED),
+                (JAW_OFF, JAW_ON),
+                (ARM_OFF, ARM_ON),
+            ] {
+                assert_eq!(
+                    (hidden & on != 0) as u8 + (hidden & off != 0) as u8,
+                    1,
+                    "seed {seed}"
+                );
+            }
+            let gore = [RIBS_CLOSED, JAW_ON, ARM_ON]
+                .iter()
+                .filter(|&&g| hidden & g != 0)
+                .count();
+            assert!(gore <= 2, "seed {seed}");
+            seen.insert(hidden);
+        }
+        // Whole, and every gore alone and in pairs, turn up.
+        assert!(seen.len() >= 7, "{}", seen.len());
     }
 
     #[test]

@@ -8,10 +8,11 @@ extends SceneTree
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --audio-driver Dummy --script res://tests/capture_zombie_characters.gd
 ## CAPTURE_PRESET picks the graphics preset (0 Low, 1 Medium, 2 High; default
-## 1). CAPTURE_SETS limits the sets (comma-separated: bodies, heads, zombie,
-## hound, horde, scout, bigcat, zones; all but scout, bigcat, and zones by
-## default). `heads` shoots each body's face three times, each a new zombie
-## with its own head shape mix and hair.
+## 1). CAPTURE_SETS limits the sets (comma-separated: bodies, heads, gore,
+## zombie, hound, horde, scout, bigcat, zones; all but scout, bigcat, and
+## zones by default). `heads` shoots each body's face three times, each a new
+## zombie with its own head shape mix and hair; `gore` shoots each body with
+## all its gore on (the open chest, the torn-off jaw, the lost forearm).
 ## `bigcat` shoots the Big Cat by a fire, in moonlight, in the Stock Hall's
 ## shade with the power off and on, and its face; `zones` stands zombies
 ## ahead of the player's eye in every zone, with the power off and on.
@@ -20,6 +21,10 @@ const ZOMBIE := preload("res://scenes/zombies/zombie.tscn")
 const HOUND := preload("res://scenes/zombies/hound.tscn")
 const BIG_CAT := preload("res://scenes/zombies/big_cat.tscn")
 const BODIES := 5
+## Part groups hidden to show all of a body's gore (tools/blender_gore.py):
+## the face coverings, the cloth over the chest wound, the lower jaw, and
+## the forearm.
+const ALL_GORE := (1 << 1) | (1 << 2) | (1 << 6) | (1 << 7) | (1 << 9)
 
 ## Stages: where the subject stands and the direction (yaw, radians, 0 looks
 ## from +Z toward -Z) the camera looks along. "fire" is lit by the start
@@ -93,6 +98,8 @@ func _run() -> void:
 		await _bodies()
 	if _wants("heads"):
 		await _heads()
+	if _wants("gore"):
+		await _gore()
 	if _wants("zombie"):
 		await _zombie_states()
 	if _wants("hound"):
@@ -216,10 +223,12 @@ func _scout() -> void:
 		await _shot("scout_%s_top" % stage)
 
 
-func _zombie(at: Vector3, yaw: float, body := -1) -> Zombie:
+func _zombie(at: Vector3, yaw: float, body := -1, hidden := -1) -> Zombie:
 	var zombie := ZOMBIE.instantiate() as Zombie
 	if body >= 0:
 		zombie.get_node("Soldier").set("body", body)
+	if hidden >= 0:
+		zombie.get_node("Soldier").set("hidden", hidden)
 	_arena.add_child(zombie)
 	# Yaw 0 faces -Z; the camera looks along `yaw`, so face it.
 	zombie.net_apply(at, yaw + PI, Vector3.ZERO, false)
@@ -299,6 +308,32 @@ func _heads() -> void:
 			zombie.free()
 			await _frames(2)
 	_camera.fov = 50.0
+
+
+## Each body with all its gore: front, three-quarter from each side, and the
+## face from below.
+func _gore() -> void:
+	var stage: Array = STAGES["fire"]
+	var at := _floor(stage[0])
+	var yaw: float = stage[1]
+	for body in BODIES:
+		var zombie := _zombie(at, yaw, body, ALL_GORE)
+		await _move(zombie, 0.0, 20)
+		_frame(at, yaw, 2.2)
+		await _shot("gore%d_front" % body)
+		_frame(at, yaw + 0.8, 2.2)
+		await _shot("gore%d_left" % body)
+		_frame(at, yaw - 0.8, 2.2)
+		await _shot("gore%d_right" % body)
+		var ahead := Vector3(sin(yaw), 0, cos(yaw))
+		var head := _head(zombie)
+		_camera.fov = 35.0
+		_camera.global_position = head + ahead * 0.8 + Vector3.DOWN * 0.3
+		_camera.look_at(head + Vector3.DOWN * 0.1)
+		await _shot("gore%d_face" % body)
+		_camera.fov = 50.0
+		zombie.free()
+		await _frames(2)
 
 
 func _zombie_states() -> void:
