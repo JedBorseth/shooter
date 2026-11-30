@@ -1,0 +1,17 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://bkjpm7c0jhfwt" path="res://assets/textures/plaster/albedo.jpg" id="1_alb"]
+[ext_resource type="Texture2D" uid="uid://t2kax3cp5t7v" path="res://assets/textures/plaster/orm.jpg" id="2_orm"]
+[ext_resource type="Texture2D" uid="uid://6d4rpmpeqw84" path="res://assets/textures/plaster/normal.jpg" id="3_nrm"]
+
+[resource]
+resource_name = "Polyiso foam"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.86, 0.74, 0.48, 1)
+albedo_texture = ExtResource("1_alb")
+orm_texture = ExtResource("2_orm")
+roughness = 0.9
+metallic = 0.0
+normal_enabled = true
+normal_scale = 0.8
+normal_texture = ExtResource("3_nrm")

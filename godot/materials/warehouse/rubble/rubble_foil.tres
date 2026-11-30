@@ -1,0 +1,17 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://bs6bqqec0dt3q" path="res://assets/textures/painted_metal/albedo.jpg" id="1_alb"]
+[ext_resource type="Texture2D" uid="uid://cf37anveq77yi" path="res://assets/textures/painted_metal/orm.jpg" id="2_orm"]
+[ext_resource type="Texture2D" uid="uid://cbno58jliyk0" path="res://assets/textures/painted_metal/normal.jpg" id="3_nrm"]
+
+[resource]
+resource_name = "Foil facer"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.8, 0.8, 0.78, 1)
+albedo_texture = ExtResource("1_alb")
+orm_texture = ExtResource("2_orm")
+roughness = 0.35
+metallic = 0.8
+normal_enabled = true
+normal_scale = 0.8
+normal_texture = ExtResource("3_nrm")
