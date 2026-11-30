@@ -14,6 +14,10 @@ uniform float glow_height = 0.17;
 uniform float stars = 0.35;
 uniform float moon_radius = 0.022;
 uniform float moon_energy = 2.6;
+// How far up the dome the fires light the smoke deck's underside, and how
+// strongly.
+uniform float deck_reach = 0.45;
+uniform float deck_glow = 0.35;
 // The moon's wide halo in the smoke.
 uniform float moon_veil = 0.012;
 // Smoke columns round the horizon.
@@ -31,6 +35,8 @@ uniform float land_light = 0.025;
 // would redraw the radiance cubemap every frame.
 uniform sampler2D horizon_glow : source_color, filter_linear_mipmap, hint_default_black;
 uniform float glow_energy = 0.0;
+// How thick the smoke drifting across the town is.
+uniform float strip_smoke = 0.55;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -80,10 +86,15 @@ void sky() {
 		vec2 dome = dir.xz / (max(up, 0.04) + 0.35) * 2.2;
 		float n1 = vnoise2(dome);
 		float n2 = vnoise2(dome * 2.15 + vec2(3.7, 5.1));
-		smoke = smoothstep(0.30, 0.78, n1 * 0.65 + n2 * 0.35);
-		// Underside of low smoke catches warm ember-orange scatter; thick tops go dark charcoal.
-		vec3 cloud_col = mix(vec3(0.008, 0.007, 0.009), fire_horizon * 0.65, h_band * 0.85);
-		col = mix(col, cloud_col, smoke * smoothstep(-0.02, 0.14, up) * 0.72);
+		float n3 = vnoise2(dome * 4.7 + vec2(1.3, 8.2));
+		smoke = smoothstep(0.30, 0.78, n1 * 0.6 + n2 * 0.28 + n3 * 0.12);
+		// The deck's underside catches the burning districts' light far up
+		// the dome (a smoke ceiling lit from below), its thick parts lit
+		// most; thin breaks between them stay dark.
+		float deck_light = exp(-max(up, 0.0) / deck_reach) * (0.45 + 0.55 * sector);
+		vec3 cloud_col = mix(vec3(0.008, 0.007, 0.009), fire_horizon * 0.65,
+			clamp(h_band * 0.85 + deck_light * deck_glow * (0.5 + 0.5 * n2), 0.0, 1.0));
+		col = mix(col, cloud_col, smoke * smoothstep(-0.02, 0.14, up) * 0.8);
 	}
 
 	// Smoke columns climbing from the burning districts into the deck: dark
@@ -145,9 +156,27 @@ void sky() {
 		vec4 land = texture(horizon, uv);
 		// The lit town (premultiplied by its coverage) over the sky, with a
 		// faint warm underglow from the fires behind it.
-		vec3 sil = land.rgb * land_light + fire_horizon * 0.035 * land.a * smoothstep(0.0, 0.3, 1.0 - v);
+		// Its flames are in that render too, as hard bright shapes: they are
+		// rolled off here and come back soft from the glow strip below.
+		vec3 lit_town = land.rgb * land_light;
+		lit_town = lit_town / (1.0 + max(max(lit_town.r, lit_town.g), lit_town.b) * 2.5);
+		vec3 sil = lit_town + fire_horizon * 0.035 * land.a * smoothstep(0.0, 0.3, 1.0 - v);
 		col = col * (1.0 - land.a) + sil;
-		col += texture(horizon_glow, uv).rgb * glow_energy;
+		// The fires: a little of their sharp shapes, most of it as a soft
+		// glow (a blurrier mip), and their light thrown up into the smoke
+		// over them (a blurred sample from below), so they burn in smoky air
+		// instead of reading as flat cut-outs.
+		vec3 flames = textureLod(horizon_glow, uv, 0.0).rgb * 0.12
+			+ textureLod(horizon_glow, uv, 2.0).rgb * 0.6
+			+ textureLod(horizon_glow, uv + vec2(0.0, 0.06), 4.0).rgb * 0.35;
+		col += flames * glow_energy;
+		// Smoke drifting across the town in front of the fires: depth between
+		// the near estate and the far city, and the glow showing through.
+		float band = smoothstep(0.04, 0.22, v) * (1.0 - smoothstep(0.35, 0.75, v));
+		float drift = vnoise2(vec2(az * 22.0, v * 5.0)) * 0.65 + vnoise2(vec2(az * 61.0, v * 13.0)) * 0.35;
+		float across = band * smoothstep(0.38, 0.78, drift) * strip_smoke;
+		vec3 drift_col = mix(vec3(0.012, 0.01, 0.01), fire_horizon * 0.45, 0.35 + 0.4 * (1.0 - v));
+		col = mix(col, drift_col, across);
 	}
 	COLOR = col;
 }

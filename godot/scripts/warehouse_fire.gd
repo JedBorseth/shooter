@@ -110,7 +110,7 @@ const SPECS := {
 }
 
 ## Flame brightness for the far fires beyond the fence (near ones use 3.6).
-const DISTANT_FLAME_ENERGY := 1.8
+const DISTANT_FLAME_ENERGY := 1.4
 ## How far a live fire light reaches below High, of its full range.
 const MEDIUM_REACH := 0.6
 ## How far it reaches on High: the haze's glow round each fire
@@ -309,9 +309,10 @@ func _add_smoke(spec: Dictionary) -> void:
 	mat.shader = PLUME_SHADER
 	mat.set_shader_parameter(&"flipbook", CLOUD_A)
 	mat.set_shader_parameter(&"flipbook_b", CLOUD_B)
-	# Burning stock, tyres and paint: dark brown-grey smoke.
-	mat.set_shader_parameter(&"tint", Color(0.2, 0.18, 0.17))
-	mat.set_shader_parameter(&"opacity", 1.0)
+	# Burning stock, tyres and paint: brown-grey smoke, lit by the fire.
+	mat.set_shader_parameter(&"tint", Color(0.3, 0.27, 0.25))
+	# Thinner than the breach's stockpile plume: a barrel's smoke is wispy.
+	mat.set_shader_parameter(&"opacity", 0.75)
 	mat.set_shader_parameter(&"sun_direction", Vector3(0.0, -1.0, 0.0))
 	# Lit from below by its own flames, fading over a couple of metres.
 	mat.set_shader_parameter(&"fire_base_y", global_position.y + p.position.y)

@@ -113,9 +113,12 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   spire and water tower, the city's towers on its ridge; whole buildings
   alight with leaning smoke columns lit from below, most of them under the
   sky's hottest glow; `tools/horizon_burning_town.py`), sparse stars
-  peeking through ash clouds, smoke columns climbing from the burning
-  districts into the smoke deck (dark against the glow, lit orange at their
-  feet), a moon veiled by smoke into a wide pale patch of sky, camera-local
+  peeking through ash clouds, a smoke deck whose underside the burning
+  districts light far up the dome, smoke columns climbing from them into it
+  (dark against the glow, lit orange at their feet), smoke drifting across
+  the town in front of its fires, the fires themselves mostly as a soft glow
+  thrown up into that smoke (the strip's sharp flame shapes are rolled off),
+  a moon veiled by smoke into a wide pale patch of sky, camera-local
   falling ash and glowing cinders (the ash is lit, so it shows where a fire
   or the moon lights it, and fades out within a couple of metres of the lens
   so no flake fills the frame), and occasional distant horizon flashes and
@@ -129,7 +132,14 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   the haze round every fire (`shaders/warehouse_glow_haze.gdshader`, one
   MultiMesh draw), and cool moonlight shafts falling through the smoke in the
   roof's breach, laid along the moon's own direction so they land on the
-  lightmap's moonlit patch (`shaders/warehouse_light_shaft.gdshader`). High
+  lightmap's moonlit patch (`shaders/warehouse_light_shaft.gdshader`), and
+  the survivors' tripod floods with lit LED faces and a cold glow round each
+  head. The flame cards and horizon flashes leave the scene fog out (on an
+  added card it adds the fog's colour over the whole quad, a lit rectangle
+  round every flame in the smoke ceiling) and fade with distance in their
+  own shaders.
+
+  ![Before (left) and after: the roof flames' lit rectangles gone (Medium), a tripod flood lit in Production, the burning town from the docks (High) and the smoke deck over the dock road](media/warehouse-sky-flames-before-after.jpg) High
   adds real volumetric fog lit by the fires (the shadowless live moon is
   kept out of it, so it does not glow inside the hall), held off the sky so
   the horizon keeps its glow. The bloom and grade come from `scripts/looks.gd`:
