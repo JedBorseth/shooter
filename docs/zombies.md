@@ -90,7 +90,9 @@ The map marks its parts as named nodes the server finds:
 - `Barriers` and `WindowBlockers`: the windows (`scripts/zombies_barrier.gd`)
   and the walls that keep players in.
 - `Doors`: the debris and shutters (`scripts/zombies_door.gd`, with `price`,
-  `zone`, `kind`, and `width`).
+  `zone`, `kind`, and `width`). The price hangs over the opening on both
+  faces, one one-sided label each way, so it never reads mirrored from the
+  far side.
 - `WallWeapons`: the racks.
 - `PowerSwitch`, `DrinkMachines`, `MysteryCrates`, `Forge`, `Traps`, and
   `HoundSpawns` (with optional `zone` metadata).
