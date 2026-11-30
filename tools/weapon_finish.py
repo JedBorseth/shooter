@@ -18,6 +18,7 @@ A weapon opts in with a `finish` entry in its WEAPONS spec:
         "scratch_depth": 0.25,           # optional: SCRATCH_DEPTH
         "breakup": 0.14,                 # optional: BREAKUP, the broad roughness swing
         "scan_gain": 1.0,                # optional: how strongly the scans show
+                                         # (each a number, or {finish: number})
         "markings": [                    # engraved text on the receiver
             {"text": "SAFE", "at": (y, z), "side": "-x", "size": 0.0052},
             ...
@@ -1562,6 +1563,12 @@ def _blur(values: np.ndarray, mask: np.ndarray, radius: int) -> np.ndarray:
     return np.where(weight > 0, total / np.maximum(weight, 1e-6), values)
 
 
+def _per_finish(value, name: str, default: float) -> float:
+    """A finish knob given for every finish (a number) or per finish (a
+    dict of finish name to number; the rest take `default`)."""
+    return value.get(name, default) if isinstance(value, dict) else value
+
+
 def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Mixes each zone's finish with the baked masks. Returns sRGB colour,
     the normal map, and ORM (occlusion, roughness, metallic)."""
@@ -1618,7 +1625,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             spec = SCANS[name]
             lum, sr = maps["scan"][..., 0][m], maps["scan"][..., 1][m]
             lum_rel = np.clip(lum / max(float(lum.mean()), 1e-4) - 1.0, -1.0, 1.0)
-            gain = maps.get("scan_gain", 1.0)
+            gain = _per_finish(maps.get("scan_gain", 1.0), name, 1.0)
             color[m] *= (1.0 + gain * spec["tint"] * lum_rel)[:, None]
             rough[m] += gain * spec["rough"] * (sr - float(sr.mean()))
         metal[m] = f["metallic"]
@@ -1645,7 +1652,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         rough[m] -= SMUDGE_ROUGH * smudge
         color[m] *= (1.0 - SMUDGE_DARK * smudge)[:, None]
         if not f.get("wood") and name not in ("rubber", "leather"):
-            rough[m] += (blotch[m] - 0.5) * maps.get("breakup", BREAKUP)
+            rough[m] += (blotch[m] - 0.5) * _per_finish(maps.get("breakup", BREAKUP), name, BREAKUP)
         if f.get("wood") or name == "leather":
             # In patches, not a clean disc: a sphere's edge read as a dark
             # ring on the M870's wrist, right under the aimed eye.
