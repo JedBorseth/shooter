@@ -1,6 +1,6 @@
 {
-  "triangles": 16578,
-  "world_triangles": 3506,
+  "triangles": 25009,
+  "world_triangles": 5193,
   "nodes": [
     "Body",
     "ChargingHandle",

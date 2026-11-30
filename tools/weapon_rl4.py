@@ -382,6 +382,8 @@ def build() -> tuple[dict, dict]:
 # Where hands hold it (`weapon_finish` `handled`): the firing hand on the
 # grip and trigger, the support hand under the front heat guard.
 HANDLED = {"GripRight": 0.07, "GripLeft": 0.1}
+# Where it rubs (`rubbed`): the tube's front lip.
+RUBBED = {"Muzzle": 0.06}
 
 FINISH = {
     "default": "enamel",

@@ -805,6 +805,13 @@ def build() -> tuple[dict, dict]:
     return nodes, markers
 
 
+# Where hands hold it (`weapon_finish` `handled`): the firing hand on the
+# pistol grip, the support hand under the handguard, the charging handle;
+# and where it rubs (`rubbed`): the brake.
+HANDLED = {"GripRight": 0.065, "GripLeft": 0.1, "ChargingHandle": 0.03}
+RUBBED = {"Muzzle": 0.055}
+
+
 # Rounded edges meet at UV seams (see weapon_finish `_refill_seams`), but the
 # receiver's are hard: only the edge mask is refilled.
 FINISH = {
