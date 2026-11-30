@@ -1185,13 +1185,13 @@ def build(spec: dict, human, frames: dict, clothes: list = ()):
         lo, hi = blender_wardrobe.combat_shirt(human, frames, **spec["shirt"])
         lows.append(lo)
         pairs.append((lo, hi))
-    trousers = None
+    trousers = trousers_high = None
     if spec.get("trousers"):
         import blender_wardrobe
 
-        trousers, hi = blender_wardrobe.combat_trousers(human, frames, **spec["trousers"])
+        trousers, trousers_high = blender_wardrobe.combat_trousers(human, frames, **spec["trousers"])
         lows.append(trousers)
-        pairs.append((trousers, hi))
+        pairs.append((trousers, trousers_high))
     if spec.get("boots"):
         import blender_wardrobe
 
@@ -1199,7 +1199,7 @@ def build(spec: dict, human, frames: dict, clothes: list = ()):
         # blender_characters.py).
         template = next(o for o in clothes if o.get("source") == "boots")
         pants = trousers or next(o for o in clothes if o.get("role") == "pants")
-        for lo, hi in blender_wardrobe.combat_boots(template, pants, frames, **spec["boots"]):
+        for lo, hi in blender_wardrobe.combat_boots(template, pants, frames, pants_high=trousers_high, **spec["boots"]):
             lows.append(lo)
             pairs.append((lo, hi))
         template["drop"] = True

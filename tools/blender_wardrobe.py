@@ -1093,11 +1093,8 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
     # Each leg's cloth follows its own leg only (blender_characters.legs_by_side).
     low["legs_by_side"] = 0.9
     # Bloused over the boot under a band rigid to the shin (blender_gear.blouses):
-    # the leg follows the shin alone up to a hand below the knee. Rigid only
-    # just above the band, the cloth there took the knee's weights, and a
-    # bent knee pulled it back off the band's front, opening a gap that
-    # showed the leg's inside as a black notch.
-    low["shin_rigid"] = (BOOT_HEIGHT + 0.11, 0.08)
+    # the leg there follows the shin alone.
+    low["shin_rigid"] = (BOOT_HEIGHT + 0.045, 0.07)
     # The waistband follows the pelvis under the belt.
     low["waist_on_hips"] = (waist - 0.12, waist - 0.06)
     high["kind"] = "trousers"
@@ -1393,22 +1390,15 @@ def boot_base(template, leg, foot: Foot, voxel: float):
     return shoe
 
 
-def tuck_trousers(pants, boot, foot: Foot):
-    """Tucks the trouser leg into the boot: the hem inside the shaft is
-    deleted (never seen, and wide enough to poke through it), and the cloth
-    just above the top is drawn in under the collar."""
-    from mathutils.bvhtree import BVHTree
-
-    bme = boot.data
-    tree = BVHTree.FromPolygons([boot.matrix_world @ v.co for v in bme.vertices], [list(p.vertices) for p in bme.polygons])
-    co = hl.coords(pants)
+def draw_in(obj, tree, foot: Foot):
+    """Draws a trouser leg's last few centimetres in to the boot's top, so the
+    bloused cuff sits round both evenly. Returns the coordinates before."""
+    co = hl.coords(obj)
     h = (co - foot.ankle) @ foot.up
     radial = (co - foot.ankle) - np.outer(h, foot.up)
     r = np.linalg.norm(radial, axis=1)
     mine = (r < 0.12) & ((co[:, 0] * foot.sign) > 0)
-    r0 = r.copy()
-    # Taper the leg's last few centimetres in to the boot's top, so the
-    # bloused cuff sits round both evenly.
+    out = co.copy()
     band = mine & (h > BOOT_HEIGHT - 0.04) & (h < BOOT_HEIGHT + 0.08)
     for i in np.nonzero(band)[0]:
         at = min(h[i], BOOT_HEIGHT - 0.004)
@@ -1420,8 +1410,28 @@ def tuck_trousers(pants, boot, foot: Foot):
         limit = np.linalg.norm(np.array(tuple(hit)) - c) + 0.004
         k = float(smoothstep(BOOT_HEIGHT + 0.08, BOOT_HEIGHT + 0.02, h[i]))
         target = min(r[i], limit) * k + r[i] * (1 - k)
-        co[i] = foot.ankle + foot.up * h[i] + d * target
-    hl.set_coords(pants, co)
+        out[i] = foot.ankle + foot.up * h[i] + d * target
+    hl.set_coords(obj, out)
+    return co
+
+
+def tuck_trousers(pants, boot, foot: Foot, high=None):
+    """Tucks the trouser leg into the boot: the hem inside the shaft is
+    deleted (never seen, and wide enough to poke through it), and the cloth
+    just above the top is drawn in under the collar, on the high-detail
+    trousers too (drawn in on the game mesh alone, the bake's rays missed the
+    high-detail cloth there and left the cuff's top black)."""
+    from mathutils.bvhtree import BVHTree
+
+    bme = boot.data
+    tree = BVHTree.FromPolygons([boot.matrix_world @ v.co for v in bme.vertices], [list(p.vertices) for p in bme.polygons])
+    if high is not None:
+        draw_in(high, tree, foot)
+    co = draw_in(pants, tree, foot)
+    h = (co - foot.ankle) @ foot.up
+    radial = (co - foot.ankle) - np.outer(h, foot.up)
+    r0 = np.linalg.norm(radial, axis=1)
+    mine = (r0 < 0.12) & ((co[:, 0] * foot.sign) > 0)
     # Everything below the bloused cuff (blender_gear.blouses) goes, and on
     # MakeHuman's cargo trousers their ankle straps, which would hang out
     # under it (modelled trousers have none).
@@ -1429,10 +1439,9 @@ def tuck_trousers(pants, boot, foot: Foot):
     bm.from_mesh(pants.data)
     bm.faces.ensure_lookup_table()
     if pants.get("modelled"):
-        # Cut cleanly across the leg halfway up the cuff: deleting whole
-        # faces below a height left a ragged edge at the cuff's top, and the
-        # cloth bloused over it opened a gap that showed the leg's inside as
-        # a black notch.
+        # Cut cleanly across the leg halfway up the cuff, so the edge lies
+        # under it: deleting whole faces below a height left a ragged edge
+        # reaching the cuff's top.
         before = len(bm.faces)
         faces = [f for f in bm.faces if any(mine[v.index] for v in f.verts)]
         cut = foot.ankle + foot.up * (BOOT_HEIGHT + 0.006)
@@ -1450,7 +1459,7 @@ def tuck_trousers(pants, boot, foot: Foot):
     log(f"{pants.name}: tucked into the {foot.side} boot ({len(gone)} faces inside it removed)")
 
 
-def combat_boots(template, pants, frames: dict, faces: int = 1150):
+def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=None):
     """A combat boot per foot and its high-detail source, built over the
     fitted shoe `template` and the trouser leg `pants`."""
     pts = np.array([tuple(template.matrix_world @ v.co) for v in template.data.vertices])
@@ -1460,7 +1469,7 @@ def combat_boots(template, pants, frames: dict, faces: int = 1150):
         foot = Foot(pts, side, frames)
         base = boot_base(template, leg, foot, 0.004)
         foot.measure_lacing(hl.coords(base))
-        tuck_trousers(pants, base, foot)
+        tuck_trousers(pants, base, foot, pants_high)
         low = hl.duplicate(base, f"boot_{side}")
         p, n = hl.coords(low), hl.vertex_normals(low)
         disp, _ = boot_shape(p, n, foot, detail=False)
