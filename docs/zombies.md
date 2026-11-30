@@ -223,6 +223,12 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   green leaves brown had left them black at night),
   plus floor scorch marks, wall soot plumes, blood pools, blood smears and
   drag trails around the windows and doors, and original scrawled warnings.
+  An ash pile is a low, smooth mound of pale ash and cinders whose ragged rim
+  sinks under the floor and thins out to nothing (vertex alpha drawn with
+  alpha hash, `ash_mound.tres`), darkening to charcoal as it goes, over a
+  soft, round soot mark (`AshScorch*`, the CC0 `effects/scorch_albedo.png`),
+  the way burned-out debris settles in Black Ops 3's Zombies maps; it was a
+  flat 18-sided disc whose straight edges read as an octagon.
   Every decal fades out on faces turned away from it (`normal_fade`), so none
   smears along a wall or box side at right angles to it.
   Requested ChatGPT textures for dedicated claw marks, handprints, scorch,

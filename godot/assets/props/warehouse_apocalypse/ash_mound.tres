@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://cnu2kelon0cs0" path="res://assets/textures/zombies/ash_ground_albedo.png" id="1_alb"]
+[ext_resource type="Texture2D" uid="uid://xeg7i6ufdtyv" path="res://assets/textures/zombies/ash_ground_normal.png" id="2_nrm"]
+
+[resource]
+resource_name = "AshMound"
+transparency = 3
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_alb")
+roughness = 0.98
+normal_enabled = true
+normal_scale = 0.75
+normal_texture = ExtResource("2_nrm")
