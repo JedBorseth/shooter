@@ -9,7 +9,11 @@ extends SceneTree
 ##     --script res://tests/capture_characters.gd
 ## CAPTURE_SETS picks sections (comma list of lineups, poses, turntable, hands,
 ## fp, faces, wounds; default all). CAPTURE_WEAPONS limits the hands and first-person sets to some
-## weapons (comma list).
+## weapons (comma list). CAPTURE_COVER picks the face covering every soldier
+## wears (bare, gaiter, or balaclava; default gaiter; "seed" leaves it to each
+## soldier's seed, as in a match); the soldiers also wear the base head, so a
+## before and an after capture show the same kit and face. DEBUG_DRAW
+## (unshaded, lighting, or normal) draws Godot's debug view instead.
 
 const SOLDIER := preload("res://scenes/characters/soldier.tscn")
 const MAP := "res://scenes/breakwater.tscn"
@@ -18,10 +22,16 @@ const MAP := "res://scenes/breakwater.tscn"
 const STAGE := Vector3(3, 0, 16)
 const DISTANCES := [2.0, 10.0, 30.0]
 const TEAMS := ["ally", "enemy"]
+## Face coverings as part groups hidden (palette.rs `hidden_parts`).
+const COVERS := {"bare": 6, "gaiter": 10, "balaclava": 28}
+## The base head's hair (palette.rs `HAIR_COLOURS[2]`, dark brown).
+const BASE_HAIR := Vector3(0.0137, 0.0077, 0.0042)
 
 var _out := OS.get_environment("CAPTURE_DIR")
 var _stage := STAGE
 var _sets := OS.get_environment("CAPTURE_SETS")
+var _cover := OS.get_environment("CAPTURE_COVER")
+var _debug_draw := OS.get_environment("DEBUG_DRAW")
 
 
 func _initialize() -> void:
@@ -37,6 +47,13 @@ func _run() -> void:
 	var settings: Node = root.get_node("Settings")
 	settings.path = "user://capture_characters.cfg"
 	settings.set_graphics_preset(1)
+	var views := {
+		"unshaded": Viewport.DEBUG_DRAW_UNSHADED,
+		"lighting": Viewport.DEBUG_DRAW_LIGHTING,
+		"normal": Viewport.DEBUG_DRAW_NORMAL_BUFFER,
+	}
+	if views.has(_debug_draw):
+		root.get_viewport().debug_draw = views[_debug_draw]
 	if _wants("lineups"):
 		await _lineups()
 	if _wants("poses"):
@@ -58,6 +75,27 @@ func _run() -> void:
 
 func _wants(section: String) -> bool:
 	return _sets.is_empty() or section in _sets.split(",")
+
+
+## A soldier of `team` added to `parent`, in the capture's fixed covering and
+## the base head (unless CAPTURE_COVER is "seed").
+func _soldier(parent: Node, team: int) -> SoldierRig:
+	var soldier := SOLDIER.instantiate() as SoldierRig
+	if _cover != "seed":
+		soldier.set("hidden", COVERS.get(_cover, COVERS["gaiter"]))
+	parent.add_child(soldier)
+	soldier.set_team_index(team)
+	var skeleton := soldier.find_child("GeneralSkeleton", true, false)
+	if _cover != "seed" and skeleton != null:
+		# The meshes the rig dresses (rig.rs `apply_team`): the skeleton's own.
+		for mesh in skeleton.get_children():
+			if not mesh is MeshInstance3D:
+				continue
+			mesh.set_instance_shader_parameter("skin_tone", Vector3.ONE)
+			mesh.set_instance_shader_parameter("hair_colour", BASE_HAIR)
+			for k in mesh.get_blend_shape_count():
+				mesh.set_blend_shape_value(k, 0.0)
+	return soldier
 
 
 # --- Scenes -------------------------------------------------------------------
@@ -117,9 +155,7 @@ func _pair(scene: Node, at: Vector3, dir: Vector3, distance: float, pose: Dictio
 	var side := dir.cross(Vector3.UP).normalized()
 	var out := []
 	for i in 2:
-		var soldier := SOLDIER.instantiate() as SoldierRig
-		scene.add_child(soldier)
-		soldier.set_team_index(i)
+		var soldier := _soldier(scene, i)
 		var spot := at + dir * distance + side * (0.55 if i == 0 else -0.55)
 		spot.y = _floor(scene, spot)
 		soldier.global_position = spot
@@ -186,9 +222,7 @@ func _poses() -> void:
 		"pistol": {"weapon": "m1911", "ads": 1.0},
 	}
 	for team in 2:
-		var soldier := SOLDIER.instantiate() as SoldierRig
-		scene.add_child(soldier)
-		soldier.set_team_index(team)
+		var soldier := _soldier(scene, team)
 		soldier.global_position = _stage
 		for name: String in poses:
 			var pose: Dictionary = poses[name].duplicate()
@@ -253,9 +287,7 @@ func _turntable() -> void:
 	var scene := await _open(MAP)
 	var camera := _camera(scene, 30.0)
 	for team in 2:
-		var soldier := SOLDIER.instantiate() as SoldierRig
-		scene.add_child(soldier)
-		soldier.set_team_index(team)
+		var soldier := _soldier(scene, team)
 		soldier.global_position = _stage
 		for frame in 40:
 			soldier.drive({"weapon": "m4", "yaw": 0.0}, 1.0 / 60.0)
@@ -281,10 +313,9 @@ func _turntable() -> void:
 		# Head and shoulders, in each face covering (part groups from
 		# palette.rs: bare face, neck gaiter, balaclava).
 		var body := soldier.find_child("Body", true, false) as MeshInstance3D
-		var kits := {"bare": 6, "gaiter": 10, "balaclava": 28}
-		for kit: String in kits:
+		for kit: String in COVERS:
 			if body != null:
-				body.set_instance_shader_parameter("hidden_parts", kits[kit])
+				body.set_instance_shader_parameter("hidden_parts", COVERS[kit])
 			for k in 2:
 				var a := (k - 0.5) * 1.1
 				camera.look_at_from_position(
@@ -315,9 +346,7 @@ func _hands() -> void:
 	# Both hands on each kind of hold, close up from outside, above, and below.
 	var scene := await _open(MAP)
 	var camera := _camera(scene, 30.0)
-	var soldier := SOLDIER.instantiate() as SoldierRig
-	scene.add_child(soldier)
-	soldier.set_team_index(0)
+	var soldier := _soldier(scene, 0)
 	var views := {
 		"out": Vector3(0.5, 0.08, -0.05),
 		"top": Vector3(0.02, 0.5, 0.02),
@@ -445,9 +474,7 @@ func _faces() -> void:
 	for team in 2:
 		var row: Array[SoldierRig] = []
 		for i in tones.size():
-			var soldier := SOLDIER.instantiate() as SoldierRig
-			scene.add_child(soldier)
-			soldier.set_team_index(team)
+			var soldier := _soldier(scene, team)
 			soldier.global_position = _stage + Vector3(-2.4 + i * 1.2, 0, 0)
 			row.append(soldier)
 		for frame in 30:
@@ -482,9 +509,7 @@ func _wounds() -> void:
 	var camera := _camera(scene, 35.0)
 	var hits := [Vector3(0.05, 1.3, -0.13), Vector3(-0.2, 1.42, -0.04), Vector3(0.1, 0.75, -0.09)]
 	for i in 2:
-		var rig := SOLDIER.instantiate() as SoldierRig
-		scene.add_child(rig)
-		rig.set_team_index(i)
+		var rig := _soldier(scene, i)
 		rig.global_position = _stage + Vector3(-1.2 + i * 1.2, 0, 0)
 		for frame in 20:
 			rig.drive({"weapon": "m4", "yaw": PI}, 1.0 / 60.0)

@@ -6,7 +6,9 @@ extends SceneTree
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --script res://tests/capture_weapons.gd
 ## Optional: MAP (main, the default, or breakwater), WEAPONS (for example
-## `m4,ak47+reddot`), and PARTS (`first,third,racks`, default all three).
+## `m4,ak47+reddot`), PARTS (`first,third,racks`, default all three), and
+## DEBUG_DRAW (unshaded, lighting, or normal: Godot's debug views, to tell a
+## texture's colour from the light on it).
 
 const WEAPONS := [
 	"m4",
@@ -41,6 +43,7 @@ const SPOTS := {
 
 var _out := OS.get_environment("CAPTURE_DIR")
 var _map := OS.get_environment("MAP")
+var _debug_draw := OS.get_environment("DEBUG_DRAW")
 
 
 func _initialize() -> void:
@@ -68,6 +71,13 @@ func _run() -> void:
 		yaw = SPOTS[_map][1]
 	player.set_look(yaw, -0.04)
 	_hide_legend()
+	var views := {
+		"unshaded": Viewport.DEBUG_DRAW_UNSHADED,
+		"lighting": Viewport.DEBUG_DRAW_LIGHTING,
+		"normal": Viewport.DEBUG_DRAW_NORMAL_BUFFER,
+	}
+	if views.has(_debug_draw):
+		root.get_viewport().debug_draw = views[_debug_draw]
 	await _sixtieths(60)
 	var weapons: Array = WEAPONS
 	var only := OS.get_environment("WEAPONS")

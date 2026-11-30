@@ -14,6 +14,11 @@ uniform bool viewmodel = true;
 uniform vec3 coating : source_color = vec3(0.42, 0.62, 0.66);
 uniform float head_on = 0.022;
 uniform float grazing = 0.34;
+// A broad sheen off axis: from the hip or on inspect the lens is seen 30 to
+// 60 degrees off its axis, where plain Fresnel adds next to nothing and the
+// glass read as an empty hole; a real coated lens there shows a dim tinted
+// mirror of the sky. Nothing head on, so the aimed picture stays clear.
+uniform float oblique = 0.18;
 uniform float radius = 0.0118;
 
 varying vec2 lens;
@@ -29,7 +34,8 @@ void vertex() {
 
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float fresnel = head_on + (grazing - head_on) * pow(1.0 - facing, 4.0);
+	float fresnel = head_on + (grazing - head_on) * pow(1.0 - facing, 4.0)
+			+ oblique * smoothstep(0.97, 0.75, facing);
 	vec3 reflected = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	// Bright sky above the horizon, dark ground below.
 	float sky = smoothstep(-0.25, 0.35, reflected.y);
