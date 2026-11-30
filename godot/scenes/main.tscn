@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://d0mdtcmt8jgsm"]
+[gd_scene format=3 uid="uid://yel0j5ljj457"]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="LightmapGIData" uid="uid://bo87p12pwjuom" path="res://scenes/main.lmbake" id="2_fv21b"]
@@ -739,6 +739,31 @@ material = ExtResource("m_cover")
 [node name="SandbagsCulvert3" type="CSGBox3D" parent="MapDirt" unique_id=1620703556]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.35, 0.22, -20.4)
 size = Vector3(1.2, 0.44, 0.44)
+material = ExtResource("m_cover")
+
+[node name="FiringPoint1" type="CSGBox3D" parent="MapDirt" unique_id=1739204600]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.22, 10)
+size = Vector3(0.48, 0.44, 1.4)
+material = ExtResource("m_cover")
+
+[node name="FiringPoint2" type="CSGBox3D" parent="MapDirt" unique_id=1739204601]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.22, 13.5)
+size = Vector3(0.48, 0.44, 1.4)
+material = ExtResource("m_cover")
+
+[node name="FiringPoint3" type="CSGBox3D" parent="MapDirt" unique_id=1739204602]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.22, 17)
+size = Vector3(0.48, 0.44, 1.4)
+material = ExtResource("m_cover")
+
+[node name="FiringPoint4" type="CSGBox3D" parent="MapDirt" unique_id=1739204603]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.22, 20.5)
+size = Vector3(0.48, 0.44, 1.4)
+material = ExtResource("m_cover")
+
+[node name="FiringPoint5" type="CSGBox3D" parent="MapDirt" unique_id=1739204604]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.22, 24)
+size = Vector3(0.48, 0.44, 1.4)
 material = ExtResource("m_cover")
 
 [node name="HescoBackstop" type="CSGBox3D" parent="MapDirt" unique_id=1739204551]
