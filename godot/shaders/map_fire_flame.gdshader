@@ -20,6 +20,7 @@ uniform vec3 hot_tint : source_color = vec3(1.0, 0.78, 0.38);
 uniform float haze = 0.02;
 
 varying float v_height;
+varying float v_across;
 
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
@@ -33,6 +34,7 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	// Pass normalized vertical height (0 at foot, 1 at tip) to fragment().
 	v_height = 1.0 - UV.y;
+	v_across = UV.x;
 	float total = float(frames_across * frames_down);
 	float frame = mod(floor(TIME * speed + float(INSTANCE_ID) * 7.0), total);
 	UV = (UV + vec2(mod(frame, float(frames_across)), floor(frame / float(frames_across))))
@@ -41,7 +43,10 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(flipbook, UV);
-	float edge = smoothstep(0.0, 0.14, v_height) * (1.0 - smoothstep(0.88, 1.0, v_height));
+	// Faded at the sides too: a flipbook frame that fills its card's width
+	// would cut off in hard vertical edges, a lit rectangle round the flame.
+	float edge = smoothstep(0.0, 0.14, v_height) * (1.0 - smoothstep(0.88, 1.0, v_height))
+		* smoothstep(0.0, 0.18, v_across) * (1.0 - smoothstep(0.82, 1.0, v_across));
 	float mask = tex.a * edge * COLOR.a;
 	float seen = exp(-haze * length(VERTEX));
 	ALBEDO = tex.rgb * hot_tint * COLOR.rgb * energy * mask * seen;
