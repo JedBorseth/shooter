@@ -61,11 +61,11 @@ LOOKS: dict[str, dict] = {
     # Plant: tanks, pipes, steel.
     # Storage tanks: plain paint (the shared smudge map breaks it up); the
     # model shades each shell plate a little apart and grimes the foot.
-    "tank_white": _p((0.78, 0.78, 0.76), 0.6),
+    "tank_white": _p((0.72, 0.72, 0.7), 0.6),
     "tank_silver": _p((0.74, 0.76, 0.77), 0.42, 1),
     # Tank roofs face the sun from every overhead view: a weathered grey
     # (0.62 with metal 0.3 clipped to white from above).
-    "tank_roof": _t("painted_metal", 2.0, (0.47, 0.47, 0.46), metal=0.1, rough=0.95, grime=0.0),
+    "tank_roof": _t("painted_metal", 2.0, (0.4, 0.4, 0.39), metal=0.1, rough=0.95, grime=0.0),
     "steel_red": _t("painted_metal", 2.0, (0.6, 0.12, 0.08), metal=0.3, rough=0.8, grime=0.2),
     "steel_blue": _t("painted_metal", 2.0, (0.14, 0.3, 0.55), metal=0.3, rough=0.8, grime=0.2),
     "steel_green": _t("painted_metal", 2.0, (0.2, 0.38, 0.3), metal=0.3, rough=0.8, grime=0.2),
@@ -100,15 +100,18 @@ LOOKS: dict[str, dict] = {
     # lenses, and the orange ADR plates.
     "tank_alu": {"special": "alu"},
     # Steel window frames in the buildings' open windows (their glass shot out).
-    "window_steel": _p((0.3, 0.31, 0.32), 0.45, 1),
-    # Control-room desk tops: a matte grey laminate, textured (in
-    # steel_grey's material group, so no material is added). As a plain
+    # Painted steel (a bare metal frame mirrored the sky and read as flat
+    # pale bars through the openings).
+    "window_steel": _p((0.22, 0.23, 0.24), 0.6),
+    # Control-room desk tops: a matte grey laminate, in the plaster's even
+    # texture (its material group, so no material is added; the painted-metal
+    # scan's mottle still read as camouflage). As a plain
     # colour, the shared smudge map's roughness breakup let the sky's
     # reflection through in pale camouflage blotches, even fully rough.
-    "counter_top": _t("painted_metal", 2.0, (0.36, 0.36, 0.35), metal=0.0, rough=1.0, grime=0.0),
+    "counter_top": _t("plaster", 3.0, (0.4, 0.4, 0.39), rough=1.0, grime=0.0),
     # A louvred screen's blades: galvanised and painted over. Bare galvanised
     # (metal 0.8) blades, seen from their shaded underside, read near black.
-    "louvre_paint": _t("painted_metal", 2.0, (0.6, 0.62, 0.62), metal=0.15, rough=0.8, grime=0.1),
+    "louvre_paint": _t("painted_metal", 2.0, (0.78, 0.8, 0.8), metal=0.0, rough=0.8, grime=0.1),
     # Control-room kit: monitor screens (dim, a process display), keys.
     "screen_process": _g((0.16, 0.2, 0.22), 0.8),
     "screen_header": _g((0.5, 0.55, 0.6), 0.9),
