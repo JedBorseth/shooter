@@ -571,8 +571,10 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
 /// the albedo): the light probes under a roof lit zombies far darker than
 /// the baked floor they stood on, so in shade they drew as black cut-outs
 /// (`night_fill` in shaders/character.gdshader).
-const ZOMBIE_NIGHT_FILL: Color = Color::from_rgb(0.62, 0.7, 0.95);
-const ZOMBIE_NIGHT_FILL_ENERGY: f32 = 0.25;
+/// At 0.25 and a bluer sky it washed a fire-lit front toward lavender on
+/// High; at 0.18 the fire keeps its warmth and shade still reads.
+const ZOMBIE_NIGHT_FILL: Color = Color::from_rgb(0.66, 0.71, 0.9);
+const ZOMBIE_NIGHT_FILL_ENERGY: f32 = 0.18;
 
 /// A zombie's eye glow (`shaders/zombie_eye_glow.gdshader`): one material
 /// every zombie's eyes share, so they batch.
