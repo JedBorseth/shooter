@@ -648,7 +648,10 @@ WEAPONS = {
         # The bolt in the ejection port: painted bright with dark grime
         # specks, which the derived normal crumpled like foil. Smoothed to
         # a machined face, keeping its split line and the pin.
-        "machined": [{"box": (852, 384, 1212, 566), "keep": [(1030, 384, 1037, 566), (1045, 440, 1100, 494)]}],
+        # Ground lines along it keep it from reading soft next to the sharp
+        # receiver (`grind`).
+        "machined": [{"box": (852, 384, 1212, 566), "keep": [(1030, 384, 1037, 566), (1045, 440, 1100, 494)],
+                      "grind": 0.04}],
         # The scope mount's block would stand in the sight picture; a red
         # dot brings its own riser.
         "drop": ["OpticRail"],
@@ -2452,6 +2455,20 @@ def machined(color: np.ndarray, info: dict):
         return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[: img.shape[0], : img.shape[1]] / (n * n)
 
     smooth = np.stack([box(box(region[..., k], radius), radius) for k in range(3)], axis=2)
+    if "grind" in info:
+        # Surface-grinder lines along the part (`grind`: their depth, as a
+        # share of the tone): fine parallel streaks, each row a little
+        # lighter or darker and fading in and out along its length, so the
+        # derived normal gets a machined face's fine ridges instead of a
+        # soft blur next to the sharp receiver.
+        rng = np.random.default_rng(870)
+        h, w = smooth.shape[:2]
+        # Two texels a line: finer is lost in the first mip.
+        rows = np.repeat(rng.uniform(-1.0, 1.0, ((h + 1) // 2, 1)), 2, 0)[:h]
+        along = np.cumsum(rng.normal(0.0, 1.0, (h, w)), 1)
+        along = np.cos(along * 0.08 + rng.uniform(0.0, 6.3, (h, 1))) * 0.5 + 0.5
+        fine = rng.normal(0.0, 0.25, (h, w))
+        smooth = smooth * (1.0 + info["grind"] * (rows * (0.4 + 0.6 * along) + fine))[..., None]
     keep = np.zeros(region.shape[:2], bool)
     for kx0, ky0, kx1, ky1 in info.get("keep", []):
         keep[size - ky1 - r0 : size - ky0 - r0, kx0 - x0 : kx1 - x0] = True
