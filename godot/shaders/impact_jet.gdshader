@@ -50,6 +50,9 @@ instance uniform float thin_floor = 0.55;
 instance uniform float self_lit = 0.0;
 /// The quad mesh's width (metres), for `min_view`.
 uniform float quad_size = 0.9;
+/// Where the round struck (world), set by `impact.gd`: a burst drawn bigger
+/// by `min_view` is drawn round the hit (see `vertex`).
+instance uniform vec3 anchor = vec3(0.0);
 /// Which burst: 0 concrete, 1 wood, 2 dirt, 3 metal, 4 blood.
 instance uniform float variant = 0.0;
 
@@ -68,6 +71,16 @@ void vertex() {
 	// Drawn bigger, it is thinner, so far off it reads as a puff over the
 	// target rather than a tint across it.
 	thin = clamp(inversesqrt(grown), thin_floor, 1.0);
+	// Drawn bigger, a burst still standing on its foot, at a particle that
+	// has flown its true distance, sat a body's width off to the side of a
+	// hit at 30 m: magnified, it is centred on its particle instead, and the
+	// particle is drawn nearer the hit, so the spray sits on the body.
+	float centred = clamp((grown - 1.0) * 0.5, 0.0, 1.0);
+	origin = mix(origin, anchor, centred * (1.0 - 1.0 / grown));
+	// Drawn round the hit, a magnified spray thins over the second half of
+	// its life, so it bursts on the body and is gone instead of hanging over
+	// it as a red tint.
+	thin *= 1.0 - centred * 0.6 * smoothstep(0.3, 0.85, INSTANCE_CUSTOM.y);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - origin);
 	vec3 axis = MODEL_MATRIX[1].xyz / max(length(MODEL_MATRIX[1].xyz), 1e-4);
 	// The normal as it shows on screen: shorter as it turns toward the eye.
@@ -78,7 +91,7 @@ void vertex() {
 	vec3 right = normalize(cross(up, to_camera));
 	float mirror = INSTANCE_CUSTOM.x > 0.0 ? 1.0 : -1.0;
 	vec3 world = origin + right * VERTEX.x * size * mirror
-		+ up * (VERTEX.y + 0.5) * size * max(shown, 0.3) + to_camera * pull;
+		+ up * (VERTEX.y + 0.5 * (1.0 - centred)) * size * max(shown, 0.3) + to_camera * pull;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	vec3 facing = normalize(INV_VIEW_MATRIX[2].xyz);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(mix(facing, vec3(0.0, 1.0, 0.0), sky_normal)));

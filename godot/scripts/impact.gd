@@ -195,6 +195,9 @@ func setup(
 		mist_material.set_shader_parameter(&"sun_direction", Billows.sun_toward(self))
 	for mist: GPUParticles3D in [_mist, _spray]:
 		mist.set_instance_shader_parameter(&"variant", 2.0)
+	# Puffs drawn bigger at range are drawn round the hit.
+	for emitter: GPUParticles3D in [_mist, _spray, _jet]:
+		emitter.set_instance_shader_parameter(&"anchor", global_position)
 	_dust.set_instance_shader_parameter(&"variant", 1.0 if surface in DIRT_PUFF else 0.0)
 	for emitter: GPUParticles3D in [_blood_exit, _blood_back, _mist, _spray]:
 		emitter.visible = flesh

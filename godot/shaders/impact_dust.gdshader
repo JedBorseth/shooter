@@ -55,6 +55,9 @@ uniform float thin_floor = 0.55;
 /// The share of the colour that shows unlit: a blood mist keeps its red in
 /// shade and against a blue sky instead of going purple-grey.
 uniform float self_lit = 0.0;
+/// Where the round struck (world), set by `impact.gd`: a puff drawn bigger
+/// by `min_view` is drawn round the hit (see `vertex`).
+instance uniform vec3 anchor = vec3(0.0);
 /// Which puff: 0 dust, 1 dirt, 2 blood mist.
 instance uniform float variant = 0.0;
 
@@ -74,6 +77,14 @@ void vertex() {
 	// Drawn bigger, it is thinner, so far off it reads as a puff over the
 	// target rather than a tint across it.
 	thin = clamp(inversesqrt(grown), thin_floor, 1.0);
+	// Magnified, a puff is centred on its particle and the particle drawn
+	// nearer the hit, so far off the mist sits on the body, not beside it
+	// (as in `impact_jet.gdshader`).
+	float centred = clamp((grown - 1.0) * 0.5, 0.0, 1.0);
+	origin = mix(origin, anchor, centred * (1.0 - 1.0 / grown));
+	// It thins over the second half of its life, so it bursts on the body
+	// and is gone instead of hanging over it as a red tint.
+	thin *= 1.0 - centred * 0.6 * smoothstep(0.3, 0.85, INSTANCE_CUSTOM.y);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - origin);
 	vec3 axis = MODEL_MATRIX[1].xyz / max(length(MODEL_MATRIX[1].xyz), 1e-4);
 	vec3 along = axis - to_camera * dot(axis, to_camera);
@@ -83,7 +94,7 @@ void vertex() {
 	// Every other puff mirrored, so a burst of them does not repeat.
 	float mirror = INSTANCE_CUSTOM.x > 0.0 ? 1.0 : -1.0;
 	float stretch = mix(1.0, stretch_along, side_on);
-	float foot = mix(0.0, 0.42, side_on);
+	float foot = mix(0.0, 0.42, side_on) * (1.0 - centred);
 	vec3 world = origin + right * VERTEX.x * size * mirror + up * (VERTEX.y + foot) * size * stretch
 		+ to_camera * pull;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
