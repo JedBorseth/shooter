@@ -1000,7 +1000,7 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   never under about 3 pixels across, so a zombie's eyes still read at 15 to
   30 m in the dark (measured through the projection, as the tracers are:
   until 2026-11-30 its pixel size came out 10 to 40 times too small, so the
-  floor never held), dimmed a little as they are drawn past their true size. They go out when it dies. Zombies also carry a faint warm
+  floor never held), dimmed a little as they are drawn past their true size. Far off the two cards are held at least 5 pixels apart, each pushed out along the line between the eyes (`min_gap`, with each card's offset from the middle set by `add_zombie_eyes`), and a grown card's halo is drawn tighter, so at 15 m the pair reads as two points rather than merging into one bar. They go out when it dies. Zombies also carry a faint warm
   rim of the fire-lit sky (`palette.rs`), so a body in moonlight or shade
   keeps its silhouette.
 - **Sound.** The OpenGameArt CC0 recordings supply zombie groans, attacks,
