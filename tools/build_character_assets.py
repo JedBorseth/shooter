@@ -682,11 +682,12 @@ KITS = {
                 "neck-scale-horiz-incr": 0.3,
                 # The arms only shape the sleeves (the body under the shirt is
                 # removed): defined biceps and deltoids read as cloth over a
-                # bodybuilder's arm, so the arms keep their girth but little
-                # muscle definition.
-                **{f"{s}-upperarm-muscle-incr": 0.1 for s in "lr"},
-                **{f"{s}-upperarm-scale-horiz-incr": 0.15 for s in "lr"},
-                **{f"{s}-upperarm-scale-depth-incr": 0.15 for s in "lr"},
+                # bodybuilder's arm, and with any extra girth the raised
+                # support arm's sleeve ballooned from behind (the final audit,
+                # 2026-11-30), so the upper arms take MakeHuman's own size.
+                **{f"{s}-upperarm-muscle-incr": 0.0 for s in "lr"},
+                **{f"{s}-upperarm-scale-horiz-incr": 0.0 for s in "lr"},
+                **{f"{s}-upperarm-scale-depth-incr": 0.0 for s in "lr"},
                 **{f"{s}-lowerarm-muscle-incr": 0.2 for s in "lr"},
                 **{f"{s}-upperleg-muscle-incr": 0.25 for s in "lr"},
                 **{f"{s}-upperleg-scale-horiz-incr": 0.2 for s in "lr"},
@@ -707,6 +708,10 @@ KITS = {
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
             "keep_body": {"bones": ["DEF-head", "DEF-neck"], "threshold": 0.35},
+            # The neck skin's cut edge rides the chest with the collar, its
+            # sawtooth smoothed, and it goes on 18 mm down inside the collar
+            # (neck_edge_on_chest).
+            "neck_on_chest": {"band": 0.025, "tuck": 0.003, "skirt": 0.018},
             # A modelled combat shirt and boots (tools/blender_wardrobe.py),
             # and the first-person arms' gloves with fewer triangles
             # (tools/blender_hilo.py), baked from their high-detail sources.

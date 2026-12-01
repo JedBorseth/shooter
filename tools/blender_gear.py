@@ -494,6 +494,8 @@ def glasses(head_centre: Vector, eye_z: float, face_front: float, head_size: Vec
 
 # Part groups for the head and its coverings (palette.rs hides them per character).
 BALACLAVA, GAITER, LOWER_FACE, UPPER_HEAD = 1, 2, 3, 4
+# How far over the nose's base the gaiter (and the skin it replaces) is cut.
+GAITER_LINE = 0.014
 
 
 def split_by_faces(obj, keep_faces: np.ndarray, name: str):
@@ -521,12 +523,14 @@ def split_head(head, eye_z: float, nose_z: float):
     `head` itself, trimmed."""
     me = head.data
     # Cut clean edges first: a level line across the nose for the gaiter, and
-    # a slot around the eyes for the balaclava.
+    # a slot around the eyes for the balaclava. The gaiter's line sits 14 mm
+    # over the nose's base, high enough that its top edge tucks behind the
+    # glasses' lens: at 8 mm a ragged strip of cheek showed between them.
     top, bottom, side = eye_z + 0.022, eye_z - 0.02, 0.07
     bm = bmesh.new()
     bm.from_mesh(me)
     for co, no in (
-        ((0, 0, nose_z + 0.008), (0, 0, 1)),
+        ((0, 0, nose_z + GAITER_LINE), (0, 0, 1)),
         ((0, 0, top), (0, 0, 1)),
         ((0, 0, bottom), (0, 0, 1)),
         ((side, 0, 0), (1, 0, 0)),
@@ -538,7 +542,7 @@ def split_head(head, eye_z: float, nose_z: float):
     bm.free()
     centres = np.array([tuple(p.center) for p in me.polygons])
     normals = np.array([tuple(p.normal) for p in me.polygons])
-    lower = centres[:, 2] < nose_z + 0.008
+    lower = centres[:, 2] < nose_z + GAITER_LINE
     slot = (np.abs(centres[:, 0]) < side) & (centres[:, 2] > bottom) & (centres[:, 2] < top)
     window = (~lower) & (normals[:, 1] < -0.1) & slot
     upper = ~(lower | window)

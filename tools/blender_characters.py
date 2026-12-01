@@ -698,6 +698,95 @@ def keep_body_region(obj, bones: tuple[str, ...], threshold: float):
     log(f"{obj.name}: kept {len(obj.data.vertices)} vertices")
 
 
+def neck_edge_on_chest(obj, band: float, tuck: float, skirt: float = 0.0, chest: str = "DEF-spine.003"):
+    """The bottom of the kept neck skin rides the chest, as the shirt's
+    collar does (`collar_on_chest`): within `band` of its cut edge the
+    neck's and head's weights move to `chest`, fading out above. The cut
+    lies where the neck's weight runs out, level with the collar's top at
+    the sides, so with the neck's weight the edge swung out of the collar
+    whenever the head turned (a bladed stance turns it 23 degrees) and
+    showed as a torn, jagged skin edge. The edge's sawtooth (it follows the
+    mesh's triangles) is smoothed and tucked in by `tuck`. At rest the cut
+    is level with the collar's top at the sides, so a gap opened between
+    them wherever the collar stands off the neck: `skirt` continues the
+    skin that far on down the neck (riding the chest), inside the collar."""
+    co = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
+    if not len(co):
+        return
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    low = float(co[:, 2].min())
+    edge = np.array([v.index for v in bm.verts if v.is_boundary and co[v.index, 2] < low + 0.06])
+    bm.free()
+    if not len(edge):
+        return
+    from mathutils.kdtree import KDTree
+
+    tree = KDTree(len(edge))
+    for i, idx in enumerate(edge):
+        tree.insert(Vector(co[idx]), i)
+    tree.balance()
+    near = np.array([tree.find(Vector(c))[2] for c in co])
+    k = 1.0 - np.clip(near / band, 0.0, 1.0)
+    k = k * k * (3.0 - 2.0 * k)
+    names, w = group_weights(obj)
+    if chest not in names:
+        obj.vertex_groups.new(name=chest)
+        names.append(chest)
+        w = np.concatenate([w, np.zeros((len(w), 1))], axis=1)
+    c = names.index(chest)
+    for i, n in enumerate(names):
+        if n.startswith(("DEF-neck", "DEF-head")):
+            take = w[:, i] * k
+            w[:, i] -= take
+            w[:, c] += take
+    for i, g in enumerate(obj.vertex_groups):
+        nz = np.nonzero(w[:, i] > 1e-4)[0]
+        zero = np.nonzero(w[:, i] <= 1e-4)[0]
+        if len(zero):
+            g.remove([int(v) for v in zero])
+        for v in nz:
+            g.add([int(v)], float(w[v, i]), "REPLACE")
+    import blender_gear
+
+    cut = low + 0.06
+    blender_gear.smooth_boundary(obj, iterations=10, keep=lambda p: p.z < cut, tuck=0.0)
+    if skirt > 0.0:
+        # Each edge vertex goes on along the surface, away from the skin
+        # it bounds (down the neck), and a little in under the collar.
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.normal_update()
+        mw = obj.matrix_world
+        edges = [e for e in bm.edges if e.is_boundary and all((mw @ v.co).z < cut for v in e.verts)]
+        # Away from the skin each edge vertex bounds: from the middle of its
+        # neighbours inside the mesh, measured before the extrusion.
+        away = {}
+        for v in {v for e in edges for v in e.verts}:
+            inside = [e.other_vert(v) for e in v.link_edges if not e.is_boundary]
+            if not inside:
+                continue
+            out = v.co - sum((w.co for w in inside), Vector((0, 0, 0))) / len(inside)
+            out.z = min(out.z, -0.3 * out.length)
+            n = Vector((0, 0, 0))
+            for f in v.link_faces:
+                n += f.normal
+            away[v] = (out.normalized(), n.normalized() if n.length > 0 else Vector((0, 0, 0)))
+        ret = bmesh.ops.extrude_edge_only(bm, edges=edges)
+        new_verts = {g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)}
+        for v in new_verts:
+            base = next((e.other_vert(v) for e in v.link_edges if e.other_vert(v) in away), None)
+            if base is None:
+                continue
+            out, n = away[base]
+            v.co = base.co + out * skirt - n * tuck
+        bm.to_mesh(obj.data)
+        bm.free()
+    log(f"{obj.name}: neck edge on the chest ({int((k > 0.5).sum())} vertices), {len(edge)} edge vertices")
+
+
 def decimate(obj, ratio: float):
     """Fewer triangles; weights and UVs carry over."""
     if ratio >= 1.0:
@@ -1844,6 +1933,9 @@ def main():
     keep = spec.get("keep_body")
     if keep:
         keep_body_region(human, tuple(keep["bones"]), keep["threshold"])
+    if spec.get("neck_on_chest"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        neck_edge_on_chest(human, **spec["neck_on_chest"])
     for o in parts:
         o["material"] = o.get("material", o["role"])
     decimate(human, spec.get("body_decimate", 1.0))
