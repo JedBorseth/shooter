@@ -453,7 +453,7 @@ STENCIL_PALE = (0.78, 0.76, 0.68)
 # at +-90: one at 250 wore a bare patch through the lettering on the side the
 # player sees.
 FRAG_RUB = [((0.0, 0.0, -BODY_RADIUS), 0.03)] + [
-    ((BODY_RADIUS * math.cos(a), BODY_RADIUS * math.sin(a), -0.004), 0.02)
+    ((BODY_RADIUS * math.cos(a), BODY_RADIUS * math.sin(a), -0.004), 0.016)
     for a in (math.radians(d) for d in (0.0, 180.0))
 ]
 
@@ -474,7 +474,9 @@ def can_rub(radius, length, flats=True):
             for a in (math.radians(d) for d in (0.0, 120.0, 240.0))]
     if flats:
         return rubs + [((0.0, s * radius, bottom + length * 0.45), length * 0.35) for s in (-1.0, 1.0)]
-    return rubs + [((radius * math.cos(a), radius * math.sin(a), FUSE_BASE - 0.002), radius * 0.7)
+    # Tight round the top rim: wider, they wore patches down onto the pale
+    # band below it rather than chips along the rim.
+    return rubs + [((radius * math.cos(a), radius * math.sin(a), FUSE_BASE - 0.001), radius * 0.4)
                    for a in (math.radians(d) for d in (60.0, 200.0, 320.0))]
 
 
