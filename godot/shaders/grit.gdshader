@@ -1,6 +1,7 @@
 // Grit a bullet knocks out of a surface: a fleck drawn as a short streak
 // along its flight (the particle's Y axis, with align_y), turned to face the
-// camera, so a burst of them reads as fast debris, not dots. In the colour of
+// camera, so a burst of them reads as fast debris, not dots: solid at its
+// head, tapering and fading behind it like a motion smear. In the colour of
 // the surface's chips (the particle's colour, darker than its dust), lit by
 // the scene per vertex with its normal tipped toward the sky, like the puffs.
 // Close to the camera a fleck is held to at most `max_view` radians long and
@@ -36,9 +37,14 @@ void vertex() {
 }
 
 void fragment() {
-	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
+	// UV.y is 0 at the leading end (+Y, the way it flies) and 1 at the
+	// trailing one: the fleck is solid at its head and smears out behind,
+	// tapering and thinning, so a burst reads as motion-blurred grit rather
+	// than a spill of flat matchsticks.
+	float t = UV.y;
+	float across = 1.0 - abs(UV.x * 2.0 - 1.0) / mix(1.0, 0.35, t);
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	ALPHA = COLOR.a * smoothstep(0.0, 0.5, across) * near;
+	ALPHA = COLOR.a * smoothstep(0.0, 0.5, across) * mix(1.0, 0.15, t) * near;
 }
