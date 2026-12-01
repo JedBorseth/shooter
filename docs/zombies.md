@@ -962,7 +962,10 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   `collar_on_chest` is relaxed into a smooth, rolled edge instead of the
   garment's zig-zag of faces; holes are torn through the cloth and runs of
   the hems (shirt tails, sleeve and trouser cuffs) are pulled into ragged
-  strips three rows long, their texture continuing the cloth above them;
+  strips three rows long, their texture continuing the cloth above them,
+  each run tapering to a short tear at its ends (`blender_rags.taper`: a
+  run's end vertices drop 15 to 40% of its length), so a strip hangs as a
+  tongue rather than a square-cut block stepping the hem like a skyline;
   then the garment, subdivided once, settles in the rest pose, held only at
   the shoulder yoke, the back of the collar, and a waistband, cut 6 to 9%
   longer and wider than it was, pulled down by gravity, a second pass letting
@@ -983,7 +986,8 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   seeds: the same build gives the same cloth.
 - **Rags.** On two of the bodies a plant worker's hi-vis vest is modelled
   over the dressed torso (`tools/blender_rags.py`):
-  open down the front, armholes and shoulder straps, a ragged hem, rips, and
+  open down the front, armholes and shoulder straps, a ragged hem whose
+  strips taper at their ends as the garments' do, rips, and
   two reflective bands round the body and over the shoulders, the
   fluorescent cloth gone grimy and scorched. The vest keeps its colour (the
   `vest` role is drawn on zombies and not recoloured). The clothes keep the

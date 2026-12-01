@@ -40,9 +40,12 @@ def log(*args):
     print("[rags]", *args, flush=True)
 
 
-def torn_hems(obj, rng, share: float = 0.35, length=(0.02, 0.08), below: float | None = None):
+def torn_hems(obj, rng, share: float = 0.35, length=(0.02, 0.08), below: float | None = None,
+              teeth: bool = False):
     """Pulls runs of `obj`'s bottom edges (those under `below`, if given)
-    down into ragged strips."""
+    down into ragged strips. With `teeth`, each torn edge is split at its
+    middle first and the middle tears furthest, so a coarse mesh's hem tears
+    into ragged points instead of square-cut blocks one face wide."""
     me = obj.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -65,16 +68,45 @@ def torn_hems(obj, rng, share: float = 0.35, length=(0.02, 0.08), below: float |
     if not chosen:
         bm.free()
         return
+    mids = set()
+    if teeth:
+        res = bmesh.ops.subdivide_edges(bm, edges=chosen, cuts=1)
+        mids = {g for g in res["geom_inner"] if isinstance(g, bmesh.types.BMVert)}
+        chosen = [g for g in res["geom_split"] if isinstance(g, bmesh.types.BMEdge)]
+    # A run's end vertices (on one torn edge) tear only a little way down,
+    # so each run hangs as a tapering tongue rather than a square-cut block
+    # (whole edges pulled straight down stepped the hem like a skyline).
+    torn = {}
+    for e in chosen:
+        for v in e.verts:
+            torn[v] = torn.get(v, 0) + 1
     res = bmesh.ops.extrude_edge_only(bm, edges=chosen)
     new_verts = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
     down = Vector((0, 0, -1))
     for v in new_verts:
         drop = rng.uniform(*length)
+        src = min(torn, key=lambda w: (w.co - v.co).length_squared)
+        if not teeth:
+            drop *= taper(torn[src], drop, length)
+        elif src not in mids:
+            # Between two points the tear runs back up into a notch.
+            spread = (drop - length[0]) / max(length[1] - length[0], 1e-6)
+            drop *= 0.25 + 0.3 * spread if torn[src] > 1 else taper(1, drop, length)
         out = v.normal * 0.004 if v.normal.length > 0 else Vector()
         v.co = v.co + mw.inverted().to_3x3() @ (down * drop) + out
     bm.to_mesh(me)
     bm.free()
     log(f"{obj.name}: {len(chosen)} of {len(bottom)} hem edges torn into strips")
+
+
+def taper(edges: int, drop: float, length) -> float:
+    """How much of its drop a torn hem vertex takes: all of it inside a run
+    of torn edges, 15-40% at a run's end (`edges` 1), where the strip meets
+    whole cloth. Spread by the drop itself, so it draws no random numbers."""
+    if edges > 1:
+        return 1.0
+    lo, hi = length
+    return 0.15 + 0.25 * (drop - lo) / max(hi - lo, 1e-6)
 
 
 def rips(obj, rng, count: int, region=None):
@@ -154,7 +186,7 @@ def hivis_vest(body_parts, spec: dict, rng) -> list:
     rips(vest, rng, spec.get("rips", 4))
     # Strips only from the hem: torn from the armholes' and straps' edges
     # they stood off the shoulders as spikes.
-    torn_hems(vest, rng, 0.3, (0.02, 0.06), below=hem + 0.06)
+    torn_hems(vest, rng, 0.3, (0.02, 0.06), below=hem + 0.06, teeth=True)
     # Colour: fluorescent cloth, grimy and scorched in patches, the bands.
     co = np.array([tuple(v.co) for v in vest.data.vertices])
     n = len(co)
