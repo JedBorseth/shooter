@@ -17,6 +17,9 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec4 color : source_color = vec4(1.0, 0.75, 0.4, 1.0);
 uniform vec4 head_color : source_color = vec4(1.0, 0.93, 0.72, 1.0);
 uniform float energy = 4.0;
+/// How much brighter than the tail the head burns (impacts: hot enough
+/// that the tone mapper takes it to white, as Modern Warfare's heads read).
+uniform float head_gain = 1.6;
 uniform float max_view = 0.14;
 uniform float max_width = 0.01;
 uniform vec2 near_fade = vec2(0.1, 0.35);
@@ -68,6 +71,6 @@ void fragment() {
 	// and, late in the spark's life, toward red.
 	vec3 cool = mix(color.rgb * vec3(1.0, 0.55, 0.4), color.rgb, heat);
 	vec3 rgb = mix(head_color.rgb, cool, smoothstep(0.0, 0.35, t));
-	float glow = body * (head * 1.6 + tail * 1.0) * mix(0.55, 1.0, heat);
+	float glow = body * (head * head_gain + tail * 1.0) * mix(0.55, 1.0, heat);
 	ALBEDO = rgb * energy * glow * COLOR.a * near;
 }

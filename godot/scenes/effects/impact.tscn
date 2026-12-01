@@ -17,11 +17,11 @@ lifetime_randomness = 0.5
 particle_flag_align_y = true
 direction = Vector3(0, 1, 0)
 spread = 70.0
-initial_velocity_min = 3.0
+initial_velocity_min = 2.5
 initial_velocity_max = 11.0
-gravity = Vector3(0, -12, 0)
-damping_min = 2.0
-damping_max = 5.0
+gravity = Vector3(0, -14, 0)
+damping_min = 1.0
+damping_max = 3.0
 scale_min = 0.5
 scale_max = 1.2
 
@@ -29,7 +29,9 @@ scale_max = 1.2
 resource_local_to_scene = true
 render_priority = 1
 shader = ExtResource("2_spark")
-shader_parameter/energy = 3.2
+shader_parameter/head_color = Color(1, 0.98, 0.94, 1)
+shader_parameter/energy = 3.6
+shader_parameter/head_gain = 2.6
 shader_parameter/stretch = Vector2(1, 0.4)
 shader_parameter/vary = 0.55
 
@@ -247,39 +249,39 @@ shader = ExtResource("7_dust")
 shader_parameter/flipbook = ExtResource("4_puff")
 shader_parameter/flipbook_b = ExtResource("4b_puff")
 shader_parameter/light_gain = 1.8
-shader_parameter/pull = 0.25
+shader_parameter/pull = 0.45
 shader_parameter/stretch_along = 1.3
 shader_parameter/min_view = 0.03
-shader_parameter/quad_size = 0.7
+shader_parameter/quad_size = 0.42
 shader_parameter/thin_floor = 0.85
 shader_parameter/self_lit = 0.3
 
 [sub_resource type="QuadMesh" id="Mesh_mist"]
 material = SubResource("Mat_mist")
-size = Vector2(0.7, 0.7)
+size = Vector2(0.42, 0.42)
 
 [sub_resource type="ShaderMaterial" id="Mat_spray"]
 shader = ExtResource("7_dust")
 shader_parameter/flipbook = ExtResource("4_puff")
 shader_parameter/flipbook_b = ExtResource("4b_puff")
 shader_parameter/light_gain = 1.8
-shader_parameter/pull = 0.1
+shader_parameter/pull = 0.3
 shader_parameter/stretch_along = 1.8
 shader_parameter/self_lit = 0.3
 shader_parameter/min_view = 0.03
-shader_parameter/quad_size = 0.35
+shader_parameter/quad_size = 0.28
 
 [sub_resource type="QuadMesh" id="Mesh_spray"]
 material = SubResource("Mat_spray")
-size = Vector2(0.35, 0.35)
+size = Vector2(0.28, 0.28)
 
 [node name="Impact" type="Node3D"]
 script = ExtResource("1_script")
 
 [node name="Sparks" type="GPUParticles3D" parent="."]
 emitting = false
-amount = 24
-lifetime = 0.26
+amount = 34
+lifetime = 0.6
 one_shot = true
 explosiveness = 1.0
 process_material = SubResource("Process_sparks")
