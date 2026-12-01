@@ -292,7 +292,7 @@ def rear_sight() -> tuple[list, list]:
     fixed += detail(lambda: [screw("WindageScrew", (0.0118, EYE[0] + 0.009, RAIL_TOP + 0.001), "X", 0.0022, 0.0004,
                                    slot="slot")])
     for p in fixed + parts:
-        group(p, "steel")
+        group(p, "sight_steel")
     return fixed, parts
 
 
@@ -457,7 +457,7 @@ def gas_block() -> list:
         (FRONT_Y + 0.0075, front_base, 0.002), (FRONT_Y - 0.0075, front_base, 0.002),
     ], 0.0, steps=3), -0.0058, 0.0058)
     bevel(tower, 0.0008, 2)
-    group(tower, "steel")
+    group(tower, "sight_steel")
     collar = lathe("BarrelBand", [(y0 - 0.010, 0.0), (y0 - 0.010, BARREL_R + 0.0022), (y0 - 0.001, BARREL_R + 0.0022),
                                   (y0 - 0.001, 0.0)], 32, "Y", (0.0, 0.0, BORE_Z))
     bevel(collar, 0.0006, 2)
@@ -470,7 +470,7 @@ def gas_block() -> list:
             (FRONT_Y + 0.004, EYE[1] + 0.0025, 0.0025), (FRONT_Y - 0.004, EYE[1] + 0.0025, 0.0025),
         ], 0.0, steps=4), x0, x1)
         bevel(ear, 0.0005, 2)
-        parts.append(group(ear, "steel"))
+        parts.append(group(ear, "sight_steel"))
     # The post: a 2.4 mm blade from the tower to the sight line, its top
     # grooved for the fibre (`SightGlow`, built by `fibre`).
     post = side_profile("Post", [
@@ -479,7 +479,7 @@ def gas_block() -> list:
     ], -0.0012, 0.0012)
     post = cut(post, [box("FibreGroove", (-0.0008, FRONT_Y - 0.004, EYE[1] - 0.0018), (0.0008, FRONT_Y + 0.002, EYE[1] + 0.001))])
     bevel(post, 0.0002, 1)
-    parts.append(group(post, "steel"))
+    parts.append(group(post, "sight_steel"))
     regulator = lathe("Regulator", [(y1, 0.0), (y1, 0.0062), (y1 + 0.006, 0.0062), (y1 + 0.007, 0.005),
                                     (y1 + 0.007, 0.0)], 24, "Y", (0.0, 0.0, BORE_Z + 0.0165))
     bevel(regulator, 0.0004, 1)
@@ -855,10 +855,14 @@ FINISH = {
     # sized for a barrel: on the small ghost ring and its ears it read as
     # granite speckle in the aimed picture, so the steel takes a third of it.
     "scan_gain": {"enamel": 1.7, "steel": 0.3},
-    "breakup": {"enamel": 0.26, "anodised_grey": 0.22},
+    # The sights (`sight_steel`: the ghost ring, its wings, the front ears
+    # and post) are still mottled at a third of the scan: they take an
+    # even finish of their own with almost no breakup.
+    "breakup": {"enamel": 0.26, "anodised_grey": 0.22, "sight_steel": 0.03},
     "zones": [
         {"zone": z, "parts": [z]}
-        for z in ("enamel", "steel", "aluminium", "anodised_grey", "polymer", "rubber", "bolt", "brass", "hull")
+        for z in ("enamel", "steel", "sight_steel", "aluminium", "anodised_grey", "polymer", "rubber", "bolt", "brass",
+                  "hull")
     ],
     "markings": [
         # The left of the receiver, the side the player sees, below the

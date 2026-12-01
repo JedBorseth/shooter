@@ -531,6 +531,10 @@ FINISH = {
     # Baked from the high-detail twin, the normal map is right up to every
     # seam: only the edge mask is refilled there.
     "seam_fix": "edges",
+    # The walnut (and the pad and grip cap on it) bakes apart from the steel
+    # it butts into: rays from the receiver's rear face by the wrist start
+    # inside the stock and frayed the joint with wood texels.
+    "bake_apart": ("walnut", "rubber", "polymer"),
     "uv_margin": 6.0,
     "markings": [
         # The left of the receiver, the side the player sees.

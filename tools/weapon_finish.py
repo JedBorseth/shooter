@@ -81,6 +81,14 @@ ZONE_ATTRIBUTE = "finish_zone"
 # roughness, metallic); `grime` how much dirt its crevices collect; `bump`
 # the height of its surface texture in metres; `tint` how far its colour
 # wanders between blotches.
+# Under a grenade's enamel (the frag, the spoons, the cans): a pale grey
+# phosphate primer, then bright pressed steel (scuffed, so it reads light
+# from any side rather than mirroring the dark ground). A chip shows a
+# rim of primer round the bare steel; a thinner rub, only the primer.
+# (At the weapons' 0.4 the bare steel read as dark as the olive enamel.)
+GRENADE_STEEL = ((0.5, 0.495, 0.475), 0.46, 1.0)
+GRENADE_PRIMER = ((0.34, 0.345, 0.32), 0.75)
+
 FINISHES = {
     # Hard-anodised (type III) aluminium: the receivers, rail, charging
     # handle, and buffer tube. A matte dark grey oxide that wears to bright
@@ -140,6 +148,22 @@ FINISHES = {
         "grime": 1.0,
         "bump": 0.00004,
         "tint": 0.015,
+    },
+    # Iron sights' phosphated steel (the SG-12's ghost ring, its wings and
+    # the front post's ears): the same black as `steel` but even, with no
+    # scan, little grime and a little wear on the very edges. Sized for a
+    # barrel, `steel`'s blotches and grime read as granite on parts this
+    # small, right under the aimed eye.
+    "sight_steel": {
+        "id": 33,
+        "color": (0.15, 0.155, 0.148),
+        "roughness": 0.64,
+        "metallic": 0.3,
+        "bare": ((0.42, 0.42, 0.43), 0.38, 1.0),
+        "wear": 0.45,
+        "grime": 0.25,
+        "bump": 0.00001,
+        "tint": 0.004,
     },
     # Glass-filled nylon: the pistol grip and the stock. Near black, with a
     # fine stipple; it never shows metal, it only polishes where handled.
@@ -311,7 +335,8 @@ FINISHES = {
         "color": (0.235, 0.245, 0.185),
         "roughness": 0.62,
         "metallic": 0.0,
-        "bare": ((0.4, 0.4, 0.39), 0.42, 1.0),
+        "bare": GRENADE_STEEL,
+        "primer": GRENADE_PRIMER,
         "wear": 0.75,
         "grime": 0.7,
         "bump": 0.00003,
@@ -335,7 +360,8 @@ FINISHES = {
         "color": (0.6, 0.585, 0.52),
         "roughness": 0.62,
         "metallic": 0.0,
-        "bare": ((0.4, 0.4, 0.39), 0.42, 1.0),
+        "bare": GRENADE_STEEL,
+        "primer": GRENADE_PRIMER,
         "wear": 0.6,
         "grime": 0.6,
         "bump": 0.00003,
@@ -371,7 +397,8 @@ FINISHES = {
         "color": (0.33, 0.34, 0.31),
         "roughness": 0.58,
         "metallic": 0.0,
-        "bare": ((0.42, 0.42, 0.41), 0.4, 1.0),
+        "bare": GRENADE_STEEL,
+        "primer": GRENADE_PRIMER,
         "wear": 0.8,
         "grime": 0.8,
         "bump": 0.00003,
@@ -972,6 +999,14 @@ HIGH_BEVEL_RADIUS = 0.00025
 # Set by `bake` for a weapon built with a high-detail twin: (game, high)
 # object pairs.
 _PAIRS: list = []
+# Set by `bake` for a finish with `bake_apart` (zone names): each pair's
+# twin split in two, (game, twin's faces in those zones or None, the rest),
+# and which texels' own game faces are in those zones. Parts joined into one
+# node (a walnut stock butted into a steel receiver) each bake from their own
+# surface only: a ray from a receiver texel by the joint starts inside the
+# stock and would find the wood, fraying the seam with wood texels.
+_SPLIT: list = []
+_APART: np.ndarray | None = None
 
 
 def _bake(objects: list, material, image, kind: str, samples: int, margin: int = BAKE_MARGIN, **kwargs):
@@ -990,16 +1025,28 @@ def _bake(objects: list, material, image, kind: str, samples: int, margin: int =
         bpy.context.view_layer.objects.active = objects[0]
         bpy.ops.object.bake(type=kind, margin=margin, margin_type="EXTEND", use_clear=True, **kwargs)
         return _pixels(image)
-    # One part at a time, each from its own twin only (a magazine's rays
-    # must not find the receiver round it), with no margin: a margin would
-    # paint over the parts baked before. `_fill_misses` grows them after.
-    for k, (low, high) in enumerate(_PAIRS):
+    if not _SPLIT:
+        return _bake_pairs([(low, high) for low, high in _PAIRS], image, kind, **kwargs)
+    # Twice: the apart zones' texels from those zones' faces only, the rest
+    # from the rest. Rays find only the selected twin, but every twin still
+    # shades, so the stock still darkens the receiver's AO by the joint.
+    apart = _bake_pairs([(low, inside) for low, inside, _ in _SPLIT if inside is not None], image, kind, **kwargs)
+    rest = _bake_pairs([(low, outside) for low, _, outside in _SPLIT], image, kind, **kwargs)
+    return np.where(_APART[..., None], apart, rest)
+
+
+def _bake_pairs(pairs: list, image, kind: str, **kwargs) -> np.ndarray:
+    """One part at a time, each from its own twin only (a magazine's rays
+    must not find the receiver round it), with no margin: a margin would
+    paint over the parts baked before. `_fill_misses` grows them after."""
+    twins = [h for _, h in _PAIRS] + [h for _, h, _ in _SPLIT if h is not None]
+    for k, (low, high) in enumerate(pairs):
         # A spare part (a spare magazine) sits on its live twin: each one
         # is baked with the other out of the scene, or each shades the other
         # black.
         spare = "Spare" in high.name
-        _hide_from_rays([h for _, h in _PAIRS if ("Spare" in h.name) != spare], True)
-        _hide_from_rays([h for _, h in _PAIRS if ("Spare" in h.name) == spare], False)
+        _hide_from_rays([h for h in twins if ("Spare" in h.name) != spare], True)
+        _hide_from_rays([h for h in twins if ("Spare" in h.name) == spare], False)
         bpy.ops.object.select_all(action="DESELECT")
         low.select_set(True)
         high.select_set(True)
@@ -1007,6 +1054,52 @@ def _bake(objects: list, material, image, kind: str, samples: int, margin: int =
         bpy.ops.object.bake(type=kind, margin=0, use_clear=k == 0, use_selected_to_active=True,
                             cage_extrusion=HIGH_CAGE, max_ray_distance=HIGH_RAY, **kwargs)
     return _pixels(image)
+
+
+def _split_twins(targets: list, names, material, size: int):
+    """Splits each twin by zone (`bake_apart`) and bakes which texels'
+    own game faces lie in those zones (see `_SPLIT`)."""
+    global _SPLIT, _APART
+    ids = {FINISHES[name]["id"] for name in names}
+    split = []
+    for low, high in _PAIRS:
+        zones = np.zeros(len(high.data.polygons), np.int32)
+        high.data.attributes[ZONE_ATTRIBUTE].data.foreach_get("value", zones)
+        inside = np.isin(zones, list(ids))
+        twin = None
+        if inside.any():
+            twin = high.copy()
+            twin.data = high.data.copy()
+            twin.name = high.name + "Apart"
+            bpy.context.scene.collection.objects.link(twin)
+            for obj, drop in ((twin, ~inside), (high, inside)):
+                bm = bmesh.new()
+                bm.from_mesh(obj.data)
+                bm.faces.ensure_lookup_table()
+                bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(drop)], context="FACES")
+                bm.to_mesh(obj.data)
+                bm.free()
+        split.append((low, twin, high))
+    # The game faces' own zones, straight from the game mesh.
+    n = Nodes(material)
+    _emit(n, (n.math("DIVIDE", _zone_value(n), ZONE_SCALE), 0.0, 0.0))
+    tree = material.node_tree
+    target = tree.nodes.new("ShaderNodeTexImage")
+    target.image = _new_image("OwnZones", size)
+    tree.nodes.active = target
+    bpy.context.scene.cycles.samples = 1
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in targets:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = targets[0]
+    # (A part hidden from camera rays bakes black.)
+    _hide_from_rays(targets, False)
+    bpy.ops.object.bake(type="EMIT", margin=0, use_clear=True, use_selected_to_active=False)
+    _hide_from_rays(targets, True)
+    own = np.rint(_pixels(target.image)[..., 0] * ZONE_SCALE).astype(np.int32)
+    bpy.data.images.remove(target.image)
+    _APART = np.isin(_grow_labels(own, BAKE_MARGIN), list(ids))
+    _SPLIT = split
 
 
 def _fill_misses(values: np.ndarray, hit: np.ndarray) -> np.ndarray:
@@ -1368,8 +1461,10 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         obj for obj in objects.values()
         if obj.type == "MESH" and obj.data.materials and all(m == material for m in obj.data.materials)
     ]
-    global _PAIRS
+    global _PAIRS, _SPLIT, _APART
     _PAIRS = []
+    _SPLIT = []
+    _APART = None
     if high:
         # Bake and export the same triangles: a quad split one way in the
         # bake and the other in the glTF fans its normal map out in streaks.
@@ -1402,6 +1497,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         # the rays start from.
         _hide_from_rays(targets, True)
         _hide_from_rays([o for o in objects.values() if o not in targets], True)
+        if finish.get("bake_apart"):
+            _split_twins(targets, finish["bake_apart"], material, size)
     n = Nodes(material)
     _edge_material(n, finish.get("wear_radius", WEAR_RADIUS))
     edges = _bake(targets, material, _new_image("Edges", size), "EMIT", 1)
@@ -1417,6 +1514,8 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
     fill = (lambda a: _fill_misses(a, hit)) if _PAIRS else (lambda a: a)
     if _PAIRS:
         log(f"  high-detail bake: {hit.mean():.1%} of the texture found its twin")
+        if _SPLIT:
+            log(f"  baked apart ({', '.join(finish['bake_apart'])}): {_APART.mean():.1%} of the texture")
         edges = fill(edges)
     if finish.get("seam_fix"):
         edges = _refill_seams(edges, own > 0)
@@ -1475,7 +1574,11 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         _hide_from_rays(list(objects.values()), False)
         for _, twin in _PAIRS:
             bpy.data.objects.remove(twin)
+        for _, twin, _ in _SPLIT:
+            if twin is not None:
+                bpy.data.objects.remove(twin)
         _PAIRS = []
+        _SPLIT.clear()
     # Leave the material bare for the glTF export (its maps live in the .tres).
     material.node_tree.nodes.clear()
     material.use_nodes = False
@@ -1665,6 +1768,25 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         bare_color[m] = np.asarray(bc, np.float32) * (0.9 + 0.2 * grain[m])[:, None]
         bare_rough[m] = br
         bare_metal[m] = bm
+    # A coat with a primer under it (`primer`) wears through in two steps:
+    # the primer shows as soon as the coat thins, the bare metal only where
+    # it is worn through.
+    primed = np.zeros(shape, bool)
+    for f in FINISHES.values():
+        if "primer" in f:
+            primed |= zone == f["id"]
+    if primed.any():
+        # Enamel chips: crisp edges, made ragged by the grain, not a soft
+        # cloud.
+        ragged = wear + (grain - 0.5) * 0.14
+        p = _smoothstep(0.16, 0.2, ragged) * primed
+        for f in FINISHES.values():
+            if "primer" in f:
+                m = zone == f["id"]
+                pc, pr = f["primer"]
+                color[m] = color[m] * (1.0 - p[m][:, None]) + np.asarray(pc, np.float32) * ((0.92 + 0.16 * grain[m]) * p[m])[:, None]
+                rough[m] = rough[m] * (1.0 - p[m]) + pr * p[m]
+        wear = np.where(primed, _smoothstep(0.5, 0.56, ragged), wear)
     w = wear[..., None]
     color = color * (1.0 - w) + bare_color * w
     rough = rough * (1.0 - wear) + bare_rough * wear
