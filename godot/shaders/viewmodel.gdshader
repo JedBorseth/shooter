@@ -67,6 +67,7 @@ void fragment() {
 	float occlusion = 1.0;
 	float studio_share = 1.0;
 	float open_face = 1.0;
+	float metal = metallic;
 	if (use_maps) {
 		vec3 orm = texture(orm_texture, UV).rgb;
 		AO = orm.r;
@@ -101,19 +102,32 @@ void fragment() {
 				* (1.0 - smoothstep(0.35, 0.6, chroma));
 		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * ROUGHNESS * 1.1, GLOSS_REMAP * dark);
 		studio_share = mix(STUDIO_LIGHT_FINISH, 1.0, dark);
+		// Under a roof the renderer still mirrors the open sky (no
+		// reflection probes), and SPECULAR (VIEWMODEL_ROOF_SPECULAR) only
+		// dims it on paint and wood. A metal's Fresnel takes that sky to
+		// white at grazing angles (the renderer's f90 is 1 for any metal
+		// above a trace of F0), so the M4's long, worn top chamfer drew a
+		// blown streak down the gun in the control room. Indoors the metals
+		// reflect the room instead: a metal mirroring evenly lit grey walls
+		// reads as its own colour lit by them, which is what a dielectric of
+		// that colour draws. The weapon's own key and studio lights keep the
+		// true metal (`metal`), so edges still glint with their colour.
+		metal = METALLIC;
+		METALLIC *= viewmodel_studio.a;
 		n = viewmodel_key_normal(NORMAL_MAP, 1.0, NORMAL, TANGENT, BINORMAL);
 	} else {
 		ROUGHNESS = roughness;
 		METALLIC = metallic;
+		metal = metallic;
 	}
 	SPECULAR = 0.5 * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a) * mix(0.1, 1.0, open_face);
 	EMISSION = glow;
 	if (viewmodel_key.w > 0.0) {
-		EMISSION += viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC, occlusion);
+		EMISSION += viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
 	}
 	// The studio lights read the normal map at 60 %: its grain and the
 	// micro-detail would break their highlights into sparkle.
 	vec3 studio_n = normalize(mix(NORMAL, n, 0.6));
 	EMISSION += studio_share
-			* viewmodel_studio_light(studio_n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, METALLIC, occlusion);
+			* viewmodel_studio_light(studio_n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
 }
