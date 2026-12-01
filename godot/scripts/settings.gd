@@ -955,7 +955,7 @@ func _on_node_added(node: Node) -> void:
 		or node.is_in_group(GraphicsQuality.AMBIENT_PUFFS)
 	):
 		GraphicsQuality.adopt(node, graphics_quality)
-	elif _lens != null and node is SoldierRig:
+	elif _lens != null and (node is SoldierRig or node is Hound):
 		# Contact shadows are for the eye: the dedicated server has no lens and
 		# skips them.
 		# Deferred: the rig is still entering the tree.

@@ -773,7 +773,8 @@ and cracked into plates (the crack network of a scanned dry-mud surface,
 ambientCG `Ground031`), and in patches along its back, neck, and flanks the
 cracks glow a cold blue-white from inside, where Black Ops' hounds burn
 orange, and cold embers drift up off its back (`Embers` in
-`scenes/zombies/hound.tscn`); its lips are burned back off bared teeth and
+`scenes/zombies/hound.tscn`: soft round motes with a hot middle; as plain
+7 mm cards they read as square pixels close up); its lips are burned back off bared teeth and
 dark gums, its jaw hangs open as it runs and snaps on a bite, its eyes burn
 the same cold light (with the zombies' glow cards, so they read at range),
 its ears are torn, and it runs on clawed paws. Its form is a dog's, not a
@@ -1000,9 +1001,31 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   never under about 3 pixels across, so a zombie's eyes still read at 15 to
   30 m in the dark (measured through the projection, as the tracers are:
   until 2026-11-30 its pixel size came out 10 to 40 times too small, so the
-  floor never held), dimmed a little as they are drawn past their true size. Far off the two cards are held at least 5 pixels apart, each pushed out along the line between the eyes (`min_gap`, with each card's offset from the middle set by `add_zombie_eyes`), and a grown card's halo is drawn tighter, so at 15 m the pair reads as two points rather than merging into one bar. They go out when it dies. Zombies also carry a faint warm
+  floor never held), dimmed a little as they are drawn past their true size. Far off the two cards are held at least 7 pixels apart (at 5, two cards each about 3 pixels across still touched, and Medium's bloom ran them into one bar by a fire), each pushed out along the line between the eyes (`min_gap`, with each card's offset from the middle set by `add_zombie_eyes`), and a grown card's halo is drawn tighter, so at 15 m the pair reads as two points rather than merging into one bar. They go out when it dies. Zombies also carry a faint warm
   rim of the fire-lit sky (`palette.rs`), so a body in moonlight or shade
   keeps its silhouette.
+- **Light in the dark.** A moving body takes its light from the map's light
+  probes, and under Warehouse's roof those lit a zombie six to nine times
+  darker than the baked floor it stood on, though its albedo was the
+  floor's: in shade it drew as a black cut-out with two eyes. Each zombie's
+  shader adds the missing skylight itself (`night_fill` in
+  `shaders/character.gdshader`, `ZOMBIE_NIGHT_FILL` in `palette.rs`): its
+  albedo lit by the moonlit sky's colour at a quarter strength, more on what
+  faces up, kept out of creases by the baked occlusion. In shade and
+  moonlight a zombie now reads as a dim, cold figure (crop luma 12 to about
+  20 of 255; the floor beside it is 50); by a fire it adds little to the
+  fire's light. It is unlit and costs a few instructions on zombie pixels.
+  Black Ops III's zombies likewise stay readable in the dark beyond their
+  eyes.
+- **Grounded.** Every zombie has the soldiers' contact shadow
+  (`scripts/grounding.gd`), and a dying one keeps it: the patch follows the
+  falling body's centre of mass (`contact_point` on the rig) and widens to
+  a soft round patch under the body on the floor (`contact_footprint`), so
+  a zombie folding to the floor in the dark, where no light casts its
+  shadow, no longer hangs in the air. Hounds have one too, long and narrow
+  from forepaws to hind paws: a gallop's flight, every paw a few
+  centimetres off the floor, read as floating without it. It fades as the
+  hound crumbles.
 - **Sound.** The OpenGameArt CC0 recordings supply zombie groans, attacks,
   and deaths. Everything else plays through hooks that wait for their files:
   one table, `SOUNDS` in `scripts/zombies_audio.gd` (with the same paths in
@@ -1082,7 +1105,11 @@ The layout and lighting are described in [maps.md](maps.md).
   on a display. The `capture_zombies_*.gd` scripts take the fixture screenshots.
   `capture_zombie_characters.gd` shoots the zombie and hound bodies in
   Warehouse's night lighting (by a fire, in moonlight, in shade; 2, 6, and
-  15 m; idle, walking, running, attacking, dying; a horde of 24), and its
+  15 m; idle, walking, running, attacking, dying; a horde of 24). Every
+  zombie it stands has a fixed seed (`SoldierRig.seed`) and the horde a fixed
+  scatter, so two runs, on any preset, draw the same zombies in the same
+  colours and strides: an audit once read one zombie's charcoal jacket as a
+  Medium regression when the High run had rolled another zombie's olive. Its
   `perf` set prints the GPU time of 24 zombies and 4 hounds on screen against
   the same views empty.
 

@@ -25,7 +25,7 @@ uniform float min_pixels = 2.8;
 // How far the card is pulled toward the camera (m).
 uniform float pull = 0.035;
 // Least distance on screen (pixels) between the two eyes' centres.
-uniform float min_gap = 5.0;
+uniform float min_gap = 7.0;
 // This eye's offset from the point between the eyes, in the card's parent
 // space (set per card by rig.rs; zero leaves the card where it is).
 instance uniform vec3 side = vec3(0.0);
