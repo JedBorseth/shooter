@@ -41,6 +41,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import blender_cloth
+import blender_rags
 import blender_hilo as hl
 
 # Heights on the shared skeleton (every kit is fitted onto it).
@@ -214,10 +215,14 @@ def strips(obj, rng, share: float, length: tuple[float, float], rows: int = 3, l
     # Each hem vertex's strip length, and its UV step (the cloth's texture,
     # continued downward: the UV one ring up, mirrored).
     hem_verts = {v for e in chosen for v in e.verts}
+    torn = {v: sum(1 for e in v.link_edges if e in chosen) for v in hem_verts}
     drop = {}
     for v in hem_verts:
         lo, hi = legs if (legs and v.co.z < 0.4) else length
         drop[v] = rng.uniform(lo, hi)
+        # A run's ends tear only a little way: each run hangs as a tapering
+        # tongue, not a square-cut block stepping the hem like a skyline.
+        drop[v] *= blender_rags.taper(torn[v], drop[v], (lo, hi))
     uv_step = {}
     if uv is not None:
         for v in hem_verts:
