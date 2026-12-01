@@ -92,18 +92,20 @@ def main() -> int:
     col = khaki[None, None, :] * shade[..., None]
     # Dust on the crowns, paler and warmer.
     col = col + (np.array([0.03, 0.025, 0.02]) * np.clip(pillow - 0.7, 0.0, 1.0)[..., None] * 2.0)
-    # Weathered galvanising, rusting in places.
+    # Weathered galvanising (dull white-rust grey, near the fabric's own
+    # value), rusting in places. Darker, near-mirror wires drew the mesh as a
+    # black grid that read as bathroom tiles from across the range.
     rust = np.clip((blot - 0.24) * 3.0, 0.0, 0.7)[..., None]
-    zinc = np.array([0.38, 0.39, 0.38]) * (0.85 + 0.15 * wire_h)[..., None]
+    zinc = np.array([0.5, 0.505, 0.49]) * (0.88 + 0.12 * wire_h)[..., None]
     zinc = zinc * (1.0 - rust) + np.array([0.38, 0.22, 0.13]) * rust
     col = col * (1.0 - wire[..., None]) + zinc * wire[..., None]
     # Grime in the line under each horizontal wire (rain runs it down).
     below = np.clip(1.0 - np.abs(fv - (half + 0.03)) / 0.04, 0.0, 1.0) * (dv < 0.1)
-    col *= (1.0 - 0.18 * below * (1.0 - wire))[..., None]
+    col *= (1.0 - 0.08 * below * (1.0 - wire))[..., None]
 
     ao = np.clip(1.0 - 0.2 * crease * fabric, 0.0, 1.0)
-    rough = 0.95 * fabric + 0.45 * wire
-    metal = wire * 0.9
+    rough = 0.95 * fabric + 0.6 * wire
+    metal = wire * 0.3
 
     OUT.mkdir(parents=True, exist_ok=True)
 

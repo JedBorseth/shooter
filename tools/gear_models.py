@@ -666,7 +666,13 @@ LOOKS.update({
     "range_block_b": _t("concrete_smooth", 1.6, (0.5, 0.495, 0.475), grime=0.75),
     "culvert": _t("concrete_stained", 1.4, (0.6, 0.59, 0.57), grime=0.45),
     "culvert_head": _t("concrete_stained", 1.4, (0.7, 0.69, 0.66), grime=0.45),
-    "culvert_lining": _t("corrugated", 1.2, (0.5, 0.51, 0.47), metal=0.0, rough=1.3, grime=0.0),
+    # The lining sees only sky bounced in at the ends: a paler galvanised
+    # grey keeps the baked bounce from crushing it to black.
+    "culvert_lining": _t("corrugated", 1.2, (0.74, 0.75, 0.7), metal=0.0, rough=1.3, grime=0.0),
+    # The culvert's cast invert, silted at its walls.
+    "culvert_invert": _t("concrete_stained", 1.4, (0.66, 0.64, 0.6), grime=0.0),
+    "sand_drift": {"color": (0.44, 0.4, 0.32), "rough": 0.95, "metal": 0},
+    "culvert_damp": {"color": (0.4, 0.38, 0.35), "rough": 0.5, "metal": 0},
     "tower_steel": _t("painted_metal", 2.0, (0.27, 0.29, 0.21), metal=0.5, rough=0.9, grime=0.3),
     "tower_panel": _t("corrugated", 1.5, (0.24, 0.38, 0.58), metal=0.5, grime=0.3),
 })
@@ -712,6 +718,33 @@ def _block_wall(b: Model, x0, x1, z0, z1, height, rng):
                     ((x0 + x1) / 2, height + 0.08, a + 0.12), ((x0 + x1) / 2, height - 0.02, a + 0.12)],
                    0.014, "rust", sides=6, detail=False)
         a += 1.6
+
+
+def _ramp_supports(b: Model, angle, centre):
+    """What carries the platform's ramp: a cross beam under the deck at four
+    frames, each on a pair of square posts down to base plates on the slab,
+    braced along each side (the ramp was a plank floating over open floor)."""
+    c, s_ = math.cos(angle), math.sin(angle)
+    feet = []
+    for lz in (-3.0, -1.8, -0.6, 0.6):
+        beam = _rx(_box_points(-1.9, 1.9, -0.34, -0.2, lz - 0.06, lz + 0.06), angle, centre)
+        b.hull(beam, "tower_steel")
+        y_u = centre[1] - 0.34 * c - s_ * lz
+        z_u = centre[2] - 0.34 * s_ + c * lz
+        for x in (-1.75, 1.75):
+            b.box(centre[0] + x - 0.05, centre[0] + x + 0.05, 0.012, y_u + 0.02, z_u - 0.05, z_u + 0.05,
+                  "tower_steel", bevel=0.004)
+            b.box(centre[0] + x - 0.12, centre[0] + x + 0.12, 0.0, 0.012, z_u - 0.12, z_u + 0.12, "steel_galv",
+                  detail=True)
+        feet.append((y_u, z_u))
+    for x in (-1.75, 1.75):
+        for (ya, za), (_yb, zb) in zip(feet, feet[1:]):
+            b.tube([(centre[0] + x, ya - 0.1, za), (centre[0] + x, 0.25, zb)], 0.025, "tower_steel", sides=6,
+                   detail=False)
+    ya, za = feet[0]
+    for sx in (-1, 1):
+        b.tube([(centre[0] - sx * 1.75, ya - 0.1, za), (centre[0] + sx * 1.75, 0.3, za)], 0.025, "tower_steel",
+               sides=6, detail=False)
 
 
 @model
@@ -764,6 +797,14 @@ def map_testing_area(b: Model):
     b.box(-11.0, -10.98, 0.0, 1.4, -20.0, -16.0, "culvert_lining")
     b.box(-9.02, -9.0, 0.0, 1.4, -20.0, -16.0, "culvert_lining")
     b.box(-11.0, -9.0, 1.38, 1.4, -20.0, -16.0, "culvert_lining")
+    # The invert: a cast base slab 2 cm proud of the range's floor (walkable
+    # as it is), with a silt line along each wall and a damp channel down its
+    # middle, so the floor inside is concrete rather than the slab's flat
+    # shaded-over colour.
+    b.box(-10.98, -9.02, 0.0, 0.02, -19.85, -16.15, "culvert_invert", bevel=0.005)
+    for x0, x1 in ((-10.98, -10.78), (-9.22, -9.02)):
+        b.box(x0, x1, 0.02, 0.026, -19.85, -16.15, "sand_drift", detail=True)
+    b.box(-10.12, -9.88, 0.02, 0.0215, -19.85, -16.15, "culvert_damp", detail=True)
     # The headwalls stand 2 cm proud of the box's ends, so their faces never
     # share a plane with it.
     for z0, z1 in ((-20.02, -19.85), (-16.15, -15.98)):
@@ -804,6 +845,7 @@ def map_testing_area(b: Model):
     for z in (-3.6, 3.6):
         strip = _rx(_box_points(-1.95, 1.95, 0.2, 0.203, z - 0.06, z + 0.06), angle, centre)
         b.hull(strip, "safety_yellow")
+    _ramp_supports(b, angle, centre)
     # Steel angle cleats across the deck every 0.4 m, for grip.
     for k in range(18):
         z = -3.4 + k * 0.4

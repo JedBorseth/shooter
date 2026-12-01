@@ -53,14 +53,16 @@ LOOKS.update({
     "tower_leg": _t("painted_metal", 2.0, (0.42, 0.44, 0.42), metal=0.5, rough=0.9, grime=0.3),
     "plank_deck": _t("planks", 1.2, (0.7, 0.6, 0.46), grime=0.2),
     "steel_target": _t("painted_metal", 2.0, (0.9, 0.9, 0.88), metal=0.0, rough=0.9, grime=0.0),
-    "rubber_mat": _t("tread_plate", 1.0, (0.12, 0.12, 0.12), metal=0.0, rough=1.6, grime=0.0),
+    # Black rubber, but not pure black: at 0.12 the plate's pattern and edges
+    # vanished into a flat black slab on the floor.
+    "rubber_mat": _t("tread_plate", 1.0, (0.3, 0.3, 0.29), metal=0.0, rough=1.6, grime=0.0),
     # Printed cardboard targets (tools/range_target_texture.py).
     "paper_target": {"special": "paper_target"},
     # HESCO-type bastions: their own material (CUSTOM_MATERIALS below).
     "hesco": {"special": "hesco"},
     # Windows by day: the rooms behind them unlit, with blinds part drawn.
     "window_site": {"special": "pane", "room_light": 0.16, "lit": 0.0, "depth": 2.2, "blinds": 0.7},
-    "window_tower": {"special": "pane", "room_light": 0.12, "lit": 0.0, "depth": 2.4, "blinds": 0.55},
+    "glass_tower": {"special": "glass", "color": (0.12, 0.15, 0.16), "alpha": 0.4},
 })
 
 
@@ -546,6 +548,47 @@ def hesco_run(b: Model, x0, x1, z0, z1, tiers=1, height=1.37, faces=("x-", "x+",
                                detail=False)
 
 
+def _tower_cab(b: Model, x0, x1, z0, z1, fl, sill, head):
+    """The tower cab's glazing and furnishing (range_tower)."""
+    # The glazing: tinted glass in every bay but the door's, so from the
+    # range below the cabin reads as a room with the sky through its far
+    # windows (interior-mapped panes over a solid box read as opaque grey
+    # boards from below).
+    for normal in ((0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)):
+        along_x = normal[0] == 0
+        a0, a1 = (x0, x1) if along_x else (z0, z1)
+        for k in range(3):
+            t0, t1 = a0 + k * (a1 - a0) / 3 + 0.04, a0 + (k + 1) * (a1 - a0) / 3 - 0.04
+            if normal == (-1, 0, 0) and k == 1:
+                b.box(x0 + 0.01, x0 + 0.07, sill, head, t0, t1, "cabin_wall")
+                continue
+            if along_x:
+                zc = z0 + 0.04 if normal[2] < 0 else z1 - 0.04
+                b.box(t0, t1, sill, head, zc - 0.003, zc + 0.003, "glass_tower")
+            else:
+                xc = x0 + 0.04 if normal[0] < 0 else x1 - 0.04
+                b.box(xc - 0.003, xc + 0.003, sill, head, t0, t1, "glass_tower")
+    # Inside: a range-control desk under the +z and -z windows with a radio
+    # set, a monitor and a log book, two chairs, a key cabinet and a
+    # first-aid box on the solid wall by the door.
+    for zc, sgn in ((z1 - 0.38, 1), (z0 + 0.38, -1)):
+        b.box(x0 + 0.6, x1 - 0.12, fl + 0.85, fl + 0.89, zc - 0.3, zc + 0.3, "plank_deck", bevel=0.005)
+        for xx in (x0 + 0.66, x1 - 0.18):
+            b.box(xx - 0.03, xx + 0.03, fl + 0.15, fl + 0.85, zc - 0.25, zc + 0.25, "tower_leg")
+        b.box(-0.9, -0.4, fl + 0.89, fl + 1.07, zc - 0.12, zc + 0.14, "steel_dark", bevel=0.01)
+        b.box(0.3, 0.82, fl + 0.89, fl + 0.92, zc - 0.1, zc + 0.1, "trim_black")
+        b.box(0.53, 0.59, fl + 0.92, fl + 1.02, zc - 0.03, zc + 0.03, "trim_black")
+        b.box(0.26, 0.86, fl + 1.02, fl + 1.36, zc + sgn * 0.02 - 0.015, zc + sgn * 0.02 + 0.015, "trim_black")
+        b.box(1.2, 1.5, fl + 0.89, fl + 0.91, zc - 0.15, zc + 0.05, "stencil")
+        cz = zc - sgn * 0.75
+        b.box(-0.1, 0.36, fl + 0.45, fl + 0.52, cz - 0.23, cz + 0.23, "trim_black", bevel=0.02)
+        b.box(-0.1, 0.36, fl + 0.52, fl + 1.0, cz + sgn * 0.2 - 0.03, cz + sgn * 0.2 + 0.03, "trim_black",
+              bevel=0.02)
+        b.cyl("y", fl + 0.15, fl + 0.45, (0.13, cz), 0.025, "steel_galv", sides=6)
+    b.box(x0 + 0.08, x0 + 0.16, fl + 1.2, fl + 1.75, -2.4, -1.9, "steel_white", bevel=0.01)
+    b.box(x0 + 0.08, x0 + 0.2, fl + 1.3, fl + 1.6, 1.4, 1.8, "flag_red", bevel=0.01)
+
+
 def range_tower(b: Model):
     """A range control tower: a steel-legged cabin over the range, its floor
     at 4 m, glazed all round under a deep roof, reached by a ladder to a
@@ -572,26 +615,7 @@ def range_tower(b: Model):
                                 (x1 - 0.08, x1, z0, z1)):
         b.box(ax0, ax1, fl + 0.12, sill, az0, az1, "cabin_wall")
         b.box(ax0, ax1, head, top - 0.15, az0, az1, "cabin_wall")
-        b.box(ax0 + 0.02, ax1 - 0.02, sill + 0.01, head - 0.01, az0 + 0.02, az1 - 0.02, "glass_dark")
-    # The glazing: a pane per bay with the cabin's room behind it (interior
-    # mapping, window_pane.gdshader), except over the door.
-    for normal, plane in (((0, 0, -1), z0 - 0.003), ((0, 0, 1), z1 + 0.003), ((-1, 0, 0), x0 - 0.003),
-                          ((1, 0, 0), x1 + 0.003)):
-        along_x = normal[0] == 0
-        a0, a1 = (x0, x1) if along_x else (z0, z1)
-        for k in range(3):
-            t0, t1 = a0 + k * (a1 - a0) / 3 + 0.06, a0 + (k + 1) * (a1 - a0) / 3 - 0.06
-            if normal == (-1, 0, 0) and k == 1:
-                continue
-            # Corners bottom-left, bottom-right, top-right, top-left, seen
-            # from outside.
-            right = {(0, 0, -1): -1, (0, 0, 1): 1, (-1, 0, 0): 1, (1, 0, 0): -1}[normal]
-            ends = (t0, t1) if right > 0 else (t1, t0)
-            pts = []
-            for y, (ta, tb) in ((sill + 0.04, ends), (head - 0.04, ends[::-1])):
-                for t in (ta, tb):
-                    pts.append((t, y, plane) if along_x else (plane, y, t))
-            b._add({"kind": "pane", "corners": pts, "normal": normal, "look": "window_tower"}, False)
+    _tower_cab(b, x0, x1, z0, z1, fl, sill, head)
     for x, z in ((x0, z0), (x1, z0), (x0, z1), (x1, z1)):
         b.box(x - 0.07, x + 0.07, fl + 0.12, top - 0.15, z - 0.07, z + 0.07, "cabin_trim")
     for k in (1, 2):
@@ -1011,7 +1035,7 @@ def map_testing_dressing(b: Model):
     # on the slab (their collision is FiringPoint* in the scene).
     for k, z in enumerate(FIRING_POINTS):
         place(b, sandbag_wall, (FIRING_X, 0.0, z), PI / 2, length=1.4, layers=2, seed=60 + k)
-        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.012, z - 0.9, z + 0.9, "rubber_mat", bevel=0.004)
+        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.02, z - 0.9, z + 0.9, "rubber_mat", bevel=0.008)
         place(b, _floor_text, (FIRING_X - 2.0, 0.003, z), -PI / 2, -PI / 2, body=str(k + 1), size=0.55)
     # The range flag at the head of the armoury line.
     place(b, flag, (-7.0, 0.0, 7.6), 0.0, pole_h=3.4, w=0.9, h=0.55, seed=5)
