@@ -349,6 +349,12 @@ WEAPONS = {
         # chalk once the rear sight fills the aimed picture: worn steel
         # stays darker (AK_BARE_MAX).
         "bare_max": AK_BARE_MAX,
+        # The walls of the upper handguard's two vent slots (shared UVs
+        # both sides): textured as lit wood, they showed as tan light
+        # through the slots. Seen edge-on, the filter reaches well past
+        # their 26 rows, so the unused pale atlas gap above them is
+        # shaded too.
+        "shade": [(197, 103, 509, 129, 0.3, 0.02), (185, 40, 520, 103, 0.3, 0.02)],
         "parts": {
             "MAGAZINE": "Magazine",
             "BULLET": "Magazine/Rounds",
@@ -2365,6 +2371,21 @@ def recoat(color: np.ndarray, orm: np.ndarray, box: tuple):
     log(f"  recoated {bare.mean():.0%} of a box")
 
 
+def shade(color: np.ndarray, orm: np.ndarray, box: tuple):
+    """Darkens a box of the atlas (x0, y0, x1, y1 as `inpaint`, then a
+    colour scale and an occlusion) whose faces lie deep in a slot: the
+    pack's slot walls are textured as lit wood, and a gap a few millimetres
+    deep is too thin for the sun's shadow map, so they read as light seen
+    through the slots. Occlusion near 0.02 also keeps the viewmodel's
+    direct light off them (viewmodel.gdshader's enclosed texels)."""
+    x0, y0, x1, y1, scale, occlusion = box
+    size = color.shape[0]
+    rows, cols = slice(size - y1, size - y0), slice(x0, x1)
+    color[rows, cols] *= scale
+    orm[rows, cols, 0] = np.minimum(orm[rows, cols, 0], occlusion)
+    orm[rows, cols, 1] = np.maximum(orm[rows, cols, 1], 0.8)
+
+
 def inside_polygon(size: int, points: list) -> np.ndarray:
     """A mask of the atlas texels (rows from the bottom, as the maps are
     stored) whose centres lie inside a polygon of texel points (x, y from
@@ -2603,6 +2624,8 @@ def pack_maps(spec: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         recoat(color, orm, box)
     for points in spec.get("recoat_faces", []):
         recoat_face(color, orm, points)
+    for box in spec.get("shade", []):
+        shade(color, orm, box)
     if "grips" in spec:
         color, normal, orm = checkered_grips(color, normal, orm, spec["grips"])
     # Weapon steel is blued, parkerised, or worn, never polished: below

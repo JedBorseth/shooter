@@ -619,11 +619,12 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
         uedge = width / 2 - np.abs(u)
         tape = smoothstep(binding + 0.0007, binding - 0.0003, uedge)
         off = 0.0009 * tape
-        for c in (-0.011, 0.011):
-            off -= 0.0012 * smoothstep(0.0016, 0.0, np.abs(u - c))
-        stitch = smoothstep(0.0005, 0.0, np.abs(uedge - 0.004)) * strip(v, 0.0034, 0.0022, 0.0004)
-        off -= 0.0003 * stitch
-        # Padding swells between the channels.
+        # No sunken stitch channels or stitch dashes: on the dense mesh a
+        # channel was a narrow crease that baked as rows of near-black
+        # occlusion dots along the strap (the speckled line by the collar),
+        # and the strap's 2.5 mm texels cannot show stitching anyway. The
+        # padding's swell and the binding carry its shape.
+        # The padding swells across its width.
         off += 0.0012 * np.cos(np.clip(u / (width / 2), -1, 1) * math.pi / 2) ** 2 * (1 - tape)
         rows[:, ALBEDO] -= 0.03 * tape
         worn(rows, p, edge, seed)
@@ -637,6 +638,12 @@ def shoulder_strap(body: gear.Body, sx: int, top: float, seed: int, **props):
     # a share of the collar bone. Weighted from the body (mostly the collar
     # bone back there), its back half swung up off the shoulder blade as a
     # raised arm turned the collar bone, and stood out as a slab.
+    # No contact crease of its own: it rests on the shirt along its edges,
+    # and the contact bake turned its side walls near black, which edge-on
+    # (a sliver under a pixel wide) drew a dotted dark line down the strap's
+    # inner edge by the collar. The shirt's own contact bake still darkens
+    # the cloth under it.
+    bpy.data.objects[f"shoulder_strap_{sx}_high"]["contact"] = 0.0
     chest = low.vertex_groups.new(name="DEF-spine.003")
     collar = low.vertex_groups.new(name="DEF-shoulder." + ("L" if sx > 0 else "R"))
     for v in low.data.vertices:
