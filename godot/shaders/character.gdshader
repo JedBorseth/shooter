@@ -81,6 +81,15 @@ uniform float zombie = 0.0;
 // bloom; rust/game/src/character/rig.rs add_zombie_eyes).
 uniform vec3 zombie_eye_glow : source_color = vec3(1.0, 0.62, 0.15);
 uniform float zombie_eye_energy = 3.0;
+// Zombies' night fill: the sky light the map's light probes give a moving
+// body too little of. Under the Warehouse's roof the probes lit a zombie
+// six to nine times darker than the baked floor it stood on (the same
+// albedo), so in shade it drew as a black cut-out. This adds the missing
+// skylight in the moon's colour, strongest on surfaces facing up, kept out
+// of creases by the baked occlusion. Unlit, so it costs a few instructions
+// on zombie pixels only; 0 (soldiers) skips it.
+uniform vec3 night_fill : source_color = vec3(0.0);
+uniform float night_fill_energy = 0.0;
 
 // Per character, so a crowd does not look cloned.
 instance uniform float variant = 0.0;
@@ -298,6 +307,10 @@ void fragment() {
 		float iris = smoothstep(0.25, 0.05, dot(tex, LUMA));
 		ALBEDO = base * 0.15;
 		glow += zombie_eye_glow * zombie_eye_energy * (0.35 + 0.65 * iris) * eye_glow;
+	}
+	if (night_fill_energy > 0.0 && role != EYES) {
+		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+		glow += ALBEDO * night_fill * night_fill_energy * (0.55 + 0.45 * clamp(up * 0.5 + 0.5, 0.0, 1.0)) * orm.r;
 	}
 	if (rim_energy > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 6.0);

@@ -108,6 +108,10 @@ fn recoil_scale(def: &shooter_sim::weapon::WeaponDef) -> f32 {
 
 /// Natural ground speed (m/s) of the zombie walk loop, measured from the planted foot.
 const ZOMBIE_WALK_SPEED: f32 = 0.95;
+/// A dead zombie's contact shadow (`contact_footprint`): its width and
+/// length (m) and darkness at the centre.
+const BODY_CONTACT_SIZE: f32 = 1.3;
+const BODY_CONTACT_DARKNESS: f32 = 0.55;
 /// Zombies slower than this play the shamble alone, sped up to their speed.
 const ZOMBIE_SHAMBLE_LIMIT: f32 = 2.1;
 
@@ -359,6 +363,12 @@ pub struct SoldierRig {
     #[export]
     #[init(val = -1)]
     hidden: i32,
+    /// This character's seed (its face, skin tone, garment colours, wear,
+    /// gore, and stride phase) instead of one from its instance id; -1 uses
+    /// the id. For captures and tests, so two runs draw the same people.
+    #[export]
+    #[init(val = -1)]
+    seed: i64,
 
     #[init(node = "Model")]
     model: OnReady<Gd<Node3D>>,
@@ -439,6 +449,8 @@ pub struct SoldierRig {
     fall_to: Vector3,
     /// Whether the last ragdoll came to rest before its time cap froze it.
     came_to_rest: bool,
+    /// Whether the body is a ragdoll (falling or fallen) since it died.
+    ragdolled: bool,
     was_alive: bool,
     was_mantling: bool,
     /// The stride phase and mantle progress drawn (the server's, or the
@@ -500,7 +512,7 @@ impl INode3D for SoldierRig {
         }
         self.apply_team();
         // A per-character seed for the shader's wear, skin tone, and blood.
-        let seed = self.base().instance_id().to_i64().unsigned_abs();
+        let seed = self.seed();
         let variant = (seed % 1009) as f32 * 0.0731;
         for child in skeleton.get_children().iter_shared() {
             if let Ok(mut mesh) = child.try_cast::<MeshInstance3D>() {
@@ -529,7 +541,7 @@ impl SoldierRig {
         if self.variants.is_empty() {
             return;
         }
-        let seed = self.base().instance_id().to_i64().unsigned_abs();
+        let seed = self.seed();
         // Instance ids are spaced regularly, so mix the bits before picking:
         // otherwise a horde wears only some of the bodies.
         let pick = match usize::try_from(self.body) {
@@ -573,6 +585,41 @@ impl SoldierRig {
     #[func]
     pub fn stance_blend(&self) -> Vector2 {
         Vector2::new(self.crouch.clamp(0.0, 1.0), self.slide.clamp(0.0, 1.0))
+    }
+
+    /// The per-character seed: `seed` if set, otherwise the instance id.
+    fn seed(&self) -> u64 {
+        if self.seed >= 0 {
+            self.seed.unsigned_abs()
+        } else {
+            self.base().instance_id().to_i64().unsigned_abs()
+        }
+    }
+
+    /// Where the contact shadow (`scripts/grounding.gd`) lies under: the
+    /// feet, or a zombie's falling or fallen body's centre of mass.
+    #[func]
+    pub fn contact_point(&self) -> Vector3 {
+        if self.zombie && self.ragdolled {
+            self.fall_to
+        } else {
+            self.base().get_global_position()
+        }
+    }
+
+    /// The contact shadow's footprint (`scripts/grounding.gd`) when the
+    /// stance does not shape it: a zombie's body on the floor (a soft round
+    /// patch under the whole body, whichever way it fell). Empty otherwise.
+    #[func]
+    pub fn contact_footprint(&self) -> VarDictionary {
+        let mut shape = VarDictionary::new();
+        if self.zombie && self.ragdolled {
+            shape.set("width", BODY_CONTACT_SIZE);
+            shape.set("length", BODY_CONTACT_SIZE);
+            shape.set("ahead", 0.0);
+            shape.set("darkness", BODY_CONTACT_DARKNESS);
+        }
+        shape
     }
 
     /// Horizontal direction (world) the body has fallen toward, or zero
@@ -1866,6 +1913,13 @@ impl SoldierRig {
         self.fall_from = ragdoll.centre();
         self.fall_to = self.fall_from;
         self.came_to_rest = false;
+        self.ragdolled = true;
+        if self.zombie {
+            // A falling zombie keeps its patch, under its centre of mass
+            // (`contact_point`): without it a body folding to the floor in
+            // the dark, where no light casts its shadow, hung in the air.
+            self.set_contact_shadow(true);
+        }
         let cap = if self.zombie {
             ragdoll::MAX_SIMULATING_ZOMBIES
         } else {
@@ -1893,7 +1947,7 @@ impl SoldierRig {
             return;
         }
         let tree = self.base().get_tree();
-        let seed = splitmix(self.base().instance_id().to_i64().unsigned_abs());
+        let seed = splitmix(self.seed());
         let unit = |shift: u32| ((seed >> shift) & 0xff) as f32 / 255.0 * 2.0 - 1.0;
         let spin = Vector3::new(unit(0), unit(8), unit(16)) * 3.0;
         let toss = Vector3::new(unit(24), 0.3, unit(32)) * 0.6;
@@ -1922,6 +1976,7 @@ impl SoldierRig {
             ragdoll.discard();
         }
         self.death = Death::Alive;
+        self.ragdolled = false;
         self.set_contact_shadow(true);
         self.last_hit = None;
         self.wounds.clear();
@@ -1956,7 +2011,7 @@ impl SoldierRig {
             return;
         };
         // The kit this character wears (face coverings), from a per-character seed.
-        let seed = self.base().instance_id().to_i64().unsigned_abs();
+        let seed = self.seed();
         let hidden_parts = if self.hidden >= 0 {
             self.hidden
         } else {
@@ -2074,7 +2129,7 @@ impl SoldierRig {
         if self.zombie {
             // Each zombie starts its moving loops at its own moment of a
             // stride, so a horde that set off together does not walk in step.
-            let seed = self.base().instance_id().to_i64().unsigned_abs();
+            let seed = self.seed();
             let phase = (splitmix(seed ^ 0x5EED_57E9) % 1024) as f32 / 1024.0;
             let graph = zombie_graph(&tree, phase);
             return self.finish_tree(tree, graph);

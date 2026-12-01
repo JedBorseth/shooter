@@ -67,6 +67,12 @@ var _out := OS.get_environment("CAPTURE_DIR")
 var _sets := OS.get_environment("CAPTURE_SETS")
 var _camera: Camera3D
 var _arena: Node3D
+## The next zombie's seed (`SoldierRig.seed`: its garment colours, face,
+## gore, and stride phase). Each set starts from its own, so every run, on
+## every preset, draws the same zombies: a capture compared with an earlier
+## one shows what changed, not a new roll of colours (an audit once read a
+## charcoal jacket as a Medium regression; it was another zombie's colours).
+var _seed := 0
 
 
 func _initialize() -> void:
@@ -230,6 +236,8 @@ func _scout() -> void:
 
 func _zombie(at: Vector3, yaw: float, body := -1, hidden := -1) -> Zombie:
 	var zombie := ZOMBIE.instantiate() as Zombie
+	zombie.get_node("Soldier").set("seed", _seed)
+	_seed += 1
 	if body >= 0:
 		zombie.get_node("Soldier").set("body", body)
 	if hidden >= 0:
@@ -267,6 +275,7 @@ func _move(zombie: Zombie, speed: float, frames: int) -> void:
 
 ## Every body, front and three-quarter, close by the fire, then the faces.
 func _bodies() -> void:
+	_seed = 100
 	var stage: Array = STAGES["fire"]
 	var at := _floor(stage[0])
 	var yaw: float = stage[1]
@@ -293,6 +302,7 @@ func _bodies() -> void:
 ## Each body's face three times over, front and side: each a new zombie, so a
 ## new face (its own mix of the body's head shapes) and its own hair.
 func _heads() -> void:
+	_seed = 200
 	var stage: Array = STAGES["fire"]
 	var at := _floor(stage[0])
 	var yaw: float = stage[1]
@@ -318,6 +328,7 @@ func _heads() -> void:
 ## Each body with all its gore: front, three-quarter from each side, and the
 ## face from below.
 func _gore() -> void:
+	_seed = 300
 	var stage: Array = STAGES["fire"]
 	var at := _floor(stage[0])
 	var yaw: float = stage[1]
@@ -356,6 +367,7 @@ func _gore() -> void:
 
 
 func _zombie_states() -> void:
+	_seed = 400
 	for stage: String in STAGES:
 		var at := _floor(STAGES[stage][0])
 		var yaw: float = STAGES[stage][1]
@@ -465,24 +477,28 @@ func _hound_states() -> void:
 ## A horde of 24 walking at the camera by the fire and in the Field, and a
 ## pack of hounds among them.
 func _horde() -> void:
+	# The same scatter every run.
+	seed(1234)
 	for stage: String in ["fire", "moon"]:
 		var at := _floor(STAGES[stage][0])
 		var yaw: float = STAGES[stage][1]
 		var ahead := Vector3(sin(yaw), 0, cos(yaw))
 		var side := ahead.cross(Vector3.UP)
 		var zombies: Array[Zombie] = []
+		_seed = 500 if stage == "fire" else 550
 		for i in 24:
 			var row := i / 6
 			var spot := at - ahead * (row * 1.6 + randf() * 0.6) + side * ((i % 6) - 2.5) * 1.1
 			var zombie := _zombie(_floor(spot), yaw + randf_range(-0.3, 0.3))
 			zombies.append(zombie)
 		for f in 45:
-			for zombie in zombies:
+			for i in zombies.size():
+				var zombie := zombies[i]
 				# Each its own share of the gait's speed, as the server's
 				# (shooter_sim::zombies::chase::SPEED_JITTER, 8% either way):
-				# at one speed for all, the horde strode in step.
-				var jitter := 1.0 + 0.08 * (float(zombie.get_instance_id() % 17) / 8.0 - 1.0)
-				var speed := (1.4 if zombie.get_instance_id() % 3 != 0 else 4.0) * jitter
+				# at one speed for all, the horde strode in step. A third run.
+				var jitter := 1.0 + 0.08 * (float(i * 7 % 17) / 8.0 - 1.0)
+				var speed := (1.4 if i % 3 != 0 else 4.0) * jitter
 				var dir := Vector3(-sin(zombie.facing()), 0, -cos(zombie.facing()))
 				zombie.net_apply(zombie.global_position, zombie.facing(), dir * speed, speed < 2.5)
 			await process_frame
@@ -502,6 +518,7 @@ func _horde() -> void:
 ## GPU and frame time (ms) with 24 zombies and 4 hounds on screen by the
 ## fire and in the Field, against the same views empty: the horde's cost.
 func _perf() -> void:
+	_seed = 600
 	var viewport := root.get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	var rows := []
@@ -629,6 +646,7 @@ func _big_cat() -> void:
 ## In every zone, power off then on: the view from the player's eye with a
 ## zombie walking in at 6, 12 and 20 m ahead.
 func _zones() -> void:
+	_seed = 700
 	for power: String in ["off", "on"]:
 		if power == "on":
 			_power_on()

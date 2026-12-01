@@ -38,6 +38,14 @@ const FLARE_HEIGHT: f32 = 1.0;
 const DEATH_BLAZE: f32 = 5.0;
 /// How much of a highlight the flare draws on glossy floors.
 const FLARE_SPECULAR: f32 = 0.1;
+/// Its contact shadow's footprint (m): across the body, along it (the
+/// gallop's reach, forepaws to hind paws), how far its centre sits ahead of
+/// the hound's origin (midway between its paws), and its darkness at the
+/// centre.
+const CONTACT_WIDTH: f32 = 0.7;
+const CONTACT_LENGTH: f32 = 1.4;
+const CONTACT_AHEAD: f32 = 0.0;
+const CONTACT_DARKNESS: f32 = 0.7;
 /// The flare's colour, the hound's cold glow.
 const GLOW: Color = Color::from_rgb(0.55, 0.85, 1.0);
 
@@ -166,6 +174,25 @@ impl Hound {
             let pose = hounds::hitbox_pose(to_sim(feet), yaw);
             self.hitboxes.bind_mut().set_pose(Some(pose));
         }
+    }
+
+    /// The soft patch on the ground under it (`scripts/grounding.gd`): long
+    /// and narrow, from its forepaws to its hocks, so a gallop's flight,
+    /// with every paw off the floor, still reads as running on it rather
+    /// than floating. It fades as the body crumbles.
+    #[func]
+    pub fn contact_footprint(&self) -> VarDictionary {
+        let left = if self.alive {
+            1.0
+        } else {
+            1.0 - (self.dead_for / DEATH_SECONDS).min(1.0)
+        };
+        let mut shape = VarDictionary::new();
+        shape.set("width", CONTACT_WIDTH);
+        shape.set("length", CONTACT_LENGTH);
+        shape.set("ahead", CONTACT_AHEAD);
+        shape.set("darkness", CONTACT_DARKNESS * left);
+        shape
     }
 
     /// The server's hound bit (or snapped at nothing).

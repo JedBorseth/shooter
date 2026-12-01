@@ -535,6 +535,11 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
         m.set_shader_parameter("rim_colour", &rim.to_variant());
         m.set_shader_parameter("rim_energy", &energy.to_variant());
     }
+    if team == Team::Zombies && !viewmodel {
+        // The night fill (`night_fill` in the shader): moonlit sky.
+        m.set_shader_parameter("night_fill", &ZOMBIE_NIGHT_FILL.to_variant());
+        m.set_shader_parameter("night_fill_energy", &ZOMBIE_NIGHT_FILL_ENERGY.to_variant());
+    }
     // Cloth sheen: the dark team needs more to keep its form.
     let sheen = match team {
         Team::Allies => 0.15,
@@ -561,6 +566,13 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
     }
     m
 }
+
+/// The sky light a zombie's own shader adds (sRGB colour, and its share of
+/// the albedo): the light probes under a roof lit zombies far darker than
+/// the baked floor they stood on, so in shade they drew as black cut-outs
+/// (`night_fill` in shaders/character.gdshader).
+const ZOMBIE_NIGHT_FILL: Color = Color::from_rgb(0.62, 0.7, 0.95);
+const ZOMBIE_NIGHT_FILL_ENERGY: f32 = 0.25;
 
 /// A zombie's eye glow (`shaders/zombie_eye_glow.gdshader`): one material
 /// every zombie's eyes share, so they batch.

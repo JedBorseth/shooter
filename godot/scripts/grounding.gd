@@ -1,11 +1,13 @@
 extends MeshInstance3D
 ## Contact shadows for characters: a soft dark patch on the ground under every
-## soldier and zombie, so they stand on the ground instead of floating above it
+## soldier, zombie, and hound, so they stand on the ground instead of floating above it
 ## where the sun's shadow is soft, far away, or falls behind them, and in the
 ## shade, where there is no sun shadow at all.
 ##
-## `Settings` calls `attach` for every `SoldierRig` that enters the tree on a
-## client (the dedicated server draws nothing). Each patch is a flat quad drawn
+## `Settings` calls `attach` for every `SoldierRig` and `Hound` that enters the
+## tree on a client (the dedicated server draws nothing). A body that is not
+## shaped like a person gives its own footprint (`contact_footprint`, the
+## same keys as `STANDING`). Each patch is a flat quad drawn
 ## with shaders/contact_shadow.gdshader, so it costs only the pixels it covers.
 ## (A Decal looks the same but turns on decal shading for every pixel of a map
 ## that has no other decals, 0.14 ms on Medium in the Testing Area; a patch
@@ -73,7 +75,7 @@ var _sun_known := false
 var _ahead := Vector3.ZERO
 
 
-## Adds a patch under `rig` (a SoldierRig). Safe to call more than once.
+## Adds a patch under `rig` (a SoldierRig or a Hound). Safe to call more than once.
 static func attach(rig: Node3D) -> void:
 	if not is_instance_valid(rig) or rig.has_node(^"ContactShadow"):
 		return
@@ -143,9 +145,18 @@ func _physics_process(_delta: float) -> void:
 	elif _rig != null and visible:
 		# Between tests, follow the rig across the ground.
 		var at := global_position
-		at.x = _rig.global_position.x + _ahead.x
-		at.z = _rig.global_position.z + _ahead.z
+		var feet := _feet()
+		at.x = feet.x + _ahead.x
+		at.z = feet.z + _ahead.z
 		global_position = at
+
+
+## Where the patch lies under: the rig's feet, or the point the rig names
+## (`contact_point`: a dead zombie's body as it falls and lies).
+func _feet() -> Vector3:
+	if _rig.has_method(&"contact_point"):
+		return _rig.call(&"contact_point")
+	return _rig.global_position
 
 
 ## Lays the patch on the ground under the rig, shaped and turned by its
@@ -153,7 +164,7 @@ func _physics_process(_delta: float) -> void:
 func _place() -> void:
 	if _rig == null or not is_inside_tree():
 		return
-	var feet := _rig.global_position
+	var feet := _feet()
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(
 		feet + Vector3.UP * RAY_UP, feet + Vector3.DOWN * RAY_DOWN, WORLD_LAYER
@@ -166,10 +177,16 @@ func _place() -> void:
 	var ground: Vector3 = hit["position"]
 	var normal: Vector3 = hit["normal"]
 	var up := normal if normal.y > 0.5 else Vector3.UP
-	var blend := Vector2.ZERO
-	if _rig.has_method(&"stance_blend"):
-		blend = _rig.call(&"stance_blend")
-	var shape := footprint(blend.x, blend.y)
+	var shape: Dictionary
+	if _rig.has_method(&"contact_footprint"):
+		# A body with its own footprint (a hound: long and narrow; a dead
+		# zombie on the floor), or empty for the stance's.
+		shape = _rig.call(&"contact_footprint")
+	if shape.is_empty():
+		var blend := Vector2.ZERO
+		if _rig.has_method(&"stance_blend"):
+			blend = _rig.call(&"stance_blend")
+		shape = footprint(blend.x, blend.y)
 	# Along the ground the way the body faces (the rig faces -Z).
 	var facing := -_rig.global_basis.z
 	facing = (facing - up * facing.dot(up)).normalized()
