@@ -220,57 +220,79 @@ def fuse():
 
 
 def spoon(cylinder=None):
-    """The safety lever: a strip over the fuse head and down the +X side of
-    the body, curving with it (or straight down a can of `cylinder` =
-    (radius, length)), slightly crowned across its width."""
+    """The safety lever, a pressed-steel channel: its top end hooks down
+    over the striker hinge on the ring side, it runs across the top of the
+    fuse head and rounds over its shoulder on the +X side, then follows the
+    body down (or runs straight down a can of `cylinder` = (radius,
+    length)), narrowing toward a rounded tip. Its section is crowned with
+    both edges flanged in toward the body, as a stamping is, so its edges
+    catch the light and chip like the real one's (a flat strip with a
+    square bend read as a box over the fuse)."""
     bm = bmesh.new()
-    half_width = 0.0062
-    thickness = 0.0011
-    path = []
-    # Over the top of the fuse.
-    path.append(Vector((-FUSE_RADIUS * 0.35, 0.0, FUSE_TOP + 0.0012)))
-    path.append(Vector((FUSE_RADIUS * 0.75, 0.0, FUSE_TOP + 0.0012)))
-    path.append(Vector((FUSE_RADIUS * 1.15, 0.0, FUSE_TOP - 0.003)))
-    path.append(Vector((FUSE_RADIUS * 1.3, 0.0, FUSE_BASE + 0.004)))
-    # Down the body, a millimetre off it.
+    thickness = 0.0008
+    # The path along the lever's centre line, from the hook to the tip.
+    path = [Vector((-FUSE_RADIUS * 0.62, 0.0, FUSE_TOP - 0.0035)),
+            Vector((-FUSE_RADIUS * 0.6, 0.0, FUSE_TOP - 0.0012)),
+            Vector((-FUSE_RADIUS * 0.48, 0.0, FUSE_TOP + 0.0008))]
+    for k in range(6):
+        path.append(Vector((-FUSE_RADIUS * 0.3 + FUSE_RADIUS * 0.95 * k / 5, 0.0, FUSE_TOP + 0.0012)))
+    # Round over the shoulder: a quarter turn of 4.5 mm radius.
+    bend_r = 0.0045
+    cx, cz = FUSE_RADIUS * 0.65, FUSE_TOP + 0.0012 - bend_r
+    for k in range(1, 8):
+        a = math.pi / 2 * (1.0 - k / 7)
+        path.append(Vector((cx + bend_r * math.cos(a), 0.0, cz + bend_r * math.sin(a))))
+    path.append(Vector((cx + bend_r + 0.0006, 0.0, FUSE_BASE + 0.004)))
     if cylinder is None:
-        r = BODY_RADIUS + 0.0018
+        r = BODY_RADIUS + 0.0017
         for i in range(24):
-            a = math.radians(62.0 - 92.0 * i / 23)
+            a = math.radians(60.0 - 92.0 * i / 23)
             path.append(Vector((r * math.cos(a), 0.0, r * 0.985 * math.sin(a))))
     else:
         radius, length = cylinder
-        r = radius + 0.0018
+        r = radius + 0.0017
         for i in range(12):
             path.append(Vector((r, 0.0, FUSE_BASE - 0.002 - length * 0.8 * i / 11)))
+    n = len(path)
+    # Width along the lever: 13 mm over the fuse, 9 mm down the body, the
+    # tip rounded off over its last few rings.
+    def half_width(i):
+        t = i / (n - 1)
+        w = 0.0066 + (0.0045 - 0.0066) * min(max((t - 0.25) / 0.5, 0.0), 1.0)
+        tip = max(n - 1 - i, 0)
+        if tip < 3:
+            w *= (0.55, 0.8, 0.93)[tip]
+        hook = i
+        if hook < 2:
+            w *= (0.8, 0.95)[hook]
+        return w
     rings = []
     for i, p in enumerate(path):
         prev = path[max(i - 1, 0)]
-        nxt = path[min(i + 1, len(path) - 1)]
+        nxt = path[min(i + 1, n - 1)]
         tangent = (nxt - prev).normalized()
         normal = tangent.cross(Vector((0.0, 1.0, 0.0))).normalized()
-        if normal.dot(p - Vector((0.0, 0.0, 0.0))) < 0:
+        if normal.dot(p - Vector((0.0, 0.0, FUSE_BASE * 0.5))) < 0:
             normal = -normal
-        side = Vector((0.0, half_width, 0.0))
-        crown = normal * 0.0008
-        rings.append(
-            [
-                bm.verts.new(p - side),
-                bm.verts.new(p + crown),
-                bm.verts.new(p + side),
-                bm.verts.new(p + side - normal * thickness),
-                bm.verts.new(p - normal * thickness + crown * 0.5),
-                bm.verts.new(p - side - normal * thickness),
-            ]
-        )
+        side = Vector((0.0, 1.0, 0.0))
+        w = half_width(i)
+        # Flanges deeper down the body than over the fuse head.
+        f = 0.0010 if i < 15 else 0.0016
+        crown = 0.0006
+        e = min(0.0007, w * 0.2)
+        outer = [(-w, -f), (-w + e, 0.0), (0.0, crown), (w - e, 0.0), (w, -f)]
+        inner = [(w - thickness, -f), (w - e - thickness * 0.5, -thickness), (0.0, crown - thickness),
+                 (-w + e + thickness * 0.5, -thickness), (-w + thickness, -f)]
+        rings.append([bm.verts.new(p + side * a + normal * b) for a, b in outer + inner])
+    m = len(rings[0])
     for a, b in zip(rings, rings[1:]):
-        for k in range(6):
-            n = (k + 1) % 6
-            bm.faces.new((a[k], a[n], b[n], b[k]))
+        for k in range(m):
+            q = (k + 1) % m
+            bm.faces.new((a[k], a[q], b[q], b[k]))
     bm.faces.new(tuple(reversed(rings[0])))
     bm.faces.new(tuple(rings[-1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return finish("Spoon", bm, ["od_paint"], smooth=False)
+    return finish("Spoon", bm, ["od_paint"], smooth=True)
 
 
 def pin():
@@ -422,8 +444,34 @@ STENCIL_DARK = (0.07, 0.07, 0.065)
 STENCIL_PALE = (0.78, 0.76, 0.68)
 # Each grenade's finish: its stencils (tools/weapon_finish.py `_stencils`),
 # on the side that faces the player when held (-Y), and a second set on +Y.
+# Where each grenade rubs (`rubbed` in tools/weapon_finish.py): a grenade
+# lives on a vest, in a pouch, and in the hand, so its paint wears thin to
+# the steel where it bears: the frag's bottom and its widest girth, a can's
+# bottom rim and its flats either side. `handled`: the palm round it.
+FRAG_RUB = [((0.0, 0.0, -BODY_RADIUS), 0.03)] + [
+    ((BODY_RADIUS * math.cos(a), BODY_RADIUS * math.sin(a), -0.004), 0.024)
+    for a in (math.radians(d) for d in (30.0, 150.0, 250.0))
+]
+
+
+# How far a rubbed flat wears through (weapon_finish `rub_flat`): a grenade's
+# thin enamel goes through to the steel in patches, where a gun's coat only
+# thins (`RUB_FLAT`).
+GRENADE_RUB = 1.4
+
+
+def can_rub(radius, length):
+    bottom = FUSE_BASE - length
+    return [((radius * math.cos(a), radius * math.sin(a), bottom + 0.002), radius * 1.1)
+            for a in (math.radians(d) for d in (0.0, 120.0, 240.0))] + [
+        ((0.0, s * radius, bottom + length * 0.45), length * 0.35) for s in (-1.0, 1.0)]
+
+
 FINISHES = {
     "frag": {
+        "rubbed": FRAG_RUB,
+        "rub_flat": GRENADE_RUB,
+        "handled": [((0.0, -BODY_RADIUS, -0.004), 0.05)],
         "wear_radius": 0.0014,
         "scratch_depth": 0.15,
         "stencils": [
@@ -436,6 +484,9 @@ FINISHES = {
         ],
     },
     "flash": {
+        "rubbed": can_rub(FLASH_RADIUS, FLASH_LENGTH),
+        "rub_flat": GRENADE_RUB,
+        "handled": [((0.0, -FLASH_RADIUS, FUSE_BASE - FLASH_LENGTH * 0.4), 0.05)],
         "wear_radius": 0.0012,
         "scratch_depth": 0.15,
         "stencils": [
@@ -444,6 +495,9 @@ FINISHES = {
         ],
     },
     "smoke": {
+        "rubbed": can_rub(SMOKE_RADIUS, SMOKE_LENGTH),
+        "rub_flat": GRENADE_RUB,
+        "handled": [((0.0, -SMOKE_RADIUS, FUSE_BASE - SMOKE_LENGTH * 0.4), 0.05)],
         "wear_radius": 0.0014,
         "scratch_depth": 0.15,
         "stencils": [

@@ -19,6 +19,8 @@ A weapon opts in with a `finish` entry in its WEAPONS spec:
         "breakup": 0.14,                 # optional: BREAKUP, the broad roughness swing
         "scan_gain": 1.0,                # optional: how strongly the scans show
                                          # (each a number, or {finish: number})
+        "rub_flat": 0.45,                # optional: RUB_FLAT, how far a rubbed flat
+                                         # wears through (a grenade's enamel: more)
         "markings": [                    # engraved text on the receiver
             {"text": "SAFE", "at": (y, z), "side": "-x", "size": 0.0052},
             ...
@@ -1499,6 +1501,7 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "scan": scan,
         "wear_gain": finish.get("wear_gain", 1.0),
         "rough_shift": finish.get("rough_shift", 0.0),
+        "rub_flat": finish.get("rub_flat", RUB_FLAT),
         "breakup": finish.get("breakup", BREAKUP),
         "scan_gain": finish.get("scan_gain", 1.0),
         "covered": (own > 0) if finish.get("seam_fix") and finish.get("seam_fix") != "edges" else None,
@@ -1638,7 +1641,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         wear[m] = _smoothstep(0.4, 0.8, edge[m] * (0.25 + 1.3 * blotch[m]) * f["wear"]
                               * (1.0 + HELD_EDGE * h + RUB_EDGE * r)) * exposed[m]
         wear[m] = np.maximum(wear[m], HELD_RUB * h * f["wear"] * _smoothstep(0.5, 0.9, blotch[m]))
-        wear[m] = np.maximum(wear[m], RUB_FLAT * r * f["wear"] * _smoothstep(0.45, 0.85, blotch[m]))
+        wear[m] = np.maximum(wear[m], maps.get("rub_flat", RUB_FLAT) * r * f["wear"] * _smoothstep(0.45, 0.85, blotch[m]))
         # Fine scratches only burnish the coating: they show in reflections
         # (smoother, a touch lighter), not as bare metal.
         if name not in ("polymer", "rubber", "leather", "walnut"):

@@ -93,6 +93,11 @@ const float VIEWMODEL_KICKER_POWER = 0.45;
 const float VIEWMODEL_SOFTBOX_SHARP = 30.0;
 const float VIEWMODEL_KICKER_SHARP = 150.0;
 
+// Studio specular luminance past which it rolls off, and how far over the
+// knee it can reach (an asymptote at KNEE + ROLL).
+const float VIEWMODEL_STUDIO_KNEE = 0.3;
+const float VIEWMODEL_STUDIO_ROLL = 0.25;
+
 // Karis's analytic fit of the split-sum environment BRDF.
 vec3 viewmodel_env_brdf(vec3 f0, float roughness, float nv) {
 	const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
@@ -127,5 +132,13 @@ vec3 viewmodel_studio_light(
 	float hidden = occlusion * occlusion * occlusion;
 	// A near-neutral tint: the sky's blue on black metal reads as chrome.
 	vec3 tint = mix(vec3(dot(viewmodel_studio.rgb, vec3(0.2126, 0.7152, 0.0722))), viewmodel_studio.rgb, 0.4);
-	return viewmodel_env_brdf(f0, roughness, nv) * lights * hidden * tint;
+	vec3 e = viewmodel_env_brdf(f0, roughness, nv) * lights * hidden * tint;
+	// A soft shoulder over VIEWMODEL_STUDIO_KNEE: a long, smooth worn edge
+	// (the M4 receiver's top chamfer) mirrors the kicker along its whole
+	// length at two to three times white, a blown streak down the gun under
+	// a bright ceiling. Edges still glint; they stop clipping.
+	float l = dot(e, vec3(0.2126, 0.7152, 0.0722));
+	float over = max(l - VIEWMODEL_STUDIO_KNEE, 0.0);
+	float shoulder = VIEWMODEL_STUDIO_KNEE + over / (1.0 + over / VIEWMODEL_STUDIO_ROLL);
+	return e * (l > VIEWMODEL_STUDIO_KNEE ? shoulder / l : 1.0);
 }
