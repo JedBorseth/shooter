@@ -851,7 +851,10 @@ FINISH = {
     # the phosphated steel's scan blotched the ghost ring's wings pale,
     # right under the aimed eye, as did weighting its texels toward the
     # eye, which sharpened that steel's blotches into pale chips.)
-    "scan_gain": {"enamel": 1.7},
+    # The phosphated steel's scan (Metal046B's tint and roughness swing) is
+    # sized for a barrel: on the small ghost ring and its ears it read as
+    # granite speckle in the aimed picture, so the steel takes a third of it.
+    "scan_gain": {"enamel": 1.7, "steel": 0.3},
     "breakup": {"enamel": 0.26, "anodised_grey": 0.22},
     "zones": [
         {"zone": z, "parts": [z]}

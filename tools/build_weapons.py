@@ -645,6 +645,10 @@ WEAPONS = {
         "refinish": {"Trigger": (0.3, 0.56)},
         "bare_max": 0.34,
         "even_out": 0.6,
+        # The bolt in the ejection port: painted bright with dark grime
+        # specks, which the derived normal crumpled like foil. Smoothed to
+        # a machined face, keeping its split line and the pin.
+        "machined": [{"box": (852, 384, 1212, 566), "keep": [(1030, 384, 1037, 566), (1045, 440, 1100, 494)]}],
         # The scope mount's block would stand in the sight picture; a red
         # dot brings its own riser.
         "drop": ["OpticRail"],
@@ -1449,6 +1453,20 @@ def add_drum(source: Source, spec: dict):
     # The tower: from the magazine catch down into the drum, slightly
     # forward-raked like the box magazine it replaces.
     box(bm, uv, (-0.0135, 0.0, -0.080), (0.0135, 0.062, 0.0), convert, bevel=0.0025)
+    # A stamped tower is never a plain box: two ribs pressed out of each
+    # side, the front locking lug that hooks the well's front and the rear
+    # catch lug the magazine release takes, a strap round its foot where it
+    # is welded to the drum, and the feed lips rolled in at its top.
+    for side in (-1.0, 1.0):
+        x0, x1 = sorted((side * 0.0128, side * 0.0146))
+        for y in (0.016, 0.044):
+            box(bm, uv, (x0, y - 0.0035, -0.068), (x1, y + 0.0035, -0.008), convert, bevel=0.0008)
+        # The feed lip, a rolled edge along the top of each side wall.
+        lx0, lx1 = sorted((side * 0.0068, side * 0.0142))
+        box(bm, uv, (lx0, 0.006, -0.0035), (lx1, 0.054, 0.0015), convert, bevel=0.0010)
+    box(bm, uv, (-0.0065, 0.060, -0.013), (0.0065, 0.0685, -0.002), convert, bevel=0.0012)
+    box(bm, uv, (-0.008, -0.0065, -0.012), (0.008, 0.001, -0.004), convert, bevel=0.0012)
+    box(bm, uv, (-0.0152, -0.0015, -0.079), (0.0152, 0.0635, -0.069), convert, bevel=0.0012)
     # The drum: 170 mm across, 76 mm thick, axis along X, its rim under
     # the tower.
     radius, half = 0.085, 0.038
@@ -2414,6 +2432,33 @@ def checkered_grips(color, normal, orm, info: dict):
     return color, normal, orm
 
 
+def machined(color: np.ndarray, info: dict):
+    """Smooths a box of a colour-only pack's atlas (`box`: x0, y0, x1, y1 in
+    texels of the TEXTURE_SIZE image from its top-left corner) into a plain
+    machined face, keeping `keep` boxes (a seam, a pin) as painted. The
+    Tec-9's bolt, seen through the ejection port, is painted bright with
+    dense dark grime specks; the normal derived from that colour
+    (`derived_maps`) crumpled it like foil. A broad blur keeps its tone and
+    shading but leaves no specks to raise."""
+    x0, y0, x1, y1 = info["box"]
+    size = color.shape[0]
+    r0, r1 = size - y1, size - y0
+    region = color[r0:r1, x0:x1].copy()
+    radius = info.get("radius", 10)
+
+    def box(img, r):
+        c = np.cumsum(np.cumsum(np.pad(img, ((r + 1, r + 1), (r + 1, r + 1)), mode="edge"), 0), 1)
+        n = 2 * r + 1
+        return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[: img.shape[0], : img.shape[1]] / (n * n)
+
+    smooth = np.stack([box(box(region[..., k], radius), radius) for k in range(3)], axis=2)
+    keep = np.zeros(region.shape[:2], bool)
+    for kx0, ky0, kx1, ky1 in info.get("keep", []):
+        keep[size - ky1 - r0 : size - ky0 - r0, kx0 - x0 : kx1 - x0] = True
+    region[~keep] = smooth[~keep]
+    color[r0:r1, x0:x1] = region
+
+
 def even_out(color: np.ndarray, share: float) -> np.ndarray:
     """Takes `share` of the colour's broad blotches out (its 65-texel blur
     against the mean of its dark finish), keeping the fine detail: a
@@ -2469,6 +2514,8 @@ def build_textures(key: str, spec: dict, out: Path, mask=None, hands=None):
         color = resize(load_pixels(textures[0], True), TEXTURE_SIZE)[..., :3]
         if "even_out" in spec:
             color = even_out(color, spec["even_out"])
+        for info in spec.get("machined", []):
+            machined(color, info)
         normal, orm = derived_maps(color)
         metal = orm[..., 2] > 0.5
         orm[..., 1] = np.where(metal, np.maximum(orm[..., 1], METAL_ROUGHNESS_MIN), orm[..., 1])
