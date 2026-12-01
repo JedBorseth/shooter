@@ -35,8 +35,8 @@ uniform float rough_max = 0.92;
 uniform float normal_strength = 0.6;
 // How much of the detail texture's own colour (its stains) shows through.
 uniform float detail_colour = 0.85;
-uniform float slab_variation = 0.1;
-uniform float patch_fraction = 0.12;
+uniform float slab_variation = 0.2;
+uniform float patch_fraction = 0.16;
 // The painted masks' world rectangle (x0, z0, width, depth).
 uniform vec4 layout_rect = vec4(-32.0, -32.0, 64.0, 64.0);
 // Wind-blown sand: its colour, and how thick it lies where the mask is full.
@@ -123,6 +123,9 @@ void fragment() {
 	col *= COLOR.rgb;
 	col *= 1.0 + (h1 - 0.5) * 2.0 * slab_variation;
 	col *= mix(vec3(1.0), vec3(1.0, 0.985, 0.95), h2);
+	// Each pour's cement and aggregate a little apart: some slabs greyer and
+	// cooler, some warmer, a few with more of the scan's stains.
+	col *= mix(vec3(0.95, 0.975, 1.0), vec3(1.04, 1.0, 0.93), h3);
 	col = mix(col, col * vec3(1.08, 1.07, 1.05), is_patch);
 	col *= mix(0.84, 1.12, m.b) * mix(0.86, 1.08, macro);
 	col *= 1.0 - stain_strength * m.g * (1.0 - is_patch * 0.7);
@@ -147,9 +150,12 @@ void fragment() {
 	float grime = smoothstep(0.0, 1.0, la.b * (0.6 + 0.8 * edge)) * grime_strength;
 	col = mix(col, col * vec3(0.5, 0.47, 0.42), grime);
 	rough = mix(rough, 0.9, grime);
-	// Tyre tracks: rubber in the lines, the slab worn smoother between.
-	float tyre = smoothstep(0.3, 0.9, la.g);
-	col *= 1.0 - 0.34 * tyre;
+	// Tyre tracks: rubber in the lines, the slab worn smoother between. The
+	// mask is 12 px a metre; read across its narrow middle, so each track is a
+	// hard-edged band about a tyre wide (a wide soft ramp read as a blurred
+	// shadow), broken up where the rubber has worn off.
+	float tyre = smoothstep(0.5, 0.62, la.g) * mix(0.45, 1.0, m.b);
+	col *= 1.0 - 0.3 * tyre;
 	rough = mix(rough, rough * 0.7, smoothstep(0.0, 0.35, la.g));
 	// Damp round the drains and the culvert: darker and a little smoother.
 	col *= 1.0 - 0.3 * lb.b;
@@ -166,7 +172,7 @@ void fragment() {
 
 	// Oil: near black and glossy at its heart, a brown fringe.
 	float oil = smoothstep(0.15, 0.5, lb.r + (edge - 0.5) * 0.25);
-	col = mix(col, col * vec3(0.34, 0.3, 0.26), smoothstep(0.0, 0.3, lb.r) * 0.6);
+	col = mix(col, col * vec3(0.34, 0.3, 0.26), smoothstep(0.12, 0.32, lb.r) * 0.45);
 	col = mix(col, vec3(0.02, 0.018, 0.015), oil * 0.85);
 	rough = mix(rough, 0.32, oil);
 

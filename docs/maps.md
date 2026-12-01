@@ -363,9 +363,23 @@ bags in welded mesh, each bulging between its panel's edges and sagging on
 top, with galvanised coil joints; the mesh is in their texture
 (`tools/range_hesco_texture.py`, from the canvas scan). The silhouettes'
 faces are printed (`tools/range_target_texture.py`): the practical-shooting
-zones on tan cardboard, shot and patched, four variants. The control tower's
-glazing and the site office's windows show their rooms (interior mapping),
-unlit by day.
+zones on tan cardboard, shot and patched, four variants. The mesh's wires are
+dull weathered zinc close to the fabric's own value, so at range the cells
+read as quilted fabric, not a dark tile grid. The control tower's cab is
+glazed with tinted glass over a furnished room (range-control desks with
+radios, monitors and log books, chairs, a key cabinet), so from the range
+below you see through it to the sky beyond; the site office's windows show
+their rooms (interior mapping), unlit by day. The platform's ramp stands on
+four frames of square posts and cross beams, braced along its sides. The
+culvert has a cast invert with silt along its walls and a damp channel
+down its middle, and its galvanised lining is pale enough to take the light
+from its mouths; two weak fill lights inside it (`BakedLights`, baked only,
+removed in game by `scripts/baked_lights.gd`) stand in for the bounce a
+1.4 m tube gets off the sunlit slab, which the bake undercounted, so the
+crawl reads as corrugated steel instead of a black hole. Every slab is a
+pour of its own: the floor shader varies each one's tone by up to 20% and
+tints some cooler and greyer, some warmer, and a sixth are newer patch
+pours.
 
 **Built with:** `map_testing_area` in `tools/gear_models.py`, dressed by
 `tools/map_dressing.py` (per-slab shading, stains, the tower, office,
@@ -391,7 +405,10 @@ saw-cut joints drawn in the shader. Over that lie masks painted by
 12 px a metre): sand blown in and drifted against the walls (deepest on the
 north and west walls and in the corners) and round cover and kit, grime where
 anything meets the slab, the vehicle route's tyre tracks, spalled slab corners,
-oil, and damp round the drains and culvert. Rerun
+oil, and damp round the drains and culvert. At 12 px a metre a track's mask is
+a soft ramp; the shader reads only its narrow middle, so each track is a
+hard-edged band about a tyre wide, worn patchy (read across the whole ramp,
+the tracks and the oil's halo looked like blurred shadows). Rerun
 the tool after moving anything on the floor. The lightmap bakes at high quality
 with four bounces at 1.5 times the import's texel density, and the sun's
 indirect energy (2.2) lifts the bake's 2.0 a little past the 2.9 `looks.gd`
