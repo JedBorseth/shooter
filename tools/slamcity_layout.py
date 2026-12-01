@@ -378,7 +378,11 @@ class Wall:
         out: a perimeter frame, a mullion and transom, and jagged shards left
         in the corners (players still see and shoot through)."""
         rng = random.Random(round(a0 * 100 + y0 * 10 + self.t0 * 7))
-        mid = (self.t0 + self.t1) / 2
+        # Set near the outer face, as a steel frame is: centred in the reveal,
+        # the reveal's outer half showed in front of the mullion from the street
+        # and read as a grey slab clipping through the window.
+        face = self.t1 if self.out > 0 else self.t0
+        mid = face - self.out * 0.07
         t0, t1 = mid - 0.035, mid + 0.035
         w = 0.05
         for b0, b1, c0, c1 in ((a0, a1, y0, y0 + w), (a0, a1, y1 - w, y1), (a0, a0 + w, y0, y1),
