@@ -2462,16 +2462,21 @@ fn add_zombie_eyes(skeleton: &Gd<Skeleton3D>) {
     let mut card = QuadMesh::new_gd();
     card.set_size(Vector2::new(1.0, 1.0));
     card.set_material(&palette::zombie_eye_material());
+    let to_head = rest.affine_inverse();
+    let middle = to_head * ((eyes[0] + eyes[1]) * 0.5);
     for eye in eyes {
         let mut mesh = MeshInstance3D::new_alloc();
         mesh.set_mesh(&card);
+        // Which way this eye sits from the middle: far off, the shader holds
+        // the two cards a few pixels apart along it.
+        mesh.set_instance_shader_parameter("side", &(to_head * eye - middle).to_variant());
         mesh.set_cast_shadows_setting(
             godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
         );
         // The card grows on screen at range; keep it from being culled
         // by its tiny bounds.
         mesh.set_custom_aabb(Aabb::new(Vector3::splat(-0.5), Vector3::splat(1.0)));
-        mesh.set_position(rest.affine_inverse() * eye);
+        mesh.set_position(to_head * eye);
         attachment.add_child(&mesh);
     }
 }
