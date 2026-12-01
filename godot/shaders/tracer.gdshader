@@ -27,7 +27,7 @@ uniform float glow_energy = 4.5;
 uniform float glow_width = 6.0;
 uniform float min_pixels = 3.0;
 /// How much of what is behind the glow and the core it covers.
-uniform float glow_cover = 0.55;
+uniform float glow_cover = 0.8;
 uniform float core_cover = 0.9;
 /// How much of the streak, from the tail, fades in.
 uniform float tail_fade = 0.85;
@@ -73,7 +73,9 @@ void fragment() {
 	float along = 1.0 - smoothstep(1.0 - tail_fade, 1.0, t);
 	// Brightest just behind the head; the very tip fades in over a few
 	// centimetres so the streak does not end in a hard cut.
-	float head = smoothstep(0.0, 0.02, t) * (1.0 + 1.2 * smoothstep(0.25, 0.0, t));
+	// A long, smooth ramp: a short steep one saturated the core into a
+	// visible step a quarter of the way back.
+	float head = smoothstep(0.0, 0.02, t) * (1.0 + 0.8 * (1.0 - smoothstep(0.0, 0.6, t)));
 	// Far away it dims only a little: a tracer at range still reads.
 	float light = along * head * mix(1.0, thin, 0.15);
 	vec3 glow_rgb = mix(color.rgb, tail_color.rgb, smoothstep(0.1, 0.9, t));
