@@ -47,6 +47,11 @@ uniform vec2 cooling = vec2(0.12, 0.5);
 uniform vec2 fade_out = vec2(1.0, 1.0);
 /// How far the flame's hottest parts burn toward white (the opening flash).
 uniform float white_heat = 0.0;
+/// Animation progress over which the smoke darkens from `smoke_tint` to
+/// `soot_tint` (a frag's core: once the flame is out, the smoke it leaves
+/// is dark soot and dirt, not a pale grey ball in the sun). (1, 1): off.
+uniform vec2 soot = vec2(1.0, 1.0);
+uniform vec3 soot_tint : source_color = vec3(0.2, 0.18, 0.16);
 
 varying float progress;
 varying vec2 cell_x;
@@ -96,7 +101,8 @@ void fragment() {
 	lit_mean = max(sixway_ambient(a, b), 0.02);
 	// Where it burns, the gas is light, not a surface: its smoke shading
 	// gives way to the glow.
-	ALBEDO = smoke_tint * lit_mean * light_gain * (1.0 - smoothstep(0.05, 0.4, flame));
+	vec3 tint = soot.x < 1.0 ? mix(smoke_tint, soot_tint, smoothstep(soot.x, soot.y, progress)) : smoke_tint;
+	ALBEDO = tint * lit_mean * light_gain * (1.0 - smoothstep(0.05, 0.4, flame));
 	vec3 fire = mix(fire_edge, fire_core, smoothstep(0.1, 0.8, flame));
 	fire = mix(fire, vec3(1.0, 0.95, 0.88), smoothstep(0.4, 1.0, flame) * white_heat);
 	EMISSION = fire * flame * fire_energy;

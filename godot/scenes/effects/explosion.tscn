@@ -42,8 +42,10 @@ shader_parameter/first_frame = 2
 shader_parameter/fire_energy = 3.6
 shader_parameter/cooling = Vector2(0.4, 1.0)
 shader_parameter/soft_distance = 0.6
-shader_parameter/fade_out = Vector2(0.25, 0.75)
+shader_parameter/fade_out = Vector2(0.2, 0.6)
 shader_parameter/smoke_tint = Color(0.5, 0.44, 0.37, 1)
+shader_parameter/soot = Vector2(0.08, 0.35)
+shader_parameter/soot_tint = Color(0.2, 0.18, 0.155, 1)
 
 [sub_resource type="QuadMesh" id="Mesh_core"]
 material = SubResource("Mat_core")
@@ -76,6 +78,8 @@ shader_parameter/cooling = Vector2(0.55, 1.0)
 shader_parameter/soft_distance = 0.5
 shader_parameter/fade_out = Vector2(0.45, 1.0)
 shader_parameter/smoke_tint = Color(0.5, 0.44, 0.37, 1)
+shader_parameter/soot = Vector2(0.3, 0.9)
+shader_parameter/soot_tint = Color(0.24, 0.21, 0.18, 1)
 shader_parameter/white_heat = 0.15
 
 [sub_resource type="QuadMesh" id="Mesh_fireball"]
@@ -124,8 +128,8 @@ point_count = 3
 curve = SubResource("Curve_column_grow")
 
 [sub_resource type="Gradient" id="Gradient_column"]
-offsets = PackedFloat32Array(0, 0.05, 0.1, 0.2, 0.4, 0.65, 0.8, 1)
-colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.9, 1, 1, 1, 0.6, 1, 1, 1, 0.33, 1, 1, 1, 0.14, 1, 1, 1, 0.06, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.05, 0.1, 0.2, 0.4, 0.6, 0.75, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.85, 1, 1, 1, 0.5, 1, 1, 1, 0.2, 1, 1, 1, 0.06, 1, 1, 1, 0.015, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_column"]
 gradient = SubResource("Gradient_column")
@@ -161,7 +165,7 @@ color_ramp = SubResource("Texture_column")
 shader = ExtResource("9_billow")
 shader_parameter/flipbook = ExtResource("4_cloud")
 shader_parameter/flipbook_b = ExtResource("4b_cloud")
-shader_parameter/tint = Color(0.68, 0.6, 0.49, 1)
+shader_parameter/tint = Color(0.55, 0.51, 0.46, 1)
 shader_parameter/opacity = 0.85
 shader_parameter/frame_rate = 3.0
 shader_parameter/size_scale = 1.0
@@ -211,7 +215,7 @@ render_priority = 1
 shader = ExtResource("10_ring")
 shader_parameter/flipbook = ExtResource("11_ring")
 shader_parameter/flipbook_b = ExtResource("11b_ring")
-shader_parameter/tint = Color(0.62, 0.55, 0.45, 1)
+shader_parameter/tint = Color(0.57, 0.53, 0.47, 1)
 
 [sub_resource type="QuadMesh" id="Mesh_ring_sheet"]
 material = SubResource("Mat_ring_sheet")
@@ -326,8 +330,8 @@ point_count = 2
 curve = SubResource("Curve_haze_grow")
 
 [sub_resource type="Gradient" id="Gradient_haze"]
-offsets = PackedFloat32Array(0, 0.15, 0.7, 1)
-colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.6, 1, 1, 1, 0.45, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.15, 0.45, 0.7, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.55, 1, 1, 1, 0.3, 1, 1, 1, 0.12, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_haze"]
 gradient = SubResource("Gradient_haze")
@@ -354,7 +358,7 @@ color_ramp = SubResource("Texture_haze")
 shader = ExtResource("9_billow")
 shader_parameter/flipbook = ExtResource("4_cloud")
 shader_parameter/flipbook_b = ExtResource("4b_cloud")
-shader_parameter/tint = Color(0.66, 0.6, 0.51, 1)
+shader_parameter/tint = Color(0.56, 0.53, 0.49, 1)
 shader_parameter/opacity = 0.42
 shader_parameter/frame_rate = 1.5
 shader_parameter/size_scale = 1.0
