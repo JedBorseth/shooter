@@ -843,6 +843,10 @@ FINISH = {
     "scans": True,
     "wear_radius": 0.003,
     "wear_gain": 2.6,
+    # Its edge mask was streaky on the rails, rivets and the guard's rim, and
+    # the wear came out as rows of single bright texels (speckle along the
+    # receiver's and the guard's edges): soften it first.
+    "edge_blur": 2,
     "scratch_depth": 0.15,
     # It read flat: one even sheen over every black part. Its enamel's
     # orange peel and cloudy sheen (the scans) show more, and the broad
