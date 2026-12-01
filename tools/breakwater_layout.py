@@ -77,6 +77,11 @@ TANK_FARM = (-41.0, -9.0, 21.0, 36.0)
 RACK = (-13.0, 13.0, -13.0, 13.0)
 APRON = (-9.0, 9.0, -22.0, -13.0)  # north of the rack (Red's twin: south)
 CONTROL = (-33.0, -21.0, -27.0, -2.0)
+# The control house's windows per face: (x0, x1, y0, y1). The fit-out's dados
+# and trunking break at them.
+CONTROL_WINDOWS = {"S": [(-26.0, -22.0, 0.95, 2.6), (-31.6, -30.0, 4.75, 6.05), (-27.6, -25.6, 4.75, 6.05),
+                         (-24.6, -22.6, 4.75, 6.05)],
+                   "N": [(-31.0, -29.6, 4.75, 6.05), (-25.0, -23.6, 4.75, 6.05)]}
 CONTROL_SPLIT = -14.0  # wall between its north and south rooms (z)
 METER = (-17.0, -13.0, -13.0, -2.0)
 WORKSHOP = (-33.0, -21.0, 6.0, 21.0)
@@ -727,11 +732,9 @@ def control_house(side: Side):
     look = side.block
     ceil = UPPER - 0.2
     top = CONTROL_TOP
-    up = (UPPER + 0.95, UPPER + 2.25)
     shell(x0, x1, z0, z1, top, look, m,
           doors={"N": [(-28.0, -26.4)], "S": [(-30.0, -28.4)], "E": [(-8.0, -6.6)]},
-          windows={"S": [(-26.0, -22.0, 0.95, 2.6), (-31.6, -30.0, *up), (-27.6, -25.6, *up), (-24.6, -22.6, *up)],
-                   "N": [(-31.0, -29.6, *up), (-25.0, -23.6, *up)]},
+          windows=CONTROL_WINDOWS,
           inner="plaster_white", inner_top=7.4)
     floor(x0 + T, x1 - T, z0 + T, CONTROL_SPLIT, "floor_epoxy_grey", "concrete", m)
     floor(x0 + T, x1 - T, CONTROL_SPLIT, z1 - T, "vinyl_floor" if not m else "vinyl_floor_warm", "concrete", m)
@@ -988,7 +991,7 @@ def workshop(side: Side):
     # looks over the tank farm, not across the rack to the far roofs. Its
     # blades overlap, so it blocks sight like the solid it collides as.
     clip(x1 - T, x1, ROOF_DECK, ROOF_DECK + 2.6, 10.4, 19.0, "metal", m)
-    louvres("z", x1 - T + 0.04, x1 - 0.04, 10.45, 18.95, ROOF_DECK, ROOF_DECK + 2.6, m)
+    louvres("z", x1 - T + 0.04, x1 - 0.04, 10.45, 18.95, ROOF_DECK, ROOF_DECK + 2.6, m, look="louvre_paint")
     deco(x1 - T - 0.05, x1 + 0.05, ROOF_DECK + 2.6, ROOF_DECK + 2.7, 10.4, 19.05, "quay_edge", m, bevel=0.02)
     name_board(side.workshop, -27.5, ROOF_DECK + 1.9, z0 + 0.34, PI, m, size=0.5,
                look="sign_blue" if not m else "hazard_red")
@@ -1803,6 +1806,11 @@ def fit_out(side: Side):
     split_n, split_s = CONTROL_SPLIT - 0.12, CONTROL_SPLIT + 0.12
     stair = (-24.5, -16.0)
     door_split = [(-25.0, -23.4)]
+
+    def wins(face, y0, y1):
+        """The face's window openings that a band from y0 to y1 would cross."""
+        return [(a0 - 0.02, a1 + 0.02) for a0, a1, b0, b1 in CONTROL_WINDOWS[face] if y0 < b1 and y1 > b0]
+
     # Ground floor: the switch room (north) in plain grey, the mess (south)
     # in the side's colour.
     for axis, face, d, a0, a1, cuts, look in (
@@ -1810,7 +1818,7 @@ def fit_out(side: Side):
             ("z", wx0, 1, wz0, split_n, [], "dado_grey"),
             ("z", wx1, -1, wz0, split_n, [stair], "dado_grey"),
             ("x", split_n, -1, wx0, wx1, door_split, "dado_grey"),
-            ("x", wz1, -1, wx0, wx1, [(-30.0, -28.4)], dado),
+            ("x", wz1, -1, wx0, wx1, [(-30.0, -28.4)] + wins("S", WALK, WALK + 0.9), dado),
             ("z", wx0, 1, split_s, wz1, [], dado),
             ("z", wx1, -1, split_s, wz1, [(-8.0, -6.6)], dado),
             ("x", split_s, 1, wx0, wx1, door_split, dado)):
@@ -1825,11 +1833,12 @@ def fit_out(side: Side):
     # Trunking with sockets at desk height round the offices, the control
     # room, the mess, and the switch room.
     for axis, face, d, a0, a1, cuts, y in (
-            ("x", wz0, 1, wx0, wx1, [], UPPER + 0.95), ("z", wx0, 1, wz0, -12.12, [], UPPER + 0.95),
+            ("x", wz0, 1, wx0, wx1, wins("N", UPPER + 0.95, UPPER + 1.06), UPPER + 0.95),
+            ("z", wx0, 1, wz0, -12.12, [], UPPER + 0.95),
             ("x", -12.12, -1, wx0, wx1, up_doors, UPPER + 0.95), ("x", -11.88, 1, wx0, wx1, up_doors, UPPER + 0.95),
             ("z", wx0, 1, -11.88, wz1, [], UPPER + 0.95), ("z", wx1, -1, -11.88, wz1, [], UPPER + 0.95),
-            ("x", wz1, -1, wx0, wx1, [(-30.0, -28.4)], WALK + 0.95), ("z", wx1, -1, split_s, wz1, [(-8.0, -6.6)],
-                                                                      WALK + 0.95),
+            ("x", wz1, -1, wx0, wx1, [(-30.0, -28.4)] + wins("S", WALK + 0.95, WALK + 1.06), WALK + 0.95),
+            ("z", wx1, -1, split_s, wz1, [(-8.0, -6.6)], WALK + 0.95),
             ("x", wz0, 1, wx0, wx1, [(-28.0, -26.4)], WALK + 0.95)):
         _trunking(axis, face, d, a0, a1, y, cuts, m)
     # Suspended ceilings upstairs and in the mess (the switch room keeps its
@@ -1986,11 +1995,18 @@ def weathering(side: Side):
         for x in (-30.4, -25.0, -22.0):
             streak(x + rng.uniform(-0.6, 0.6), UPPER - 0.2, zf, yaw, 0.25, rng.uniform(0.8, 1.6), side.block, m,
                    w=0.4)
-    # Rust from the pump house's louvres and the substation's grilles.
+    # Rust from the pump house's louvres and the substation's grilles. A run
+    # over a doorway stops on the lintel: the streak is a quad on the wall's
+    # face, so below the door head it hung in the open doorway as a sunlit
+    # strip.
+    doors = {-27.0: [(-4.0, -2.0)], -22.0: [(4.0, 6.0)]}
     for x in (-4.0, 0.0, 4.0, 7.0):
         zf = -27.0 if x < 1.5 else -22.0
         for dx in (-0.6, 0.55):
-            streak(x + dx, 3.55, zf, 0.0, 0.2, rng.uniform(1.0, 2.0), side.block, m, w=0.5)
+            length = rng.uniform(1.0, 2.0)
+            if any(d0 - 0.2 < x + dx < d1 + 0.2 for d0, d1 in doors[zf]):
+                length = min(length, 3.55 - 2.8 - 0.12)
+            streak(x + dx, 3.55, zf, 0.0, 0.2, length, side.block, m, w=0.5)
     for z in (-24.0, -19.0):
         streak(-13.0, 2.0, z + rng.uniform(-0.5, 0.5), PI / 2, 0.3, 1.4, side.block, m, w=0.45)
     # Rust down the storage tanks from under the roof's edge and the rings.

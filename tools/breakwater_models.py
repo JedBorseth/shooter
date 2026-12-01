@@ -63,7 +63,9 @@ LOOKS: dict[str, dict] = {
     # model shades each shell plate a little apart and grimes the foot.
     "tank_white": _p((0.78, 0.78, 0.76), 0.6),
     "tank_silver": _p((0.74, 0.76, 0.77), 0.42, 1),
-    "tank_roof": _t("painted_metal", 2.0, (0.62, 0.62, 0.6), metal=0.3, grime=0.0),
+    # Tank roofs face the sun from every overhead view: a weathered grey
+    # (0.62 with metal 0.3 clipped to white from above).
+    "tank_roof": _t("painted_metal", 2.0, (0.47, 0.47, 0.46), metal=0.1, rough=0.95, grime=0.0),
     "steel_red": _t("painted_metal", 2.0, (0.6, 0.12, 0.08), metal=0.3, rough=0.8, grime=0.2),
     "steel_blue": _t("painted_metal", 2.0, (0.14, 0.3, 0.55), metal=0.3, rough=0.8, grime=0.2),
     "steel_green": _t("painted_metal", 2.0, (0.2, 0.38, 0.3), metal=0.3, rough=0.8, grime=0.2),
@@ -99,6 +101,14 @@ LOOKS: dict[str, dict] = {
     "tank_alu": {"special": "alu"},
     # Steel window frames in the buildings' open windows (their glass shot out).
     "window_steel": _p((0.3, 0.31, 0.32), 0.45, 1),
+    # Control-room desk tops: a matte grey laminate, textured (in
+    # steel_grey's material group, so no material is added). As a plain
+    # colour, the shared smudge map's roughness breakup let the sky's
+    # reflection through in pale camouflage blotches, even fully rough.
+    "counter_top": _t("painted_metal", 2.0, (0.36, 0.36, 0.35), metal=0.0, rough=1.0, grime=0.0),
+    # A louvred screen's blades: galvanised and painted over. Bare galvanised
+    # (metal 0.8) blades, seen from their shaded underside, read near black.
+    "louvre_paint": _t("painted_metal", 2.0, (0.6, 0.62, 0.62), metal=0.15, rough=0.8, grime=0.1),
     # Control-room kit: monitor screens (dim, a process display), keys.
     "screen_process": _g((0.16, 0.2, 0.22), 0.8),
     "screen_header": _g((0.5, 0.55, 0.6), 0.9),
@@ -457,7 +467,7 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
                 for d in (d0, d1):
                     verts.append((math.cos(t) * d, roof_y(d) + (0.006 * bi), math.sin(t) * d))
                     w = max(tone, dark * (d / r))
-                    col = (0.42, 0.4, 0.36) if dark * (d / r) > tone else (0.55, 0.56, 0.55)
+                    col = (0.36, 0.34, 0.31) if dark * (d / r) > tone else (0.44, 0.45, 0.44)
                     mix.append((*col, w, 1.0 + w))
             for j in range(m_):
                 faces.append((2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2))
@@ -1259,17 +1269,23 @@ def hose_reel(b: Model):
 def bollard(b: Model):
     """A cast mooring bollard: a bolted base plate, a waisted barrel, and a
     flared head that keeps the lines on, lathed smooth."""
-    b.cyl("y", 0.0, 0.08, (0.0, 0.0), 0.44, "steel_dark", sides=28)
+    b.cyl("y", 0.0, 0.08, (0.0, 0.0), 0.44, "steel_dark", sides=40)
     for k in range(6):
         a = 2 * PI * (k + 0.5) / 6
         b.cyl("y", 0.08, 0.12, (math.cos(a) * 0.36, math.sin(a) * 0.36), 0.035, "steel_dark", sides=6, detail=True)
     prof = ((0.08, 0.3), (0.16, 0.27), (0.3, 0.245), (0.45, 0.24), (0.56, 0.255), (0.62, 0.3), (0.66, 0.35),
             (0.72, 0.36), (0.76, 0.33))
-    for (y0, r0), (y1, r1) in zip(prof, prof[1:]):
-        ring = [(math.cos(2 * PI * i / 28) * r, y, math.sin(2 * PI * i / 28) * r) for y, r in ((y0, r0), (y1, r1))
-                for i in range(28)]
-        b.hull(ring, "steel_dark")
-    b.cyl("y", 0.3, 0.42, (0.0, 0.0), 0.252, "safety_yellow", sides=28, detail=True)
+    # The barrel and head as one smooth-shaded lathe (convex hulls per band
+    # were flat-shaded: 28 facets showed along every rim).
+    seg, n = 40, len(prof)
+    verts = [(math.cos(2 * PI * j / seg) * r, y, math.sin(2 * PI * j / seg) * r) for j in range(seg + 1)
+             for y, r in prof]
+    faces = [(j * n + q, j * n + q + 1, (j + 1) * n + q + 1, (j + 1) * n + q) for j in range(seg)
+             for q in range(n - 1)]
+    b._add({"kind": "shaded", "look": "steel_dark", "verts": verts, "faces": faces,
+            "mix": [(0.0, 0.0, 0.0, 0.0, 1.0)] * len(verts), "smooth": True}, False)
+    b.cyl("y", 0.75, 0.76, (0.0, 0.0), 0.33, "steel_dark", sides=40)
+    b.cyl("y", 0.3, 0.42, (0.0, 0.0), 0.252, "safety_yellow", sides=40, detail=True)
 
 
 @model
@@ -1578,17 +1594,27 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
                                               (hl - 8.5, 0.99, 0.96, 0.9, 0.75, -2.0, 0.1),
                                               (hl - 6.5, 0.94, 0.85, 0.72, 0.48, -2.0, 0.35),
                                               (hl - 4.5, 0.84, 0.66, 0.5, 0.26, -1.9, 0.75),
-                                              (hl - 2.8, 0.66, 0.43, 0.28, 0.1, -1.6, 1.25),
-                                              (hl - 1.4, 0.42, 0.2, 0.1, 0.03, -1.1, 1.8),
-                                              (hl - 0.4, 0.12, 0.04, 0.02, 0.01, -0.5, 2.3)):
+                                              (hl - 2.8, 0.66, 0.43, 0.28, 0.1, -1.9, 1.25),
+                                              (hl - 1.4, 0.42, 0.2, 0.1, 0.03, -1.9, 1.8),
+                                              (hl - 0.4, 0.12, 0.04, 0.02, 0.01, -1.9, 2.3)):
         top = free + 0.8 + min(hl - x, 10.5) * 0.05
         # The deck edge is a pair of close points, so smoothing keeps it a
         # crisp knuckle instead of rounding the bow into a blob.
         keel -= 2.5  # smoothing pulls the bottom up; keep it well under the water
-        pts = [(-bot, keel, 0.0), (bot, keel, 0.0), (wl, -0.6, rake * 0.1), (mid, free * 0.55, rake * 0.55),
-               (deck * 0.995, top - 0.1, rake * 0.98), (deck, top, rake), (-deck, top, rake),
-               (-deck * 0.995, top - 0.1, rake * 0.98), (-mid, free * 0.55, rake * 0.55), (-wl, 0.0, rake * 0.12)]
+        # The side runs on nearly plumb from under the flare to well below the
+        # water before it turns in to the forefoot: with the turn at the
+        # waterline, the smoothing drew the bow in above the water and left a
+        # hard lower edge hanging over the basin.
+        wl = max(wl, mid * 0.9)
+        side = (wl + mid) / 2
+        low = (wl + bot) / 2
+        right = [(bot, keel, 0.0), (low, -2.8, rake * 0.03), (wl, -0.8, rake * 0.1), (side, 1.6, rake * 0.3),
+                 (mid, free * 0.55, rake * 0.55), (deck * 0.995, top - 0.1, rake * 0.98), (deck, top, rake)]
+        pts = right + [(-w, y, dx) for w, y, dx in reversed(right)]
         rings.append([(x + dx, y, w * hb) for w, y, dx in pts])
+    # The stem's forefoot runs as deep as the hull (keel -1.9 to the stem):
+    # with it shallow, the smoothing drew the capped end up and in, and the
+    # stem ended in a hard edge rising out of the water.
     verts, faces = loft(rings)
     b.smooth(verts, faces, "hull_black", levels=1)
     b.box(-hl + 6.0, hl - 10.0, -2.0, free, -hb, hb, "hull_black")
@@ -1612,8 +1638,8 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
             for k, y in enumerate((0.6, 1.6, 2.6, 3.6, 4.6)):
                 label = f"{k * 2 + 2}M" if k % 2 == 0 else f"{k * 2 + 2}"
                 b.text(label, x, y, z, 0.0 if s > 0 else PI, 0.42, "ship_white", depth=0.02)
-        ring = [(4.0 + math.cos(2 * PI * i / 16) * 0.45, 3.2 + math.sin(2 * PI * i / 16) * 0.45, z)
-                for i in range(17)]
+        ring = [(4.0 + math.cos(2 * PI * i / 40) * 0.45, 3.2 + math.sin(2 * PI * i / 40) * 0.45, z)
+                for i in range(41)]
         b.tube(ring, 0.03, "ship_white", sides=4, detail=True)
         b.box(3.3, 4.7, 3.17, 3.23, *sorted((z, z + s * 0.01)), "ship_white", detail=True)
         b.box(5.1, 5.6, 3.17, 3.23, *sorted((z, z + s * 0.01)), "ship_white", detail=True)
@@ -1621,8 +1647,8 @@ def tanker_ship(b: Model, length=120.0, beam=18.0):
             b.box(5.6, 6.4, y - 0.03, y + 0.03, *sorted((z, z + s * 0.01)), "ship_white", detail=True)
         b.box(5.57, 5.63, 2.4, 3.9, *sorted((z, z + s * 0.01)), "ship_white", detail=True)
         # The bow thruster mark and the port of registry at the stern.
-        tm = [(hl - 13.0 + math.cos(2 * PI * i / 12) * 0.5, 2.6 + math.sin(2 * PI * i / 12) * 0.5, z)
-              for i in range(13)]
+        tm = [(hl - 13.0 + math.cos(2 * PI * i / 40) * 0.5, 2.6 + math.sin(2 * PI * i / 40) * 0.5, z)
+              for i in range(41)]
         b.tube(tm, 0.03, "ship_white", sides=4, detail=True)
         b.text("VALLETTA", -hl + 12.0, free - 2.2, z, 0.0 if s > 0 else PI, 0.7, "ship_white", depth=0.03,
                detail=False)
