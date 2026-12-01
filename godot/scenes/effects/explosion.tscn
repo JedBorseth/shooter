@@ -43,6 +43,7 @@ shader_parameter/fire_energy = 3.6
 shader_parameter/cooling = Vector2(0.4, 1.0)
 shader_parameter/soft_distance = 0.6
 shader_parameter/fade_out = Vector2(0.25, 0.75)
+shader_parameter/smoke_tint = Color(0.5, 0.44, 0.37, 1)
 
 [sub_resource type="QuadMesh" id="Mesh_core"]
 material = SubResource("Mat_core")
@@ -74,6 +75,7 @@ shader_parameter/fire_core = Color(1, 0.8, 0.45, 1)
 shader_parameter/cooling = Vector2(0.55, 1.0)
 shader_parameter/soft_distance = 0.5
 shader_parameter/fade_out = Vector2(0.45, 1.0)
+shader_parameter/smoke_tint = Color(0.5, 0.44, 0.37, 1)
 shader_parameter/white_heat = 0.15
 
 [sub_resource type="QuadMesh" id="Mesh_fireball"]
@@ -115,15 +117,15 @@ _data = [Vector2(0, 0.35), 0.0, 2.2, 0, 0, Vector2(0.35, 0.95), 0.6, 0.6, 0, 0, 
 point_count = 3
 
 [sub_resource type="Curve" id="Curve_column_grow"]
-_data = [Vector2(0, 0.35), 0.0, 2.6, 0, 0, Vector2(0.2, 0.95), 0.9, 0.9, 0, 0, Vector2(1, 2.1), 0.6, 0.0, 0, 0]
+_data = [Vector2(0, 0.35), 0.0, 2.6, 0, 0, Vector2(0.2, 0.95), 1.0, 1.0, 0, 0, Vector2(1, 2.35), 0.8, 0.0, 0, 0]
 point_count = 3
 
 [sub_resource type="CurveTexture" id="Texture_column_grow"]
 curve = SubResource("Curve_column_grow")
 
 [sub_resource type="Gradient" id="Gradient_column"]
-offsets = PackedFloat32Array(0, 0.05, 0.3, 0.65, 1)
-colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.75, 1, 1, 1, 0.4, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.05, 0.1, 0.2, 0.4, 0.65, 0.8, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.9, 1, 1, 1, 0.6, 1, 1, 1, 0.33, 1, 1, 1, 0.14, 1, 1, 1, 0.06, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_column"]
 gradient = SubResource("Gradient_column")

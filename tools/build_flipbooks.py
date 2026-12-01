@@ -730,11 +730,13 @@ def cloud_material(fb: Flipbook, loop: int) -> bpy.types.Material:
 
 def fireball_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     """A frag's fireball as a density and flame field over its life `t`
-    (0 to 1 across the cells): a ball of the same packed round lobes as the
-    smoke, swelling fast and then slowly (the lobes swell with it), rising a
-    little, burning from inside: its flame is brightest deep in the ball and
-    dies from the edges in, white-hot at first, so it ends as a ball of dark,
-    thinning smoke with an ember core."""
+    (0 to 1 across the cells): a ragged burst of the same packed round lobes
+    as the smoke, thrown further on some bearings than others with tongues
+    pushed out between them, swelling fast and then slowly (the lobes swell
+    with it), rising a little, burning from inside under a thin skin of soot:
+    its flame is brightest deep in the burst and in its tongues and dies from
+    the edges in, so it ends as dark, thinning smoke torn into wisps at its
+    edge, with an ember core."""
     rng = random.Random(fb.seed * 31 + loop)
     mat = bpy.data.materials.new("Fireball")
     mat.use_nodes = True
@@ -777,6 +779,17 @@ def fireball_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     def off():
         return (rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50))
     r = n.vmath("LENGTH", n.vmath("MULTIPLY", p, (1.0, 1.0, 1.12)))
+    # Not a ball: a frag's blast throws gas out further in some directions
+    # than others, so its outline is ragged, with tongues of flame and dirty
+    # smoke pushed out between shorter lobes. The reach varies with the
+    # direction from the middle (noise on the unit direction, so it is the
+    # same at every radius), from about 0.7 to 1.25 of the ball's.
+    direction = n.vmath("NORMALIZE", p)
+    reach_noise = n.noise(n.circle(direction, phase, 0.15, 1, (0, 1), off()), 1.7, 3.0)
+    tongues = n.noise(n.circle(direction, phase, 0.2, 1, (1, 2), off()), 4.2, 2.0)
+    reach = n.math("ADD", 0.7, n.math("MULTIPLY", reach_noise, 0.55))
+    reach = n.math("ADD", reach, n.math("MULTIPLY", n.math("MAXIMUM", n.math("SUBTRACT", tongues, 0.55), 0.0), 1.1))
+    r = n.math("DIVIDE", r, reach)
     big = n.voronoi(n.circle(p, phase, 0.25, 1, (0, 2), off()), 2.0)
     small = n.voronoi(n.circle(n.vmath("SCALE", p, scale=2.2), phase, 0.4, 1, (1, 2), off()), 2.2)
     tiny = n.voronoi(n.circle(n.vmath("SCALE", p, scale=4.6), phase, 0.6, 1, (0, 1), off()), 2.2)
@@ -787,16 +800,23 @@ def fireball_material(fb: Flipbook, loop: int) -> bpy.types.Material:
     shape = n.math("SUBTRACT", shape, n.math("MULTIPLY", n.math("POWER", tiny, 2.0), 0.14))
     shape = n.math("ADD", shape, n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.12))
     body = n.math("MINIMUM", n.math("MAXIMUM", n.math("MULTIPLY", shape, 1.0 / 0.06), 0.0), 1.0)
-    fringe = n.math("MULTIPLY", n.math("ADD", shape, 0.12), 1.0 / 0.12)
+    fringe = n.math("MULTIPLY", n.math("ADD", shape, 0.2), 1.0 / 0.2)
     fringe = n.math("MINIMUM", n.math("MAXIMUM", fringe, 0.0), 1.0)
-    fringe = n.math("MULTIPLY", fringe, n.math("MULTIPLY", fine, 0.25))
+    # Torn into wisps at its edge, not a soft cotton rim.
+    wisps = n.math("MAXIMUM", n.math("SUBTRACT", fine, 0.45), 0.0)
+    fringe = n.math("MULTIPLY", fringe, n.math("MULTIPLY", wisps, 0.9))
     # The smoke thins as the ball grows.
     thin = n.math("SUBTRACT", 1.0, n.math("MULTIPLY", t, 0.55))
     density = n.math("MULTIPLY", n.math("MAXIMUM", body, fringe), thin)
     # The flame: deep inside the lobes (how far past the surface), burning
     # down from the outside in as the ball cools.
     heat = n.math("EXPONENT", n.math("MULTIPLY", t, -2.4))
-    depth_needed = n.math("MULTIPLY", n.math("SUBTRACT", 1.0, heat), 0.5)
+    # Even at first the ball wears a thin skin of soot and dirt, so the
+    # flame shows through it and out of its tongues instead of the whole
+    # ball burning white (a frag's blast is a short, dirty flash, not a
+    # fuel fireball).
+    depth_needed = n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", 1.0, heat), 0.5), 0.05)
+    depth_needed = n.math("SUBTRACT", depth_needed, n.math("MULTIPLY", n.math("MAXIMUM", n.math("SUBTRACT", tongues, 0.5), 0.0), 0.5))
     flame = n.math("SUBTRACT", shape, depth_needed)
     flame = n.math("MINIMUM", n.math("MAXIMUM", n.math("MULTIPLY", flame, 1.0 / 0.18), 0.0), 1.0)
     flame = n.math("MULTIPLY", flame, n.math("ADD", 0.55, n.math("MULTIPLY", fine, 0.9)))
@@ -1410,7 +1430,7 @@ FLIPBOOKS: dict[str, Flipbook] = {
         anisotropy=0.3,
         seed=5,
     ),
-    # A frag's fireball, procedural: 36 cells of 448 px of a ball of flame
+    # A frag's fireball, procedural: 36 cells of 448 px of a ragged burst of flame
     # swelling and cooling into dark smoke; the b atlas's glow is the flame.
     "fireball": Flipbook(
         centre=(0.0, 0.0, 0.0),
@@ -1430,7 +1450,7 @@ FLIPBOOKS: dict[str, Flipbook] = {
         step_rate=1.0,
         bounces=1,
         density=12.0,
-        albedo=(0.3, 0.28, 0.26),
+        albedo=(0.2, 0.18, 0.16),
         anisotropy=0.2,
         glow=16.0,
         seed=9,
