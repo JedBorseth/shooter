@@ -14,6 +14,7 @@ extends SceneTree
 ##   CAPTURE_PRESET  low, medium, or high (default medium).
 ##   CAPTURE_ONLY    comma list of maps: testing, breakwater (default all).
 ##   WEAPON          weapon key to hold (default m4).
+##   CAPTURE_SPOTS   comma list of spot names, such as control_upper (default all).
 
 const Benchmark := preload("res://tests/benchmark.gd")
 
@@ -42,7 +43,9 @@ const MAPS := {
 			["deck", Vector3(-4.89, 3.65, 3.49), -0.95, -0.05],
 			["shade", Vector3(-30, 0.05, 1), -PI / 2, -0.05],
 			["control_upper", Vector3(-27, 3.85, -6), PI, -0.05],
-			["control_ground", Vector3(-27, 0.2, -8), PI, -0.05],
+			# Clear of the mess table at (-26.5, -7.4): standing in it put a
+			# chair back across the bottom of the aimed view.
+			["control_ground", Vector3(-30.2, 0.2, -8.6), PI, -0.05],
 		],
 	],
 }
@@ -50,6 +53,7 @@ const MAPS := {
 var _out := OS.get_environment("CAPTURE_DIR")
 var _only := OS.get_environment("CAPTURE_ONLY")
 var _weapon := OS.get_environment("WEAPON")
+var _spots := OS.get_environment("CAPTURE_SPOTS")
 var _player: FpsPlayer
 var _settings: Node
 var _csv: PackedStringArray = ["spot,pose,weapon_luma,behind_luma,frame_luma,weapon_share"]
@@ -79,6 +83,8 @@ func _run() -> void:
 		var entry: Array = MAPS[map]
 		await _load(entry[0], entry[1][0][1])
 		for spot: Array in entry[1]:
+			if not _spots.is_empty() and not spot[0] in _spots.split(","):
+				continue
 			await _spot("%s_%s" % [map, spot[0]], spot[1], spot[2], spot[3])
 		_unload()
 	var file := FileAccess.open(_out.path_join("light.csv"), FileAccess.WRITE)

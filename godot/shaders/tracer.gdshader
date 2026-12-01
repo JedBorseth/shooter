@@ -9,6 +9,11 @@
 // stays at least `min_pixels` wide, dimmed only a little, so a distant tracer
 // reads as a steady line instead of flickering in and out between pixels;
 // the glow is drawn `glow_width` times as wide round it.
+// Under temporal antialiasing (High, or FSR 2) the floor is wider: TAA keeps
+// most of the last frame's sky behind a streak a few pixels wide that jumps
+// metres a frame, so a far tracer faded to a broken hair. Within a couple of
+// metres of the camera it fades out, so a round passing the lens is a quick
+// flick rather than a wide orange bar across the view.
 // HDR, so it blooms like a muzzle flash, and premultiplied: the glow also
 // covers a little of what is behind it, so against a bright blue sky it
 // still reads orange instead of adding up to white. No fog: the scene's
@@ -26,6 +31,11 @@ uniform float glow_energy = 4.5;
 /// The glow's width, in core widths.
 uniform float glow_width = 6.0;
 uniform float min_pixels = 3.0;
+/// The pixel floor under temporal antialiasing.
+uniform float min_pixels_temporal = 5.0;
+/// Closer to the camera than these (metres), the streak fades out.
+uniform vec2 near_fade = vec2(0.4, 2.0);
+global uniform float temporal_aa;
 /// How much of what is behind the glow and the core it covers.
 uniform float glow_cover = 0.8;
 uniform float core_cover = 0.9;
@@ -50,7 +60,7 @@ void vertex() {
 	vec4 c1 = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(point + side, 1.0));
 	vec2 span = (c1.xy / max(c1.w, 1e-4) - c0.xy / max(c0.w, 1e-4)) * 0.5 * VIEWPORT_SIZE;
 	float pixel = 1.0 / max(length(span), 1e-3);
-	float core = max(width, min_pixels * pixel);
+	float core = max(width, mix(min_pixels, min_pixels_temporal, temporal_aa) * pixel);
 	// Widened past its true width, it dims so it carries the same light.
 	thin = width / core;
 	VERTEX = (VIEW_MATRIX * vec4(point + side * VERTEX.x * core * glow_width, 1.0)).xyz;
@@ -77,7 +87,7 @@ void fragment() {
 	// visible step a quarter of the way back.
 	float head = smoothstep(0.0, 0.02, t) * (1.0 + 0.8 * (1.0 - smoothstep(0.0, 0.6, t)));
 	// Far away it dims only a little: a tracer at range still reads.
-	float light = along * head * mix(1.0, thin, 0.15);
+	float light = along * head * mix(1.0, thin, 0.15) * smoothstep(near_fade.x, near_fade.y, length(VERTEX));
 	vec3 glow_rgb = mix(color.rgb, tail_color.rgb, smoothstep(0.1, 0.9, t));
 	// The core cools from white-hot to orange along the streak.
 	vec3 core_rgb = mix(core_color.rgb, color.rgb, smoothstep(0.3, 1.0, t));

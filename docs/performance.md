@@ -185,7 +185,7 @@ The benchmark's viewpoints never fire. `godot/tests/combat_fx.gd` with `FX_BENCH
 
 ### Pictures for reviews
 
-`godot/tests/capture_picture.gd` saves the screenshots lighting and post-processing reviews use: views into the sun, grazing surfaces, soldiers on the ground, consecutive frames of a slow turn (for shimmer), the screen feedback states, and eye adaptation over time (`CAPTURE_DIR`, `CAPTURE_PRESET`, `CAPTURE_ONLY`). `godot/tests/capture_viewmodel_light.gd` captures the first-person weapon in each kind of light at the hip and aimed, once more with the weapon hidden, and writes `light.csv` comparing the weapon's brightness with the world's around it.
+`godot/tests/capture_picture.gd` saves the screenshots lighting and post-processing reviews use: views into the sun, grazing surfaces, soldiers on the ground, consecutive frames of a slow turn (for shimmer), the screen feedback states, and eye adaptation over time (`CAPTURE_DIR`, `CAPTURE_PRESET`, `CAPTURE_ONLY`). `godot/tests/capture_viewmodel_light.gd` captures the first-person weapon in each kind of light at the hip and aimed, once more with the weapon hidden, and writes `light.csv` comparing the weapon's brightness with the world's around it (`CAPTURE_SPOTS` narrows it to named spots, such as `control_upper`).
 
 ## CPU time per system
 

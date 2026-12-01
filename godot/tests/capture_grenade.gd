@@ -140,7 +140,9 @@ func _tacticals(main: Node, player: FpsPlayer) -> void:
 	camera.global_position = _at(Vector3(0, 1.7, -2))
 	await _sixtieths(10)
 	await _shot("smoke_edge")
-	smoke.queue_free()
+	# Freeing the grenade's node leaves the pooled cloud hanging (it lived
+	# on into the blast frames): fade it out.
+	smoke.dissipate()
 	# The same cloud as a player who joined late draws it: started 3 s in
 	# from the snapshot, it should match `smoke_full`.
 	var late := SMOKE.instantiate()
@@ -150,7 +152,7 @@ func _tacticals(main: Node, player: FpsPlayer) -> void:
 	camera.look_at_from_position(_at(Vector3(0, 1.7, 4)), _at(Vector3(0, 1.5, -8)))
 	await _sixtieths(2)
 	await _shot("smoke_late")
-	late.queue_free()
+	late.dissipate()
 	camera.queue_free()
 	player.get_node("Camera").make_current()
 	await _sixtieths(10)
@@ -284,9 +286,17 @@ func _throw(main: Node, player: FpsPlayer) -> void:
 	var camera := Camera3D.new()
 	camera.fov = 70.0
 	main.add_child(camera)
-	camera.global_position = lies + Vector3(7.0, 1.7, 4.0).rotated(Vector3.UP, _yaw)
+	camera.global_position = _blast_eye(lies, player.global_position, grenade)
 	camera.look_at(lies + Vector3.UP * 0.8)
 	camera.make_current()
+	# A free camera: the player's HUD is not part of the shot (hud.gd shows
+	# itself again every frame, so it stops first, as in capture_maps.gd).
+	var hud := main.get_node_or_null("HUD")
+	if hud != null:
+		hud.process_mode = Node.PROCESS_MODE_DISABLED
+	var layers: Array[Node] = root.find_children("*", "CanvasLayer", true, false)
+	for layer: CanvasLayer in layers:
+		layer.visible = false
 	await _shot("rest")
 	while is_instance_valid(grenade) and grenade.is_inside_tree():
 		await physics_frame
@@ -295,6 +305,38 @@ func _throw(main: Node, player: FpsPlayer) -> void:
 		await _sixtieths(moment - at)
 		at = moment
 		await _shot("blast_%03d" % moment)
+	if hud != null:
+		hud.process_mode = Node.PROCESS_MODE_INHERIT
+	for layer: CanvasLayer in layers:
+		layer.visible = true
+
+
+## Where to watch a blast at `lies` from: 7 m out and 1.7 m up, turned from
+## the thrower's side round until nothing stands between the eye and the
+## grenade (a fixed offset put a wall in front of it on Breakwater).
+func _blast_eye(lies: Vector3, thrower: Vector3, grenade: Node3D) -> Vector3:
+	var space := root.get_world_3d().direct_space_state
+	var skip: Array[RID] = []
+	if grenade is CollisionObject3D:
+		skip.append((grenade as CollisionObject3D).get_rid())
+	var back := thrower - lies
+	back.y = 0.0
+	var base := atan2(back.x, back.z) if back.length() > 0.5 else _yaw
+	for radius: float in [7.0, 5.0, 3.5]:
+		for k in 12:
+			# 0, +30, -30, +60, -60 ... degrees from the thrower's side.
+			var turn := ceilf(k / 2.0) * deg_to_rad(30.0) * (1.0 if k % 2 == 1 else -1.0)
+			var a := base + 0.6 + turn
+			var eye := lies + Vector3(sin(a) * radius, 1.7, cos(a) * radius)
+			var clear := true
+			for h: float in [0.2, 0.8, 1.6]:
+				var query := PhysicsRayQueryParameters3D.create(eye, lies + Vector3.UP * h, 1, skip)
+				if space.intersect_ray(query):
+					clear = false
+					break
+			if clear:
+				return eye
+	return lies + Vector3(7.0, 1.7, 4.0).rotated(Vector3.UP, _yaw)
 
 
 func _shot(name: String) -> void:
