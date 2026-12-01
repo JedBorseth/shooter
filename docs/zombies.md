@@ -1014,11 +1014,12 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   floor's: in shade it drew as a black cut-out with two eyes. Each zombie's
   shader adds the missing skylight itself (`night_fill` in
   `shaders/character.gdshader`, `ZOMBIE_NIGHT_FILL` in `palette.rs`): its
-  albedo lit by the moonlit sky's colour at a quarter strength, more on what
-  faces up, kept out of creases by the baked occlusion. In shade and
-  moonlight a zombie now reads as a dim, cold figure (crop luma 12 to about
-  20 of 255; the floor beside it is 50); by a fire it adds little to the
-  fire's light. It is unlit and costs a few instructions on zombie pixels.
+  albedo lit by the moonlit sky's colour at 0.18 of its strength, more on
+  what faces up, kept out of creases by the baked occlusion. In shade and
+  moonlight a zombie now reads as a dim, cold figure (crop luma 10 to about
+  17 of 255; the floor beside it is 50); by a fire the fire's warmth stays
+  on its front (at 0.25 and a bluer sky the fill washed a fire-lit front
+  toward lavender on High). It is unlit and costs a few instructions on zombie pixels.
   Black Ops III's zombies likewise stay readable in the dark beyond their
   eyes.
 - **Grounded.** Every zombie has the soldiers' contact shadow
