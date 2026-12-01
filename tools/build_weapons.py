@@ -657,7 +657,7 @@ WEAPONS = {
         # Ground lines along it keep it from reading soft next to the sharp
         # receiver (`grind`).
         "machined": [{"box": (852, 384, 1212, 566), "keep": [(1030, 384, 1037, 566), (1045, 440, 1100, 494)],
-                      "grind": 0.04}],
+                      "grind": 0.03}],
         # The scope mount's block would stand in the sight picture; a red
         # dot brings its own riser.
         "drop": ["OpticRail"],
@@ -2484,8 +2484,9 @@ def machined(color: np.ndarray, info: dict):
         # soft blur next to the sharp receiver.
         rng = np.random.default_rng(870)
         h, w = smooth.shape[:2]
-        # Two texels a line: finer is lost in the first mip.
-        rows = np.repeat(rng.uniform(-1.0, 1.0, ((h + 1) // 2, 1)), 2, 0)[:h]
+        # One to three texels a line (an even two read as scanlines).
+        widths = rng.integers(1, 4, h)
+        rows = np.repeat(rng.uniform(-1.0, 1.0, (h, 1)), widths, 0)[:h]
         along = np.cumsum(rng.normal(0.0, 1.0, (h, w)), 1)
         along = np.cos(along * 0.08 + rng.uniform(0.0, 6.3, (h, 1))) * 0.5 + 0.5
         fine = rng.normal(0.0, 0.25, (h, w))

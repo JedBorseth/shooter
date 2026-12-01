@@ -1772,6 +1772,8 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # the primer shows as soon as the coat thins, the bare metal only where
     # it is worn through.
     primed = np.zeros(shape, bool)
+    # How far the coat (and the stencils painted on it) is worn away.
+    chipped = None
     for f in FINISHES.values():
         if "primer" in f:
             primed |= zone == f["id"]
@@ -1787,6 +1789,8 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
                 color[m] = color[m] * (1.0 - p[m][:, None]) + np.asarray(pc, np.float32) * ((0.92 + 0.16 * grain[m]) * p[m])[:, None]
                 rough[m] = rough[m] * (1.0 - p[m]) + pr * p[m]
         wear = np.where(primed, _smoothstep(0.5, 0.56, ragged), wear)
+        # A stencil is in the paint: it goes wherever the primer shows.
+        chipped = np.maximum(wear, p)
     w = wear[..., None]
     color = color * (1.0 - w) + bare_color * w
     rough = rough * (1.0 - wear) + bare_rough * wear
@@ -1822,7 +1826,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         # Paint over the coat: it chips with the coat on worn edges and
         # takes the crevices' grime, but flatter and a touch rougher.
         st = maps["stencils"]
-        k = st[..., 3] * (1.0 - np.clip(wear * 1.5, 0.0, 1.0)) * (1.0 - 0.5 * g)
+        k = st[..., 3] * (1.0 - np.clip((wear if chipped is None else chipped) * 1.5, 0.0, 1.0)) * (1.0 - 0.5 * g)
         color = color * (1.0 - k[..., None]) + st[..., :3] * (0.92 + 0.16 * grain[..., None]) * k[..., None]
         rough = rough * (1.0 - k) + 0.66 * k
         metal = metal * (1.0 - k)
