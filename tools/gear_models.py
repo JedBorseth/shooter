@@ -664,11 +664,13 @@ LOOKS.update({
     "range_coping": _t("concrete_smooth", 2.0, (0.72, 0.71, 0.69), grime=0.0),
     "range_block": _t("concrete_smooth", 1.6, (0.56, 0.555, 0.53), grime=0.75),
     "range_block_b": _t("concrete_smooth", 1.6, (0.5, 0.495, 0.475), grime=0.75),
-    "culvert": _t("concrete_stained", 1.4, (0.6, 0.59, 0.57), grime=0.45),
-    "culvert_head": _t("concrete_stained", 1.4, (0.7, 0.69, 0.66), grime=0.45),
+    # Cast concrete (the stained scan at 1.4 m drew big stretched blotches
+    # across the headwalls).
+    "culvert": _t("concrete_smooth", 2.0, (0.5, 0.49, 0.46), grime=0.45),
+    "culvert_head": _t("concrete_smooth", 2.0, (0.56, 0.55, 0.52), grime=0.45),
     # The lining sees only sky bounced in at the ends: a paler galvanised
     # grey keeps the baked bounce from crushing it to black.
-    "culvert_lining": _t("corrugated", 1.2, (0.74, 0.75, 0.7), metal=0.0, rough=1.3, grime=0.0),
+    "culvert_lining": _t("corrugated", 1.2, (0.78, 0.74, 0.66), metal=0.0, rough=1.3, grime=0.0),
     # The culvert's cast invert, silted at its walls.
     "culvert_invert": _t("concrete_stained", 1.4, (0.66, 0.64, 0.6), grime=0.0),
     # Silt and the damp channel in the invert's own concrete (one material),

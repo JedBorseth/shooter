@@ -356,8 +356,9 @@ store of shelving, totes and a tool cart on the west wall, a generator and a
 work light under the tower, generators, gas bottles and fuel by the office,
 crates and a rack by the container; each has a hidden collision box. A
 second firing line 2.5 m east of the benches has a sandbag rest per lane
-(`FiringPoint*` collision), a rubber shooting mat behind it and the lane's
-number painted on the slab. The
+(`FiringPoint*` collision), a 4 cm rubber shooting mat behind it (thick
+enough to cast its own shadow; a flatter mat went into the shadowless floor
+mesh and read as a decal) and the lane's number painted on the slab. The
 HESCO-type cells (`hesco_run` in `tools/map_dressing.py`) are geotextile
 bags in welded mesh, each bulging between its panel's edges and sagging on
 top, with galvanised coil joints; the mesh is in their texture
@@ -365,8 +366,9 @@ top, with galvanised coil joints; the mesh is in their texture
 faces are printed (`tools/range_target_texture.py`): the practical-shooting
 zones on tan cardboard, shot and patched, four variants. The mesh's wires are
 dull weathered zinc close to the fabric's own value, and each cell's bulge is
-smooth-shaded (flat-shaded, its grid of quads drew a mosaic of facets), so at
-range the cells read as filled fabric, not a tiled wall. The control tower's cab is
+smooth-shaded (flat-shaded, its grid of quads drew a mosaic of facets), and
+the cells differ by only a shade (a wider spread drew a checkerboard), so at
+range they read as filled fabric, not a tiled wall. The control tower's cab is
 glazed with tinted glass over a furnished room (range-control desks with
 radios, monitors and log books, chairs, a key cabinet), so from the range
 below you see through it to the sky beyond; the site office's windows show
@@ -374,10 +376,11 @@ their rooms (interior mapping), unlit by day. The platform's ramp stands on
 four frames of square posts and cross beams, braced along its sides. The
 culvert has a cast invert with silt along its walls and a damp channel
 down its middle, and its galvanised lining is pale enough to take the light
-from its mouths; two weak fill lights inside it (`BakedLights`, baked only,
-removed in game by `scripts/baked_lights.gd`) stand in for the bounce a
-1.4 m tube gets off the sunlit slab, which the bake undercounted, so the
-crawl reads as corrugated steel instead of a black hole. Every slab is a
+from its mouths; two weak, warm fill lights just inside its mouths
+(`BakedLights`, baked only, removed in game by `scripts/baked_lights.gd`)
+stand in for the bounce a 1.4 m tube gets off the sunlit slab, which the bake
+undercounted, so the crawl reads as corrugated steel instead of a black hole
+and still darkens toward its middle. Its headwalls are cast concrete. Every slab is a
 pour of its own: the floor shader varies each one's tone by up to 32% and
 tints some cooler and greyer, some warmer, and a sixth are newer patch
 pours.

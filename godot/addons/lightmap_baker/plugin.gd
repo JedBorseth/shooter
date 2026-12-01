@@ -14,7 +14,13 @@ func _enter_tree() -> void:
 	_bake_all.call_deferred(scenes.split(",", false))
 
 
+var _reimports := 0
+
+
 func _bake_all(scenes: PackedStringArray) -> void:
+	EditorInterface.get_resource_filesystem().resources_reimported.connect(
+		func(_paths: PackedStringArray) -> void: _reimports += 1
+	)
 	# Let the editor finish starting and scanning the file system.
 	await _frames(30)
 	while EditorInterface.get_resource_filesystem().is_scanning():
@@ -47,6 +53,30 @@ func _bake(path: String) -> bool:
 	if root == null or root.scene_file_path != path or not root.is_inside_tree():
 		push_error("lightmap baker: could not open %s" % path)
 		return false
+	# Opening a scene can make the editor re-import textures it has just
+	# found used in 3D (mipmaps, VRAM compression). Baking while that settles
+	# found nodes outside the tree ("!is_inside_tree" from get_global_transform),
+	# baked them at the origin, and saved a lightmap 90% black. Wait for the
+	# re-imports to stop, then reopen the scene so every node is the live one.
+	var seen := -1
+	while seen != _reimports or EditorInterface.get_resource_filesystem().is_scanning():
+		seen = _reimports
+		await _frames(120)
+	if _reimports > 0:
+		print("lightmap baker: %d re-import(s) while opening; reloading the scene" % _reimports)
+		EditorInterface.reload_scene_from_path(path)
+		for i in 600:
+			await _frames(5)
+			root = EditorInterface.get_edited_scene_root()
+			if root != null and root.scene_file_path == path and root.is_inside_tree():
+				break
+			# The reload can leave another tab current: ask for the scene again.
+			if i % 40 == 39:
+				EditorInterface.open_scene_from_path(path)
+		if root == null or root.scene_file_path != path or not root.is_inside_tree():
+			push_error("lightmap baker: could not reopen %s" % path)
+			return false
+		await _frames(30)
 	var lightmaps := root.find_children("*", "LightmapGI", true, false)
 	if lightmaps.is_empty():
 		push_error("lightmap baker: %s has no LightmapGI" % path)
