@@ -489,7 +489,9 @@ def _pillow_face(b: Model, look, origin, u, v, normal, bulge, shade, nu=4, nv=4)
         for i in range(nu):
             q = j * (nu + 1) + i
             faces.append(_wound(verts, (q, q + 1, q + nu + 2, q + nu + 1), normal))
-    raw(b, look, verts, faces, shades)
+    # Smooth-shaded: flat-shaded, the grid's quads drew every cell as a
+    # mosaic of facets that read as a tiled wall from across the range.
+    raw(b, look, verts, faces, shades, smooth=True)
 
 
 def hesco_run(b: Model, x0, x1, z0, z1, tiers=1, height=1.37, faces=("x-", "x+", "z-", "z+", "y+"), seed=0,
@@ -802,17 +804,11 @@ def ta_floor_shade(p):
     # Dirt banks up along the walls and against tall cover.
     edge = min(32 - abs(x), 32 - abs(z))
     m *= 1.0 - 0.16 * max(0.0, 1.0 - edge / 2.2)
-    for x0, x1, z0, z1 in TA_COVER:
-        d = _rect_dist(x, z, x0, x1, z0, z1)
-        m *= 1.0 - 0.1 * max(0.0, 1.0 - d / 1.3)
-    for cx, cz, rad, dark, gl in TA_BLOTCHES:
-        g_ = _gauss(x, z, cx, cz, rad)
-        m *= 1.0 - dark * g_
-        rough *= 1.0 - (1.0 - gl) * g_
-    for cx, cz in TA_DRAINS:
-        g_ = _gauss(x, z, cx, cz, 1.4)
-        m *= 1.0 - 0.12 * g_
-        rough *= 1.0 - 0.25 * g_
+    # No blotches, drain damp or cover dirt here: the floor is one quad per
+    # 4 m slab, so a patch only metres across was sampled at the slab's
+    # corners and smeared across its two triangles as soft diagonal streaks
+    # that read as blurred shadows. The floor's painted masks
+    # (tools/range_floor_masks.py) draw those stains at 12 px a metre.
     return (r * m, g * m, bl * m, a * rough)
 
 
@@ -1035,7 +1031,7 @@ def map_testing_dressing(b: Model):
     # on the slab (their collision is FiringPoint* in the scene).
     for k, z in enumerate(FIRING_POINTS):
         place(b, sandbag_wall, (FIRING_X, 0.0, z), PI / 2, length=1.4, layers=2, seed=60 + k)
-        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.02, z - 0.9, z + 0.9, "rubber_mat", bevel=0.008)
+        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.03, z - 0.9, z + 0.9, "rubber_mat", bevel=0.01)
         place(b, _floor_text, (FIRING_X - 2.0, 0.003, z), -PI / 2, -PI / 2, body=str(k + 1), size=0.55)
     # The range flag at the head of the armoury line.
     place(b, flag, (-7.0, 0.0, 7.6), 0.0, pole_h=3.4, w=0.9, h=0.55, seed=5)
