@@ -27,6 +27,16 @@ uniform sampler2D flipbook : hint_default_black, filter_linear, repeat_disable;
 /// (Call of Duty's first-person flashes are oversized next to the gun; the
 /// plume grows from the muzzle, not about its middle).
 uniform float viewmodel_size = 1.5;
+/// Aimed, the flash seen down the barrel draws this much bigger again: the
+/// aimed frames are small and tight, and the rear sight hides the middle of
+/// the flash, so drawn at their own size they showed only as a faint glow
+/// in the aperture. Bigger, their prongs reach out past the sights, as Call
+/// of Duty's aimed flashes do round the front post.
+uniform float aimed_size = 2.2;
+/// Aimed, a soft glow under the flash (its peak; it falls off well inside
+/// the quad): it lights the aperture and the air round the front sight
+/// without the wide halo that blew the hip flash into a round blob.
+uniform float aimed_glow = 0.14;
 instance uniform float seed = 0.0;
 instance uniform float aimed = 0.0;
 
@@ -34,7 +44,7 @@ void vertex() {
 	if (viewmodel) {
 		vec3 v = VERTEX;
 		if (shape == 0) {
-			v.xy *= viewmodel_size;
+			v.xy *= viewmodel_size * mix(1.0, aimed_size, step(0.5, aimed));
 		} else {
 			// The plume quad runs from the muzzle (its -X edge) down the
 			// barrel: grow it away from the muzzle.
@@ -69,6 +79,7 @@ void fragment() {
 		// petals (Black Ops 3's star of prongs) melted into a round blob.
 		float r = length(cell - 0.5) * 2.0;
 		heat = max(heat, exp(-r * r * 40.0) * 0.6);
+		heat += exp(-r * r * 7.0) * aimed_glow * step(0.5, aimed) * float(viewmodel);
 	}
 	vec3 tint = mix(color.rgb, core_color.rgb, smoothstep(0.45, 0.95, heat));
 	ALBEDO = tint * energy * heat * 3.2;
