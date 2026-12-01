@@ -65,7 +65,10 @@ LOOKS: dict[str, dict] = {
     "tank_silver": _p((0.74, 0.76, 0.77), 0.42, 1),
     # Tank roofs face the sun from every overhead view: a weathered grey
     # (0.62 with metal 0.3 clipped to white from above).
-    "tank_roof": _t("painted_metal", 2.0, (0.4, 0.4, 0.39), metal=0.1, rough=0.95, grime=0.0),
+    # The painted-metal scan's own roughness is low: at rough 0.95 the far
+    # tanks' sun-facing cones still carried a broad specular sheen and read
+    # near white from overhead_west. Weathered roof paint is chalky and matte.
+    "tank_roof": _t("painted_metal", 2.0, (0.28, 0.28, 0.27), metal=0.1, rough=1.8, grime=0.0),
     "steel_red": _t("painted_metal", 2.0, (0.6, 0.12, 0.08), metal=0.3, rough=0.8, grime=0.2),
     "steel_blue": _t("painted_metal", 2.0, (0.14, 0.3, 0.55), metal=0.3, rough=0.8, grime=0.2),
     "steel_green": _t("painted_metal", 2.0, (0.2, 0.38, 0.3), metal=0.3, rough=0.8, grime=0.2),
@@ -108,7 +111,11 @@ LOOKS: dict[str, dict] = {
     # scan's mottle still read as camouflage). As a plain
     # colour, the shared smudge map's roughness breakup let the sky's
     # reflection through in pale camouflage blotches, even fully rough.
-    "counter_top": _t("plaster", 3.0, (0.4, 0.4, 0.39), rough=1.0, grime=0.0),
+    # At 3 m a repeat the plaster's grain read as concrete; at 14 m with its
+    # normal map off it is an even, near-matte grey, as laminate is, edged in
+    # black (model `console`). (With the normal map, its bumps blown up 5x
+    # caught the room's light as ripples.)
+    "counter_top": _t("plaster", 14.0, (0.6, 0.6, 0.58), rough=0.9, grime=0.0, normal=0.0),
     # A louvred screen's blades: galvanised and painted over. Bare galvanised
     # (metal 0.8) blades, seen from their shaded underside, read near black.
     "louvre_paint": _t("painted_metal", 2.0, (0.78, 0.8, 0.8), metal=0.0, rough=0.8, grime=0.1),
@@ -120,6 +127,8 @@ LOOKS: dict[str, dict] = {
     "screen_alarm": _g((0.95, 0.3, 0.15), 1.4),
     "key_grey": _p((0.55, 0.56, 0.57), 0.5),
     "paper_white": _p((0.88, 0.88, 0.85), 0.8),
+    # Loose sheets on the desks: off-white, so they don't clip in a sunny room.
+    "paper_sheet": _p((0.76, 0.76, 0.73), 0.9),
     "lens_amber": _p((0.85, 0.42, 0.05), 0.1),
     "adr_orange": _p((0.95, 0.45, 0.05), 0.6),
     "sign_blue": _p((0.12, 0.28, 0.58), 0.5),
@@ -1415,6 +1424,9 @@ def console(b: Model, length=3.0, seed=0):
     b.box(-hl, hl, 0.0, 0.72, -0.45, 0.42, "trim_dark", bevel=0.02)
     b.box(-hl + 0.05, hl - 0.05, 0.0, 0.08, -0.43, 0.44, "trim_black", detail=True)
     b.box(-hl - 0.02, hl + 0.02, 0.72, 0.76, -0.5, 0.5, "counter_top", bevel=0.012)
+    # The laminate's black edge banding, front and back.
+    for z0, z1 in ((0.5, 0.504), (-0.504, -0.5)):
+        b.box(-hl - 0.02, hl + 0.02, 0.721, 0.759, z0, z1, "trim_black", detail=True)
     for k in range(int(length / 0.6)):
         x = -hl + 0.3 + k * 0.6
         b.box(x - 0.22, x + 0.22, 0.2, 0.62, 0.42, 0.425, "trim_black", detail=True)
@@ -1477,10 +1489,17 @@ def console(b: Model, length=3.0, seed=0):
     # A desk phone, a binder, and loose papers.
     b.box(-hl + 0.1, -hl + 0.32, 0.76, 0.84, 0.15, 0.36, "trim_black", bevel=0.01, detail=True)
     b.box(hl - 0.45, hl - 0.15, 0.76, 0.8, 0.12, 0.42, "steel_blue", detail=True)
-    for k in range(3):
-        x = -hl * 0.3 + k * 0.17
-        b.box(x - 0.105, x + 0.105, 0.76 + 0.002 * k, 0.762 + 0.002 * k, 0.22 + k * 0.03, 0.5 + k * 0.03 - 0.0,
-              "paper_white", detail=True)
+    # A4 sheets, each turned a little, all on the desk (three boxes offset
+    # along the desk overhung its front and read as one card with stepped edges).
+    prng = random.Random(seed * 7 + int(length * 10))
+    px = -hl * 0.3
+    for k, (dx, dz, turn) in enumerate(((0.0, 0.0, 0.04), (0.012, 0.008, -0.09), (0.33, 0.01, 0.21))):
+        cx, cz, t = px + dx, 0.355 + dz, turn + prng.uniform(-0.04, 0.04)
+        c, s = math.cos(t), math.sin(t)
+        y = 0.7605 + 0.0012 * k
+        pts = [(cx + u * c + v * s, yy, cz - u * s + v * c)
+               for u in (-0.1485, 0.1485) for v in (-0.105, 0.105) for yy in (y, y + 0.0008)]
+        b.hull(pts, "paper_sheet", True)
 
 
 @model
@@ -1814,9 +1833,28 @@ def far_tank(b: Model, r=12.0, h=14.0, look="tank_white"):
         if k > 0:
             b.cyl("y", y0 - 0.03, y0 + 0.03, (0.0, 0.0), r + 0.02, look, sides=sides, detail=True, cap=False)
     rise = r * 0.15
-    ring = [(math.cos(2 * PI * i / sides) * (r + 0.05), h, math.sin(2 * PI * i / sides) * (r + 0.05))
-            for i in range(sides)]
-    b.hull(ring + [(0.0, h + rise, 0.0)], "tank_roof")
+    # The cone roof in sketch plates a shade apart, darker toward the rim (as
+    # storage_tank's): one flat-shaded cone in a single grey read as a flat
+    # near-white disc in the sun from overhead.
+    re = r + 0.05
+    for d0, d1, n in ((0.0, re * 0.45, 8), (re * 0.45, re, 24)):
+        for i in range(n):
+            ta, tb = 2 * PI * (i + 0.37 * (n > 8)) / n, 2 * PI * (i + 1 + 0.37 * (n > 8)) / n
+            tone = rng.uniform(0.0, 0.2)
+            verts, mix, faces = [], [], []
+            m_ = max(2, int((tb - ta) / (2 * PI / 48)) + 1)
+            for j in range(m_ + 1):
+                t = ta + (tb - ta) * j / m_
+                for d in (d0, d1):
+                    verts.append((math.cos(t) * d, h + rise * (1.0 - d / re), math.sin(t) * d))
+                    rim = 0.3 * (d / re) ** 2
+                    w = max(tone, rim)
+                    col = (0.34, 0.3, 0.26) if rim > tone else (0.5, 0.51, 0.5)
+                    mix.append((*col, w, 1.0 + w))
+            for j in range(m_):
+                faces.append((2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2))
+            b._add({"kind": "shaded", "look": "tank_roof", "verts": verts, "faces": faces, "mix": mix,
+                    "smooth": True}, False)
     b.cyl("y", h - 0.15, h + 0.05, (0.0, 0.0), r + 0.1, "steel_grey", sides=sides)
     b.cyl("y", h * 0.7, h * 0.7 + 0.2, (0.0, 0.0), r + 0.45, "steel_grey", sides=sides)
     b.cyl("y", 0.0, 1.2, (0.0, 0.0), r + 3.0, "quay_edge", sides=sides, cap=True)
