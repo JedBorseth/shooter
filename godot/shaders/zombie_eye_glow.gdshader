@@ -22,14 +22,22 @@ uniform float min_pixels = 2.8;
 uniform float pull = 0.035;
 
 varying vec2 offset;
+varying float dim;
 
 void vertex() {
 	offset = VERTEX.xy * 2.0;
 	vec4 centre = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
-	float depth = max(-centre.z, 0.05);
-	// One pixel at this depth (m): 2 * depth / (P[1][1] * height).
-	float pixel = 2.0 * depth / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	// One pixel's width in metres here: a metre across the view, projected
+	// (as `tracer_head.gdshader` does; 2 * depth / (P[1][1] * height) came
+	// out 10 to 40 times too small in Godot 4.7, so the floor never held).
+	vec4 c0 = PROJECTION_MATRIX * centre;
+	vec4 c1 = PROJECTION_MATRIX * (centre + vec4(1.0, 0.0, 0.0, 0.0));
+	vec2 span = (c1.xy / max(c1.w, 1e-4) - c0.xy / max(c0.w, 1e-4)) * 0.5 * VIEWPORT_SIZE;
+	float pixel = 1.0 / max(length(span), 1e-3);
 	float r = max(radius, min_pixels * pixel);
+	// Grown past its true size it dims a little, so a far eye is a steady
+	// point of light rather than a bigger, brighter blob.
+	dim = mix(1.0, radius / r, 0.35);
 	vec3 toward = -normalize(centre.xyz);
 	vec3 view = centre.xyz + toward * pull + vec3(offset * r, 0.0);
 	POSITION = PROJECTION_MATRIX * vec4(view, 1.0);
@@ -43,5 +51,5 @@ void fragment() {
 	if (a <= 0.001) {
 		discard;
 	}
-	ALBEDO = (colour * halo + mix(colour, vec3(1.0, 0.95, 0.8), core * 0.6) * core) * energy;
+	ALBEDO = (colour * halo + mix(colour, vec3(1.0, 0.95, 0.8), core * 0.6) * core) * energy * dim;
 }
