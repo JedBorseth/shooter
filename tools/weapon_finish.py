@@ -15,6 +15,7 @@ A weapon opts in with a `finish` entry in its WEAPONS spec:
         ],
         "font": path,                    # a TrueType font for the markings
         "wear_radius": 0.0018,           # optional: width of the edge wear
+        "edge_blur": 1,                  # optional: soften the edge mask (texels) first
         "scratch_depth": 0.25,           # optional: SCRATCH_DEPTH
         "breakup": 0.14,                 # optional: BREAKUP, the broad roughness swing
         "scan_gain": 1.0,                # optional: how strongly the scans show
@@ -1603,6 +1604,7 @@ def bake(objects: dict, finish: dict, view_matrix, size: int, high: dict | None 
         "wood": wood,
         "scan": scan,
         "wear_gain": finish.get("wear_gain", 1.0),
+        "edge_blur": finish.get("edge_blur", 0),
         "rough_shift": finish.get("rough_shift", 0.0),
         "rub_flat": finish.get("rub_flat", RUB_FLAT),
         "breakup": finish.get("breakup", BREAKUP),
@@ -1683,7 +1685,14 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # The AO bake is noisy at its sample count; soften it within islands.
     ao = _blur(np.clip(maps["ao"], 0.0, 1.0), zone > 0, 2)
     grain, blotch, scratch = maps["grain"], maps["blotch"], maps["scratch"]
-    edge = np.clip(maps["edge"] * 4.0 * maps.get("wear_gain", 1.0), 0.0, 1.0)
+    edge = maps["edge"]
+    if maps.get("edge_blur", 0):
+        # The bevel bake's edge mask is streaky at its sample count on thin
+        # islands (rails, rivets, a guard's rim); thresholded into wear, the
+        # streaks came out as rows of single bright texels: speckle, not
+        # chips. Softened within the islands first (`edge_blur` texels).
+        edge = _blur(edge, zone > 0, int(maps["edge_blur"]))
+    edge = np.clip(edge * 4.0 * maps.get("wear_gain", 1.0), 0.0, 1.0)
     held = maps["handled"] if maps.get("handled") is not None else np.zeros(shape, np.float32)
     rubbed = maps["rubbed"] if maps.get("rubbed") is not None else np.zeros(shape, np.float32)
     up = maps["up"] * 2.0 - 1.0
