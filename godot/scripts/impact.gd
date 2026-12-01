@@ -158,6 +158,10 @@ func _ready() -> void:
 		_glass.vertex_color_use_as_albedo = true
 		_glass.roughness = 0.06
 		_glass.metallic_specular = 1.0
+		# Dithered out right in front of the lens, like the rough chips.
+		_glass.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		_glass.distance_fade_min_distance = 0.1
+		_glass.distance_fade_max_distance = 0.35
 
 
 ## Plays the impact for `surface` (an impact look) on a surface facing
