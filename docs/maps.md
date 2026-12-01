@@ -164,6 +164,15 @@ stayed near black.
 
 ![Before (left) and after, High: the tall stack by the breach](media/warehouse-breach-stack-fill-before-after.jpg)
 
+Two more bake-only fills of the same kind: `BakedMezzStackFill` lifts the
+bowed stacks under the mezzanine on the side the player sees from the
+stairs (warm, firelight off the slab), and `BakedFeedSideFill` is the
+moonlit aisle's floor bouncing onto the die cutter's guard doors (cool),
+which read as a near-black brown panel. The Field's bare ground (worn soil,
+tracks and gravel in `shaders/warehouse_field.gdshader`) is only a little
+brighter than the dead grass round it: at twice its albedo the patches under
+the weeds read as pale grey slabs under the moon.
+
 ![Before (left) and after, Medium: the die cutter's side, the die-cut feed, the flexo line, and the stacks by the breach](media/warehouse-machine-runs-before-after.jpg)
 
 The paper-roll stacks unwrap one island a face (`unwrap="faces"`): Smart UV

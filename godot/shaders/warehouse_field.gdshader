@@ -27,10 +27,12 @@ void fragment() {
 	vec3 straw = vec3(0.68, 0.56, 0.42) * straw_value;
 	vec3 dead_weed = vec3(0.44, 0.39, 0.28) * straw_value;
 	vec3 grass = mix(straw, dead_weed, smoothstep(0.14, 0.90, paint.r)) * grass_tint;
-	vec3 soil = texture(dirt_albedo, ground / 2.5).rgb * vec3(0.42, 0.37, 0.32);
-	vec3 track = texture(track_albedo, ground / 2.1).rgb * vec3(0.55, 0.50, 0.45);
-	vec3 gravel = texture(gravel_albedo, ground / 2.8).rgb * vec3(0.48, 0.44, 0.40);
-	vec3 worn = mix(mix(soil, track, 0.38), gravel, smoothstep(0.18, 0.87, paint.r) * 0.62);
+	// Bare ground a little brighter than the dead grass, not twice it: the worn
+	// patches under the weeds read as pale grey slabs under the moon.
+	vec3 soil = texture(dirt_albedo, ground / 2.5).rgb * vec3(0.29, 0.255, 0.215);
+	vec3 track = texture(track_albedo, ground / 2.1).rgb * vec3(0.36, 0.325, 0.285);
+	vec3 gravel = texture(gravel_albedo, ground / 2.8).rgb * vec3(0.31, 0.285, 0.255);
+	vec3 worn = mix(mix(soil, track, 0.38), gravel, smoothstep(0.18, 0.87, paint.r) * 0.5);
 	float bare = smoothstep(0.20, 0.83, paint.g + straw_value * 0.17);
 	float slab_weight = smoothstep(0.22, 0.85, paint.b + 0.11 * straw_value);
 	vec3 cast = texture(slab_albedo, ground / 4.1).rgb;
