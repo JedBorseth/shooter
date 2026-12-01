@@ -154,9 +154,12 @@ void fragment() {
 	// mask is 12 px a metre; read across its narrow middle, so each track is a
 	// hard-edged band about a tyre wide (a wide soft ramp read as a blurred
 	// shadow), broken up where the rubber has worn off.
-	float tyre = smoothstep(0.5, 0.62, la.g) * mix(0.45, 1.0, m.b);
-	col *= 1.0 - 0.18 * tyre;
-	rough = mix(rough, rough * 0.7, smoothstep(0.0, 0.35, la.g));
+	float tyre = smoothstep(0.5, 0.62, la.g) * mix(0.3, 1.0, m.b);
+	col *= 1.0 - 0.12 * tyre;
+	// Polished only along the tracks themselves: a smoother band as wide as
+	// the mask's soft ramp caught the sun at a low angle as broad dark and
+	// pale smears across the slabs (steel_plates).
+	rough = mix(rough, rough * 0.85, smoothstep(0.4, 0.62, la.g));
 	// Damp round the drains and the culvert: darker and a little smoother.
 	col *= 1.0 - 0.3 * lb.b;
 	rough = mix(rough, rough * 0.6, lb.b);

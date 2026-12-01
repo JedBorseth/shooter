@@ -514,9 +514,11 @@ def hesco_run(b: Model, x0, x1, z0, z1, tiers=1, height=1.37, faces=("x-", "x+",
                 cx0, cx1, cz0, cz1 = x0 + k * step, x0 + (k + 1) * step, z0, z1
             else:
                 cx0, cx1, cz0, cz1 = x0, x1, z0 + k * step, z0 + (k + 1) * step
-            m = rng.uniform(0.72, 1.1)
-            shade = (m, m * rng.uniform(0.95, 1.0), m * rng.uniform(0.88, 1.0), 0.5 * rng.uniform(0.9, 1.1))
-            bulge = rng.uniform(0.04, 0.08)
+            # Cells a shade apart, no more: 0.72-1.1 drew a checkerboard of
+            # cells that read as a tiled wall at range.
+            m = rng.uniform(0.9, 1.02)
+            shade = (m, m * rng.uniform(0.97, 1.0), m * rng.uniform(0.93, 1.0), 0.5 * rng.uniform(0.9, 1.1))
+            bulge = rng.uniform(0.06, 0.1)
             sides = {
                 "x-": ((cx0, y0, cz1), (0, 0, cz0 - cz1), (0, y1 - y0, 0), (-1, 0, 0)),
                 "x+": ((cx1, y0, cz0), (0, 0, cz1 - cz0), (0, y1 - y0, 0), (1, 0, 0)),
@@ -1031,7 +1033,9 @@ def map_testing_dressing(b: Model):
     # on the slab (their collision is FiringPoint* in the scene).
     for k, z in enumerate(FIRING_POINTS):
         place(b, sandbag_wall, (FIRING_X, 0.0, z), PI / 2, length=1.4, layers=2, seed=60 + k)
-        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.03, z - 0.9, z + 0.9, "rubber_mat", bevel=0.01)
+        # 4 cm, so its top clears the 3 cm `ground` cut and it casts a shadow:
+        # at 3 cm it went into the shadowless floor mesh and read as a decal.
+        b.box(FIRING_X - 1.45, FIRING_X - 0.35, 0.0, 0.04, z - 0.9, z + 0.9, "rubber_mat", bevel=0.014)
         place(b, _floor_text, (FIRING_X - 2.0, 0.003, z), -PI / 2, -PI / 2, body=str(k + 1), size=0.55)
     # The range flag at the head of the armoury line.
     place(b, flag, (-7.0, 0.0, 7.6), 0.0, pole_h=3.4, w=0.9, h=0.55, seed=5)
