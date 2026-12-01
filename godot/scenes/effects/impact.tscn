@@ -30,6 +30,8 @@ resource_local_to_scene = true
 render_priority = 1
 shader = ExtResource("2_spark")
 shader_parameter/energy = 3.2
+shader_parameter/stretch = Vector2(1, 0.4)
+shader_parameter/vary = 0.55
 
 [sub_resource type="QuadMesh" id="Mesh_spark"]
 resource_local_to_scene = true
