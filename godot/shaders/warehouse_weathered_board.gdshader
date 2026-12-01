@@ -51,12 +51,14 @@ void fragment() {
 	vec3 albedo = texture(albedo_tex, UV).rgb * tint;
 	// Along the face: the top lies in xz, the sides stand in xy or zy.
 	vec2 p = abs(world_normal.y) > 0.5 ? world_pos.xz : vec2(world_pos.x + world_pos.z, world_pos.y);
-	// Water stains: soaked, darker board inside a tide line.
-	float wet = fbm(p * 1.4);
-	float stain = smoothstep(0.5, 0.56, wet);
-	float tide = 1.0 - smoothstep(0.0, 0.012, abs(wet - 0.5));
-	albedo *= mix(1.0, 0.58, stain);
-	albedo *= 1.0 - 0.32 * tide;
+	// Water stains: soaked, darker board, its edge a soft brown tide mark
+	// broken by a finer noise. A thin hard line along one fbm level drew
+	// swirling contour lines across the whole cap, like a map.
+	float wet = fbm(p * 0.9);
+	float stain = smoothstep(0.5, 0.62, wet);
+	float tide = (1.0 - smoothstep(0.0, 0.035, abs(wet - 0.5))) * smoothstep(0.45, 0.7, noise(p * 9.0 + 2.3));
+	albedo *= mix(1.0, 0.7, stain);
+	albedo *= 1.0 - 0.14 * tide;
 	// Soot blown on in smudges.
 	float soot = smoothstep(0.58, 0.78, fbm(p * 0.8 + 3.1));
 	albedo = mix(albedo, vec3(0.025, 0.022, 0.02), soot * 0.75);

@@ -255,9 +255,9 @@ Kino der Toten, and TranZit's smoky firelit dark) finished with photoreal wear
   roof edge, round the corner posts and in the odd patch, with runs down the
   panels; the scan tiled five times along the box had read as camouflage),
   the carton stacks left outdoors on the substation pad and the dock apron
-  with their cap boards soaked into tide-lined stains, sooted and dusted
+  with their cap boards soaked into stains with soft, broken tide marks, sooted and dusted
   with ash (`shaders/warehouse_weathered_board.gdshader`; they were clean tan
-  slabs), the Docks' burning barrel clear of the blue container's end (its
+  slabs, then a thin hard tide line along one noise level drew swirling contour lines), the Docks' burning barrel clear of the blue container's end (its
   live light has no shadow, and set just behind the container it lit a
   streak on the wet apron in front of it),
   plus floor scorch marks, wall soot plumes, blood pools, blood smears and
