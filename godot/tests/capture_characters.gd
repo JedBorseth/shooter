@@ -29,6 +29,8 @@ const BASE_HAIR := Vector3(0.0137, 0.0077, 0.0042)
 
 var _out := OS.get_environment("CAPTURE_DIR")
 var _stage := STAGE
+## Triangle meshes for `_clip_blockers`, per mesh.
+var _triangles := {}
 var _sets := OS.get_environment("CAPTURE_SETS")
 var _cover := OS.get_environment("CAPTURE_COVER")
 var _debug_draw := OS.get_environment("DEBUG_DRAW")
@@ -143,6 +145,45 @@ func _floor(_scene: Node, at: Vector3) -> float:
 
 func _space() -> PhysicsDirectSpaceState3D:
 	return root.get_world_3d().direct_space_state
+
+
+## Pushes the camera's near plane past any world geometry between `eye` and
+## a soldier standing at `feet`, so a pipe or post in the way of a turntable
+## view is cut away instead of filling the frame. Segments run to points over
+## the soldier's height and width and are tested against the drawn meshes'
+## triangles (pipework has no collision); hits within `keep` metres of the
+## soldier, and the soldier itself, stay.
+func _clip_blockers(
+	camera: Camera3D, eye: Vector3, feet: Vector3, keep: float, soldier: Node
+) -> void:
+	var reach := eye.distance_to(feet + Vector3.UP) - keep
+	var near := 0.05
+	var side := (feet - eye).cross(Vector3.UP).normalized()
+	var scenario := root.get_world_3d().scenario
+	for h: float in [0.15, 0.5, 0.95, 1.4, 1.75]:
+		for w: float in [-0.35, 0.0, 0.35]:
+			var to := feet + Vector3.UP * h + side * w
+			for id: int in RenderingServer.instances_cull_ray(eye, to, scenario):
+				var mesh := instance_from_id(id) as MeshInstance3D
+				if mesh == null or mesh.mesh == null or soldier.is_ancestor_of(mesh):
+					continue
+				if not _triangles.has(mesh.mesh):
+					_triangles[mesh.mesh] = mesh.mesh.generate_triangle_mesh()
+				var tri: TriangleMesh = _triangles[mesh.mesh]
+				var inv := mesh.global_transform.affine_inverse()
+				var from := eye
+				# Every surface of it along the segment, not just the first.
+				for i in 6:
+					var hit := tri.intersect_segment(inv * from, inv * to)
+					if hit.is_empty():
+						break
+					var at := mesh.global_transform * (hit["position"] as Vector3)
+					var d := eye.distance_to(at)
+					if d >= reach:
+						break
+					near = maxf(near, d + 0.25)
+					from = at + (to - eye).normalized() * 0.01
+	camera.near = minf(near, reach)
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
@@ -296,7 +337,9 @@ func _turntable() -> void:
 			var a := k * TAU / 8.0
 			var eye := _stage + Vector3(0, 1.1, 0) + Vector3(sin(a), 0, -cos(a)) * 4.6
 			camera.look_at_from_position(eye, _stage + Vector3(0, 0.95, 0))
+			_clip_blockers(camera, eye, _stage, 0.8, soldier)
 			await _shot("turn_%s_%d" % [TEAMS[team], k])
+			camera.near = 0.05
 		# The kit up close, from 1.25 m: the chest past the rifle, the radio
 		# side, the back, and the belt. Each is [angle, eye height, aim height].
 		var views := {
@@ -370,7 +413,11 @@ func _hands() -> void:
 					offset.x = -offset.x
 				var up := Vector3.FORWARD if view in ["top", "under"] else Vector3.UP
 				camera.look_at_from_position(at + offset, at, up)
+				# From above, the aiming soldier's head sits over the trigger
+				# hand: cut everything more than 12 cm over the wrist away.
+				camera.near = offset.length() - 0.12 if view == "top" else 0.05
 				await _shot("hand_%s_%s_%s" % [weapon, "right" if right else "left", view])
+				camera.near = 0.05
 	soldier.queue_free()
 	camera.queue_free()
 	await _close(scene)

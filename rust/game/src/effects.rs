@@ -42,10 +42,20 @@ pub const GROUP: &str = "combat_effects";
 /// The visual layer characters and first-person models draw on. Decals
 /// project onto every other layer.
 pub const NO_DECALS_LAYER: u32 = 1 << 1;
-/// What decals project onto: everything but [`NO_DECALS_LAYER`].
+/// The visual layer fired cases draw on. No decal projects onto them, and a
+/// gun's muzzle flash light leaves them out: a case leaving the port is a few
+/// centimetres from the flash light, whose inverse-square falloff lit it
+/// thirty times brighter than a wall a metre away, so the case nearest the
+/// camera blew out into a white ball (Call of Duty's brass catches the flash
+/// as a glint, never a glowing lamp). The sun and the map's lights still
+/// light them.
+pub const CASE_LAYER: u32 = 1 << 2;
+/// What a muzzle flash light lights: everything but [`CASE_LAYER`].
+pub const FLASH_LIGHT_CULL_MASK: u32 = 0xF_FFFF & !CASE_LAYER;
+/// What decals project onto: everything but [`NO_DECALS_LAYER`] and [`CASE_LAYER`].
 /// Group of nodes told about every impact: `struck(position, normal)`.
 const STRUCK_GROUP: &str = "struck";
-const DECAL_CULL_MASK: u32 = 0xF_FFFF & !NO_DECALS_LAYER;
+const DECAL_CULL_MASK: u32 = 0xF_FFFF & !NO_DECALS_LAYER & !CASE_LAYER;
 
 const IMPACT_SCENE: &str = "res://scenes/effects/impact.tscn";
 const EXPLOSION_SCENE: &str = "res://scenes/effects/explosion.tscn";
@@ -162,6 +172,13 @@ pub const TRACER_SPEED: f32 = 320.0;
 /// The streak's length and its core's true width (metres). The shader keeps
 /// the core at least three pixels wide at any range and draws a glow round it.
 pub const TRACER_LENGTH: f32 = 14.0;
+/// On a short path the streak is this share of the path, but never shorter
+/// than [`TRACER_MIN_LENGTH`]: a 14 m streak on a 10 m shot would light the
+/// whole path from muzzle to hit at once, a laser beam rather than a round
+/// in flight. Call of Duty's tracer is a short dash at close range
+/// (`cg_tracerLength` 160 units, about 4 m).
+const TRACER_PATH_SHARE: f32 = 0.4;
+const TRACER_MIN_LENGTH: f32 = 2.0;
 const TRACER_WIDTH: f32 = 0.018;
 /// The glow at a tracer's head (every preset: it is one small quad).
 const TRACER_HEAD_SHADER: &str = "res://shaders/tracer_head.gdshader";
@@ -401,8 +418,14 @@ pub fn blast_shake(distance: f32, size: f32) -> f32 {
 /// stops at the end of the path and the tail follows it in.
 pub fn tracer_span(travelled: f32, distance: f32) -> (f32, f32) {
     let head = travelled.min(distance);
-    let tail = (travelled - TRACER_LENGTH).clamp(0.0, distance);
+    let tail = (travelled - tracer_length(distance)).clamp(0.0, distance);
     (tail, head)
+}
+
+/// How long a tracer's streak is on a path `distance` long (metres): the
+/// full [`TRACER_LENGTH`] from 35 m out, a shorter dash on shorter shots.
+pub fn tracer_length(distance: f32) -> f32 {
+    (distance * TRACER_PATH_SHARE).clamp(TRACER_MIN_LENGTH, TRACER_LENGTH)
 }
 
 /// One pooled tracer in flight.
@@ -924,6 +947,7 @@ impl CombatEffects {
         let index = if self.cases.len() < budget {
             let mut node = MeshInstance3D::new_alloc();
             node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            node.set_layer_mask(CASE_LAYER);
             self.base_mut().add_child(&node);
             self.cases.push(Case {
                 node,
@@ -1619,6 +1643,14 @@ mod tests {
         // Arrived: the head waits at the hit while the tail runs in.
         assert_eq!(tracer_span(103.0, 100.0), (103.0 - TRACER_LENGTH, 100.0));
         assert_eq!(tracer_span(100.0 + TRACER_LENGTH, 100.0).0, 100.0);
+        // A short shot never lights its whole path at once.
+        assert_eq!(tracer_length(10.0), 4.0);
+        assert_eq!(tracer_length(2.0), TRACER_MIN_LENGTH);
+        assert_eq!(tracer_length(300.0), TRACER_LENGTH);
+        for travelled in [3.0_f32, 6.0, 10.0, 13.0] {
+            let (tail, head) = tracer_span(travelled, 10.0);
+            assert!(head - tail <= 4.0 + 1e-4, "{travelled}: {tail}..{head}");
+        }
     }
 
     #[test]

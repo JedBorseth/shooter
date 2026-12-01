@@ -259,6 +259,11 @@ static func apply(
 	# lens's sharpening wins back its softness. FSR 2 does the
 	# same job when the picture is upscaled.
 	viewport.use_taa = p["taa"] and not temporal
+	# Temporal AA blends a thin, fast streak into the sky behind it, so a far
+	# tracer fades to a broken hair; its shader widens its pixel floor then.
+	RenderingServer.global_shader_parameter_set(
+		&"temporal_aa", 1.0 if temporal or viewport.use_taa else 0.0
+	)
 	viewport.positional_shadow_atlas_size = p["positional_atlas"]
 	viewport.mesh_lod_threshold = p["lod_threshold"]
 	viewport.anisotropic_filtering_level = p["anisotropic"]

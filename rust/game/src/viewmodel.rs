@@ -890,6 +890,9 @@ const PRESS_CHECK: [(f32, f32); 4] = [(0.5, 0.0), (0.64, 1.0), (0.72, 1.0), (0.8
 impl INode3D for WeaponView {
     fn ready(&mut self) {
         self.id = WeaponId::by_key(&self.weapon.to_string());
+        // Fired cases fly by the muzzle: the flash would blow them out white.
+        self.flash_light
+            .set_cull_mask(effects::FLASH_LIGHT_CULL_MASK);
         if self.world_model {
             self.ready_world();
             if let Some(pending) = self.pending_attachments.take() {
@@ -2312,12 +2315,30 @@ fn casing_mesh(name: &str, shader: &Gd<Shader>) -> Option<Gd<Mesh>> {
     let mut mesh = source?.duplicate_resource().try_cast::<Mesh>().ok()?;
     for surface in 0..mesh.get_surface_count() {
         if let Some(material) = mesh.surface_get_material(surface) {
-            mesh.surface_set_material(surface, &viewmodel_material(&material, shader, 1.0));
+            // See VIEW_CASE_TINT.
+            let mut case = viewmodel_material(&material, shader, 1.0);
+            case.set_shader_parameter("use_maps", &false.to_variant());
+            case.set_shader_parameter("albedo", &VIEW_CASE_TINT.to_variant());
+            case.set_shader_parameter("roughness", &VIEW_CASE_ROUGHNESS.to_variant());
+            case.set_shader_parameter("metallic", &1.0_f32.to_variant());
+            case.set_shader_parameter("own_lights", &0.0_f32.to_variant());
+            mesh.surface_set_material(surface, &case);
         }
     }
     CASES.with(|c| c.borrow_mut().insert(name.to_string(), mesh.clone()));
     Some(mesh)
 }
+
+/// A fired case in the first-person view flies a hand's width from the lens,
+/// often end-on. Drawn from its maps (polished brass, F0 about 0.85,
+/// roughness 0.2) and lit by the weapon's own key as well as the scene, it
+/// mirrored the sun and sky into a white ball that bloomed round the case's
+/// mouth, a black sliver in it. It draws instead with a plain brass tint over
+/// its colour map, a softer polish, and the scene's light only, like the
+/// world's case it becomes 0.09 s later (`SHELL_HANDOFF`), which keeps its
+/// full polish and glints in the sun as it tumbles.
+const VIEW_CASE_TINT: Color = Color::from_rgb(0.8, 0.68, 0.42);
+const VIEW_CASE_ROUGHNESS: f32 = 0.35;
 
 /// A casing: a small cylinder drawn with the viewmodel shader.
 fn shell_mesh(shader: &Gd<Shader>, color: Color, size: Vector2) -> Gd<CylinderMesh> {
@@ -3144,6 +3165,8 @@ impl ViewmodelRig {
             mesh.set_cast_shadows_setting(
                 godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
             );
+            // Out of the muzzle flash light's reach, like the world's cases.
+            mesh.set_layer_mask(effects::CASE_LAYER);
             self.base_mut().add_child(&mesh);
             self.shells.push(Shell {
                 mesh,

@@ -40,6 +40,10 @@ const float GLOSS_REMAP = 0.5;
 // bare steel): they read by their colour, and a sky sheen on them reads as
 // varnished plastic or stainless.
 const float STUDIO_LIGHT_FINISH = 0.3;
+// How much of the weapon's own lights (the key and the studio specular,
+// viewmodel_key.gdshaderinc) the surface takes. The first-person view's fired
+// cases take none (`casing_mesh` in rust/game/src/viewmodel.rs).
+uniform float own_lights : hint_range(0.0, 1.0) = 1.0;
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 1.0;
 // Models coloured by their vertices (Blender gear, such as the charge).
@@ -122,12 +126,12 @@ void fragment() {
 	}
 	SPECULAR = 0.5 * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a) * mix(0.1, 1.0, open_face);
 	EMISSION = glow;
-	if (viewmodel_key.w > 0.0) {
-		EMISSION += viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
+	if (viewmodel_key.w > 0.0 && own_lights > 0.0) {
+		EMISSION += own_lights * viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
 	}
 	// The studio lights read the normal map at 60 %: its grain and the
 	// micro-detail would break their highlights into sparkle.
 	vec3 studio_n = normalize(mix(NORMAL, n, 0.6));
-	EMISSION += studio_share
+	EMISSION += own_lights * studio_share
 			* viewmodel_studio_light(studio_n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
 }
