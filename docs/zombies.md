@@ -998,7 +998,9 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   `rust/game/src/character/rig.rs`): a hot core in a soft halo, pulled 3.5 cm
   toward the camera so lids and brow do not swallow it, depth tested, and
   never under about 3 pixels across, so a zombie's eyes still read at 15 to
-  30 m in the dark. They go out when it dies. Zombies also carry a faint warm
+  30 m in the dark (measured through the projection, as the tracers are:
+  until 2026-11-30 its pixel size came out 10 to 40 times too small, so the
+  floor never held), dimmed a little as they are drawn past their true size. They go out when it dies. Zombies also carry a faint warm
   rim of the fire-lit sky (`palette.rs`), so a body in moonlight or shade
   keeps its silhouette.
 - **Sound.** The OpenGameArt CC0 recordings supply zombie groans, attacks,
