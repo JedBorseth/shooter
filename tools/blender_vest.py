@@ -889,9 +889,16 @@ def radio(name: str, centre: Vector, frame: Matrix, **props) -> list:
     # its 15 cm whip stood up beside the armpit, and the sleeve came down
     # over it in a crouch (its tip showed through as a black slit on the
     # shoulder). Clear of the shirt in every pose by the skinned meshes.
+    # A squad radio's short "rubber duck" whip, not a 13 cm rod: a ferrule
+    # on the radio's top, then a tapered whip to a rounded tip, about 6 cm
+    # in all on the same heading. From behind, the long rod rose from behind
+    # the arm at shoulder-blade height and read as a stray rod.
     base = top + m @ Vector((0.012, 0.004, 0.045))
-    out.append(gear.cylinder(f"{name}_antenna", base, base + m @ Vector((0.085, -0.085, 0.06)), 0.0035, "metal", "polymer",
-                             segments=6, **props))
+    heading = (m @ Vector((0.085, -0.085, 0.06))).normalized()
+    a, b, c, d = (base + heading * t for t in (0.0, 0.015, 0.040, 0.060))
+    out.append(gear.cylinder(f"{name}_antenna_ferrule", a, b, 0.0055, "metal", "polymer", segments=10, **props))
+    out.append(gear.cylinder(f"{name}_antenna", b, c, 0.0040, "metal", "polymer", segments=8, **props))
+    out.append(gear.cylinder(f"{name}_antenna_tip", c, d, 0.0031, "metal", "polymer", segments=8, **props))
     return out
 
 
