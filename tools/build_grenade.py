@@ -447,7 +447,8 @@ STENCIL_PALE = (0.78, 0.76, 0.68)
 # Where each grenade rubs (`rubbed` in tools/weapon_finish.py): a grenade
 # lives on a vest, in a pouch, and in the hand, so its paint wears thin to
 # the steel where it bears: the frag's bottom and its widest girth, a can's
-# bottom rim and its flats either side. `handled`: the palm round it.
+# bottom rim and its flats either side. (No `handled`: its polish turned the
+# frag's enamel into a glossy, plastic-looking hotspot.)
 FRAG_RUB = [((0.0, 0.0, -BODY_RADIUS), 0.03)] + [
     ((BODY_RADIUS * math.cos(a), BODY_RADIUS * math.sin(a), -0.004), 0.024)
     for a in (math.radians(d) for d in (30.0, 150.0, 250.0))
@@ -471,7 +472,6 @@ FINISHES = {
     "frag": {
         "rubbed": FRAG_RUB,
         "rub_flat": GRENADE_RUB,
-        "handled": [((0.0, -BODY_RADIUS, -0.004), 0.05)],
         "wear_radius": 0.0014,
         "scratch_depth": 0.15,
         "stencils": [
@@ -486,7 +486,6 @@ FINISHES = {
     "flash": {
         "rubbed": can_rub(FLASH_RADIUS, FLASH_LENGTH),
         "rub_flat": GRENADE_RUB,
-        "handled": [((0.0, -FLASH_RADIUS, FUSE_BASE - FLASH_LENGTH * 0.4), 0.05)],
         "wear_radius": 0.0012,
         "scratch_depth": 0.15,
         "stencils": [
@@ -497,7 +496,6 @@ FINISHES = {
     "smoke": {
         "rubbed": can_rub(SMOKE_RADIUS, SMOKE_LENGTH),
         "rub_flat": GRENADE_RUB,
-        "handled": [((0.0, -SMOKE_RADIUS, FUSE_BASE - SMOKE_LENGTH * 0.4), 0.05)],
         "wear_radius": 0.0014,
         "scratch_depth": 0.15,
         "stencils": [
