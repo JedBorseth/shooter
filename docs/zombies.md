@@ -1015,7 +1015,9 @@ headshots, and ping, as in Black Ops' co-op board. The dead show faint.
   shader adds the missing skylight itself (`night_fill` in
   `shaders/character.gdshader`, `ZOMBIE_NIGHT_FILL` in `palette.rs`): its
   albedo lit by the moonlit sky's colour at 0.18 of its strength, more on
-  what faces up, kept out of creases by the baked occlusion. In shade and
+  what faces up, kept out of creases by the baked occlusion, and half that
+  on skin (the drained skin is pale: at the cloth's share faces and hands
+  read chalky, as if they glowed). In shade and
   moonlight a zombie now reads as a dim, cold figure (crop luma 10 to about
   17 of 255; the floor beside it is 50); by a fire the fire's warmth stays
   on its front (at 0.25 and a bluer sky the fill washed a fire-lit front

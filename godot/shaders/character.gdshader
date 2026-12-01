@@ -310,7 +310,10 @@ void fragment() {
 	}
 	if (night_fill_energy > 0.0 && role != EYES) {
 		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
-		glow += ALBEDO * night_fill * night_fill_energy * (0.55 + 0.45 * clamp(up * 0.5 + 0.5, 0.0, 1.0)) * orm.r;
+		// Half on skin: the drained skin is pale, and at the cloth's share
+		// faces and hands read chalky, as if they glowed.
+		float share = skin ? 0.5 : 1.0;
+		glow += ALBEDO * night_fill * night_fill_energy * share * (0.55 + 0.45 * clamp(up * 0.5 + 0.5, 0.0, 1.0)) * orm.r;
 	}
 	if (rim_energy > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 6.0);
