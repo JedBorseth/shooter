@@ -496,6 +496,19 @@ def glasses(head_centre: Vector, eye_z: float, face_front: float, head_size: Vec
 BALACLAVA, GAITER, LOWER_FACE, UPPER_HEAD = 1, 2, 3, 4
 # How far over the nose's base the gaiter (and the skin it replaces) is cut.
 GAITER_LINE = 0.014
+# Over the nose the cut rises in a shallow peak, this much higher in the
+# middle and level again this far either side: the glasses' lens lifts in a
+# notch over the nose, and under a level cut a wedge of skin showed in it.
+# The peak is not cut into the mesh (that cost 240 triangles over the
+# soldier's budget): faces go by their centres, and the cover's edge is
+# smoothed and tucked in anyway.
+GAITER_NOSE_RISE = 0.009
+GAITER_NOSE_HALF = 0.017
+
+
+def gaiter_line(x, nose_z: float):
+    """The gaiter's cut height at `x` across the face."""
+    return nose_z + GAITER_LINE + GAITER_NOSE_RISE * np.clip(1.0 - np.abs(x) / GAITER_NOSE_HALF, 0.0, 1.0)
 
 
 def split_by_faces(obj, keep_faces: np.ndarray, name: str):
@@ -542,7 +555,7 @@ def split_head(head, eye_z: float, nose_z: float):
     bm.free()
     centres = np.array([tuple(p.center) for p in me.polygons])
     normals = np.array([tuple(p.normal) for p in me.polygons])
-    lower = centres[:, 2] < nose_z + GAITER_LINE
+    lower = centres[:, 2] < gaiter_line(centres[:, 0], nose_z)
     slot = (np.abs(centres[:, 0]) < side) & (centres[:, 2] > bottom) & (centres[:, 2] < top)
     window = (~lower) & (normals[:, 1] < -0.1) & slot
     upper = ~(lower | window)
