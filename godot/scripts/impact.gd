@@ -8,12 +8,15 @@ extends Node3D
 ## sparks, chosen by the surface that was hit (`surface` metadata on the
 ## collider). On flesh: a spray of mist and droplets fanned out of the exit
 ## side, dark, lit blood droplets thrown out along the round and back toward
-## the shooter, a red mist bursting back toward the shooter (drawn a quarter
-## of a metre toward the camera, so the body does not hide it), and a longer
-## spray of mist out along the round. Pooled and reused by `CombatEffects`
-## (`rust/game/src/effects.rs`), which also keeps the bullet holes and blood
-## spatter; the sound plays from the shot tracer's pooled voices
-## (`bullets.rs`), not from here.
+## the shooter, a red mist bursting back toward the shooter (drawn 45 cm
+## toward the camera, in front of the arms and weapon, so the body neither
+## hides it nor cuts it into patches), and a longer spray of mist out along
+## the round. Near, these are small (a 0.4 m mist, as a Call of Duty hit
+## puff at 5 to 10 m covers the wound and its exit, not the whole body); far
+## off they are drawn bigger (`min_view`), so a hit at 30 m still reads.
+## Pooled and reused by `CombatEffects` (`rust/game/src/effects.rs`), which
+## also keeps the bullet holes and blood spatter; the sound plays from the
+## shot tracer's pooled voices (`bullets.rs`), not from here.
 
 ## Shares the explosion's chip mesh.
 const EXPLOSION := preload("res://scripts/explosion.gd")
@@ -31,7 +34,11 @@ const BLOOD_JET_LIFETIME := 0.42
 ## The blood spray's colour (lit, so brighter than the blood itself) and its
 ## size against the burst's quad.
 const BLOOD_JET_COLOR := Color(0.34, 0.03, 0.022, 0.75)
-const BLOOD_JET_SCALE := 0.65
+const BLOOD_JET_SCALE := 0.45
+## Metres the blood spray is drawn toward the camera: in front of the arms
+## and weapon held out ahead of a chest hit, so the body never cuts its
+## card into a red patch with the body's own outline.
+const BLOOD_PULL := 0.45
 ## The least angle (radians) the blood spray spans on screen: past about
 ## 10 m it is drawn bigger, so a hit at 30 m still reads, as Call of Duty's
 ## hit puffs do.
@@ -210,13 +217,13 @@ func setup(
 		# along the round, gone in under half a second.
 		# Three of them fanned out of the exit side, so from behind the round
 		# (the shooter's view) the spray bursts out round the hit instead
-		# of pointing away end-on; drawn a quarter of a metre toward the
-		# camera, so the body does not hide it.
+		# of pointing away end-on; drawn toward the camera (`BLOOD_PULL`),
+		# so the body does not hide it.
 		_jet.visible = true
 		_jet.lifetime = BLOOD_JET_LIFETIME
 		_jet.amount_ratio = 1.0
 		_jet.set_instance_shader_parameter(&"variant", 4.0)
-		_jet.set_instance_shader_parameter(&"pull", 0.25)
+		_jet.set_instance_shader_parameter(&"pull", BLOOD_PULL)
 		_jet.set_instance_shader_parameter(&"min_view", BLOOD_MIN_VIEW)
 		_jet.set_instance_shader_parameter(&"thin_floor", BLOOD_THIN_FLOOR)
 		_jet.set_instance_shader_parameter(&"self_lit", BLOOD_SELF_LIT)

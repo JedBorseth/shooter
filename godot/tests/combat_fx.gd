@@ -202,6 +202,14 @@ func _place(yaw: float, pitch: float) -> void:
 	_player.set_look(_yaw(yaw), pitch)
 
 
+## The firefight's frames saved: FX_FF_SHOTS (comma list), or 6, 30 and 60.
+func _firefight_shots() -> Array:
+	var env := OS.get_environment("FX_FF_SHOTS")
+	if env.is_empty():
+		return [6, 30, 60]
+	return Array(env.split(",")).map(func(v: String) -> int: return int(v))
+
+
 func _frames(count: int) -> void:
 	for i in count:
 		await process_frame
@@ -410,7 +418,7 @@ func _capture() -> void:
 			_remote_fire()
 			_place(AIM_YAW, AIM_PITCH)
 			await process_frame
-			if i == 6 or i == 30 or i == 60:
+			if i in _firefight_shots():
 				await _shot("%s_firefight_%02d" % [preset, i])
 		Input.action_release("fire")
 		# The barrel's wisp after the burst, then the holes it left.
