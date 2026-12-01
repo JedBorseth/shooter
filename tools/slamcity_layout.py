@@ -385,8 +385,11 @@ class Wall:
         mid = face - self.out * 0.07
         t0, t1 = mid - 0.035, mid + 0.035
         w = 0.05
-        for b0, b1, c0, c1 in ((a0, a1, y0, y0 + w), (a0, a1, y1 - w, y1), (a0, a0 + w, y0, y1),
-                               (a1 - w, a1, y0, y1)):
+        # The bottom bar has no top face and no bevel: seen from the street
+        # its sunlit top, a few centimetres deep and nearly edge-on, broke
+        # into a dotted white seam along the sill (as the dados' tops did).
+        self._box(a0, a1, y0, y0 + w, t0, t1, look, detail=True, faces=("x-", "x+", "z-", "z+", "y-"))
+        for b0, b1, c0, c1 in ((a0, a1, y1 - w, y1), (a0, a0 + w, y0, y1), (a1 - w, a1, y0, y1)):
             self._box(b0, b1, c0, c1, t0, t1, look, bevel=0.005, detail=True)
         am = (a0 + a1) / 2
         if a1 - a0 > 1.2:
