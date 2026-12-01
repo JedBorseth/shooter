@@ -671,8 +671,10 @@ LOOKS.update({
     "culvert_lining": _t("corrugated", 1.2, (0.74, 0.75, 0.7), metal=0.0, rough=1.3, grime=0.0),
     # The culvert's cast invert, silted at its walls.
     "culvert_invert": _t("concrete_stained", 1.4, (0.66, 0.64, 0.6), grime=0.0),
-    "sand_drift": {"color": (0.44, 0.4, 0.32), "rough": 0.95, "metal": 0},
-    "culvert_damp": {"color": (0.4, 0.38, 0.35), "rough": 0.5, "metal": 0},
+    # Silt and the damp channel in the invert's own concrete (one material),
+    # tinted: as plain colours they read as flat placeholder strips.
+    "culvert_silt": _t("concrete_stained", 1.4, (0.76, 0.68, 0.53), grime=0.0),
+    "culvert_wet": _t("concrete_stained", 1.4, (0.46, 0.45, 0.43), rough=0.6, grime=0.0),
     "tower_steel": _t("painted_metal", 2.0, (0.27, 0.29, 0.21), metal=0.5, rough=0.9, grime=0.3),
     "tower_panel": _t("corrugated", 1.5, (0.24, 0.38, 0.58), metal=0.5, grime=0.3),
 })
@@ -734,7 +736,7 @@ def _ramp_supports(b: Model, angle, centre):
         for x in (-1.75, 1.75):
             b.box(centre[0] + x - 0.05, centre[0] + x + 0.05, 0.012, y_u + 0.02, z_u - 0.05, z_u + 0.05,
                   "tower_steel", bevel=0.004)
-            b.box(centre[0] + x - 0.12, centre[0] + x + 0.12, 0.0, 0.012, z_u - 0.12, z_u + 0.12, "steel_galv",
+            b.box(centre[0] + x - 0.12, centre[0] + x + 0.12, 0.0, 0.012, z_u - 0.12, z_u + 0.12, "tower_steel",
                   detail=True)
         feet.append((y_u, z_u))
     for x in (-1.75, 1.75):
@@ -803,8 +805,8 @@ def map_testing_area(b: Model):
     # shaded-over colour.
     b.box(-10.98, -9.02, 0.0, 0.02, -19.85, -16.15, "culvert_invert", bevel=0.005)
     for x0, x1 in ((-10.98, -10.78), (-9.22, -9.02)):
-        b.box(x0, x1, 0.02, 0.026, -19.85, -16.15, "sand_drift", detail=True)
-    b.box(-10.12, -9.88, 0.02, 0.0215, -19.85, -16.15, "culvert_damp", detail=True)
+        b.box(x0, x1, 0.02, 0.026, -19.85, -16.15, "culvert_silt", detail=True)
+    b.box(-10.12, -9.88, 0.02, 0.0215, -19.85, -16.15, "culvert_wet", detail=True)
     # The headwalls stand 2 cm proud of the box's ends, so their faces never
     # share a plane with it.
     for z0, z1 in ((-20.02, -19.85), (-16.15, -15.98)):

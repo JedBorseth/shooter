@@ -364,8 +364,9 @@ top, with galvanised coil joints; the mesh is in their texture
 (`tools/range_hesco_texture.py`, from the canvas scan). The silhouettes'
 faces are printed (`tools/range_target_texture.py`): the practical-shooting
 zones on tan cardboard, shot and patched, four variants. The mesh's wires are
-dull weathered zinc close to the fabric's own value, so at range the cells
-read as quilted fabric, not a dark tile grid. The control tower's cab is
+dull weathered zinc close to the fabric's own value, and each cell's bulge is
+smooth-shaded (flat-shaded, its grid of quads drew a mosaic of facets), so at
+range the cells read as filled fabric, not a tiled wall. The control tower's cab is
 glazed with tinted glass over a furnished room (range-control desks with
 radios, monitors and log books, chairs, a key cabinet), so from the range
 below you see through it to the sky beyond; the site office's windows show
@@ -377,7 +378,7 @@ from its mouths; two weak fill lights inside it (`BakedLights`, baked only,
 removed in game by `scripts/baked_lights.gd`) stand in for the bounce a
 1.4 m tube gets off the sunlit slab, which the bake undercounted, so the
 crawl reads as corrugated steel instead of a black hole. Every slab is a
-pour of its own: the floor shader varies each one's tone by up to 20% and
+pour of its own: the floor shader varies each one's tone by up to 32% and
 tints some cooler and greyer, some warmer, and a sixth are newer patch
 pours.
 
@@ -408,7 +409,11 @@ anything meets the slab, the vehicle route's tyre tracks, spalled slab corners,
 oil, and damp round the drains and culvert. At 12 px a metre a track's mask is
 a soft ramp; the shader reads only its narrow middle, so each track is a
 hard-edged band about a tyre wide, worn patchy (read across the whole ramp,
-the tracks and the oil's halo looked like blurred shadows). Rerun
+the tracks and the oil's halo looked like blurred shadows). Stains live
+only in these masks: the per-slab vertex shading carries each slab's tone and
+the grime toward the walls, but no patches (a patch a few metres across,
+sampled at a 4 m slab's corners, smeared across its two triangles as soft
+diagonal streaks). Rerun
 the tool after moving anything on the floor. The lightmap bakes at high quality
 with four bounces at 1.5 times the import's texel density, and the sun's
 indirect energy (2.2) lifts the bake's 2.0 a little past the 2.9 `looks.gd`
