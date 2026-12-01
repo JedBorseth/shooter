@@ -449,9 +449,12 @@ STENCIL_PALE = (0.78, 0.76, 0.68)
 # the steel where it bears: the frag's bottom and its widest girth, a can's
 # bottom rim and its flats either side. (No `handled`: its polish turned the
 # frag's enamel into a glossy, plastic-looking hotspot.)
+# The girth rubs sit fore and aft (0 and 180 degrees), clear of the stencils
+# at +-90: one at 250 wore a bare patch through the lettering on the side the
+# player sees.
 FRAG_RUB = [((0.0, 0.0, -BODY_RADIUS), 0.03)] + [
-    ((BODY_RADIUS * math.cos(a), BODY_RADIUS * math.sin(a), -0.004), 0.024)
-    for a in (math.radians(d) for d in (30.0, 150.0, 250.0))
+    ((BODY_RADIUS * math.cos(a), BODY_RADIUS * math.sin(a), -0.004), 0.02)
+    for a in (math.radians(d) for d in (0.0, 180.0))
 ]
 
 
@@ -461,11 +464,18 @@ FRAG_RUB = [((0.0, 0.0, -BODY_RADIUS), 0.03)] + [
 GRENADE_RUB = 1.4
 
 
-def can_rub(radius, length):
+def can_rub(radius, length, flats=True):
+    """A can's rubs: its bottom rim, and either its flats either side (the
+    flashbang's grey paint) or its top rim. An M18-style smoke can wears at
+    its rims, where it is dropped and knocked; rubbed flats wore two broad
+    pale patches straight through its stencils, read as pasted-on blotches."""
     bottom = FUSE_BASE - length
-    return [((radius * math.cos(a), radius * math.sin(a), bottom + 0.002), radius * 1.1)
-            for a in (math.radians(d) for d in (0.0, 120.0, 240.0))] + [
-        ((0.0, s * radius, bottom + length * 0.45), length * 0.35) for s in (-1.0, 1.0)]
+    rubs = [((radius * math.cos(a), radius * math.sin(a), bottom + 0.002), radius * 1.1)
+            for a in (math.radians(d) for d in (0.0, 120.0, 240.0))]
+    if flats:
+        return rubs + [((0.0, s * radius, bottom + length * 0.45), length * 0.35) for s in (-1.0, 1.0)]
+    return rubs + [((radius * math.cos(a), radius * math.sin(a), FUSE_BASE - 0.002), radius * 0.7)
+                   for a in (math.radians(d) for d in (60.0, 200.0, 320.0))]
 
 
 FINISHES = {
@@ -494,9 +504,10 @@ FINISHES = {
         ],
     },
     "smoke": {
-        "rubbed": can_rub(SMOKE_RADIUS, SMOKE_LENGTH),
+        "rubbed": can_rub(SMOKE_RADIUS, SMOKE_LENGTH, flats=False),
         "rub_flat": GRENADE_RUB,
-        "wear_radius": 0.0014,
+        # Chipped edges carry its wear (its flats are no longer rubbed).
+        "wear_radius": 0.0018,
         "scratch_depth": 0.15,
         "stencils": [
             {"text": "SMOKE\nWHITE", "angle": a, "z": FUSE_BASE - SMOKE_LENGTH * 0.52, "size": 0.0085,
