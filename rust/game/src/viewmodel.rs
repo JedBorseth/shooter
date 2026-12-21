@@ -3409,13 +3409,18 @@ impl ViewmodelRig {
         } else if frame.ads < self.last_ads && self.last_ads >= 0.999 {
             sounds.push("ads_out");
         }
-        // The end of a sprint: the weapon comes back up into the hands, a
-        // cloth settle and a handling clack (Modern Warfare's sprint-out), if
-        // it had gone down. A switch or a draw plays its own sound instead.
-        let sprint_ended = self.was_sprinting && !frame.sprinting;
+        // A sprint: the hands shift on the weapon as it goes down, and it comes
+        // back up into them at the end, a cloth settle and a handling clack
+        // (Modern Warfare's sprint-in and sprint-out). Each plays only if the
+        // weapon was in the other place, so tapping sprint does not rattle. A
+        // switch or a draw plays its own sound instead.
+        let sprint_sound = match (self.was_sprinting, frame.sprinting) {
+            (false, true) if self.sprint_blend < 0.3 => Some("sprint_in"),
+            (true, false) if self.sprint_blend > 0.5 => Some("sprint_out"),
+            _ => None,
+        };
         self.was_sprinting = frame.sprinting;
-        if sprint_ended
-            && self.sprint_blend > 0.5
+        if let Some(name) = sprint_sound
             && frame.visible
             && !frame.on_ladder
             && !frame.put_away
@@ -3424,7 +3429,7 @@ impl ViewmodelRig {
                 ViewAction::Lowering(_) | ViewAction::Raising(_) | ViewAction::FirstRaise { .. }
             )
         {
-            sounds.push("sprint_out");
+            sounds.push(name);
         }
         // A throw: the pin comes out, then the lever flies off as it goes.
         let throw = match frame.action {

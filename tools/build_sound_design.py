@@ -73,6 +73,10 @@ SOURCES: dict[str, ra.Source] = {
     "stairs": _preview(451864, "kyles", "footsteps shoes metal stairs up down resonate.flac", "451864_612689", "e478eed1beb5b0d2d7fe99c880f9d02b559dd92a11e78a48b18b1c62d4d477e9"),
     "plate": _preview(834029, "IENBA", "Footsteps On Metal", "834029_9616576", "8d994d6e9f7af132e6b6d772e1232b4a13bd9ad3a8ecdc8ea51772c8b282f6ed"),
     "runner": _preview(554907, "Nox_Sound", "Male_Breath_Fast_Loop_Stereo.wav", "554907_9250976", "cdd17a4317a5ba265325cc2a01784b380e18b3328c17cf2f265dd6b57bc423c5"),
+    "gasp": _preview(163383, "Under7dude", "Heavy Breathing", "163383_2943714", "58a22d1013cf25c52bcc68e62a5e2f9d7b8c15b8aa7460a7dc3a1e4986e0ea82"),
+    "nylon": _preview(658410, "IENBA", "Nylon Jacket or Raincoat", "658410_9616576", "e020d697f0491f7f29fc242b188ca590d9e593749a9c9d983f4d410cc492b6c0"),
+    "rattle": _preview(719241, "serøutōnin--deprivəd", "A rifle being moved around and rattled constantly", "719241_7157894", "12f09d93f09b00e2c58519e6489e06c0b6bdc1f1f72d2190cff40467bd6037b5"),
+    "hardware": _preview(393732, "jackthemurray", "AR15 M4 Gun Hardware Magazine Movement Sounds", "393732_5618682", "ed97e7f463b2d91c20ecaaf674d13554ac6e6966c6eac1c8134679d3105eb8a1"),
     "deck1": _blond(778399, "Boots_On_Hollow_Metal_Deep_01", "42f99898de941da4bc13b72810cac17a3f134bdfbf04d846e7514bec63ed089d"),
     "deck3": _blond(778401, "Boots_On_Hollow_Metal_Deep_03", "c17c1882170a25c8917770cd1d66d01141ea76a9c4053380ffa4070c216be7bf"),
     "deck4": _blond(778402, "Boots_On_Hollow_Metal_Deep_04", "385afec36eeed5c425be9d72369784153fa40d22515289f287cbf8dcd7067607"),
@@ -119,6 +123,9 @@ SETS: dict[str, Set] = {
     "metal": Set("footsteps/metal", -24.0, 0.5, 0.06, -6.0, 0.31),
     "breath_in": Set("player/breath_in", -16.8, 0.5, 0.08, -23.0, 0.42),
     "breath_out": Set("player/breath_out", -16.0, 0.5, 0.08, -23.0, 0.42),
+    "breath_hurt_in": Set("player/breath_hurt_in", -16.8, 0.5, 0.08, -20.0, 0.9),
+    "breath_hurt_out": Set("player/breath_hurt_out", -16.0, 0.5, 0.08, -20.0, 0.9),
+    "sprint_in": Set("foley/sprint_in", -22.0, 0.5, 0.06, -6.0, 0.8),
 }
 
 #: The band a footstep is placed by.

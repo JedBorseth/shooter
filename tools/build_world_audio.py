@@ -36,7 +36,7 @@ a short reflection tail), plus new grass, tile, gravel, and carpet sets.
 
 ``player`` synthesizes the feedback and body sounds, seeded: hit, headshot,
 and kill markers (a dry tick, a struck-helmet ring, a thump and short ding),
-a heartbeat, hurt breathing, and a death fall. The jump,
+a heartbeat, and a death fall. The jump,
 landing, mantle, vault, and sprint-out are real recordings
 (tools/build_movement_audio.py).
 
@@ -656,27 +656,6 @@ def heartbeat(rng: np.random.Generator) -> np.ndarray:
     return normalized(out, 0.95)
 
 
-def breath_sound(rng: np.random.Generator, seconds: float, inhale: bool, heavy: float) -> np.ndarray:
-    """Air through the mouth: noise through vowel-like resonances; `heavy`
-    0 to 1 lowers the formants, roughens it, and adds a little voice."""
-    n = int(seconds * RATE)
-    noise = rng.standard_normal(n)
-    out = np.zeros(n)
-    f1 = rng.uniform(650, 850) * (1 - 0.15 * heavy)
-    f2 = rng.uniform(1_800, 2_300) * (1 - 0.1 * heavy)
-    for centre, width, amp in ((f1, 0.35, 1.0), (f2, 0.3, 0.55), (5_000, 0.45, 0.25)):
-        out += amp * bandpass(noise, centre * (1 - width), centre * (1 + width))
-    t = np.linspace(0, 1, n)
-    if inhale:
-        shape = np.sin(np.pi * t**0.7) ** 1.4
-    else:
-        shape = np.sin(np.pi * np.minimum(t * 3.0, 1.0) / 2) * np.exp(-t * 2.5)
-    rough = 1 + heavy * 0.35 * np.sin(2 * np.pi * rng.uniform(18, 28) * t * seconds)
-    voice = heavy * 0.12 * np.sin(2 * np.pi * np.cumsum(np.full(n, rng.uniform(110, 140))) / RATE)
-    out = normalized(out, 1) * rough + voice
-    return normalized(out * shape, 0.8)
-
-
 def death_sound(rng: np.random.Generator) -> np.ndarray:
     """Going down: a body and its kit hitting the ground, under a low falling
     pressure swell."""
@@ -703,7 +682,7 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 
 def player() -> None:
-    """Hit, headshot, and kill markers (audio/ui/), and heartbeat, breathing,
+    """Hit, headshot, and kill markers (audio/ui/), heartbeat,
     and death (audio/player/)."""
     makers = (
         (UI, "hit", hit_marker, 4, True),
@@ -719,14 +698,6 @@ def player() -> None:
             path = folder / f"{name}_{i}.{'wav' if wav else 'ogg'}"
             (write_wav if wav else write_ogg)(path, x)
         print(f"  {folder.relative_to(REPO)}/{name}: {takes}")
-    for kind, heavy, inhale, seconds in (
-        ("breath_hurt_in", 0.8, True, 0.55),
-        ("breath_hurt_out", 0.8, False, 0.7),
-    ):
-        for i in range(1, 5):
-            rng = np.random.default_rng(sum(map(ord, kind)) * 131 + i)
-            write_ogg(PLAYER / f"{kind}_{i}.ogg", breath_sound(rng, seconds * rng.uniform(0.9, 1.1), inhale, heavy))
-        print(f"  audio/player/{kind}: 4")
 
 
 # --- Match stings and world one-shots ----------------------------------------
@@ -1056,7 +1027,7 @@ def main() -> None:
     )
     sub.add_parser("ambience")
     sub.add_parser("bullets", help="bullet cracks, whizzes, ricochets, and layered impacts")
-    sub.add_parser("player", help="hit and kill markers, health, breath, and body sounds")
+    sub.add_parser("player", help="hit and kill markers, health, and body sounds")
     sub.add_parser("stings", help="match stings and world one-shots")
     sub.add_parser("mode-stings", help="halftime and overtime stings")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")

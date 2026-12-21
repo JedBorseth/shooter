@@ -56,7 +56,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] An announcer for every mode's calls, once CC0 voice recordings good enough exist. Captions are ready for it (`Settings.caption`).
 - [ ] An HRTF spatializer (for example a Steam Audio GDExtension) in place of stereo panning and the rear shelf, if playtests want sharper elevation and front and back.
 - [ ] Movement sounds from Freesound's original files instead of its previews (`tools/build_movement_audio.py build --originals ~/Downloads`), once they are downloaded.
-- [ ] A sprint-in sound (the weapon going down as a sprint starts), and hurt breathing from real recordings instead of synthesis.
 
 ## Settings and HUD
 

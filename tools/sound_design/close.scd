@@ -1,5 +1,6 @@
 // Sounds a ranked player hears at arm's length: a frag from pin to blast, boots
-// on Breakwater's stairs and catwalks, and their own breath. See engine.scd for
+// on Breakwater's stairs and catwalks, their own breath, and the rifle going
+// down as they sprint. See engine.scd for
 // what a layer can say, and tools/build_sound_design.py for where each
 // recording comes from. Slices were picked by measurement: clean hits (quiet
 // just before them) with the band each layer is there for.
@@ -112,6 +113,34 @@ thisProcess.argv[0].load;
 		(src: \runner, start: t, dur: [0.38, 0.44, 0.40, 0.40][i], at: 0.06, db: 0, hp: 200,
 			att: 0.02, rel: 0.2)
 	], (thresh: 0.4, ratio: 0.6));
+};
+
+// Badly hurt: someone gasping. Again in and out alternate in the recording.
+[0.94, 1.78, 2.62, 3.48].do { |t, i|
+	~render.("breath_hurt_in_%".format(i + 1), [
+		(src: \gasp, start: t, dur: 0.38, at: 0.05, db: 0, hp: 150, att: 0.04, rel: 0.14)
+	], (thresh: 0.4, ratio: 0.6));
+};
+[0.52, 1.37, 2.21, 3.06].do { |t, i|
+	~render.("breath_hurt_out_%".format(i + 1), [
+		(src: \gasp, start: t, dur: 0.40, at: 0.05, db: 0, hp: 150, att: 0.02, rel: 0.18)
+	], (thresh: 0.4, ratio: 0.6));
+};
+
+// --- Weapon in the hands ----------------------------------------------------------
+
+// Setting off at a sprint: the hands shift on the rifle as it goes down, and the
+// jacket swings with the first stride. The sprint-out's recordings, softer and
+// the other way round (hands first, cloth last).
+[
+	[14.029, 6.537, 4.723], [16.203, 9.484, 7.372], [6.966, 0.465, 11.326], [18.148, 4.151, 0.196]
+].do { |p, i|
+	~render.("sprint_in_%".format(i + 1), [
+		(src: \hardware, start: p[0] - 0.003, dur: 0.12, at: 0, db: -9, hp: 250, lp: 6000,
+			speed: [0.94, 1.0, 0.97, 0.9][i], rel: 0.09),
+		(src: \rattle, start: p[2] - 0.005, dur: 0.13, at: 0.05, db: -9, hp: 300, rel: 0.08),
+		(src: \nylon, start: p[1], dur: 0.28, at: 0.07, db: -2, hp: 200, att: 0.03, rel: 0.16)
+	], (thresh: 0.35, ratio: 0.6));
 };
 
 "DONE".postln;

@@ -151,6 +151,11 @@ real recording through a real measured space; nothing is synthesized.
 | `tail_small_N.ogg` | Small room: the close layer through a 35 m³ live room (OpenAIR Genesis 6) and a small stone vault (Falkland Palace bottle dungeon, its ring shortened to about 0.8 s) for boom. Dies by about 0.5 s. |
 | `tail_hall_N.ogg` | Big hall: the close layer through a 3500 m³ concrete hall (OpenAIR R1 reactor hall), its ring shortened from about 5 s to 3.5 s. |
 
+Each tail is centered: a recording made beside a tree line has its echo on one
+side (the AK-47's was up to 7 dB louder on the right), which would pull every
+shot that way whichever way you face. `build_gun_spaces.py center` does it to
+tails already built.
+
 The tails carry their level against the close layer, so the view scene plays
 them at the snap's level (`tail_db` = `snap_db`). Each tail has 8 voices
 (`audio::TAIL_VOICES`): a burst builds up its space instead of each shot
@@ -264,7 +269,8 @@ the sound (`weapon_foley::EVENTS`):
 
 `mag_out`, `mag_in`, `bolt_release`, `charge`, `shell_in`, `pump_back`,
 `pump_forward`, `bolt_up`, `bolt_back`, `bolt_forward`, `bolt_down`, `draw`,
-`holster`, `ads_in`, `ads_out`, `inspect`, `dry`, `pickup`, `sprint_out`.
+`holster`, `ads_in`, `ads_out`, `inspect`, `dry`, `pickup`, `sprint_in`,
+`sprint_out`, `pin`, `spoon`.
 
 Every first-person view has a `WeaponFoley` child connected to that signal. The
 animation decides *when*; the sound module decides *what*. To move a beat, move
@@ -374,8 +380,8 @@ overall loudness, level with concrete.
 ## Sounds designed in SuperCollider
 
 `tools/build_sound_design.py` builds the sounds that need several recordings
-shaped into one: the frag from pin to blast, boots on steel, and your breath
-after a sprint. The designs are SuperCollider code in `tools/sound_design/`:
+shaped into one: the frag from pin to blast, boots on steel, the weapon going
+down as you sprint, and your breath, winded or hurt. The designs are SuperCollider code in `tools/sound_design/`:
 `close.scd` says what each sound is made of, and `engine.scd` renders it
 offline. A design only cuts, filters, layers, compresses, and convolves real CC0
 recordings; nothing is synthesized.
@@ -484,7 +490,8 @@ can give each space its own response in the same files' place.
 
 - breathing after 2.5 s of sprinting, and recovery breaths after it for up to
   4 s, a real runner's (`tools/build_sound_design.py`), kept low (-23 dB)
-  because breath shares the footsteps' band; hurt breathing below 35% health;
+  because breath shares the footsteps' band; hurt breathing below 35%
+  health, someone gasping, from the same tool;
   the held breath and release on a scope;
 - a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s;
 - being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
@@ -498,8 +505,9 @@ can give each space its own response in the same files' place.
   under each sprinting step.
 
 The player plays its landings itself (`player.rs`, louder for a longer drop),
-and the weapon view plays the end of a sprint as the `sprint_out` handling
-event, once the weapon had gone down. Other players' sprints carry the same
+and the weapon view plays a sprint's start and end as the `sprint_in` and
+`sprint_out` handling events: hands, then cloth, as the weapon goes down, and
+the reverse as it comes back up. Tapping sprint plays neither. Other players' sprints carry the same
 kit rattle, and their jumps, landings, mantles, vaults, and sprint ends the
 same sounds, at their position (`footsteps::Foley`).
 
@@ -534,7 +542,7 @@ The HUD (`godot/scripts/hud.gd`) plays a dry tick for a hit, a struck-helmet
 ring for a headshot, and a thump with a short ding for a kill; a headshot kill
 plays the ring under the kill, so neither is lost. Medals chime
 (`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers,
-heartbeat, hurt breathing, and death.
+heartbeat, and death.
 
 ## Equipment and the training sentry
 
