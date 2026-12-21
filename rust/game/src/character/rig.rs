@@ -458,12 +458,12 @@ impl INode3D for SoldierRig {
         if let Some(mut body) = skeleton.try_get_node_as::<MeshInstance3D>("Body")
             && far.is_some()
         {
-            body.set_visibility_range_end(FAR_DISTANCE);
-            body.set_visibility_range_end_margin(FAR_MARGIN);
+            body.set_visibility_range_end(FAR_DISTANCE + FAR_OVERLAP);
+            body.set_visibility_range_end_margin(0.0);
         }
         if let Some(mut far) = far {
-            far.set_visibility_range_begin(FAR_DISTANCE);
-            far.set_visibility_range_begin_margin(FAR_MARGIN);
+            far.set_visibility_range_begin(FAR_DISTANCE - FAR_OVERLAP);
+            far.set_visibility_range_begin_margin(0.0);
         }
         self.apply_team();
         // A per-character seed for the shader's wear, skin tone, and blood.
@@ -2221,11 +2221,16 @@ fn splitmix(mut x: u64) -> u64 {
     x ^ (x >> 31)
 }
 
-/// Distance (m) past which a character draws its far mesh, and the
-/// hysteresis around it. At 15 m a soldier is about 150 pixels tall at 1080p,
-/// where the baked normal map carries the detail the far mesh drops.
+/// Distance (m) past which a character draws its far mesh. At 15 m a soldier
+/// is about 150 pixels tall at 1080p, where the baked normal map carries the
+/// detail the far mesh drops.
 const FAR_DISTANCE: f32 = 15.0;
-const FAR_MARGIN: f32 = 1.0;
+/// How far (m) either side of it both meshes draw. No hysteresis margins:
+/// Godot starts a mesh with one hidden until the camera is past the margin, so
+/// with 1 m on each, a soldier first seen 14 to 16 m away drew neither mesh, an
+/// invisible enemy holding a visible gun. The overlap covers the two meshes'
+/// bounds having slightly different centres.
+const FAR_OVERLAP: f32 = 0.1;
 
 /// Swaps each surface's imported material for the team's material of its kit.
 fn recolour(mut mesh: Gd<MeshInstance3D>, team: Team) {
