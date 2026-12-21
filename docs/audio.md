@@ -91,6 +91,7 @@ Every sound plays from a fixed set of players; nothing is made per shot.
 | Near misses | 2 |
 | Slapback | 2 players of 6 voices |
 | Fired cases' clinks (`CombatEffects`) | 4 |
+| Grenade bounces, everyone's (`GrenadeShow`) | 4, taken in turn |
 | Your steps, landings, and slides (`FpsPlayer`) | 2 and 2 |
 | Your body (`PlayerSounds`): breath, heart, hurt, body, gear | 2, 2, 2, 3, 2 |
 
@@ -339,7 +340,7 @@ rattles under every stride.
 
 ### Where the steps come from
 
-Every footstep is a real boot on a real surface, built by
+Every footstep is a real boot on a real surface. All but metal are built by
 `tools/build_steps_and_hits.py` from CC0 Freesound recordings (fetched by a
 pinned SHA-256): it finds each step in a recording (a heel and toe less than
 0.22 s apart stay one step), keeps the cleanest and most typical ones, shared
@@ -350,7 +351,7 @@ surface's texture, dry and close, never a click.
 | Set | Takes | From |
 | --- | --- | --- |
 | concrete | 8 | Shoes and cloth on concrete (a one-shot pack, step then cloth) |
-| metal | 8 | Boots on hollow metal, deep: a ship's deck |
+| metal | 8 | A ship's deck for weight, a boot's heel and grit, and the ring of real steel stairs and plate, layered in SuperCollider (below) |
 | wood | 8 | Boots on wooden floors and planks |
 | gravel, grass, dirt, tile | 8 each | Mountain and hiking boots on each |
 | carpet | 8 | Foley steps on carpet |
@@ -363,6 +364,35 @@ heel click, compressed, softly clipped 4 dB so a sharp heel does not poke out,
 faded, and set to its set's loudness (measured padded to 0.5 s): concrete,
 wood -25 LUFS, metal -24, gravel and tile -25.5, dirt -26, grass -27, carpet
 -29. These sit about 3 dB over the clicks they replaced.
+
+Metal is every stair and catwalk on Breakwater, so it is the step that says
+someone is changing floors. The deck recording alone had 79% of its energy
+under 120 Hz, where a step cannot be placed. The layered set has 32%, and in
+the 1 to 8 kHz band that carries direction it is 10 dB louder at the same
+overall loudness, level with concrete.
+
+## Sounds designed in SuperCollider
+
+`tools/build_sound_design.py` builds the sounds that need several recordings
+shaped into one: the frag from pin to blast, boots on steel, and your breath
+after a sprint. The designs are SuperCollider code in `tools/sound_design/`:
+`close.scd` says what each sound is made of, and `engine.scd` renders it
+offline. A design only cuts, filters, layers, compresses, and convolves real CC0
+recordings; nothing is synthesized.
+
+    uv run tools/build_sound_design.py build [--only metal,pin]
+    uv run tools/build_sound_design.py report [--old DIR]
+    uv run tools/build_sound_design.py preview OUT_DIR --old DIR
+    godot --headless --path godot --import
+
+It needs SuperCollider 3.13 (`sclang`, `scsynth`) and, for `preview`, ffmpeg; no
+display or sound card. The tool fetches every recording by a pinned SHA-256,
+then trims and levels each take. It refuses a set that clips, has a DC offset,
+starts or ends on a click, varies in loudness between takes, or has two takes
+too alike. `DIR` is an older copy of `godot/assets/audio` to compare with.
+
+These sets were judged by measurement; nobody had listened to them when they
+merged.
 
 ## Bullets
 
@@ -453,7 +483,9 @@ can give each space its own response in the same files' place.
 `PlayerSounds` (`player_sounds.rs`, local player only) plays:
 
 - breathing after 2.5 s of sprinting, and recovery breaths after it for up to
-  4 s, kept low (-23 dB) because breath shares the footsteps' band; hurt breathing below 35% health; the held breath and release on a scope;
+  4 s, a real runner's (`tools/build_sound_design.py`), kept low (-23 dB)
+  because breath shares the footsteps' band; hurt breathing below 35% health;
+  the held breath and release on a scope;
 - a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s;
 - being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
   a punch's slap on top, and a fist into dough under it, layered from real
@@ -502,14 +534,31 @@ The HUD (`godot/scripts/hud.gd`) plays a dry tick for a hit, a struck-helmet
 ring for a headshot, and a thump with a short ding for a kill; a headshot kill
 plays the ring under the kill, so neither is lost. Medals chime
 (`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers,
-heartbeat, breathing, death, jump, and mantle.
+heartbeat, hurt breathing, and death.
 
 ## Equipment and the training sentry
 
-Frags play the distant explosion takes up close on Effects; a flashbang plays
-one of them as its
-bang, and a smoke grenade hisses with a wind gust. None of them has a recording of its own. Scavenger pickups
-play the pouch sound.
+A frag is heard from pin to blast, layered from real recordings
+(`tools/build_sound_design.py`, above):
+
+- **Pin and spoon** (`foley/pin`, `foley/spoon`): your own hands, on the frames
+  the throw clip pulls the ring and lets the lever go, for every thrown grenade
+  (`WeaponFoley` events `pin` and `spoon`).
+- **Bounces** (`equipment/bounce`, six takes): where the grenade hits, for
+  everyone's grenades, quieter for a softer hit, full level within 4 m and gone
+  by 28 m. The client judges them from the path it draws
+  (`grenade_view::bounce_speed`), so nothing is sent for them.
+- **The blast** (`frag_blast.gd`): `frag_close` outdoors, `frag_indoor` (the
+  same layers in a measured brick chamber) when it goes off in a room. It loses
+  5 dB per doubling of distance past 4 m, gives way to the distant takes
+  (`ambience/explosion_far`) between 22 and 55 m, and arrives at the speed of
+  sound. The blast used to be the distant takes at every range, 3 dB apart
+  between 5 and 40 m, so it did not say how near it was; now those are 14 dB
+  apart.
+
+A flashbang plays a distant explosion as its bang, and a smoke grenade hisses
+with a wind gust; neither has a recording of its own. Scavenger pickups play
+the pouch sound.
 
 The Testing Area's training sentry (`scenes/props/sentry.tscn`) fires a light
 machine gun's rounds on Weapons, cut from one real CC0 recording by

@@ -16,9 +16,44 @@
 //! (it joined after the pop) starts part-way through its life, and a drawn
 //! cloud the server no longer lists (a new round) goes.
 
-use godot::classes::{Node3D, PackedScene, ResourceLoader};
+//!
+//! A bounce is heard where it happens: a grenade whose flight turns back on
+//! itself between two positions hit something ([`bounce_speed`]). Judged from
+//! the path, it covers your own throws and everyone else's alike, and the
+//! server sends nothing for it.
+
+use godot::classes::{AudioStreamRandomizer, Node3D, PackedScene, ResourceLoader};
 use godot::prelude::*;
 use shooter_sim::equipment::{self, Kind};
+
+use crate::audio::{self, Voices3D};
+
+/// How a grenade's bounces carry: full level within this many metres, and
+/// gone by this far. A frag landing near you is a warning; one across the map
+/// is not.
+const BOUNCE_UNIT: f32 = 4.0;
+const BOUNCE_RANGE: f32 = 28.0;
+/// The change of speed (m/s) a bounce plays at full level for; slower ones
+/// are quieter, down to the least that is heard.
+const BOUNCE_LOUD: f32 = 12.0;
+const BOUNCE_LEAST: f32 = 1.8;
+/// A bounce's level at `BOUNCE_LOUD` (dB).
+const BOUNCE_DB: f32 = 0.0;
+/// Seconds before the same grenade can sound again: one contact spans two
+/// steps of its path.
+const BOUNCE_REST: f32 = 0.09;
+const BOUNCE_VOICES: usize = 4;
+
+/// How hard a grenade hit something as its velocity went from `before` to
+/// `after` (m/s of change), or `None` if it is still in flight. A hit slows it
+/// and turns it; gravity bends its path a little at a time, and a late or lost
+/// snapshot only makes it look faster or slower along the same line.
+fn bounce_speed(before: Vector3, after: Vector3) -> Option<f32> {
+    let change = after - before;
+    let turned = before.dot(after) < 0.94 * before.length() * after.length();
+    (before.length() > 1.5 && change.length() > BOUNCE_LEAST && change.dot(before) < 0.0 && turned)
+        .then(|| change.length())
+}
 
 /// Each kind's effect when it goes off.
 fn blast_scene(kind: Kind) -> &'static str {
@@ -45,6 +80,10 @@ struct Shown {
     /// Seconds since `to` arrived, and the time between positions.
     age: f32,
     interval: f32,
+    /// Its velocity over the last step, and seconds left before it can sound
+    /// again.
+    velocity: Vector3,
+    rest: f32,
     /// Placed in the latest update; unplaced ones are gone.
     seen: bool,
     /// Rolled so far, about the axis it rolls on.
@@ -77,6 +116,10 @@ pub struct GrenadeShow {
     clouds: Vec<Cloud>,
     models: Vec<(Kind, Gd<PackedScene>)>,
     blasts: Vec<(Kind, Gd<PackedScene>)>,
+    /// The bounces' voices and recordings, made for the first grenade.
+    bounces: Option<(Voices3D, Gd<AudioStreamRandomizer>)>,
+    /// Bounces played (tests).
+    pub bounces_heard: u32,
 }
 
 /// A scene from `cache`, loading it into it the first time.
@@ -118,6 +161,20 @@ impl GrenadeShow {
         interval: f32,
     ) {
         if let Some(shown) = self.shown.iter_mut().find(|s| s.key == key) {
+            let velocity = (at - shown.to) / interval.max(1e-3);
+            shown.rest -= interval;
+            if !shown.rocket
+                && shown.rest <= 0.0
+                && let Some(speed) = bounce_speed(shown.velocity, velocity)
+                && let Some((voices, stream)) = &mut self.bounces
+                && voices.alive()
+            {
+                let level = 20.0 * (speed / BOUNCE_LOUD).min(1.0).log10();
+                voices.play(stream, at, BOUNCE_DB + level);
+                shown.rest = BOUNCE_REST;
+                self.bounces_heard += 1;
+            }
+            shown.velocity = velocity;
             shown.from = shown.node.get_global_position();
             shown.to = at;
             shown.age = 0.0;
@@ -138,6 +195,16 @@ impl GrenadeShow {
         crate::grenade_hold::set_pinned(&node, false, false);
         parent.add_child(&node);
         node.set_global_position(at);
+        if !self.bounces.as_ref().is_some_and(|(v, _)| v.alive())
+            && let Ok(mut owner) = parent.clone().try_cast::<Node3D>()
+        {
+            self.bounces =
+                audio::variations("res://assets/audio/equipment/bounce", 1.05).map(|stream| {
+                    let voices = Voices3D::new(&mut owner, "Bounce", "Effects", BOUNCE_VOICES)
+                        .falling_off(BOUNCE_UNIT, BOUNCE_RANGE);
+                    (voices, stream)
+                });
+        }
         self.shown.push(Shown {
             key,
             node,
@@ -145,6 +212,8 @@ impl GrenadeShow {
             to: at,
             age: 0.0,
             interval: interval.max(1e-3),
+            velocity: Vector3::ZERO,
+            rest: 0.0,
             seen: true,
             spin: Basis::IDENTITY,
             rocket: kind == Kind::Rocket,
@@ -312,5 +381,33 @@ impl GrenadeShow {
             shown.node.queue_free();
         }
         self.clouds.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_floor_or_a_wall_is_a_bounce() {
+        // Down onto the floor and back up slower; into a wall and back.
+        let hit = bounce_speed(Vector3::new(8.0, -7.0, 0.0), Vector3::new(5.0, 3.0, 0.0));
+        assert!(hit.is_some_and(|s| s > 9.0));
+        assert!(bounce_speed(Vector3::new(9.0, 1.0, 0.0), Vector3::new(-3.0, 0.5, 0.0)).is_some());
+    }
+
+    #[test]
+    fn flight_is_not() {
+        // Gravity over a twentieth of a second, going up and coming down.
+        assert!(bounce_speed(Vector3::new(9.0, 2.0, 0.0), Vector3::new(9.0, 1.2, 0.0)).is_none());
+        assert!(bounce_speed(Vector3::new(9.0, -6.0, 0.0), Vector3::new(9.0, -6.8, 0.0)).is_none());
+        // A lost snapshot doubles the speed for a step, then it halves.
+        let v = Vector3::new(9.0, -4.0, 0.0);
+        assert!(bounce_speed(v, v * 2.0).is_none() && bounce_speed(v * 2.0, v).is_none());
+    }
+
+    #[test]
+    fn a_grenade_rolling_to_a_stop_is_quiet() {
+        assert!(bounce_speed(Vector3::new(1.4, 0.0, 0.0), Vector3::new(0.6, 0.0, 0.0)).is_none());
     }
 }

@@ -122,6 +122,10 @@ pub enum ViewAction {
     Throwing(f32, shooter_sim::equipment::Kind),
 }
 
+/// How much of a throw before the pin comes out its sound starts: the pin snaps
+/// free about 20 ms into the recording, and the ring jingles after it.
+const PIN_LEAD: f32 = 0.03;
+
 /// One shot's kick on the weapon model, as peaks: (position in metres: `x`
 /// right, `y` up, `z` back toward the eye; rotation in degrees: pitch up,
 /// yaw left, roll). `shot` hashes the variation, `strength` is the weapon's
@@ -2800,6 +2804,8 @@ pub struct ViewmodelRig {
     /// The player was sprinting last frame (the end of a sprint plays the
     /// weapon coming back up).
     was_sprinting: bool,
+    /// How far the throw had come last frame, while one is under way.
+    last_throw: Option<f32>,
     /// Where the last frame's clip was, to fire each beat once: which clip,
     /// and its time (seconds, or progress for cycles and switches).
     beat_clock: Option<(BeatClip, f32)>,
@@ -3420,6 +3426,23 @@ impl ViewmodelRig {
         {
             sounds.push("sprint_out");
         }
+        // A throw: the pin comes out, then the lever flies off as it goes.
+        let throw = match frame.action {
+            ViewAction::Throwing(p, _) => Some(p),
+            _ => None,
+        };
+        if let Some(p) = throw {
+            // A press can already be some way in on the first frame.
+            let last = self.last_throw.unwrap_or(0.0);
+            let passed = |at: f32| last < at && p >= at;
+            if passed(crate::grenade_hold::PIN_OUT - PIN_LEAD) {
+                sounds.push("pin");
+            }
+            if passed(shooter_sim::equipment::release_progress()) {
+                sounds.push("spoon");
+            }
+        }
+        self.last_throw = throw;
         for name in sounds {
             view.bind_mut().foley(name);
         }

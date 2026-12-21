@@ -29,7 +29,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - **Data.** Weapon numbers live in `godot/data/weapons/*.ron`. Call of Duty numbers go in data or named constants with a comment saying where they came from.
 - **Dependencies** are welcome when they save real work. They must be open source and self-hostable: no service that needs someone else's API key or account. Say why you added one in the PR.
 - **Assets** must be CC0 or another license that allows commercial use and modification, credited in [godot/assets/CREDITS.md](godot/assets/CREDITS.md). Visible geometry is built in Blender and exported as glTF, not made of Godot primitives or CSG (effects and debug drawing excepted).
-- **Sounds** merge only after the owner approves them by ear. Open the PR with listening clips and mark it held for listening ([gun-sound-design](.agents/skills/gun-sound-design/SKILL.md) for guns).
+- **Sounds** merge only after the owner approves them by ear. Open the PR with listening clips and mark it held for listening ([gun-sound-design](.agents/skills/gun-sound-design/SKILL.md) for guns). Exception: for the ranked multiplayer overhaul (December 2026) the owner lifted this, so its sounds merge on measurement alone. Those PRs still carry before-and-after clips, still say nobody has judged them by ear, and keep the old sound wherever the new one does not measure clearly better.
 
 ## Awaiting the owner
 
@@ -40,7 +40,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Weapons and equipment
 
-- [ ] Frag grenade sounds: pin, spoon, and bounces, and a close explosion (the blast plays the distant `explosion_far` takes today).
 - [ ] Bots bank grenades off walls on purpose (a bounce is only used when the checked flight happens to take one).
 
 ## Movement, animation, and hit zones
@@ -55,10 +54,9 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Audio
 - [ ] An announcer for every mode's calls, once CC0 voice recordings good enough exist. Captions are ready for it (`Settings.caption`).
-- [ ] Footsteps on water and in puddles, and a hollower step on stairs.
 - [ ] An HRTF spatializer (for example a Steam Audio GDExtension) in place of stereo panning and the rear shelf, if playtests want sharper elevation and front and back.
 - [ ] Movement sounds from Freesound's original files instead of its previews (`tools/build_movement_audio.py build --originals ~/Downloads`), once they are downloaded.
-- [ ] A sprint-in sound (the weapon going down as a sprint starts), and the recovery breathing after a sprint from real recordings instead of synthesis.
+- [ ] A sprint-in sound (the weapon going down as a sprint starts), and hurt breathing from real recordings instead of synthesis.
 
 ## Settings and HUD
 
