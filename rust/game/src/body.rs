@@ -21,15 +21,10 @@ use crate::target::WORLD_LAYER;
 /// Collision layer 2 ("players"), as a bit mask.
 pub const PLAYER_LAYER: u32 = 1 << 1;
 
-/// Collision layer 7: walls that stop players but not bullets or zombies
-/// (the Zombies arena's boarded windows).
-pub const PLAYER_BLOCK_LAYER: u32 = 1 << 6;
-
-/// What a player body collides with: walls and floors, solid bodies such as
-/// target dummies, and player-only blockers. `scenes/player.tscn` uses the
-/// same mask (81), so the server's bodies stop where the client's do.
-pub const PLAYER_COLLISION_MASK: u32 =
-    crate::target::WORLD_LAYER | crate::target::BODY_LAYER | PLAYER_BLOCK_LAYER;
+/// What a player body collides with: walls and floors, and solid bodies such
+/// as target dummies. `scenes/player.tscn` uses the same mask (17), so the
+/// server's bodies stop where the client's do.
+pub const PLAYER_COLLISION_MASK: u32 = crate::target::WORLD_LAYER | crate::target::BODY_LAYER;
 
 /// Radius of the sphere swept up for headroom before standing: as wide as
 /// the capsule (0.35) less a sliver, so a wall the player leans on does not
@@ -374,20 +369,7 @@ fn blocking_wall(body: &Gd<CharacterBody3D>, motion: Vector3) -> Option<Vector3>
 /// Retry a blocked grounded move along a collision-tested up/forward/down path.
 /// The forward distance is one tick, nudged into the step when the move ran
 /// along it at an angle: no remount boost or wall climbing.
-pub(crate) fn step_up(
-    body: &mut Gd<CharacterBody3D>,
-    start: Transform3D,
-    velocity: Vector3,
-) -> f32 {
-    step_up_radius(body, start, velocity, 0.3)
-}
-
-pub(crate) fn step_up_radius(
-    body: &mut Gd<CharacterBody3D>,
-    start: Transform3D,
-    velocity: Vector3,
-    radius: f32,
-) -> f32 {
+fn step_up(body: &mut Gd<CharacterBody3D>, start: Transform3D, velocity: Vector3) -> f32 {
     const HEIGHT: f32 = STEP_HEIGHT;
     let motion = Vector3::new(velocity.x, 0.0, velocity.z) * TICK_DT;
     if motion.length_squared() < 0.000001 {
@@ -426,7 +408,7 @@ pub(crate) fn step_up_radius(
             hit.get("normal")?.try_to::<Vector3>().ok()?,
         ))
     };
-    let Some((top, normal)) = down(raised.origin + into * (radius + 0.07)) else {
+    let Some((top, normal)) = down(raised.origin + into * 0.37) else {
         return 0.0;
     };
     let mut rise = top.y + 0.001 - start.origin.y;

@@ -193,7 +193,9 @@ jobs:
   godot:
     name: Godot tests (headless)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Caches expire after a week without a run. The import then takes about 14
+    # minutes instead of seconds, before the tests' own 8 to 10.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/lfs-pull

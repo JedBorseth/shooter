@@ -894,8 +894,8 @@ def dressing(fn):
 
 
 # The range's slabs: shaders/range_floor.gdshader over the concrete_floor scan,
-# with the masks painted by tools/range_floor_masks.py and Warehouse's tiling
-# crack/stain and spall textures.
+# with the masks painted by tools/range_floor_masks.py and the
+# tiling crack/stain and spall textures.
 CUSTOM_MATERIALS["paper_target"] = """[gd_resource type="StandardMaterial3D" format=3]
 
 [ext_resource type="Texture2D" path="res://assets/textures/range/paper_targets.png" id="1_tex"]
@@ -935,7 +935,7 @@ CUSTOM_MATERIALS["range_panel"] = """[gd_resource type="ShaderMaterial" format=3
 [ext_resource type="Shader" path="res://shaders/range_wall.gdshader" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/concrete_panels/albedo.jpg" id="2"]
 [ext_resource type="Texture2D" path="res://assets/textures/concrete_panels/normal.jpg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/textures/warehouse/floor_masks.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_masks.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_a.png" id="5"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_b.png" id="6"]
 
@@ -953,10 +953,10 @@ CUSTOM_MATERIALS["range_slab"] = """[gd_resource type="ShaderMaterial" format=3]
 [ext_resource type="Shader" path="res://shaders/range_floor.gdshader" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/concrete_floor/albedo.jpg" id="2"]
 [ext_resource type="Texture2D" path="res://assets/textures/concrete_floor/normal.jpg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/textures/warehouse/floor_masks.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_masks.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_a.png" id="5"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_b.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/textures/warehouse/floor_damage.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/textures/range/floor_damage.png" id="7"]
 
 [resource]
 resource_name = "Range slab"

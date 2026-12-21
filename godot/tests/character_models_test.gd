@@ -1,27 +1,19 @@
 extends SceneTree
 ## Headless test of the character models from tools/build_character_assets.py:
-## the soldier, the first-person arms, and the zombie keep the game's skeleton
+## the soldier and the first-person arms keep the game's skeleton
 ## (every bone, its parent, and its rest pose match
 ## tests/data/soldier_skeleton.json, taken from the mannequin soldier the
 ## animations, IK, and hit zones were measured on); each draws one mesh with one
 ## surface and one material, plus a decimated far mesh for the third-person
-## kits (a zombie's near mesh adds its hair cards as a second surface, in
-## the shared `zombie_hair` material); triangle budgets hold; a soldier gets
-## its team's atlas material with a per-character kit and face (head shapes
-## as blend shapes); a zombie wears the zombie kit; and every zombie body
-## variant is retargeted onto the same skeleton with a compressed atlas.
+## kits; triangle budgets hold; a soldier gets its team's atlas material with a
+## per-character kit and face (head shapes as blend shapes); and every kit's
+## atlas is compressed.
 ## Run from the repo root:
 ##   godot --headless --path godot --script res://tests/character_models_test.gd
 
 const SOLDIER_TRIANGLES := 48000
 const ARMS_TRIANGLES := 26000
-## A zombie body carries both pieces of each gore pair (tools/blender_gore.py); a
-## zombie draws one of each, about 2,000 fewer triangles.
-const ZOMBIE_TRIANGLES := 18000
 const SOLDIER_HEAD_SHAPES := 4
-## A zombie's hair cards (the near mesh's second surface).
-const ZOMBIE_HAIR_TRIANGLES := 4000
-const ZOMBIE_HAIR := "zombie_hair"
 
 var _failures: PackedStringArray = []
 
@@ -39,11 +31,6 @@ func _run() -> void:
 	for spec in [
 		["res://assets/characters/soldier/soldier.glb", "Body", SOLDIER_TRIANGLES],
 		["res://assets/characters/arms/arms.glb", "ArmsFP", ARMS_TRIANGLES],
-		["res://assets/characters/zombie/zombie.glb", "Body", ZOMBIE_TRIANGLES],
-		["res://assets/characters/zombie_b/zombie_b.glb", "Body", ZOMBIE_TRIANGLES],
-		["res://assets/characters/zombie_c/zombie_c.glb", "Body", ZOMBIE_TRIANGLES],
-		["res://assets/characters/zombie_d/zombie_d.glb", "Body", ZOMBIE_TRIANGLES],
-		["res://assets/characters/zombie_e/zombie_e.glb", "Body", ZOMBIE_TRIANGLES],
 	]:
 		var path: String = spec[0]
 		# Every kit's atlas imports compressed with mipmaps, like the rest.
@@ -86,23 +73,7 @@ func _run() -> void:
 			continue
 		var mesh := meshes[0]
 		_check(mesh.name == spec[1], "%s's mesh is %s (found %s)" % [path, spec[1], mesh.name])
-		var zombie := path.contains("/zombie")
-		var surfaces := mesh.mesh.get_surface_count()
-		if zombie and surfaces == 2:
-			var hair := mesh.mesh.surface_get_material(1)
-			_check(
-				hair != null and String(hair.resource_name) == ZOMBIE_HAIR,
-				"%s's second surface is its hair" % path
-			)
-			var hair_triangles: int = (
-				(mesh.mesh.surface_get_arrays(1)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-			)
-			_check(
-				hair_triangles <= ZOMBIE_HAIR_TRIANGLES,
-				"%s: %d hair triangles within %d" % [path, hair_triangles, ZOMBIE_HAIR_TRIANGLES]
-			)
-		else:
-			_check(surfaces == 1, "%s draws in one surface" % path)
+		_check(mesh.mesh.get_surface_count() == 1, "%s draws in one surface" % path)
 		var material := mesh.mesh.surface_get_material(0)
 		_check(
 			material != null and String(material.resource_name).begins_with("character_"),
@@ -181,28 +152,6 @@ func _run() -> void:
 		_check(materials[0] != materials[1], "the teams draw with different materials")
 	for soldier in soldiers:
 		soldier.queue_free()
-	await process_frame
-
-	# A zombie wears its own kit: a whole body with nothing cut away under gear.
-	var zombie := (load("res://scenes/zombies/zombie.tscn") as PackedScene).instantiate()
-	root.add_child(zombie)
-	await process_frame
-	var zombie_body := zombie.find_child("Body", true, false) as MeshInstance3D
-	_check(zombie_body != null, "a zombie has a body")
-	if zombie_body != null:
-		var zombie_material := zombie_body.get_surface_override_material(0) as ShaderMaterial
-		_check(
-			zombie_material != null and zombie_material.get_shader_parameter("zombie") == 1.0,
-			"a zombie draws with the zombie palette"
-		)
-		var albedo: Texture2D = (
-			zombie_material.get_shader_parameter("albedo_texture") if zombie_material else null
-		)
-		_check(
-			albedo != null and albedo.resource_path.contains("/characters/zombie"),
-			"a zombie uses a zombie atlas (got %s)" % (albedo.resource_path if albedo else "none")
-		)
-	zombie.queue_free()
 	await process_frame
 
 	if _failures.is_empty():

@@ -228,32 +228,6 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
   housings out of the bake or each lamp shadows itself off the room.
   `godot/tests/lightmaps_test.gd` fails a bake that is black.
 
-### ProtonScatter, FuncGodot, and TrenchBroom
-
-- **ProtonScatter** scatters props along paths or across areas in the editor.
-  Pick them from the prop catalog.
-- **FuncGodot** builds TrenchBroom `.map` brush geometry into a scene. New
-  `FuncGodotMap` nodes use `trenchbroom/shooter_map_settings.tres`, which
-  shares TrenchBroom's entity definitions and FuncGodot's default inverse
-  scale of 32 (one Quake unit is 1/32 m).
-
-To set up TrenchBroom 2025.1 (on Linux, its AppImage, run from outside the
-checkout):
-
-1. In Godot, open `addons/func_godot/func_godot_local_config.tres`. Set
-   **TrenchBroom Game Config Folder** to your TrenchBroom user games folder
-   plus `Shooter` (on Linux, `~/.TrenchBroom/games/Shooter`) and **Map Editor
-   Game Path** to the checkout's `godot/` directory, then click **Export
-   func_godot settings**.
-2. Open `trenchbroom/shooter_game_config.tres` and click **Export
-   GameConfig**. This writes the game config, `Shooter.fgd`, and the icon to
-   the games folder.
-3. Restart TrenchBroom, pick **Shooter**, and set its **Game Path** to the
-   same `godot/` directory so it finds `assets/textures`.
-
-Keep what they generate as ordinary Godot resources and nodes before shipping
-a scene: the export presets leave out both add-ons and `trenchbroom/`.
-
 ## Decisions
 
 The owner made these; follow them unless the owner changes them.
@@ -263,8 +237,8 @@ The owner made these; follow them unless the owner changes them.
 - City maps: CoD4 city blocks with BO2 compact loops, and two sides that are
   different but balanced rather than mirrored (the owner's answer for
   Slamcity, since cut).
-- Breakwater is the one multiplayer map; Warehouse was cut on 2026-11-27
-  ([SCOPE.md](../SCOPE.md)).
+- Breakwater is the one multiplayer map; Warehouse was cut on 2026-11-27, and
+  with Zombies for good on 2026-12-21 ([SCOPE.md](../SCOPE.md)).
 - Everything a player looks at is a modelled mesh built in Blender; Godot
   primitives and CSG stay for collision, effects, and debug shapes.
 - Reference material (such as the Call of Duty minimaps) is measured and

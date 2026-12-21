@@ -952,14 +952,20 @@ func _on_node_added(node: Node) -> void:
 		node is WorldEnvironment
 		or node is DirectionalLight3D
 		or node.is_in_group(GraphicsQuality.HIGH_ONLY)
-		or node.is_in_group(GraphicsQuality.AMBIENT_PUFFS)
 	):
 		GraphicsQuality.adopt(node, graphics_quality)
-	elif _lens != null and (node is SoldierRig or node is Hound):
+	elif _lens != null and node is SoldierRig:
 		# Contact shadows are for the eye: the dedicated server has no lens and
 		# skips them.
-		# Deferred: the rig is still entering the tree.
-		Grounding.attach.call_deferred(node as Node3D)
+		# Deferred: the rig is still entering the tree. By id: one freed in the
+		# same frame (a precached scene) cannot be passed on.
+		_ground.call_deferred(node.get_instance_id())
+
+
+func _ground(rig_id: int) -> void:
+	var rig := instance_from_id(rig_id) as Node3D
+	if rig != null:
+		Grounding.attach(rig)
 
 
 func _mark_dirty() -> void:

@@ -8,7 +8,6 @@ objectives is under "Map markers" there.
 | Map | Scene | Server key | Modes in the menu | Built from |
 | --- | --- | --- | --- | --- |
 | Breakwater | `scenes/breakwater.tscn` | `breakwater` | TDM, FFA, Gun Game, CTF, Domination, Hardpoint, Search and Destroy, Free Roam | `tools/breakwater_layout.py` |
-| Warehouse | `scenes/warehouse.tscn` | `warehouse` | Zombies (its own title-screen page) | The restored factory scene; Zombies layout by `tools/warehouse_zombies_layout.py` |
 | Testing Area | `scenes/main.tscn` | `arena` | Its own title-screen item, and the Map row of every match setup but Search and Destroy | `map_testing_area` in `tools/gear_models.py` |
 
 Breakwater is the one multiplayer map. The match setup's map row
@@ -18,176 +17,6 @@ Breakwater with no map row, and Free Roam loads Breakwater straight from the
 title screen. A dedicated server takes `--map breakwater|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
 minimap (`godot/assets/minimaps/`).
-
-## Warehouse
-
-The Zombies map: a corrugated-box plant at night. The hall's north half is
-production (machine lines, the ink room, a catwalk), its south half stock
-(pallet racking, the pick mezzanine, a breach in the roof over the paper-roll
-stockpile), with the two-storey shift office in the north-east corner. Outside
-are the Field (an overgrown lot north and west), the substation pad behind the
-office (walled off: where the start room's zombies come from), and the docks,
-a truck apron 1.25 m below the hall with two trailers backed into its bays.
-
-For Zombies the plant is split into five zones by pallet walls and doors at
-rising prices: the start in the shift office, Production, the Stock Hall, the
-Docks, and the Field. [zombies.md](zombies.md#warehouse) has the plan, the
-prices, and where every machine stands.
-
-**Built with:** the shell (walls, floors, roofs) is Cyclops blocks (the
-`cyclops_level_builder` plugin must be enabled for them to show in the editor
-and in a bake); the factory is the restored photo pass. The Zombies layout,
-its night lights, and the start room's window openings in the north wall are
-written by `tools/warehouse_zombies_layout.py`:
-
-```sh
-python3 tools/warehouse_zombies_layout.py
-python3 tools/warehouse_dressing_fixes.py
-python3 tools/warehouse_occluders.py
-uv run tools/warehouse_burn_masks.py
-tools/bake_lightmaps.sh res://scenes/warehouse.tscn
-godot --headless --path godot --script res://tests/zombies_layout_test.gd
-```
-
-**Look.** Night, burning: a procedural night sky (`shaders/night_sky.gdshader`)
-over a burning town on the horizon strip (`tools/build_horizon.py --map warehouse`,
-`tools/horizon_burning_town.py`: an industrial estate, houses, the town and the
-city on its ridge, rendered at night lit by their own fires, with leaning smoke
-columns; the fires' emission is a second strip the sky adds so they bloom), baked moonlight and firelight
-(both static lights in the bake, shadows and all), fog and volumetric haze,
-a few sodium night lamps and the work lights' floods in the bake, and the
-high-bays the power switch brings on ([zombies.md](zombies.md#night-and-apocalyptic-fire)).
-The slab and tilt-up walls keep their shaders
-(`shaders/warehouse_floor.gdshader`, `shaders/warehouse_tiltup.gdshader`; the
-walls' spalls and cracks draw on High only). The same shader draws the shift
-office's and the maintenance room's walls as painted steel sandwich panels
-(`materials/warehouse/panel_white.tres`): aged off-white paint over a
-CC0 painted-metal scan, shallow micro-ribs every 20 cm in the normal map with
-dirt along their roots, boot and pallet scuffs at the foot, the floor's soot
-climbing them above the start room's barrel, and a smoke band under the
-office's top (they were flat pale boxes). The hall's slab carries the fire's
-aftermath everywhere, not just round the fires: a patchy film of settled soot
-(`burn_film`) and pale ash drifted where the dust banks (`ash_drifts`).
-
-![Before (left) and after, Medium (top) and High: the shift office's walls](media/warehouse-office-walls-before-after.jpg)
-
-![Before (left) and after, Medium: the start room's slab and Production's aisle](media/warehouse-floor-before-after.jpg) `tools/warehouse_occluders.py`
-turns the shell's solid walls into occluders, so the yards and the hall hide
-each other. `tools/warehouse_dressing_fixes.py` repairs the photo pass's
-dressing that met nothing: it brings the conduit drops down the walls onto
-disconnect boxes (they used to stop in the air) and drops the threaded rods
-that hung from the deck with nothing on them.
-
-![Before (left) and after, Medium: the burning town past the Field fence and from both ends of the docks](media/warehouse-skyline-before-after.jpg)
-
-The rubble is modelled broken concrete (`tools/warehouse_rubble.py`, Blender):
-each chunk a dense rounded block broken by four to seven fracture planes and
-roughened only on its broken faces, smooth-shaded and split at the arrises,
-in the repository's CC0 concrete, gravel, plaster and foil scans with dust on
-its upper faces and grime and soot under it in vertex colour
-(`materials/warehouse/rubble/`). It rebuilds the debris thrown round the hall
-(`rubble_scatter`, whose meshes `tools/warehouse_rubble_meshes.gd` and
-`tools/warehouse_rubble_apply.py` put back into the scene's scatter
-multimeshes), the roofing heaped under the breach (`rubble_pile`, on its
-old dust bed), and the sooted lump `scripts/warehouse_apocalypse.gd` scatters
-round the fires (`charred_debris_chunk`); they had been flat-coloured,
-flat-shaded 20-sided balls.
-
-The carton and sheet stacks and their pallets are worn per stack
-(`shaders/warehouse_carton.gdshader`, mapped in through each stack's import
-settings): from a hash of the stack's position each gets its own shade and
-age, dust and ash on its top, soot heavier the higher it stood, on about
-half a damp band and a brown tide line where floor water was drawn up, and
-one of four freight labels (`textures/label_atlas_albedo.png`,
-`tools/warehouse_carton_labels.py`), or none, torn away. The Field's broken
-tilt-up panels wear the hall walls' own shader (`materials/warehouse/tiltup_stub.tres`),
-so they carry the same cast face, inserts, streaks and soot from the fires
-round them instead of a smooth pale cream that read pink in the firelight.
-
-The hero machines (the flexo lines, the die cutter and its feed, the folder
-gluer, the strappers, the stretch wrapper, the inspection bank, the auxiliary
-station) and the orange pallet racks are rebuilt by
-`tools/warehouse_machines.py` (Blender 4.5; it bakes on a CUDA card when there
-is one) from the photo pass's clean models: drive motors and gearboxes, cable
-trays, filter-regulators, flex conduit, a pulled access panel with its wiring
-out, board dumped on top, and pallets of banded sheet on the racks in place of
-the curved formers. Each is unwrapped into its own atlas and baked in Cycles
-with chipped edges, crevice grime, rust and water runs (broken into streaks
-a metre or so long: run the full height of a face, they read as a stretched
-texture), ash on every upward
-face, smoke soot by height and burn, and rounded edges in the normal map, into
-one material (`assets/props/warehouse_photo/baked/`):
-
-```sh
-blender -b --python tools/warehouse_machines.py [-- name ...]
-```
-
-![Before (left) and after, High: the racks' pallets of sheet, the die cutter and the flexo line sooted and worn](media/warehouse-machines-before-after.jpg)
-
-A machine's bare flank gets guard doors (`guard_doors`, listed per machine as
-`guards`): bolted sheet doors with their gaps, hinges, a latch and key lock,
-a louvred vent on every other door, warning and ID plates, corner bolts and a
-kick rail, all baked with the rest. The die cutter's back (a 7.5 m blank
-panel) and its feed end (the post plate the production aisle looks at) were
-flat faces with nothing on them; as on a real die cutter's drive side, they
-are now its guarding.
-
-![Before (left) and after, Medium: the die cutter's feed end from the production aisle, and its back](media/warehouse-die-cutter-guards-before-after.jpg)
-
-The same bake, without the machine kit, wears the walkthrough trailers, the
-blue container, the crashed delivery truck, the truck through the wall, the
-six paper-roll stacks, and the Field's box truck (from the photo pass's
-flat-colour `delivery_truck.glb`, written out as `delivery_truck.gltf`; it was
-the one white, untextured box left on the map), heavily sooted by the Field's
-fires.
-
-All twelve rack runs share one model, so they carried the same loads at the
-same heights with the same label in the same place. The bake tags each load's
-parts in its vertex colour (the part, the load's number, the height above its
-pallet), and `shaders/warehouse_rack.gdshader` varies every load on every rack
-from a hash of that and the rack's position: the stack squashed to its own
-height, kraft lighter or darker or grey chipboard, a white-lined cap board on
-a few, white or black straps, the label yellowed, sooted or torn away, a damp
-band and tide line at the foot of some, soot by height. No textures beyond the
-bake.
-
-![Before (left) and after, Medium: the Field's box truck past the fence, and a rack run in the Stock Hall](media/warehouse-truck-racks-before-after.jpg)
-
-The two pallet stacks beside the breach, under the pick mezzanine's deck, faced
-away from every fire and read as black voids; a small bake-only fill
-(`ZombiesLayout/BakedFireLights/BakedBreachStackFill`, firelight thrown back
-off the slab) lifts them to dark kraft without changing the floor's light
-levels round the breach. It bakes its direct light, with shadows
-(`light_bake_mode` static): in the default dynamic mode a bake light leaves
-only its bounce in the lightmap, and the tall stack nearest the breach
-stayed near black.
-
-![Before (left) and after, High: the tall stack by the breach](media/warehouse-breach-stack-fill-before-after.jpg)
-
-Two more bake-only fills of the same kind: `BakedMezzStackFill` lifts the
-bowed stacks under the mezzanine on the side the player sees from the
-stairs (warm, firelight off the slab), and `BakedFeedSideFill` is the
-moonlit aisle's floor bouncing onto the die cutter's guard doors (cool),
-which read as a near-black brown panel. The Field's bare ground (worn soil,
-tracks and gravel in `shaders/warehouse_field.gdshader`) is only a little
-brighter than the dead grass round it: at twice its albedo the patches under
-the weeds read as pale grey slabs under the moon.
-
-![Before (left) and after, Medium: the die cutter's side, the die-cut feed, the flexo line, and the stacks by the breach](media/warehouse-machine-runs-before-after.jpg)
-
-The paper-roll stacks unwrap one island a face (`unwrap="faces"`): Smart UV
-Project packed their sides into thin strips in a quarter of the atlas, and
-they smeared vertically.
-
-![Before (left) and after, Medium: the start room's paper rolls](media/warehouse-roll-stacks-before-after.jpg) The tilt-up walls' shader streaks them with rain from
-the roof line, blackens their heads where smoke poured out under the roof's
-edge, and grimes their feet.
-
-![Before (left) and after, Medium: the trailers and walls past the Field fence, the start room's paper rolls, the hall from the Field](media/warehouse-wear-before-after.jpg)
-
-![Before (left) and after: the start room's conduit drops onto disconnect boxes, the Field's dried weeds, the deck's empty hanger rods gone](media/warehouse-fixes-before-after.jpg) `scripts/warehouse.gd` must leave the scene alone when a tool
-re-saves it (the bake's first step does): it checks the
-`keep_baked_lights` meta, as `scripts/baked_lights.gd` does.
 
 ## Breakwater
 
@@ -399,8 +228,8 @@ pours.
 container, targets, sandbags, floodlights), built by
 `blender -b --python tools/build_models.py`. Hidden CSG in the scene keeps the
 collision. The dressing is described in [art-direction.md](art-direction.md).
-The perimeter wall's panels have their own shader (`shaders/range_wall.gdshader`,
-after Warehouse's tilt-up panels without their damage pass): every 4 m panel
+The perimeter wall's panels have their own shader (`shaders/range_wall.gdshader`):
+every 4 m panel
 between the posts is its own casting with its own patch of the concrete scan,
 with a grid of lifting-insert pockets (some weeping rust), rain streaks down
 from the coping on some panels, grime and a damp band with a salt line at the
@@ -409,8 +238,8 @@ targets, the east wall's inner face is pocked by rounds that missed, densest
 round the target and steel heights, under a grey haze of lead and dust. The
 sandbags are slumped and
 squarer, with the folded end tucked under; the culvert is darker, weathered
-concrete. The floor is drawn by its own shader (`shaders/range_floor.gdshader`,
-after Warehouse's slab): every 4 m slab is its own pour with its own patch of
+concrete. The floor is drawn by its own shader (`shaders/range_floor.gdshader`):
+every 4 m slab is its own pour with its own patch of
 the concrete scan, turned and shifted so the range never repeats, a few newer
 patch pours ringed in sealant, cracks and stains from a tiling mask, and
 saw-cut joints drawn in the shader. Over that lie masks painted by
