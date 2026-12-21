@@ -14,19 +14,18 @@
 
 use std::collections::HashMap;
 
-use godot::classes::audio_stream_player_3d::AttenuationModel;
-use godot::classes::{
-    AudioStreamPlayer3D, AudioStreamRandomizer, Node3D, PhysicsRayQueryParameters3D,
-};
+use godot::classes::{AudioStreamRandomizer, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use shooter_sim::movement::Stance;
 use shooter_sim::perk::Hearing;
 use shooter_sim::weapon::{Reload, WeaponId};
 
-use crate::audio;
+use crate::acoustics;
+use crate::audio::{self, Voices3D};
 use crate::player_sounds;
 use crate::surfaces::{Surface, surface_at};
 use crate::target::WORLD_LAYER;
+use crate::weapon_clips::{ClipKind, cycle_beats};
 use crate::weapon_foley;
 
 /// How someone is moving on the ground, from quietest to loudest.
@@ -55,21 +54,44 @@ const MIN_STEP_SPEED: f32 = 0.6;
 /// The local player hears their own steps this much quieter than someone
 /// else's at the same spot, so enemy steps stand out and a player's own
 /// steps never nag.
-pub const OWN_STEP_DB: f32 = -10.0;
-/// Teammates' steps are quieter and carry less far than enemies'.
-pub const TEAMMATE_DB: f32 = -7.0;
+pub const OWN_STEP_DB: f32 = -14.0;
+/// Enemies' steps over the levels in [`Gait::sound`]: the sound that matters
+/// most in a match.
+pub const ENEMY_DB: f32 = 2.0;
+/// Teammates' steps are quieter and carry less far than enemies', and their
+/// bus takes the weight out of them: light scuffs, where an enemy's step
+/// lands heavy. With friendly fire on, telling them apart by ear matters.
+pub const TEAMMATE_DB: f32 = -6.0;
 pub const TEAMMATE_RANGE: f32 = 0.6;
+
+/// The buses movement plays on. Enemies' steps go straight to Footsteps and
+/// nothing ducks them; the local player's own and teammates' go through
+/// buses that sink under gunfire and under enemy steps
+/// (`acoustics::DUCKS`). All of them follow the Footsteps volume setting.
+pub const ENEMY_BUS: &str = "Footsteps";
+pub const OWN_BUS: &str = "FootstepsOwn";
+pub const TEAM_BUS: &str = "FootstepsTeam";
 
 /// Landing from a jump or a fall: heard further than any step.
 pub const LAND_RANGE: f32 = 32.0;
+/// The local player's own landings, slides, jumps, and climbs, against
+/// someone else's at the same spot (dB).
+pub const OWN_BODY_DB: f32 = -8.0;
 /// A slide's scrape. The sample is a loud broadband scrape, so it plays
-/// well below full level: your own at `SLIDE_DB`, others' 3 dB under that.
+/// well below full level.
 pub const SLIDE_RANGE: f32 = 28.0;
 pub const SLIDE_DB: f32 = -9.0;
 /// Climbing over a ledge.
 pub const MANTLE_RANGE: f32 = 20.0;
-/// A reload: close enough to push someone who is reloading.
+/// A reload, a bolt worked, or a weapon drawn: close enough to push someone
+/// whose hands are busy.
 pub const RELOAD_RANGE: f32 = 16.0;
+/// The level (dB) of another player's reload and bolt, and of their draw
+/// (cloth and a sling, a quieter recording).
+const HANDLING_DB: f32 = -4.0;
+const DRAW_DB: f32 = -2.0;
+/// Where a player's hands are above their feet.
+const HANDS: Vector3 = Vector3::new(0.0, 1.2, 0.0);
 
 impl Gait {
     /// The gait of someone on the ground, or None when they take no steps
@@ -156,13 +178,16 @@ pub fn falloff_db(distance: f32, range: f32) -> Option<f32> {
 
 /// The movement sounds of one other player, at their feet.
 ///
-/// The steps and the body sounds (landings, slides, mantles) play on the
-/// Footsteps bus, and a reload on Effects, each through its own positional
-/// player made here.
+/// The steps and the body sounds (landings, slides, mantles) play on
+/// [`ENEMY_BUS`] or [`TEAM_BUS`], and weapon handling on `WeaponFoley`, each
+/// through a few positional voices of its own (`Voices3D`), so a step never
+/// cuts off the last one and a landing never loses to the kit's rattle.
 pub struct Foley {
-    steps: Gd<AudioStreamPlayer3D>,
-    body: Gd<AudioStreamPlayer3D>,
-    gear: Gd<AudioStreamPlayer3D>,
+    steps: Voices3D,
+    body: Voices3D,
+    gear: Voices3D,
+    /// Whose bus the voices are on now.
+    friendly: Option<bool>,
     stride: Stride,
     was_on_floor: bool,
     air_time: f32,
@@ -176,17 +201,33 @@ pub struct Foley {
     rung_travel: f32,
     /// The reload's progress last frame, below 0 when not reloading.
     reload_progress: f32,
+    /// The gun in their hands last frame, by its key; None before the first
+    /// frame of a life.
+    weapon: Option<&'static str>,
+    /// Seconds since the last shot of a gun whose bolt or pump is worked by
+    /// hand, while its cycle is still going.
+    cycle: Option<f32>,
     sounds: HashMap<String, Option<Gd<AudioStreamRandomizer>>>,
-    /// Steps played (tests).
+    /// Steps, and handling sounds (reloads, bolts, draws), played (tests).
     pub steps_played: u32,
+    pub gear_played: u32,
 }
 
-/// Another player's reload in progress: the weapon, and how far through
-/// its animation it is (0 to 1).
+/// Another player's reload in progress: how far through its animation it is
+/// (0 to 1), and whether the magazine was empty.
 #[derive(Clone, Copy, Debug)]
 pub struct RemoteReload {
-    pub weapon: WeaponId,
     pub progress: f32,
+    pub empty: bool,
+}
+
+/// What another player's hands are doing with their weapon this frame.
+#[derive(Clone, Copy, Debug)]
+pub struct Handling {
+    pub weapon: WeaponId,
+    /// They fired this frame.
+    pub fired: bool,
+    pub reload: Option<RemoteReload>,
 }
 
 /// What a player is doing this frame, as far as their sounds go.
@@ -219,21 +260,13 @@ pub const RUNG_DB: f32 = -2.0;
 impl Foley {
     /// Makes the players as children of `owner`.
     pub fn new(owner: &mut Gd<Node3D>) -> Self {
-        let mut make = |name: &str, bus: &str, polyphony: i32| {
-            let mut player = AudioStreamPlayer3D::new_alloc();
-            player.set_name(name);
-            player.set_bus(bus);
-            player.set_max_polyphony(polyphony);
-            // Volume comes from `falloff_db` per sound, not from distance.
-            player.set_attenuation_model(AttenuationModel::DISABLED);
-            player.set_attenuation_filter_cutoff_hz(20_500.0);
-            owner.add_child(&player);
-            player
-        };
+        // Volume comes from `falloff_db` per sound, not from distance. A step
+        // rings about 0.4 s, a sprint's stride 0.31 s.
         Self {
-            steps: make("Steps", "Footsteps", 3),
-            body: make("BodyFoley", "Footsteps", 2),
-            gear: make("Gear", weapon_foley::BUS, 2),
+            steps: Voices3D::new(owner, "Steps", ENEMY_BUS, 2),
+            body: Voices3D::new(owner, "BodyFoley", ENEMY_BUS, 3),
+            gear: Voices3D::new(owner, "Gear", weapon_foley::BUS, 3),
+            friendly: None,
             stride: Stride::default(),
             was_on_floor: true,
             air_time: 0.0,
@@ -244,15 +277,18 @@ impl Foley {
             sprint_time: 0.0,
             rung_travel: 0.0,
             reload_progress: -1.0,
+            weapon: None,
+            cycle: None,
             sounds: HashMap::new(),
             steps_played: 0,
+            gear_played: 0,
         }
     }
 
     /// Advances by one frame of `delta` seconds. `listener` is the camera,
     /// `friendly` whether this player is on the listener's team, `hearing`
     /// how perks change their movement's sound (Dead Silence, Awareness;
-    /// `perk::heard`), and `reload` the reload in progress, if any.
+    /// `perk::heard`), and `hands` what they do with their weapon.
     pub fn update(
         &mut self,
         motion: &Motion,
@@ -260,13 +296,19 @@ impl Foley {
         listener: Option<Vector3>,
         friendly: bool,
         hearing: Hearing,
-        reload: Option<RemoteReload>,
+        hands: Handling,
     ) {
+        if self.friendly != Some(friendly) {
+            self.friendly = Some(friendly);
+            let bus = if friendly { TEAM_BUS } else { ENEMY_BUS };
+            self.steps.set_bus(bus);
+            self.body.set_bus(bus);
+        }
         let speed = Vector2::new(motion.velocity.x, motion.velocity.z).length();
         let (team_db, team_range) = if friendly {
             (TEAMMATE_DB, TEAMMATE_RANGE)
         } else {
-            (0.0, 1.0)
+            (ENEMY_DB, 1.0)
         };
         let distance = listener.map_or(f32::INFINITY, |l| l.distance_to(motion.feet));
         // Movement: steps, rungs, jumps, landings, slides, and climbs.
@@ -282,6 +324,8 @@ impl Foley {
         if !motion.alive {
             self.was_on_floor = motion.on_floor;
             self.reload_progress = -1.0;
+            self.weapon = None;
+            self.cycle = None;
             self.sprint_time = 0.0;
             return;
         }
@@ -327,8 +371,14 @@ impl Foley {
                 let sound = gait.sound();
                 if let Some(db) = level(sound.level_db, sound.range) {
                     self.play_step(motion.feet, db);
-                    // A sprinting soldier's kit rattles with every stride.
-                    if gait == Gait::Sprint {
+                    if !friendly {
+                        // An enemy's step is what the listener most needs to
+                        // hear: what matters less makes room for it.
+                        acoustics::request_step_focus(1.0 - distance / sound.range);
+                    }
+                    // A sprinting enemy's kit rattles with every stride. A
+                    // teammate's does not: their steps are the light ones.
+                    if gait == Gait::Sprint && !friendly {
                         self.play_body(
                             "res://assets/audio/player/step_gear",
                             motion.feet,
@@ -368,7 +418,7 @@ impl Foley {
 
         if motion.stance == Stance::Sliding
             && self.stance != Stance::Sliding
-            && let Some(db) = level(SLIDE_DB - 3.0, SLIDE_RANGE)
+            && let Some(db) = level(SLIDE_DB, SLIDE_RANGE)
         {
             self.play_body("res://assets/audio/player/slide", motion.feet, db);
         }
@@ -382,20 +432,47 @@ impl Foley {
         }
         self.mantling = motion.mantling;
 
-        // The reload's beats, as the first-person one plays them.
-        match reload.filter(|_| motion.reloading) {
+        // Their hands: the reload's beats, as the first-person one plays
+        // them, a bolt or pump worked after a shot, and another weapon drawn.
+        let def = hands.weapon.def();
+        let key = def.model_key();
+        let drawn = self.weapon.is_some_and(|held| held != key);
+        self.weapon = Some(key);
+        if drawn {
+            self.cycle = None;
+            if let Some(db) = gear_level(DRAW_DB, RELOAD_RANGE) {
+                self.play_shared_gear("res://assets/audio/foley/draw", motion.feet, db);
+            }
+        }
+        match hands.reload.filter(|_| motion.reloading) {
             Some(reload) => {
-                let magazine = matches!(reload.weapon.def().reload, Reload::Magazine { .. });
-                for &(at, event) in weapon_foley::remote_reload_cues(magazine, false) {
+                self.cycle = None;
+                let magazine = matches!(def.reload, Reload::Magazine { .. });
+                for &(at, event) in weapon_foley::remote_reload_cues(magazine, reload.empty) {
                     if weapon_foley::crossed(self.reload_progress, reload.progress, at)
-                        && let Some(db) = gear_level(-6.0, RELOAD_RANGE)
+                        && let Some(db) = gear_level(HANDLING_DB, RELOAD_RANGE)
                     {
-                        self.play_gear(reload.weapon, event, motion.feet, db);
+                        self.play_gear(hands.weapon, event, motion.feet, db);
                     }
                 }
                 self.reload_progress = reload.progress;
             }
             None => self.reload_progress = -1.0,
+        }
+        if hands.fired && def.cycle_time > 0.0 {
+            self.cycle = Some(0.0);
+        } else if let Some(before) = self.cycle {
+            let now = before + delta;
+            for beat in cycle_beats(ClipKind::of(def)) {
+                let at = weapon_foley::emit_fraction(beat.name, beat.at, def.cycle_time)
+                    * def.cycle_time;
+                if weapon_foley::crossed(before, now, at)
+                    && let Some(db) = gear_level(HANDLING_DB, RELOAD_RANGE)
+                {
+                    self.play_gear(hands.weapon, beat.name, motion.feet, db);
+                }
+            }
+            self.cycle = (now < def.cycle_time).then_some(now);
         }
     }
 
@@ -404,13 +481,11 @@ impl Foley {
         let stream = self
             .sounds
             .entry(key)
-            .or_insert_with(|| weapon_foley::remote_sound(weapon.def().model_key(), event))
+            .or_insert_with(|| weapon_foley::remote_sound(weapon, event))
             .clone();
         let Some(stream) = stream else { return };
-        self.gear.set_global_position(feet + Vector3::UP * 1.2);
-        self.gear.set_stream(&stream);
-        self.gear.set_volume_db(volume_db);
-        self.gear.play();
+        self.gear.play(&stream, feet + HANDS, volume_db);
+        self.gear_played += 1;
     }
 
     /// A handling sound every weapon shares (`assets/audio/foley/`), at the
@@ -419,38 +494,26 @@ impl Foley {
         let Some(stream) = self.sound(base, 1.04) else {
             return;
         };
-        self.gear.set_global_position(feet + Vector3::UP * 1.2);
-        self.gear.set_stream(&stream);
-        self.gear.set_volume_db(volume_db);
-        self.gear.play();
+        self.gear.play(&stream, feet + HANDS, volume_db);
+        self.gear_played += 1;
     }
 
     fn play_step(&mut self, feet: Vector3, volume_db: f32) {
-        let surface = floor_surface(&self.steps.clone().upcast(), feet);
-        let path = format!("res://assets/audio/footsteps/{}", surface.footstep_key());
-        let Some(stream) = self.sound(&path, 1.08) else {
-            return;
-        };
-        self.steps.set_global_position(feet + Vector3::UP * 0.05);
-        self.steps.set_stream(&stream);
-        self.steps.set_volume_db(volume_db);
-        self.steps.play();
-        self.steps_played += 1;
+        let surface = floor_surface(self.steps.node(), feet);
+        self.play_on_surface(surface, feet + Vector3::UP * 0.05, volume_db);
     }
 
     /// A ladder's rung under a foot: a metal step at the hands' height.
     fn play_rung(&mut self, feet: Vector3, volume_db: f32) {
-        let path = format!(
-            "res://assets/audio/footsteps/{}",
-            Surface::Metal.footstep_key()
-        );
+        self.play_on_surface(Surface::Metal, feet + Vector3::UP * 0.6, volume_db);
+    }
+
+    fn play_on_surface(&mut self, surface: Surface, at: Vector3, volume_db: f32) {
+        let path = format!("res://assets/audio/footsteps/{}", surface.footstep_key());
         let Some(stream) = self.sound(&path, 1.08) else {
             return;
         };
-        self.steps.set_global_position(feet + Vector3::UP * 0.6);
-        self.steps.set_stream(&stream);
-        self.steps.set_volume_db(volume_db);
-        self.steps.play();
+        self.steps.play(&stream, at, volume_db);
         self.steps_played += 1;
     }
 
@@ -458,10 +521,7 @@ impl Foley {
         let Some(stream) = self.sound(base, 1.05) else {
             return;
         };
-        self.body.set_global_position(feet + Vector3::UP * 0.4);
-        self.body.set_stream(&stream);
-        self.body.set_volume_db(volume_db);
-        self.body.play();
+        self.body.play(&stream, feet + Vector3::UP * 0.4, volume_db);
     }
 
     fn sound(&mut self, base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {
@@ -473,8 +533,12 @@ impl Foley {
 }
 
 /// What the ground under `feet` is made of.
-pub fn floor_surface(node: &Gd<Node3D>, feet: Vector3) -> Surface {
-    let Some(mut space) = node.get_world_3d().and_then(|w| w.get_direct_space_state()) else {
+pub fn floor_surface<T: Inherits<Node3D>>(node: &Gd<T>, feet: Vector3) -> Surface {
+    let Some(mut space) = node
+        .upcast_ref::<Node3D>()
+        .get_world_3d()
+        .and_then(|w| w.get_direct_space_state())
+    else {
         return Surface::Concrete;
     };
     let from = feet + Vector3::UP * 0.3;

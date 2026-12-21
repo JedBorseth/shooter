@@ -1,6 +1,10 @@
 //! Small helpers for building sound variations from numbered files.
 
-use godot::classes::{AudioStream, AudioStreamRandomizer, ResourceLoader};
+use godot::classes::audio_stream_player_3d::AttenuationModel;
+use godot::classes::{
+    AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer, Node, Node3D,
+    ResourceLoader,
+};
 use godot::prelude::*;
 
 /// Voices for a gunshot whose snap layer is the whole shot (room and echo
@@ -16,6 +20,125 @@ pub const TAIL_VOICES: i32 = 8;
 
 /// Voices for the close layer of a four-space gun (its first ~50 ms).
 pub const CLOSE_VOICES: i32 = 6;
+
+/// The next voice of a pool: a free one, or else the one whose turn it is (the
+/// oldest, since voices are handed out in turn).
+fn next_voice(playing: impl Iterator<Item = bool>, turn: usize) -> usize {
+    let playing: Vec<bool> = playing.collect();
+    let count = playing.len().max(1);
+    (0..count)
+        .map(|step| (turn + step) % count)
+        .find(|&i| !playing.get(i).copied().unwrap_or(false))
+        .unwrap_or(turn % count)
+}
+
+/// A few positional voices for sounds that follow each other closely (one
+/// player's steps, their kit). Each sound takes a voice of its own: Godot's
+/// player stops everything it is playing when it is given another stream, and
+/// moves and turns up what still rings when it is given another place or
+/// level, whatever its polyphony.
+pub struct Voices3D {
+    players: Vec<Gd<AudioStreamPlayer3D>>,
+    turn: usize,
+}
+
+impl Voices3D {
+    /// `count` voices on `bus`, children of `owner`, called `name`, `name2`...
+    /// A sound's level is set as it plays, not by distance.
+    pub fn new(owner: &mut Gd<Node3D>, name: &str, bus: &str, count: usize) -> Self {
+        let players = (0..count)
+            .map(|i| {
+                let mut player = AudioStreamPlayer3D::new_alloc();
+                player.set_name(&voice_name(name, i));
+                player.set_bus(bus);
+                player.set_attenuation_model(AttenuationModel::DISABLED);
+                no_distance_filter(&mut player);
+                owner.add_child(&player);
+                player
+            })
+            .collect();
+        Self { players, turn: 0 }
+    }
+
+    /// Plays `stream` at `position` at `volume_db`.
+    pub fn play(&mut self, stream: &Gd<AudioStreamRandomizer>, position: Vector3, volume_db: f32) {
+        let index = next_voice(self.players.iter().map(|p| p.is_playing()), self.turn);
+        let Some(player) = self.players.get_mut(index) else {
+            return;
+        };
+        self.turn = index + 1;
+        player.set_global_position(position);
+        player.set_stream(stream);
+        player.set_volume_db(volume_db);
+        player.play();
+    }
+
+    /// One of the voices, for where it is in the scene.
+    pub fn node(&self) -> &Gd<AudioStreamPlayer3D> {
+        &self.players[0]
+    }
+
+    /// Moves every voice to `bus`, for the sounds it plays from now on.
+    pub fn set_bus(&mut self, bus: &str) {
+        for player in &mut self.players {
+            player.set_bus(bus);
+        }
+    }
+}
+
+/// [`Voices3D`] for the local player's own sounds, heard from inside.
+pub struct Voices {
+    players: Vec<Gd<AudioStreamPlayer>>,
+    turn: usize,
+}
+
+impl Voices {
+    pub fn new(owner: &mut Gd<Node>, name: &str, bus: &str, count: usize) -> Self {
+        let players = (0..count)
+            .map(|i| {
+                let mut player = AudioStreamPlayer::new_alloc();
+                player.set_name(&voice_name(name, i));
+                player.set_bus(bus);
+                owner.add_child(&player);
+                player
+            })
+            .collect();
+        Self { players, turn: 0 }
+    }
+
+    pub fn play(&mut self, stream: &Gd<AudioStreamRandomizer>, volume_db: f32) {
+        let index = next_voice(self.players.iter().map(|p| p.is_playing()), self.turn);
+        let Some(player) = self.players.get_mut(index) else {
+            return;
+        };
+        self.turn = index + 1;
+        player.set_stream(stream);
+        player.set_volume_db(volume_db);
+        player.play();
+    }
+
+    pub fn stop(&mut self) {
+        for player in &mut self.players {
+            player.stop();
+        }
+    }
+}
+
+fn voice_name(name: &str, index: usize) -> String {
+    if index == 0 {
+        name.to_owned()
+    } else {
+        format!("{name}{}", index + 1)
+    }
+}
+
+/// Turns off a positional player's own distance filter. Godot takes up to
+/// 24 dB off everything above 5 kHz by how far a sound is turned down, and
+/// counts its volume as if it were distance: a quiet sound right beside the
+/// listener comes out as dull as one far away.
+pub fn no_distance_filter(player: &mut Gd<AudioStreamPlayer3D>) {
+    player.set_attenuation_filter_cutoff_hz(20_500.0);
+}
 
 /// Loads `<base>.ogg`, or `<base>_1.ogg`, `<base>_2.ogg`, ... into a randomizer
 /// that never repeats the same file twice in a row. `.wav` files work too; short
@@ -67,4 +190,17 @@ fn find(loader: &mut Gd<ResourceLoader>, stem: &str) -> Option<String> {
         .into_iter()
         .map(|ext| format!("{stem}.{ext}"))
         .find(|path| loader.exists(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_voice;
+
+    #[test]
+    fn a_free_voice_plays_before_a_busy_one_is_cut() {
+        assert_eq!(next_voice([false, false, false].into_iter(), 1), 1);
+        assert_eq!(next_voice([true, false, true].into_iter(), 2), 1);
+        // All busy: the one whose turn it is, the oldest.
+        assert_eq!(next_voice([true, true, true].into_iter(), 5), 2);
+    }
 }

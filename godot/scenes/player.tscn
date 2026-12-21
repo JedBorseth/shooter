@@ -74,14 +74,6 @@ enabled = false
 shape = SubResource("Sphere_headroom")
 target_position = Vector3(0, 0.7, 0)
 
-[node name="Footsteps" type="AudioStreamPlayer" parent="."]
-max_polyphony = 2
-bus = &"Footsteps"
-
-[node name="BodySounds" type="AudioStreamPlayer" parent="."]
-max_polyphony = 2
-bus = &"Effects"
-
 [node name="AmbientDust" type="GPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 cast_shadow = 0

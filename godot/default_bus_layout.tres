@@ -27,6 +27,16 @@ attack_us = 4000.0
 release_ms = 600.0
 sidechain = &"Weapons"
 
+[sub_resource type="AudioEffectHighPassFilter" id="AudioEffectHighPassFilter_team"]
+resource_name = "TeamLight"
+cutoff_hz = 250.0
+db = 1
+
+[sub_resource type="AudioEffectHighShelfFilter" id="AudioEffectHighShelfFilter_team"]
+resource_name = "TeamSoft"
+cutoff_hz = 2500.0
+gain = 0.7
+
 [resource]
 bus/0/effect/0/effect = SubResource("AudioEffectCompressor_mix")
 bus/0/effect/0/enabled = false
@@ -84,3 +94,25 @@ bus/8/mute = false
 bus/8/bypass_fx = false
 bus/8/volume_db = 0.0
 bus/8/send = &"Weapons"
+bus/9/name = &"FootstepsOwn"
+bus/9/solo = false
+bus/9/mute = false
+bus/9/bypass_fx = false
+bus/9/volume_db = 0.0
+bus/9/send = &"Footsteps"
+bus/10/name = &"FootstepsTeam"
+bus/10/solo = false
+bus/10/mute = false
+bus/10/bypass_fx = false
+bus/10/volume_db = 0.0
+bus/10/send = &"FootstepsOwn"
+bus/10/effect/0/effect = SubResource("AudioEffectHighPassFilter_team")
+bus/10/effect/0/enabled = true
+bus/10/effect/1/effect = SubResource("AudioEffectHighShelfFilter_team")
+bus/10/effect/1/enabled = true
+bus/11/name = &"WeaponTails"
+bus/11/solo = false
+bus/11/mute = false
+bus/11/bypass_fx = false
+bus/11/volume_db = 0.0
+bus/11/send = &"Weapons"

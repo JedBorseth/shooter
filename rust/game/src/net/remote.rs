@@ -29,7 +29,7 @@ use crate::bullets::ShotTracer;
 use crate::character::corpses::{self, CorpseYard};
 use crate::character::rig::{ActionPose, SoldierFrame, SoldierRig, push_of};
 use crate::convert::{to_godot, to_sim};
-use crate::footsteps::{Foley, Motion, RemoteReload};
+use crate::footsteps::{Foley, Handling, Motion, RemoteReload};
 use crate::gunfire::Gunfire;
 use crate::hitbox_rig::HitboxRig;
 
@@ -217,6 +217,18 @@ impl RemotePlayer {
         self.gunfire.as_ref().map_or(0, |g| g.shots_played)
     }
 
+    /// The level (dB) the latest shot's close layer played at (tests).
+    #[func]
+    fn shot_level(&self) -> f32 {
+        self.gunfire.as_ref().map_or(0.0, |g| g.last_level)
+    }
+
+    /// Reload, bolt, and draw sounds played so far (tests).
+    #[func]
+    fn handling_heard(&self) -> u32 {
+        self.foley.as_ref().map_or(0, |f| f.gear_played)
+    }
+
     /// Applies a made-up snapshot, as if the server sent it (tests): standing
     /// at `feet` with an M4, `stance` 0 standing, 1 crouching, 2 sliding, 3 prone.
     #[func]
@@ -273,11 +285,28 @@ impl RemotePlayer {
         self.apply(&sample, delta);
     }
 
+    #[func]
+    pub fn set_friendly(&mut self, friendly: bool) {
+        self.team_index = if friendly { 0 } else { 1 };
+        let team = self.team_index;
+        self.rig.bind_mut().set_team_index(team);
+        self.base_mut().set_meta("friendly", &friendly.to_variant());
+        self.friendly = friendly;
+        self.sided = true;
+        self.update_aim_assist();
+        // Names show through walls, so only teammates get one. The label starts
+        // hidden (remote_player.tscn) so nobody's name shows before the roster
+        // says which side they are on.
+        self.name_label
+            .set_modulate(Color::from_rgb(0.55, 0.78, 1.0));
+        self.name_label.set_visible(friendly && !self.first_person);
+    }
+
     /// Applies a made-up snapshot from a dictionary (tests): `feet`
     /// (Vector3), `yaw`, `pitch`, `stance` ("standing", "crouching", "prone",
     /// "sliding"), `sprinting`, `on_floor`, `ads`, `weapon` (file key),
     /// `reloading`, `reload_empty`, `mantling`, `vaulting`, `alive`, `hits`, `hit_heading`, `hit_part`
-    /// (the snapshot's hit fields), `crouch` (0..1, the crouch blend;
+    /// (the snapshot's hit fields), `shots_fired`, `crouch` (0..1, the crouch blend;
     /// missing is fully in the stance), and the animation progress
     /// `stride`, `reload_progress`, and `mantle_progress` (0..1), and
     /// `action` ("plant" or "defuse") with `action_progress`. Missing keys
@@ -322,7 +351,11 @@ impl RemotePlayer {
             reloading: b("reloading", false),
             reload_empty: b("reload_empty", false),
             alive: b("alive", true),
-            shots_fired: 0,
+            // Rounds fired so far: one more than the last sample is a shot.
+            shots_fired: get("shots_fired")
+                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| u32::try_from(v).ok())
+                .unwrap_or(0),
             mantling: b("mantling", false),
             vaulting: b("vaulting", false),
             meleeing: b("meleeing", false),
@@ -490,22 +523,6 @@ impl RemotePlayer {
         self.name_label
             .set_modulate(Color::from_rgb(1.0, 0.3, 0.25));
         self.name_label.set_visible(marked && !self.first_person);
-    }
-
-    pub fn set_friendly(&mut self, friendly: bool) {
-        self.team_index = if friendly { 0 } else { 1 };
-        let team = self.team_index;
-        self.rig.bind_mut().set_team_index(team);
-        self.base_mut().set_meta("friendly", &friendly.to_variant());
-        self.friendly = friendly;
-        self.sided = true;
-        self.update_aim_assist();
-        // Names show through walls, so only teammates get one. The label starts
-        // hidden (remote_player.tscn) so nobody's name shows before the roster
-        // says which side they are on.
-        self.name_label
-            .set_modulate(Color::from_rgb(0.55, 0.78, 1.0));
-        self.name_label.set_visible(friendly && !self.first_person);
     }
 
     /// Silences this player's gunfire, footsteps, and traced shots.
@@ -733,7 +750,8 @@ impl RemotePlayer {
             .shots_fired
             .map_or(0, |last| s.shots_fired.wrapping_sub(last));
         self.shots_fired = Some(s.shots_fired);
-        if fired > 0 && fired < 64 && s.alive && !self.muted {
+        let fired_now = fired > 0 && fired < 64 && s.alive;
+        if fired_now && !self.muted {
             self.rig.bind_mut().fire();
             let muzzle = self.rig.bind().muzzle_position();
             let listener = self
@@ -745,7 +763,7 @@ impl RemotePlayer {
             if let Some(gunfire) = &mut self.gunfire
                 && !self.first_person
             {
-                gunfire.fire(s.weapon, muzzle, listener, space);
+                gunfire.fire(s.weapon, muzzle, listener, space, self.friendly);
             }
             // Each round, traced on this client for its near miss and impact
             // (and for effects, through `shot_traced`). A snapshot rarely
@@ -766,10 +784,14 @@ impl RemotePlayer {
             .get_viewport()
             .and_then(|v| v.get_camera_3d())
             .map(|c| c.get_global_position());
-        let reload = reload.map(|progress| RemoteReload {
+        let hands = Handling {
             weapon: s.weapon,
-            progress,
-        });
+            fired: fired_now,
+            reload: reload.map(|progress| RemoteReload {
+                progress,
+                empty: s.reload_empty,
+            }),
+        };
         let motion = Motion {
             feet: position,
             velocity: self.velocity,
@@ -793,7 +815,7 @@ impl RemotePlayer {
         if let Some(foley) = &mut self.foley
             && !self.muted
         {
-            foley.update(&motion, delta, listener, friendly, hearing, reload);
+            foley.update(&motion, delta, listener, friendly, hearing, hands);
         }
     }
 }

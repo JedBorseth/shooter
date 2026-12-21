@@ -76,7 +76,7 @@ The first- and third-person models show every part fitted
 | --- | --- |
 | Red Dot | a reflex sight in place of the irons; aims 5% faster |
 | ACOG | a magnified prism sight seen through its own eyepiece with a lit chevron (the view zooms to `ads_fov_scale` x 0.55, at most 0.45); aims 0.06 s slower, moves 10% slower aimed |
-| Suppressor | no muzzle flash or tracers, quieter, and firing does not show the shooter on enemy minimaps (`radar.rs`); damage falloff starts at 70% and ends at 75% of the distance |
+| Suppressor | no muzzle flash or tracers, quieter (to other players too, who hear nothing of it past 45 m), and firing does not show the shooter on enemy minimaps (`radar.rs`); damage falloff starts at 70% and ends at 75% of the distance |
 | Grip | a quarter less kick (pattern and jitter) |
 | Extended magazine | half again as many rounds (rounded); a magazine reload takes 0.2 s longer and seats 0.15 s later |
 
