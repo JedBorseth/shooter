@@ -85,10 +85,6 @@ pub struct MoveEnv {
     pub vault: Option<Vault>,
     /// A ladder in reach (see [`Ladder`]).
     pub ladder: Option<Ladder>,
-    /// Height above the feet of cover in front of the gun to mount the
-    /// weapon on (a ledge, a barrier's top, a windowsill), if there is one
-    /// in reach ([`crate::mount`]). Looked for while aiming or mounted.
-    pub mount: Option<f32>,
     /// The floor's normal under the feet (straight up off the floor or when
     /// unknown). A slide reads its slope ([`MoveParams::slide_slope_friction`]).
     pub floor_normal: Vec3,
@@ -113,7 +109,6 @@ impl Default for MoveEnv {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: Vec3::Y,
         }
     }
@@ -196,17 +191,6 @@ pub struct MoveState {
     pub ladder_slide: bool,
     /// Seconds before a ladder can be grabbed again after letting go.
     pub ladder_cooldown: f32,
-    /// The weapon is mounted on cover ([`crate::mount`]): the body stays
-    /// put and the view turns within a cone about `mount_yaw`.
-    pub mounted: bool,
-    /// The view yaw the mount was made facing.
-    pub mount_yaw: f32,
-    /// The crouch blend that rests the gun on the cover: the body rises or
-    /// sinks to it while mounted.
-    pub mount_crouch: f32,
-    /// How far the mount has settled in, 0 to 1 over `mount::SETTLE_TIME`:
-    /// the kick and sway scales and the drawn rest follow it.
-    pub mount_blend: f32,
     /// Seconds the crouch button has been held (0 when up): held for
     /// `prone_hold_time` it changes stance again.
     pub crouch_hold: f32,
@@ -256,8 +240,7 @@ impl MoveState {
     /// Getting down to or up from prone: IW's weapons play their prone-in
     /// and prone-out animations there and fire only once settled.
     pub fn changing_prone(&self) -> bool {
-        // Mounted on low cover prone, the body rests partway up on purpose.
-        !self.mounted && self.mount_blend <= 0.0 && self.crouch > 1.0 && self.crouch < 2.0
+        self.crouch > 1.0 && self.crouch < 2.0
     }
 
     /// Crawling at the hip (not holding aim): the weapon goes down for the
@@ -594,15 +577,10 @@ pub fn step(
 /// Moves the crouch blend toward the stance. Standing up waits while there
 /// is no headroom (the stance stays standing, so it finishes once clear).
 fn step_crouch(state: &mut MoveState, env: MoveEnv, params: &MoveParams, dt: f32) {
-    let target = if state.mounted {
-        // Up or down until the gun rests on the cover.
-        state.mount_crouch
-    } else {
-        match state.stance {
-            Stance::Standing => 0.0,
-            Stance::Crouching | Stance::Sliding => 1.0,
-            Stance::Prone => 2.0,
-        }
+    let target = match state.stance {
+        Stance::Standing => 0.0,
+        Stance::Crouching | Stance::Sliding => 1.0,
+        Stance::Prone => 2.0,
     };
     // A crouch (0 to 1) and lying down (1 to 2) each take their own time; a
     // tick that reaches a crouch stops there and goes on next tick.
@@ -1491,7 +1469,6 @@ mod tests {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: glam::Vec3::Y,
         };
         run(&mut s, crouch, low_ceiling, 1);
@@ -1658,7 +1635,6 @@ mod tests {
         ledge_low: false,
         vault: None,
         ladder: None,
-        mount: None,
         floor_normal: glam::Vec3::Y,
     };
 
@@ -1879,7 +1855,6 @@ mod tests {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: glam::Vec3::Y,
         };
         run(
@@ -2282,7 +2257,6 @@ mod tests {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: glam::Vec3::Y,
         };
         let jump = MoveInput {

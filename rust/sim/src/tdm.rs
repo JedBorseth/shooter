@@ -1,12 +1,10 @@
 //! Team matches: teams, the match clock and score, and where players spawn.
 //!
 //! Two teams race to a score limit before the clock runs out. Other modes
-//! ([`Mode`]) reuse the clock and the phases: Capture the Flag is two teams
-//! scoring captures instead of kills (`crate::ctf`), Hardpoint is two teams
-//! scoring by holding the live zone (`crate::hardpoint`), Gun Game is every
-//! player for themselves (`crate::gun_game`), and in Search and Destroy
-//! (`crate::snd`) the score counts rounds won and there is no match clock. A
-//! match goes through these phases:
+//! ([`Mode`]) reuse the clock and the phases: Hardpoint is two teams scoring
+//! by holding the live zone (`crate::hardpoint`), Domination by owning flags
+//! (`crate::domination`), and in Search and Destroy (`crate::snd`) the score
+//! counts rounds won and there is no match clock. A match goes through these phases:
 //!
 //! - [`Phase::Lobby`]: players join, pick a loadout, and can run around and
 //!   shoot, but nothing counts. It ends when every human player is ready.
@@ -20,7 +18,7 @@
 
 use glam::Vec3;
 
-use crate::{gun_game, rng};
+use crate::rng;
 
 /// A team index: 0 or 1.
 pub type Team = u8;
@@ -32,19 +30,11 @@ pub enum Mode {
     /// Two teams race to a kill limit.
     #[default]
     TeamDeathmatch,
-    /// Every player for themselves, up a ladder of weapons.
-    GunGame(gun_game::Rules),
-    /// Two teams score by carrying the enemy's flag home; kills score
-    /// nothing for the team.
-    CaptureTheFlag,
     /// Two teams score by holding the live zone; kills do not score
     /// ([`crate::hardpoint`]).
     Hardpoint,
     /// Rounds with one life each: attackers against defenders.
     SearchAndDestroy,
-    /// Every player for themselves, with their own loadout: the first to
-    /// the kill limit wins, or whoever has the most kills when time runs out.
-    FreeForAll,
     /// Two teams score by owning flags A, B, and C; kills do not score
     /// ([`crate::domination`]).
     Domination,
@@ -52,17 +42,12 @@ pub enum Mode {
 
 impl Mode {
     /// Parses a mode name as servers take it on the command line ("tdm",
-    /// "gungame", "ctf", "hardpoint", "snd", or "ffa"), with default rules.
+    /// "hardpoint", "snd", or "dom").
     pub fn parse(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
             "" | "tdm" | "teamdeathmatch" | "team_deathmatch" => Some(Self::TeamDeathmatch),
-            "gungame" | "gun_game" | "gun-game" => Some(Self::GunGame(gun_game::Rules::default())),
-            "ctf" | "capturetheflag" | "capture_the_flag" | "capture-the-flag" => {
-                Some(Self::CaptureTheFlag)
-            }
             "hardpoint" | "hp" => Some(Self::Hardpoint),
             "snd" | "searchanddestroy" | "search_and_destroy" => Some(Self::SearchAndDestroy),
-            "ffa" | "freeforall" | "free_for_all" | "free-for-all" => Some(Self::FreeForAll),
             "dom" | "domination" => Some(Self::Domination),
             _ => None,
         }
@@ -72,11 +57,8 @@ impl Mode {
     pub fn key(&self) -> &'static str {
         match self {
             Self::TeamDeathmatch => "tdm",
-            Self::GunGame(_) => "gungame",
-            Self::CaptureTheFlag => "ctf",
             Self::Hardpoint => "hardpoint",
             Self::SearchAndDestroy => "snd",
-            Self::FreeForAll => "ffa",
             Self::Domination => "dom",
         }
     }
@@ -85,32 +67,19 @@ impl Mode {
     pub fn label(&self) -> &'static str {
         match self {
             Self::TeamDeathmatch => "Team Deathmatch",
-            Self::GunGame(_) => "Gun Game",
-            Self::CaptureTheFlag => "Capture the Flag",
             Self::Hardpoint => "Hardpoint",
             Self::SearchAndDestroy => "Search and Destroy",
-            Self::FreeForAll => "Free-for-all",
             Self::Domination => "Domination",
         }
     }
 
-    /// Whether every other player is an enemy. Teams then mean nothing:
-    /// everyone is on team 0.
-    pub fn free_for_all(&self) -> bool {
-        matches!(self, Self::GunGame(_) | Self::FreeForAll)
-    }
-
     /// The usual team score limit when the server is not given one: kills in
-    /// Team Deathmatch, captures in Capture the Flag, points in Hardpoint,
-    /// and each player's kills in Free-for-all (Gun Game ends on its last
-    /// weapon instead).
+    /// Team Deathmatch, points in Hardpoint and Domination.
     pub fn default_score_limit(&self) -> u32 {
         match self {
-            Self::CaptureTheFlag => 3,
             Self::Hardpoint => 250,
             // Black Ops 2: 200 points.
             Self::Domination => 200,
-            Self::FreeForAll => 30,
             _ => 75,
         }
     }
@@ -133,6 +102,8 @@ pub struct MatchRules {
     pub countdown: f32,
     /// Seconds the result screen stays up before the next countdown.
     pub results: f32,
+    /// Whether teammates hurt each other.
+    pub friendly_fire: bool,
 }
 
 impl Default for MatchRules {
@@ -142,6 +113,7 @@ impl Default for MatchRules {
             time_limit: Some(10.0 * 60.0),
             countdown: 5.0,
             results: 15.0,
+            friendly_fire: false,
         }
     }
 }
@@ -152,8 +124,7 @@ pub enum Phase {
     Lobby,
     Countdown,
     Playing,
-    /// `winner` is a team in Team Deathmatch and a player id in free-for-all
-    /// modes; `None` is a draw.
+    /// `winner` is a team; `None` is a draw.
     Ended {
         winner: Option<u8>,
     },
@@ -173,8 +144,8 @@ pub enum Transition {
 }
 
 /// Which part of the match is being played. Every match starts in
-/// [`Period::Regulation`]; modes with halves move to
-/// [`Period::SecondHalf`], and a mode that plays on past the clock moves to
+/// [`Period::Regulation`]; a mode with halves moves to
+/// [`Period::SecondHalf`], and one that plays on past the clock moves to
 /// [`Period::Overtime`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Period {
@@ -183,10 +154,9 @@ pub enum Period {
     Regulation,
     /// The second half, with the teams on each other's sides.
     SecondHalf,
-    /// Past the regulation clock. `timed`: overtime has its own clock (a
-    /// sudden-death round); otherwise the server ends it when the mode's
-    /// condition lapses (Hardpoint: the trailing team leaves the zone).
-    Overtime { timed: bool },
+    /// Past the regulation clock, which stands still until the server ends
+    /// the match (Hardpoint: the trailing team leaves the zone).
+    Overtime,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -220,8 +190,7 @@ impl MatchState {
 
     /// Advances the clock. `all_ready` is whether every human player is ready
     /// (and there is at least one); it only matters in the lobby. `leader`
-    /// wins if the clock runs out: [`MatchState::team_leader`] in Team
-    /// Deathmatch, the player furthest ahead in other modes.
+    /// wins if the clock runs out: [`MatchState::team_leader`].
     pub fn tick(
         &mut self,
         rules: &MatchRules,
@@ -249,10 +218,10 @@ impl MatchState {
                 Some(Transition::Started)
             }
             Phase::Playing => {
-                // Without a clock only the score ends the match, and untimed
+                // Without a clock only the score ends the match, and
                 // overtime runs until the server ends it.
                 rules.time_limit?;
-                if self.period == (Period::Overtime { timed: false }) {
+                if self.period == Period::Overtime {
                     return None;
                 }
                 self.time_left -= dt;
@@ -304,23 +273,9 @@ impl MatchState {
     pub fn has_clock(&self, rules: &MatchRules) -> bool {
         match self.phase {
             Phase::Lobby => false,
-            Phase::Playing => {
-                rules.time_limit.is_some() && self.period != (Period::Overtime { timed: false })
-            }
+            Phase::Playing => rules.time_limit.is_some() && self.period != Period::Overtime,
             Phase::Countdown | Phase::Ended { .. } => true,
         }
-    }
-
-    /// Counts a flag capture by `team` (Capture the Flag). Returns the end of
-    /// the match if it reached the score limit, or in overtime, where the
-    /// next capture wins (sudden death).
-    pub fn on_capture(&mut self, rules: &MatchRules, team: Team) -> Option<Transition> {
-        if !self.scoring() || usize::from(team) >= TEAM_COUNT {
-            return None;
-        }
-        let score = &mut self.scores[usize::from(team)];
-        *score += 1;
-        (*score >= rules.score_limit || self.overtime()).then(|| self.finish(rules, Some(team)))
     }
 
     /// Adds objective points to `team`'s score (Hardpoint). Returns the end
@@ -339,22 +294,19 @@ impl MatchState {
         (*score >= rules.score_limit).then(|| self.finish(rules, Some(team)))
     }
 
-    /// Plays on past the clock: with `seconds` of overtime clock (a
-    /// sudden-death round), or with none, until the server calls
-    /// [`MatchState::finish`] (Hardpoint overtime). Only while playing.
-    pub fn start_overtime(&mut self, seconds: Option<f32>) {
+    /// Plays on past the clock until the server calls [`MatchState::finish`]
+    /// (Hardpoint overtime). Only while playing.
+    pub fn start_overtime(&mut self) {
         if self.phase != Phase::Playing {
             return;
         }
-        self.period = Period::Overtime {
-            timed: seconds.is_some(),
-        };
-        self.time_left = seconds.unwrap_or(0.0).max(0.0);
+        self.period = Period::Overtime;
+        self.time_left = 0.0;
     }
 
     /// Whether the match is in overtime.
     pub fn overtime(&self) -> bool {
-        matches!(self.period, Period::Overtime { .. })
+        self.period == Period::Overtime
     }
 
     /// Returns to the lobby, for when every human has left.
@@ -378,25 +330,6 @@ impl MatchState {
         self.time_left = rules.results;
         Transition::Ended { winner }
     }
-}
-
-/// Free-for-all: the player with the most kills, if no one is level with
-/// them (and someone has a kill).
-pub fn kill_leader(players: impl IntoIterator<Item = (u8, u32)>) -> Option<u8> {
-    let mut best: Option<(u8, u32)> = None;
-    let mut tied = false;
-    for (id, kills) in players {
-        match best {
-            Some((_, top)) if kills < top => {}
-            Some((_, top)) if kills == top => tied = true,
-            _ => {
-                best = Some((id, kills));
-                tied = false;
-            }
-        }
-    }
-    best.filter(|(_, kills)| !tied && *kills > 0)
-        .map(|(id, _)| id)
 }
 
 /// The team a new player joins: the smaller one, or `tie` when level. Humans
@@ -448,9 +381,6 @@ pub struct SpawnRules {
     pub side_bonus: f32,
     /// Penalty for a spawn on the enemy's side.
     pub enemy_side_penalty: f32,
-    /// Never spawn on the enemy's side while any other point exists, however
-    /// dangerous (Capture the Flag: the enemy's side is where their flag is).
-    pub own_side_only: bool,
 }
 
 impl Default for SpawnRules {
@@ -465,20 +395,14 @@ impl Default for SpawnRules {
             teammate_bonus: 4.0,
             side_bonus: 10.0,
             enemy_side_penalty: 30.0,
-            own_side_only: false,
         }
     }
 }
 
 impl SpawnRules {
-    /// The spawn rules for a mode. Capture the Flag keeps each team at its
-    /// own base, near the flag it defends, instead of wherever is safest.
+    /// The spawn rules for a mode.
     pub fn for_mode(mode: &Mode) -> Self {
         match mode {
-            Mode::CaptureTheFlag => Self {
-                own_side_only: true,
-                ..Self::default()
-            },
             // Domination spawns follow the flags
             // (`domination::DominationState::spawn_threats`): the side of the
             // map only breaks ties, so taking the enemy's home flag flips
@@ -517,12 +441,7 @@ pub fn choose_spawn(
 ) -> Option<usize> {
     // Safety tiers beat soft bonuses: clear, watched, enemy nearby, occupied.
     let mut best: Option<(usize, u8, f32)> = None;
-    let enemy_side = |p: &SpawnPoint| p.team.is_some_and(|t| t != team);
-    let skip_enemy_side = rules.own_side_only && points.iter().any(|p| !enemy_side(p));
     for (i, point) in points.iter().enumerate() {
-        if skip_enemy_side && enemy_side(point) {
-            continue;
-        }
         let mut score = 0.0;
         let mut danger = 0;
         score += match point.team {
@@ -602,24 +521,13 @@ pub const MAX_NAME_CHARS: usize = 16;
 mod tests {
     use super::*;
 
-    #[test]
-    fn free_for_all_is_led_by_the_most_kills() {
-        assert_eq!(kill_leader([(1, 3), (2, 5), (3, 4)]), Some(2));
-        assert_eq!(kill_leader([(1, 5), (2, 5)]), None, "level");
-        assert_eq!(kill_leader([(1, 0), (2, 0)]), None, "no kills yet");
-        let ffa = Mode::parse("ffa").unwrap();
-        assert!(ffa.free_for_all());
-        assert!(!ffa.kills_score());
-        assert_eq!((ffa.key(), ffa.label()), ("ffa", "Free-for-all"));
-        assert_eq!(ffa.default_score_limit(), 30);
-    }
-
     fn rules() -> MatchRules {
         MatchRules {
             score_limit: 3,
             time_limit: Some(10.0),
             countdown: 2.0,
             results: 4.0,
+            friendly_fire: false,
         }
     }
 
@@ -726,14 +634,14 @@ mod tests {
     }
 
     #[test]
-    fn untimed_overtime_holds_the_clock_until_the_server_ends_it() {
+    fn overtime_holds_the_clock_until_the_server_ends_it() {
         let mut state = MatchState {
             phase: Phase::Playing,
             time_left: 0.05,
             scores: [0, 2],
             ..MatchState::default()
         };
-        state.start_overtime(None);
+        state.start_overtime();
         assert!(state.overtime());
         assert!(!state.has_clock(&rules()));
         // The clock no longer ends it.
@@ -755,94 +663,6 @@ mod tests {
     }
 
     #[test]
-    fn timed_overtime_runs_its_own_clock() {
-        let mut state = MatchState {
-            phase: Phase::Playing,
-            time_left: 0.0,
-            scores: [1, 1],
-            ..MatchState::default()
-        };
-        state.start_overtime(Some(2.0));
-        assert!(state.has_clock(&rules()));
-        assert!(run(&mut state, 1.9, false).is_empty());
-        assert_eq!(
-            run(&mut state, 0.2, false),
-            vec![Transition::Ended { winner: None }]
-        );
-        // Not outside play.
-        let mut lobby = MatchState::default();
-        lobby.start_overtime(None);
-        assert_eq!(lobby.period, Period::Regulation);
-    }
-
-    #[test]
-    fn captures_score_for_the_team_and_can_end_the_match() {
-        let rules = MatchRules {
-            score_limit: 2,
-            ..rules()
-        };
-        let mut state = MatchState {
-            phase: Phase::Playing,
-            time_left: 10.0,
-            scores: [0, 0],
-            ..MatchState::default()
-        };
-        assert_eq!(state.on_capture(&rules, 1), None);
-        assert_eq!(
-            state.on_capture(&rules, 1),
-            Some(Transition::Ended { winner: Some(1) })
-        );
-        assert_eq!(state.scores, [0, 2]);
-        // In overtime, the next capture wins.
-        let mut state = MatchState {
-            phase: Phase::Playing,
-            time_left: 0.0,
-            scores: [0, 0],
-            ..MatchState::default()
-        };
-        state.start_overtime(Some(300.0));
-        assert_eq!(
-            state.on_capture(&rules, 0),
-            Some(Transition::Ended { winner: Some(0) })
-        );
-        // Captures count only while playing.
-        let mut lobby = MatchState::default();
-        assert_eq!(lobby.on_capture(&rules, 0), None);
-        assert_eq!(lobby.scores, [0, 0]);
-    }
-
-    #[test]
-    fn capture_the_flag_parses_and_keeps_teams() {
-        for name in ["ctf", "CaptureTheFlag", "capture_the_flag"] {
-            assert_eq!(Mode::parse(name), Some(Mode::CaptureTheFlag), "{name}");
-        }
-        let ctf = Mode::CaptureTheFlag;
-        assert_eq!(Mode::parse(ctf.key()), Some(ctf));
-        assert_eq!(ctf.label(), "Capture the Flag");
-        assert!(!ctf.free_for_all());
-        assert_eq!(ctf.default_score_limit(), 3);
-        assert_eq!(Mode::TeamDeathmatch.default_score_limit(), 75);
-    }
-
-    #[test]
-    fn capture_the_flag_spawns_stay_at_the_own_base() {
-        // Two enemies camp the own base; TDM would send the player across
-        // the map, CTF keeps them home.
-        let points = [point(0.0, Some(0)), point(100.0, Some(1))];
-        let enemy = Threat {
-            position: Vec3::new(3.0, 0.0, 0.0),
-            enemy: true,
-        };
-        let threats = [enemy, enemy];
-        let choose = |mode| {
-            let rules = SpawnRules::for_mode(&mode);
-            choose_spawn(&points, 0, &threats, &[], &rules, |_| 0, 3).unwrap()
-        };
-        assert_eq!(choose(Mode::TeamDeathmatch), 1);
-        assert_eq!(choose(Mode::CaptureTheFlag), 0);
-    }
-
-    #[test]
     fn objective_points_score_and_end_the_match() {
         let mut state = MatchState::default();
         assert_eq!(state.add_points(&rules(), 0, 2), None);
@@ -861,23 +681,19 @@ mod tests {
     fn modes_parse_from_their_keys() {
         assert_eq!(Mode::parse(""), Some(Mode::TeamDeathmatch));
         assert_eq!(Mode::parse("tdm"), Some(Mode::TeamDeathmatch));
-        let gun_game = Mode::parse("GunGame").unwrap();
-        assert!(gun_game.free_for_all());
-        assert_eq!(Mode::parse(gun_game.key()), Some(gun_game));
-        assert_eq!(gun_game.label(), "Gun Game");
-        assert!(!Mode::TeamDeathmatch.free_for_all());
+        for cut in ["gungame", "ctf", "ffa"] {
+            assert_eq!(Mode::parse(cut), None, "{cut}");
+        }
         assert_eq!(Mode::parse("domination"), Some(Mode::Domination));
         assert_eq!(Mode::parse("DOM"), Some(Mode::Domination));
         assert_eq!(Mode::Domination.key(), "dom");
         assert_eq!(Mode::Domination.label(), "Domination");
         assert_eq!(Mode::Domination.default_score_limit(), 200);
-        assert!(!Mode::Domination.free_for_all());
         assert!(!Mode::Domination.kills_score());
         assert_eq!(Mode::parse("hardpoint"), Some(Mode::Hardpoint));
         assert_eq!(Mode::parse("HP"), Some(Mode::Hardpoint));
         assert_eq!(Mode::Hardpoint.key(), "hardpoint");
         assert_eq!(Mode::Hardpoint.label(), "Hardpoint");
-        assert!(!Mode::Hardpoint.free_for_all());
         assert!(Mode::TeamDeathmatch.kills_score());
         assert!(!Mode::Hardpoint.kills_score());
     }
@@ -915,7 +731,6 @@ mod tests {
         assert_eq!(Mode::parse("SND"), Some(Mode::SearchAndDestroy));
         assert_eq!(Mode::parse("demolition"), None);
         assert_eq!(Mode::SearchAndDestroy.label(), "Search and Destroy");
-        assert!(!Mode::SearchAndDestroy.free_for_all());
     }
 
     #[test]

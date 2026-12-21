@@ -45,8 +45,7 @@ func _run() -> void:
 			"3",
 		]
 	)
-	if options.has("mode"):
-		args.append_array(PackedStringArray(["--mode", String(options["mode"])]))
+	args.append_array(PackedStringArray(["--mode", String(options.get("mode", "tdm"))]))
 	_server_pid = OS.create_process(OS.get_executable_path(), args)
 	net.join("127.0.0.1:%d" % PORT, {"map": map, "name": "Local server"})
 	var client: NetClient = null

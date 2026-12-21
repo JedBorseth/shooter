@@ -6,8 +6,8 @@ extends RefCounted
 ## Keyboard and mouse bindings are left alone.
 ##
 ## A layout only moves the ten face, shoulder, trigger, and stick-click
-## inputs, as Call of Duty's presets do. The D-pad (scorestreaks, loadout,
-## inspect), View (scoreboard), and Menu (pause) keep the project's bindings.
+## inputs, as Call of Duty's presets do. The D-pad (loadout, inspect), View
+## (scoreboard), and Menu (pause) keep the project's bindings.
 ##
 ## Load it with `preload`; everything here is static.
 
@@ -178,8 +178,6 @@ const FIXED_ACTIONS: Array[StringName] = [
 	&"look_up",
 	&"loadout",
 	&"inspect",
-	&"streak_next",
-	&"streak_use",
 	&"scoreboard",
 	&"pause",
 ]
@@ -203,8 +201,6 @@ const PAD_ACTION_NAMES := {
 	&"look_up": "Look up and down",
 	&"loadout": "Loadout",
 	&"inspect": "Inspect weapon",
-	&"streak_next": "Next scorestreak",
-	&"streak_use": "Use scorestreak",
 	&"scoreboard": "Scoreboard",
 	&"pause": "Menu",
 }

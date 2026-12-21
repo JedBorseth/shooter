@@ -3,10 +3,10 @@ extends Control
 ## (`ScreenFrame`): the scene darkened from the left, the header with the
 ## mode as its context and CREATE A CLASS as its title (the class's name while
 ## editing it), and the black footer band with Close. Inside it,
-## Create-a-Class (`class_menu.gd`), or in Gun Game the weapon ladder; in a
-## team mode's lobby the two teams on the right (`lobby_teams.gd`); and
+## Create-a-Class (`class_menu.gd`); in the
+## lobby the two teams on the right (`lobby_teams.gd`); and
 ## bottom right, how many are ready and the Ready button. `tdm_hud.gd` opens
-## it and sets `ladder`, `mode_name`, and `status`.
+## it and sets `mode_name` and `status`.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
@@ -16,8 +16,6 @@ const FooterKeys := preload("res://scripts/ui/footer_keys.gd")
 const BLUR: Shader = preload("res://shaders/menu_blur.gdshader")
 
 var client: NetClient
-## Gun Game: the ladder instead of classes.
-var ladder := false
 var mode_name := "Team Deathmatch"
 ## A line over the Ready button ("1 / 2 ready", "Applies from your next spawn").
 var status := ""
@@ -27,11 +25,9 @@ var ready_allowed := false
 var class_menu: VBoxContainer
 var ready_button: Button
 var lobby_teams: Control
-var ladder_labels: Array[Label] = []
 
 var _frame: ScreenFrame
 var _stage: Control
-var _ladder_box: VBoxContainer
 var _status_label: Label
 var _status_is_count := false
 var _close: Button
@@ -66,7 +62,6 @@ func _ready() -> void:
 	_stage.offset_bottom = MatchPaint.DESIGN.y / 2.0
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stage)
-	_build_ladder()
 	lobby_teams = LobbyTeams.new()
 	lobby_teams.client = client
 	lobby_teams.position = Vector2(1220, 135)
@@ -127,13 +122,9 @@ func _process(_delta: float) -> void:
 	_frame.context = mode_name
 	# While editing, the class name is the title, typed in place over the
 	# frame's (which keeps its bracket and context).
-	_frame.title = (
-		class_menu.title_text() if editing else ("Weapon ladder" if ladder else "Create a class")
-	)
+	_frame.title = class_menu.title_text() if editing else "Create a class"
 	if editing:
 		_frame.context = "Create a class  ·  " + mode_name
-	class_menu.visible = not ladder
-	_ladder_box.visible = ladder
 	var picking: bool = class_menu.picker_open()
 	lobby_teams.set("hidden_by_menu", picking)
 	_status_label.text = status
@@ -142,7 +133,6 @@ func _process(_delta: float) -> void:
 	ready_button.visible = ready_allowed and not picking
 	_close.get_parent().visible = not editing
 	_select_hint.text = "Select" if class_menu.editing() else "Equip"
-	_select_hint.get_parent().visible = class_menu.editing() or not ladder
 	_back_group.visible = class_menu.editing()
 
 
@@ -193,34 +183,3 @@ func _prompt_group(keys: Node, action: StringName) -> HBoxContainer:
 	group.add_child(cap)
 	keys.bind(cap, action)
 	return group
-
-
-## Gun Game's ladder, top to bottom, with our weapon marked as it changes.
-func _build_ladder() -> void:
-	_ladder_box = VBoxContainer.new()
-	_ladder_box.add_theme_constant_override("separation", 4)
-	_ladder_box.position = Vector2(64, 140)
-	_ladder_box.custom_minimum_size = Vector2(560, 0)
-	_ladder_box.visible = false
-	_stage.add_child(_ladder_box)
-	var detail := Label.new()
-	detail.text = (
-		"No loadouts: everyone climbs the same weapons. Kills move you up, a fall"
-		+ " moves you down, and the last weapon's last kill wins."
-	)
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.custom_minimum_size = Vector2(560, 0)
-	detail.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	detail.add_theme_font_size_override("font_size", 17)
-	_ladder_box.add_child(detail)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 10)
-	_ladder_box.add_child(gap)
-	var weapons := NetClient.gun_game_ladder()
-	for i in weapons.size():
-		var label := Label.new()
-		label.text = "%d   %s" % [i + 1, weapons[i]]
-		label.add_theme_font_override("font", UiTheme.font(UiTheme.LABEL_LIGHT))
-		label.add_theme_font_size_override("font_size", 21)
-		_ladder_box.add_child(label)
-		ladder_labels.append(label)

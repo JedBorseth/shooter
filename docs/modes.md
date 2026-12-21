@@ -3,40 +3,35 @@
 Every multiplayer mode, the match flow they share, and how players score.
 Domination ([domination.md](domination.md)) and Search and Destroy
 ([search-and-destroy.md](search-and-destroy.md)) have their own pages, as do
-spawns ([spawns.md](spawns.md)), scorestreaks
-([scorestreaks.md](scorestreaks.md)), killcams ([killcam.md](killcam.md)),
-and custom games ([custom-games.md](custom-games.md)).
+spawns ([spawns.md](spawns.md)) and killcams ([killcam.md](killcam.md)).
 
 The rules live in `rust/sim` (`tdm.rs` for the modes, match clock, periods,
-and spawns; `score.rs`, `hardpoint.rs`, `ctf.rs`, `gun_game.rs`,
-`domination.rs`, `snd.rs`). The dedicated server runs them
+and spawns; `score.rs`, `hardpoint.rs`, `domination.rs`, `snd.rs`). The dedicated server runs them
 (`rust/game/src/net/server.rs`) and clients draw what it sends.
 
 ## The modes
 
 | Mode | `--mode` | Win | Default limit | Clock | Respawn |
 | --- | --- | --- | --- | --- | --- |
-| Team Deathmatch | `tdm` | Team kills | 75 | 10 min | 3 s |
-| Free-for-all | `ffa` | Own kills | 30 | 10 min | 3 s |
-| Capture the Flag | `ctf` | Captures | 3 | 10 min, two halves | 5 s |
 | Hardpoint | `hardpoint` | Points | 250 | 10 min | 3 s |
 | Domination | `dom` | Points | 200 | 10 min, two halves | 3 s |
-| Gun Game | `gungame` | Last weapon on the ladder | 8 weapons, 2 kills each | 10 min | 3 s |
 | Search and Destroy | `snd` | Rounds | 6 | none (1:45 rounds) | none in a round |
 
-Servers take `--score-limit N` (0 keeps the mode's), `--time-limit MINUTES`,
-`--rounds N` (Search and Destroy), and `--kills-per-weapon N` (Gun Game, 1
-to 10), all parsed in `godot/scripts/net/bootstrap.gd`. The title screen's
-match setup (`godot/scripts/tdm_setup.gd`) offers each mode with its own
-limits, a map, team sizes, bot difficulty, and the custom game settings.
-Search and Destroy's setup lists only Breakwater, the map with charge
-sites. An unknown `--mode` runs Team Deathmatch.
+Team Deathmatch (`--mode tdm`, first to 75 kills or 10 minutes) is a rule set
+for tests and measurements, not a mode players choose: it has no objective, so
+a test of movement, weapons, or netcode runs on it. No menu offers it.
 
-A server accepts up to 12 players (bots are not connections). In team modes a new player joins the
+Servers take `--score-limit N` (0 keeps the mode's), `--time-limit MINUTES`,
+and `--rounds N` (Search and Destroy), all parsed in
+`godot/scripts/net/bootstrap.gd`. The title screen starts each mode with its
+own limits; its setup (`godot/scripts/tdm_setup.gd`) asks only for a name and
+how well the bots play. Search and Destroy needs a map with charge sites
+(Breakwater).
+
+A server accepts up to 12 players (bots are not connections). A new player joins the
 smaller team (ties go to team 0 for humans and team 1 for bots,
 `tdm::assign_team`). With `--bots N` and a bot skill, bots fill the server
-to N + 1 players and each human who joins takes a bot's place; `--team-bots`
-sets each team's bots exactly ([custom-games.md](custom-games.md)).
+to N + 1 players and each human who joins takes a bot's place.
 
 ## Match flow
 
@@ -48,12 +43,11 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    joining and holds the Ready button; the match counts down once every
    human is ready. `--auto-start` skips the ready-up.
 2. **Countdown.** 5 s. The banner reads MATCH STARTS IN N with the mode and
-   its limit ("Team Deathmatch · first to 75 kills").
-3. **Playing.** Scores, clocks, and streaks count. The first to the limit
+   its limit ("Hardpoint", "first to 250 points").
+3. **Playing.** Scores and clocks count. The first to the limit
    wins; when the clock runs out the leader wins, and level is a draw.
-4. **Ended.** 15 s of results: VICTORY, DEFEAT, or DRAW (the winner's name
-   in a free-for-all), the match's XP beside it, and the final killcam
-   first. Then the next match counts down by itself; only a server's first
+4. **Ended.** 15 s of results: VICTORY, DEFEAT, or DRAW, and the final
+   killcam first. Then the next match counts down by itself; only a server's first
    match waits for ready-ups.
 
 When every human leaves, the server goes back to the lobby and resets the
@@ -62,12 +56,11 @@ map's props.
 ### Periods
 
 Every match has a period (`tdm::Period`), sent with the match state:
-regulation, the second half (Capture the Flag and Domination), or overtime
-(Capture the Flag and Hardpoint). Overtime is timed (its own clock, shown
-as OT and the time) or untimed, when the server ends it once the mode's
-condition lapses (the clock reads OVERTIME). The match HUD calls each new period in the middle of
+regulation, the second half (Domination), or overtime (Hardpoint). Overtime
+is untimed: the server ends it once the mode's condition lapses, and the
+clock reads OVERTIME. The match HUD calls each new period in the middle of
 the screen: HALFTIME ("Switching sides") or OVERTIME with what it means for
-us ("Next capture wins", "Stay in the zone", "Clear the zone to win").
+us ("Stay in the zone", "Clear the zone to win").
 
 ### Stings
 
@@ -93,30 +86,14 @@ Black Ops 2, with bonuses on top:
 | Double Kill, Triple Kill, Quad Kill, Nx Multi Kill | +50 per extra kill | kills within 4 s of each other |
 | N Kill Streak | +100 | every 5 kills without dying |
 
-Each mode adds its own awards: Capture the Flag and Hardpoint below,
-Domination and Search and Destroy on their pages. Shooting down an enemy
-scorestreak pays 100 and a "Destroyed ..." medal
-([scorestreaks.md](scorestreaks.md)).
+Each mode adds its own awards: Hardpoint's are below, Domination's and Search
+and Destroy's on their pages.
 
 Points show as one "+N" just above the crosshair that adds up awards coming
 close together, with headshots, distance bonuses, and objective ticks as
 small lines under it; the rarer awards are medals along the top centre with
 their own drawn emblem, their name, and a chime (`Award::is_medal`, `godot/scripts/score_feed.gd`). A suicide, a fall,
-or a teamkill scores nothing. Score earned counts toward scorestreaks.
-
-## Team Deathmatch
-
-Two teams race to 75 kills in 10 minutes; each kill of an enemy is a team
-point (`Mode::kills_score`). Black Ops 2's Team Deathmatch plays to 7,500
-score (75 kills at 100 each) in 10 minutes.
-
-## Free-for-all
-
-Every player for themselves, with their own class and scorestreaks. The
-first to 30 kills wins; at the buzzer the most kills wins, and a tie for the
-lead is a draw (`tdm::kill_leader`). Everyone is on team 0 and every spawn
-point is anyone's. Black Ops 2's Free-for-all plays to 30 kills in 10
-minutes.
+or a teamkill scores nothing.
 
 ## Hardpoint
 
@@ -176,66 +153,6 @@ HARDPOINT CONTESTED, HARDPOINT LOST, HARDPOINT MOVING IN N); and in the last
 for the next zone while the team holds the live one, half when it does not
 (`hardpoint::bots_rotating`). Black Ops 2's bots wait for the move; players
 do not. See [bots.md](bots.md).
-
-## Capture the Flag
-
-Reference game: **Black Ops 2**, as for Domination.
-
-| Rule | Here | Call of Duty |
-| --- | --- | --- |
-| Flags | Take the enemy's flag from their base or where it lies (within 1.4 m); capture within 2 m of your own base, only while your own flag is home | Same since Call of Duty 4's CTF |
-| Returns | Touch your own dropped flag to send it home at once; left alone it goes home after 30 s. A carrier who dies or leaves drops it where they were | Black Ops 2 returns on touch; dropped flags reset on their own after a timeout (about 30 s, not sourced exactly) |
-| Limit | 3 captures or 10 minutes | 3 captures; Black Ops 2 plays two 5-minute halves |
-| Halftime | At half the clock the teams swap bases, both flags go home, everyone starts again from their new side, and the score carries over (`ctf::halftime_due`, `Flags::set_sides`) | Black Ops 2: two rounds with the sides switched |
-| Overtime | Level when the clock runs out: an overtime round as long as a half, from the first half's bases, where the next capture wins; no capture is a draw | Black Ops 2 plays overtime rounds with the sides switched each round (David Vonderhaar, Gameranx, 22 October 2012) |
-| Respawn | 5 s, so clearing a base buys time to take its flag | |
-| Spawns | Each team spawns only on its own side while any point there exists | |
-
-**Player score.**
-
-| Award | Points |
-| --- | --- |
-| Flag Taken | 100 |
-| Flag Capture (medal) | 500 |
-| Flag Return (medal) | 100 |
-| Carrier Kill (medal): killing the enemy carrying your flag | 100 |
-
-The scoreboard adds CAPS and RET columns.
-
-**Bases.** A map marks them with `Marker3D` children of a `Flags` node with
-`team` metadata 0 or 1 (Breakwater). Other maps put each base
-at the middle of that team's spawn points.
-
-**On screen** (`godot/scripts/net/ctf_view.gd`): each flag on a modelled
-pole at its base, where it lies, or over its carrier; a ring at each base;
-markers (TAKE, DEFEND, RETURN, KILL, ESCORT, CAPTURE) with distances; both
-flags' status beside the score block; a banner and chime for every take,
-drop, return, and capture, with a line in the kill feed.
-
-**Differences.** Black Ops 2's League Play settles a draw with a two-round
-stopwatch. That is a competitive option, not the public rule, so one
-sudden-death round is played here instead.
-
-## Gun Game
-
-| Rule | Here | Call of Duty |
-| --- | --- | --- |
-| Ladder | Eight weapons, two kills with each (`gun_game::LADDER`): LSW-6, AK-47, M4A1, BR-3, PDW-9, M870, M40, M1911 | Black Ops: 20 weapons, one kill each; Modern Warfare (2019) onward: 18 to 20 |
-| Promotion | The next weapon comes up at once, mid-life, with a full magazine | Same |
-| Knife | A knife kill sets the victim back a weapon and does not move the killer up | Black Ops "Humiliation": a melee or ballistic knife kill sets the victim back |
-| Suicide | Dying by your own hand (a fall) sets you back a weapon | Same in Black Ops |
-| End | The last weapon's kills win; at the buzzer the player furthest up wins, and of players level, the one who got there first | Same |
-| Loadout | The ladder's weapon only: no class, perks, or scorestreaks | Same |
-
-**Calls.** A new weapon shows its name in the middle of the screen with
-WEAPON N / 8; a set-back shows SET BACK; anyone reaching the last weapon is
-called in the kill feed. The class menu shows the ladder in place of
-classes, and the scoreboard is one table ordered by weapon. Call of Duty's
-announcer calls each upgrade and each humiliation; there is no announcer
-here.
-
-**Differences.** Black Ops ends its ladder on the crossbow and the ballistic
-knife, and later games on a melee weapon; here it ends on the M1911.
 
 ## Calls across modes
 

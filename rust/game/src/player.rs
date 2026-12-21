@@ -78,13 +78,9 @@ use crate::target::{BODY_LAYER, HITBOX_LAYER, WORLD_LAYER};
 use crate::viewmodel::{ViewAction, ViewFrame, ViewmodelRig};
 
 use shooter_sim::look::PITCH_LIMIT;
-use shooter_sim::mount;
 
 /// Surface used when a collider has no `surface` metadata.
 const DEFAULT_SURFACE: &str = "concrete";
-/// How far (radians, about 11 degrees) the player pushes the view past a
-/// mount's cone edge before it goes through and the mount lets go.
-const MOUNT_PUSH_OUT: f32 = 0.2;
 /// The steps (radians) a prone turn is checked in for room for the legs.
 const PRONE_TURN_STEP: f32 = 0.12;
 
@@ -280,8 +276,8 @@ pub struct FpsPlayer {
     #[export]
     #[init(val = true)]
     allow_refill: bool,
-    /// Frag grenades at each spawn, offline. Online the server decides by
-    /// mode (`equipment::spawn_lethals`).
+    /// Frag grenades at each spawn, offline. Online the server decides
+    /// (`equipment::SPAWN_LETHALS`).
     #[export]
     #[init(val = 1)]
     starting_lethals: i32,
@@ -413,10 +409,6 @@ pub struct FpsPlayer {
     current_position: Vector3,
     previous_recoil: Vec2,
     previous_sway: Vec2,
-    /// How far (radians) the player has pushed the view past a mount's cone
-    /// edge: past [`MOUNT_PUSH_OUT`] the view goes through and the mount
-    /// lets go.
-    mount_push: f32,
     /// Lying prone: the last view yaw the trailing legs had room at
     /// (`hold_prone_turn`).
     prone_turn_yaw: Option<f32>,
@@ -612,7 +604,7 @@ impl ICharacterBody3D for FpsPlayer {
                     };
                     self.yaw -= delta.x;
                     self.pitch = (self.pitch - dy).clamp(-PITCH_LIMIT, PITCH_LIMIT);
-                    self.hold_mounted_view(true);
+                    self.hold_view();
                 }
                 return;
             }
@@ -642,10 +634,10 @@ impl ICharacterBody3D for FpsPlayer {
 
         self.score.tick(dt);
         self.previous_recoil = self.state.combat.recoil;
-        self.previous_sway = self.state.combat.aimed_sway(
-            self.state.movement.mount_blend,
-            self.state.movement.stance == Stance::Prone,
-        );
+        self.previous_sway = self
+            .state
+            .combat
+            .aimed_sway(self.state.movement.stance == Stance::Prone);
         self.previous_ads = self.state.combat.ads;
         self.previous_crouch = self.state.movement.crouch;
         let previous_stance = self.state.movement.stance;
@@ -744,10 +736,7 @@ impl ICharacterBody3D for FpsPlayer {
             self.previous_recoil.lerp(combat.recoil, fraction)
         };
         let sway = self.previous_sway.lerp(
-            combat.aimed_sway(
-                self.state.movement.mount_blend,
-                self.state.movement.stance == Stance::Prone,
-            ),
+            combat.aimed_sway(self.state.movement.stance == Stance::Prone),
             fraction,
         );
         let ads = self.previous_ads + (combat.ads - self.previous_ads) * fraction;
@@ -1113,23 +1102,11 @@ impl FpsPlayer {
         self.viewmodel.bind().inspecting()
     }
 
-    /// How far the weapon is mounted on cover, 0 (not) to 1 (settled).
-    #[func]
-    fn weapon_mount(&self) -> f32 {
-        self.state.movement.mount_blend
-    }
-
     /// Prompt for the pickup in front of the player, or empty.
     #[func]
     fn interact_prompt(&self) -> GString {
         let key = self.key_label("interact");
         let Some(id) = self.look_target else {
-            // Aimed at cover the weapon could rest on, as the reference
-            // shows its mount cue.
-            let movement = &self.state.movement;
-            if self.env.mount.is_some() && !movement.mounted && self.state.combat.ads > 0.5 {
-                return GString::from(&format!("[{}] Mount", self.key_label("melee")));
-            }
             return GString::new();
         };
         let name = &id.def().name;
@@ -1326,8 +1303,7 @@ impl FpsPlayer {
     }
 
     /// Turns the view by `yaw` and `pitch` (radians) as the player's own look
-    /// does, through its holds (a mount's cone, prone's pitch range and leg
-    /// room). For tests.
+    /// does, through its holds (prone's pitch range and leg room). For tests.
     #[func]
     fn look_by(&mut self, yaw: f32, pitch: f32) {
         self.turn(yaw, pitch);
@@ -1397,16 +1373,8 @@ impl FpsPlayer {
         self.prediction = Some(Prediction::default());
     }
 
-    /// The server's health rules (a custom game's health and
-    /// regeneration), which prediction and the HUD follow.
-    pub(crate) fn set_health_params(&mut self, health: shooter_sim::player::HealthParams) {
-        self.params.health = health;
-        self.state.health = self.state.health.min(health.max_health);
-    }
-
     /// Back to offline play (the connection ended).
     pub(crate) fn stop_prediction(&mut self) {
-        self.params.health = shooter_sim::player::HealthParams::default();
         self.prediction = None;
         self.view_tick = None;
         self.predicted_hits.clear();
@@ -1859,7 +1827,7 @@ impl FpsPlayer {
             self.assist_target = None;
         }
         self.turn(-rates.x * delta, rates.y * delta);
-        self.hold_mounted_view(true);
+        self.hold_view();
     }
 
     /// The world FOV multiplier from aiming down sights alone (1 at the hip),
@@ -1894,42 +1862,16 @@ impl FpsPlayer {
     fn turn(&mut self, yaw: f32, pitch: f32) {
         self.yaw += yaw;
         self.pitch = (self.pitch + pitch).clamp(-PITCH_LIMIT, PITCH_LIMIT);
-        self.hold_mounted_view(false);
+        self.hold_view();
     }
 
-    /// While the weapon is mounted, stops the view at the mount's cone
-    /// (`shooter_sim::mount::YAW_LIMIT` and the pitch limits), as the
-    /// reference does. When the player's own look (`pushed`) keeps going
-    /// past the edge by [`MOUNT_PUSH_OUT`], the view goes through and the
-    /// simulation lets the mount go; recoil and flinches only stop there.
-    fn hold_mounted_view(&mut self, pushed: bool) {
+    /// Holds the view inside what the body allows: prone, the neck and the
+    /// ground bound the pitch, and the legs the turn.
+    fn hold_view(&mut self) {
         let movement = &self.state.movement;
-        // Prone, the neck and the ground bound the pitch.
         let (down, up) = shooter_sim::look::pitch_range(movement.prone_amount());
         self.pitch = self.pitch.clamp(-down, up);
         self.hold_prone_turn();
-        let movement = &self.state.movement;
-        if !movement.mounted {
-            self.mount_push = 0.0;
-            return;
-        }
-        let off = shooter_sim::hitbox::gait::wrap_angle(self.yaw - movement.mount_yaw);
-        let held = off.clamp(-mount::YAW_LIMIT, mount::YAW_LIMIT);
-        let pitch = self.pitch.clamp(-mount::PITCH_DOWN, mount::PITCH_UP);
-        let over = (off - held).abs() + (self.pitch - pitch).abs();
-        if over < 1e-6 {
-            self.mount_push = 0.0;
-            return;
-        }
-        if pushed {
-            self.mount_push += over;
-            if self.mount_push > MOUNT_PUSH_OUT {
-                return;
-            }
-        }
-        // Back to the edge without jumping a whole turn.
-        self.yaw -= off - held;
-        self.pitch = pitch;
     }
 
     /// Prone, the legs trail behind the body: a turn that would sweep them
@@ -3142,7 +3084,6 @@ impl FpsPlayer {
             put_away: self.using_charge || self.debug_keypad || self.debug_defuse,
             defusing: (self.using_charge && self.defuse_spot) || self.debug_defuse,
             feet: self.base().get_global_position(),
-            mount: self.state.movement.mount_blend,
             weapon: combat.weapon().id,
             ads,
             scope: combat.scope_amount(),

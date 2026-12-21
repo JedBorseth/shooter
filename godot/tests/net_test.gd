@@ -30,6 +30,8 @@ func _run() -> void:
 			ProjectSettings.globalize_path("res://"),
 			"--",
 			"--server",
+			"--mode",
+			"tdm",
 			"--map",
 			"arena",
 			"--port",

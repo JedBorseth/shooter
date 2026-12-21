@@ -150,7 +150,6 @@ impl ViewDriver {
                 .charge_use
                 .is_some_and(|(kind, _)| kind == shooter_sim::snd::UseKind::Defuse),
             feet: to_godot(s.position),
-            mount: s.mount,
         }
     }
 

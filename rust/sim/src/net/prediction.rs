@@ -320,7 +320,6 @@ mod tests {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: glam::Vec3::Y,
         };
         let mut events = Vec::new();

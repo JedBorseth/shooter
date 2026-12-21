@@ -2,7 +2,7 @@
 
 ## Stay inside the scope
 
-[SCOPE.md](SCOPE.md) lists what is in the game and what was cut on purpose. Work only on what it lists under **In**. Do not add a mode, map, scorestreak, progression system, online service, or other feature outside it, or bring back a cut one, unless the user asks for it in the current task. If you think something is missing, ask; do not build it. When the user changes the scope, update SCOPE.md in the same pull request.
+[SCOPE.md](SCOPE.md) lists what is in the game and what was cut on purpose. Work only on what it lists under **In**. Do not add a mode, map, scorestreaks, a progression system, online service, or other feature outside it, or bring back a cut one, unless the user asks for it in the current task. If you think something is missing, ask; do not build it. When the user changes the scope, update SCOPE.md in the same pull request.
 
 ## Make in-scope features feel like Call of Duty
 

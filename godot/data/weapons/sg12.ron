@@ -38,8 +38,6 @@
     ),
     tracer_every: 0,
     attachments: [RedDot, Suppressor, Grip, ExtendedMag],
-    // The player level that unlocks it (Create-a-Class, docs/create-a-class.md).
-    unlock_level: 34,
     // Hands on the model: GripRight and GripLeft in sg12_view.tscn.
     grips: Some((right: (0, -0.1255, 0.0122), left: (0, -0.08, -0.315), rake: 22, section: Some((centre: (0.0000, -0.0617), half: (0.0299, 0.0157))))),
     // Finger poses fitted to the model by tests/bake_hand_poses.gd:

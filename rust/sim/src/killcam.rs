@@ -693,8 +693,6 @@ mod tests {
             1,
             2
         ));
-        assert!(respawn_killcam(Mode::FreeForAll, Phase::Playing, 1, 2));
-        assert!(respawn_killcam(Mode::CaptureTheFlag, Phase::Playing, 1, 2));
     }
 
     #[test]

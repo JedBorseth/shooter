@@ -1,8 +1,7 @@
 extends SceneTree
 ## Captures every front-end screen for design review: the title screen with
-## a few items focused, the match setup for a team mode and a free-for-all
-## mode, a rule row changed off its default, Game Settings (standard and on
-## the Hardcore preset), Join Server with recent servers and with an error,
+## a few items focused, the match setup, a rule row changed off its default,
+## Join Server with recent servers and with an error,
 ## the title's loading screen, and the connecting screen a join shows.
 ## Needs a GPU and a display (or Xvfb):
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
@@ -23,10 +22,6 @@ func _run() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
-	ProgressStore.use_file("user://capture_front_end_progress.cfg")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(ProgressStore.path()))
-	ProgressStore.reload()
-	ProgressStore.add(12550, {})
 	await _title()
 	await _join()
 	await _connecting()
@@ -38,9 +33,6 @@ func _title() -> void:
 	await _seconds(0.6)
 	await _shot("fe_01_title")
 	var menu := title.get_node("Margin/Layout/Menu")
-	(menu.get_node("TestingArea") as Button).grab_focus()
-	await _seconds(0.4)
-	await _shot("fe_02_title_practice")
 	(menu.get_node("LocalMatch") as Button).pressed.emit()
 	await _seconds(0.4)
 	await _shot("fe_02b_lobby")
@@ -50,36 +42,14 @@ func _title() -> void:
 	await _shot("fe_02c_game_mode")
 	title.call("_show_page", "root", "LocalMatch")
 
-	title.call("_open_setup", "tdm")
+	title.call("_open_setup", "hardpoint")
 	await _seconds(0.5)
-	await _shot("fe_03_setup_tdm")
-	var setup := title.get_node("TdmSetup")
-	var limit := setup.find_child("KillLimit", true, false) as Control
-	limit.grab_focus()
-	limit.call("choose", 3)
+	await _shot("fe_03_setup_hardpoint")
+	var skill := title.get_node("TdmSetup").find_child("BotSkill", true, false) as Control
+	skill.grab_focus()
+	skill.call("choose", 2)
 	await _seconds(0.4)
 	await _shot("fe_04_setup_row_changed")
-	limit.call("choose", 2)
-	setup.call("_show_custom_page", true)
-	await _seconds(0.3)
-	await _shot("fe_05_game_settings")
-	var page := setup.find_child("GameSettingsPage", true, false)
-	page.call("_on_preset", 1)
-	(page.find_child("FriendlyFire", true, false) as Control).grab_focus()
-	await _seconds(0.3)
-	await _shot("fe_06_game_settings_hardcore")
-	setup.call("_show_custom_page", false)
-	await _seconds(0.3)
-	await _shot("fe_07_setup_custom_rules")
-	page.call("_on_preset", 0)
-	setup.emit_signal("back_requested")
-	await _frames(5)
-
-	title.call("_open_setup", "ffa")
-	await _seconds(0.4)
-	(title.get_node("TdmSetup").find_child("Map", true, false) as Control).grab_focus()
-	await _seconds(0.3)
-	await _shot("fe_08_setup_ffa")
 	title.get_node("TdmSetup").emit_signal("back_requested")
 	await _frames(5)
 	title.call("_open_setup", "snd")
@@ -88,7 +58,7 @@ func _title() -> void:
 	title.get_node("TdmSetup").emit_signal("back_requested")
 	await _frames(5)
 
-	title.call("_show_loading", "tdm", "breakwater")
+	title.call("_show_loading", "hardpoint", "breakwater")
 	title.get("_loading_screen").set("status", "Starting a local server")
 	await _seconds(1.2)
 	await _shot("fe_13_loading")

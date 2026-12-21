@@ -39,14 +39,12 @@ format is tested without the engine.
 - **Client to server.** A hello (protocol version and name), then one
   `InputPacket` a tick. Each packet carries every input the server has not
   acknowledged, up to 24 (200 ms), so a lost packet costs nothing while a
-  later one arrives. Reliable messages cover ready-up, the class, streaks,
-  chat, skipping a killcam, and switching teams in the lobby.
+  later one arrives. Reliable messages cover ready-up, the class, chat, skipping a killcam, and switching teams in the lobby.
 - **Server to client.** A welcome (player id, tick, snapshot interval, the
-  mode and its rules, the server's build, and custom game settings), then
-  snapshots. A client of another protocol version gets a `Reject` with the
+  mode and its rules, and the server's build), then snapshots. A client of another protocol version gets a `Reject` with the
   server's version.
 - **Reliable game events.** Hits, damage, kills, score, the roster, the
-  match clock, the scoreboard, and each mode's objectives and streaks: things
+  match clock, the scoreboard, and each mode's objectives: things
   that happen once and must not be lost.
 
 `PROTOCOL_VERSION` goes up with every change to the wire format or to rules
@@ -251,7 +249,6 @@ client's word for an outcome:
 | A lunge to dash, a weapon from afar, a press aim off its path | Lunges must point at a visible enemy, pickups are raycast, press aims must lie on the view's path since the last input (`subtick::check`). |
 | An older view tick, to shoot where a target was | Rewinds are clamped to what the round trip explains plus 0.25 s, and to 300 ms. |
 | A pitch past straight up | Inputs with a pitch past the limit do not decode. |
-| A class or streak the player has not unlocked | Not checked: the server cannot know a player's level, which the game keeps itself. |
 | A chat flood | Rate-limited (`chat::ChatLimiter`). |
 
 What is left is watched two ways.

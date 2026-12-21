@@ -180,7 +180,6 @@ root (`rust/game/src/net/server.rs`). Each is optional and has a fallback.
 | --- | --- | --- | --- |
 | `SpawnPoints` | One per spawn, facing the way players should | `team` 0 or 1; none or -1 for either team | Each team lined up through the player start, 14 m apart |
 | `BotLanes` | One per lane, its children points from team 0's side to team 1's | | Bots roam the navigation mesh |
-| `Flags` | Capture the Flag bases | `team` 0 or 1 | Each base at the centre of its team's spawns |
 | `DominationFlags` | A, B, C in order | `radius` (default `domination::DEFAULT_RADIUS`, 1 to 12 m), `label` | A by team 0's spawns, B in the middle, C by team 1's |
 | `Hardpoints` | Zones in rotation order | `size` (full box, default 10 x 4 x 10 m), `label` | No Hardpoint zones |
 | `ChargeSites` | Search and Destroy sites | `size` (default 5 x 3.6 x 5 m), `label` | Two sites on the defenders' side of the middle, one to each flank |

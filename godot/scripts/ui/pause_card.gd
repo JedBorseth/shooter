@@ -3,8 +3,8 @@ extends Control
 ## the header's top right, as Black Ops 3's in-match menu shows the match and
 ## your card over the game: the mode in squared caps, the map on a light
 ## label plate, and in a match the two sides' scores (cyan yours, red
-## theirs, each on a plate in its side's colour), the clock, and whether you lead; offline,
-## what the testing area is. Fills the menu; draws only, takes no input.
+## theirs, each on a plate in its side's colour), the clock, and whether you lead.
+## Fills the menu; draws only, takes no input.
 ## `pause_menu.gd` calls `refresh` when the menu opens; while it is open the
 ## clock and scores update each frame.
 
@@ -25,8 +25,7 @@ const PAD := 24.0
 const TAG_RIGHT := 1536.0
 
 ## What the card shows: "context", "mode", "map", "note", and in a match
-## "scores" ([ours, theirs] or [] for free-for-all), "score" (yours, in
-## free-for-all), "place", "clock", "goal", "state".
+## "scores" ([ours, theirs]), "clock", "goal", "state".
 var info := {}
 
 
@@ -52,8 +51,8 @@ func _read() -> Dictionary:
 	var client: NetClient = Net.client() if Net.is_online() else null
 	if client == null or not is_instance_valid(client) or not client.is_joined():
 		return {
-			"context": "OFFLINE",
-			"mode": "FREE ROAM",
+			"context": "NO SERVER",
+			"mode": "OFFLINE",
 			"map": map,
 			"note": "Practice on your own. No score, no clock.",
 			"picture": picture,
@@ -82,34 +81,9 @@ func _read() -> Dictionary:
 	var limit: int = match_info.get("score_limit", 0)
 	if team >= 0 and scores.size() == 2:
 		data.scores = [scores[team], scores[1 - team]]
-	else:
-		_read_free_for_all(client, data)
 	if limit > 0:
 		data.goal = "FIRST TO %d" % limit
 	return data
-
-
-func _read_free_for_all(client: NetClient, data: Dictionary) -> void:
-	var mine := -1
-	var place := 1
-	var entries := client.roster()
-	for entry: Dictionary in entries:
-		if entry.get("me", false):
-			mine = int(entry.get("score", 0))
-	if mine < 0:
-		return
-	for entry: Dictionary in entries:
-		if not entry.get("me", false) and int(entry.get("score", 0)) > mine:
-			place += 1
-	data.score = mine
-	data.place = "%s OF %d" % [_ordinal(place), entries.size()]
-
-
-func _ordinal(n: int) -> String:
-	var suffix := "TH"
-	if n % 100 < 11 or n % 100 > 13:
-		suffix = ["TH", "ST", "ND", "RD", "TH", "TH", "TH", "TH", "TH", "TH"][n % 10]
-	return "%d%s" % [n, suffix]
 
 
 func _clock(seconds: float) -> String:
@@ -143,10 +117,9 @@ func _draw() -> void:
 		return
 	_draw_tag()
 	var team := info.has("scores")
-	var ffa := info.has("score")
 	var picture: Texture2D = info.get("picture")
 	var top := PICTURE_HEIGHT if picture != null else 0.0
-	var height := top + 196.0 + (176.0 if team or ffa else 0.0)
+	var height := top + 196.0 + (176.0 if team else 0.0)
 	var card := Rect2(CARD.position, Vector2(CARD.size.x, height))
 	draw_rect(card, Color(UiTheme.BG, 0.9))
 	if picture != null:
@@ -181,9 +154,6 @@ func _draw() -> void:
 	if team:
 		_draw_scores(Rect2(left, y, right - left, 170))
 		y += 176.0
-	elif ffa:
-		_draw_own_score(Rect2(left, y, right - left, 170))
-		y += 176.0
 	draw_rect(Rect2(left, y - 8, right - left, 1), Color(1, 1, 1, 0.1))
 	HudPaint.text(
 		self,
@@ -214,14 +184,11 @@ func _draw_picture(picture: Texture2D, rect: Rect2) -> void:
 		draw_rect(band, Color(UiTheme.BG, 0.9 * (i + 1) / steps))
 
 
-## Your name in the header's top right, on a dark plate with a light edge,
-## beside your level.
+## Your name in the header's top right, on a dark plate with a light edge.
 func _draw_tag() -> void:
 	var name := Settings.player_name
-	var level := "LV %d" % ProgressStore.level()
 	var name_w := HudPaint.text_width(HudPaint.LABEL, name, 22, 1.0)
-	var level_w := HudPaint.text_width(HudPaint.LABEL, level, 16, 1.0) + 16.0
-	var width := name_w + level_w + 44.0
+	var width := name_w + 34.0
 	var rect := Rect2(TAG_RIGHT - width, 46, width, 40)
 	draw_rect(rect, Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1)), Color(1, 1, 1, 0.3))
@@ -234,18 +201,6 @@ func _draw_tag() -> void:
 		22,
 		UiTheme.TEXT,
 		1.0
-	)
-	var pill := Rect2(rect.end.x - level_w - 10, rect.position.y + 10, level_w, 20)
-	HudShapes.banner(self, pill, UiTheme.LEVEL_CYAN, 6.0)
-	HudPaint.text_centred(
-		self,
-		HudPaint.LABEL,
-		level,
-		Vector2(pill.get_center().x, pill.end.y - 4),
-		16,
-		Color("0a1a1e"),
-		1.0,
-		false
 	)
 
 
@@ -279,26 +234,6 @@ func _draw_scores(rect: Rect2) -> void:
 	elif scores[0] < scores[1]:
 		state = "TRAILING"
 	_draw_footer(rect, state, UiTheme.TEXT)
-
-
-## Free-for-all: your score, on a plate in your colour, and your place.
-func _draw_own_score(rect: Rect2) -> void:
-	var plate := Rect2(rect.position + Vector2(0, 8), Vector2((rect.size.x - 12.0) / 2.0, 112))
-	_score_plate(plate, "YOUR SCORE", MatchPaint.number(info.score), UiTheme.SELF)
-	var x := plate.end.x + 24.0
-	HudPaint.text(
-		self, HudPaint.LABEL, "PLACE", Vector2(x, plate.position.y + 28), 15, UiTheme.TEXT_DIM, 2.0
-	)
-	HudPaint.text(
-		self,
-		HudPaint.DISPLAY,
-		String(info.get("place", "")),
-		Vector2(x, plate.position.y + 84),
-		34,
-		UiTheme.TEXT,
-		1.0
-	)
-	_draw_footer(rect, "", UiTheme.TEXT)
 
 
 func _score_plate(plate: Rect2, title: String, score: String, colour: Color) -> void:

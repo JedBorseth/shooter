@@ -3,9 +3,8 @@
 Players spawn with a class: two weapons with their attachments, grenades,
 perks, and wildcards. The rules follow Black Ops 2's Pick 10 (kept in Black
 Ops 3 and 4). They live in `rust/sim/src/class.rs` (slots, wildcards, default
-classes), `rust/sim/src/perk.rs` (perks), and `rust/sim/src/progression.rs`
-(unlocks). XP and levels are in [progression.md](progression.md); the
-weapons themselves in
+classes) and `rust/sim/src/perk.rs` (perks). Everything is unlocked from the
+start: there are no levels. The weapons themselves are in
 [weapons.md](weapons.md).
 
 ## Pick 10
@@ -32,12 +31,12 @@ grenade, each perk, each wildcard. An empty slot frees its point.
 
 ### Wildcards
 
-| Wildcard (in game) | Black Ops 2 | Effect | Level |
-| --- | --- | --- | --- |
-| Third Attachment | Primary Gunfighter | a third attachment on the primary | 19 |
-| Two Primaries | Overkill | a primary in the secondary slot | 28 |
-| Extra Lethal | Danger Close | a second frag | 10 |
-| Extra Perk 1, 2, 3 | Perk 1, 2, 3 Greed | a second perk of that tier | 25, 31, 34 |
+| Wildcard (in game) | Black Ops 2 | Effect |
+| --- | --- | --- |
+| Third Attachment | Primary Gunfighter | a third attachment on the primary |
+| Two Primaries | Overkill | a primary in the secondary slot |
+| Extra Lethal | Danger Close | a second frag |
+| Extra Perk 1, 2, 3 | Perk 1, 2, 3 Greed | a second perk of that tier |
 
 Taking a wildcard off drops what only it allowed.
 
@@ -58,23 +57,19 @@ taking one perk for a point; an Extra Perk wildcard (Black Ops 2's Perk Greed)
 opens a second perk of that tier. The rules and numbers are in
 `rust/sim/src/perk.rs`.
 
-| Tier | Perk (in game) | Effect | Black Ops 2 number | Level |
-| --- | --- | --- | --- | --- |
-| 1 | Lightweight (Light Load) | moves 7% faster in every stance; no fall damage | `perk_speedMultiplier` 1.07 | 4 |
-| 1 | Flak Jacket (Blast Vest) | takes 35% of explosive damage | `perk_flakJacket` 35 | 7 |
-| 1 | Hardline (Fast Track) | score counts 20% more toward scorestreaks | +20% (Call of Duty wiki) | 8 |
-| 1 | Ghost (Low Profile) | hidden from enemy UAV sweeps while moving faster than 0.5 m/s, planting, or defusing | moving: an estimate | 15 |
-| 2 | Toughness (Unshaken) | a hit's aim flinch is a quarter as strong | `perk_damageKickReduction` 0.25 | 4 |
-| 2 | Fast Hands (Quick Hands) | switches weapons in half the time; a throw's wind-up and follow-through take 60% | `perk_weapSwitchMultiplier` 0.5, `perk_weapEquipmentUseMultiplier` 0.6 | 5 |
-| 2 | Sleight of Hand (Fast Reload) | reloads in half the time | `perk_weapReloadMultiplier` 0.5 | 11 |
-| 2 | Scavenger (Scrounger) | refills ammo and grenades from packs dead enemies drop | one magazine, one lethal, one tactical per pack (`perk_scavenger_*`) | 17 |
-| 2 | Hard Wired (Jam Proof) | an enemy Counter-UAV does not jam the minimap | | 18 |
-| 2 | Cold-Blooded (Unmarked) | an enemy aiming at them sees no red name or crosshair | `specialty_nokillstreakreticle` | 23 |
-| 3 | Dexterity (Climber) | mantles and vaults in 60% of the time, climbs ladders 1.75 x as fast, weapon up after a sprint in half the time | `perk_mantleReduction` 0.4, `perk_fastLadderClimbMultiplier` 1.75; the sprint-out share is an estimate | 4 |
-| 3 | Tactical Mask (Flash Guard) | flashbangs blind for half as long | `perk_shellShockReduction` 0.5 | 9 |
-| 3 | Dead Silence (Soft Step) | movement 12 dB quieter, heard at a quarter of the range | none published; an estimate | 14 |
-| 3 | Awareness (Keen Ears) | enemy movement 6 dB louder, heard 1.5 times as far | none published; an estimate | 20 |
-| 3 | Engineer (Field Tech) | sees Care Packages not their own through walls | | 26 |
+| Tier | Perk (in game) | Effect | Black Ops 2 number |
+| --- | --- | --- | --- |
+| 1 | Lightweight (Light Load) | moves 7% faster in every stance; no fall damage | `perk_speedMultiplier` 1.07 |
+| 1 | Flak Jacket (Blast Vest) | takes 35% of explosive damage | `perk_flakJacket` 35 |
+| 2 | Toughness (Unshaken) | a hit's aim flinch is a quarter as strong | `perk_damageKickReduction` 0.25 |
+| 2 | Fast Hands (Quick Hands) | switches weapons in half the time; a throw's wind-up and follow-through take 60% | `perk_weapSwitchMultiplier` 0.5, `perk_weapEquipmentUseMultiplier` 0.6 |
+| 2 | Sleight of Hand (Fast Reload) | reloads in half the time | `perk_weapReloadMultiplier` 0.5 |
+| 2 | Scavenger (Scrounger) | refills ammo and grenades from packs dead enemies drop | one magazine, one lethal, one tactical per pack (`perk_scavenger_*`) |
+| 2 | Cold-Blooded (Unmarked) | an enemy aiming at them sees no red name or crosshair | `specialty_nokillstreakreticle` |
+| 3 | Dexterity (Climber) | mantles and vaults in 60% of the time, climbs ladders 1.75 x as fast, weapon up after a sprint in half the time | `perk_mantleReduction` 0.4, `perk_fastLadderClimbMultiplier` 1.75; the sprint-out share is an estimate |
+| 3 | Tactical Mask (Flash Guard) | flashbangs blind for half as long | `perk_shellShockReduction` 0.5 |
+| 3 | Dead Silence (Soft Step) | movement 12 dB quieter, heard at a quarter of the range | none published; an estimate |
+| 3 | Awareness (Keen Ears) | enemy movement 6 dB louder, heard 1.5 times as far | none published; an estimate |
 
 Where each one acts:
 
@@ -106,7 +101,7 @@ Where each one acts:
 - **Scavenger** (`rust/sim/src/scavenger.rs`): every player who dies leaves an
   ammunition pouch at their feet (a Blender model,
   `tools/gear_models.py` `scavenger_pack`). Only a player with Scavenger sees
-  their enemies' pouches (anyone else's without teams), turning slowly on the
+  their enemies' pouches, turning slowly on the
   ground, and walking over one (within 1 m) takes it: a magazine's worth of
   reserve for every gun carried and a frag and a tactical back, each up to
   what the class started with. The first Scavenger player to reach a pouch
@@ -118,26 +113,17 @@ Where each one acts:
   `scavenger_test.gd` plays it through on a server. Bots with Scavenger go for
   a pouch within 15 m when the gun in hand has less than a magazine in
   reserve, unless their mode has them carrying, planting, or defusing.
-- **Hardline, Ghost, and Hard Wired** act on the server where scorestreaks are
-  decided ([scorestreaks.md](scorestreaks.md)): Hardline on each player's
-  streak count, Ghost on which enemies a UAV's sweep finds, and Hard Wired on
-  whose minimap a Counter-UAV jams.
 - **Cold-Blooded:** every view of the player carries `PlayerView::unmarked`.
   An enemy's crosshair stays white on them and their name does not show. The
   aim reveal it hides is Black Ops 2's too: aiming at any other enemy with no wall
   between turns the crosshair red and shows their name in red over them
   (`NetClient::update_aimed`, `RemotePlayer::set_marked`).
-- **Engineer:** a small red marker shows each landed Care Package not ours,
-  through walls (`godot/scripts/net/engineer_view.gd`),
-  as Black Ops 2's Engineer outlines enemy equipment and scorestreaks.
 
 Left out: Extreme Conditioning (sprint is unlimited, a recorded project
-decision against stamina). Parts of other perks whose targets do not exist
-here are left out too: Hard Wired's EMP shield, Cold-Blooded's thermal,
-sensor, and Target Finder immunity and its cover from enemy scorestreaks,
-Engineer's view of enemy Sentry Guns, its booby-trapped and rerolled Care
-Packages, and its delayed enemy explosives. Blind Eye is left out because
-the AI air support it hides from is not in the game. Sleight of Hand is not in Black
+decision against stamina); the perks that only serve scorestreaks or enemy
+equipment the game does not have (Hardline, Blind Eye, Ghost, Hard Wired, and
+Engineer); and Cold-Blooded's cover from thermal sights, sensors, and
+scorestreaks. Sleight of Hand is not in Black
 Ops 2 (its Fast Mag attachment did the job); it takes Black Ops 1's Perk 2
 slot here, since there is no Fast Mag.
 
@@ -167,12 +153,11 @@ perk of each tier (in-game perk names in brackets):
 | Marksman | M40, suppressor and extended magazine | smoke | Flak Jacket, Toughness, Tactical Mask (Blast Vest, Unshaken, Flash Guard) |
 
 Each carries the M1911, one frag, and one tactical: nine points, as Black Ops
-2's defaults leave room. A default class always carries its items, whatever
-the player's level. A player who has not picked a class spawns with Assault.
+2's defaults leave room. A player who has not picked a class spawns with Assault.
 Bots take a random default class each life, as Call of Duty's bots use the
 default classes, with its primary swapped for any weapon of the same class
 (the Marksman class for a sniper or marksman rifle) and its sidearm for any
-secondary; one bot in four carries the RL-4 instead (`class::bot_class`).
+secondary but the RL-4 (`class::bot_class`).
 
 ## The class menu
 
@@ -183,11 +168,10 @@ as its title (our own plain words, as the editor's context already reads,
 rather than Black Ops 3's "Choose class"), ten pips and "9 / 10" for the
 points top right, and the black footer band with key-cap prompts (`[L] Close`,
 `[ENTER] Equip`). The class list sits on the left (`godot/scripts/net/class_menu.gd`): five custom
-classes, then the defaults, as in Black Ops 2, and under them the three
-scorestreak slots. Choosing one equips it from the next spawn (a yellow tick
+classes, then the defaults, as in Black Ops 2. Choosing one equips it from the next spawn (a yellow tick
 and an EQUIPPED tag mark it); focusing one shows its loadout in the middle
 (`loadout_grid.gd`) and its primary large on the right. The death screen's
-hint opens the same menu. In a team mode's lobby the two teams sit on the
+hint opens the same menu. In the lobby the two teams sit on the
 right with Switch Team, and Ready below (`lobby_teams.gd`). Every ready
 player carries a yellow READY tag, bots included (they are always ready), a
 player still choosing an outlined NOT READY tag, and
@@ -213,83 +197,26 @@ stat bars (`weapon_stats.gd`), with the change from the equipped weapon in
 green or red. A card that would break a rule is greyed out with a short note
 ("SLOTS FULL", "NEEDS 1 POINT", "NEEDS WILDCARD") and the rule as a sentence
 below: the menu asks `NetClient.check_class` about the class the card would
-make, which runs the server's own rules. A locked item shows a grey lock and
-what it needs ("LEVEL 12", "8 KILLS"). Orange marks only focus; the side focus
+make, which runs the server's own rules. Orange marks only focus; the side focus
 is not on dims to 60%. Changing weapon keeps the attachments the new one
 takes; taking a wildcard off drops what only it allowed. Save Class and
 Cancel sit bottom right, quiet until focused; Back leaves the editor without
-saving. The scorestreaks, up to three, are shared by every class
-([scorestreaks.md](scorestreaks.md)).
+saving.
 
 Classes are saved in `user://classes.cfg` (`godot/scripts/class_store.gd`),
 with which one is equipped. A custom slot starts as a copy of the default in
-its place. A saved class that no longer passes the rules (a weapon removed,
-say) goes back to its default.
+its place. A class saved by an older build loads without the perks and
+wildcards the game no longer has; one that still does not pass the rules (a
+weapon removed, say) goes back to its default.
 
 ![The class list and the editor](media/create-a-class.jpg)
-
-## Unlocks
-
-Classic Call of Duty unlocks (Call of Duty 4 through Black Ops 3): the player
-level opens Create-a-Class and each item, and kills with a weapon open its
-attachments (`rust/sim/src/progression.rs`).
-
-- **Create-a-Class opens at level 4**, as in Black Ops 2 and 3. Until then
-  the custom classes are locked and players pick a default class.
-- **Weapons, tacticals, perks, wildcards, and scorestreaks unlock by level.**
-  Each weapon's level is `unlock_level` in its file; the rest are
-  `tactical_level`, `perk_level`, `wildcard_level`, and
-  `Streak::unlock_level`. Create-a-Class opens with one perk of each tier, as
-  Black Ops 2's does.
-
-  | Level | Unlocks |
-  | --- | --- |
-  | 1 | M4A1, PDW-9, M1911, frag, flashbang; UAV, Counter-UAV |
-  | 4 | Create-a-Class, AK-47; Lightweight, Toughness, Dexterity |
-  | 5 | Fast Hands |
-  | 6 | Smoke grenade |
-  | 7 | Flak Jacket; Care Package |
-  | 8 | M870; Hardline |
-  | 9 | Tactical Mask |
-  | 10 | Extra Lethal |
-  | 11 | Sleight of Hand |
-  | 12 | BR-3 |
-  | 13 | BP-9 |
-  | 14 | Dead Silence |
-  | 15 | Ghost |
-  | 16 | LSW-6 |
-  | 17 | Scavenger |
-  | 18 | Hard Wired |
-  | 19 | Third Attachment, RL-4 |
-  | 20 | Awareness |
-  | 22 | M40 |
-  | 23 | Cold-Blooded |
-  | 25 | Extra Perk 1 |
-  | 26 | Engineer |
-  | 28 | Two Primaries, CQ-10 |
-  | 31 | KR-12, Extra Perk 2 |
-  | 34 | SG-12, Extra Perk 3 |
-  | 37 | DM-7 |
-
-- **Attachments unlock by kills with that weapon**, as Black Ops 2's weapon
-  levels do, in the same order on every weapon: red dot 5, grip 15, extended
-  magazine 30, ACOG 50, suppressor 80 (`attachment_kills`).
-- A custom class saved with something still locked plays without it: a locked
-  weapon gives way to the first unlocked one of its slot, and locked
-  attachments, tacticals, perks, and wildcards come off
-  (`ProgressStore.unlocked_class`).
-
-![The class list at level 9 (top) and the editor with locked items (bottom)](media/class-unlocks.jpg)
 
 ## Server authority
 
 The client sends its whole class (`ClientMessage::Class`). The server checks
 it with `Class::validate` and ignores one that breaks a rule; the player keeps
-their previous class. The server cannot know a player's level, so it checks
-only the class rules; the game's menus never offer a locked item. A new class applies from the next spawn; in
-Search and Destroy it applies at once during a round's freeze. Gun Game
-ignores classes, and a custom game's loadout rule (default classes, pistols
-only, snipers only) can restrict them ([custom-games.md](custom-games.md)).
+their previous class. A new class applies from the next spawn; in Search and
+Destroy it applies at once during a round's freeze.
 
 The decoder checks only the shape (real weapon ids, known attachment, perk,
 and wildcard bits). The rules are the server's to check, so a modified client
@@ -311,12 +238,9 @@ gains nothing.
   as dumped by players (denkirson.proboards.com, "Black Ops II Perk
   Variables", 2013); the dump does not say which perk each belongs to, and a
   few are matched by name only.
-- Default classes before Create-a-Class unlocks: Black Ops 2 and Black Ops 3
-  unlock Create-a-Class at level 4.
-- Attachments unlocked by kills with the weapon: Black Ops 2's weapon levels.
 - The menu's layout: Black Ops 3's Create-a-Class and Pick 10 screens (the
   loadout grid of big weapon tiles and square slots, the item select with its
   detail and stat bars, the points counter top right, footer button prompts).
   Deliberate differences: our own icons and tiles; wildcards as
   parallelograms rather than Black Ops 3's fan; the detail heading grey, not
-  orange; no unlock tokens, paint shop, gunsmith, or calling cards.
+  orange; no unlocks, paint shop, gunsmith, or calling cards.

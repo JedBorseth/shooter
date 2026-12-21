@@ -12,9 +12,7 @@
 //! damage taken) and emits `kill_reported` for every kill, for a kill feed.
 //! It also keeps the match state the HUD shows: the mode, who is playing on
 //! which team (`roster`), the match phase, clock, and team scores
-//! (`match_info`), and the scoreboard, with each player's Gun Game level.
-//! In Capture the Flag it also keeps where both flags are (`flag_info`), and
-//! emits `flag_played` for every take, drop, return, and capture.
+//! (`match_info`), and the scoreboard.
 //! In Hardpoint it also keeps the map's zones, the live one, and who holds it
 //! (`hardpoint_info`), and in Domination the flags and their captures
 //! (`domination_info`).
@@ -38,10 +36,8 @@ use godot::classes::{
 use godot::global::Error;
 use godot::prelude::*;
 use shooter_sim::class::{self, Class, DefaultClass, Gun, Wildcard};
-use shooter_sim::custom;
 use shooter_sim::domination::DominationRules;
 use shooter_sim::equipment::Kind;
-use shooter_sim::gun_game;
 use shooter_sim::hardpoint::Holder;
 use shooter_sim::hitbox::HitboxPose;
 use shooter_sim::killcam::{self, Killcam, OwnRecorder, Tape};
@@ -49,21 +45,18 @@ use shooter_sim::net::conditioner::{LinkConditioner, LinkSettings};
 use shooter_sim::net::interpolation::{InterpolationBuffer, SnapshotClock};
 use shooter_sim::net::prediction::Reconciled;
 use shooter_sim::net::protocol::{
-    self as protocol, AirView, Baseline, ChargeStatus, ChargeView, ClientMessage, DominationView,
-    FlagPlay, FlagPointView, FlagStatus, FlagView, GameEvent, InputPacket, KillCause,
-    MAX_BUILD_BYTES, PROTOCOL_VERSION, RadarView, ScavengerEvent, ScoreRow, ServerMessage,
-    Snapshot, StreakEvent, ZoneView,
+    self as protocol, Baseline, BlipView, ChargeStatus, ChargeView, ClientMessage, DominationView,
+    FlagPointView, GameEvent, InputPacket, KillCause, MAX_BUILD_BYTES, PROTOCOL_VERSION,
+    ScavengerEvent, ScoreRow, ServerMessage, Snapshot, ZoneView,
 };
 use shooter_sim::net::query::clean_text;
 use shooter_sim::net::snapshot_history::SnapshotHistory;
 use shooter_sim::net::{CHANNEL_COUNT, CHANNEL_RELIABLE, DEFAULT_PORT, TICK_RATE, Tick};
 use shooter_sim::perk::{Perk, Perks};
-use shooter_sim::player::HealthParams;
 use shooter_sim::snd::{
     Charge, ChargeContext, ChargePlayer, ChargeState, ChargeUse, RoundEnd, RoundPhase, Site,
     SndRules, UseKind,
 };
-use shooter_sim::streak::{self, Loadout, Streak};
 use shooter_sim::tdm::{Mode, Period, Phase, TEAM_COUNT, Team};
 use shooter_sim::weapon::{Slot, WeaponId};
 
@@ -172,16 +165,12 @@ pub struct NetClient {
     match_ends_at: Option<Tick>,
     /// Regulation, the second half, or overtime.
     match_period: Period,
-    /// Capture the Flag: both flags, by team.
-    flags: Option<[FlagView; TEAM_COUNT]>,
     team_scores: [u32; TEAM_COUNT],
     score_limit: u32,
     /// The server's game, from its welcome.
     mode: Mode,
     /// The server's build, from its welcome.
     server_build: String,
-    /// The server's custom game settings (`shooter_sim::custom`).
-    custom: custom::Settings,
     /// Hardpoint: the map's zones, the live one, who holds it, and the
     /// server tick it moves on.
     zones: Vec<ZoneView>,
@@ -214,39 +203,10 @@ pub struct NetClient {
     scavenger_packs: Vec<(u16, shooter_sim::Vec3, u8)>,
     /// The minimap's enemies from the newest snapshot, and when (seconds,
     /// engine clock) it came.
-    radar: RadarView,
-    radar_at: f64,
-    /// Scorestreaks: the ones chosen (sent on connecting and whenever they
-    /// change), our count and held streaks as the server last said, which
-    /// held one the use button calls in, and every UAV and Counter-UAV up.
-    streak_choice: Loadout,
-    streak_progress: u32,
-    streak_held: Vec<Streak>,
-    streak_loadout: Loadout,
-    streak_selected: usize,
-    sky: Vec<AirView>,
-    /// The ring the UAVs and Counter-UAVs fly (`streak::Orbit`), and the
-    /// tick the world is drawn at, where they are drawn.
-    sky_orbit: streak::Orbit,
-    render_tick: f64,
+    blips: Vec<BlipView>,
+    blips_at: f64,
     /// The enemy under our crosshair, shown by name in red (`update_aimed`).
     aimed: Option<u8>,
-    /// Care Packages out (`shooter_sim::care_package`), as the server said.
-    crates: Vec<CrateView>,
-}
-
-/// A Care Package as the client knows it.
-#[derive(Clone, Copy)]
-struct CrateView {
-    id: u16,
-    owner: u8,
-    at: shooter_sim::Vec3,
-    heading: f32,
-    drop_at: Tick,
-    lands_at: Tick,
-    contents: Streak,
-    /// Who is capturing it, from and until which ticks.
-    capture: Option<(u8, Tick, Tick)>,
 }
 
 #[derive(Clone, Copy)]
@@ -377,8 +337,6 @@ impl INode for NetClient {
                     transport::send_reliable(&mut peer, &hello.encode());
                     let class = ClientMessage::Class(self.current_class());
                     transport::send_reliable(&mut peer, &class.encode());
-                    let streaks = ClientMessage::Streaks(self.streak_choice);
-                    transport::send_reliable(&mut peer, &streaks.encode());
                 }
                 NetEvent::Disconnect(_) => self.on_disconnected(),
                 NetEvent::Receive(_, bytes, channel) => {
@@ -439,7 +397,6 @@ impl INode for NetClient {
             return;
         };
         let render_tick = clock.advance(delta as f32);
-        self.render_tick = render_tick;
         // A fire press that no tick has acted on yet aims at the frame it was
         // clicked on, and the server rewinds hitboxes to that frame's tick.
         // Until the tick fires it, hitboxes stay posed there (bodies still
@@ -502,11 +459,6 @@ impl NetClient {
     #[signal]
     fn scoreboard_changed();
 
-    /// Capture the Flag: something happened to team `flag`'s flag. `play` is
-    /// "taken", "dropped", "returned", or "captured"; `player` did it (-1 for
-    /// a flag that went home by itself).
-    #[signal]
-    fn flag_played(flag: i32, play: GString, player: i32);
     /// A chat message from player `from` (named `name`), to everyone or to
     /// their team.
     #[signal]
@@ -543,57 +495,15 @@ impl NetClient {
     #[signal]
     fn scavenger_changed(taken_by: i32);
 
-    /// Scorestreaks: our count or held streaks changed (`streak_info`).
-    /// `earned` is the key of a streak just earned, or "".
-    #[signal]
-    fn streaks_changed(earned: GString);
-
-    /// A UAV or Counter-UAV went up or left (`sky_info`). `called` is the
-    /// key of one just called in, and `ours` whether by our side ("" and
-    /// false when one left).
-    #[signal]
-    fn sky_changed(called: GString, ours: bool);
-
-    /// Player `by` shot down a UAV or Counter-UAV (`streak`, its key) at
-    /// `at`: `ours` whether it was our side's, `by_me` whether we did it.
-    #[signal]
-    fn aircraft_downed(streak: GString, ours: bool, by_me: bool, at: Vector3);
-
-    /// A Care Package was called in, captured, taken, or ran out
-    /// (`crates`). `taken_by` is who took one and `contents` the streak's
-    /// key (-1 and "" otherwise).
-    #[signal]
-    fn crates_changed(taken_by: i32, contents: GString);
-
     /// Every player, ourselves included, as dictionaries with `id`, `name`,
     /// `team`, `bot`, `me`, `score`, `kills`, `deaths`, `ping`, `ready`,
-    /// `alive`, for Capture the Flag `captures` and `returns` (Domination:
-    /// `captures` and `defends`), for Hardpoint
-    /// `hill_seconds`, and for Gun Game `level`, `level_kills`, and `weapon`
-    /// (the name of the weapon on their level). Sorted by team and then by
-    /// score, or in Gun Game by how far up the ladder, with the winner first
-    /// once it ends.
+    /// `alive`, `captures` (Domination: flags taken; Search and Destroy:
+    /// charges planted), `defuses`, `defends` (Domination), and
+    /// `hill_seconds` (Hardpoint). Sorted by team and then by score.
     #[func]
     fn roster(&self) -> Array<VarDictionary> {
         let mut entries: Vec<&RosterEntry> = self.roster.iter().collect();
-        if self.mode.free_for_all() {
-            // The winner tops the results even when they only won a tie by
-            // getting there first, which the rows cannot show.
-            let winner = match self.match_phase {
-                Some(Phase::Ended { winner }) => winner,
-                _ => None,
-            };
-            entries.sort_by_key(|e| {
-                (
-                    Some(e.id) != winner,
-                    std::cmp::Reverse((e.row.level, e.row.level_kills, e.row.kills)),
-                    e.row.deaths,
-                    e.id,
-                )
-            });
-        } else {
-            entries.sort_by_key(|e| (e.team, std::cmp::Reverse(e.row.score), e.id));
-        }
+        entries.sort_by_key(|e| (e.team, std::cmp::Reverse(e.row.score), e.id));
         entries
             .into_iter()
             .map(|e| {
@@ -607,14 +517,10 @@ impl NetClient {
                 d.set("kills", e.row.kills);
                 d.set("deaths", e.row.deaths);
                 d.set("captures", e.row.captures);
-                d.set("returns", e.row.returns);
+                d.set("defuses", e.row.defuses);
                 d.set("defends", e.row.defends);
                 d.set("ping", i32::from(e.row.ping_ms));
                 d.set("ready", e.row.ready);
-                d.set("level", i32::from(e.row.level));
-                d.set("level_kills", i32::from(e.row.level_kills));
-                let weapon = gun_game::weapon(e.row.level).def();
-                d.set("weapon", &GString::from(weapon.name.as_str()));
                 d.set("hill_seconds", e.row.hill_seconds);
                 d.set("alive", e.row.alive);
                 d
@@ -622,28 +528,17 @@ impl NetClient {
             .collect()
     }
 
-    /// The match as a dictionary: `mode` ("tdm", "ctf", "hardpoint",
-    /// "gungame", or "snd"), `mode_name`, `free_for_all`, `phase` ("lobby",
-    /// "countdown", "playing", "ended", or "" before the server said),
-    /// `seconds_left` (0 without a clock), `scores` (per team: kills,
-    /// captures, points, or rounds won),
-    /// `score_limit`, `winner` (a team, or in free-for-all modes a player id;
-    /// -1 for a draw), `my_team`, `period` ("regulation", "second_half", or
-    /// "overtime"), `timed_overtime` (overtime with a clock of its own), and
-    /// for Gun Game `kills_per_weapon`.
+    /// The match as a dictionary: `mode` ("tdm", "hardpoint", "snd", or
+    /// "dom"), `mode_name`, `phase` ("lobby", "countdown", "playing",
+    /// "ended", or "" before the server said), `seconds_left` (0 without a
+    /// clock), `scores` (per team: kills, points, or rounds won),
+    /// `score_limit`, `winner` (a team; -1 for a draw), `my_team`, and
+    /// `period` ("regulation", "second_half", or "overtime").
     #[func]
     fn match_info(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
         d.set("mode", self.mode.key());
         d.set("mode_name", self.mode.label());
-        d.set("free_for_all", self.mode.free_for_all());
-        // The custom game rules the HUD follows (`custom_settings` has all).
-        d.set("hardcore", self.custom.hardcore);
-        d.set("radar_off", self.custom.radar == custom::Radar::Off);
-        d.set("streaks_off", !self.custom.streaks);
-        if let Mode::GunGame(rules) = self.mode {
-            d.set("kills_per_weapon", i32::from(rules.kills_per_weapon));
-        }
         let (phase, winner) = match self.match_phase {
             None => ("", -1),
             Some(Phase::Lobby) => ("lobby", -1),
@@ -654,60 +549,17 @@ impl NetClient {
         d.set("phase", phase);
         d.set("winner", winner);
         d.set("seconds_left", self.seconds_until(self.match_ends_at));
-        let (period, timed) = match self.match_period {
-            Period::Regulation => ("regulation", false),
-            Period::SecondHalf => ("second_half", false),
-            Period::Overtime { timed } => ("overtime", timed),
+        let period = match self.match_period {
+            Period::Regulation => "regulation",
+            Period::SecondHalf => "second_half",
+            Period::Overtime => "overtime",
         };
         d.set("period", period);
-        d.set("timed_overtime", timed);
         let scores: PackedInt32Array = self.team_scores.iter().map(|s| *s as i32).collect();
         d.set("scores", &scores);
         d.set("score_limit", self.score_limit);
         d.set("my_team", self.local_team().map_or(-1, i32::from));
         d
-    }
-
-    /// Capture the Flag: both flags, by team, as dictionaries with `team`,
-    /// `status` ("home", "carried", or "dropped"), `carrier` (a player id, or
-    /// -1), `home` (its base), `position` (where to draw it now: its base,
-    /// where it lies, or its carrier's feet as drawn here), and
-    /// `return_seconds` (until a dropped flag goes home). Empty in other modes.
-    #[func]
-    fn flag_info(&self) -> Array<VarDictionary> {
-        let Some(flags) = &self.flags else {
-            return Array::new();
-        };
-        flags
-            .iter()
-            .enumerate()
-            .map(|(team, flag)| {
-                let mut d = VarDictionary::new();
-                d.set("team", team as i32);
-                let home = to_godot(flag.home);
-                d.set("home", home);
-                let (status, carrier, position, seconds) = match flag.status {
-                    FlagStatus::Home => ("home", -1, home, 0.0),
-                    FlagStatus::Carried { by } => (
-                        "carried",
-                        i32::from(by),
-                        self.carrier_feet(by).unwrap_or(home),
-                        0.0,
-                    ),
-                    FlagStatus::Dropped { at, returns_at } => {
-                        let left = self.newest.map_or(0.0, |now| {
-                            f64::from(returns_at.saturating_sub(now)) / f64::from(TICK_RATE)
-                        });
-                        ("dropped", -1, to_godot(at), left)
-                    }
-                };
-                d.set("status", status);
-                d.set("carrier", carrier);
-                d.set("position", position);
-                d.set("return_seconds", seconds);
-                d
-            })
-            .collect()
     }
 
     /// Hardpoint, as a dictionary: `zones` (each with `name`, `center`, and
@@ -913,17 +765,15 @@ impl NetClient {
     /// "defuse", or "": what holding interact would do where we stand).
     /// The enemies our minimap shows, as the server decided
     /// (`shooter_sim::radar`): dictionaries with `id`, `position` (a
-    /// `Vector3` on the ground plane, y 0), `kind` ("fire" or "sweep"), and `alpha`
-    /// (1, fading to 0 over the dot's last second).
+    /// `Vector3` on the ground plane, y 0), and `alpha` (1, fading to 0 over the dot's last second).
     #[func]
     fn radar_blips(&self) -> Array<VarDictionary> {
         let now = Time::singleton().get_ticks_usec() as f64 / 1e6;
-        let since = (now - self.radar_at).max(0.0) as f32;
-        self.radar
-            .blips
+        let since = (now - self.blips_at).max(0.0) as f32;
+        let life = shooter_sim::radar::fire_life() as f32 / TICK_RATE as f32;
+        self.blips
             .iter()
             .filter_map(|blip| {
-                let life = blip.kind.life() as f32 / TICK_RATE as f32;
                 let age = blip.age as f32 / TICK_RATE as f32 + since;
                 let alpha = (life - age).clamp(0.0, 1.0);
                 if alpha <= 0.0 {
@@ -933,181 +783,8 @@ impl NetClient {
                 let mut d = VarDictionary::new();
                 d.set("id", i32::from(blip.id));
                 d.set("position", Vector3::new(at.x, 0.0, at.y));
-                d.set(
-                    "kind",
-                    match blip.kind {
-                        shooter_sim::radar::BlipKind::Fire => "fire",
-                        shooter_sim::radar::BlipKind::Sweep => "sweep",
-                    },
-                );
                 d.set("alpha", alpha);
                 Some(d)
-            })
-            .collect()
-    }
-
-    /// Our scorestreaks, as a dictionary: `progress` (score toward the next
-    /// this life), `next` (its key, "" with none chosen), `next_cost`,
-    /// `loadout` (the keys counted toward, cheapest first), `held` (the keys
-    /// held, oldest first), and `selected` (the index in `held` the use
-    /// button calls in, -1 with none held).
-    #[func]
-    fn streak_info(&self) -> VarDictionary {
-        let mut d = VarDictionary::new();
-        d.set("progress", self.streak_progress);
-        let next = self
-            .streak_loadout
-            .streaks()
-            .find(|s| s.cost() > self.streak_progress);
-        d.set("next", next.map_or("", |s| s.key()));
-        d.set("next_cost", next.map_or(0, |s| s.cost()));
-        let keys = |list: &mut dyn Iterator<Item = Streak>| -> PackedStringArray {
-            list.map(|s| GString::from(s.key())).collect()
-        };
-        d.set("loadout", &keys(&mut self.streak_loadout.streaks()));
-        d.set("held", &keys(&mut self.streak_held.iter().copied()));
-        d.set(
-            "selected",
-            if self.streak_held.is_empty() {
-                -1
-            } else {
-                self.streak_selected as i32
-            },
-        );
-        d
-    }
-
-    /// Calls in the selected held streak (the server decides).
-    #[func]
-    fn use_streak(&mut self) {
-        if let Some(streak) = self.streak_held.get(self.streak_selected).copied() {
-            self.send_reliable(&ClientMessage::UseStreak(streak));
-        }
-    }
-
-    /// Selects the next held streak.
-    #[func]
-    fn cycle_streak(&mut self) {
-        if !self.streak_held.is_empty() {
-            self.streak_selected = (self.streak_selected + 1) % self.streak_held.len();
-            self.signals().streaks_changed().emit("");
-        }
-    }
-
-    /// Chooses the scorestreaks to bring from the next spawn (keys; unknown
-    /// ones and repeats are dropped, and they sort by cost).
-    #[func]
-    fn set_streaks(&mut self, keys: PackedStringArray) {
-        let mut slots = [None; 3];
-        for (slot, key) in slots.iter_mut().zip(keys.as_slice()) {
-            *slot = Streak::by_key(&key.to_string());
-        }
-        self.streak_choice = Loadout(slots).sorted();
-        self.send_reliable(&ClientMessage::Streaks(self.streak_choice));
-    }
-
-    /// Every scorestreak, cheapest first, as dictionaries with `key`,
-    /// `name`, `cost`, `summary`, and `level` (the level it unlocks at).
-    #[func]
-    fn streak_items() -> Array<VarDictionary> {
-        let mut list: Vec<Streak> = Streak::ALL.to_vec();
-        list.sort_by_key(|s| s.cost());
-        list.into_iter()
-            .map(|s| {
-                let mut d = VarDictionary::new();
-                d.set("key", s.key());
-                d.set("name", s.label());
-                d.set("cost", s.cost());
-                d.set("summary", s.summary());
-                d.set("level", s.unlock_level());
-                d
-            })
-            .collect()
-    }
-
-    /// The UAVs and Counter-UAVs up, as a dictionary: `uav` and
-    /// `counter_uav` (seconds our side's has left, 0 for none), and
-    /// `enemy_uav` and `enemy_counter_uav` (the enemy's).
-    #[func]
-    fn sky_info(&self) -> VarDictionary {
-        let mut d = VarDictionary::new();
-        for (key, streak, ours) in [
-            ("uav", Streak::Uav, true),
-            ("counter_uav", Streak::CounterUav, true),
-            ("enemy_uav", Streak::Uav, false),
-            ("enemy_counter_uav", Streak::CounterUav, false),
-        ] {
-            let until = self
-                .sky
-                .iter()
-                .filter(|a| a.streak == streak && self.ours(a.side) == ours)
-                .map(|a| a.until)
-                .max();
-            d.set(key, self.seconds_until(until));
-        }
-        d
-    }
-
-    /// The Care Packages out, as dictionaries with `id`, `owner`, `mine`
-    /// (we called it), `position` (where it lands), `heading` (the
-    /// aircraft's, radians), `drop_seconds` and `land_seconds` (until the
-    /// aircraft lets it go and it lands; negative after), `contents` (the
-    /// streak's key) and `contents_name`, `capture_by` (-1 for nobody), and
-    /// `capture_progress` (0 to 1).
-    #[func]
-    fn crates(&self) -> Array<VarDictionary> {
-        let since = |tick: Tick| -> f64 {
-            let now = self.newest.unwrap_or(0);
-            (f64::from(tick) - f64::from(now)) / f64::from(TICK_RATE)
-        };
-        self.crates
-            .iter()
-            .map(|c| {
-                let mut d = VarDictionary::new();
-                d.set("id", i32::from(c.id));
-                d.set("owner", i32::from(c.owner));
-                d.set("mine", Some(c.owner) == self.player_id);
-                d.set("ours", self.owner_ours(c.owner));
-                d.set("position", to_godot(c.at));
-                d.set("heading", c.heading);
-                d.set("drop_seconds", since(c.drop_at));
-                d.set("land_seconds", since(c.lands_at));
-                d.set("contents", c.contents.key());
-                d.set("contents_name", c.contents.label());
-                let (by, progress) = match c.capture {
-                    Some((by, started, done)) if done > started => {
-                        let now = self.newest.unwrap_or(started);
-                        let p = f64::from(now.saturating_sub(started)) / f64::from(done - started);
-                        (i32::from(by), p.clamp(0.0, 1.0))
-                    }
-                    _ => (-1, 0.0),
-                };
-                d.set("capture_by", by);
-                d.set("capture_progress", progress);
-                d
-            })
-            .collect()
-    }
-
-    /// The UAVs and Counter-UAVs in the sky as drawn now, as dictionaries
-    /// with `id`, `streak` (its key), `ours` (our side's), `position`, and
-    /// `yaw` (its nose toward -z at 0), each on the ring both ends fly them
-    /// round (`streak::Orbit`).
-    #[func]
-    fn sky_aircraft(&self) -> Array<VarDictionary> {
-        self.sky
-            .iter()
-            .map(|a| {
-                let (at, yaw) =
-                    self.sky_orbit
-                        .aircraft_at(a.streak, a.from, a.phase, self.render_tick);
-                let mut d = VarDictionary::new();
-                d.set("id", i32::from(a.id));
-                d.set("streak", a.streak.key());
-                d.set("ours", self.ours(a.side));
-                d.set("position", to_godot(at));
-                d.set("yaw", yaw);
-                d
             })
             .collect()
     }
@@ -1130,15 +807,8 @@ impl NetClient {
             .is_some_and(|p| p.bind().perks().has(perk))
     }
 
-    /// Whether an enemy Counter-UAV jams our minimap.
-    #[func]
-    fn radar_jammed(&self) -> bool {
-        self.radar.jammed
-    }
-
     /// Scavenger packs this player can see and take: none without the
-    /// perk; otherwise every enemy's (anyone else's without teams), as
-    /// dictionaries with `id` and `position` (the ground under it).
+    /// perk; otherwise every enemy's, as dictionaries with `id` and `position` (the ground under it).
     #[func]
     fn scavenger_packs(&self) -> Array<VarDictionary> {
         let mine = self
@@ -1153,8 +823,7 @@ impl NetClient {
             .iter()
             .filter(|(_, _, by)| {
                 let team = self.roster.iter().find(|e| e.id == *by).map(|e| e.team);
-                Some(*by) != self.player_id
-                    && (self.mode.free_for_all() || team.is_none() || team != local)
+                Some(*by) != self.player_id && (team.is_none() || team != local)
             })
             .map(|(id, at, _)| {
                 let mut d = VarDictionary::new();
@@ -1255,14 +924,6 @@ impl NetClient {
                 d.set("attachments", &attachments);
                 d
             })
-            .collect()
-    }
-
-    /// The Gun Game ladder: weapon names in the order players climb them.
-    #[func]
-    fn gun_game_ladder() -> PackedStringArray {
-        (0..gun_game::LEVELS)
-            .map(|level| GString::from(gun_game::weapon(level).def().name.as_str()))
             .collect()
     }
 
@@ -1492,15 +1153,6 @@ impl NetClient {
         self.send_reliable(&ClientMessage::SwitchTeam);
     }
 
-    /// The server's custom game settings, for the HUD and menus:
-    /// `custom` (any differ from the normal rules), `text` (the text form),
-    /// `hardcore`, `health` (percent), `regen`, `friendly_fire`, `killcam`,
-    /// `radar` ("normal", "constant", or "off"), `streaks`, and `loadouts`.
-    #[func]
-    fn custom_settings(&self) -> VarDictionary {
-        custom_dict(&self.custom)
-    }
-
     /// True once the server accepted us.
     #[func]
     fn is_joined(&self) -> bool {
@@ -1600,13 +1252,11 @@ impl NetClient {
                 snapshot_interval,
                 mode,
                 server_build,
-                custom,
                 ..
             } => {
                 if self.status != Status::Connecting {
                     return;
                 }
-                self.custom = custom;
                 self.server_build = clean_text(&server_build, MAX_BUILD_BYTES);
                 godot_print!(
                     "net client: joined as player {player_id} (server build {}, ours {})",
@@ -1621,12 +1271,7 @@ impl NetClient {
                     clock.set_interval(u32::from(snapshot_interval));
                 }
                 if let Some(player) = &mut self.player {
-                    let mut player = player.bind_mut();
-                    player.start_prediction();
-                    player.set_health_params(custom.health_params(HealthParams::default()));
-                }
-                if !custom.is_default() {
-                    godot_print!("net client: custom game: {}", custom.to_text());
+                    player.bind_mut().start_prediction();
                 }
             }
             ServerMessage::Reject { server_version } => {
@@ -1802,22 +1447,6 @@ impl NetClient {
                     player.bind_mut().set_look(yaw, 0.0);
                 }
             }
-            GameEvent::Flags { flags } => {
-                self.flags = Some(flags);
-            }
-            GameEvent::FlagPlay { flag, play, player } => {
-                let play = match play {
-                    FlagPlay::Taken => "taken",
-                    FlagPlay::Dropped => "dropped",
-                    FlagPlay::Returned => "returned",
-                    FlagPlay::Captured => "captured",
-                };
-                self.signals().flag_played().emit(
-                    i32::from(flag),
-                    &GString::from(play),
-                    player.map_or(-1, i32::from),
-                );
-            }
             GameEvent::HardpointZones { zones } => {
                 self.zones = zones;
                 self.signals().hardpoint_changed().emit();
@@ -1931,101 +1560,6 @@ impl NetClient {
                     }
                 };
                 self.signals().scavenger_changed().emit(taken_by);
-            }
-            GameEvent::Streak(StreakEvent::State {
-                progress,
-                held,
-                loadout,
-            }) => {
-                let earned = if held.len() > self.streak_held.len() {
-                    held.last().map_or("", |s| s.key())
-                } else {
-                    ""
-                };
-                // The newest earned is selected, as in Black Ops 2;
-                // otherwise the selection stays on its streak if it can.
-                let selected = self.streak_held.get(self.streak_selected).copied();
-                self.streak_selected = if !earned.is_empty() {
-                    held.len() - 1
-                } else {
-                    selected
-                        .and_then(|s| held.iter().position(|h| *h == s))
-                        .unwrap_or(held.len().saturating_sub(1))
-                };
-                self.streak_progress = progress;
-                self.streak_held = held;
-                self.streak_loadout = loadout;
-                self.signals().streaks_changed().emit(earned);
-            }
-            GameEvent::Streak(StreakEvent::CrateIncoming {
-                id,
-                owner,
-                at,
-                heading,
-                drop_at,
-                lands_at,
-                contents,
-            }) => {
-                self.crates.retain(|c| c.id != id);
-                self.crates.push(CrateView {
-                    id,
-                    owner,
-                    at,
-                    heading,
-                    drop_at,
-                    lands_at,
-                    contents,
-                    capture: None,
-                });
-                self.signals().crates_changed().emit(-1, "");
-            }
-            GameEvent::Streak(StreakEvent::CrateCapture {
-                id,
-                by,
-                started,
-                done_at,
-            }) => {
-                if let Some(c) = self.crates.iter_mut().find(|c| c.id == id) {
-                    c.capture = by.map(|by| (by, started, done_at));
-                }
-                self.signals().crates_changed().emit(-1, "");
-            }
-            GameEvent::Streak(StreakEvent::CrateTaken { id, by, contents }) => {
-                self.crates.retain(|c| c.id != id);
-                self.signals()
-                    .crates_changed()
-                    .emit(i32::from(by), contents.key());
-            }
-            GameEvent::Streak(StreakEvent::CrateGone { id }) => {
-                self.crates.retain(|c| c.id != id);
-                self.signals().crates_changed().emit(-1, "");
-            }
-            GameEvent::Streak(StreakEvent::Downed {
-                id,
-                streak,
-                owner,
-                by,
-                at,
-            }) => {
-                let side = self.sky.iter().find(|a| a.id == id).map(|a| a.side);
-                self.sky.retain(|a| a.id != id);
-                let ours = side.is_some_and(|side| self.ours(side))
-                    || (self.mode.free_for_all() && Some(owner) == self.player_id);
-                let by_me = Some(by) == self.player_id;
-                self.signals()
-                    .aircraft_downed()
-                    .emit(streak.key(), ours, by_me, to_godot(at));
-            }
-            GameEvent::Streak(StreakEvent::Sky { orbit, up }) => {
-                let new = up
-                    .iter()
-                    .find(|a| !self.sky.iter().any(|b| b.id == a.id))
-                    .copied();
-                self.sky = up;
-                self.sky_orbit = orbit;
-                let (called, ours) =
-                    new.map_or(("", false), |a| (a.streak.key(), self.ours(a.side)));
-                self.signals().sky_changed().emit(called, ours);
             }
             GameEvent::Charge(view) => {
                 let was_planted = self
@@ -2150,26 +1684,6 @@ impl NetClient {
         self.roster.iter().find(|e| i32::from(e.id) == id)
     }
 
-    /// Whether player `owner` is on our side (ourselves without teams).
-    fn owner_ours(&self, owner: u8) -> bool {
-        if self.mode.free_for_all() {
-            Some(owner) == self.player_id
-        } else {
-            self.entry(i32::from(owner))
-                .is_some_and(|e| Some(e.team) == self.local_team())
-        }
-    }
-
-    /// Whether streak side `side` is ours: our team, or ourselves without
-    /// teams.
-    fn ours(&self, side: u8) -> bool {
-        if self.mode.free_for_all() {
-            Some(side) == self.player_id
-        } else {
-            self.local_team() == Some(side)
-        }
-    }
-
     fn local_team(&self) -> Option<Team> {
         let me = self.player_id?;
         self.roster.iter().find(|e| e.id == me).map(|e| e.team)
@@ -2181,8 +1695,7 @@ impl NetClient {
         let Some(entry) = self.roster.iter().find(|e| e.id == id) else {
             return;
         };
-        // Without teams, everyone else is an enemy.
-        let friendly = !self.mode.free_for_all() && self.local_team() == Some(entry.team);
+        let friendly = self.local_team() == Some(entry.team);
         let name = entry.name.clone();
         let mut node = self.remotes[index].node.clone();
         let mut remote = node.bind_mut();
@@ -2265,8 +1778,8 @@ impl NetClient {
         }
         if newest {
             self.newest = Some(tick);
-            self.radar = snapshot.radar.clone();
-            self.radar_at = Time::singleton().get_ticks_usec() as f64 / 1e6;
+            self.blips = snapshot.blips.clone();
+            self.blips_at = Time::singleton().get_ticks_usec() as f64 / 1e6;
             if let Some(clock) = &mut self.clock {
                 clock.on_snapshot(tick);
             }
@@ -2535,9 +2048,8 @@ impl NetClient {
         let mut parent = self.base().get_parent()?;
         parent.add_child(&node);
         let entry = self.roster.iter().find(|e| e.id == id);
-        let friendly = Some(id) == self.player_id
-            || (!self.mode.free_for_all()
-                && entry.is_some_and(|e| Some(e.team) == self.local_team()));
+        let friendly =
+            Some(id) == self.player_id || entry.is_some_and(|e| Some(e.team) == self.local_team());
         {
             let mut copy = node.bind_mut();
             if let Some(entry) = entry {
@@ -2634,7 +2146,6 @@ impl NetClient {
         self.killcam = None;
         self.match_phase = None;
         self.match_period = Period::Regulation;
-        self.flags = None;
         self.zones.clear();
         self.holder = Holder::Neutral;
         self.zone_moves_at = None;
@@ -2730,45 +2241,6 @@ fn ray_meets_body(
     let enter = t0.max(y0).max(0.0);
     let leave = t1.min(y1);
     (enter <= leave).then_some(enter)
-}
-
-/// A custom game's settings as GDScript reads them (`NetClient.custom_settings`).
-pub(crate) fn custom_dict(c: &custom::Settings) -> VarDictionary {
-    let mut d = VarDictionary::new();
-    d.set("custom", !c.is_default());
-    d.set("text", &GString::from(c.to_text().as_str()));
-    d.set("hardcore", c.hardcore);
-    d.set("health", i64::from(c.health));
-    let regen = match c.regen {
-        custom::Regen::Normal => "normal",
-        custom::Regen::Slow => "slow",
-        custom::Regen::Fast => "fast",
-        custom::Regen::Off => "off",
-    };
-    d.set("regen", regen);
-    let ff = match c.friendly_fire {
-        custom::FriendlyFire::Off => "off",
-        custom::FriendlyFire::On => "on",
-        custom::FriendlyFire::Reflect => "reflect",
-        custom::FriendlyFire::Shared => "shared",
-    };
-    d.set("friendly_fire", ff);
-    d.set("killcam", c.killcam);
-    let radar = match c.radar {
-        custom::Radar::Normal => "normal",
-        custom::Radar::Constant => "constant",
-        custom::Radar::Off => "off",
-    };
-    d.set("radar", radar);
-    d.set("streaks", c.streaks);
-    let loadouts = match c.loadouts {
-        custom::Loadouts::Any => "any",
-        custom::Loadouts::DefaultClasses => "default",
-        custom::Loadouts::PistolsOnly => "pistols",
-        custom::Loadouts::SnipersOnly => "snipers",
-    };
-    d.set("loadouts", loadouts);
-    d
 }
 
 #[cfg(test)]

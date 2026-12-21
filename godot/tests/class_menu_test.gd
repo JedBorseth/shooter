@@ -22,18 +22,16 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	ClassStore.use_file("user://class_menu_test.cfg")
-	ProgressStore.use_file("user://class_menu_test_progress.cfg")
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	var file := ProjectSettings.globalize_path(ClassStore.path())
+	DirAccess.remove_absolute(file)
 	ClassStore.reload()
-	ProgressStore.reload()
 	_check_store()
-	await _check_locks()
-	# Far enough along for everything the editor test picks.
-	ProgressStore.add(400000, {"pdw9": 100, "m4": 100})
+	_check_old_file()
+	DirAccess.remove_absolute(file)
+	ClassStore.reload()
+	await _check_unlocked()
 	await _check_editor()
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	DirAccess.remove_absolute(file)
 	print("Class menu test: %d failure(s)" % _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -53,45 +51,66 @@ func _check_store() -> void:
 	_check(ClassStore.by_id("custom:3").name == "Custom 4", "and is the right one")
 
 
-## A new player: custom classes wait for level 4, and once open, items
-## above the player's level or kills are locked.
-func _check_locks() -> void:
-	_check(ProgressStore.level() == 1, "a new player is level 1")
-	_check(not ProgressStore.can_create_classes(), "Create-a-Class waits for level 4")
-	ClassStore.select("custom:1")
-	_check(ClassStore.selected().name == "Assault", "a locked custom class plays the first default")
+## A file an older build saved, with scorestreaks and perks that are gone:
+## each class keeps what still exists, and one that cannot stand falls back to
+## its default.
+func _check_old_file() -> void:
+	var rush := {
+		"name": "Rush",
+		"primary": "pdw9",
+		"primary_attachments": ["suppressor"],
+		"secondary": "m1911",
+		"secondary_attachments": [],
+		"lethals": 1,
+		"tactical": "smoke",
+		"tacticals": 1,
+		"perks": ["ghost", "fast_hands", "engineer"],
+		"wildcards": [],
+	}
+	var broken := rush.duplicate(true)
+	broken.primary = "a gun that never was"
+	var config := ConfigFile.new()
+	config.set_value("custom", "0", rush)
+	config.set_value("custom", "1", broken)
+	config.set_value("custom", "2", "not a class")
+	config.set_value("streaks", "chosen", ["uav", "counter_uav", "care_package"])
+	config.set_value("class", "selected", "custom:0")
+	_check(config.save(ClassStore.path()) == OK, "an older build's file is written")
+	ClassStore.reload()
+	var loaded := ClassStore.selected()
+	_check(loaded.name == "Rush" and loaded.primary == "pdw9", "an older class loads: %s" % loaded)
+	_check(
+		(
+			Array(loaded.primary_attachments) == ["suppressor"]
+			and Array(loaded.perks) == ["fast_hands"]
+		),
+		"without the perks that are gone, got %s" % [loaded.perks]
+	)
+	var defaults := NetClient.default_classes()
+	for slot in [1, 2]:
+		_check(
+			ClassStore.custom()[slot].primary == defaults[slot].primary,
+			"a class that cannot stand goes back to its default (slot %d)" % slot
+		)
+	for entry in ClassStore.all():
+		_check(String(NetClient.check_class(entry).error) == "", "%s is a valid class" % entry.name)
+
+
+## A new player has everything: no item waits for a level or kills.
+func _check_unlocked() -> void:
 	var menu: VBoxContainer = ClassMenu.new()
 	root.add_child(menu)
 	await process_frame
-	var custom := _chip(menu, "Custom 1  ·  Level 4")
-	_check(custom != null and custom.disabled, "custom classes show the level that opens them")
-	menu.call("_open_editor", "custom:0")
-	_check(not menu.editing(), "a locked custom class does not open")
-	menu.queue_free()
-	await process_frame
-	# Level 4: Create-a-Class, the AK-47; the LSW-6 still locked.
-	ProgressStore.add(600 + 1000 + 1400)
-	_check(ProgressStore.level() == 4, "level 4, got %d" % ProgressStore.level())
-	# Custom 4 starts as the Support default (an LSW-6): the locked weapon
-	# and attachments come off until they unlock.
-	var support := ClassStore.usable("custom:3")
-	_check(
-		support.primary in ["m4", "pdw9", "ak47"],
-		"a locked weapon falls back to an unlocked one, got %s" % support.primary
-	)
-	_check(Array(support.primary_attachments).is_empty(), "locked attachments come off")
-	menu = ClassMenu.new()
-	root.add_child(menu)
-	await process_frame
+	var custom := _chip(menu, "Custom 1")
+	_check(custom != null and not custom.disabled, "a new player's custom classes are open")
 	menu.call("_open_editor", "custom:0")
 	await process_frame
-	_check(menu.editing(), "Create-a-Class opens at level 4")
-	var lsw := _chip(menu, "LSW-6  ·  Level 16")
-	_check(lsw != null and lsw.disabled, "the LSW-6 waits for level 16")
-	var ak := _chip(menu, "AK-47")
-	_check(ak != null and not ak.disabled, "the AK-47 unlocks at level 4")
-	var dot := _chip(menu, "Red Dot  ·  5 kills")
-	_check(dot != null and dot.disabled, "the red dot waits for 5 kills with the weapon")
+	_check(menu.editing(), "and can be edited")
+	for weapon in ["M4A1", "AK-47", "PDW-9", "M40"]:
+		var chip := _chip(menu, weapon)
+		_check(chip != null and not chip.disabled, "%s is unlocked from the start" % weapon)
+	var dot := _chip(menu, "Red Dot")
+	_check(dot != null and not dot.disabled, "so is the red dot")
 	menu.close_editor()
 	menu.queue_free()
 	await process_frame

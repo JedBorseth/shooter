@@ -5,16 +5,15 @@ built. How we lay maps out, and what we learned from real Call of Duty maps,
 is in [map-design.md](map-design.md). How a scene marks its spawns and
 objectives is under "Map markers" there.
 
-| Map | Scene | Server key | Modes in the menu | Built from |
+| Map | Scene | Server key | Modes | Built from |
 | --- | --- | --- | --- | --- |
-| Breakwater | `scenes/breakwater.tscn` | `breakwater` | TDM, FFA, Gun Game, CTF, Domination, Hardpoint, Search and Destroy, Free Roam | `tools/breakwater_layout.py` |
-| Testing Area | `scenes/main.tscn` | `arena` | Its own title-screen item, and the Map row of every match setup but Search and Destroy | `map_testing_area` in `tools/gear_models.py` |
+| Breakwater | `scenes/breakwater.tscn` | `breakwater` | Hardpoint, Search and Destroy, Domination | `tools/breakwater_layout.py` |
+| Testing Area | `scenes/main.tscn` | `arena` | None: a scene for tests, on no menu | `map_testing_area` in `tools/gear_models.py` |
 
-Breakwater is the one multiplayer map. The match setup's map row
-(`MAPS` in `godot/scripts/tdm_setup.gd`) offers it and the Testing Area,
-Breakwater first; Search and Destroy, which needs marked sites, is played on
-Breakwater with no map row, and Free Roam loads Breakwater straight from the
-title screen. A dedicated server takes `--map breakwater|arena`
+Breakwater is the one multiplayer map: every match from the title screen is
+played on it (`MAP` in `godot/scripts/tdm_setup.gd`). The Testing Area is kept
+for the tests and captures that need a plain, known scene; nothing in the game
+opens it. A dedicated server takes `--map breakwater|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
 minimap (`godot/assets/minimaps/`).
 
@@ -61,8 +60,6 @@ over the tank farm rather than across to the other roof.
 
 Objectives (all in `tools/breakwater_layout.py`):
 
-- **Capture the Flag:** each flag in its gate yard, by the gatehouse at the
-  main road's mouth.
 - **Domination:** A and C on each team's main road, B in the crossing under
   the rack's deck (3 m circle).
 - **Hardpoint:** Loading Rack, Pump House, Rack Deck (a floor up), Fire Pumps.
@@ -173,7 +170,7 @@ MINIMAPS=breakwater godot --headless --path godot --script res://tools/build_min
 
 A 64 m square concrete training range by day, inside 6 m precast walls with
 open country beyond (a horizon strip from `tools/build_horizon.py`). It is
-where players try movement and weapons offline: an armoury line of weapon
+where tests and captures drive movement and weapons offline: an armoury line of weapon
 benches to pick guns from, target dummies, printed cardboard silhouettes and
 steel plates swinging on chains in front of a HESCO-type backstop along the
 east wall, a lined culvert to crawl through, a platform of HESCO-type
@@ -181,7 +178,7 @@ bastions with a steel ramp, two block walls for tall cover, and a control
 tower with a ladder. Only offline, `T` refills all ammo here.
 
 - **Spawns.** None are authored, so a server lines the teams up round the
-  player start, 14 m apart, and CTF and Domination fall back to points worked
+  player start, 14 m apart, and Domination's flags fall back to points worked
   out from those spawns.
 - **Hardpoint:** Crossroads, The Platform, Tunnel, Target Range.
 - **Bots** have no lanes.

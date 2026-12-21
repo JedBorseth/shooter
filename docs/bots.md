@@ -11,10 +11,10 @@ Code:
 - `rust/sim/src/bot.rs`: skill levels, the aim model, grenade throw planning,
   running from frags, flash blindness (engine free).
 - `rust/game/src/net/bots.rs`: the server's bot brain (`BotBrain`):
-  perception, navigation, fighting, cover, grenades, anti-air, and the
+  perception, navigation, fighting, cover, grenades, and the
   navigation bake (`BotNavigation`).
-- `rust/game/src/net/server.rs`: bot spawning and team fill, classes and
-  scorestreaks, and each mode's objectives (`bot_objectives` and the
+- `rust/game/src/net/server.rs`: bot spawning and team fill, classes,
+  and each mode's objectives (`bot_objectives` and the
   functions it calls).
 - Mode rules, engine free: `rust/sim/src/snd/bots.rs` (Search and Destroy
   round plan, kept tick to tick by `rust/game/src/net/snd_plan.rs`),
@@ -25,7 +25,7 @@ Code:
 
 Black Ops 2's multiplayer bot scripts (`maps/mp/bots/_bot.gsc`,
 `_bot_combat.gsc`, `_bot_loadout.gsc`, and one per mode: `_bot_sd.gsc`,
-`_bot_dom.gsc`, `_bot_koth.gsc`, `_bot_ctf.gsc`), from the decompiled T6
+`_bot_dom.gsc`, `_bot_koth.gsc`), from the decompiled T6
 scripts. Distances convert at 1 unit = 2.54 cm. The scripts are a reference
 for rules and numbers only; nothing is copied.
 
@@ -33,9 +33,8 @@ for rules and numbers only; nothing is copied.
 
 | How | What |
 | --- | --- |
-| Local match setup | Team modes: **Ally bots** and **Enemy bots** difficulty chips; free-for-all modes: one **Bots** chip. Bots fill the empty places. |
+| Local match setup | **Bot Skill**, one difficulty for both teams. Bots fill the empty places. |
 | `--bots N --bot-skill easy\|normal\|hard` | A dedicated server with N bots (at most 50). Each player who joins takes a bot's place, and a bot comes back when a player leaves; teams stay even. |
-| `--team-bots A,E --team-bot-skill easy,hard` | Custom games: each team keeps exactly that many bots (allies at most 11, enemies 12) at its own difficulty, and players do not take their places. Free-for-all modes add the two numbers. See [custom-games.md](custom-games.md). |
 
 Bots are named "Bot 1", "Bot 2", and so on. Without `--bot-skill` the bots
 are scripted test bots that strafe and fire bursts and hurt nobody unless
@@ -45,14 +44,7 @@ are scripted test bots that strafe and fire bursts and hurt nobody unless
 of Duty's bots do, with its primary swapped for any weapon of the same class
 and its sidearm for any secondary a default class carries (Marksman bots
 take marksman rifles as well as snipers), plus one perk from each tier
-(`class::bot_class`). One bot in four carries the RL-4 launcher as its
-sidearm, for enemy aircraft, as Black Ops 2's bots pick launchers among
-their secondaries.
-
-**Scorestreaks.** Each bot brings all three streaks, the UAV, the
-Counter-UAV, and the Care Package (`BOT_STREAKS`), and calls a streak as
-soon as it holds one it can use. Bots go for a landed Care Package, their
-own within 40 m and anyone's within 15 m, and hold use on it. See [scorestreaks.md](scorestreaks.md).
+(`class::bot_class`). No bot carries the RL-4 launcher.
 
 ## Difficulty
 
@@ -96,8 +88,7 @@ aims round corners, knifes, or throws smoke.
   heard through a wall or round a corner turn its eyes that way for 2 s;
   crouched steps are too quiet.
 - **Minimap**: bots read the minimap a player on their side sees
-  (`shooter_sim::radar`: unsuppressed fire for a few seconds, the team's UAV
-  sweeps, nothing while an enemy Counter-UAV jams it). As Black Ops 2's
+  (`shooter_sim::radar`: unsuppressed fire for a few seconds). As Black Ops 2's
   `bot_update_patrol` (512 units, every 5 to 10 s), Normal and Hard bots
   patrol toward the nearest dot within 60 m: at once inside 13 m, otherwise
   every 5 to 10 s, giving up after 6 s. Every skill turns its eyes to a dot
@@ -126,18 +117,13 @@ aims round corners, knifes, or throws smoke.
 - **Corners** (Normal and Hard): where the path turns more than about 35°
   within 4 m, the bot aims round the corner before stepping out.
 - **Cover** (Normal and Hard): under 45 health and shot in the last 1.5 s,
-  a bot (not a flag carrier or one planting) runs to the nearest reachable
+  a bot (not one planting) runs to the nearest reachable
   spot 3.5 to 9 m away, not toward the threat, where a standing chest is
   hidden from it, popping smoke between itself and the threat on the way if
   it carries some. There it crouches and reloads, for 4 s at most or until
   back to 90 health. Once its magazine is half full and its health 60, it
   stands to look over its cover for 0.7 s in every 2 s; if the threat is in
   sight then, it fights from there.
-- **Anti-air**: with no enemy player in sight, a bot carrying a launcher
-  turns it on an enemy UAV or Counter-UAV no more than 70° overhead and
-  within a rocket's flight, leads it, fires, and reloads; it switches back
-  when the sky is clear or an enemy shows (`threat_requires_rocket` in
-  `_bot_combat.gsc`).
 
 ## Grenades
 
@@ -209,23 +195,11 @@ there: plant or defuse). A defender chases an enemy it lost sight of only
 within 18 m of its spot, an attacker within 12 m of itself, a runner never.
 Each objective names its ground (a site, a flag, a zone, the charge), widened
 by 9.75 m (Black Ops 2: 384 units); an enemy seen there is worth a grenade
-on its own. Team Deathmatch, Free-for-all, and Gun Game have no objective:
-bots roam and hunt.
+on its own. Team Deathmatch has no objective: bots roam and hunt.
 
 Bots with Scavenger low on ammunition (under a magazine in reserve) detour
 to a Scavenger pack within 15 m unless they are running or using
 something.
-
-**Capture the Flag** (`bot_objectives`):
-
-- A carrier runs the flag home.
-- The two bots nearest their team's dropped flag run to return it;
-  attackers grab a dropped enemy flag as urgently.
-- In teams of three or more, every third bot defends: it holds spots near
-  its flag, or hunts the enemy carrying it.
-- The rest attack the enemy flag, or escort their carrier from a spot 2 to
-  10 m round it that changes every 4 s, as Black Ops 2's bots take a node 64
-  to 512 units from it (`bot_ctf_capture`).
 
 **Domination** (`domination::bot_goals`):
 
@@ -292,7 +266,7 @@ objective's numbers, and tactics.
 
 ```sh
 godot --headless --fixed-fps 120 --path godot --script res://tools/bot_bench.gd -- \
-  --modes tdm,dom,hardpoint,ctf,snd --maps breakwater --skill normal \
+  --modes tdm,dom,hardpoint,snd --maps breakwater --skill normal \
   --bots 12 --matches 2 --minutes 5 --out ../bench.json
 ```
 

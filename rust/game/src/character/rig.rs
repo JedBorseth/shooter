@@ -106,10 +106,6 @@ fn recoil_scale(def: &shooter_sim::weapon::WeaponDef) -> f32 {
 // Weapon offsets from the eyes, the reload reach, and the hand placement are
 // in `shooter_sim::hitbox::carry`, shared with the arm hit zones.
 
-/// A soldier with the weapon mounted on cover leans this far onto it
-/// (degrees forward). Cosmetic: about 3.5 cm at the head, inside the hit
-/// zones' fit.
-const MOUNT_LEAN_DEGREES: f32 = 4.0;
 /// Hit flinch spring (radians of torso lean), as the old target dummy.
 const LEAN_STIFFNESS: f32 = 140.0;
 const LEAN_DAMPING: f32 = 9.0;
@@ -200,9 +196,6 @@ pub struct SoldierFrame {
     /// On a ladder: the way it is climbed (`x`, `z`). The body faces the
     /// rungs with its hands and feet on them, the weapon put away.
     pub ladder: Option<shooter_sim::Vec2>,
-    /// How far the weapon is mounted on cover, 0 to 1 (`PlayerView::mount`):
-    /// the body leans onto the gun resting on the edge.
-    pub mount: f32,
     /// Lying prone, the ground's slope under the body (radians, positive
     /// with the legs higher; `PlayerView::prone_slope`): the body lies
     /// along it, turned about the eyes as the hit zones are.
@@ -284,7 +277,6 @@ impl Default for SoldierFrame {
             action: None,
             throw_kind: Default::default(),
             ladder: None,
-            mount: 0.0,
             slope: 0.0,
         }
     }
@@ -677,7 +669,6 @@ impl SoldierRig {
                     let (forward, _) = shooter_sim::movement::basis_from_yaw(yaw);
                     shooter_sim::Vec2::new(forward.x, forward.z)
                 }),
-            mount: f("mount", 0.0),
             slope: f("slope", 0.0),
         };
         self.update(&frame, delta);
@@ -1583,10 +1574,7 @@ impl SoldierRig {
         PoseInput {
             turn: if frame.alive { self.turn } else { 0.0 },
             pitch: (frame.pitch + self.lie).clamp(-carry::MAX_PITCH, carry::MAX_PITCH) * slide,
-            lean: self.lean.value
-                + self.motion_lean.value
-                + Vector3::new(0.0, 0.0, -0.3) * lunge
-                + Vector3::new(0.0, 0.0, -MOUNT_LEAN_DEGREES.to_radians()) * frame.mount,
+            lean: self.lean.value + self.motion_lean.value + Vector3::new(0.0, 0.0, -0.3) * lunge,
             head_lean: self.head.value,
             twist: self.twist.value,
             // Squared up while the support hand throws or plants on a
