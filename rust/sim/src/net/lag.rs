@@ -219,14 +219,11 @@ impl RemoteSample {
                 weapon: Some(self.weapon),
                 progress: self.progress,
                 crouch: Some(self.crouch),
-                hunch: 0.0,
-                hound: false,
                 throw: self.throw,
                 kneel: self
                     .charge_use
                     .map(|(kind, t)| hitbox::action::kneel(kind, t)),
                 slope: self.prone_slope,
-                big_cat: false,
             },
         })
     }
@@ -617,12 +614,9 @@ mod tests {
                 velocity: Vec3::ZERO,
                 weapon: Some(WeaponId::expect("m870")),
                 crouch: Some(0.0),
-                hunch: 0.0,
-                hound: false,
                 throw: None,
                 kneel: None,
                 slope: 0.0,
-                big_cat: false,
                 progress: Progress {
                     stride: 0.25,
                     reload: 0.2,

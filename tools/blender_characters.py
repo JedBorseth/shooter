@@ -595,52 +595,6 @@ def waist_on_hips(obj, start: float, full: float):
     log(f"{obj.name}: waist on the hips above {start:.2f} m")
 
 
-def collar_on_chest(obj, start: float, full: float, cut: float, reach: float = 0.2):
-    """A garment's collar that rides the upper chest, cut down to the neck's
-    base: above `start` (fully above `full`) and within `reach` of the
-    midline, the shoulders', neck's, and upper back's weights move to the
-    chest, and faces wholly above `cut` near the neck go. A zombie's shamble
-    shrugs its shoulders and pitches its neck forward, which swung a tall
-    collar's back (behind the neck's pivot) up behind the head as a pale
-    flap."""
-    import bmesh
-
-    names, w = group_weights(obj)
-    if "DEF-spine.003" not in names:
-        obj.vertex_groups.new(name="DEF-spine.003")
-        names.append("DEF-spine.003")
-        w = np.concatenate([w, np.zeros((len(w), 1))], axis=1)
-    co = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
-    k = np.clip((co[:, 2] - start) / (full - start), 0.0, 1.0)
-    k *= np.clip((reach - np.abs(co[:, 0])) / (0.25 * reach), 0.0, 1.0)
-    chest = names.index("DEF-spine.003")
-    for i, n in enumerate(names):
-        if n.startswith(("DEF-shoulder.", "DEF-breast.", "DEF-spine.", "DEF-neck")) and i != chest:
-            take = w[:, i] * k
-            w[:, i] -= take
-            w[:, chest] += take
-    for i, g in enumerate(obj.vertex_groups):
-        nz = np.nonzero(w[:, i] > 1e-4)[0]
-        zero = np.nonzero(w[:, i] <= 1e-4)[0]
-        if len(zero):
-            g.remove([int(v) for v in zero])
-        for v in nz:
-            g.add([int(v)], float(w[v, i]), "REPLACE")
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    mw = obj.matrix_world
-    def above(p):
-        # Round the neck; and across the back of the shoulders, a little
-        # lower, where a jacket's collar stood up as a fin.
-        return (p.z > cut and abs(p.x) < 0.15) or (p.z > cut - 0.02 and abs(p.x) < 0.21 and p.y > 0.0)
-
-    doomed = [f for f in bm.faces if all(above(mw @ v.co) for v in f.verts)]
-    bmesh.ops.delete(bm, geom=doomed, context="FACES")
-    bm.to_mesh(obj.data)
-    bm.free()
-    log(f"{obj.name}: collar on the chest above {start:.2f} m, {len(doomed)} faces cut above {cut:.2f} m")
-
-
 def blades_on_shoulders(obj, frames: dict, reach: float, to_collar: float):
     """Moves the upper arms' weights off the back of the shoulders: medial to
     each shoulder joint (fully by `reach` in from it), behind the body's
@@ -831,28 +785,21 @@ def add_head_shapes(human, clothes, spec: dict, assets: dict[str, str], ual) -> 
     kept from growing out of the helmet above the brow or into the glasses
     round the eyes."""
     eyes = next(o for o in clothes if o["role"] == "eyes")
-    hair = [o for o in clothes if o["role"] == "hair"]
     base, base_n = point_coords(human), point_normals(human)
     base_eyes = point_coords(eyes)
     eye_z = float(base_eyes[:, 2].mean())
     names, w = group_weights(human)
     mask = np.clip(w[:, names.index("DEF-head")] if "DEF-head" in names else np.zeros(len(base)), 0.0, 1.0)
     front = base[:, 1] < (base_eyes[:, 1].mean() + 0.03)
-    # Only a helmet or glasses limit how far a face may grow.
-    gear = spec.get("gear", {})
-    cap = "helmet" in gear or "glasses" in gear
-    for k, head in enumerate(spec["heads"]):
+    for k, macro in enumerate(spec["heads"]):
         vspec = {key: v for key, v in spec.items() if key not in ("skin", "heads")}
         merged = json.loads(json.dumps(spec.get("macro", {})))
-        for key, v in head.items():
+        for key, v in macro.items():
             if key == "race":
                 merged["race"] = dict(v)
-            elif key != "targets":
+            else:
                 merged[key] = v
         vspec["macro"] = merged
-        # Region targets on top (a gaunt face, a swollen one): MakeHuman's
-        # modifiers by name, over the kit's own.
-        vspec["targets"] = {**spec.get("targets", {}), **head.get("targets", {})}
         vh, vrig, vclothes = make_human(vspec, assets)
         fit_to_skeleton(vh, vrig, vclothes, ual)
         vco = point_coords(vh)
@@ -864,22 +811,15 @@ def add_head_shapes(human, clothes, spec: dict, assets: dict[str, str], ual) -> 
         d = (vco - base - align) * mask[:, None]
         de = de - align
         dn = (point_normals(vh) - base_n) * mask[:, None]
-        if cap:
-            # Never further out than the base head under the helmet, nor in
-            # front of it at the eyes, where the glasses sit.
-            out = np.einsum("ij,ij->i", d, base_n)
-            capped = (base[:, 2] > eye_z + 0.02) | (front & (np.abs(base[:, 2] - eye_z) < 0.025))
-            d -= np.where(capped & (out > 0), out, 0.0)[:, None] * base_n
+        # Never further out than the base head under the helmet, nor in front
+        # of it at the eyes, where the glasses sit.
+        out = np.einsum("ij,ij->i", d, base_n)
+        capped = (base[:, 2] > eye_z + 0.02) | (front & (np.abs(base[:, 2] - eye_z) < 0.025))
+        d -= np.where(capped & (out > 0), out, 0.0)[:, None] * base_n
         set_vector_attribute(human, f"head{k}", d)
         set_vector_attribute(human, f"headn{k}", dn)
         set_vector_attribute(eyes, f"head{k}", de)
         set_vector_attribute(eyes, f"headn{k}", np.zeros_like(de))
-        # Hair cards follow the new scalp: the same hair fitted to that head.
-        for h in hair:
-            vhair = next(o for o in vclothes if o.get("source") == h.get("source"))
-            dh = point_coords(vhair) - point_coords(h) - align
-            set_vector_attribute(h, f"head{k}", dh)
-            set_vector_attribute(h, f"headn{k}", np.zeros_like(dh))
         log(f"head shape {k}: largest offset {np.linalg.norm(d, axis=1).max() * 1000:.1f} mm")
         for o in [vh, *vclothes]:
             bpy.data.objects.remove(o)
@@ -1040,56 +980,6 @@ def add_skin(nt, base):
     return dark.outputs[2], rough
 
 
-def trim_hair(obj, eye_z: float, spec: dict):
-    """A zombie's hair cards (MakeHuman's alpha-tested hair, drawn with its own
-    small material: `zombie_hair` in rust/game/src/character/palette.rs),
-    thinned where the dead have lost it: `bald` [height above the eyes, how far
-    forward of the head's middle, radius] clears a crown or a receding front,
-    and `torn` [[x, behind the head's middle, above the eyes, radius], ...]
-    tears out clumps (a scalp wound). The
-    painted crop shows through as the scalp. The cards follow the head bone
-    rigidly."""
-    co = point_coords(obj) @ np.array(obj.matrix_world.to_3x3()).T + np.array(obj.matrix_world.translation)
-    mid_y = float((co[:, 1].min() + co[:, 1].max()) / 2)
-    doomed = np.zeros(len(co), bool)
-    if spec.get("bald"):
-        up, fwd, r = spec["bald"]
-        centre = np.array([0.0, mid_y - fwd, eye_z + up])
-        doomed |= np.linalg.norm(co - centre, axis=1) < r
-    for x, back, up, r in spec.get("torn", []):
-        doomed |= np.linalg.norm(co - np.array([x, mid_y + back, eye_z + up]), axis=1) < r
-    if doomed.any():
-        bm = bmesh.new()
-        bm.from_mesh(obj.data)
-        bm.verts.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=[bm.verts[int(i)] for i in np.nonzero(doomed)[0]], context="VERTS")
-        bm.to_mesh(obj.data)
-        bm.free()
-    obj.vertex_groups.clear()
-    obj.vertex_groups.new(name="DEF-head").add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
-    log(f"{obj.name}: hair cards {len(obj.data.polygons)} faces, {int(doomed.sum())} vertices trimmed")
-
-
-def export_hair(objs, path: Path, roles: list[str]):
-    """The hair cards on their own source UVs (each hair's texture; the build
-    tool places it in the shared hair atlas), as an .npz like `export_npz`."""
-    for o in objs:
-        me = o.data
-        for name, value in (("part_role", roles.index("hair")), ("part_group", 0)):
-            attr = me.attributes.get(name) or me.attributes.new(name, "INT", "FACE")
-            attr.data.foreach_set("value", [value] * len(me.polygons))
-        # One UV map, named alike on every hair, so they join.
-        for uv in list(me.uv_layers)[1:]:
-            me.uv_layers.remove(uv)
-        me.uv_layers[0].name = "hair_uv"
-        o.data.materials.clear()
-    select_only(*objs, active=objs[0])
-    if len(objs) > 1:
-        bpy.ops.object.join()
-    joined = bpy.context.view_layer.objects.active
-    export_npz(joined, path, roles, uvmap="hair_uv")
-
-
 # --- Bake materials ---------------------------------------------------------------
 
 
@@ -1105,7 +995,7 @@ def source_images(obj) -> dict[str, bpy.types.Image]:
     return found
 
 
-def bake_material(obj, role: str, role_index: int, settings: dict, decay: dict | None = None) -> bpy.types.Material:
+def bake_material(obj, role: str, role_index: int, settings: dict) -> bpy.types.Material:
     """One material per part for baking: its own textures through its own UVs
     (unless `use_diffuse` is off), plus procedural relief and colour variation,
     on a Principled BSDF whose emission is the albedo (for EMIT bakes). Nodes
@@ -1151,34 +1041,6 @@ def bake_material(obj, role: str, role_index: int, settings: dict, decay: dict |
         bump.inputs["Strength"].default_value = settings.get("bump_strength", 0.3)
         links.new(tex.outputs[0], bump.inputs["Height"])
         normal = bump.outputs[0]
-    if settings.get("gore"):
-        # Modelled gore (tools/blender_gore.py): its colour and roughness per
-        # vertex, with wet, fibrous relief.
-        col = nodes.new("ShaderNodeAttribute")
-        col.attribute_name = "gore_col"
-        base = col.outputs["Color"]
-        gr = nodes.new("ShaderNodeAttribute")
-        gr.attribute_name = "gore_rough"
-        sep = nodes.new("ShaderNodeSeparateColor")
-        links.new(gr.outputs["Color"], sep.inputs[0])
-        n = Nodes(nt)
-        stretch = n.new("ShaderNodeMapping")
-        stretch.inputs["Scale"].default_value = (1.0, 1.0, 0.25)
-        nt.links.new(n.coord, stretch.inputs["Vector"])
-        fibres = n.math("ADD", n.noise(900.0, 3.0, stretch.outputs[0]), n.math("MULTIPLY", n.noise(150.0, 2.0), 0.6))
-        bump = n.new("ShaderNodeBump", Strength=settings.get("bump", 0.5), Distance=0.0015, Height=fibres)
-        normal = bump.outputs[0]
-        rough = n.math("ADD", sep.outputs[0], n.math("MULTIPLY", n.math("SUBTRACT", n.noise(300.0, 2.0), 0.5), 0.2), clamp=True)
-        links.new(base, bsdf.inputs["Base Color"])
-        links.new(base, bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 1.0
-        links.new(rough, bsdf.inputs["Roughness"])
-        links.new(normal, bsdf.inputs["Normal"])
-        for name, value in (("role", (role_index + 0.5) / 16.0), ("metal", 0.0), ("group", (int(obj.get("group", 0)) + 0.5) / 16.0)):
-            rgb = nodes.new("ShaderNodeRGB")
-            rgb.name = name
-            rgb.outputs[0].default_value = (value, value, value, 1.0)
-        return m
     hair_mask = None
     if "hair" in obj.data.attributes and obj.get("hair_colour"):
         base, normal, hair_mask = add_hair(nt, base, normal, tuple(obj["hair_colour"]))
@@ -1192,11 +1054,6 @@ def bake_material(obj, role: str, role_index: int, settings: dict, decay: dict |
         normal = add_folds(nt, settings["folds"], normal)
     if settings.get("grime"):
         base, rough = add_grime(nt, settings["grime"], base, rough, settings.get("roughness", 0.8))
-    if decay and role != "eyes":
-        if rough is None:
-            rough = nodes.new("ShaderNodeValue").outputs[0]
-            rough.default_value = settings.get("roughness", 0.8)
-        base, normal, rough = add_decay(nt, decay, role == "skin", base, normal, rough)
     links.new(base, bsdf.inputs["Base Color"])
     links.new(base, bsdf.inputs["Emission Color"])
     bsdf.inputs["Emission Strength"].default_value = 1.0
@@ -1380,181 +1237,6 @@ def add_grime(nt, grime: dict, base, rough, roughness: float):
     return out, r
 
 
-def add_decay(nt, decay: dict, skin: bool, base, normal, rough):
-    """A zombie's decay, painted into its bake (object space, metres, the
-    rest pose): grime over everything and mud rising from the hems; wounds
-    (`decay["wounds"]`, each [x, y, z, radius]) with blood soaked out round
-    them and run down below; a bloody mouth and chin (`decay["mouth"]`, placed
-    from the eyes in `main`); rips
-    in the cloth (`decay["tears"]`, [x, y, z, length]); and on skin, bruising
-    and veins. Returns (base colour, normal, roughness)."""
-    n = Nodes(nt)
-    coord = n.coord
-    x, y, z = n.axis(0), n.axis(1), n.axis(2)
-    seed = float(decay.get("seed", 0))
-
-    def vec(v):
-        node = n.new("ShaderNodeCombineXYZ", X=v[0], Y=v[1], Z=v[2])
-        return node.outputs[0]
-
-    def vmath(op, a, b):
-        node = nt.nodes.new("ShaderNodeVectorMath")
-        node.operation = op
-        n.set(node.inputs[0], a)
-        n.set(node.inputs[1], b)
-        return node.outputs["Value"] if op in ("DISTANCE", "LENGTH", "DOT_PRODUCT") else node.outputs["Vector"]
-
-    def stretched_noise(scale, stretch, detail=3.0):
-        mp = n.new("ShaderNodeMapping")
-        mp.inputs["Scale"].default_value = stretch
-        mp.inputs["Location"].default_value = (seed * 1.7, seed * 0.3, seed * 2.9)
-        nt.links.new(coord, mp.inputs["Vector"])
-        return n.noise(scale, detail, mp.outputs[0])
-
-    def smooth(e0, e1, v):
-        node = nt.nodes.new("ShaderNodeMapRange")
-        node.interpolation_type = "SMOOTHSTEP"
-        for name, value in (("Value", v), ("From Min", e0), ("From Max", e1), ("To Min", 0.0), ("To Max", 1.0)):
-            n.set(node.inputs[name], value)
-        return node.outputs[0]
-
-    wobble = n.math("SUBTRACT", stretched_noise(14.0, (1.0, 1.0, 1.0), 4.0), 0.5)
-    ragged = n.math("SUBTRACT", stretched_noise(60.0, (1.0, 1.0, 1.0), 3.0), 0.5)
-    blood = 0.0
-    wound = 0.0
-    crust = 0.0
-    for wx, wy, wz, r in decay.get("wounds", []) + ([decay["mouth"]] if decay.get("mouth") else []):
-        d = vmath("DISTANCE", coord, vec((wx, wy, wz)))
-        # A ragged stain: the distance field broken up at two scales, cut
-        # with a hard-ish edge where the cloth or skin stopped soaking.
-        field = n.math("SUBTRACT", 1.0, n.math("DIVIDE", d, r * 3.0))
-        field = n.math("ADD", field, n.math("ADD", n.math("MULTIPLY", wobble, 0.55), n.math("MULTIPLY", ragged, 0.3)))
-        soak = smooth(0.18, 0.32, field)
-        blood = n.math("MAXIMUM", blood, soak)
-        # Runs down the body below the wound, in streaks.
-        dx = n.math("SQRT", n.math("ADD", n.math("POWER", n.math("SUBTRACT", x, wx), 2.0), n.math("POWER", n.math("SUBTRACT", y, wy), 2.0)))
-        below = n.math("SUBTRACT", wz, z)
-        streaks = smooth(0.52, 0.6, stretched_noise(30.0, (1.0, 1.0, 0.12), 2.0))
-        run = n.math("MULTIPLY", n.math("MULTIPLY", smooth(r * 1.8, r * 0.5, dx), smooth(-0.01, 0.02, below)),
-                     n.math("MULTIPLY", smooth(r * 9.0, r * 2.0, below), streaks))
-        blood = n.math("MAXIMUM", blood, run)
-        if [wx, wy, wz, r] != decay.get("mouth"):
-            core = n.math("ADD", n.math("SUBTRACT", 1.0, n.math("DIVIDE", d, r)), n.math("MULTIPLY", ragged, 0.5))
-            wound = n.math("MAXIMUM", wound, smooth(0.15, 0.35, core))
-            crust = n.math("MAXIMUM", crust, n.math("MULTIPLY", smooth(-0.6, -0.1, core), smooth(0.35, 0.1, core)))
-    rip = 0.0
-    for tx, ty, tz, length in decay.get("tears", []):
-        # A slit, longer across than down, with a frayed edge.
-        mp = n.new("ShaderNodeMapping")
-        mp.inputs["Location"].default_value = (-tx, -ty, -tz)
-        nt.links.new(coord, mp.inputs["Vector"])
-        sc = n.new("ShaderNodeMapping")
-        sc.inputs["Scale"].default_value = (1.0 / length, 1.0 / length, 4.0 / length)
-        nt.links.new(mp.outputs[0], sc.inputs["Vector"])
-        d = vmath("LENGTH", sc.outputs[0], (0.0, 0.0, 0.0))
-        fray = n.math("MULTIPLY", n.math("SUBTRACT", stretched_noise(220.0, (1.0, 1.0, 1.0), 2.0), 0.5), 0.5)
-        rip = n.math("MAXIMUM", rip, smooth(1.0, 0.75, n.math("ADD", d, fray)))
-    # The deepest part of each wound shows bone.
-    bone = smooth(0.62, 0.8, wound) if decay.get("wounds") else 0.0
-    # Scorch: a few charred patches with singed rims (cloth only).
-    burn = n.math("ADD", stretched_noise(3.2, (1.0, 1.0, 1.4), 4.0), n.math("MULTIPLY", ragged, 0.25))
-    level = 0.68 - 0.08 * float(decay.get("scorch", 1.0))
-    char = smooth(level, level + 0.05, burn)
-    singe = n.math("SUBTRACT", smooth(level - 0.07, level, burn), char, clamp=True)
-    # Grime: blotches everywhere, mud from the ground up to the knees.
-    blotch = smooth(0.36, 0.66, stretched_noise(5.0, (1.0, 1.0, 1.0), 4.0))
-    mud = n.math("MULTIPLY", smooth(0.65, 0.1, z), smooth(0.3, 0.55, stretched_noise(11.0, (1.0, 1.0, 0.6), 3.0)))
-    grime = n.math("ADD", n.math("MULTIPLY", blotch, decay.get("grime", 0.5)), n.math("MULTIPLY", mud, 0.9), clamp=True)
-
-    def mix_rgb(a, b, fac):
-        mix = n.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        n.set(mix.inputs["Factor"], fac)
-        n.set(mix.inputs[6], a)
-        n.set(mix.inputs[7], b)
-        return mix.outputs[2]
-
-    out = base
-    if not skin:
-        # Cloth dulls and yellows as it gets dirty.
-        dull = n.new("ShaderNodeHueSaturation", Saturation=0.72, Value=0.7)
-        n.set(dull.inputs["Color"], out)
-        n.set(dull.inputs["Fac"], 1.0)
-        out = dull.outputs[0]
-        # Worn for weeks: everything yellowed and greyed, then blotched.
-        out = mix_rgb(out, (0.32, 0.27, 0.2, 1.0), 0.18)
-        out = mix_rgb(out, (0.15, 0.12, 0.085, 1.0), n.math("MULTIPLY", grime, 0.85))
-    else:
-        # Dead skin: the living colour drained to a grey olive, then mottled
-        # with livor (purple-grey pooling, heaviest low on the body), bruises,
-        # dark branching veins, and grime. Black Ops III's zombies: grey-green
-        # flesh, purple mottling, visible veins.
-        drain = n.new("ShaderNodeHueSaturation", Saturation=0.35, Value=0.78)
-        n.set(drain.inputs["Color"], out)
-        n.set(drain.inputs["Fac"], 1.0)
-        out = mix_rgb(drain.outputs[0], (0.3, 0.31, 0.25, 1.0), 0.4)
-        livor = n.math("MULTIPLY", smooth(0.42, 0.72, stretched_noise(8.0, (1.0, 1.0, 1.0), 4.0)),
-                       n.math("ADD", 0.45, n.math("MULTIPLY", smooth(1.3, 0.4, z), 0.55)))
-        out = mix_rgb(out, (0.2, 0.14, 0.2, 1.0), n.math("MULTIPLY", livor, 0.55))
-        # Veins: the thin zero line of a noise, wandering like a vessel,
-        # stretched along the limbs, showing in patches.
-        ridge = n.math("ABSOLUTE", n.math("SUBTRACT", stretched_noise(16.0, (1.0, 1.0, 0.45), 3.0), 0.5))
-        vein = n.math("MULTIPLY", smooth(0.025, 0.004, ridge), smooth(0.45, 0.68, stretched_noise(4.0, (1.0, 1.0, 1.0))))
-        out = mix_rgb(out, (0.1, 0.09, 0.14, 1.0), n.math("MULTIPLY", vein, 0.75))
-        bruise = smooth(0.55, 0.75, stretched_noise(7.0, (1.0, 1.0, 1.0), 3.0))
-        out = mix_rgb(out, (0.22, 0.16, 0.15, 1.0), n.math("MULTIPLY", bruise, 0.5))
-        out = mix_rgb(out, (0.16, 0.14, 0.1, 1.0), n.math("MULTIPLY", grime, 0.45))
-        # Sunken, bruised sockets round the eyes and dark, cracked lips.
-        for ex, ey, ez in decay.get("eyes", []):
-            d = vmath("DISTANCE", coord, vec((ex, ey + 0.004, ez - 0.004)))
-            ring = n.math("MULTIPLY", smooth(0.034, 0.012, d), n.math("ADD", 0.75, n.math("MULTIPLY", wobble, 0.5)))
-            out = mix_rgb(out, (0.06, 0.035, 0.04, 1.0), n.math("MULTIPLY", ring, 0.85))
-        if decay.get("mouth"):
-            mx, my, mz, _ = decay["mouth"]
-            d = vmath("DISTANCE", coord, vec((mx, my, mz + 0.012)))
-            lips = smooth(0.03, 0.012, d)
-            out = mix_rgb(out, (0.05, 0.015, 0.015, 1.0), n.math("MULTIPLY", lips, 0.8))
-    # Blood: dark and drying at the edges, wet near wounds.
-    # Old blood is brown and dry; nearer a wound it is darker and still wet.
-    old = (0.05, 0.022, 0.014, 1.0)
-    fresh = (0.1, 0.006, 0.004, 1.0)
-    age = smooth(0.35, 0.65, n.math("ADD", stretched_noise(9.0, (1.0, 1.0, 1.0)), n.math("MULTIPLY", wound, 0.5)))
-    out = mix_rgb(out, mix_rgb(old, fresh, age), n.math("MULTIPLY", blood, 0.9))
-    if skin:
-        flesh = mix_rgb((0.16, 0.012, 0.01, 1.0), (0.32, 0.08, 0.07, 1.0), smooth(0.3, 0.8, stretched_noise(400.0, (1.0, 1.0, 1.0), 2.0)))
-        out = mix_rgb(out, flesh, wound)
-        # Bone shows at the bottom of the deepest wounds: yellowed, stained.
-        out = mix_rgb(out, (0.42, 0.37, 0.27, 1.0), n.math("MULTIPLY", bone, 0.9))
-        out = mix_rgb(out, (0.035, 0.012, 0.008, 1.0), n.math("MULTIPLY", crust, 0.8))
-    else:
-        # Scorched: the warehouse burned round them. Charred black patches with
-        # a brown singed rim.
-        out = mix_rgb(out, (0.07, 0.045, 0.025, 1.0), n.math("MULTIPLY", singe, 0.8))
-        out = mix_rgb(out, (0.018, 0.016, 0.015, 1.0), char)
-        # The rip: a lighter frayed lip round torn-open skin and flesh.
-        lip = n.math("SUBTRACT", smooth(0.0, 0.5, rip), smooth(0.5, 1.0, rip))
-        out = mix_rgb(out, (0.35, 0.32, 0.28, 1.0), n.math("MULTIPLY", lip, 0.6))
-        torn = mix_rgb((0.17, 0.15, 0.13, 1.0), (0.14, 0.02, 0.015, 1.0), smooth(0.4, 0.7, stretched_noise(80.0, (1.0, 1.0, 1.0), 2.0)))
-        out = mix_rgb(out, torn, smooth(0.6, 0.95, rip))
-    # Fresh blood is wet (the game's shader turns smooth, red texels glossy).
-    wet = n.math("MULTIPLY", n.math("MULTIPLY", blood, age), 0.35)
-    rough = n.math("SUBTRACT", rough, wet, clamp=True)
-    rough = n.math("ADD", rough, n.math("MULTIPLY", grime, 0.05), clamp=True)
-    if not skin:
-        rough = n.math("ADD", rough, n.math("MULTIPLY", char, 0.1), clamp=True)
-    # Relief: torn flesh, the rip's hollow, crusted blood.
-    height = n.math("ADD", n.math("MULTIPLY", wound, stretched_noise(300.0, (1.0, 1.0, 1.0), 3.0)),
-                    n.math("MULTIPLY", rip, -1.0))
-    height = n.math("ADD", height, n.math("MULTIPLY", smooth(0.3, 0.6, blood), n.math("MULTIPLY", stretched_noise(500.0, (1.0, 1.0, 1.0)), 0.3)))
-    if not skin:
-        # Charred cloth crazes and flakes.
-        height = n.math("ADD", height, n.math("MULTIPLY", char, n.math("MULTIPLY", stretched_noise(180.0, (1.0, 1.0, 1.0), 3.0), 0.6)))
-    bump = n.new("ShaderNodeBump", Strength=0.8, Distance=0.003, Height=height)
-    if normal is not None:
-        nt.links.new(normal, bump.inputs["Normal"])
-    return out, bump.outputs[0], rough
-
-
 # --- Atlas and bakes --------------------------------------------------------------
 
 
@@ -1700,7 +1382,7 @@ def join_parts(objs, roles: list[str]):
     return joined
 
 
-def export_npz(obj, path: Path, roles: list[str], uvmap: str = "atlas"):
+def export_npz(obj, path: Path, roles: list[str]):
     """The mesh as triangles, split into parts by role and group, with
     per-corner data merged into vertices, in glTF's axes (+Y up, +Z forward)."""
     me = obj.data
@@ -1709,7 +1391,7 @@ def export_npz(obj, path: Path, roles: list[str], uvmap: str = "atlas"):
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     bm.to_mesh(me)
     bm.free()
-    me.calc_tangents(uvmap=uvmap)
+    me.calc_tangents(uvmap="atlas")
     nl = len(me.loops)
     vi = np.zeros(nl, dtype=np.int64)
     me.loops.foreach_get("vertex_index", vi)
@@ -1723,7 +1405,7 @@ def export_npz(obj, path: Path, roles: list[str], uvmap: str = "atlas"):
     sign = np.zeros(nl)
     me.loops.foreach_get("bitangent_sign", sign)
     uv = np.zeros(nl * 2)
-    me.uv_layers[uvmap].data.foreach_get("uv", uv)
+    me.uv_layers["atlas"].data.foreach_get("uv", uv)
     nrm, tan, uv = nrm.reshape(-1, 3), tan.reshape(-1, 3), uv.reshape(-1, 2)
     starts = np.zeros(len(me.polygons), dtype=np.int64)
     me.polygons.foreach_get("loop_start", starts)
@@ -1883,25 +1565,6 @@ def main():
     for o, part in zip(clothes, spec.get("parts", [])):
         if part.get("split_legs"):
             split_legs(o, part["split_legs"])
-        if part.get("collar_on_chest"):
-            collar_on_chest(o, *part["collar_on_chest"])
-        if part.get("blades_on_shoulders"):
-            blades_on_shoulders(o, rest_frames(ual), *part["blades_on_shoulders"])
-    draped = [(o, part) for o, part in zip(clothes, spec.get("parts", [])) if part.get("drape")]
-    if draped:
-        # Zombies' clothes worn to rags and hung as cloth
-        # (tools/blender_zombie_cloth.py), on the whole body before it is cut.
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import blender_zombie_cloth
-
-        # The collider: the same body built again with nothing on (MakeHuman
-        # deletes the skin under a garment, and cloth with no body under it
-        # falls through).
-        bare, bare_rig, _ = make_human({k: v for k, v in spec.items() if k not in ("parts", "heads")}, config["assets"])
-        fit_to_skeleton(bare, bare_rig, [], ual)
-        blender_zombie_cloth.drape_all(draped, bare, rest_frames(ual), spec.get("rags", {}).get("seed", 7),
-                                       shoes=[o for o in clothes if o["role"] == "boots"])
-        bpy.data.objects.remove(bare)
     if spec.get("heads"):
         add_head_shapes(human, clothes, spec, config["assets"], ual)
     pairs = []
@@ -1976,61 +1639,9 @@ def main():
             keep_body_region(o, tuple(only["bones"]), only["threshold"])
         parts = [o for o in parts if len(o.data.polygons) > 0]
     roles = config["roles"]
-    # Hair cards are not baked into the atlas: they keep their own texture
-    # and draw with their own alpha-tested material.
-    hair = [o for o in parts if o["role"] == "hair"]
-    parts = [o for o in parts if o["role"] != "hair"]
-    if hair:
-        eyes = next(o for o in clothes if o["role"] == "eyes")
-        eye_z = float(np.mean([(eyes.matrix_world @ v.co).z for v in eyes.data.vertices]))
-        for o in hair:
-            part = next(p for p in spec.get("parts", []) if p["asset"] == o["source"])
-            trim_hair(o, eye_z, part)
-    if spec.get("rags"):
-        # Clothes worn to rags, and a hi-vis vest (tools/blender_rags.py).
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import blender_rags
-
-        for o in blender_rags.build(spec["rags"], parts):
-            transfer_weights(o, mannequin, allowed=("DEF-spine", "DEF-shoulder", "DEF-hips", "DEF-neck"),
-                             smooth=GEAR_WEIGHT_SMOOTHING)
-            parts.append(o)
-    if spec.get("gore"):
-        # Modelled gore as per-zombie variants (tools/blender_gore.py).
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import blender_gore
-
-        eyes = next(o for o in clothes if o["role"] == "eyes")
-        eye_z = float(np.mean([(eyes.matrix_world @ v.co).z for v in eyes.data.vertices]))
-        hv = np.array([tuple(human.matrix_world @ v.co) for v in human.data.vertices])
-        lip = hv[(np.abs(hv[:, 0]) < 0.015) & (np.abs(hv[:, 2] - (eye_z - 0.07)) < 0.01)]
-        front = float(lip[:, 1].min()) if len(lip) else -0.09
-        gore = blender_gore.build(spec["gore"], human, clothes, parts, rest_frames(ual), eye_z, (eye_z - 0.078, front))
-        for o in gore:
-            if o.get("material") != "gore":
-                continue  # cut from a part, it keeps the part's weights
-            if o.get("rigid"):
-                transfer_weights(o, mannequin, rigid=o["rigid"])
-            else:
-                transfer_weights(o, mannequin, smooth=4)
-        parts += gore
-    decay = spec.get("decay")
-    if decay and decay.get("mouth"):
-        # The mouth's blood goes where this head's mouth is: below the eyes,
-        # on the front of the face.
-        eyes = next(o for o in clothes if o["role"] == "eyes")
-        eye_z = float(np.mean([(eyes.matrix_world @ v.co).z for v in eyes.data.vertices]))
-        hv = np.array([tuple(human.matrix_world @ v.co) for v in human.data.vertices])
-        lip = hv[(np.abs(hv[:, 0]) < 0.015) & (np.abs(hv[:, 2] - (eye_z - 0.07)) < 0.01)]
-        front = float(lip[:, 1].min()) if len(lip) else -0.09
-        decay["mouth"] = [0.0, front + 0.004, eye_z - 0.085, decay["mouth"][3]]
-        log(f"mouth blood at {decay['mouth']}")
-        # Each eye's centre, for the sunken, bruised sockets.
-        ev = np.array([tuple(eyes.matrix_world @ v.co) for v in eyes.data.vertices])
-        decay["eyes"] = [ev[ev[:, 0] > 0].mean(axis=0).tolist(), ev[ev[:, 0] <= 0].mean(axis=0).tolist()]
     for o in parts:
         settings = config["materials"].get(o["material"], {})
-        m = bake_material(o, o["role"], roles.index(o["role"]), settings, spec.get("decay"))
+        m = bake_material(o, o["role"], roles.index(o["role"]), settings)
         o.data.materials.clear()
         o.data.materials.append(m)
     if ual.animation_data:
@@ -2061,12 +1672,6 @@ def main():
         decimate(far, config["far_ratio"])
         export_npz(far, out / "mesh_far.npz", roles)
         bpy.data.objects.remove(far)
-    if hair:
-        export_hair(hair, out / "hair.npz", roles)
-        hair = [bpy.context.view_layer.objects.active]
-    elif (out / "hair.npz").exists():
-        (out / "hair.npz").unlink()
-    parts += hair
     bind(parts, ual)
     preview(str(out / "rest.png"), parts, 0.0)
     for clip, frame_no in config.get("poses", []):

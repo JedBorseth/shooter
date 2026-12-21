@@ -12,8 +12,8 @@ It downloads its pinned CC0 sources into a cache (``--cache``, by default
 ``~/.cache/shooter-characters``), checks their hashes, installs MPFB 2
 (MakeHuman for Blender) into a private Blender profile there, and then:
 
-1. Runs ``tools/blender_characters.py`` in Blender for each kit (the soldier,
-   the first-person arms, the zombies). It builds MakeHuman humans, dresses
+1. Runs ``tools/blender_characters.py`` in Blender for each kit (the soldier
+   and the first-person arms). It builds MakeHuman humans, dresses
    them, models the gear, fits everything onto the soldier skeleton with its
    weights, packs every part into one texture atlas, and bakes albedo, normal,
    roughness, occlusion, and palette-role maps.
@@ -78,10 +78,6 @@ UAL2_ANIMATIONS = [
     "Slide_Start",
     "Slide_Loop",
     "Slide_Exit",
-    "Hit_Knockback",
-    "Zombie_Idle_Loop",
-    "Zombie_Walk_Fwd_Loop",
-    "Zombie_Scratch",
     "ClimbUp_1m_RM",
 ]
 
@@ -100,9 +96,6 @@ ROLES = [
     "accent",
     "eyes",
     "metal",
-    # Zombies' hair cards: their own primitive and material (`zombie_hair`),
-    # never in a kit's atlas.
-    "hair",
 ]
 # Roles whose albedo is shading detail only; the game colours them per team.
 TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent"}
@@ -121,10 +114,6 @@ SOURCES = {
     ),
     "skins02": (f"{MH}/skins02/skins02_cc0.zip", "1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae"),
     "hands01": (f"{MH}/hands01/hands01_cc0.zip", "b874210dc3a9a179b73a3dd04976bc27521f47f985d106ce46fb45a480ee1701"),
-    # The zombies' cargo trousers, sweater, and ankle boots.
-    "pants01": (f"{MH}/pants01/pants01_cc0.zip", "e4e0ec60db34f279be291a83cfd7b342a7c5cf09bb7676682a5f39f4f6ac4ad9"),
-    "shirts01": (f"{MH}/shirts01/shirts01_cc0.zip", "a5a723b0e84a109bb190fcfeac7f1de4138d875da3e30fe5b3340eac9f38bcd3"),
-    "shoes01": (f"{MH}/shoes01/shoes01_cc0.zip", "ded3f70428505eabbf1f6d7b5f61196a7366ef20757103d276ad0ed336c35ada"),
     # A scanned plain-weave nylon (ambientCG, CC0): the plate carrier's and
     # pouches' weave, mottling, and roughness (tools/blender_hilo.py).
     "fabric075": ("https://ambientcg.com/get?file=Fabric075_2K-JPG.zip",
@@ -259,30 +248,11 @@ class Writer:
         print(f"wrote {path.relative_to(ROOT)} ({path.stat().st_size / 1e6:.2f} MB)")
 
 
-def write_character_mesh(w: Writer, name: str, parts: list[dict], joint_names: list[str],
-                         extra: list[tuple[list[dict], int]] = ()) -> tuple[int, int]:
+def write_character_mesh(w: Writer, name: str, parts: list[dict], joint_names: list[str]) -> tuple[int, int]:
     """Every part as one primitive with the kit's one material, so a character
     draws in one call. TEXCOORD_0 is the atlas; TEXCOORD_1 is the palette role
     and the part group ((index + 0.5) / 16 each), which shaders/character.gdshader
-    reads. `extra` adds primitives of other parts with other materials (a
-    zombie's hair cards). Returns the mesh index and the triangle count."""
-    mesh = {"name": name, "primitives": []}
-    tris = 0
-    for prim_parts, material in [(parts, 0), *extra]:
-        primitive, n = character_primitive(w, prim_parts, joint_names, material)
-        mesh["primitives"].append(primitive)
-        tris += n
-    if "targets" in mesh["primitives"][0]:
-        count = len(mesh["primitives"][0]["targets"])
-        if any(len(p.get("targets", [])) != count for p in mesh["primitives"]):
-            raise SystemExit(f"{name}: every primitive needs the same {count} head shapes")
-        mesh["weights"] = [0.0] * count
-        mesh["extras"] = {"targetNames": [f"head_{j + 1}" for j in range(count)]}
-    w.doc.setdefault("meshes", []).append(mesh)
-    return len(w.doc["meshes"]) - 1, tris
-
-
-def character_primitive(w: Writer, parts: list[dict], joint_names: list[str], material: int) -> tuple[dict, int]:
+    reads. Returns the mesh index and the triangle count."""
     positions, normals, tangents, uvs, roles, joints, weights, indices = [], [], [], [], [], [], [], []
     base = 0
     for part in parts:
@@ -317,8 +287,9 @@ def character_primitive(w: Writer, parts: list[dict], joint_names: list[str], ma
             "WEIGHTS_0": w.add(np.concatenate(weights).astype(np.float32), 34962),
         },
         "indices": w.add(tris.reshape(-1).astype(index_type), 34963),
-        "material": material,
+        "material": 0,
     }
+    mesh = {"name": name, "primitives": [primitive]}
     if all(part.get("morph_pos") is not None for part in parts) and len(parts[0]["morph_pos"]):
         # Head shapes (blend shapes): other faces, as offsets from this one.
         count = len(parts[0]["morph_pos"])
@@ -328,7 +299,10 @@ def character_primitive(w: Writer, parts: list[dict], joint_names: list[str], ma
             dn = np.concatenate([part["morph_nrm"][j] for part in parts]).astype(np.float32)
             targets.append({"POSITION": w.add_sparse(dp), "NORMAL": w.add_sparse(dn)})
         primitive["targets"] = targets
-    return primitive, len(tris)
+        mesh["weights"] = [0.0] * count
+        mesh["extras"] = {"targetNames": [f"head_{j + 1}" for j in range(count)]}
+    w.doc.setdefault("meshes", []).append(mesh)
+    return len(w.doc["meshes"]) - 1, len(tris)
 
 
 def top_influences(weights: np.ndarray, bones: list[str], joint_names: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -487,20 +461,6 @@ def asset_paths(src: dict[str, Path]) -> dict[str, str]:
         "boots": sys_ / "clothes/shoes03/shoes03.mhclo",
         "eyes": sys_ / "eyes/low-poly/low-poly.mhclo",
         "skin_young_caucasian_male": sys_ / "skins/young_caucasian_male/young_caucasian_male.mhmat",
-        # Civilian clothes and bodies for the zombies.
-        "cargo": src["pants01"] / "clothes/cortu_cargo_pants/cortu_cargo_pants.mhclo",
-        "shirt": src["shirts01"] / "clothes/toigo_fisherman_sweater/toigo_fisherman_sweater.mhclo",
-        "overalls": sys_ / "clothes/male_worksuit01/male_worksuit01.mhclo",
-        "jacket": sys_ / "clothes/male_casualsuit05/male_casualsuit05.mhclo",
-        "tshirt": sys_ / "clothes/male_casualsuit06/male_casualsuit06.mhclo",
-        "skin_middleage_african_male": sys_ / "skins/middleage_african_male/middleage_african_male.mhmat",
-        "skin_old_caucasian_male": sys_ / "skins/old_caucasian_male/old_caucasian_male.mhmat",
-        "skin_young_asian_male": sys_ / "skins/young_asian_male/young_asian_male.mhmat",
-        "blouse_skirt": sys_ / "clothes/female_elegantsuit01/female_elegantsuit01.mhclo",
-        "ankle_boots": src["shoes01"] / "clothes/toigo_ankle_boots_female/toigo_ankle_boots_female.mhclo",
-        "skin_middleage_caucasian_female": sys_ / "skins/middleage_caucasian_female/middleage_caucasian_female.mhmat",
-        # The zombies' hair cards (alpha-tested; see HAIR_SLOTS).
-        **{f"hair_{h}": sys_ / f"hair/{h}/{h}.mhclo" for h in HAIR_SLOTS},
     }
     for name, path in files.items():
         if not path.exists():
@@ -508,55 +468,6 @@ def asset_paths(src: dict[str, Path]) -> dict[str, str]:
     out = {k: str(v) for k, v in files.items()}
     out["fabric_scan"] = str(src["fabric075"])
     return out
-
-
-# --- Zombie hair -------------------------------------------------------------------
-
-# MakeHuman's hair (CC0), as alpha-tested cards on the zombies' heads. Every
-# zombie's hair shares one texture, `zombie_hair/zombie_hair_albedo.png`: each
-# hair's own texture in a quarter (slot column, row), greyed to strand detail
-# (red, centred on 0.5) and its coverage (alpha). The game tints it per zombie
-# (`hair_colour`) and thins it in patches (shaders/zombie_hair.gdshader).
-HAIR_SLOTS = {"short02": (0, 0), "short04": (1, 0), "short01": (0, 1), "bob01": (1, 1)}
-HAIR_SLOT_SIZE = 1024
-HAIR_DIR = OUT / "zombie_hair"
-
-
-def build_hair_atlas(src: dict[str, Path]) -> None:
-    size = HAIR_SLOT_SIZE
-    atlas = np.zeros((size * 2, size * 2, 4), np.float32)
-    for name, (col, row) in HAIR_SLOTS.items():
-        path = src["makehuman_system_assets"] / f"hair/{name}/{name}_diffuse.png"
-        img = Image.open(path).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
-        a = np.asarray(img, np.float32) / 255.0
-        lum = srgb_to_linear(a[..., :3]) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-        covered = a[..., 3] > 0.5
-        mean = float(np.median(lum[covered])) if covered.any() else 0.5
-        detail = np.clip(lum / max(mean, 1e-4) * 0.5, 0.0, 1.0)
-        tile = atlas[row * size:(row + 1) * size, col * size:(col + 1) * size]
-        tile[..., 0] = detail
-        tile[..., 1] = detail
-        tile[..., 2] = detail
-        tile[..., 3] = a[..., 3]
-    HAIR_DIR.mkdir(parents=True, exist_ok=True)
-    out = HAIR_DIR / "zombie_hair_albedo.png"
-    Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(out, optimize=True)
-    print(f"wrote {out.relative_to(ROOT)}")
-
-
-def hair_parts(work: Path, assets: list[str]) -> list[dict]:
-    """The kit's hair cards (hair.npz), their UVs moved into their hair's
-    quarter of the shared hair texture."""
-    if not (work / "hair.npz").exists():
-        return []
-    parts = load_parts(work, "hair.npz")
-    if len(assets) != 1:
-        raise SystemExit(f"one hair per zombie kit, got {assets}")
-    col, row = HAIR_SLOTS[assets[0]]
-    for part in parts:
-        uv = np.clip(part["uvs"], 0.0, 1.0)
-        part["uvs"] = np.column_stack([(col + uv[:, 0]) / 2, (row + uv[:, 1]) / 2])
-    return parts
 
 
 # --- Kits -------------------------------------------------------------------------
@@ -604,60 +515,7 @@ MATERIALS = {
     # Mirror-coated lenses: metallic, so they reflect the sky (a smoked grey
     # mirror) rather than reading as black slabs.
     "lens": {"colour": (0.2, 0.21, 0.23), "roughness": 0.08, "metallic": 1.0},
-    # Zombies' modelled gore (tools/blender_gore.py): colour and roughness
-    # per vertex, wet fibrous relief.
-    "gore": {"gore": True, "roughness": 0.35},
-    # Modelled clothes coloured per vertex (the hi-vis vest, tools/blender_rags.py).
-    "vertex": {"gore": True, "bump": 0.12, "roughness": 0.8},
-    # Zombies' clothes: the garment's own texture, worn matte.
-    "civilian": {"detail": {"kind": "grain", "scale": 400, "strength": 0.15, "distance": 0.001}, "roughness": 0.92},
 }
-
-# Zombies' collars ride the chest above the first height (m), fully by the
-# second, and are cut off above the third, the neck's base (collar_on_chest in
-# tools/blender_characters.py): the shamble shrugs the shoulders and pitches
-# the neck forward, which swung a tall collar up behind the head as a pale
-# flap.
-COLLAR = [1.42, 1.5, 1.47]
-# Zombies' shirts over the shoulder blades follow the collar bones and the
-# chest, not the upper arms (blades_on_shoulders, as the soldier's shirt):
-# the shamble reaches forward, which swung the cloth over each shoulder
-# blade up into a flat, pale card.
-BLADES = [0.06, 0.5]
-
-# Zombies' other faces, as head shapes (blend shapes; add_head_shapes in
-# tools/blender_characters.py) the game mixes per zombie (`zombie_head` in
-# rust/game/src/character/palette.rs), so five bodies are not five
-# look-alikes: wasted (sunken cheeks and temples, jutting cheekbones, bags
-# under the eyes), bloated (a swollen face and jowls, the mouth dragged
-# down), and a heavy, broken-nosed jaw. MakeHuman's own modifiers, by name.
-GAUNT = {"l-cheek-volume-decr": 1.6, "r-cheek-volume-decr": 1.6, "l-cheek-bones-incr": 1.4, "r-cheek-bones-incr": 1.4,
-         "forehead-temple-decr": 1.5, "l-eye-bag-incr": 1.5, "r-eye-bag-incr": 1.5, "head-age-incr": 1.0,
-         "head-scale-horiz-decr": 0.6, "neck-scale-horiz-decr": 0.7, "mouth-angles-down": 1.0, "chin-prominent-incr": 0.8}
-BLOATED = {"head-fat-incr": 1.6, "neck-double-incr": 1.5, "l-eye-bag-incr": 1.5, "r-eye-bag-incr": 1.5,
-           "mouth-angles-down": 1.4, "mouth-lowerlip-volume-incr": 1.0, "l-cheek-trans-down": 1.0, "r-cheek-trans-down": 1.0,
-           "head-scale-horiz-incr": 0.4}
-HEAVY = {"head-square": 1.2, "chin-width-incr": 1.0, "chin-prognathism-incr": 1.0, "l-cheek-volume-decr": 0.8,
-         "r-cheek-volume-decr": 0.8, "nose-hump-incr": 1.2, "nose-trans-in": 0.6, "forehead-nubian-incr": 0.8,
-         "forehead-scale-vert-decr": 0.6}
-
-
-# Occlusion rounds for zombie kits: the intact pieces (the cloth over a chest
-# wound, the lower jaw, the forearm, the shoulder, the scalp) bake with the
-# body as it is; the gore that replaces them bakes with the intact pieces
-# hidden, so neither darkens the other, and the hanging jaw (the jaw's
-# second tear) apart from the first (part groups in tools/blender_gore.py).
-ZOMBIE_AO = [[[0, 6, 7, 9, 12, 14], [0, 6, 7, 9, 12, 14]], [[5, 8, 10, 13, 15], [0, 5, 8, 10, 13, 15]], [[11], [0, 11]]]
-
-
-def zombie_heads(macro: dict) -> list[dict]:
-    """The three faces on a zombie body: its own macros, each with region
-    targets on top."""
-    return [
-        {"targets": GAUNT, "weight": max(macro.get("weight", 0.5) - 0.25, 0.0)},
-        {"targets": BLOATED, "weight": min(macro.get("weight", 0.5) + 0.3, 1.0)},
-        {"targets": HEAVY},
-    ]
 
 KITS = {
     "soldier": {
@@ -795,200 +653,6 @@ KITS = {
         "size": 2048,
         "meshes": {"ArmsFP": None},
     },
-    # The undead: the same body and clothes with bare hands and no kit, so
-    # nothing under a helmet or plates is cut away.
-    "zombie": {
-        "spec": {
-            "macro": {
-                "gender": 1.0,
-                "age": 0.5,
-                "muscle": 0.45,
-                "weight": 0.5,
-                "height": 0.6,
-                "race": {"caucasian": 0.8, "african": 0.1, "asian": 0.1},
-            },
-            "skin": "skin_young_caucasian_male",
-            "parts": [
-                {"asset": "cargo", "role": "pants", "material": "civilian", "subdiv": 1,
-                 "drape": {"kind": "bottom", "fabric": "twill", "slack": 0.07, "rips": 2, "strips": 0.3,
-                           "legs": [0.02, 0.06], "seed": 1}},
-                {"asset": "shirt", "role": "uniform", "material": "civilian", "tighten": 0.018, "decimate": 0.75,
-                 "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES,
-                 "drape": {"kind": "top", "fabric": "knit", "slack": 0.07, "rips": 3, "strips": 0.4, "seed": 2}},
-                {"asset": "boots", "role": "boots", "material": "civilian", "decimate": 0.4},
-                {"asset": "eyes", "role": "eyes", "type": "Eyes"},
-                # Matted, messy hair, torn out over the scalp wound.
-                {"asset": "hair_short02", "role": "hair", "type": "Hair", "torn": [[0.05, 0.0, 0.09, 0.035]]},
-            ],
-            "heads": zombie_heads({"weight": 0.5}),
-            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
-            "rags": {"seed": 11, "rips": 3, "hems": 0.4},
-            # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 1, "ribs": [0.115, 1.2, 0.055], "jaw": True, "jaw_hanging": True, "arm": "L", "shoulder": "R",
-                     "scalp": [0.05, 0.0, 0.09, 0.03]},
-            "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
-                          "uncovered": 0.03},
-            "body_decimate": 0.32,
-            # The scalp under the cards: a dark crop and stubble, painted on
-            # (paint_hair in blender_characters.py).
-            "hair": {"colour": (0.2, 0.14, 0.09), "front": 0.055, "nape": 0.08, "density": 0.9, "stubble": 0.55},
-            # Decay painted into the bake (add_decay in blender_characters.py):
-            # wounds [x, y, z, radius] with blood soaked round and run down from
-            # them, a bloody mouth (its radius; it is placed from the eyes),
-            # rips [x, y, z, length], grime and mud.
-            "decay": {"seed": 1, "grime": 0.55, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[0.06, -0.01, 1.49, 0.035], [-0.58, 0.02, 1.43, 0.03], [0.04, -0.13, 1.18, 0.028]], "tears": [[-0.07, -0.13, 1.33, 0.05], [0.11, -0.09, 0.72, 0.05], [0.4, 0.0, 1.48, 0.04]]},
-        },
-        "density": {"skin": 3.0, "eyes": 2.0},
-        "size": 2048,
-        "far_ratio": 0.3,
-        "tinted": False,
-        "ao_rounds": ZOMBIE_AO,
-        "meshes": {"Body": None},
-    },
-    # More of the undead, each a different person in their own clothes. Zombie
-    # kits keep their clothes' colours (no team tint); the shader adds grime
-    # and blood per zombie. SoldierRig picks one per zombie.
-    "zombie_b": {
-        "spec": {
-            "macro": {"gender": 1.0, "age": 0.75, "muscle": 0.5, "weight": 0.75, "height": 0.55,
-                      "race": {"caucasian": 0.0, "african": 1.0, "asian": 0.0}},
-            "skin": "skin_middleage_african_male",
-            "parts": [
-                {"asset": "overalls", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES,
-                 "drape": {"kind": "suit", "fabric": "canvas", "slack": 0.07, "rips": 3, "strips": 0.35,
-                           "legs": [0.02, 0.06], "seed": 3}},
-                {"asset": "eyes", "role": "eyes", "type": "Eyes"},
-                # Slicked back and receding at the temples.
-                {"asset": "hair_short04", "role": "hair", "type": "Hair", "bald": [0.075, 0.075, 0.045],
-                 "torn": [[-0.04, 0.04, 0.1, 0.035]]},
-            ],
-            "heads": zombie_heads({"weight": 0.75}),
-            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
-            "rags": {"seed": 12, "rips": 3, "hems": 0.35, "hivis": {"hem": 0.98, "top": 1.55, "bands": [1.1, 1.22]}},
-            # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 2, "gut": [-0.06, 1.1, 0.06], "jaw": True, "jaw_hanging": True, "arm": "R", "shoulder": "L",
-                     "scalp": [-0.04, 0.04, 0.1, 0.03]},
-            "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
-                                    "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
-            "body_decimate": 0.32,
-            # Short hair and stubble, painted on (paint_hair in blender_characters.py).
-            "hair": {"colour": (0.035, 0.03, 0.028), "front": 0.065, "nape": 0.07, "density": 0.95, "stubble": 0.75},
-            "decay": {"seed": 2, "grime": 0.65, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[-0.16, -0.03, 1.46, 0.04], [0.09, -0.13, 1.32, 0.03]], "tears": [[-0.09, -0.08, 0.5, 0.05], [0.03, -0.14, 1.25, 0.04]]},
-        },
-        "tinted": False,
-        "ao_rounds": ZOMBIE_AO,
-        "density": {"skin": 2.5, "eyes": 2.0},
-        "size": 1024,
-        "far_ratio": 0.3,
-        "meshes": {"Body": None},
-    },
-    "zombie_c": {
-        "spec": {
-            "macro": {"gender": 1.0, "age": 0.95, "muscle": 0.3, "weight": 0.45, "height": 0.5,
-                      "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
-            "skin": "skin_old_caucasian_male",
-            "parts": [
-                {"asset": "jacket", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES,
-                 "drape": {"kind": "suit", "fabric": "twill", "slack": 0.08, "rips": 2, "strips": 0.3,
-                           "legs": [0.02, 0.06], "seed": 4}},
-                {"asset": "eyes", "role": "eyes", "type": "Eyes"},
-                # An old man's fringe: the crown bald.
-                {"asset": "hair_short01", "role": "hair", "type": "Hair", "bald": [0.115, 0.02, 0.085]},
-            ],
-            "heads": zombie_heads({"weight": 0.45}),
-            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
-            "rags": {"seed": 13, "rips": 2, "hems": 0.3},
-            # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 3, "ribs": [0.115, 1.22, 0.05], "jaw": True, "jaw_hanging": True, "arm": "R", "shoulder": "L",
-                     "scalp": [0.03, 0.0, 0.11, 0.03]},
-            "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-spine.003"], "threshold": 0.35,
-                          "uncovered": 0.03},
-            "body_decimate": 0.32,
-            # Short hair and stubble, painted on (paint_hair in blender_characters.py).
-            "hair": {"colour": (0.55, 0.53, 0.5), "front": 0.09, "nape": 0.06, "density": 0.6, "stubble": 0.45},
-            "decay": {"seed": 3, "grime": 0.6, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[-0.06, -0.01, 1.48, 0.03], [0.75, 0.05, 1.43, 0.025], [-0.06, -0.12, 1.12, 0.035]], "tears": [[0.0, 0.13, 1.3, 0.06], [0.09, -0.06, 0.35, 0.04]]},
-        },
-        "tinted": False,
-        "ao_rounds": ZOMBIE_AO,
-        "density": {"skin": 2.5, "eyes": 2.0},
-        "size": 1024,
-        "far_ratio": 0.3,
-        "meshes": {"Body": None},
-    },
-    "zombie_d": {
-        "spec": {
-            "macro": {"gender": 1.0, "age": 0.4, "muscle": 0.55, "weight": 0.4, "height": 0.5,
-                      "race": {"caucasian": 0.0, "african": 0.0, "asian": 1.0}},
-            "skin": "skin_young_asian_male",
-            "parts": [
-                {"asset": "tshirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES,
-                 "drape": {"kind": "suit", "fabric": "denim", "slack": 0.07, "rips": 3, "strips": 0.4,
-                           "legs": [0.02, 0.06], "seed": 5}},
-                {"asset": "eyes", "role": "eyes", "type": "Eyes"},
-                # Short and spiky, a clump torn out behind the ear.
-                {"asset": "hair_short01", "role": "hair", "type": "Hair", "torn": [[-0.07, 0.04, 0.03, 0.04]]},
-            ],
-            "heads": zombie_heads({"weight": 0.4}),
-            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
-            "rags": {"seed": 14, "rips": 3, "hems": 0.45, "hivis": {"hem": 1.0, "top": 1.55, "bands": [1.12, 1.24], "rips": 6}},
-            # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 4, "gut": [0.05, 1.1, 0.06], "jaw": True, "jaw_hanging": True, "arm": "L", "shoulder": "R",
-                     "scalp": [-0.07, 0.04, 0.05, 0.03]},
-            "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-forearm.", "DEF-upper_arm.",
-                                    "DEF-spine.003", "DEF-shoulder."], "threshold": 0.35, "uncovered": 0.03},
-            "body_decimate": 0.32,
-            # Short hair and stubble, painted on (paint_hair in blender_characters.py).
-            "hair": {"colour": (0.03, 0.028, 0.03), "front": 0.05, "nape": 0.085, "density": 1.0, "stubble": 0.15},
-            "decay": {"seed": 4, "grime": 0.5, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[0.6, 0.03, 1.43, 0.035], [-0.3, -0.02, 1.47, 0.03], [0.0, -0.12, 1.3, 0.03], [0.09, -0.12, 1.34, 0.045], [0.0, 0.13, 1.3, 0.07]], "tears": [[0.12, -0.09, 1.15, 0.07], [0.09, -0.08, 0.5, 0.06]]},
-        },
-        "tinted": False,
-        "ao_rounds": ZOMBIE_AO,
-        "density": {"skin": 2.5, "eyes": 2.0},
-        "size": 1024,
-        "far_ratio": 0.3,
-        "meshes": {"Body": None},
-    },
-    # A woman in office clothes: a blouse, a pencil skirt, and ankle boots,
-    # with her calves bare.
-    "zombie_e": {
-        "spec": {
-            "macro": {"gender": 0.0, "age": 0.6, "muscle": 0.4, "weight": 0.5, "height": 0.45,
-                      "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
-            "skin": "skin_middleage_caucasian_female",
-            "parts": [
-                {"asset": "blouse_skirt", "role": "uniform", "material": "civilian", "collar_on_chest": COLLAR,
-                 "blades_on_shoulders": BLADES,
-                 "drape": {"kind": "suit", "fabric": "jersey", "slack": 0.06, "rips": 2, "strips": 0.3, "seed": 6}},
-                {"asset": "ankle_boots", "role": "boots", "material": "civilian", "decimate": 0.35},
-                {"asset": "eyes", "role": "eyes", "type": "Eyes"},
-                # A bob, matted and torn on one side.
-                {"asset": "hair_bob01", "role": "hair", "type": "Hair", "torn": [[0.07, 0.0, 0.02, 0.035]],
-                 "decimate": 0.4},
-            ],
-            "heads": zombie_heads({"weight": 0.5}),
-            # Worn to rags; a plant worker's hi-vis vest (tools/blender_rags.py).
-            "rags": {"seed": 15, "rips": 2, "hems": 0.3},
-            # Modelled gore, worn per zombie (tools/blender_gore.py).
-            "gore": {"seed": 5, "ribs": [0.1, 1.18, 0.05], "jaw": True, "jaw_hanging": True, "arm": "L", "shoulder": "R",
-                     "scalp": [0.07, 0.0, 0.04, 0.03]},
-            "keep_body": {"bones": ["DEF-head", "DEF-neck", "DEF-hand.", "DEF-f_", "DEF-thumb.", "DEF-shin.", "DEF-spine.003"],
-                          "threshold": 0.35, "uncovered": 0.03},
-            "body_decimate": 0.32,
-            # Short hair and stubble, painted on (paint_hair in blender_characters.py).
-            "hair": {"colour": (0.26, 0.13, 0.07), "front": 0.05, "nape": 0.12, "density": 1.0, "stubble": 0.0},
-            "decay": {"seed": 5, "grime": 0.5, "mouth": [0.0, 0.0, 0.0, 0.011], "wounds": [[0.055, 0.0, 1.47, 0.032], [-0.09, 0.03, 0.3, 0.035], [0.42, 0.0, 1.43, 0.03]], "tears": [[0.12, -0.06, 1.42, 0.045], [-0.06, -0.1, 0.62, 0.05]]},
-        },
-        "tinted": False,
-        "ao_rounds": ZOMBIE_AO,
-        "density": {"skin": 2.5, "eyes": 2.0},
-        "size": 1024,
-        "far_ratio": 0.3,
-        "meshes": {"Body": None},
-    },
 }
 
 def bake_kit(name: str, kit: dict, cache: Path, ual1: Path, assets: dict[str, str]) -> Path:
@@ -1058,17 +722,12 @@ def skin_texel_scale(parts: list[dict]) -> float | None:
     return float(np.sqrt(area3d / area_uv)) if area_uv > 0 else None
 
 
-def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: Path, hair: list[dict] = ()) -> None:
+def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: Path) -> None:
     w = Writer()
     copy_rig(ual, w, material=f"character_{name}")
-    extra = []
-    if hair:
-        # The hair cards' material, shared by every zombie (palette.rs).
-        w.doc["materials"].append({"name": "zombie_hair", "alphaMode": "MASK"})
-        extra = [(list(hair), 1)]
     joint_names = ual.joint_names()
     for mesh_name, parts in meshes.items():
-        index, tris = write_character_mesh(w, mesh_name, parts, joint_names, extra if mesh_name == "Body" else [])
+        index, tris = write_character_mesh(w, mesh_name, parts, joint_names)
         if mesh_name == "Body" and "Mannequin" in [n["name"] for n in ual.json["nodes"]]:
             attach_mesh(w, ual, "Mannequin", index, "Rig")
             w.doc["nodes"][ual.node_index("Mannequin")]["name"] = "Body"
@@ -1079,16 +738,15 @@ def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: P
     w.save(path)
 
 
-def write_textures(name: str, work: Path, out_dir: Path, tinted: bool = True) -> None:
-    """albedo (tinted roles reduced to detail centred on 0.5, unless the kit
-    keeps its colours: the zombies'), normal, and ORM."""
+def write_textures(name: str, work: Path, out_dir: Path) -> None:
+    """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
     linear = srgb_to_linear(albedo)
     lum = linear @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     for i, role in enumerate(ROLES):
-        if role not in TINTED or not tinted:
+        if role not in TINTED:
             continue
         mask = roles == i
         if not mask.any():
@@ -1157,8 +815,6 @@ def main() -> None:
         src = fetch(args.cache)
         install_mpfb(args.cache, src)
         assets = asset_paths(src)
-        if any(name.startswith("zombie") for name in kits):
-            build_hair_atlas(src)
     for name in kits:
         kit = KITS[name]
         work = args.cache / "work" / name
@@ -1172,12 +828,11 @@ def main() -> None:
         if kit.get("far_ratio"):
             # Past 15 m a face's shape does not show: no blend shapes there.
             meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in load_parts(work, "mesh_far.npz")]
-        hair = hair_parts(work, [p["asset"][len("hair_"):] for p in kit["spec"].get("parts", []) if p["role"] == "hair"])
-        write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb", hair)
+        write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb")
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
-        write_textures(name, work, out_dir, kit.get("tinted", True))
+        write_textures(name, work, out_dir)
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")
         build_animations(Gltf(args.ual2), UAL2_ANIMATIONS, OUT / "animations" / "ual2.glb")

@@ -40,9 +40,9 @@ func _run() -> void:
 	_check(
 		(
 			(shown.call() as Array).map(func(b: Button) -> String: return b.name)
-			== ["LocalMatch", "JoinServer", "Zombies", "TestingArea", "FreeRoam", "Options", "Quit"]
+			== ["LocalMatch", "JoinServer", "TestingArea", "FreeRoam", "Options", "Quit"]
 		),
-		"the title page lists Local Match, Join Server, Zombies, practice, Options, and Quit"
+		"the Multiplayer page lists Local Match, Join Server, practice, Options, and Quit"
 	)
 	_check(
 		(title.get_node("%Quit") as Control).get_global_rect().end.y <= 900.0,

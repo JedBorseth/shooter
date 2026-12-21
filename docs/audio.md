@@ -139,8 +139,7 @@ Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMi
 - **Someone else's gun** uses `acoustics::shot_space`: the shooter's room if
   they are in an indoor zone, else your own open/walls split.
 
-Map tags: every Breakwater room and the Testing Area's tunnel are small rooms;
-Warehouse's hall is a hall and its shift office a small room.
+Map tags: every Breakwater room and the Testing Area's tunnel are small rooms.
 
 `build_gun_spaces.py match <gun>` prints the EQ that matches the gun, fired at
 its reference's cadence, to the reference footage (third octaves 90 Hz to

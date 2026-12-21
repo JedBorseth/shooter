@@ -1,5 +1,5 @@
 // The Testing Area's cast slabs (map_testing_area's `range_slab` look, built by
-// tools/build_models.py). After Warehouse's slab (warehouse_floor.gdshader):
+// tools/build_models.py):
 // world-space XZ mapping, saw-cut joints drawn every 4 m, and every slab its
 // own pour, with its own tone, roughness, and patch of the detail and mask
 // textures (shifted and turned a quarter turn at a time, the seams hidden in

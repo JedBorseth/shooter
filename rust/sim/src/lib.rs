@@ -4,7 +4,6 @@
 //! the client (for prediction) and on the dedicated server (as the authority),
 //! and can be unit-tested without the engine.
 
-pub mod big_cat;
 pub mod bot;
 pub mod care_package;
 pub mod chat;
@@ -22,7 +21,6 @@ pub mod look;
 pub mod melee;
 pub mod mount;
 pub mod movement;
-pub mod nav;
 pub mod net;
 pub mod penetration;
 pub mod perk;
@@ -36,7 +34,6 @@ pub mod snd;
 pub mod streak;
 pub mod tdm;
 pub mod weapon;
-pub mod zombies;
 
 pub use glam::{Mat3, Vec2, Vec3};
 
