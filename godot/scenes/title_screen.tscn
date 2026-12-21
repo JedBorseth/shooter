@@ -94,29 +94,6 @@ theme_type_variation = &"FrontMenuItem"
 text = "JOIN SERVER"
 alignment = 0
 
-[node name="PracticeGap" type="Control" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 9)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="TestingArea" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "TESTING AREA"
-alignment = 0
-
-[node name="FreeRoam" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "FREE ROAM"
-alignment = 0
-
 [node name="SystemGap" type="Control" parent="Margin/Layout/Menu"]
 custom_minimum_size = Vector2(0, 9)
 layout_mode = 2
@@ -169,42 +146,6 @@ theme_type_variation = &"FrontMenuItem"
 text = "SETUP GAME"
 alignment = 0
 
-[node name="TeamDeathmatch" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "TEAM DEATHMATCH"
-alignment = 0
-
-[node name="GunGame" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "GUN GAME"
-alignment = 0
-
-[node name="FreeForAll" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "FREE-FOR-ALL"
-alignment = 0
-
-[node name="CaptureTheFlag" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "CAPTURE THE FLAG"
-alignment = 0
-
 [node name="Hardpoint" type="Button" parent="Margin/Layout/Menu"]
 custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
@@ -214,15 +155,6 @@ theme_type_variation = &"FrontMenuItem"
 text = "HARDPOINT"
 alignment = 0
 
-[node name="Domination" type="Button" parent="Margin/Layout/Menu"]
-custom_minimum_size = Vector2(0, 27)
-layout_mode = 2
-size_flags_horizontal = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"FrontMenuItem"
-text = "DOMINATION"
-alignment = 0
-
 [node name="SearchAndDestroy" type="Button" parent="Margin/Layout/Menu"]
 custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
@@ -230,6 +162,15 @@ size_flags_horizontal = 0
 mouse_default_cursor_shape = 2
 theme_type_variation = &"FrontMenuItem"
 text = "SEARCH AND DESTROY"
+alignment = 0
+
+[node name="Domination" type="Button" parent="Margin/Layout/Menu"]
+custom_minimum_size = Vector2(0, 27)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"FrontMenuItem"
+text = "DOMINATION"
 alignment = 0
 
 [node name="StatusGap" type="Control" parent="Margin/Layout"]

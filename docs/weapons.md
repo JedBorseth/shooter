@@ -18,26 +18,25 @@ and equipment.
 ## Roster
 
 Players have 100 health. Every weapon file names its `class` (Black Ops 2's
-Create-a-Class groups, which also order the class menu) and `unlock_level`
-([create-a-class.md](create-a-class.md)). Damage falls linearly from `near` to
+Create-a-Class groups, which also order the class menu; [create-a-class.md](create-a-class.md)). Damage falls linearly from `near` to
 `far` between the two falloff distances; rounds stop at the weapon's `range`.
 
-| Weapon | Class | Fire | RPM | Damage (falloff m) | Head x | Mag / reserve | Reload (s) | Move | Attachments | Level |
-|---|---|---|---|---|---|---|---|---|---|---|
-| M4A1 | Assault rifle | auto | 750 | 30 to 21 (25–50) | 1.4 | 30 / 120 | 2.1 / 2.6 | 1.0 | RD, AC, S, G, EM | 1 |
-| AK-47 | Assault rifle | auto | 600 | 34 to 24 (7–45) | 1.4 | 30 / 120 | 2.4 / 2.9 | 0.97 | RD, AC, S, G, EM | 4 |
-| KR-12 | Assault rifle | auto | 540 | 40 to 30 (25–50) | 1.35 | 20 / 100 | 2.5 / 3.0 | 0.95 | RD, AC, S, G, EM | 31 |
-| BR-3 | Assault rifle | 3-round burst | 800 | 34 to 25 (4–40) | 1.4 | 30 / 120 | 2.3 / 2.8 | 0.98 | AC, S, G, EM | 12 |
-| PDW-9 | SMG | auto | 1000 | 25 to 14 (15–30) | 1.3 | 32 / 128 | 1.9 / 2.3 | 1.05 | AC, S, G, EM | 1 |
-| CQ-10 | SMG | auto | 1150 | 33 to 14 (6–22) | 1.1 | 32 / 128 | 1.95 / 2.35 | 1.05 | S, G, EM | 28 |
-| LSW-6 | LMG | auto | 650 | 30 to 22 (30–60) | 1.35 | 75 / 225 | 4.8 / 5.6 | 0.88 | RD, AC, S, G, EM | 16 |
-| M870 | Shotgun | pump (0.55 s cycle) | 600 | 10 pellets x 18 to 10 (10–30) | 1.2 | 6 / 30 | 0.45 + 0.5 a shell + 0.45 | 0.97 | S, G, EM | 8 |
-| SG-12 | Shotgun | semi | 450 | 8 pellets x 24 to 9 (5–15) | 1.2 | 8 / 32 | 2.4 / 2.9 | 0.97 | RD, S, G, EM | 34 |
-| DM-7 | Marksman | semi | 300 | 70 to 55 (30–70) | 1.5 | 10 / 50 | 2.6 / 3.1 | 0.95 | S, G, EM | 37 |
-| M40 | Sniper | bolt (1.05 s cycle) | 600 | 100 | 1.5 | 5 / 25 | 3.0 / 3.6 | 0.92 | S, EM | 22 |
-| M1911 | Pistol | semi | 400 | 40 to 25 (10–30) | 1.4 | 8 / 32 | 1.5 / 1.9 | 1.05 | none | 1 |
-| BP-9 | Pistol | 3-round burst | 1150 | 35 to 22 (9–25) | 1.3 | 30 / 90 | 1.7 / 2.1 | 1.05 | (RD, S, EM) | 13 |
-| RL-4 | Launcher | single rocket | 60 | rocket blast | | 1 / 2 | 3.2 | 0.9 | none | 19 |
+| Weapon | Class | Fire | RPM | Damage (falloff m) | Head x | Mag / reserve | Reload (s) | Move | Attachments |
+|---|---|---|---|---|---|---|---|---|---|
+| M4A1 | Assault rifle | auto | 750 | 30 to 21 (25–50) | 1.4 | 30 / 120 | 2.1 / 2.6 | 1.0 | RD, AC, S, G, EM |
+| AK-47 | Assault rifle | auto | 600 | 34 to 24 (7–45) | 1.4 | 30 / 120 | 2.4 / 2.9 | 0.97 | RD, AC, S, G, EM |
+| KR-12 | Assault rifle | auto | 540 | 40 to 30 (25–50) | 1.35 | 20 / 100 | 2.5 / 3.0 | 0.95 | RD, AC, S, G, EM |
+| BR-3 | Assault rifle | 3-round burst | 800 | 34 to 25 (4–40) | 1.4 | 30 / 120 | 2.3 / 2.8 | 0.98 | AC, S, G, EM |
+| PDW-9 | SMG | auto | 1000 | 25 to 14 (15–30) | 1.3 | 32 / 128 | 1.9 / 2.3 | 1.05 | AC, S, G, EM |
+| CQ-10 | SMG | auto | 1150 | 33 to 14 (6–22) | 1.1 | 32 / 128 | 1.95 / 2.35 | 1.05 | S, G, EM |
+| LSW-6 | LMG | auto | 650 | 30 to 22 (30–60) | 1.35 | 75 / 225 | 4.8 / 5.6 | 0.88 | RD, AC, S, G, EM |
+| M870 | Shotgun | pump (0.55 s cycle) | 600 | 10 pellets x 18 to 10 (10–30) | 1.2 | 6 / 30 | 0.45 + 0.5 a shell + 0.45 | 0.97 | S, G, EM |
+| SG-12 | Shotgun | semi | 450 | 8 pellets x 24 to 9 (5–15) | 1.2 | 8 / 32 | 2.4 / 2.9 | 0.97 | RD, S, G, EM |
+| DM-7 | Marksman | semi | 300 | 70 to 55 (30–70) | 1.5 | 10 / 50 | 2.6 / 3.1 | 0.95 | S, G, EM |
+| M40 | Sniper | bolt (1.05 s cycle) | 600 | 100 | 1.5 | 5 / 25 | 3.0 / 3.6 | 0.92 | S, EM |
+| M1911 | Pistol | semi | 400 | 40 to 25 (10–30) | 1.4 | 8 / 32 | 1.5 / 1.9 | 1.05 | none |
+| BP-9 | Pistol | 3-round burst | 1150 | 35 to 22 (9–25) | 1.3 | 30 / 90 | 1.7 / 2.1 | 1.05 | (RD, S, EM) |
+| RL-4 | Launcher | single rocket | 60 | rocket blast | | 1 / 2 | 3.2 | 0.9 | none |
 
 Reload is tactical / empty. Attachments: RD red dot, AC ACOG, S suppressor, G
 grip, EM extended magazine. The BP-9's file lists three attachments, but a
@@ -62,7 +61,7 @@ What each one is for (breakpoints worked out from the files):
 | M40 | One shot to head or chest at any range (stomach 0.9, arms 0.75, legs 0.7) | 0.42 / 0.36 |
 | M1911 | Sidearm: three hits to about 19 m, four beyond | 0.16 / 0.12 |
 | BP-9 | Burst sidearm: three rounds a pull at 1150 rpm with a 0.12 s pause, one burst kills to about 11 m, two beyond. Black Ops 2's B23R (a three-round burst at about 1145 rpm). Three-dot sights | 0.17 / 0.12 |
-| RL-4 | Launcher: a rocket a pull, one loaded and two spare; a kill within about 4.1 m of the blast, a direct hit through Flak Jacket, and one hit downs any scorestreak aircraft (see [Launchers](#launchers)). Black Ops 2's RPG | 0.45 / 0.38 |
+| RL-4 | Launcher: a rocket a pull, one loaded and two spare; a kill within about 4.1 m of the blast, and with a direct hit through Flak Jacket (see [Launchers](#launchers)). Black Ops 2's RPG | 0.45 / 0.38 |
 
 ## Attachments
 
@@ -81,15 +80,12 @@ The first- and third-person models show every part fitted
 | Grip | a quarter less kick (pattern and jitter) |
 | Extended magazine | half again as many rounds (rounded); a magazine reload takes 0.2 s longer and seats 0.15 s later |
 
-Attachments unlock by kills with the weapon ([create-a-class.md](create-a-class.md)).
-
 ## Recoil
 
 Each shot kicks the view by the weapon's `recoil.pattern` entry for that shot
 of the spray (the last entry repeats), plus hashed variation
-(`recoil.jitter`), scaled down while aimed (`ads_scale`), crouched or prone
-(`crouch_scale`, 0.85 by default), and mounted on cover (`mount::KICK_SCALE`,
-0.35; see [movement.md](movement.md)). The pattern starts over once the
+(`recoil.jitter`), scaled down while aimed (`ads_scale`) and crouched or prone
+(`crouch_scale`, 0.85 by default). The pattern starts over once the
 trigger has rested a moment. The kick splits in two:
 
 - **Climb** (`1 - kick_return` of it) turns the view and stays, as if the
@@ -126,7 +122,7 @@ zoom slightly; it never moves the centre.
   pellet weapon; 0.05 to 0.1 for the AK-47, KR-12, LSW-6, and pistols).
 - Every weapon drifts slightly while aimed (`spread.ads_sway`, 0.12–0.15° for
   most guns),
-  0.4 x prone and 0.15 x mounted. Scopes (`scope` in the file: the DM-7 and
+  0.4 x prone. Scopes (`scope` in the file: the DM-7 and
   M40) sway more, and holding breath (the sprint button while scoped) steadies
   them for `hold_breath` seconds (4 s), after which the player is winded for
   `breath_recovery` (2.5 s). Sway is part of the aim, so the sights show it
@@ -257,8 +253,7 @@ sidearm's few hits.
 ## Melee
 
 The knife has its own button (V, or R3 on a controller) and works with any
-weapon in hand, as in modern Call of Duty. Aimed at mountable cover, the same
-press mounts the weapon instead ([movement.md](movement.md)).
+weapon in hand, as in modern Call of Duty.
 
 - A strike does 150 damage, a kill on a full-health player. It lands 0.1 s
   after the press and the weapon is back up 0.45 s after that. It cuts a
@@ -275,8 +270,6 @@ press mounts the weapon instead ([movement.md](movement.md)).
   as for shots) stands within 1 m of, so it cannot be used as a dash. The
   strike itself is checked like a shot: against rewound players, with 0.5 m of
   extra reach, and never through a wall.
-- In Gun Game a knife kill sets the victim back a weapon and does not move
-  the killer up.
 - The swing (`rust/game/src/knife.rs`): the support hand leaves the weapon,
   which drops down and right out of the way, and slashes a blackened knife
   (`tools/build_knife.py`) across the centre as the strike lands, following
@@ -337,7 +330,7 @@ the predicted weapon state (`Action::Throwing`).
   (`godot/scripts/ui/grenade_danger.gd`).
 - **Counts.** The class decides: one frag a life (two with the Extra Lethal
   wildcard, none with the slot empty) and one or two tacticals, refilled at
-  each spawn (per round in Search and Destroy). Gun Game hands out guns only.
+  each spawn (per round in Search and Destroy).
 - **The throw drawn.** The support hand throws while the firing hand keeps the
   weapon, dipped (`rust/game/src/grenade_hold.rs`): the grenade comes up, the
   pin comes out, the arm cocks back and waits while it cooks, then comes over
@@ -378,11 +371,7 @@ the room indoors, and its rocket roars in flight
   through it (Black Ops 2: only a direct impact kills a Flak Jacket player). A
   body is hit only if the blast can see its shins, chest, or head. No friendly
   fire, but the firer's own rocket hurts them.
-- A rocket passing within 6 m of an enemy scorestreak aircraft (UAV or
-  Counter-UAV) brings it down in one hit,
-  as Black Ops 2's `rocketdamageoneshot` does ([scorestreaks.md](scorestreaks.md)).
-- The kill is the launcher's: the feed shows the RL-4, and the kill counts
-  toward its kills.
+- The kill is the launcher's: the feed shows the RL-4.
 - Online the server flies every rocket; the firer's client draws its own from
   the shot until the server's arrives, as with a throw.
 - The reload (3.2 s, the rocket counted at 2.2 s) takes the tube off the
@@ -393,9 +382,8 @@ the room indoors, and its rocket roars in flight
   rear leaf on a clamp round the rear guard, a post in a protector), and an 85 mm
   warhead. The rocket in flight is the same model's `Magazine` node with a
   motor flame and smoke trail (`scenes/equipment/rocket.tscn`).
-- It takes no attachments and has no class band beyond handling. One bot in
-  four carries it as its sidearm and fires it only at enemy aircraft
-  (`class::bot_class`).
+- It takes no attachments and has no class band beyond handling. Bots do not
+  carry it (`class::bot_class`).
 
 ## First-person animation
 

@@ -5,8 +5,8 @@ extends Control
 ## count, then a row per player on a see-through plate tinted with the team's
 ## colour (ours first; our own name in yellow), bots tagged, and a yellow
 ## READY tag once a player is ready (bots always are), NOT READY outlined
-## until then; Switch team under them. Shown only in a
-## team mode's lobby; refreshed twice a second while shown.
+## until then; Switch team under them. Shown only in the
+## lobby; refreshed twice a second while shown.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
@@ -46,12 +46,7 @@ func _process(delta: float) -> void:
 		visible = false
 		return
 	var info := client.match_info()
-	visible = (
-		String(info.get("phase", "")) == "lobby"
-		and not bool(info.get("free_for_all", false))
-		and String(info.get("mode", "")) != "gungame"
-		and not hidden_by_menu
-	)
+	visible = (String(info.get("phase", "")) == "lobby" and not hidden_by_menu)
 	if not is_visible_in_tree():
 		return
 	_wait -= delta

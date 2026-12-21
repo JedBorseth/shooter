@@ -35,8 +35,6 @@
     ),
     tracer_every: 3,
     attachments: [Acog, Suppressor, Grip, ExtendedMag],
-    // The player level that unlocks it (Create-a-Class, docs/create-a-class.md).
-    unlock_level: 12,
     // Hands on the model: GripRight and GripLeft in br3_view.tscn.
     grips: Some((right: (0, -0.1275, 0.2444), left: (0, -0.0867, -0.1632), rake: 32, section: Some((centre: (0.0010, -0.0761), half: (0.0251, 0.0238))))),
     // Finger poses fitted to the model by tests/bake_hand_poses.gd:

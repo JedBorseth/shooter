@@ -5,8 +5,7 @@ extends VBoxContainer
 ##
 ## - the class list on the left: the five custom classes, then the defaults,
 ##   each a dark plate, the focused one a solid orange plate with a pointer
-##   and the one in use ticked in yellow; under it the three scorestreaks,
-##   shared by every class as in Black Ops 2 (`ClassStore.streaks`);
+##   and the one in use ticked in yellow;
 ## - the focused class's loadout in the middle as tiles (`loadout_grid.gd`);
 ## - its primary weapon large on the right, named on a light label plate,
 ##   with an Edit class button for a custom class;
@@ -31,7 +30,7 @@ const WeaponStats := preload("res://scripts/net/weapon_stats.gd")
 const ClassRules := preload("res://scripts/net/class_rules.gd")
 ## Each perk's icon, by key.
 const PERK_ICON := "res://assets/ui/perks/%s.svg"
-## Line icons for attachments, wildcards, and scorestreaks, by key.
+## Line icons for attachments and wildcards, by key.
 const LOADOUT_ICON := "res://assets/ui/loadout/%s.svg"
 ## The hero silhouette, a little below white so the title stays brightest.
 const HERO_TINT := Color("c8ccd2")
@@ -105,8 +104,6 @@ var _stage: Control
 var _list_column: VBoxContainer
 var _class_list: VBoxContainer
 var _class_buttons := {}
-var _streak_box: Control
-var _streak_tiles: Array[Button] = []
 var _grid: Control
 var _picker: Control
 ## The list's right side: the shown class's primary, large.
@@ -122,8 +119,7 @@ var _draft := {}
 var _name_edit: LineEdit
 var _edit_status: Label
 var _edit_actions: HBoxContainer
-## The slot the picker shows ("streaks" for the scorestreaks, from the list),
-## and its entries, each with its "change".
+## The slot the picker shows, and its entries, each with its "change".
 var _slot := ""
 var _slot_entries: Array = []
 
@@ -153,8 +149,6 @@ func _ready() -> void:
 	_build_list()
 	_build_editor()
 	show_list()
-	if client != null:
-		client.set_streaks(_usable_streaks())
 
 
 ## The region focus is not in dims to 60%, so the eye follows focus between
@@ -163,7 +157,6 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not _picker.visible:
 		_fade(_grid, 1.0, 1.0)
 		_fade(_list_column, 1.0, 1.0)
-		_fade(_streak_box, 1.0, 1.0)
 		_fade(_picker, 1.0, 1.0)
 		_mark_editing("")
 		return
@@ -172,7 +165,6 @@ func _process(delta: float) -> void:
 	var step := delta / DIM_SECONDS * 0.4
 	_fade(_grid, DIM if in_items else 1.0, step)
 	_fade(_list_column, DIM if in_items else 1.0, step)
-	_fade(_streak_box, DIM if in_items else 1.0, step)
 	_fade(_picker, 1.0 if in_items else DIM, step)
 	_mark_editing(_slot if in_items and _editing >= 0 else "")
 
@@ -217,7 +209,6 @@ func show_list() -> void:
 	_editing = -1
 	_slot = ""
 	_list_column.visible = true
-	_streak_box.visible = true
 	_hero.visible = true
 	_picker.visible = false
 	_name_edit.visible = false
@@ -225,14 +216,12 @@ func show_list() -> void:
 	_edit_actions.visible = false
 	_grid.position = Vector2(344, 136)
 	_rebuild_list()
-	_rebuild_streaks()
 	_show_detail(ClassStore.selected_id())
 
 
-## Whether the editor (or the scorestreak picker) is open: Back closes it
-## before the menu.
+## Whether the editor is open: Back closes it before the menu.
 func editing() -> bool:
-	return _editing >= 0 or _slot == "streaks"
+	return _editing >= 0
 
 
 ## The class name being edited, for the header ("" outside the editor).
@@ -268,11 +257,6 @@ func _build_list() -> void:
 	_class_list = VBoxContainer.new()
 	_class_list.add_theme_constant_override("separation", 6)
 	_list_column.add_child(_class_list)
-	# The scorestreaks under the list, their tiles ending level with the
-	# wildcards at the foot of the loadout.
-	_streak_box = Control.new()
-	_streak_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_streak_box, Vector2(64, 658), Vector2(240, 112))
 
 	_grid = LoadoutGrid.new()
 	_place(_grid, Vector2(344, 136))
@@ -317,10 +301,6 @@ func _rebuild_list() -> void:
 		row.kind = LoadoutTile.Kind.ROW
 		row.title = String(entry.name)
 		row.text = row.title
-		if custom and not ProgressStore.can_create_classes():
-			row.lock = "Level %d" % Progression.create_a_class_level()
-			row.text += "  ·  " + row.lock
-			row.disabled = true
 		row.chosen = id == ClassStore.selected_id()
 		row.custom_minimum_size = Vector2(240, 34)
 		row.pressed.connect(_equip.bind(id))
@@ -328,98 +308,6 @@ func _rebuild_list() -> void:
 		row.focus_entered.connect(_show_detail.bind(id))
 		_class_list.add_child(row)
 		_class_buttons[id] = row
-
-
-## The scorestreak tiles under the class list: each with its cost; pressing
-## one opens the scorestreaks beside the grid.
-func _rebuild_streaks() -> void:
-	_clear(_streak_box)
-	_streak_tiles.clear()
-	var label := _section_label("SCORESTREAKS")
-	label.position = Vector2(0, 12)
-	_streak_box.add_child(label)
-	var chosen := ClassStore.streaks()
-	for i in 3:
-		var tile: Button = LoadoutTile.new()
-		tile.kind = LoadoutTile.Kind.SLOT
-		tile.position = Vector2(i * 82.0, 36)
-		tile.size = Vector2(76, 76)
-		tile.custom_minimum_size = tile.size
-		if i < chosen.size():
-			var item := _streak(chosen[i])
-			tile.title = String(item.get("name", chosen[i]))
-			tile.caption = str(int(item.get("cost", 0)))
-			tile.art = _icon(chosen[i])
-		else:
-			tile.empty = true
-		tile.text = "Scorestreak %d: %s" % [i + 1, tile.title if tile.title != "" else "empty"]
-		tile.pressed.connect(_open_streaks.bind(i))
-		_streak_box.add_child(tile)
-		_streak_tiles.append(tile)
-
-
-func _streak(key: String) -> Dictionary:
-	for item: Dictionary in NetClient.streak_items():
-		if item.key == key:
-			return item
-	return {}
-
-
-func _open_streaks(index: int) -> void:
-	_slot = "streaks"
-	_hero.visible = false
-	_edit_button.visible = false
-	_show_picker(index)
-
-
-## The scorestreaks as picker entries: three at most, locked ones marked.
-func _streak_entries() -> Array:
-	var entries := []
-	var chosen := ClassStore.streaks()
-	for item: Dictionary in NetClient.streak_items():
-		var key := String(item.key)
-		var on := key in chosen
-		var lock := ProgressStore.lock_reason("streak", key)
-		var entry := {
-			"title": String(item.name),
-			"text": "%s  ·  %d" % [String(item.name), int(item.cost)],
-			"caption": "%d" % int(item.cost),
-			"cost": int(item.cost),
-			"art": _icon(key),
-			"chosen": on,
-			"summary": String(item.summary),
-			"change": _toggle_streak.bind(key),
-		}
-		if lock != "" and not on:
-			entry.text += "  ·  " + lock
-			entry.lock = lock
-			entry.disabled = true
-		elif not on and chosen.size() >= 3:
-			entry.disabled = true
-		entries.append(entry)
-	return entries
-
-
-func _toggle_streak(key: String) -> void:
-	var chosen := ClassStore.streaks()
-	var index := chosen.find(key)
-	if index >= 0:
-		chosen.remove_at(index)
-	elif chosen.size() < 3:
-		chosen.append(key)
-	ClassStore.set_streaks(chosen)
-	if client != null:
-		client.set_streaks(_usable_streaks())
-	_rebuild_streaks()
-
-
-## The chosen scorestreaks that are unlocked.
-func _usable_streaks() -> PackedStringArray:
-	var keys := PackedStringArray()
-	for key in ClassStore.streaks():
-		if ProgressStore.lock_reason("streak", key) == "":
-			keys.append(key)
-	return keys
 
 
 ## Spawn with this class from now on.
@@ -440,11 +328,9 @@ func _show_detail(id: String) -> void:
 	if _editing >= 0:
 		return
 	_shown_id = id
-	var custom := id.begins_with("custom")
-	var locked := custom and not ProgressStore.can_create_classes()
-	_shown = ClassStore.by_id(id) if locked else ClassStore.usable(id)
+	_shown = ClassStore.by_id(id)
 	_grid.show_class(_shown, _items, false)
-	_edit_button.visible = custom and not locked and _slot != "streaks"
+	_edit_button.visible = id.begins_with("custom")
 	_hero.queue_redraw()
 	_pips.queue_redraw()
 
@@ -529,12 +415,7 @@ func _draw_hero() -> void:
 		)
 		y += 30.0
 	var note := ""
-	if _shown_id.begins_with("custom") and not ProgressStore.can_create_classes():
-		note = (
-			"Create-a-Class unlocks at level %d. Until then, pick a default class."
-			% Progression.create_a_class_level()
-		)
-	elif not _shown_id.begins_with("custom"):
+	if not _shown_id.begins_with("custom"):
 		note = "Default classes cannot be changed."
 	y += 18.0
 	for line in _wrapped(note, Paint.BODY, 16, HERO_W):
@@ -635,13 +516,12 @@ func _build_editor() -> void:
 
 
 func _open_editor(id: String) -> void:
-	if not id.begins_with("custom") or not ProgressStore.can_create_classes():
+	if not id.begins_with("custom"):
 		return
 	_editing = int(id.get_slice(":", 1))
-	_draft = ClassStore.usable(id)
+	_draft = ClassStore.by_id(id)
 	_name_edit.text = String(_draft.get("name", ""))
 	_list_column.visible = false
-	_streak_box.visible = false
 	_hero.visible = false
 	_edit_button.visible = false
 	_name_edit.visible = true
@@ -655,17 +535,8 @@ func _open_editor(id: String) -> void:
 		_focus_later(tile)
 
 
-## Back: from the items to the grid, then out of the editor (or the
-## scorestreaks) without saving.
+## Back: from the items to the grid, then out of the editor without saving.
 func close_editor() -> void:
-	if _slot == "streaks":
-		_slot = ""
-		_picker.visible = false
-		_hero.visible = true
-		_show_detail(_shown_id)
-		if not _streak_tiles.is_empty():
-			_focus_later(_streak_tiles[0])
-		return
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if _editing >= 0 and focused != null and _picker.is_ancestor_of(focused):
 		var tile: Button = _grid.tile(_slot)
@@ -721,9 +592,9 @@ func _pick_slot(slot: String) -> void:
 	_show_picker()
 
 
-func _show_picker(_focus_index := -1) -> void:
+func _show_picker() -> void:
 	_picker.visible = true
-	_slot_entries = _streak_entries() if _slot == "streaks" else _entries_for(_slot)
+	_slot_entries = _entries_for(_slot)
 	var heading := {
 		"primary": "Primary",
 		"primary_attachments": "Primary attachments",
@@ -735,28 +606,14 @@ func _show_picker(_focus_index := -1) -> void:
 		"perk2": "Perk 2",
 		"perk3": "Perk 3",
 		"wildcards": "Wildcards",
-		"streaks": "Scorestreaks",
 	}
 	_picker.show_entries(String(heading.get(_slot, _slot)), _slot_entries)
-	if _slot == "streaks":
-		_picker.position = Vector2(800, 128)
-		var landing: Button = _picker.landing()
-		if landing != null:
-			_focus_later(landing)
-	else:
-		_picker.position = Vector2(520, 128)
+	_picker.position = Vector2(520, 128)
 
 
 func _on_picked(index: int) -> void:
 	var entry: Dictionary = _slot_entries[index]
 	var change: Callable = entry.change
-	if _slot == "streaks":
-		change.call()
-		_show_picker()
-		var again: Button = _picker.card(index)
-		if again != null:
-			_focus_later(again)
-		return
 	_apply_change(change)
 	if _slot in SINGLE:
 		var tile: Button = _grid.tile(_slot)
@@ -793,7 +650,7 @@ func _entries_for(slot: String) -> Array:
 func _lethal_entries() -> Array:
 	var lethals := int(_draft.get("lethals", 0))
 	var change := _rules.with_value
-	var out := [_entry("None", change.bind("lethals", 0), lethals == 0, "", {"empty": true})]
+	var out := [_entry("None", change.bind("lethals", 0), lethals == 0, {"empty": true})]
 	for count in [1, 2]:
 		var extra := {
 			"grenade": "frag",
@@ -801,15 +658,14 @@ func _lethal_entries() -> Array:
 			"summary": "Cooks, bounces, and kills in a wide radius.",
 		}
 		out.append(
-			_entry("Frag ×%d" % count, change.bind("lethals", count), lethals == count, "", extra)
+			_entry("Frag ×%d" % count, change.bind("lethals", count), lethals == count, extra)
 		)
 	return out
 
 
-## A picker entry: [text, change, chosen, lock, extra fields]. One that
-## would break a rule is disabled, and so is one still locked (`lock` says
-## what unlocks it: "Level 12", "8 kills").
-func _entry(title: String, change: Callable, chosen: bool, lock := "", extra := {}) -> Dictionary:
+## A picker entry: [text, change, chosen, extra fields]. One that would
+## break a rule is disabled.
+func _entry(title: String, change: Callable, chosen: bool, extra := {}) -> Dictionary:
 	var entry := {"title": title, "text": title, "change": change, "chosen": chosen}
 	entry.merge(extra)
 	var after: Dictionary = change.call(_draft.duplicate(true))
@@ -825,10 +681,6 @@ func _entry(title: String, change: Callable, chosen: bool, lock := "", extra := 
 			if error == "Over 10 points"
 			else String(SHORT_REASONS.get(error, "NOT ALLOWED"))
 		)
-	if lock != "" and not chosen:
-		entry.text = title + "  ·  " + lock
-		entry.lock = lock
-		entry.disabled = true
 	return entry
 
 
@@ -844,7 +696,6 @@ func _weapon_entries(field: String, weapons: Array) -> Array:
 				String(weapon.name),
 				change.bind(key),
 				chosen == key,
-				ProgressStore.lock_reason("weapon", key),
 				{"weapon": key, "summary": summary, "stats": WeaponStats.bars(key)}
 			)
 		)
@@ -853,7 +704,6 @@ func _weapon_entries(field: String, weapons: Array) -> Array:
 			"None",
 			change.bind(""),
 			chosen == "",
-			"",
 			{"empty": true, "summary": "No weapon in this slot: a point back."}
 		)
 	)
@@ -876,7 +726,6 @@ func _attachment_entries(weapon: String, field: String) -> Array:
 				String(item.name),
 				_rules.toggle_attachment.bind(field, key),
 				key in fitted,
-				ProgressStore.attachment_lock(weapon, key),
 				{"summary": kind.strip_edges(), "art": _icon(key)}
 			)
 		)
@@ -887,7 +736,7 @@ func _tactical_entries() -> Array:
 	var tactical := String(_draft.get("tactical", "flash"))
 	var tacticals := int(_draft.get("tacticals", 0))
 	var out := [
-		_entry("None", _rules.with_value.bind("tacticals", 0), tacticals == 0, "", {"empty": true})
+		_entry("None", _rules.with_value.bind("tacticals", 0), tacticals == 0, {"empty": true})
 	]
 	for item: Dictionary in _items.tacticals:
 		var key := String(item.key)
@@ -899,7 +748,6 @@ func _tactical_entries() -> Array:
 						"%s ×%d" % [String(item.name), count],
 						_rules.with_tactical.bind(key, count),
 						tactical == key and tacticals == count,
-						ProgressStore.lock_reason("tactical", key),
 						{
 							"grenade": key,
 							"count": count,
@@ -925,7 +773,6 @@ func _perk_entries(tier: int) -> Array:
 				String(item.name),
 				_rules.toggle_perk.bind(key),
 				key in chosen,
-				ProgressStore.lock_reason("perk", key),
 				{"art": load(PERK_ICON % key) as Texture2D, "summary": String(item.summary)}
 			)
 		)
@@ -941,14 +788,13 @@ func _wildcard_entries() -> Array:
 				String(item.name),
 				_rules.toggle_wildcard.bind(key),
 				_has_wildcard(key),
-				ProgressStore.lock_reason("wildcard", key),
 				{"summary": String(item.summary), "art": _icon(key)}
 			)
 		)
 	return out
 
 
-## The line icon for an attachment, wildcard, or scorestreak key, or null.
+## The line icon for an attachment or wildcard key, or null.
 static func _icon(key: String) -> Texture2D:
 	var path := LOADOUT_ICON % key
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null

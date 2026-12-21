@@ -57,6 +57,8 @@ func _run() -> void:
 		# Two rounds to win: the bot wiping out our one-player team in round
 		# 1 wins it, and the round winning kill replays for everyone.
 		args.append_array(["--mode", "snd", "--rounds", "2"])
+	else:
+		args.append_array(["--mode", "tdm"])
 	_server_pid = OS.create_process(OS.get_executable_path(), args)
 	_check(_server_pid > 0, "server process starts")
 	if _server_pid <= 0:

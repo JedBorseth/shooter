@@ -2,7 +2,7 @@
 //!
 //! Black Ops 2's Scavenger (Perk 2): every player who dies leaves a pack at
 //! their feet. Only players with Scavenger see the packs and can take them,
-//! and only their enemies' (anyone else's in free-for-all). Walking over one
+//! and only their enemies'. Walking over one
 //! takes it: a magazine's worth of reserve for every gun carried, and a
 //! lethal and a tactical back, each up to what the class started with
 //! (Black Ops 2's `perk_scavenger_clip_multiplier` 1,
@@ -37,9 +37,9 @@ pub struct Pack {
     pub id: u16,
     /// Where it lies (the dead player's feet).
     pub at: Vec3,
-    /// Who dropped it, and their side (`None` without teams).
+    /// Who dropped it, and their team.
     pub dropped_by: u8,
-    pub side: Option<Team>,
+    pub side: Team,
     pub dropped: Tick,
 }
 
@@ -47,7 +47,7 @@ pub struct Pack {
 #[derive(Clone, Copy, Debug)]
 pub struct Taker {
     pub id: u8,
-    pub side: Option<Team>,
+    pub side: Team,
     pub feet: Vec3,
     pub perks: Perks,
     pub alive: bool,
@@ -57,11 +57,7 @@ impl Taker {
     /// Whether this player may take `pack`: alive, with Scavenger, and an
     /// enemy of whoever dropped it.
     pub fn may_take(&self, pack: &Pack) -> bool {
-        let enemy = match (self.side, pack.side) {
-            (Some(a), Some(b)) => a != b,
-            _ => self.id != pack.dropped_by,
-        };
-        self.alive && self.perks.has(Perk::Scavenger) && enemy
+        self.alive && self.perks.has(Perk::Scavenger) && self.side != pack.side
     }
 
     fn reaches(&self, pack: &Pack) -> bool {
@@ -87,7 +83,7 @@ impl Packs {
         &mut self,
         at: Vec3,
         dropped_by: u8,
-        side: Option<Team>,
+        side: Team,
         tick: Tick,
     ) -> (Pack, Option<Pack>) {
         let pack = Pack {
@@ -185,7 +181,7 @@ mod tests {
     use super::*;
     use crate::weapon::WeaponId;
 
-    fn taker(id: u8, side: Option<Team>, feet: Vec3, perks: &[Perk]) -> Taker {
+    fn taker(id: u8, side: Team, feet: Vec3, perks: &[Perk]) -> Taker {
         Taker {
             id,
             side,
@@ -199,33 +195,23 @@ mod tests {
     fn only_an_enemy_with_scavenger_takes_a_pack_in_reach() {
         let mut packs = Packs::default();
         let at = Vec3::new(5.0, 0.0, 5.0);
-        packs.drop_pack(at, 1, Some(0), 100);
+        packs.drop_pack(at, 1, 0, 100);
         let near = at + Vec3::new(0.6, 0.0, 0.3);
         // A teammate, a player without the perk, and one too far: no.
         let nobody = [
-            taker(2, Some(0), near, &[Perk::Scavenger]),
-            taker(3, Some(1), near, &[Perk::Lightweight]),
-            taker(
-                4,
-                Some(1),
-                at + Vec3::new(1.5, 0.0, 0.0),
-                &[Perk::Scavenger],
-            ),
-            taker(
-                5,
-                Some(1),
-                at + Vec3::new(0.0, 2.0, 0.0),
-                &[Perk::Scavenger],
-            ),
+            taker(2, 0, near, &[Perk::Scavenger]),
+            taker(3, 1, near, &[Perk::Lightweight]),
+            taker(4, 1, at + Vec3::new(1.5, 0.0, 0.0), &[Perk::Scavenger]),
+            taker(5, 1, at + Vec3::new(0.0, 2.0, 0.0), &[Perk::Scavenger]),
         ];
         assert!(packs.take(&nobody).is_empty());
-        let mut dead = taker(6, Some(1), near, &[Perk::Scavenger]);
+        let mut dead = taker(6, 1, near, &[Perk::Scavenger]);
         dead.alive = false;
         assert!(packs.take(&[dead]).is_empty());
         // An enemy with Scavenger, in reach: the first such takes it.
         let both = [
-            taker(7, Some(1), near, &[Perk::Scavenger]),
-            taker(8, Some(1), near, &[Perk::Scavenger]),
+            taker(7, 1, near, &[Perk::Scavenger]),
+            taker(8, 1, near, &[Perk::Scavenger]),
         ];
         let taken = packs.take(&both);
         assert_eq!(taken.len(), 1);
@@ -234,51 +220,34 @@ mod tests {
     }
 
     #[test]
-    fn without_teams_anyone_else_takes_it() {
-        let mut packs = Packs::default();
-        packs.drop_pack(Vec3::ZERO, 1, None, 0);
-        assert!(
-            packs
-                .take(&[taker(1, None, Vec3::ZERO, &[Perk::Scavenger])])
-                .is_empty()
-        );
-        assert_eq!(
-            packs
-                .take(&[taker(2, None, Vec3::ZERO, &[Perk::Scavenger])])
-                .len(),
-            1
-        );
-    }
-
-    #[test]
     fn a_bot_goes_for_the_nearest_pack_it_may_take() {
         let mut packs = Packs::default();
-        packs.drop_pack(Vec3::new(10.0, 0.0, 0.0), 1, Some(0), 0);
-        packs.drop_pack(Vec3::new(4.0, 0.0, 0.0), 2, Some(1), 0);
-        packs.drop_pack(Vec3::new(6.0, 0.0, 0.0), 3, Some(0), 0);
-        let bot = taker(9, Some(1), Vec3::ZERO, &[Perk::Scavenger]);
+        packs.drop_pack(Vec3::new(10.0, 0.0, 0.0), 1, 0, 0);
+        packs.drop_pack(Vec3::new(4.0, 0.0, 0.0), 2, 1, 0);
+        packs.drop_pack(Vec3::new(6.0, 0.0, 0.0), 3, 0, 0);
+        let bot = taker(9, 1, Vec3::ZERO, &[Perk::Scavenger]);
         // Its own side's pack at 4 m is not for it.
         assert_eq!(
             nearest_for(&bot, packs.all(), 15.0),
             Some(Vec3::new(6.0, 0.0, 0.0))
         );
         assert_eq!(nearest_for(&bot, packs.all(), 5.0), None);
-        let plain = taker(9, Some(1), Vec3::ZERO, &[]);
+        let plain = taker(9, 1, Vec3::ZERO, &[]);
         assert_eq!(nearest_for(&plain, packs.all(), 15.0), None);
     }
 
     #[test]
     fn packs_expire_and_the_oldest_makes_room() {
         let mut packs = Packs::default();
-        let (first, _) = packs.drop_pack(Vec3::ZERO, 1, None, 0);
+        let (first, _) = packs.drop_pack(Vec3::ZERO, 1, 0, 0);
         let life = (PACK_SECONDS * TICK_RATE as f32) as Tick;
         assert!(packs.expire(life - 1).is_empty());
         assert_eq!(packs.expire(life), vec![first]);
         for i in 0..MAX_PACKS {
-            let (_, out) = packs.drop_pack(Vec3::ZERO, 1, None, i as Tick);
+            let (_, out) = packs.drop_pack(Vec3::ZERO, 1, 0, i as Tick);
             assert!(out.is_none());
         }
-        let (_, out) = packs.drop_pack(Vec3::ZERO, 1, None, 99);
+        let (_, out) = packs.drop_pack(Vec3::ZERO, 1, 0, 99);
         assert_eq!(out.map(|p| p.dropped), Some(0));
         assert_eq!(packs.all().len(), MAX_PACKS);
     }

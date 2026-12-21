@@ -132,12 +132,11 @@ func is_optic(key: String) -> bool:
 	return false
 
 
-## The attachments of `fitted` that weapon `key` takes and has unlocked.
+## The attachments of `fitted` that weapon `key` takes.
 func offered(key: String, fitted: Array) -> Array:
 	var keys := []
 	for item: Dictionary in weapon(key).get("attachments", []):
-		if ProgressStore.attachment_lock(key, String(item.key)) == "":
-			keys.append(String(item.key))
+		keys.append(String(item.key))
 	return fitted.filter(func(key: String) -> bool: return key in keys)
 
 

@@ -1,7 +1,6 @@
 # Multiplayer: running and joining servers
 
-Every match runs on a dedicated server, even on one machine; only the
-Testing Area and Free Roam play without one. The server is
+Every match runs on a dedicated server, even on one machine. The server is
 the same Godot project started headless (`godot/scripts/net/bootstrap.gd`,
 autoload `Net`); its options are listed at the top of that file. How the
 server and clients keep one game is in [netcode.md](netcode.md); the Docker
@@ -49,17 +48,13 @@ Options go after `--`. A repeated option takes its last value.
 | `--query-port N` | game port + 1 | Port that answers queries; `-1` turns queries off |
 | `--name NAME` | "Shooter server" | The name joining games show (32 bytes at most) |
 | `--map MAP` | `breakwater` | `breakwater` or `arena` |
-| `--mode MODE` | `tdm` | See the table below; an unknown mode runs Team Deathmatch with a warning |
+| `--mode MODE` | `hardpoint` | `hardpoint`, `snd`, or `dom` (`tdm` for tests); an unknown mode runs Team Deathmatch with a warning |
 | `--score-limit N` | the mode's | Points to win; 0 keeps the mode's own limit |
 | `--time-limit MINUTES` | 10 | Length of a match (0.1 at least) |
-| `--kills-per-weapon N` | 2 | Gun Game: kills with each weapon to move up (1 to 10) |
 | `--rounds N` | 6 | Search and Destroy: round wins to take the match |
 | `--bots N` | 0 | Bots that fill the teams; each player who joins takes one's place |
 | `--bot-skill SKILL` | none | `easy`, `normal`, or `hard` bots that play the match ([bots.md](bots.md)); without it, bots are scripted targets that strafe and fire bursts |
 | `--bot-damage` | off | Scripted bots' bursts hurt players |
-| `--team-bots ALLIES,ENEMIES` | none | Exactly that many bots on each team; players take no bot's place ([custom-games.md](custom-games.md)) |
-| `--team-bot-skill SKILL,SKILL` | `--bot-skill` | Each team's bot difficulty |
-| `--custom SETTINGS` | none | A custom game's rules as `key=value` pairs, such as `hardcore=on,ff=reflect` ([custom-games.md](custom-games.md)) |
 | `--auto-start` | off | Skip the lobby's ready-up |
 
 `--pause-file PATH` is internal: the title screen's
@@ -71,9 +66,15 @@ charge sites (`breakwater`).
 
 Players warm up in a lobby until everyone has pressed Ready in the class
 menu (L), then a countdown starts the match; after the results, the next
-match counts down by itself. Online, the practice targets and the sentry are
+match counts down by itself. Beside the class menu a panel lists both teams
+(who is ready, and the bots). Its **Switch team** button asks the server for
+the other team (`ClientMessage::SwitchTeam`): a bot there makes way, and the
+bots refill the team left behind. Teams cannot be switched once the match is
+under way. Online, the practice targets and the sentry are
 removed and the ammo refill key is off, since the server owns ammo and
 health.
+
+![The lobby: both teams beside the class menu, with Switch team and Ready](media/lobby.jpg)
 
 ## Join a server
 
@@ -152,8 +153,7 @@ from 27115 would not answer its query.
 ## Local matches
 
 The title screen's Local Match lobby (Start Game, or Start Match in Setup
-Game) plays Team Deathmatch, Free-for-all, Gun Game, Capture the Flag,
-Hardpoint, Domination, or Search and Destroy through
+Game) plays Hardpoint, Search and Destroy, or Domination through
 `Net.start_local_match`: it starts a dedicated server in a background
 process on port 27035, with no query port, and joins it. That server pauses
 with the pause menu and stops when the player leaves. Its log is

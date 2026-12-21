@@ -32,7 +32,7 @@ const HOLD_BOTTOM := 670.0
 const HOLD_POWER := 4.0
 ## The HUD's corner clusters, kept clear of held markers (1600 x 900 units):
 ## the minimap with its rows, the kill feed with the score block, and the
-## scorestreak column with the ammo.
+## equipment and the ammo.
 const KEEP_CLEAR: Array[Rect2] = [
 	Rect2(0, 0, 400, 262),
 	Rect2(0, 240, 250, 160),
@@ -61,7 +61,7 @@ static var _boxes: Array[Rect2] = []
 
 ## Draws a mode's markers. Each entry holds "world" (Vector3, the point the
 ## marker floats over) and the marker's look: "fill" (Color), "letter"
-## (String) or "glyph" ("flag", "charge", or "zone"), and optionally
+## (String) or "glyph" ("charge" or "zone"), and optionally
 ## "action" (String), "distance" (metres, -1 for none), "under" (String: a
 ## timer drawn under the hexagon in place of the distance), "progress" (0 to
 ## 1, a ring filling clockwise from the top), "progress_colour", and "alpha".
@@ -220,18 +220,9 @@ static func hex_points(at: Vector2, radius: float) -> PackedVector2Array:
 	return points
 
 
-## The white glyph inside a marker: a flag, the charge, or a zone's chevrons.
+## The white glyph inside a marker: the charge, or a zone's chevrons.
 static func glyph(item: CanvasItem, kind: String, at: Vector2, scale: float, colour: Color) -> void:
 	match kind:
-		"flag":
-			var top := at + Vector2(-4.5, -7.0) * scale
-			item.draw_line(top, at + Vector2(-4.5, 7.5) * scale, colour, 1.8 * scale, true)
-			item.draw_colored_polygon(
-				PackedVector2Array(
-					[top, at + Vector2(6.5, -3.5) * scale, at + Vector2(-4.5, 0.5) * scale]
-				),
-				colour
-			)
 		"charge":
 			# A charge: a case with a dark timer window, a red lamp, and a
 			# short antenna (not a box with a red dot, which reads as first aid).

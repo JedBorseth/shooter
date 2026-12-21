@@ -11,9 +11,7 @@ spawn algorithm, which Treyarch never published.
 At the start of a match, a Search and Destroy round, and a half, everyone
 comes back at their side's start points in join order, spread over the
 points marked for their team (`start_spawn`). The start also clears
-grenades, smokes, Scavenger packs, and the record of recent deaths. In a
-free-for-all every point is anyone's, so each player gets the safest one
-instead.
+grenades, smokes, Scavenger packs, and the record of recent deaths.
 
 ## Respawns
 
@@ -48,13 +46,11 @@ walk into view afterwards.
 
 | Mode | Change (`SpawnRules::for_mode` and `safest_spawn`) |
 | --- | --- |
-| Capture the Flag | Never on the enemy's side while any other point exists: each team stays at its own base |
 | Hardpoint | The live zone counts as two enemies at its centre, so nobody spawns on the hill |
 | Domination | Each flag a team owns counts as three teammates at its circle and each enemy flag as one enemy; the side bonus falls to +4 and the enemy-side penalty to −8, so spawns follow the flags and flip when a team loses its home flag ([domination.md](domination.md)) |
-| Free-for-all, Gun Game | No sides: every point is anyone's, and every other player is an enemy |
 | Search and Destroy | Start spawns each round; nobody respawns mid-round |
 
-At halftime (Capture the Flag, Domination) and Search and Destroy's side
+At halftime (Domination) and Search and Destroy's side
 swap, the teams take each other's start points.
 
 ## Maps
@@ -71,8 +67,7 @@ point, starts only the team's own.
 
 ## Tests
 
-- `rust/sim/src/tdm.rs`: safety tiers, side flips, own-side-only spawns,
-  start spreading, and maps where every point is dangerous.
+- `rust/sim/src/tdm.rs`: safety tiers, side flips, start spreading, and maps where every point is dangerous.
 - `tools/test_breakwater_layout.py`: Breakwater's spawn yards closed to each
   other, spawns out of the enemy's sight, and safe spawns even with the enemy
   in our half.

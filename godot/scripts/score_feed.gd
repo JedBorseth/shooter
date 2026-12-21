@@ -496,8 +496,7 @@ func _shield(r: float) -> PackedVector2Array:
 
 func _family(label: String) -> String:
 	var family := "other"
-	# Before "multi": "Carrier Kill" ends with "Kill" but is a flag play.
-	if label.begins_with("Flag ") or label == "Carrier Kill":
+	if label.begins_with("Flag "):
 		family = "flag"
 	elif label.ends_with("Streak"):
 		family = "streak"

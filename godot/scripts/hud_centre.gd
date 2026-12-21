@@ -44,10 +44,6 @@ var respawn_total := 0.0
 var legend: Array = []
 var legend_alpha := 0.0
 
-## The top of the "Killed" plate's caption while it shows (INF otherwise),
-## so the scorestreak READY plate can sit above it.
-var killed_top := INF
-
 var _dead_for := 0.0
 var _time := 0.0
 ## The last player we killed, for the "Killed" plate, and its time left.
@@ -95,8 +91,6 @@ func _draw() -> void:
 		_draw_death(Vector2(centre.x, size.y * 0.68))
 	elif _victim_left > 0.0 and _victim != "":
 		_draw_killed()
-	if dead or _victim_left <= 0.0 or _victim == "":
-		killed_top = INF
 
 
 ## One prompt row, centred on a dark plate that hugs it: an optional key
@@ -162,7 +156,6 @@ func _draw_killed() -> void:
 	# centred on the screen's middle.
 	var plate_w := ceilf(maxf(name_w + 48.0, 64.0) / 2.0) * 2.0
 	var plate := Rect2(roundf(size.x / 2.0) - plate_w / 2.0, roundf(bottom - 40.0), plate_w, 40.0)
-	killed_top = plate.position.y - 24.0
 	# KILLED on a small tab atop the plate's left end.
 	var tab_w := Paint.text_width(Paint.LABEL, "KILLED", 14, 1.5) + 14.0
 	draw_rect(

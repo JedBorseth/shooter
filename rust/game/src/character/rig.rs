@@ -106,10 +106,6 @@ fn recoil_scale(def: &shooter_sim::weapon::WeaponDef) -> f32 {
 // Weapon offsets from the eyes, the reload reach, and the hand placement are
 // in `shooter_sim::hitbox::carry`, shared with the arm hit zones.
 
-/// A soldier with the weapon mounted on cover leans this far onto it
-/// (degrees forward). Cosmetic: about 3.5 cm at the head, inside the hit
-/// zones' fit.
-const MOUNT_LEAN_DEGREES: f32 = 4.0;
 /// Hit flinch spring (radians of torso lean), as the old target dummy.
 const LEAN_STIFFNESS: f32 = 140.0;
 const LEAN_DAMPING: f32 = 9.0;
@@ -200,9 +196,6 @@ pub struct SoldierFrame {
     /// On a ladder: the way it is climbed (`x`, `z`). The body faces the
     /// rungs with its hands and feet on them, the weapon put away.
     pub ladder: Option<shooter_sim::Vec2>,
-    /// How far the weapon is mounted on cover, 0 to 1 (`PlayerView::mount`):
-    /// the body leans onto the gun resting on the edge.
-    pub mount: f32,
     /// Lying prone, the ground's slope under the body (radians, positive
     /// with the legs higher; `PlayerView::prone_slope`): the body lies
     /// along it, turned about the eyes as the hit zones are.
@@ -284,7 +277,6 @@ impl Default for SoldierFrame {
             action: None,
             throw_kind: Default::default(),
             ladder: None,
-            mount: 0.0,
             slope: 0.0,
         }
     }
@@ -458,12 +450,12 @@ impl INode3D for SoldierRig {
         if let Some(mut body) = skeleton.try_get_node_as::<MeshInstance3D>("Body")
             && far.is_some()
         {
-            body.set_visibility_range_end(FAR_DISTANCE);
-            body.set_visibility_range_end_margin(FAR_MARGIN);
+            body.set_visibility_range_end(FAR_DISTANCE + FAR_OVERLAP);
+            body.set_visibility_range_end_margin(0.0);
         }
         if let Some(mut far) = far {
-            far.set_visibility_range_begin(FAR_DISTANCE);
-            far.set_visibility_range_begin_margin(FAR_MARGIN);
+            far.set_visibility_range_begin(FAR_DISTANCE - FAR_OVERLAP);
+            far.set_visibility_range_begin_margin(0.0);
         }
         self.apply_team();
         // A per-character seed for the shader's wear, skin tone, and blood.
@@ -677,7 +669,6 @@ impl SoldierRig {
                     let (forward, _) = shooter_sim::movement::basis_from_yaw(yaw);
                     shooter_sim::Vec2::new(forward.x, forward.z)
                 }),
-            mount: f("mount", 0.0),
             slope: f("slope", 0.0),
         };
         self.update(&frame, delta);
@@ -1583,10 +1574,7 @@ impl SoldierRig {
         PoseInput {
             turn: if frame.alive { self.turn } else { 0.0 },
             pitch: (frame.pitch + self.lie).clamp(-carry::MAX_PITCH, carry::MAX_PITCH) * slide,
-            lean: self.lean.value
-                + self.motion_lean.value
-                + Vector3::new(0.0, 0.0, -0.3) * lunge
-                + Vector3::new(0.0, 0.0, -MOUNT_LEAN_DEGREES.to_radians()) * frame.mount,
+            lean: self.lean.value + self.motion_lean.value + Vector3::new(0.0, 0.0, -0.3) * lunge,
             head_lean: self.head.value,
             twist: self.twist.value,
             // Squared up while the support hand throws or plants on a
@@ -2221,11 +2209,16 @@ fn splitmix(mut x: u64) -> u64 {
     x ^ (x >> 31)
 }
 
-/// Distance (m) past which a character draws its far mesh, and the
-/// hysteresis around it. At 15 m a soldier is about 150 pixels tall at 1080p,
-/// where the baked normal map carries the detail the far mesh drops.
+/// Distance (m) past which a character draws its far mesh. At 15 m a soldier
+/// is about 150 pixels tall at 1080p, where the baked normal map carries the
+/// detail the far mesh drops.
 const FAR_DISTANCE: f32 = 15.0;
-const FAR_MARGIN: f32 = 1.0;
+/// How far (m) either side of it both meshes draw. No hysteresis margins:
+/// Godot starts a mesh with one hidden until the camera is past the margin, so
+/// with 1 m on each, a soldier first seen 14 to 16 m away drew neither mesh, an
+/// invisible enemy holding a visible gun. The overlap covers the two meshes'
+/// bounds having slightly different centres.
+const FAR_OVERLAP: f32 = 0.1;
 
 /// Swaps each surface's imported material for the team's material of its kit.
 fn recolour(mut mesh: Gd<MeshInstance3D>, team: Team) {

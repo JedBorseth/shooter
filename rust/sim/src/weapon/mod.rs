@@ -44,8 +44,8 @@ pub struct WeaponState {
     /// or the charge after an empty reload, was cut short by a switch. The
     /// weapon works its action when it is next drawn.
     pub needs_cycle: bool,
-    /// False for an empty slot (Gun Game carries one weapon). `id`
-    /// then means nothing.
+    /// False for an empty slot (a class with one weapon). `id` then means
+    /// nothing.
     pub carried: bool,
     /// Not drawn yet this game or round, or just picked up: the next draw is
     /// a first raise ([`Raise::First`]), which works the action.
@@ -397,7 +397,7 @@ impl CombatState {
     }
 
     /// A loadout of `weapon` alone, fully loaded and being drawn, with the
-    /// other slot empty (Gun Game).
+    /// other slot empty.
     pub fn only(weapon: WeaponId) -> Self {
         let empty = match weapon.def().slot {
             Slot::Primary => Slot::Secondary,
@@ -407,27 +407,6 @@ impl CombatState {
             .without(empty)
             .with_lethals(0)
             .with_tacticals(equipment::Kind::Flash, 0)
-    }
-
-    /// Takes away whatever the player carries and hands them `weapon` alone
-    /// ([`CombatState::only`]), coming up as if just drawn. Gun Game's server
-    /// does this when a kill moves a player up the ladder.
-    ///
-    /// The shot counter, breath, and scope sway carry on, so shot numbers stay
-    /// unique and seeds never repeat. A held trigger stays held, so a
-    /// semi-automatic weapon does not fire until it is pressed again.
-    pub fn rearm(&mut self, weapon: WeaponId) {
-        *self = Self {
-            lethals: self.lethals,
-            tactical: self.tactical,
-            tacticals: self.tacticals,
-            shots_fired: self.shots_fired,
-            fire_held: self.fire_held,
-            sway_time: self.sway_time,
-            breath: self.breath,
-            winded: self.winded,
-            ..Self::only(weapon)
-        };
     }
 
     /// Whether a magazine reload has seated its fresh magazine (its rounds
@@ -465,11 +444,11 @@ impl CombatState {
         }
     }
 
-    /// [`Self::scope_sway`] as a weapon mounted `mount` (0 to 1) on cover
-    /// sways: steadied by the mount. The camera and the shot both use it.
-    pub fn aimed_sway(&self, mount: f32, prone: bool) -> Vec2 {
+    /// [`Self::scope_sway`] as the body steadies it: less lying prone. The
+    /// camera and the shot both use it.
+    pub fn aimed_sway(&self, prone: bool) -> Vec2 {
         let prone = if prone { PRONE_SWAY_SCALE } else { 1.0 };
-        self.scope_sway() * crate::mount::sway_scale(mount) * prone
+        self.scope_sway() * prone
     }
 
     /// Aimed sway in radians (`x` pitch up, `y` yaw right): a slow drift
@@ -564,9 +543,6 @@ pub struct CombatContext {
     pub prone: bool,
     /// Horizontal speed relative to walk speed.
     pub move_ratio: f32,
-    /// How far the weapon is mounted on cover, 0 to 1 (`MoveState::mount_blend`):
-    /// the kick and the aimed sway shrink with it ([`crate::mount`]).
-    pub mount: f32,
     /// How fast reloads, switches, throws, and the sprint-out run, from the
     /// player's perks ([`crate::perk::Perks::handling`]).
     pub handling: crate::perk::Handling,
@@ -1247,7 +1223,7 @@ fn fire(
     let angle = rng::unit(seed, 1) * TAU;
     let radius = rng::unit(seed, 2).sqrt() * cone;
     let spread = Vec2::new(fmath::sin(angle), fmath::cos(angle)) * radius;
-    let aim_offset = state.recoil + spread + state.aimed_sway(ctx.mount, ctx.prone);
+    let aim_offset = state.recoil + spread + state.aimed_sway(ctx.prone);
 
     let recoil = &def.recoil;
     let base = recoil.pattern[usize::from(state.burst).min(recoil.pattern.len() - 1)];
@@ -1259,7 +1235,6 @@ fn fire(
     if ctx.crouched || ctx.prone {
         scale *= recoil.crouch_scale;
     }
-    scale *= crate::mount::kick_scale(ctx.mount);
     let kick = Vec2::new(
         (base.x + jitter.x).to_radians(),
         (base.y + jitter.y).to_radians(),

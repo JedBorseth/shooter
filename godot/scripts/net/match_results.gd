@@ -11,8 +11,6 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 ## What to do in each mode, under the countdown ("%d" is the score limit).
 const OBJECTIVES := {
-	"ffa": "First to %d kills wins",
-	"ctf": "Take the enemy flag to your base  ·  first to %d",
 	"hardpoint": "Hold the zone to score  ·  first to %d",
 	"dom": "Capture and hold the flags  ·  first to %d",
 	"snd": "Plant or defuse the charge  ·  first to %d rounds",
@@ -20,11 +18,9 @@ const OBJECTIVES := {
 }
 
 
-## Sets `banner`'s countdown or result for this `phase`. `won` is whether we
-## (or our team) won; `winner_name` names a free-for-all winner.
-static func fill(
-	banner: Control, phase: String, info: Dictionary, won: bool, winner_name: String
-) -> void:
+## Sets `banner`'s countdown or result for this `phase`. `won` is whether our
+## team won.
+static func fill(banner: Control, phase: String, info: Dictionary, won: bool) -> void:
 	banner.title = ""
 	banner.detail = ""
 	banner.footnote = ""
@@ -39,7 +35,7 @@ static func fill(
 		"ended":
 			var draw := int(info.winner) < 0
 			banner.title = "DRAW" if draw else ("VICTORY" if won else "DEFEAT")
-			banner.detail = reason(info, won, winner_name)
+			banner.detail = reason(info)
 			var left := int(ceil(info.seconds_left))
 			banner.footnote = "Next match  %d:%02d" % [left / 60, left % 60]
 			if not draw:
@@ -50,18 +46,11 @@ static func fill(
 ## What to do this match, under the countdown.
 static func objective(info: Dictionary) -> String:
 	var limit := int(info.score_limit)
-	if String(info.mode) == "gungame":
-		var kills: int = info.get("kills_per_weapon", 1)
-		return "Get %d kill%s with each of %d weapons" % [kills, "" if kills == 1 else "s", limit]
 	return String(OBJECTIVES.get(String(info.mode), OBJECTIVES.tdm)) % limit
 
 
 ## Why the match ended, on the plate under the result.
-static func reason(info: Dictionary, won: bool, winner_name: String) -> String:
-	if info.get("free_for_all", false):
-		if int(info.winner) < 0:
-			return "Time limit reached"
-		return "You finished first" if won else "%s finished first" % winner_name
+static func reason(info: Dictionary) -> String:
 	var scores: PackedInt32Array = info.scores
 	if int(info.score_limit) > 0 and scores.size() == 2:
 		if maxi(scores[0], scores[1]) >= int(info.score_limit):
@@ -70,11 +59,11 @@ static func reason(info: Dictionary, won: bool, winner_name: String) -> String:
 
 
 ## The team strip after a match: our side left, theirs right, and the goal
-## under the VS chip (none in a free-for-all).
+## under the VS chip.
 static func strip(info: Dictionary) -> Dictionary:
 	var scores: PackedInt32Array = info.scores
 	var mine: int = info.my_team
-	if info.get("free_for_all", false) or mine < 0 or scores.size() != 2:
+	if mine < 0 or scores.size() != 2:
 		return {}
 	var limit := int(info.get("score_limit", 0))
 	return {

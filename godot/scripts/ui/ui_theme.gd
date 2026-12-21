@@ -49,12 +49,12 @@ const ACCENT_INK := Color("fff6f0")
 ## the orange plate, and route arrows are quiet grey.
 const ROUTE := ACCENT
 const ROUTE_LIGHT := TEXT_DIM
-## Ready and reward: "scorestreak ready" plates, level tags, XP gained.
+## Yellow: ready to use, and anything off its default.
 const READY := Color("f8d808")
 const READY_INK := Color("2a1a00")
 ## You: your name in lists and your arrow on the minimap.
 const SELF := Color("e0f070")
-const LEVEL := Color("f0e810")
+const READY_TEXT := Color("f0e810")
 ## Light label plate with dark type, for team names and description titles.
 const LABEL_BOX := Color("e8ecee")
 const LABEL_INK := Color("0a0c0e")
@@ -68,9 +68,6 @@ const NEUTRAL := Color("f8b464")
 const VICTORY := Color("2c6e0c")
 const DEFEAT := Color("a00a20")
 const BANNER := Color(0.23, 0.243, 0.267, 0.86)
-## XP badge and the rank-up level pill.
-const XP_BLUE := Color("00a0f8")
-const LEVEL_CYAN := Color("60f4f8")
 ## Damage, warnings, and errors.
 const HARM := Color("e83a2c")
 const GOOD := Color("6cc070")
@@ -307,21 +304,16 @@ static func _labels(theme: Theme) -> void:
 	theme.set_font_size(&"font_size", &"KeyCap", 15)
 	theme.set_color(&"font_color", &"KeyCap", TEXT)
 	theme.set_stylebox(&"normal", &"KeyCap", outlined(Color(0, 0, 0, 0.4), TEXT_DIM, 1, 6.0, 1.0))
-	# A short tag on the right of a menu item ("FREE ROAM").
-	_variation(theme, &"RouteTag", &"Label")
-	theme.set_font(&"font", &"RouteTag", tracked(LABEL, 1))
-	theme.set_font_size(&"font_size", &"RouteTag", 14)
-	theme.set_color(&"font_color", &"RouteTag", TEXT_FAINT)
 	# A light label plate with dark caps: team names, description titles.
 	_variation(theme, &"LabelPlate", &"Label")
 	theme.set_font(&"font", &"LabelPlate", font(LABEL))
 	theme.set_font_size(&"font_size", &"LabelPlate", 22)
 	theme.set_color(&"font_color", &"LabelPlate", LABEL_INK)
 	theme.set_stylebox(&"normal", &"LabelPlate", label_plate(8.0, 1.0))
-	# Yellow "ready" and reward text.
+	# Yellow "ready" text.
 	_variation(theme, &"ReadyLabel", &"Label")
 	theme.set_font(&"font", &"ReadyLabel", font(LABEL))
-	theme.set_color(&"font_color", &"ReadyLabel", LEVEL)
+	theme.set_color(&"font_color", &"ReadyLabel", READY_TEXT)
 	theme.set_stylebox(&"normal", &"TooltipPanel", outlined(PLATE_STRONG, LINE, 1, 10.0, 6.0))
 	theme.set_stylebox(&"panel", &"TooltipPanel", outlined(PLATE_STRONG, LINE, 1, 10.0, 6.0))
 	theme.set_color(&"font_color", &"TooltipLabel", TEXT)

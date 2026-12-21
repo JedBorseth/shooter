@@ -2,9 +2,9 @@
 
 How the player moves, and the Call of Duty reference each rule follows. The
 rules live in `rust/sim/src/movement.rs` (`MoveParams` holds every number,
-`MoveState` the per-tick state); ladders are `rust/sim/src/movement/ladder.rs`
-and the weapon mount `rust/sim/src/mount.rs`. The engine side (collision,
-step-up, ledges, cover, ladders) is `rust/game/src/body.rs` and
+`MoveState` the per-tick state); ladders are
+`rust/sim/src/movement/ladder.rs`. The engine side (collision, step-up,
+ledges, ladders) is `rust/game/src/body.rs` and
 `rust/game/src/ladder.rs`, and the camera is `rust/game/src/player.rs`. The
 client predicts every rule here and the server runs the same code, so any new
 state goes into `MoveState` and its wire encoding
@@ -186,36 +186,6 @@ the hand while both legs tuck and swing over, and the feet reach down ahead
 for the landing (`gait/Vault`, authored by `tools/build_gait_animations.py`).
 A mantle plays the climb. The hit zones pose the same vault, hand plant
 included (`hitbox::action::vault_plant`).
-
-## Weapon mount
-
-Modern Warfare (2019) and its successors' weapon mount (`rust/sim/src/mount.rs`).
-
-| | Here | Reference |
-| --- | --- | --- |
-| Mount | aim at cover and press melee (V, or R3 on a controller) | ADS + Melee, the default activation |
-| Cover | a level top 0.55 m ahead, from 0.82 m (a crouched body's gun) to 1.60 m (a standing body's) above the feet, its face within 0.65 m of the body, clear air 6 cm over it for 1.2 m: ledges, barriers, sandbag walls, windowsills | flat surfaces at crouching or standing height |
-| Prone | prone, low cover from 0.23 m (a prone body's gun) to 0.90 m (a crouched one's): the body props itself up onto it on the crouch blend's prone half, and lies back down on letting go | MWII's prone mount on low cover |
-| A wall's side | with no top in reach, a face square to the aim 0.3 m to one side within 0.65 m, and the line of fire past it clear for 1.85 m: the gun rests against the wall's edge at the height it is at | mounting on the vertical edge of a wall or a corner |
-| Cue | `[V] Mount` in the interaction prompt while aimed at cover | an icon on the crosshair |
-| Height | the eye moves to 8 cm over the cover (`REST`) on the crouch blend, so the gun rests on the edge: the body rises from a crouch or sinks from standing | the view lowers or rises onto the surface |
-| Effect | kick 35% (`KICK_SCALE`), aimed sway 15% (`SWAY_SCALE`), both settling in over 0.18 s; the first-person weapon thumps onto the edge and its idle breathing and look lag nearly stop | most recoil removed (players measure 70 to 90% less) and nearly all idle sway |
-| View | stops 40° either side of the mount's yaw, 20° up and 30° down; pushing on about 11° more (`MOUNT_PUSH_OUT` in `player.rs`) goes through and lets go | the view stops at the mount's limits |
-| Leave | let go of aim, move, jump, crouch, sprint, press melee again, switch weapons, throw, or turn through the edge; the press does its own thing too (a crouch crouches) | the same exits (MWII calls them "Weapon Mount Exit") |
-| Reload | keeps the mount | reloads mounted |
-
-The engine looks for cover only while aiming or mounted, along the mount's
-own yaw once mounted (`body::find_mount`, three rays a tick), and reports its
-height (`MoveEnv::mount`); client and server find the same. Because the mount
-moves the eye on the same crouch blend as a stance change, the camera, the
-shot origin, the capsule, and the hit zones agree. The state is
-`MoveState::mounted`, `mount_yaw`, `mount_crouch`, and `mount_blend`;
-snapshots carry the blend (`PlayerView::mount`), and other players' bodies
-lean 4° onto the gun (cosmetic, inside the hit zones' fit). The Testing
-Area's 1.2 m concrete barriers, its 0.84 m sandbag walls (mounted crouched),
-windowsills, the culvert's 0.44 m sandbags (mounted prone), and the tall
-walls' ends (on their sides) mount. `godot/tests/weapon_mount_test.gd` checks
-each case.
 
 ## Ladders
 

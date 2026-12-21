@@ -306,16 +306,13 @@ func _my_team() -> int:
 	var client: Object = hud.get(&"client") if hud != null else null
 	if client == null or not is_instance_valid(client):
 		return -1
-	var info: Dictionary = client.call(&"match_info")
-	if info.get("free_for_all", false):
-		return -1
-	return int(info.get("my_team", -1))
+	return int((client.call(&"match_info") as Dictionary).get("my_team", -1))
 
 
 ## The clock's seconds left from its "m:ss" text, or -1 for anything else
 ## ("WARM-UP", "OVERTIME").
 func _clock_seconds() -> int:
-	var text := clock.trim_prefix("OT ")
+	var text := clock
 	if not text.contains(":"):
 		return -1
 	var minutes := text.get_slice(":", 0)

@@ -24,7 +24,7 @@ The layout is `godot/default_bus_layout.tres`.
 | FootstepsOwn | Footsteps | The same sounds from you, and your kit. Ducked by gunfire and enemy steps. |
 | FootstepsTeam | FootstepsOwn | The same from teammates, with the weight taken out (a 250 Hz high-pass and 6 dB off above 2.5 kHz), so with friendly fire on a teammate is light scuffs where an enemy is boots. |
 | Ambience | Master | Beds, prop hums, one-shots. `GunfireDuck`, a compressor keyed from Weapons (threshold -30 dB, ratio 6, 600 ms release), pulls it down under gunfire. |
-| UI | Master | Menus, hit markers, medals, match stings, mode and streak calls. |
+| UI | Master | Menus, hit markers, medals, match stings, mode calls. |
 | Player | Master | Your own breath, heartbeat, being hit, death. |
 
 Buses made at runtime:
@@ -221,7 +221,7 @@ Godot's own distance filter is not used on them, or on steps: it counts a
 player's volume as distance, and took the crack off a rifle 5 m away.
 
 The Testing Area's training sentry fires a light machine gun's rounds
-(`streaks/sentry_fire_N.ogg`; see [Scorestreaks](#scorestreaks)).
+(`sentry/fire_N.ogg`; see [Equipment and the training sentry](#equipment-and-the-training-sentry)).
 
 ### The RL-4 (`tools/build_launcher_audio.py`)
 
@@ -263,8 +263,7 @@ the sound (`weapon_foley::EVENTS`):
 
 `mag_out`, `mag_in`, `bolt_release`, `charge`, `shell_in`, `pump_back`,
 `pump_forward`, `bolt_up`, `bolt_back`, `bolt_forward`, `bolt_down`, `draw`,
-`holster`, `ads_in`, `ads_out`, `inspect`, `dry`, `pickup`, `mount`, `unmount`,
-`sprint_out`.
+`holster`, `ads_in`, `ads_out`, `inspect`, `dry`, `pickup`, `sprint_out`.
 
 Every first-person view has a `WeaponFoley` child connected to that signal. The
 animation decides *when*; the sound module decides *what*. To move a beat, move
@@ -277,7 +276,7 @@ slamming home) sits `weapon_foley::lead(name)` seconds into the file. Emit an
 event that long before the contact it animates (`weapon_foley::emit_fraction`
 does the arithmetic for a fraction-keyed timeline) and the hit lands on the
 frame. Events with no contact (`draw`, `holster`, `ads_in`, `ads_out`,
-`inspect`, `dry`, `pickup`, `mount`, `unmount`) have no lead.
+`inspect`, `dry`, `pickup`) have no lead.
 
 `tools/build_weapon_audio.py foley` reads only the tracks it needs out of the
 library's 3.3 GB archive with HTTP range requests, checks each against a pinned
@@ -285,8 +284,7 @@ SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
 no two weapons share a voice (`FOLEY` in the tool). The shared layers (aim in
 and out, draw, holster, inspect, pouch, held breath, and the knife's swing and
-strike) are synthesized into `assets/audio/foley/`. Mounting on cover uses the
-shared aim and pouch sounds.
+strike) are synthesized into `assets/audio/foley/`.
 
 Other players' hands are heard too, from the same recordings at their position,
 on the WeaponFoley bus, out to 16 m (`RELOAD_RANGE`):
@@ -506,36 +504,16 @@ plays the ring under the kill, so neither is lost. Medals chime
 (`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers,
 heartbeat, breathing, death, jump, and mantle.
 
-## Equipment and streaks
+## Equipment and the training sentry
 
 Frags play the distant explosion takes up close on Effects; a flashbang plays
 one of them as its
 bang, and a smoke grenade hisses with a wind gust. None of them has a recording of its own. Scavenger pickups
 play the pouch sound.
 
-## Scorestreaks
-
-Each scorestreak has its own sounds, cut from real CC0 recordings and
-processed in code by `tools/build_streak_audio.py` (sources, cut times, and
-levels in its `SOURCES` and `SOUNDS`; the shared cutting, filtering,
-compression, limiting, and loudness code is `tools/recorded_audio.py`).
-Nothing is synthesized. Most of the military recordings are US Government
-footage released as public domain on Freesound by qubodup. The files are in
-`assets/audio/streaks/`; `godot/scripts/net/streak_audio.gd` loads them (a
-loop is `<name>.ogg`, takes are `<name>_N.ogg`) and places them.
-
-Black Ops 2 is the reference: each streak is heard where it is, from the
-moment it shows up until it leaves or is shot down.
-
-| Streak | What plays | Where |
-| --- | --- | --- |
-| UAV | A prop plane's drone (loop) | On each drone, 30 m unit size |
-| Counter-UAV | Fighter jets' distant roar (loop), harsher than the UAV | On each drone |
-| Shot down (UAV, Counter-UAV) | A real blast recorded at a distance, debris raining down; the wreck falls silent | At the blast |
-| Care Package | A twin turboprop's pass, started so it is loudest over the spot; the crate slams down (a steel door's slam over a heavy bag hitting dirt) | On the aircraft; at the crate |
-
 The Testing Area's training sentry (`scenes/props/sentry.tscn`) fires a light
-machine gun's rounds from the same tool (`sentry_fire`), on Weapons. Each take
+machine gun's rounds on Weapons, cut from one real CC0 recording by
+`tools/build_sentry_audio.py`. Each take
 is one round cut out of a real burst, with the burst's own ring-out laid under
 it, so a stream of them keeps every round distinct rather than smearing into a
 wall.
@@ -565,20 +543,15 @@ in a match is real.
 `MatchStings` (`godot/scripts/net/match_stings.gd`, on UI) plays short drum,
 riser, and brass cues: when a match goes live, its result (win, loss, draw), a
 warning at 30 seconds left (captioned when Subtitles is on), and in Search and
-Destroy each round's start and result. Halftime (Capture the Flag, Domination)
+Destroy each round's start and result. Halftime (Domination)
 gets two drum hits under a held open fifth, and overtime a riser into a double
-hit, a tense brass cluster, and three warning pulses. In Gun Game, each new
-weapon plays a bolt click and two bright brass stabs stepping up (about 2 dB
-under the round stings, since it plays every couple of kills), and being set
-back plays a thud and two dark stabs stepping down: the stings stand in for
-Call of Duty's announcer lines ("weapon upgraded", "humiliation") until there
-is a voice (`tools/build_world_audio.py mode-stings`). Hardpoint's zone moves, Domination's flag calls,
-and scorestreak calls play a two-tone radio chirp (`ui/hardpoint_call.ogg`;
-both pitch it down for bad news. In Hardpoint it is high when your team takes the
-zone, low when the enemy takes it or you lose it, doubled when it is contested, and
-plain when it moves, so the state is heard without looking up). Capture the Flag's calls are chimes
-synthesized in `ctf_view.gd`: rising for good news, falling for bad, a fanfare
-for a capture. There is no announcer voice: no CC0 recordings good enough were
+hit, a tense brass cluster, and three warning pulses
+(`tools/build_world_audio.py mode-stings`). Hardpoint's zone moves and
+Domination's flag calls play a two-tone radio chirp (`ui/hardpoint_call.ogg`;
+both pitch it down for bad news). In Hardpoint it is high when your team takes
+the zone, low when the enemy takes it or you lose it, doubled when it is
+contested, and plain when it moves, so the state is heard without looking up.
+There is no announcer voice: no CC0 recordings good enough were
 found.
 
 During a killcam the live players are muted; the replayed bodies make the

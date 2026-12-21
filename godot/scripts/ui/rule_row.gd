@@ -10,22 +10,16 @@ extends Control
 ## that way. Mirrors the OptionButton calls the setup screens use
 ## (`selected`, `select`, `item_selected`).
 ##
-## With `link` set it is a row that opens a page instead (Black Ops 2's
-## "GENERAL SETTINGS" links): the name in caps, the value as a summary, and a
-## chevron; A or a click emits `activated`.
-##
 ## `description` and `default_text` are what the screen's description panel
 ## shows while the row has focus (meta "description" and "default").
 
 signal item_selected(index: int)
-signal activated
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const HudPaint := preload("res://scripts/ui/hud_paint.gd")
 const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
 
 const NAME_FONT: Font = preload("res://assets/fonts/BarlowCondensed-Medium.ttf")
-const LINK_FONT: Font = preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 const HEIGHT := 38.0
 ## Gap between the name box and the value box.
 const GAP := 4.0
@@ -47,22 +41,10 @@ var label_text := "":
 	set(value):
 		label_text = value
 		queue_redraw()
-## A link row: `value_text` is its summary.
-var link := false
-var value_text := "":
-	set(value):
-		value_text = value
-		queue_redraw()
-## A link row's star: its page is off its defaults.
-var starred := false:
-	set(value):
-		starred = value
-		queue_redraw()
 ## Width of the value box; 0 sizes it from the row.
 var value_width := 0.0
 
 var _items: PackedStringArray = []
-var _disabled_items := {}
 var _focus_t := 0.0
 var _flash := 0.0
 var _tween: Tween
@@ -118,72 +100,45 @@ func choose(index: int) -> void:
 	item_selected.emit(index)
 
 
-## Keeps stepping from landing on entry `index` (a preset list's "Custom").
-func set_item_disabled(index: int, disabled: bool) -> void:
-	if disabled:
-		_disabled_items[index] = true
-	else:
-		_disabled_items.erase(index)
-
-
-## The row itself takes focus: kept for screens that focus the chosen chip.
-func chosen_chip() -> Control:
-	return self
-
-
 ## Moves the value one step `direction` (-1 or 1); `wrap` goes round the ends.
 func step(direction: int, wrap := false) -> void:
 	if _items.is_empty():
 		return
-	var index := selected
-	for i in _items.size():
-		index += direction
-		if index < 0 or index >= _items.size():
-			if not wrap:
-				return
-			index = posmod(index, _items.size())
-		if not _disabled_items.has(index):
-			choose(index)
-			return
+	var index := selected + direction
+	if wrap:
+		index = posmod(index, _items.size())
+	choose(index)
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_accept", true):
 		accept_event()
-		_activate(1)
+		step(1, true)
 		return
-	if not link:
-		if event.is_action_pressed(&"ui_left", true):
-			accept_event()
-			step(-1)
-			return
-		if event.is_action_pressed(&"ui_right", true):
-			accept_event()
-			step(1)
-			return
+	if event.is_action_pressed(&"ui_left", true):
+		accept_event()
+		step(-1)
+		return
+	if event.is_action_pressed(&"ui_right", true):
+		accept_event()
+		step(1)
+		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed:
 		if click.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
 			grab_focus()
 			var box := _value_rect()
-			if link or not box.has_point(click.position):
-				_activate(1)
+			if not box.has_point(click.position):
+				step(1, true)
 			else:
 				step(-1 if click.position.x < box.get_center().x else 1)
-		elif click.button_index == MOUSE_BUTTON_WHEEL_UP and not link:
+		elif click.button_index == MOUSE_BUTTON_WHEEL_UP:
 			accept_event()
 			step(-1)
-		elif click.button_index == MOUSE_BUTTON_WHEEL_DOWN and not link:
+		elif click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			accept_event()
 			step(1)
-
-
-func _activate(direction: int) -> void:
-	if link:
-		activated.emit()
-	else:
-		step(direction, true)
 
 
 func _hover() -> void:
@@ -227,13 +182,10 @@ func _draw() -> void:
 		draw_rect(box, fill)
 		draw_rect(box.grow(-0.5), UiTheme.LINE, false, 1.0)
 	var baseline := size.y / 2.0 + NAME_FONT.get_ascent(NAME_SIZE) * 0.36
-	if starred or (not link and selected >= 0 and selected != default_index):
+	if selected >= 0 and selected != default_index:
 		_star(Vector2(NAME_X / 2.0 + 2.0, size.y / 2.0), 6.5)
 	var at := Vector2(NAME_X, baseline)
-	if link:
-		HudPaint.text(self, LINK_FONT, label_text.to_upper(), at, NAME_SIZE, UiTheme.TEXT, 1.0)
-	else:
-		HudPaint.text(self, NAME_FONT, label_text, at, NAME_SIZE, UiTheme.TEXT)
+	HudPaint.text(self, NAME_FONT, label_text, at, NAME_SIZE, UiTheme.TEXT)
 	_draw_value(value_box, baseline)
 	if _focus_t > 0.0:
 		var full := Rect2(Vector2.ZERO, size)
@@ -248,18 +200,14 @@ func _draw_value(box: Rect2, baseline: float) -> void:
 	var ink := UiTheme.ACCENT_HOT if focused else UiTheme.TEXT_VALUE
 	if _flash > 0.0:
 		ink = ink.lerp(UiTheme.TEXT, _flash * 0.8)
-	var text := value_text if link else item_text(selected)
+	var text := item_text(selected)
 	HudPaint.text_centred(
 		self, NAME_FONT, text, Vector2(box.get_center().x, baseline), VALUE_SIZE, ink
 	)
 	var arrow := UiTheme.ACCENT if focused else UiTheme.TEXT_FAINT
 	var middle := size.y / 2.0
-	if link:
-		# A link opens a page: one chevron on the right.
-		_arrow(Vector2(box.end.x - 16.0, middle), 1.0, arrow)
-		return
-	var first := selected <= _first_enabled()
-	var last := selected >= _last_enabled()
+	var first := selected <= 0
+	var last := selected >= _items.size() - 1
 	_arrow(
 		Vector2(box.position.x + 16.0, middle),
 		-1.0,
@@ -275,20 +223,6 @@ func _arrow(centre: Vector2, direction: float, colour: Color) -> void:
 	draw_colored_polygon(
 		PackedVector2Array([tip, back + Vector2(0, -7), back + Vector2(0, 7)]), colour
 	)
-
-
-func _first_enabled() -> int:
-	for i in _items.size():
-		if not _disabled_items.has(i):
-			return i
-	return 0
-
-
-func _last_enabled() -> int:
-	for i in range(_items.size() - 1, -1, -1):
-		if not _disabled_items.has(i):
-			return i
-	return _items.size() - 1
 
 
 ## A small five-pointed yellow star: a value off its default.

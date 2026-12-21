@@ -4,26 +4,19 @@ extends CanvasLayer
 ## - the score block, top left under the minimap (`score_block.gd`): the
 ##   mode and clock, a row per side with the score and a bar filling toward
 ##   the limit, and whether we lead, trail, or are tied (in Search and Destroy, rounds won and the
-##   round's clock). In Free-for-all and Gun Game: ours against the best of
-##   everyone else's, with the kills to the next weapon in Gun Game;
+##   round's clock);
 ## - the kill feed, bottom left above health (`kill_feed.gd`): killer, the
-##   weapon's silhouette, a headshot mark, and victim, in team colours (in
-##   Gun Game we are the only ally). It also says when someone reaches the
-##   final weapon, and in Capture the Flag lists flag plays (`add_feed_line`,
-##   from `ctf_view.gd`). A kill on us names the killer on the HUD's death
-##   card;
+##   weapon's silhouette, a headshot mark, and victim, in team colours. A kill
+##   on us names the killer on the HUD's death card;
 ## - the scoreboard (`scoreboard.gd`), held open with Tab (Back on a gamepad):
-##   a section per team, or in Gun Game one table ordered by weapon;
-## - the countdown and results banners, a call for each new weapon in Gun
-##   Game, and the loadout hint under the death card (`match_banner.gd`);
+##   a section per team;
+## - the countdown and results banners, and the loadout hint under the death
+##   card (`match_banner.gd`);
 ## - chat, bottom left: Enter to talk to everyone, Y to your team;
 ## - the class menu (L, or D-pad up; `class_menu.gd`), which also holds the
 ##   Ready button in the lobby. It opens by itself when we join a lobby. A
 ##   new class applies from the next spawn (in Search and Destroy, at once
-##   during a round's freeze). Gun Game has no classes: the menu shows the
-##   ladder;
-## - at the end of a match, the XP it paid beside the results
-##   (`xp_summary.gd`, from `match_xp.gd`).
+##   during a round's freeze).
 ##
 ## Hardpoint's own pieces (the zone, its marker, and the calls) are in
 ## `hardpoint_view.gd`; here it adds a TIME column (seconds on the hill) to
@@ -40,9 +33,7 @@ const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const MatchResults := preload("res://scripts/net/match_results.gd")
 const Scoreboard := preload("res://scripts/net/scoreboard.gd")
 const MatchMenu := preload("res://scripts/net/match_menu.gd")
-const MatchXp := preload("res://scripts/net/match_xp.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
-const XpSummary := preload("res://scripts/net/xp_summary.gd")
 
 const CALLOUT_SECONDS := 2.2
 ## Seconds the result banner shows with the team strip before the scoreboard.
@@ -64,17 +55,9 @@ var _board: Control
 var _menu: Control
 ## Create-a-Class: the class list and editor (`class_menu.gd`).
 var _class_menu: VBoxContainer
-## Earns the match's XP (`match_xp.gd`).
-var _match_xp: Node
-## The end-of-match XP card beside the results (`xp_summary.gd`), and
-## whether it has this match's summary.
-var _xp_card: PanelContainer
-var _xp_ready := false
-var _xp_bonus := 0
 ## Seconds of results seen (outside the final killcam), for the team strip.
 var _results_age := 0.0
 var _ready_button: Button
-var _ladder_marked := -1
 var _callout_left := 0.0
 var _is_ready := false
 var _chat_log: VBoxContainer
@@ -82,11 +65,7 @@ var _chat_input: LineEdit
 ## The message being typed goes to our team only.
 var _chat_team := false
 var _opened_for_lobby := false
-## Gun Game: every player's last known level, to call out changes, and the
-## match phase they were seen in.
-var _levels := {}
-var _levels_phase := ""
-## "tdm", "ctf", "hardpoint", "gungame", "ffa", or "snd", as the server last said.
+## "hardpoint", "snd", "dom", or "tdm", as the server last said.
 var _mode := ""
 ## The period last called out ("regulation", "second_half", or "overtime").
 var _period := "regulation"
@@ -97,11 +76,6 @@ func _ready() -> void:
 	_build()
 	if client == null:
 		return
-	_match_xp = MatchXp.new()
-	_match_xp.name = "MatchXp"
-	_match_xp.client = client
-	add_child(_match_xp)
-	_match_xp.match_finished.connect(_on_match_finished)
 	client.kill_reported.connect(_on_kill)
 	client.chat_received.connect(_on_chat)
 	client.match_changed.connect(_refresh_board)
@@ -145,31 +119,20 @@ func _process(delta: float) -> void:
 		_mode = info.mode
 		_refresh_board()
 	_hide_own_score()
-	var ffa: bool = info.get("free_for_all", false)
-	# Gun Game's weapon ladder; plain Free-for-all keeps loadouts.
-	var ladder: bool = info.mode == "gungame"
 	var snd: bool = info.mode == "snd"
 	# The score block steps aside for the scoreboard and the results.
 	var board_up := (
 		phase == "ended" or (Input.is_action_pressed(&"scoreboard") and not _menu.visible)
 	)
-	_score.visible = not bool(info.get("hardcore", false)) and not board_up
+	_score.visible = not board_up
 	_score.mode = String(info.get("mode_name", "Team Deathmatch"))
-	if ladder:
-		_update_ladder_bar(info)
-	elif ffa:
-		_update_kills_bar(info)
-	else:
-		_update_team_bar(info)
+	_update_team_bar(info)
 	_score.clock = _clock_text(phase, info.seconds_left)
 	_score.calm = false
 	if phase == "playing" and info.get("period", "") == "overtime":
 		# Hardpoint's overtime has no clock: it lasts while the team behind
 		# is on the hill.
-		if info.get("timed_overtime", false):
-			_score.clock = "OT " + _score.clock
-		else:
-			_score.clock = "OVERTIME"
+		_score.clock = "OVERTIME"
 	_check_period(phase, info)
 	if snd and phase == "playing":
 		# The round's clock, while it runs.
@@ -181,7 +144,6 @@ func _process(delta: float) -> void:
 		_score.mode = "ROUND %d" % round.number if round.number > 0 else _score.mode
 	_update_banner(phase, info)
 	_age_callout(delta)
-	_menu.ladder = ladder
 	_menu.mode_name = String(info.get("mode_name", "Team Deathmatch"))
 	_age_chat(delta)
 
@@ -192,16 +154,14 @@ func _process(delta: float) -> void:
 
 	var results := phase == "ended"
 	if not results:
-		_xp_ready = false
 		_results_age = 0.0
 	else:
 		_results_age += delta
 	# After a match: the result banner and the team strip first (before the
 	# final killcam, as Black Ops 3 does, and after it if it came at once),
-	# then the scoreboard and the match report under the banner. The age only
+	# then the scoreboard under the banner. The age only
 	# runs while the results are on screen.
 	var strip_stage := results and _results_age < STRIP_SECONDS
-	_xp_card.visible = results and not strip_stage and _xp_ready and not _menu.visible
 	var held := Input.is_action_pressed(&"scoreboard") and not _menu.visible
 	_board.visible = (results and not strip_stage) or held
 	# The header: the mode and its goal ("FIRST TO 75 KILLS"), or the round.
@@ -211,31 +171,21 @@ func _process(delta: float) -> void:
 	elif _score.footer != "":
 		_board.title += "  ·  " + String(_score.footer)
 	_board.clock = _score.clock
-	# The match report under the results board is as wide as it.
-	var report_w := maxf(_board.panel_width(), 900.0)
-	_xp_card.offset_left = -report_w / 2.0
-	_xp_card.offset_right = report_w / 2.0
 	_board.top = 214.0 if results else Scoreboard.TOP
 
 	_overlay.strip = MatchResults.strip(info) if strip_stage and not held else {}
-	_overlay.bonus = _xp_bonus if strip_stage and not held and _xp_ready else -1
 
 	var alive := player == null or not is_instance_valid(player) or player.is_alive()
-	# Gun Game has no loadout to change between lives, and Search and
-	# Destroy's own HUD says what to do while dead in a match.
-	var dead_hint := not alive and not ladder and not snd
+	# Search and Destroy's own HUD says what to do while dead in a match.
+	var dead_hint := not alive and not snd
 	var show_hint := not _menu.visible and not _board.visible and (phase == "lobby" or dead_hint)
 	var key := Settings.prompt_key(&"loadout")
 	_overlay.hint = ""
 	if phase == "lobby":
 		if show_hint:
 			_overlay.hint = (
-				"[%s] %s  ·  %s"
-				% [
-					key,
-					"Weapon ladder and ready" if ladder else "Pick a class and ready",
-					Scoreboard.ready_count(client.roster())
-				]
+				"[%s] Pick a class and ready  ·  %s"
+				% [key, Scoreboard.ready_count(client.roster())]
 			)
 		# Above the Ready button, in caps beside the caps READY tags.
 		_menu.status = (
@@ -247,7 +197,7 @@ func _process(delta: float) -> void:
 		if snd:
 			_menu.status = "Applies at once before a round starts, otherwise next round."
 		else:
-			_menu.status = "" if ladder else "Applies from your next spawn."
+			_menu.status = "Applies from your next spawn."
 
 
 ## Our own score plate (in the shared HUD) gives the corner to the match's.
@@ -259,7 +209,7 @@ func _hide_own_score() -> void:
 		feed.set("show_score", false)
 
 
-## Team modes: our score and theirs, each filling toward the limit, and
+## Our score and theirs, each filling toward the limit, and
 ## whether we lead.
 func _update_team_bar(info: Dictionary) -> void:
 	var my_team: int = info.my_team
@@ -277,9 +227,8 @@ func _update_team_bar(info: Dictionary) -> void:
 	_set_state(info.phase, ours, theirs)
 	_score.footer = ""
 	if info.score_limit > 0:
-		var goal: String = (
-			{"ctf": "CAPTURES", "hardpoint": "POINTS", "dom": "POINTS", "snd": "ROUNDS"}
-			. get(info.mode, "KILLS")
+		var goal: String = {"hardpoint": "POINTS", "dom": "POINTS", "snd": "ROUNDS"}.get(
+			info.mode, "KILLS"
 		)
 		_score.footer = "FIRST TO %d %s" % [info.score_limit, goal]
 
@@ -303,67 +252,6 @@ func _joined() -> bool:
 	return client != null and is_instance_valid(client) and client.is_joined()
 
 
-## Gun Game's score bar: our level and the best of everyone else's, out of
-## the ladder's length, and what the next kill does.
-func _update_ladder_bar(info: Dictionary) -> void:
-	var levels: int = info.score_limit
-	var me := {}
-	var best_other := -1
-	for entry: Dictionary in client.roster():
-		if entry.me:
-			me = entry
-		else:
-			best_other = maxi(best_other, int(entry.level))
-	if me.is_empty() or levels <= 0:
-		_score.rows = []
-		_score.footer = ""
-		_score.state = ""
-		return
-	var level: int = me.level
-	_mark_ladder(level)
-	var rows := [
-		{
-			"value": "%d" % (level + 1),
-			"fill": (level + 1.0) / levels,
-			"colour": TeamColours.ally,
-			"ours": true,
-			"label": "YOU",
-		},
-	]
-	if best_other >= 0:
-		(
-			rows
-			. append(
-				{
-					"value": "%d" % (best_other + 1),
-					"fill": (best_other + 1.0) / levels,
-					"colour": TeamColours.enemy,
-					"label": "BEST",
-				}
-			)
-		)
-	_score.rows = rows
-	_set_state(info.phase, level, best_other)
-	var to_go: int = maxi(int(info.get("kills_per_weapon", 1)) - int(me.level_kills), 1)
-	var ladder := NetClient.gun_game_ladder()
-	var next := "WIN" if level + 1 >= levels else ladder[mini(level + 1, ladder.size() - 1)]
-	_score.footer = "%d KILL%s TO %s" % [to_go, "" if to_go == 1 else "S", next.to_upper()]
-
-
-## Highlights our weapon on the ladder in the menu, and dims the ones behind us.
-func _mark_ladder(level: int) -> void:
-	if level == _ladder_marked:
-		return
-	_ladder_marked = level
-	for i in _menu.ladder_labels.size():
-		var colour := MenuStyle.TEXT
-		if i == level:
-			colour = Paint.UiTheme.SELF
-		elif i < level:
-			colour = MenuStyle.TEXT_FAINT
-		_menu.ladder_labels[i].add_theme_color_override("font_color", colour)
-
-
 func _clock_text(phase: String, seconds_left: float) -> String:
 	match phase:
 		"lobby":
@@ -375,29 +263,15 @@ func _clock_text(phase: String, seconds_left: float) -> String:
 
 
 func _update_banner(phase: String, info: Dictionary) -> void:
-	var winner := int(info.winner)
-	MatchResults.fill(
-		_overlay, phase, info, _we_won(info), client.name_of(winner) if winner >= 0 else ""
-	)
+	MatchResults.fill(_overlay, phase, info, _we_won(info))
 
 
-## Whether the match's winner is our team, or in Gun Game us.
+## Whether the match's winner is our team.
 func _we_won(info: Dictionary) -> bool:
-	if info.winner < 0:
-		return false
-	if info.get("free_for_all", false):
-		return info.winner == client.player_id()
-	return info.winner == info.my_team
+	return info.winner >= 0 and info.winner == info.my_team
 
 
 # --- Kill feed ---------------------------------------------------------------
-
-
-## Adds a line to the feed: `parts` are [text, colour] pairs, left to right,
-## with an optional third `true` for small print. `mine` highlights it
-## (something we did, or that happened to us).
-func add_feed_line(parts: Array, mine := false) -> void:
-	_feed.add(parts, mine)
 
 
 ## The kill feed's lines, oldest first (tests).
@@ -432,11 +306,10 @@ func _name_killer(killer: int, colour: Color, weapon_key: String, cause: String)
 	if hud != null and hud.has_method("set_killer"):
 		var me := killer == client.player_id()
 		hud.set_killer(client.name_of(killer), colour, weapon_key, cause, me)
-		# The killer's team, for the death card's team mark (none in FFA).
+		# The killer's team, for the death card's team mark.
 		var centre := hud.get_node_or_null("Centre")
 		if centre != null:
-			var ffa: bool = client.match_info().get("free_for_all", false)
-			centre.set("killer_team", -1 if ffa else client.team_of(killer))
+			centre.set("killer_team", client.team_of(killer))
 
 
 ## Tells the shared HUD whom we just killed, for its "Killed" plate.
@@ -467,50 +340,7 @@ func _name_colour(id: int) -> Color:
 
 
 func _team_colour(id: int) -> Color:
-	var info := client.match_info()
-	if info.get("free_for_all", false):
-		return TeamColours.of(id == client.player_id())
-	return TeamColours.of(client.team_of(id) == info.my_team)
-
-
-## A line in the kill feed that is not a kill.
-func _feed_notice(text: String, colour: Color) -> void:
-	_feed.add([[text, colour]])
-
-
-# --- Gun Game callouts ---------------------------------------------------------
-
-
-## Calls out level changes from the scoreboard: our new weapon in the middle
-## of the screen, and anyone reaching the final weapon in the kill feed.
-func _check_levels(info: Dictionary) -> void:
-	if info.mode != "gungame":
-		return
-	# A match starts everyone at the bottom: forget the last one's levels before
-	# its reset arrives, so it is not called out as everyone being set back.
-	if info.phase != _levels_phase:
-		if info.phase == "playing":
-			_levels.clear()
-		_levels_phase = info.phase
-	var playing: bool = info.phase == "playing"
-	var last: int = int(info.score_limit) - 1
-	for entry: Dictionary in client.roster():
-		var id: int = entry.id
-		var level: int = entry.level
-		var before: int = _levels.get(id, -1)
-		_levels[id] = level
-		if before < 0 or before == level or not playing:
-			continue
-		if entry.me:
-			if level > before:
-				_show_callout(
-					String(entry.weapon).to_upper(), "WEAPON %d / %d" % [level + 1, last + 1]
-				)
-			else:
-				_show_callout("SET BACK", String(entry.weapon).to_upper(), TeamColours.enemy)
-		if level == last and before < last:
-			var who := "YOU ARE" if entry.me else "%s IS" % String(entry.name).to_upper()
-			_feed_notice("%s ON THE FINAL WEAPON" % who, TeamColours.of(entry.me))
+	return TeamColours.of(client.team_of(id) == client.match_info().my_team)
 
 
 # --- Halftime and overtime -------------------------------------------------------
@@ -543,8 +373,6 @@ func _overtime_detail(info: Dictionary) -> String:
 			if scores[mine] > scores[1 - mine]:
 				return "Clear the zone to win"
 			return "Stay in the zone"
-		"ctf":
-			return "Next capture wins"
 	return ""
 
 
@@ -569,20 +397,13 @@ func _refresh_board() -> void:
 	if client == null or not is_instance_valid(client):
 		return
 	var info := client.match_info()
-	_check_levels(info)
-	if info.get("free_for_all", false):
-		_refresh_ladder_board()
-		return
 	var my_team: int = info.my_team
-	var ctf: bool = info.mode == "ctf"
 	var hardpoint: bool = info.mode == "hardpoint"
 	var dom: bool = info.mode == "dom"
 	var snd: bool = info.mode == "snd"
 	var headings := ["Name", "Score", "Kills", "Deaths", "Ping"]
-	if ctf:
-		headings = ["Name", "Score", "Kills", "Deaths", "Captures", "Returns", "Ping"]
 	if snd:
-		# Plants and defuses ride in the captures and returns columns.
+		# Plants ride in the captures column.
 		headings = ["Name", "Score", "Kills", "Deaths", "Plants", "Defuses", "Ping"]
 	if hardpoint:
 		headings.insert(headings.size() - 1, "Time")
@@ -601,9 +422,9 @@ func _refresh_board() -> void:
 			var cells := [
 				entry.name, MatchPaint.number(entry.score), str(entry.kills), str(entry.deaths)
 			]
-			if ctf or snd:
+			if snd:
 				cells.append(str(entry.get("captures", 0)))
-				cells.append(str(entry.get("returns", 0)))
+				cells.append(str(entry.get("defuses", 0)))
 			if dom:
 				cells.append(str(entry.get("captures", 0)))
 				cells.append(str(entry.get("defends", 0)))
@@ -640,76 +461,18 @@ func _refresh_board() -> void:
 	_board.sections = sections
 
 
-## Free-for-all's score bar: our kills, and the most anyone else has.
-func _update_kills_bar(info: Dictionary) -> void:
-	var mine := 0
-	var best_other := 0
-	for entry: Dictionary in client.roster():
-		if entry.me:
-			mine = int(entry.kills)
-		else:
-			best_other = maxi(best_other, int(entry.kills))
-	var limit := float(maxi(int(info.score_limit), 1))
-	var ally := TeamColours.ally
-	var enemy := TeamColours.enemy
-	_score.rows = [
-		{"value": str(mine), "fill": mine / limit, "colour": ally, "ours": true, "label": "YOU"},
-		{"value": str(best_other), "fill": best_other / limit, "colour": enemy, "label": "BEST"},
-	]
-	_set_state(info.phase, mine, best_other)
-	_score.footer = "FIRST TO %d KILLS" % info.score_limit if info.score_limit > 0 else ""
-
-
-## One table for everyone: Gun Game shows weapons, Free-for-all scores.
-func _refresh_ladder_board() -> void:
-	var levels: int = client.match_info().score_limit
-	var ladder: bool = client.match_info().mode == "gungame"
-	var rows := []
-	for entry: Dictionary in client.roster():
-		var weapon := "%d/%d  %s" % [int(entry.level) + 1, levels, entry.weapon]
-		(
-			rows
-			. append(
-				{
-					"cells":
-					[
-						entry.name,
-						weapon if ladder else MatchPaint.number(entry.score),
-						str(entry.kills),
-						str(entry.deaths),
-						"—" if entry.bot else str(entry.ping),
-					],
-					"me": entry.me,
-					"tag": "BOT" if entry.bot else "",
-				}
-			)
-		)
-	_board.sections = [
-		{
-			"name": "EVERY PLAYER FOR THEMSELVES",
-			"score": "",
-			"colour": MenuStyle.TEXT,
-			"headings": ["Name", "Weapon" if ladder else "Score", "Kills", "Deaths", "Ping"],
-			"rows": rows,
-		}
-	]
-
-
 # --- Loadout and ready ------------------------------------------------------------
 
 
 func _set_menu_open(open: bool) -> void:
 	_menu.visible = open
-	if open and not _menu.ladder:
+	if open:
 		_class_menu.show_list()
 	if player != null and is_instance_valid(player):
 		player.set_input_enabled(not open)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	if open:
-		if not _menu.ladder:
-			_class_menu.focus_first()
-		elif _ready_button.visible:
-			_ready_button.grab_focus.call_deferred()
+		_class_menu.focus_first()
 
 
 func _toggle_ready() -> void:
@@ -842,8 +605,7 @@ func _on_chat(from: int, name: String, text: String, team: bool) -> void:
 	line.text = "%s%s:  %s" % ["[TEAM] " if team else "", name, text]
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size.x = 520
-	var ffa: bool = client.match_info().get("free_for_all", false)
-	var ours := from == client.player_id() or (team and not ffa)
+	var ours := from == client.player_id() or team
 	var colour := TeamColours.ally if ours else Color.WHITE
 	line.add_theme_color_override("font_color", colour)
 	line.add_theme_font_size_override("font_size", 17)
@@ -870,26 +632,10 @@ func _build_board() -> void:
 	# Banners on lower layers hide under it (`match_banner.gd`).
 	_board.add_to_group(&"scoreboard")
 	_board.visible = false
-	_xp_card = XpSummary.new()
-	_xp_card.visible = false
-	# Under the results scoreboard, between the HUD's bottom corners.
-	_xp_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_xp_card.offset_left = -XpSummary.WIDTH / 2.0
-	_xp_card.offset_right = XpSummary.WIDTH / 2.0
-	_xp_card.offset_top = -236.0
-	_xp_card.offset_bottom = -58.0
-	_xp_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_root.add_child(_xp_card)
-
-
-func _on_match_finished(summary: Dictionary) -> void:
-	_xp_card.show_summary(summary)
-	_xp_bonus = int(summary.get("score", 0)) + int(summary.get("bonus", 0))
-	_xp_ready = true
 
 
 func _build_menu() -> void:
-	# Full screen: Create-a-Class (or Gun Game's ladder), the lobby's teams,
+	# Full screen: Create-a-Class, the lobby's teams,
 	# and Ready (`match_menu.gd`).
 	_menu = MatchMenu.new()
 	_menu.client = client

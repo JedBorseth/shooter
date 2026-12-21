@@ -18,7 +18,7 @@ if [ "${1:-}" = "--health" ]; then
 fi
 
 set -- --port "$port" --query-port "$query_port" \
-	--map "${SHOOTER_MAP:-breakwater}" --mode "${SHOOTER_MODE:-tdm}" "$@"
+	--map "${SHOOTER_MAP:-breakwater}" --mode "${SHOOTER_MODE:-hardpoint}" "$@"
 
 [ -n "${SHOOTER_NAME:-}" ] && set -- --name "$SHOOTER_NAME" "$@"
 [ -n "${SHOOTER_BOTS:-}" ] && set -- --bots "$SHOOTER_BOTS" "$@"
@@ -26,9 +26,6 @@ set -- --port "$port" --query-port "$query_port" \
 [ -n "${SHOOTER_SCORE_LIMIT:-}" ] && set -- --score-limit "$SHOOTER_SCORE_LIMIT" "$@"
 [ -n "${SHOOTER_TIME_LIMIT:-}" ] && set -- --time-limit "$SHOOTER_TIME_LIMIT" "$@"
 [ -n "${SHOOTER_ROUNDS:-}" ] && set -- --rounds "$SHOOTER_ROUNDS" "$@"
-[ -n "${SHOOTER_CUSTOM:-}" ] && set -- --custom "$SHOOTER_CUSTOM" "$@"
-[ -n "${SHOOTER_TEAM_BOTS:-}" ] && set -- --team-bots "$SHOOTER_TEAM_BOTS" "$@"
-[ -n "${SHOOTER_TEAM_BOT_SKILL:-}" ] && set -- --team-bot-skill "$SHOOTER_TEAM_BOT_SKILL" "$@"
 case "${SHOOTER_AUTO_START:-}" in
 1 | true | yes) set -- --auto-start "$@" ;;
 esac

@@ -137,6 +137,17 @@ func _run() -> void:
 			"each soldier has a skin tone"
 		)
 		materials.append(material)
+		# One mesh or the other draws at every distance, also for a soldier not
+		# drawn before: Godot starts a mesh hidden until the camera is past its
+		# hysteresis margin.
+		var far := soldier.find_child("BodyFar", true, false) as MeshInstance3D
+		_check(
+			(
+				far.visibility_range_begin + far.visibility_range_begin_margin
+				< body.visibility_range_end - body.visibility_range_end_margin
+			),
+			"no distance leaves a soldier undrawn between the near and far meshes"
+		)
 	if materials.size() == 2:
 		_check(materials[0] != materials[1], "the teams draw with different materials")
 	for soldier in soldiers:

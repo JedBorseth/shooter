@@ -19,8 +19,8 @@
 //!
 //! When the fuse runs out, everyone within [`FRAG_RADIUS`] whose body the
 //! blast can see takes damage that falls off with distance ([`frag_damage`]).
-//! No friendly fire, but the thrower's own grenade hurts them. Counts follow
-//! each mode ([`spawn_lethals`], [`spawn_tacticals`]).
+//! No friendly fire, but the thrower's own grenade hurts them. Everyone
+//! spawns with one of each ([`SPAWN_LETHALS`], [`SPAWN_TACTICALS`]).
 //!
 //! Tacticals go on a second button (Q, left bumper) and do not cook: their
 //! fuse starts when they leave the hand. A flashbang blinds and deafens
@@ -32,7 +32,6 @@
 use glam::Vec3;
 
 use crate::look;
-use crate::tdm::Mode;
 
 /// A kind of equipment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -137,9 +136,6 @@ pub const ROCKET_INNER_RADIUS: f32 = 1.5;
 pub const ROCKET_RADIUS: f32 = 6.0;
 pub const ROCKET_MAX_DAMAGE: f32 = 200.0;
 pub const ROCKET_MIN_DAMAGE: f32 = 30.0;
-/// How near a scorestreak aircraft's centre (metres) a rocket passing it
-/// brings it down: one hit downs any of them, as in Black Ops 2.
-pub const ROCKET_AIRCRAFT_RADIUS: f32 = 6.0;
 
 /// Seconds from leaving the hand to a flashbang's bang.
 pub const FLASH_FUSE: f32 = 1.5;
@@ -366,19 +362,10 @@ pub fn blast_radius(kind: Kind) -> f32 {
     }
 }
 
-/// Frags a player spawns with in each mode, refilled every life. One lethal
-/// a life is the modern default; Gun Game hands out guns only.
-pub fn spawn_lethals(mode: Mode) -> u8 {
-    match mode {
-        Mode::GunGame(_) => 0,
-        _ => 1,
-    }
-}
-
-/// Tacticals a player spawns with in each mode: one a life, none in Gun Game.
-pub fn spawn_tacticals(mode: Mode) -> u8 {
-    spawn_lethals(mode)
-}
+/// Frags a player spawns with, refilled every life: one, the modern default.
+pub const SPAWN_LETHALS: u8 = 1;
+/// Tacticals a player spawns with: one a life.
+pub const SPAWN_TACTICALS: u8 = 1;
 
 /// A surface the grenade ran into during a move.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -920,15 +907,5 @@ mod tests {
             assert_eq!(kind.cooks(), kind.lethal());
         }
         assert_eq!(blast_damage(Kind::Flash, 0.0), 0.0);
-    }
-
-    #[test]
-    fn gun_game_carries_no_grenades() {
-        assert_eq!(spawn_lethals(Mode::TeamDeathmatch), 1);
-        assert_eq!(spawn_lethals(Mode::SearchAndDestroy), 1);
-        assert_eq!(
-            spawn_lethals(Mode::GunGame(crate::gun_game::Rules::default())),
-            0
-        );
     }
 }

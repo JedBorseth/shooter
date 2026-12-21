@@ -164,8 +164,6 @@ const BIND_DESCRIPTIONS := {
 	&"tactical": "Throw your tactical grenade: a flashbang or a smoke.",
 	&"weapon_1": "Switch to your primary weapon.",
 	&"weapon_2": "Switch to your secondary weapon.",
-	&"streak_use": "Call in the scorestreak you have ready.",
-	&"streak_next": "Pick which earned scorestreak comes next.",
 	&"interact": "Pick up weapons and use objectives, such as planting or defusing the bomb.",
 	&"inspect": "Look over the weapon in your hands.",
 	&"loadout": "Open the class menu to change your loadout.",
