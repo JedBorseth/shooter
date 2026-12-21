@@ -66,17 +66,13 @@ disagree, add it here in the same style.
   feed line per kill (killer, weapon, victim, headshot mark).
 - Rules: `rust/sim/src/score.rs`, docs/audio.md for the cues.
 
-## Scoring, medals, and streaks
+## Scoring and medals
 
 - Kills score a base amount, with bonuses for headshots, longshots, point blank,
   multi-kills (double, triple, and up), streaks, revenge, saving a teammate,
   first blood, ending an enemy's streak, and objective play. Use plain
   descriptive medal names.
-- Streaks are not built yet. Call of Duty has two systems: killstreaks (kills
-  in one life, reset on death; the Modern Warfare games) and scorestreaks
-  (score in one life; Black Ops). Ask the user which before building either.
-  Generic rewards are fine (spy plane/UAV, counter-UAV, care package, air
-  strike); their names and icons must be ours.
+- Scorestreaks were cut (SCOPE.md).
 
 ## Modes
 
@@ -85,14 +81,10 @@ Standard rules, from Call of Duty's core playlists. Built ones are in
 
 | Mode | Call of Duty rules | Here |
 | --- | --- | --- |
-| Team Deathmatch | 6v6, first to 75 kills or 10 minutes | `tdm.rs`, built |
-| Free-for-all | every player for themselves, first to 30 kills | built (`--mode ffa`) |
-| Search and Destroy | one life per round, attackers plant at A or B, defenders defuse; first to the round limit, sides swap at halftime | `snd.rs`, rounds built; the charge is next (TODO.md) |
+| Team Deathmatch | 6v6, first to 75 kills or 10 minutes | `tdm.rs`, for tests only |
+| Search and Destroy | one life per round, attackers plant at A or B, defenders defuse; first to the round limit, sides swap at halftime | `snd.rs`, built |
 | Hardpoint | one zone at a time, rotating about every 60 s, a point a second while held uncontested, to 250 | `hardpoint.rs`, built |
-| Capture the Flag | take the enemy flag to your base while yours is home, halftime swap, overtime on a tie | `ctf.rs`, built |
-| Gun Game | free-for-all up a weapon ladder; a kill advances, a melee kill sets the victim back a weapon | `gun_game.rs`, built without the melee setback |
-| Domination | three flags (A, B, C), a point per flag held every few seconds, to about 200, halftime swap | TODO.md |
-| Kill Confirmed | a kill scores only when a teammate collects the dropped tag; collecting your team's denies it | not built |
+| Domination | three flags (A, B, C), a point per flag held every few seconds, to about 200, halftime swap | `domination.rs`, built |
 
 Match flow: a pre-match lobby or warm-up, a countdown, the match with a clock
 and score limit, a banner (VICTORY, DEFEAT, DRAW), the final killcam, then the
@@ -105,14 +97,12 @@ scoreboard and the next match counting down.
 - Initial spawns are fixed per side; Search and Destroy never respawns.
 - Write-up: docs/spawns.md.
 
-## Loadouts and progression
+## Loadouts
 
 - Create-a-Class: primary, secondary, lethal, tactical, perks, attachments
   (Gunsmith-style slots). Change at a spawn and in the Search and Destroy
   freeze. Today: primary pick per spawn, attachments, M1911 secondary.
-- Progression (not built): XP from score, player levels unlocking weapons and
-  equipment, weapon levels unlocking attachments, camo challenges, and an
-  after-action report at match end.
+- Progression (levels, unlocks) was cut: everything is open from the start.
 
 ## Equipment
 
@@ -181,7 +171,7 @@ Toggle sprint and toggle crouch are this project's defaults.
 - Distinct cues for hit, headshot, kill, medals, objective events, match start
   and end, low health. A clear mix priority: enemy footsteps and gunfire above
   ambience and your own handling.
-- Announcer lines for objective and streak events (TODO.md: once good CC0
+- Announcer lines for objective events (TODO.md: once good CC0
   recordings exist). Write our own lines; never reuse Call of Duty's.
 - Write-up: docs/audio.md. Audio changes are reviewed by the user from clips
   before they merge.

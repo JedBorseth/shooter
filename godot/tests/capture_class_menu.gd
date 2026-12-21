@@ -2,8 +2,7 @@ extends SceneTree
 ## Captures Create-a-Class for the docs and design review, full screen in the
 ## match menu (`match_menu.gd`): the class list, a default class, the editor
 ## on each kind of slot (weapons with their stat bars, attachments, grenades,
-## perks, wildcards), the scorestreaks, and a new player's locked classes.
-## Uses its own class and progress files. BACKDROP is an optional 1600x900
+## perks, wildcards). Uses its own class file. BACKDROP is an optional 1600x900
 ## still to draw behind it (a `clean` capture from `capture_ui.gd`).
 ## Needs a GPU and a display (or Xvfb):
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
@@ -23,24 +22,11 @@ func _run() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
 	ClassStore.use_file("user://capture_class_menu.cfg")
-	ProgressStore.use_file("user://capture_class_menu_progress.cfg")
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ClassStore.path()))
 	ClassStore.reload()
-	ProgressStore.reload()
 	# The pointer out of the way: pointing at a tile focuses it.
 	Input.warp_mouse(Vector2.ZERO)
-	# A new player first: custom classes locked.
 	var menu := await _open_menu()
-	await _shot("class_00_new_player")
-	_focus_class(menu, "custom:0")
-	await _shot("class_00b_new_player_custom")
-	menu.get_parent().queue_free()
-	await _frames(2)
-	# Far along, with a few items still locked.
-	ProgressStore.add(48000, {"m4": 60, "pdw9": 100})
-	ClassStore.reload()
-	menu = await _open_menu()
 	var classes: VBoxContainer = menu.get("class_menu")
 	await _shot("class_01_list")
 	_focus_class(menu, "custom:0")
@@ -50,10 +36,6 @@ func _run() -> void:
 		await _shot(shot[1])
 	_focus_class(menu, "default:2")
 	await _shot("class_02_default_focused")
-	classes.call("_open_streaks", 0)
-	await _frames(6)
-	await _shot("class_03_streaks")
-	classes.call("close_editor")
 	classes.call("_open_editor", "custom:0")
 	await _frames(6)
 	await _shot("class_04_edit_primary")
@@ -63,19 +45,7 @@ func _run() -> void:
 		_focus_slot(classes, slot)
 		await _frames(4)
 		await _shot("class_05_edit_" + slot)
-	# A locked weapon in focus: its lock and level in the detail.
-	_focus_slot(classes, "primary")
-	await _frames(2)
-	var picker: Control = classes.get("_picker")
-	for i in 16:
-		var card: Button = picker.call("card", i)
-		if card != null and String(card.get("lock")) != "":
-			card.grab_focus()
-			break
-	await _frames(6)
-	await _shot("class_06_edit_locked")
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ClassStore.path()))
 	quit(0)
 
 

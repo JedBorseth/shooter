@@ -23,10 +23,8 @@ use super::delta::{self, DeltaReader, DeltaWriter};
 use super::subtick;
 use crate::chat;
 use crate::class::{Attachments, Class, Gun, Wildcards};
-use crate::custom;
 use crate::domination;
 use crate::equipment;
-use crate::gun_game;
 use crate::hardpoint::Holder;
 use crate::hitbox::clock::{self, Progress};
 use crate::hitbox::{Activity, HitboxPose};
@@ -38,7 +36,6 @@ use crate::player::{FireAim, PlayerInput, PlayerState};
 use crate::radar;
 use crate::score::{Award, ScoreTotals, Scored};
 use crate::snd::{RoundEnd, RoundPhase, UseKind};
-use crate::streak::{self, Streak};
 use crate::tdm::{MAX_NAME_CHARS, Mode, Period, Phase, TEAM_COUNT, Team};
 use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, WeaponState};
 
@@ -223,7 +220,11 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // Versions 96 to 98 brought Zombies back for a while: the mode, the horde in
 // snapshots, co-op events, The Big Cat, and downed and drink state.
 // Version 99 cut Zombies again, with everything only it sent.
-pub const PROTOCOL_VERSION: u16 = 99;
+// Version 100 cut Gun Game, Capture the Flag, Free-for-all, scorestreaks, the
+// perks that only served them, weapon mounting, and custom game settings,
+// with their messages, events, and fields (their ids are left unused).
+// `ScoreRow::returns` became `defuses`.
+pub const PROTOCOL_VERSION: u16 = 100;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -255,8 +256,6 @@ const MAX_ZONE_NAME_BYTES: usize = 64;
 const TAG_BITS: u32 = 3;
 /// Client messages past the seventh share tag 7 and add this many bits.
 const MORE_TAG_BITS: u32 = 3;
-/// Bits for a [`Streak`] on the wire: room for eight.
-const STREAK_BITS: u32 = 3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ClientMessage {
@@ -286,11 +285,6 @@ pub enum ClientMessage {
     /// The killcam playing after our death is over, skipped or finished:
     /// respawn as soon as the respawn delay allows (`killcam`).
     SkipKillcam,
-    /// The scorestreaks to bring from the next spawn on (`crate::streak`).
-    /// The server keeps each streak once and sorts them by cost.
-    Streaks(streak::Loadout),
-    /// Call in a held `streak` (the first held one of its kind).
-    UseStreak(Streak),
     /// In the lobby: move us to the other team. The server ignores it once the match counts down.
     SwitchTeam,
 }
@@ -316,8 +310,6 @@ pub enum ServerMessage {
         /// Which build the server runs (a tag or short commit hash), so
         /// players can tell when it differs from theirs.
         server_build: String,
-        /// The host's custom game settings (`crate::custom`).
-        custom: custom::Settings,
     },
     Reject {
         server_version: u16,
@@ -382,8 +374,7 @@ pub enum GameEvent {
     /// To everyone: the match phase or the team scores changed. `ends_at` is
     /// the server tick the phase's clock runs out (none in the lobby, or
     /// while playing a mode without a match clock, as Search and Destroy).
-    /// In Gun Game the scores stay 0 and `score_limit` is the number of
-    /// weapons. `period`: regulation, the second half, or overtime.
+    /// `period`: regulation, the second half, or overtime.
     Match {
         phase: Phase,
         ends_at: Option<Tick>,
@@ -395,17 +386,6 @@ pub enum GameEvent {
     Scoreboard { rows: Vec<ScoreRow> },
     /// To one player: they (re)spawned facing `yaw` (radians).
     Spawned { yaw: f32 },
-    /// To everyone (Capture the Flag): where both flags are, whenever either
-    /// changes hands. Indexed by team.
-    Flags { flags: [FlagView; TEAM_COUNT] },
-    /// To everyone (Capture the Flag): something happened to team `flag`'s
-    /// flag, for the announcer and the feed. `player` did it (none for a flag
-    /// that went home by itself).
-    FlagPlay {
-        flag: Team,
-        play: FlagPlay,
-        player: Option<u8>,
-    },
     /// To everyone (Hardpoint): the map's zones, in the order they go live.
     /// Sent on joining.
     HardpointZones { zones: Vec<ZoneView> },
@@ -458,75 +438,6 @@ pub enum GameEvent {
     /// To everyone: Scavenger's packs dropped, taken, and gone
     /// (`crate::scavenger`). Clients draw them only for a Scavenger player.
     Scavenger(ScavengerEvent),
-    /// Scorestreaks (`crate::streak`).
-    Streak(StreakEvent),
-}
-
-/// Scorestreaks' news.
-#[derive(Clone, Debug, PartialEq)]
-pub enum StreakEvent {
-    /// To one player, whenever it changes: their count toward the next
-    /// streak this life, the streaks they hold (oldest first), and the loadout
-    /// they chose.
-    State {
-        progress: u32,
-        held: Vec<Streak>,
-        loadout: streak::Loadout,
-    },
-    /// To everyone, whenever it changes and on joining: the ring they fly
-    /// over the map, and every UAV and Counter-UAV up.
-    Sky {
-        orbit: streak::Orbit,
-        up: Vec<AirView>,
-    },
-    /// To everyone, and on joining for each crate still out: a Care
-    /// Package is coming (`crate::care_package`). The aircraft lets it go
-    /// over `at` at `drop_at`, flying along `heading` (radians), and it
-    /// lands at `lands_at`.
-    CrateIncoming {
-        id: u16,
-        owner: u8,
-        at: Vec3,
-        heading: f32,
-        drop_at: Tick,
-        lands_at: Tick,
-        contents: Streak,
-    },
-    /// To everyone: player `by` started capturing crate `id`, done at
-    /// `done_at` if they keep holding (`by` none: the capture stopped).
-    CrateCapture {
-        id: u16,
-        by: Option<u8>,
-        started: Tick,
-        done_at: Tick,
-    },
-    /// To everyone: player `by` took crate `id` and its streak.
-    CrateTaken { id: u16, by: u8, contents: Streak },
-    /// To everyone: crate `id` ran out.
-    CrateGone { id: u16 },
-    /// To everyone: player `by` shot down aircraft `id` (`owner`'s
-    /// `streak`) at `at`.
-    Downed {
-        id: u16,
-        streak: Streak,
-        owner: u8,
-        by: u8,
-        at: Vec3,
-    },
-}
-
-/// A UAV or Counter-UAV up: which, whose, on which side, when it was
-/// called in and where round the ring it started (`streak::Orbit`), and
-/// until when.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AirView {
-    pub id: u16,
-    pub streak: Streak,
-    pub owner: u8,
-    pub side: u8,
-    pub from: Tick,
-    pub phase: u16,
-    pub until: Tick,
 }
 
 /// A Scavenger pack's comings and goings.
@@ -571,37 +482,6 @@ pub struct FlagPointStatus {
     /// The claiming team's players in the circle (the capture's speed); 0
     /// when stalled.
     pub capturers: u8,
-}
-
-/// One flag as clients see it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FlagView {
-    /// Where its base is.
-    pub home: Vec3,
-    pub status: FlagStatus,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FlagStatus {
-    Home,
-    /// Carried by player `by`; clients draw it on that player.
-    Carried {
-        by: u8,
-    },
-    /// Lying at `at` until server tick `returns_at`, when it goes home.
-    Dropped {
-        at: Vec3,
-        returns_at: Tick,
-    },
-}
-
-/// What happened to a flag ([`GameEvent::FlagPlay`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FlagPlay {
-    Taken,
-    Dropped,
-    Returned,
-    Captured,
 }
 
 /// The charge as one player sees it ([`GameEvent::Charge`]).
@@ -665,13 +545,10 @@ pub struct ScoreRow {
     pub ping_ms: u16,
     /// Ready to start, in the lobby (bots always are).
     pub ready: bool,
-    /// Gun Game: the player's place on the weapon ladder, and kills with
-    /// that weapon so far (0 in other modes).
-    pub level: u8,
-    pub level_kills: u8,
-    /// Capture the Flag: flags captured and returned.
+    /// Domination: flags captured. Search and Destroy: charges planted.
     pub captures: u32,
-    pub returns: u32,
+    /// Search and Destroy: charges defused.
+    pub defuses: u32,
     /// Hardpoint: whole seconds spent in the live zone this match.
     pub hill_seconds: u32,
     /// Domination: kills defending a flag the team owns (its captures are
@@ -696,16 +573,8 @@ pub struct Snapshot {
     /// Every smoke cloud still hanging, in full each time, so a player who
     /// joins after one popped still sees it.
     pub smokes: Vec<SmokeView>,
-    /// The enemies the receiving player's minimap shows, and whether an
-    /// enemy Counter-UAV jams it ([`crate::radar`]).
-    pub radar: RadarView,
-}
-
-/// What a player's minimap shows of the enemy, decided by the server
-/// ([`crate::radar::Radar`]): only these dots, never anyone it does not show.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RadarView {
-    pub jammed: bool,
+    /// The enemies the receiving player's minimap shows, decided by the
+    /// server ([`crate::radar::Radar`]): never anyone it does not show.
     pub blips: Vec<BlipView>,
 }
 
@@ -718,7 +587,6 @@ pub struct BlipView {
     pub z: i16,
     /// Ticks since it was revealed.
     pub age: Tick,
-    pub kind: radar::BlipKind,
 }
 
 /// Blip positions travel in decimetres: a minimap dot needs no more.
@@ -732,7 +600,6 @@ impl BlipView {
             x: quantize(blip.at.x),
             z: quantize(blip.at.z),
             age: now.saturating_sub(blip.tick),
-            kind: blip.kind,
         }
     }
 
@@ -910,9 +777,6 @@ pub struct PlayerView {
     /// On a ladder: the way it is climbed, in 1/256 turns
     /// ([`heading_to_u8`] of `MoveState::ladder_facing`).
     pub ladder: Option<u8>,
-    /// How far the weapon is mounted on cover, 0 to 255
-    /// (`MoveState::mount_blend`): the body leans onto the gun on the cover.
-    pub mount: u8,
     /// Planting or defusing the charge: 0 when not, otherwise how far along
     /// as 1 to 255 ([`throw_to_u8`]); `defusing` says which.
     pub charge_use: u8,
@@ -1027,7 +891,6 @@ impl PlayerView {
             mantle_progress: 0,
             turn: 0,
             step: 0,
-            mount: (p.state.movement.mount_blend.clamp(0.0, 1.0) * 255.0).round() as u8,
             ladder: p.state.movement.on_ladder().then(|| {
                 heading_to_u8(
                     p.state.movement.ladder_facing.x,
@@ -1251,16 +1114,6 @@ impl ClientMessage {
                 write_string(&mut w, text, chat::MAX_BYTES);
             }
             ClientMessage::SkipKillcam => w.bits(6, TAG_BITS),
-            ClientMessage::Streaks(loadout) => {
-                w.bits(7, TAG_BITS);
-                w.bits(0, MORE_TAG_BITS);
-                write_loadout(&mut w, *loadout);
-            }
-            ClientMessage::UseStreak(streak) => {
-                w.bits(7, TAG_BITS);
-                w.bits(1, MORE_TAG_BITS);
-                write_streak(&mut w, *streak);
-            }
             ClientMessage::SwitchTeam => {
                 w.bits(7, TAG_BITS);
                 w.bits(4, MORE_TAG_BITS);
@@ -1325,8 +1178,6 @@ impl ClientMessage {
             }
             6 => Ok(ClientMessage::SkipKillcam),
             7 => match r.bits(MORE_TAG_BITS)? {
-                0 => Ok(ClientMessage::Streaks(read_loadout(&mut r)?)),
-                1 => Ok(ClientMessage::UseStreak(read_streak(&mut r)?)),
                 4 => Ok(ClientMessage::SwitchTeam),
                 _ => Err(DecodeError::Invalid("client message tag")),
             },
@@ -1560,7 +1411,6 @@ impl ServerMessage {
                 snapshot_interval,
                 mode,
                 server_build,
-                custom,
             } => {
                 w.bits(0, TAG_BITS);
                 w.u16(PROTOCOL_VERSION);
@@ -1569,7 +1419,6 @@ impl ServerMessage {
                 w.u8(*snapshot_interval);
                 write_mode(&mut w, mode);
                 write_string(&mut w, server_build, MAX_BUILD_BYTES);
-                custom.write(&mut w);
             }
             ServerMessage::Reject { server_version } => {
                 w.bits(1, TAG_BITS);
@@ -1632,7 +1481,6 @@ impl ServerMessage {
                     snapshot_interval: r.u8()?.max(1),
                     mode: read_mode(&mut r)?,
                     server_build: read_string(&mut r, MAX_BUILD_BYTES)?,
-                    custom: custom::Settings::read(&mut r)?,
                 })
             }
             1 => Ok(ServerMessage::Reject {
@@ -1776,10 +1624,7 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
             match period {
                 Period::Regulation => w.bits(0, 2),
                 Period::SecondHalf => w.bits(1, 2),
-                Period::Overtime { timed } => {
-                    w.bits(2, 2);
-                    w.bool(*timed);
-                }
+                Period::Overtime => w.bits(2, 2),
             }
         }
         GameEvent::Scoreboard { rows } => {
@@ -1793,10 +1638,8 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
                 w.varint(row.deaths);
                 w.u16(row.ping_ms);
                 w.bool(row.ready);
-                w.u8(row.level);
-                w.u8(row.level_kills);
                 w.varint(row.captures);
-                w.varint(row.returns);
+                w.varint(row.defuses);
                 w.varint(row.hill_seconds);
                 w.varint(row.defends);
                 w.bool(row.alive);
@@ -1805,41 +1648,6 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
         GameEvent::Spawned { yaw } => {
             w.bits(9, EVENT_TAG_BITS);
             w.f32(*yaw);
-        }
-        GameEvent::Flags { flags } => {
-            w.bits(10, EVENT_TAG_BITS);
-            for flag in flags {
-                write_vec3(w, flag.home);
-                match flag.status {
-                    FlagStatus::Home => w.bits(0, 2),
-                    FlagStatus::Carried { by } => {
-                        w.bits(1, 2);
-                        w.u8(by);
-                    }
-                    FlagStatus::Dropped { at, returns_at } => {
-                        w.bits(2, 2);
-                        write_vec3(w, at);
-                        w.varint(returns_at);
-                    }
-                }
-            }
-        }
-        GameEvent::FlagPlay { flag, play, player } => {
-            w.bits(11, EVENT_TAG_BITS);
-            w.bits(u32::from(*flag), 1);
-            w.bits(
-                match play {
-                    FlagPlay::Taken => 0,
-                    FlagPlay::Dropped => 1,
-                    FlagPlay::Returned => 2,
-                    FlagPlay::Captured => 3,
-                },
-                2,
-            );
-            w.bool(player.is_some());
-            if let Some(player) = player {
-                w.u8(*player);
-            }
         }
         GameEvent::HardpointZones { zones } => {
             w.bits(12, EVENT_TAG_BITS);
@@ -1973,10 +1781,6 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
                 w.bool(flag.contested);
                 w.u8(flag.capturers);
             }
-        }
-        GameEvent::Streak(event) => {
-            w.bits(STREAK_EVENT_TAG, EVENT_TAG_BITS);
-            write_streak_event(w, event);
         }
         GameEvent::Scavenger(event) => {
             w.bits(23, EVENT_TAG_BITS);
@@ -2202,7 +2006,7 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
             let period = match r.bits(2)? {
                 0 => Period::Regulation,
                 1 => Period::SecondHalf,
-                2 => Period::Overtime { timed: r.bool()? },
+                2 => Period::Overtime,
                 _ => return Err(DecodeError::Invalid("period")),
             };
             Ok(GameEvent::Match {
@@ -2227,10 +2031,8 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
                     deaths: r.varint()?,
                     ping_ms: r.u16()?,
                     ready: r.bool()?,
-                    level: r.u8()?,
-                    level_kills: r.u8()?,
                     captures: r.varint()?,
-                    returns: r.varint()?,
+                    defuses: r.varint()?,
                     hill_seconds: r.varint()?,
                     defends: r.varint()?,
                     alive: r.bool()?,
@@ -2241,35 +2043,6 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
         9 => Ok(GameEvent::Spawned {
             yaw: read_finite(r)?,
         }),
-        10 => {
-            let mut read_flag = || -> DecodeResult<FlagView> {
-                let home = read_finite_vec3(r)?;
-                let status = match r.bits(2)? {
-                    0 => FlagStatus::Home,
-                    1 => FlagStatus::Carried { by: r.u8()? },
-                    2 => FlagStatus::Dropped {
-                        at: read_finite_vec3(r)?,
-                        returns_at: r.varint()?,
-                    },
-                    _ => return Err(DecodeError::Invalid("flag status")),
-                };
-                Ok(FlagView { home, status })
-            };
-            Ok(GameEvent::Flags {
-                flags: [read_flag()?, read_flag()?],
-            })
-        }
-        11 => {
-            let flag = r.bits(1)? as Team;
-            let play = match r.bits(2)? {
-                0 => FlagPlay::Taken,
-                1 => FlagPlay::Dropped,
-                2 => FlagPlay::Returned,
-                _ => FlagPlay::Captured,
-            };
-            let player = if r.bool()? { Some(r.u8()?) } else { None };
-            Ok(GameEvent::FlagPlay { flag, play, player })
-        }
         12 => {
             let count = r.varint()? as usize;
             if count > MAX_HARDPOINT_ZONES {
@@ -2426,214 +2199,7 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
             2 => ScavengerEvent::Gone { id: r.u16()? },
             _ => return Err(DecodeError::Invalid("scavenger event")),
         })),
-        STREAK_EVENT_TAG => Ok(GameEvent::Streak(read_streak_event(r)?)),
         _ => Err(DecodeError::Invalid("event tag")),
-    }
-}
-
-const STREAK_EVENT_TAG: u32 = 24;
-/// Bits for a [`StreakEvent`]'s tag; room for sixteen.
-const STREAK_TAG_BITS: u32 = 4;
-/// Most streaks one [`StreakEvent::State`] lists, and airborne streaks one
-/// [`StreakEvent::Sky`] does.
-const MAX_HELD_STREAKS: usize = streak::MAX_HELD;
-const MAX_AIRBORNE: usize = 32;
-
-fn write_streak(w: &mut BitWriter, streak: Streak) {
-    w.bits(u32::from(streak.code()), STREAK_BITS);
-}
-
-fn read_streak(r: &mut BitReader) -> DecodeResult<Streak> {
-    Streak::from_code(r.bits(STREAK_BITS)? as u8).ok_or(DecodeError::Invalid("streak"))
-}
-
-fn write_loadout(w: &mut BitWriter, loadout: streak::Loadout) {
-    for slot in loadout.0 {
-        match slot {
-            Some(streak) => {
-                w.bool(true);
-                write_streak(w, streak);
-            }
-            None => w.bool(false),
-        }
-    }
-}
-
-fn read_loadout(r: &mut BitReader) -> DecodeResult<streak::Loadout> {
-    let mut slots = [None; 3];
-    for slot in &mut slots {
-        if r.bool()? {
-            *slot = Some(read_streak(r)?);
-        }
-    }
-    Ok(streak::Loadout(slots))
-}
-
-fn write_streak_event(w: &mut BitWriter, event: &StreakEvent) {
-    match event {
-        StreakEvent::State {
-            progress,
-            held,
-            loadout,
-        } => {
-            w.bits(0, STREAK_TAG_BITS);
-            w.varint(*progress);
-            let count = held.len().min(MAX_HELD_STREAKS);
-            w.varint(count as u32);
-            for streak in &held[..count] {
-                write_streak(w, *streak);
-            }
-            write_loadout(w, *loadout);
-        }
-        StreakEvent::CrateIncoming {
-            id,
-            owner,
-            at,
-            heading,
-            drop_at,
-            lands_at,
-            contents,
-        } => {
-            w.bits(2, STREAK_TAG_BITS);
-            w.u16(*id);
-            w.u8(*owner);
-            write_vec3(w, *at);
-            w.f32(*heading);
-            w.u32(*drop_at);
-            w.u32(*lands_at);
-            write_streak(w, *contents);
-        }
-        StreakEvent::CrateCapture {
-            id,
-            by,
-            started,
-            done_at,
-        } => {
-            w.bits(3, STREAK_TAG_BITS);
-            w.u16(*id);
-            match by {
-                Some(by) => {
-                    w.bool(true);
-                    w.u8(*by);
-                }
-                None => w.bool(false),
-            }
-            w.u32(*started);
-            w.u32(*done_at);
-        }
-        StreakEvent::CrateTaken { id, by, contents } => {
-            w.bits(4, STREAK_TAG_BITS);
-            w.u16(*id);
-            w.u8(*by);
-            write_streak(w, *contents);
-        }
-        StreakEvent::CrateGone { id } => {
-            w.bits(5, STREAK_TAG_BITS);
-            w.u16(*id);
-        }
-        StreakEvent::Sky { orbit, up } => {
-            w.bits(1, STREAK_TAG_BITS);
-            write_vec3(w, orbit.centre);
-            w.f32(orbit.radius);
-            let count = up.len().min(MAX_AIRBORNE);
-            w.varint(count as u32);
-            for air in &up[..count] {
-                w.u16(air.id);
-                write_streak(w, air.streak);
-                w.u8(air.owner);
-                w.u8(air.side);
-                w.u32(air.from);
-                w.u16(air.phase);
-                w.u32(air.until);
-            }
-        }
-        StreakEvent::Downed {
-            id,
-            streak,
-            owner,
-            by,
-            at,
-        } => {
-            w.bits(8, STREAK_TAG_BITS);
-            w.u16(*id);
-            write_streak(w, *streak);
-            w.u8(*owner);
-            w.u8(*by);
-            write_vec3(w, *at);
-        }
-    }
-}
-
-fn read_streak_event(r: &mut BitReader) -> DecodeResult<StreakEvent> {
-    match r.bits(STREAK_TAG_BITS)? {
-        0 => {
-            let progress = r.varint()?;
-            let count = r.varint()? as usize;
-            if count > MAX_HELD_STREAKS {
-                return Err(DecodeError::Invalid("held streaks"));
-            }
-            let mut held = Vec::with_capacity(count);
-            for _ in 0..count {
-                held.push(read_streak(r)?);
-            }
-            Ok(StreakEvent::State {
-                progress,
-                held,
-                loadout: read_loadout(r)?,
-            })
-        }
-        1 => {
-            let orbit = streak::Orbit {
-                centre: read_finite_vec3(r)?,
-                radius: read_finite(r)?,
-            };
-            let count = r.varint()? as usize;
-            if count > MAX_AIRBORNE {
-                return Err(DecodeError::Invalid("airborne streaks"));
-            }
-            let mut up = Vec::with_capacity(count);
-            for _ in 0..count {
-                up.push(AirView {
-                    id: r.u16()?,
-                    streak: read_streak(r)?,
-                    owner: r.u8()?,
-                    side: r.u8()?,
-                    from: r.u32()?,
-                    phase: r.u16()?,
-                    until: r.u32()?,
-                });
-            }
-            Ok(StreakEvent::Sky { orbit, up })
-        }
-        2 => Ok(StreakEvent::CrateIncoming {
-            id: r.u16()?,
-            owner: r.u8()?,
-            at: read_finite_vec3(r)?,
-            heading: read_finite(r)?,
-            drop_at: r.u32()?,
-            lands_at: r.u32()?,
-            contents: read_streak(r)?,
-        }),
-        3 => Ok(StreakEvent::CrateCapture {
-            id: r.u16()?,
-            by: if r.bool()? { Some(r.u8()?) } else { None },
-            started: r.u32()?,
-            done_at: r.u32()?,
-        }),
-        4 => Ok(StreakEvent::CrateTaken {
-            id: r.u16()?,
-            by: r.u8()?,
-            contents: read_streak(r)?,
-        }),
-        5 => Ok(StreakEvent::CrateGone { id: r.u16()? }),
-        8 => Ok(StreakEvent::Downed {
-            id: r.u16()?,
-            streak: read_streak(r)?,
-            owner: r.u8()?,
-            by: r.u8()?,
-            at: read_finite_vec3(r)?,
-        }),
-        _ => Err(DecodeError::Invalid("streak event")),
     }
 }
 
@@ -2643,14 +2209,8 @@ const MODE_TAG_BITS: u32 = 3;
 fn write_mode(w: &mut BitWriter, mode: &Mode) {
     match mode {
         Mode::TeamDeathmatch => w.bits(0, MODE_TAG_BITS),
-        Mode::GunGame(rules) => {
-            w.bits(1, MODE_TAG_BITS);
-            w.u8(rules.kills_per_weapon);
-        }
-        Mode::CaptureTheFlag => w.bits(2, MODE_TAG_BITS),
         Mode::Hardpoint => w.bits(3, MODE_TAG_BITS),
         Mode::SearchAndDestroy => w.bits(4, MODE_TAG_BITS),
-        Mode::FreeForAll => w.bits(5, MODE_TAG_BITS),
         Mode::Domination => w.bits(6, MODE_TAG_BITS),
     }
 }
@@ -2658,13 +2218,8 @@ fn write_mode(w: &mut BitWriter, mode: &Mode) {
 fn read_mode(r: &mut BitReader) -> DecodeResult<Mode> {
     match r.bits(MODE_TAG_BITS)? {
         0 => Ok(Mode::TeamDeathmatch),
-        1 => Ok(Mode::GunGame(gun_game::Rules {
-            kills_per_weapon: r.u8()?.max(1),
-        })),
-        2 => Ok(Mode::CaptureTheFlag),
         3 => Ok(Mode::Hardpoint),
         4 => Ok(Mode::SearchAndDestroy),
-        5 => Ok(Mode::FreeForAll),
         6 => Ok(Mode::Domination),
         _ => Err(DecodeError::Invalid("mode")),
     }
@@ -2681,10 +2236,6 @@ fn write_award(w: &mut BitWriter, award: Award) {
         Award::Collateral => (4, None),
         Award::MultiKill(n) => (5, Some(n)),
         Award::Streak(n) => (6, Some(n)),
-        Award::FlagTaken => (7, None),
-        Award::FlagCapture => (8, None),
-        Award::FlagReturn => (9, None),
-        Award::CarrierKill => (10, None),
         Award::HardpointCapture => (11, None),
         Award::HardpointSecure => (12, None),
         Award::HardpointDefend => (13, None),
@@ -2697,7 +2248,6 @@ fn write_award(w: &mut BitWriter, award: Award) {
         Award::DominationCapture => (20, None),
         Award::DominationDefend => (21, None),
         Award::DominationAssault => (22, None),
-        Award::ShotDown(streak) => (23, Some(u32::from(streak.code()))),
     };
     w.bits(tag, AWARD_TAG_BITS);
     if let Some(n) = count {
@@ -2714,10 +2264,6 @@ fn read_award(r: &mut BitReader) -> DecodeResult<Award> {
         4 => Award::Collateral,
         5 => Award::MultiKill(r.varint()?),
         6 => Award::Streak(r.varint()?),
-        7 => Award::FlagTaken,
-        8 => Award::FlagCapture,
-        9 => Award::FlagReturn,
-        10 => Award::CarrierKill,
         11 => Award::HardpointCapture,
         12 => Award::HardpointSecure,
         13 => Award::HardpointDefend,
@@ -2730,12 +2276,6 @@ fn read_award(r: &mut BitReader) -> DecodeResult<Award> {
         20 => Award::DominationCapture,
         21 => Award::DominationDefend,
         22 => Award::DominationAssault,
-        23 => Award::ShotDown(
-            u8::try_from(r.varint()?)
-                .ok()
-                .and_then(Streak::from_code)
-                .ok_or(DecodeError::Invalid("award"))?,
-        ),
         _ => return Err(DecodeError::Invalid("award")),
     })
 }
@@ -2825,30 +2365,17 @@ fn write_snapshot(w: &mut BitWriter, s: &Snapshot, baseline: Baseline) {
         w.varint_signed(smoke.position.z);
         w.varint(smoke.age);
     }
-    w.bool(s.radar.jammed);
-    let count = s.radar.blips.len().min(radar::MAX_BLIPS);
+    let count = s.blips.len().min(radar::MAX_BLIPS);
     w.varint(count as u32);
-    for blip in &s.radar.blips[..count] {
+    for blip in &s.blips[..count] {
         w.u8(blip.id);
         w.varint_signed(i32::from(blip.x));
         w.varint_signed(i32::from(blip.z));
         w.varint(blip.age);
-        w.bits(blip.kind as u32, BLIP_KIND_BITS);
     }
 }
 
-const BLIP_KIND_BITS: u32 = 2;
-
-fn read_blip_kind(r: &mut BitReader) -> DecodeResult<radar::BlipKind> {
-    match r.bits(BLIP_KIND_BITS)? {
-        0 => Ok(radar::BlipKind::Fire),
-        1 => Ok(radar::BlipKind::Sweep),
-        _ => Err(DecodeError::Invalid("blip kind")),
-    }
-}
-
-fn read_radar(r: &mut BitReader) -> DecodeResult<RadarView> {
-    let jammed = r.bool()?;
+fn read_blips(r: &mut BitReader) -> DecodeResult<Vec<BlipView>> {
     let count = r.varint()? as usize;
     if count > radar::MAX_BLIPS {
         return Err(DecodeError::Invalid("blip count"));
@@ -2863,10 +2390,9 @@ fn read_radar(r: &mut BitReader) -> DecodeResult<RadarView> {
             x,
             z,
             age: r.varint()?,
-            kind: read_blip_kind(r)?,
         });
     }
-    Ok(RadarView { jammed, blips })
+    Ok(blips)
 }
 
 fn read_snapshot<'a>(
@@ -2946,7 +2472,7 @@ fn read_snapshot<'a>(
             age: r.varint()?,
         });
     }
-    let radar = read_radar(r)?;
+    let blips = read_blips(r)?;
     Ok(Snapshot {
         tick,
         baseline: base_tick,
@@ -2954,7 +2480,7 @@ fn read_snapshot<'a>(
         players,
         grenades,
         smokes,
-        radar,
+        blips,
     })
 }
 
@@ -3025,7 +2551,6 @@ fn write_view(w: &mut impl BitSink, v: &PlayerView) {
     if let Some(heading) = v.ladder {
         w.u8(heading);
     }
-    w.u8(v.mount);
     w.u8(v.throw);
     w.bits(u32::from(v.throw_kind.code()), EQUIPMENT_BITS);
     w.u8(v.charge_use);
@@ -3084,7 +2609,6 @@ fn read_view(r: &mut impl BitSource) -> DecodeResult<PlayerView> {
         quiet: flag(9),
         unmarked: flag(11),
         ladder,
-        mount: r.u8()?,
         throw: r.u8()?,
         throw_kind: read_equipment(r)?,
         charge_use: r.u8()?,
@@ -3184,10 +2708,6 @@ fn write_move_state(w: &mut impl BitSink, m: &MoveState) {
     w.f32(m.ladder_facing.y);
     w.bool(m.ladder_slide);
     w.f32(m.ladder_cooldown);
-    w.bool(m.mounted);
-    w.f32(m.mount_yaw);
-    w.f32(m.mount_crouch);
-    w.f32(m.mount_blend);
     w.f32(m.crouch_hold);
     w.bool(m.hold_from_prone);
     w.bool(m.prone_held);
@@ -3221,10 +2741,6 @@ fn read_move_state(r: &mut impl BitSource) -> DecodeResult<MoveState> {
         ladder_facing: Vec2::new(r.f32()?, r.f32()?),
         ladder_slide: r.bool()?,
         ladder_cooldown: r.f32()?,
-        mounted: r.bool()?,
-        mount_yaw: r.f32()?,
-        mount_crouch: r.f32()?,
-        mount_blend: r.f32()?,
         crouch_hold: r.f32()?,
         hold_from_prone: r.bool()?,
         prone_held: r.bool()?,
@@ -3694,7 +3210,7 @@ mod tests {
                 players: Vec::new(),
                 grenades: Vec::new(),
                 smokes: Vec::new(),
-                radar: RadarView::default(),
+                blips: Vec::new(),
             })
         };
         let base = Baseline {
@@ -3822,40 +3338,6 @@ mod tests {
     }
 
     #[test]
-    fn a_mounted_weapon_round_trips_and_shows_on_other_players() {
-        let mut state = PlayerState::default();
-        state.movement.mounted = true;
-        state.movement.mount_yaw = -2.5;
-        state.movement.mount_crouch = 0.42;
-        state.movement.mount_blend = 0.75;
-        let p = Predicted {
-            state,
-            position: Vec3::new(1.0, 0.0, 3.0),
-            on_floor: true,
-        };
-        let mut w = BitWriter::new();
-        write_predicted(&mut w, &p);
-        let bytes = w.finish();
-        assert_eq!(read_predicted(&mut BitReader::new(&bytes)).unwrap(), p);
-
-        let view = PlayerView::from_state(0, &p, 0.0, 0.0);
-        let base = PlayerView::default();
-        let mut w = BitWriter::new();
-        write_view_delta(&mut w, &view, &base);
-        let bytes = w.finish();
-        let decoded = read_view_delta(&mut BitReader::new(&bytes), &base).unwrap();
-        assert_eq!(decoded, view);
-        assert_eq!(decoded.mount, 191);
-        // Settling in alone (no other flag changing) is still sent.
-        let settled = PlayerView { mount: 255, ..view };
-        let mut w = BitWriter::new();
-        write_view_delta(&mut w, &settled, &view);
-        let bytes = w.finish();
-        let decoded = read_view_delta(&mut BitReader::new(&bytes), &view).unwrap();
-        assert_eq!(decoded.mount, 255);
-    }
-
-    #[test]
     fn a_prone_body_carries_the_slope_it_lies_along() {
         let standing = PlayerView::default();
         let lying = PlayerView {
@@ -3888,85 +3370,6 @@ mod tests {
         }
         assert!((lying.prone_slope() - 0.3).abs() < 0.5_f32.to_radians());
         assert_eq!(PlayerView::slope_to_i8(-10.0), -127);
-    }
-
-    #[test]
-    fn streak_events_round_trip() {
-        let msg = ServerMessage::Events(vec![
-            GameEvent::Streak(StreakEvent::State {
-                progress: 310,
-                held: vec![Streak::Uav, Streak::CounterUav, Streak::Uav],
-                loadout: streak::Loadout::default(),
-            }),
-            GameEvent::Streak(StreakEvent::Sky {
-                orbit: streak::Orbit {
-                    centre: Vec3::new(1.0, 50.0, -3.0),
-                    radius: 32.0,
-                },
-                up: vec![
-                    AirView {
-                        id: 7,
-                        streak: Streak::Uav,
-                        owner: 3,
-                        side: 1,
-                        from: 80_000,
-                        phase: 40_000,
-                        until: 90_000,
-                    },
-                    AirView {
-                        id: 65_535,
-                        streak: Streak::CounterUav,
-                        owner: 200,
-                        side: 200,
-                        from: 0,
-                        phase: 0,
-                        until: 4,
-                    },
-                ],
-            }),
-            GameEvent::Streak(StreakEvent::Sky {
-                orbit: streak::Orbit::default(),
-                up: Vec::new(),
-            }),
-            GameEvent::Streak(StreakEvent::Downed {
-                id: 7,
-                streak: Streak::Uav,
-                owner: 3,
-                by: 9,
-                at: Vec3::new(20.0, 50.5, -4.0),
-            }),
-            GameEvent::Streak(StreakEvent::CrateIncoming {
-                id: 600,
-                owner: 4,
-                at: Vec3::new(1.5, -0.25, 30.0),
-                heading: 2.5,
-                drop_at: 1000,
-                lands_at: 1300,
-                contents: Streak::CounterUav,
-            }),
-            GameEvent::Streak(StreakEvent::CrateCapture {
-                id: 600,
-                by: Some(9),
-                started: 1400,
-                done_at: 1760,
-            }),
-            GameEvent::Streak(StreakEvent::CrateCapture {
-                id: 600,
-                by: None,
-                started: 0,
-                done_at: 0,
-            }),
-            GameEvent::Streak(StreakEvent::CrateTaken {
-                id: 600,
-                by: 9,
-                contents: Streak::Uav,
-            }),
-            GameEvent::Streak(StreakEvent::CrateGone { id: 1 }),
-        ]);
-        assert_eq!(
-            ServerMessage::decode(&msg.encode(&[]), |_| None).unwrap(),
-            msg
-        );
     }
 
     #[test]
@@ -4229,7 +3632,7 @@ mod tests {
         let snapshot = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 500,
             baseline: None,
             own: Some(Box::new(OwnState {
@@ -4271,7 +3674,7 @@ mod tests {
                 ),
             ],
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 900,
             baseline: None,
             own: Some(Box::new(OwnState {
@@ -4298,7 +3701,7 @@ mod tests {
         let snapshot = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: smokes.clone(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 1200,
             baseline: None,
             own: None,
@@ -4319,7 +3722,7 @@ mod tests {
         let snapshot = Snapshot {
             grenades: Vec::new(),
             smokes: vec![SmokeView::new(Some(1), 1, Vec3::ZERO, 5); MAX_SMOKES + 4],
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 10,
             baseline: None,
             own: None,
@@ -4340,16 +3743,12 @@ mod tests {
             id: 7,
             at: Vec3::new(-12.34, 3.0, 45.67),
             tick: 90,
-            kind: radar::BlipKind::Fire,
         };
-        let radar_view = RadarView {
-            jammed: true,
-            blips: vec![BlipView::new(&blip, 100)],
-        };
+        let blips = vec![BlipView::new(&blip, 100)];
         let snapshot = Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: radar_view.clone(),
+            blips: blips.clone(),
             tick: 100,
             baseline: None,
             own: None,
@@ -4361,8 +3760,8 @@ mod tests {
         let ServerMessage::Snapshot(decoded) = decoded else {
             panic!("expected a snapshot");
         };
-        assert_eq!(decoded.radar, radar_view);
-        let dot = decoded.radar.blips[0];
+        assert_eq!(decoded.blips, blips);
+        let dot = decoded.blips[0];
         assert_eq!(dot.age, 10);
         assert!((dot.position() - Vec2::new(-12.3, 45.7)).length() < 0.06);
     }
@@ -4443,7 +3842,7 @@ mod tests {
         let delta = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 101,
             baseline: Some(100),
             own: None,
@@ -4464,7 +3863,7 @@ mod tests {
         let delta = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 101,
             baseline: Some(100),
             own: None,
@@ -4490,7 +3889,7 @@ mod tests {
         let full = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 100,
             baseline: None,
             own: None,
@@ -4507,7 +3906,7 @@ mod tests {
         let delta = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 101,
             baseline: Some(100),
             own: None,
@@ -4539,7 +3938,7 @@ mod tests {
         let delta = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 101,
             baseline: Some(100),
             own: None,
@@ -4606,7 +4005,7 @@ mod tests {
         let full = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 100,
             baseline: None,
             own: None,
@@ -4621,7 +4020,7 @@ mod tests {
         let delta = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 101,
             baseline: Some(100),
             own: None,
@@ -4638,7 +4037,7 @@ mod tests {
         let unchanged = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 102,
             baseline: Some(100),
             own: None,
@@ -4658,7 +4057,7 @@ mod tests {
         let msg = ServerMessage::Snapshot(Snapshot {
             grenades: Vec::new(),
             smokes: Vec::new(),
-            radar: RadarView::default(),
+            blips: Vec::new(),
             tick: 10,
             baseline: Some(5),
             own: None,
@@ -4946,22 +4345,6 @@ mod tests {
                         points: 100,
                     },
                     Scored {
-                        award: Award::FlagTaken,
-                        points: 100,
-                    },
-                    Scored {
-                        award: Award::FlagCapture,
-                        points: 500,
-                    },
-                    Scored {
-                        award: Award::FlagReturn,
-                        points: 100,
-                    },
-                    Scored {
-                        award: Award::CarrierKill,
-                        points: 100,
-                    },
-                    Scored {
                         award: Award::HardpointCapture,
                         points: 100,
                     },
@@ -4976,10 +4359,6 @@ mod tests {
                     Scored {
                         award: Award::DominationDefend,
                         points: 50,
-                    },
-                    Scored {
-                        award: Award::ShotDown(Streak::CounterUav),
-                        points: 100,
                     },
                 ],
                 totals: ScoreTotals {
@@ -5031,31 +4410,6 @@ mod tests {
             },
             GameEvent::Left { id: 201 },
             GameEvent::Spawned { yaw: -2.5 },
-            GameEvent::Flags {
-                flags: [
-                    FlagView {
-                        home: Vec3::new(-50.5, 0.0, 0.0),
-                        status: FlagStatus::Carried { by: 203 },
-                    },
-                    FlagView {
-                        home: Vec3::new(50.5, 0.0, 0.0),
-                        status: FlagStatus::Dropped {
-                            at: Vec3::new(3.0, -1.8, 2.0),
-                            returns_at: 77_000,
-                        },
-                    },
-                ],
-            },
-            GameEvent::FlagPlay {
-                flag: 1,
-                play: FlagPlay::Captured,
-                player: Some(4),
-            },
-            GameEvent::FlagPlay {
-                flag: 0,
-                play: FlagPlay::Returned,
-                player: None,
-            },
             GameEvent::Chat {
                 from: 7,
                 text: "nice shot".to_owned(),
@@ -5087,22 +4441,7 @@ mod tests {
                 ends_at: None,
                 scores: [200, 190],
                 score_limit: 250,
-                period: Period::Overtime { timed: false },
-            },
-            GameEvent::Match {
-                phase: Phase::Playing,
-                ends_at: Some(77),
-                scores: [2, 2],
-                score_limit: 3,
-                period: Period::Overtime { timed: true },
-            },
-            // Gun Game: a player wins.
-            GameEvent::Match {
-                phase: Phase::Ended { winner: Some(203) },
-                ends_at: Some(10),
-                scores: [0, 0],
-                score_limit: 8,
-                period: Period::Regulation,
+                period: Period::Overtime,
             },
             GameEvent::Scoreboard {
                 rows: vec![
@@ -5113,10 +4452,8 @@ mod tests {
                         deaths: 4,
                         ping_ms: 38,
                         ready: true,
-                        level: 7,
-                        level_kills: 1,
                         captures: 2,
-                        returns: 5,
+                        defuses: 5,
                         hill_seconds: 74,
                         defends: 3,
                         alive: true,
@@ -5315,13 +4652,8 @@ mod tests {
     fn welcomes_carry_the_mode() {
         for mode in [
             Mode::TeamDeathmatch,
-            Mode::GunGame(gun_game::Rules {
-                kills_per_weapon: 3,
-            }),
-            Mode::CaptureTheFlag,
             Mode::Hardpoint,
             Mode::SearchAndDestroy,
-            Mode::FreeForAll,
             Mode::Domination,
         ] {
             let msg = ServerMessage::Welcome {
@@ -5330,11 +4662,6 @@ mod tests {
                 snapshot_interval: 2,
                 mode,
                 server_build: "abc1234".to_owned(),
-                custom: if mode == Mode::Hardpoint {
-                    custom::Settings::hardcore()
-                } else {
-                    custom::Settings::default()
-                },
             };
             assert_eq!(
                 ServerMessage::decode(&msg.encode(&[]), |_| None).unwrap(),
@@ -5378,10 +4705,6 @@ mod tests {
             ClientMessage::Class(Class::default()),
             ClientMessage::SkipKillcam,
             ClientMessage::SwitchTeam,
-            ClientMessage::Streaks(streak::Loadout::default()),
-            ClientMessage::Streaks(streak::Loadout([None, Some(Streak::CounterUav), None])),
-            ClientMessage::UseStreak(Streak::CounterUav),
-            ClientMessage::UseStreak(Streak::CarePackage),
         ] {
             assert_eq!(ClientMessage::decode(&msg.encode()).unwrap(), msg);
         }

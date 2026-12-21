@@ -1,6 +1,6 @@
 extends SceneTree
-## Captures every UI screen for design review: the title screen, Team
-## Deathmatch setup, Join Server, the pause and settings menu, the
+## Captures every UI screen for design review: the title screen, the match
+## setup, Join Server, the pause and settings menu, the
 ## testing-arena HUD states, and a local Team Deathmatch match (connecting,
 ## the lobby's class menu and editor, countdown, in-match HUD, scoreboard,
 ## kill feed, results).
@@ -48,22 +48,9 @@ func _menus() -> void:
 	var title := await _open("res://scenes/title_screen.tscn")
 	await _frames(30)
 	await _shot("menu_01_title")
-	title.call("_open_setup", "tdm")
+	title.call("_open_setup", "hardpoint")
 	await _frames(10)
-	await _shot("menu_02_tdm_setup")
-	# Game Settings: the custom rules page, then the Hardcore preset.
-	var setup := title.get_node("TdmSetup")
-	setup.call("_show_custom_page", true)
-	await _frames(10)
-	await _shot("menu_02c_game_settings")
-	var page := setup.find_child("GameSettingsPage", true, false)
-	page.call("_on_preset", 1)
-	await _frames(5)
-	await _shot("menu_02d_game_settings_hardcore")
-	setup.call("_show_custom_page", false)
-	await _frames(5)
-	await _shot("menu_02e_tdm_setup_custom")
-	page.call("_on_preset", 0)
+	await _shot("menu_02_setup")
 	title.get_node("TdmSetup").emit_signal("back_requested")
 	await _frames(5)
 	title.call("_open_options")
@@ -173,22 +160,17 @@ func _arena() -> void:
 
 
 func _tdm() -> void:
-	# A player some way in (just short of level 8, 20 kills with the M4A1),
-	# on scratch files, so the class menu shows open and locked items alike
-	# and the match's bonus reaches level 8 on the results.
+	# On a scratch class file.
 	ClassStore.use_file("user://capture_classes.cfg")
-	ProgressStore.use_file("user://capture_progress.cfg")
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ClassStore.path()))
 	ClassStore.reload()
-	ProgressStore.reload()
-	ProgressStore.add(12550, {"m4": 20})
 	await _open("res://scenes/title_screen.tscn")
 	await _frames(10)
 	var net := root.get_node("Net")
 	net.call(
 		"start_local_match",
 		{
+			"mode": "tdm",
 			"map": "breakwater",
 			"bots": 5,
 			"bot_skill": "normal",

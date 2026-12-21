@@ -36,7 +36,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] Breakwater (7.3 ms) is over the 6.5 ms Medium GPU gate at its worst view because of Medium's own passes (SSAO's normal prepass about 1.4 ms, glow 0.75, SMAA 0.7). Turn one down on Medium (for example SSAO off where the lightmap already darkens corners, or FXAA in place of SMAA), or keep the allowances in `docs/perf/budgets.json` ([docs/performance.md](docs/performance.md)).
 - [ ] Inputs at 60 Hz, two ticks a packet: halves packet headers (about 19 kbps up) for up to 8 ms more input delay on every other tick ([docs/netcode.md](docs/netcode.md)).
 - [ ] The SG-12 rebuilt with the reproducible shape helpers (`tools/weapon_shapes.py` `canonical`) has a coarser atlas: `weapon_models_test`'s colour-detail proxy reads 0.064 against its 0.08 threshold. Settle the unwrap or the threshold before committing the rebuilt model; until then it keeps its old, non-reproducible files.
-- [ ] Confirm a custom-game choice: hardcore hides the score block.
 - [ ] Pistol attachments: the BP-9's file lists Red Dot, Suppressor, and Ext. Mag, but the class rules give a sidearm none (`rust/sim/src/class.rs`), so the editor greys them out. Allow them (Black Ops 2 lets pistols take attachments) or drop them from the file.
 
 ## Weapons and equipment
@@ -57,7 +56,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 ## Audio
 - [ ] Other players' suppressed shots play at full volume and range: only your own gun's suppressor changes its sound (`rust/game/src/viewmodel.rs`), and `rust/game/src/gunfire.rs` never checks it.
 
-- [ ] An announcer for every mode's calls (Hardpoint, Domination, scorestreaks, Gun Game), once CC0 voice recordings good enough exist. Captions are ready for it (`Settings.caption`).
+- [ ] An announcer for every mode's calls, once CC0 voice recordings good enough exist. Captions are ready for it (`Settings.caption`).
 - [ ] Footsteps on water and in puddles, and a hollower step on stairs.
 - [ ] Other players' weapon switches and bolt or pump cycles, positional (only their reloads play today, `footsteps::Foley`).
 - [ ] An HRTF spatializer (for example a Steam Audio GDExtension) in place of stereo panning and the rear shelf, if playtests want sharper elevation and front and back.
@@ -72,7 +71,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] The match menu's Ready and Close buttons fall below the screen at 1600x900 when the class list is long (the lobby panel's Ready covers the lobby).
 
 ## Netcode and server checks
-- [ ] Re-measure the bandwidth figures in [docs/netcode.md](docs/netcode.md) with `godot/tests/bandwidth_test.gd`: they predate the scorestreak and radar messages.
+- [ ] Re-measure the bandwidth figures in [docs/netcode.md](docs/netcode.md) with `godot/tests/bandwidth_test.gd`: they predate the radar messages.
 
 - [ ] Bandwidth: code a packet's first input against the newest input the client saw acknowledged (about 6 kbps up), and send the own state as an "in sync" bit when it matches the client's prediction (about 13 kbps down, for 4 up).
 - [ ] Send each client only the enemies it could see or hear, against wallhacks (killcams and the minimap need a plan for the rest).
@@ -86,23 +85,11 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 ## Modes
 
 - [ ] Domination: a Blender flag pole at each flag, and overtime on a draw (Black Ops 3 onward).
-- [ ] Testing Area objectives: its fallback spawns stand 14 m apart on one open floor, so bots barely play objectives there. Real `SpawnPoints` at the north and south walls would fix it, but the net, killcam, bot equipment, Domination, CTF halves, Hardpoint overtime, and local pause tests are written around the fallback layout.
-- [ ] Capture the Flag: a carrier speed or weapon penalty, if playtests call for one.
+- [ ] Testing Area objectives: its fallback spawns stand 14 m apart on one open floor, so bots barely play objectives there. Real `SpawnPoints` at the north and south walls would fix it, but the net, killcam, bot equipment, Domination, Hardpoint overtime, and local pause tests are written around the fallback layout.
 
-## Scorestreaks and perks
-
-- [ ] A damaged UAV's smoke trail, UAV assist points, and a full-map view for the dead ([docs/scorestreaks.md](docs/scorestreaks.md)).
-- [ ] Engineer's Care Package reroll and booby trap.
-
-## Custom games
-
-- [ ] Black Ops 2's teamkill punishment (`teamKillPunishCount`, `teamKillSpawnDelay`): a longer respawn after repeat teamkills, then a kick.
-- [ ] Grey out what a loadout rule (default classes, pistols only, snipers only) bars in the class menu, as Black Ops 2 shows restricted items; today the server applies the rule at spawn.
-
-## Create-a-Class and progression
+## Create-a-Class
 
 - [ ] Pistol attachments with Secondary Gunfighter, and Tactician (a tactical on the lethal button) ([docs/create-a-class.md](docs/create-a-class.md)).
-- [ ] Show each weapon's level (kills toward its next attachment) in the class menu; today only a locked attachment's chip says how many kills it needs.
 
 ## Maps and art
 

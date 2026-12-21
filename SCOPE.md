@@ -1,24 +1,26 @@
 # Scope
 
-The game is a tight 6v6 multiplayer shooter: Call of Duty's movement and
-gunplay, its core modes, and bots to fill the teams. This page lists what is in
+The game is a tight, competitive multiplayer shooter: Call of Duty's movement
+and gunplay, the three modes its ranked play uses, and bots to fill the teams.
+This page lists what is in
 the game and what was cut on purpose. Build only what is listed under **In**.
 Anything else needs the owner's yes first, even if Call of Duty has it.
 
 ## In
 
-- **Movement:** sprint, slide, jump, mantle, ladders, prone, and weapon mounting ([docs/movement.md](docs/movement.md)).
+- **Movement:** sprint, slide, jump, mantle, ladders, and prone ([docs/movement.md](docs/movement.md)).
 - **Weapons:** the fourteen guns, attachments, frag, flashbang, smoke, and the knife ([docs/weapons.md](docs/weapons.md)).
-- **Modes:** Team Deathmatch, Free-for-all, Gun Game, Capture the Flag, Hardpoint, Domination, and Search and Destroy ([docs/modes.md](docs/modes.md)).
-- **Maps:** Breakwater, the one multiplayer map, and the Testing Area for practice ([docs/maps.md](docs/maps.md)).
-- **Create-a-Class:** Pick 10, perks, and wildcards ([docs/create-a-class.md](docs/create-a-class.md)).
-- **Scorestreaks:** UAV, Counter-UAV, and Care Package, with the minimap ([docs/scorestreaks.md](docs/scorestreaks.md)).
-- **Progression:** XP, 55 levels, and the unlocks they bring ([docs/progression.md](docs/progression.md)).
+- **Modes:** Hardpoint, Search and Destroy, and Domination ([docs/modes.md](docs/modes.md)).
+- **Map:** Breakwater ([docs/maps.md](docs/maps.md)).
+- **Create-a-Class:** Pick 10, perks, and wildcards, everything unlocked from the start ([docs/create-a-class.md](docs/create-a-class.md)).
+- **Minimap**, with a red dot for unsuppressed fire ([docs/art-direction.md](docs/art-direction.md#minimap)).
 - **Killcams** ([docs/killcam.md](docs/killcam.md)).
-- **Bots** at three skills in every mode ([docs/bots.md](docs/bots.md)).
-- **Custom games:** match rules and bots per team ([docs/custom-games.md](docs/custom-games.md)).
+- **Bots** at three skills in all three modes ([docs/bots.md](docs/bots.md)).
 - **Playing online:** a dedicated server, joined by typing its address; the launcher and the Docker server image ([docs/multiplayer.md](docs/multiplayer.md), [docs/server.md](docs/server.md)).
 - **Settings, HUD, audio, and art** for all of the above.
+
+Team Deathmatch and the Testing Area stay in the code for the tests that need a
+plain match or a plain scene. No menu offers them.
 
 ## Cut on 2026-12-21, at the owner's request
 
@@ -29,6 +31,13 @@ owner asks.
   Big Cat, the barriers, doors, traps, perk machines, mystery crate, forge,
   alt ammo, and power-ups, and their netcode, navigation, art, and audio.
 - Warehouse, the map Zombies was played on.
+- Free-for-all, Gun Game, and Capture the Flag; Team Deathmatch and the Testing
+  Area as something to play; Free Roam.
+- Scorestreaks: the UAV, Counter-UAV, and Care Package, and the perks that only
+  served them (Hardline, Ghost, Hard Wired, Engineer).
+- XP, levels, and every unlock.
+- Weapon mounting.
+- Custom games: the game settings editor, its presets, and bots per team.
 - The level-building add-ons only Warehouse used, or nothing did: Cyclops
   Level Builder, FuncGodot with its TrenchBroom setup, and ProtonScatter.
 

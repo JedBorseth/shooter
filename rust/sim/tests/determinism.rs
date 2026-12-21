@@ -103,7 +103,6 @@ fn run(ticks: u32) -> Run {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: glam::Vec3::Y,
         };
         events.clear();
@@ -208,7 +207,6 @@ fn press_aim_changes_no_state() {
             ledge_low: false,
             vault: None,
             ladder: None,
-            mount: None,
             floor_normal: glam::Vec3::Y,
         };
         let mut q = p;

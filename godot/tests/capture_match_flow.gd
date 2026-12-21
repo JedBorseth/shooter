@@ -11,7 +11,6 @@ extends SceneTree
 
 const Scoreboard := preload("res://scripts/net/scoreboard.gd")
 const MatchBanner := preload("res://scripts/net/match_banner.gd")
-const XpSummary := preload("res://scripts/net/xp_summary.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
@@ -112,40 +111,6 @@ func _boards() -> void:
 	board.sections = _sections(true, [1, 4], [0, 2, 3])
 	await _frames(3)
 	await _shot("board_02_snd")
-	var rows := []
-	var everyone := NAMES + ENEMIES
-	for i in 8:
-		var bot := String(everyone[i]).begins_with("Bot")
-		(
-			rows
-			. append(
-				{
-					"cells":
-					[
-						everyone[i],
-						str(1800 - i * 190),
-						str(18 - i * 2),
-						str(3 + i),
-						"—" if bot else "45"
-					],
-					"me": i == 2,
-					"tag": "BOT" if bot else "",
-				}
-			)
-		)
-	board.title = "FREE-FOR-ALL  ·  FIRST TO 30 KILLS"
-	board.clock = "4:05"
-	board.sections = [
-		{
-			"name": "Every player for themselves",
-			"score": "",
-			"colour": UiTheme.TEXT,
-			"headings": ["Name", "Score", "Kills", "Deaths", "Ping"],
-			"rows": rows,
-		}
-	]
-	await _frames(3)
-	await _shot("board_03_ffa")
 	board.queue_free()
 
 
@@ -188,7 +153,7 @@ func _banners() -> void:
 	await _seconds(1.0)
 	await _shot("banner_05_callout")
 	banner.callout = "OVERTIME"
-	banner.callout_detail = "Next capture wins"
+	banner.callout_detail = "Break the tie"
 	banner.callout_colour = UiTheme.ACCENT
 	await _seconds(0.12)
 	await _shot("banner_06_callout_intro")
@@ -211,7 +176,6 @@ func _results() -> void:
 	banner.detail = "Score limit reached"
 	banner.footnote = "Next match  0:24"
 	banner.strip = strip
-	banner.bonus = 2530
 	await _seconds(0.16)
 	await _shot("result_01_victory_intro")
 	await _seconds(1.4)
@@ -222,7 +186,6 @@ func _results() -> void:
 	banner.detail = "Time limit reached"
 	strip.left.score = 37
 	strip.right.score = 52
-	banner.bonus = 650
 	banner.strip = {}
 	await _frames(2)
 	banner.strip = strip
@@ -234,7 +197,6 @@ func _results() -> void:
 	banner.detail = "Time limit reached"
 	strip.left.score = 40
 	strip.right.score = 40
-	banner.bonus = 900
 	await _seconds(1.2)
 	await _shot("result_04_draw")
 	# The results board under the banner, with the match report.
@@ -243,40 +205,13 @@ func _results() -> void:
 	banner.colour = TeamColours.ally
 	banner.detail = "Score limit reached"
 	banner.strip = {}
-	banner.bonus = -1
 	board.visible = true
 	board.top = 214.0
 	board.title = "TEAM DEATHMATCH  ·  FIRST TO 75 KILLS"
 	board.sections = _sections(false, [], [])
 	await _frames(2)
-	# As `tdm_hud.gd` places it: as wide as the board, 58 px off the bottom.
-	var report_w := maxf(board.panel_width(), 900.0)
-	var card: PanelContainer = XpSummary.new()
-	card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	card.offset_left = -report_w / 2.0
-	card.offset_right = report_w / 2.0
-	card.offset_top = -236.0
-	card.offset_bottom = -58.0
-	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_layer.add_child(card)
-	(
-		card
-		. show_summary(
-			{
-				"score": 1030,
-				"bonus": 1500,
-				"outcome": "win",
-				"xp_before": 10020,
-				"xp_after": 12550,
-				"kills": {"m4": 12, "m1911": 2},
-				"unlocks": Progression.unlocks_at(8),
-			}
-		)
-	)
 	await _seconds(0.9)
-	await _shot("result_05_board_filling")
-	await _seconds(1.6)
-	await _shot("result_06_board_report")
+	await _shot("result_05_board")
 
 
 ## The death card, then the killcams: after a death, a round's last kill, and

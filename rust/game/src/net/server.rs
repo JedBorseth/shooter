@@ -12,14 +12,10 @@
 //! server applies the damage, keeps score, and tells the players involved
 //! through reliable [`GameEvent`]s.
 //!
-//! It runs Team Deathmatch or Capture the Flag (`shooter_sim::tdm`): it puts
-//! each player on a team, keeps the match clock and the team scores, picks
-//! spawn points away from enemies, spawns players with the loadout they chose,
-//! and sends the roster, the match state, and the scoreboard as game events.
-//! In Capture the Flag it also runs the flags (`shooter_sim::ctf`): each
-//! team's flag sits at the map's `Flags` marker for that team (or among its
-//! spawn points), and the server decides every take, drop, return, and
-//! capture and tells everyone.
+//! It runs the match (`shooter_sim::tdm`): it puts each player on a team,
+//! keeps the match clock and the team scores, picks spawn points away from
+//! enemies, spawns players with the loadout they chose, and sends the roster,
+//! the match state, and the scoreboard as game events.
 //! In Hardpoint (`shooter_sim::hardpoint`) kills do not score; instead it
 //! rotates the live zone through the map's `Hardpoints`, scores the team that
 //! holds it, pays objective awards, and tells everyone which zone is live and
@@ -29,11 +25,6 @@
 //! team a point per owned flag every few seconds, pays objective awards,
 //! spawns players near their team's flags, and swaps sides at halftime.
 //!
-//! Or it runs Gun Game (`shooter_sim::gun_game`, `mode = "gungame"`): every
-//! player for themselves on the same match clock, everyone carrying only
-//! their weapon on the ladder. Kills swap a player's weapon for the next one
-//! on the spot, a fall takes one back, and the first player through the last
-//! weapon wins.
 //! Or it runs Search and Destroy (`shooter_sim::snd`, `--mode snd`): the
 //! match is played in rounds with one life each. Every round starts with
 //! everyone back at their side of the map (attackers on side 0, defenders on
@@ -67,14 +58,10 @@ use godot::classes::{
 use godot::global::Error;
 use godot::prelude::*;
 use shooter_sim::bot::Skill;
-use shooter_sim::care_package;
 use shooter_sim::chat::{self, ChatLimiter};
 use shooter_sim::class::{self, Class};
-use shooter_sim::ctf::{self, FlagEvent, FlagPlayer, FlagRules, FlagState, Flags};
-use shooter_sim::custom;
 use shooter_sim::domination::{self, BotGoal, DominationRules, DominationState, FlagPoint};
 use shooter_sim::equipment;
-use shooter_sim::gun_game::{self, Progress, Step};
 use shooter_sim::hardpoint::{self, HardpointRules, HardpointState, HillTime, Holder, Zone};
 use shooter_sim::hitbox::clock::{BodyClock, BodyState};
 use shooter_sim::killcam::{self, KillRecord};
@@ -84,17 +71,16 @@ use shooter_sim::net::input_queue::InputQueue;
 use shooter_sim::net::integrity::{self, Flag, PacketLimit, Verdict, Watch};
 use shooter_sim::net::lag::{self, LagHistory, Pellet, Target, TargetHit};
 use shooter_sim::net::protocol::{
-    self, AirView, Baseline, BlipView, ChargeStatus, ChargeView, ClientMessage, DominationView,
-    FlagPlay, FlagPointStatus, FlagPointView, FlagStatus, FlagView, GameEvent, MAX_CHARGE_SITES,
-    MAX_DOMINATION_FLAGS, MAX_EVENTS_PER_MESSAGE, MAX_HARDPOINT_ZONES, OwnState, PROTOCOL_VERSION,
-    PlayerView, Predicted, RadarView, ScavengerEvent, ScoreRow, ServerMessage, Snapshot,
-    StreakEvent, UseView, ZoneView,
+    self, Baseline, BlipView, ChargeStatus, ChargeView, ClientMessage, DominationView,
+    FlagPointStatus, FlagPointView, GameEvent, MAX_CHARGE_SITES, MAX_DOMINATION_FLAGS,
+    MAX_EVENTS_PER_MESSAGE, MAX_HARDPOINT_ZONES, OwnState, PROTOCOL_VERSION, PlayerView, Predicted,
+    ScavengerEvent, ScoreRow, ServerMessage, Snapshot, UseView, ZoneView,
 };
 use shooter_sim::net::query::{ServerInfo, query_port_for};
 use shooter_sim::net::snapshot_history::SnapshotHistory;
 use shooter_sim::net::subtick;
 use shooter_sim::net::{CHANNEL_COUNT, DEFAULT_PORT, MAX_PLAYERS, TICK_DT, TICK_RATE, Tick};
-use shooter_sim::perk::{self, Perk, Perks};
+use shooter_sim::perk::{Perk, Perks};
 use shooter_sim::player::{self, PlayerEvent, PlayerInput, PlayerParams, PlayerState};
 use shooter_sim::radar::Radar;
 use shooter_sim::scavenger;
@@ -104,7 +90,6 @@ use shooter_sim::snd::{
     Charge, ChargeContext, ChargeEvent, ChargePlayer, ChargeState, Headcount, RoundEnd, RoundPhase,
     RoundRecord, RoundState, RoundTransition, Site, SndRules, UseKind,
 };
-use shooter_sim::streak::{self, Loadout, Sky, Streak, StreakState};
 use shooter_sim::tdm::{
     self, MatchRules, MatchState, Mode, Period, Phase, SpawnPoint, SpawnRules, Team, Threat,
     Transition,
@@ -113,7 +98,7 @@ use shooter_sim::weapon::{self, CombatEvent, CombatState, WeaponId};
 use shooter_sim::{Vec2, Vec3, rng};
 
 use super::bots::{
-    BotAircraft, BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotSmoke, BotWorld,
+    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotSmoke, BotWorld,
     ObjectiveKind, RadarDot, THROW_CHECKS_PER_TICK, bake_area,
 };
 use super::match_log::{MatchLog, RoundLog};
@@ -146,14 +131,8 @@ const RECENT_DEATH_SECONDS: u32 = 5;
 const SCOREBOARD_INTERVAL: Tick = TICK_RATE;
 /// Height of the point enemies must see for a spawn to count as watched.
 const SPAWN_CHECK_HEIGHT: f32 = 1.5;
-/// Fewest seconds a dead player waits to respawn in Capture the Flag.
-const CTF_RESPAWN_SECONDS: f32 = 5.0;
-/// Farthest below a carrier's feet a dropped flag looks for the floor.
-const FLAG_DROP_FALL: f32 = 12.0;
-/// Seconds a Capture the Flag defender bot holds one spot near its flag.
-const DEFEND_SPOT_SECONDS: u32 = 7;
-/// Metres from its flag a defender bot patrols.
-const DEFEND_RADIUS: f32 = 6.0;
+/// Farthest below a carrier's feet a dropped charge looks for the floor.
+const CHARGE_DROP_FALL: f32 = 12.0;
 /// In Hardpoint, the live zone counts as this many enemies standing at its
 /// centre when choosing a spawn, so nobody spawns on the hill.
 const ZONE_SPAWN_THREATS: usize = 2;
@@ -171,9 +150,6 @@ const COVER_SMOKE_OUT: f32 = 5.0;
 /// plants at one in two.
 const FAKE_PLANT: f32 = 0.2;
 const FAKE_DEFUSE: f32 = 0.5;
-/// How far from a flag carrier its escorts keep, nearest and farthest, in
-/// metres (Black Ops 2: 64 to 512 units).
-const ESCORT_RING: (f32, f32) = (2.0, 10.0);
 /// Enemies this far past an objective's edge (a flag's circle, a zone's
 /// box) are worth a grenade, in metres (Black Ops 2: 384 units).
 const OBJECTIVE_GRENADE_REACH: f32 = 9.75;
@@ -242,9 +218,7 @@ pub struct NetServer {
     /// queries off.
     #[export]
     query_port: i32,
-    /// Points a team needs to win: kills in Team Deathmatch, captures in
-    /// Capture the Flag, points in Hardpoint and Domination. 0 uses the
-    /// mode's usual limit.
+    /// Points a team needs to win. 0 uses the mode's usual limit.
     #[export]
     score_limit: i32,
     /// Minutes of play before the team ahead wins.
@@ -255,16 +229,11 @@ pub struct NetServer {
     /// servers that should just run).
     #[export]
     auto_start: bool,
-    /// The game: "tdm" (Team Deathmatch), "ctf" (Capture the Flag),
-    /// "hardpoint", "dom" (Domination), "gungame", or "snd" (Search and
-    /// Destroy).
+    /// The game: "hardpoint", "snd" (Search and Destroy), "dom"
+    /// (Domination), or "tdm" (Team Deathmatch, for tests).
     #[export]
     #[init(val = GString::from("tdm"))]
     mode: GString,
-    /// Gun Game: kills a player needs with each weapon to move up.
-    #[export]
-    #[init(val = 2)]
-    kills_per_weapon: i32,
     /// Search and Destroy: rounds a team needs to win the match.
     #[export]
     #[init(val = 6)]
@@ -283,26 +252,6 @@ pub struct NetServer {
     /// away, and counted (`bandwidth_report`).
     #[export]
     bandwidth_probe_rtt_ms: f32,
-    /// The host's custom game settings, in the text form
-    /// `shooter_sim::custom::Settings::parse` reads ("hardcore=on,ff=reflect");
-    /// empty for the normal rules.
-    #[export]
-    custom_settings: GString,
-    /// The custom settings in force, parsed from `custom_settings`.
-    custom: custom::Settings,
-    /// Bots on each team, as "ALLIES,ENEMIES" ("3,6"), for custom games:
-    /// each team keeps exactly that many, and players do not take their
-    /// places. Empty: `bots` fill both teams evenly, each player taking a
-    /// bot's place. Free-for-all modes count both as one number.
-    #[export]
-    team_bots: GString,
-    /// Each team's bot difficulty, as "ALLIES,ENEMIES" ("easy,hard");
-    /// empty for `bot_skill` on both.
-    #[export]
-    team_bot_skill: GString,
-    /// `team_bots` and `team_bot_skill`, parsed when the server starts.
-    bots_per_team: Option<[u8; tdm::TEAM_COUNT]>,
-    team_skills: [Option<Skill>; tdm::TEAM_COUNT],
 
     host: Option<Gd<ENetConnection>>,
     clients: Vec<ClientSlot>,
@@ -360,10 +309,6 @@ pub struct NetServer {
     scavenger: scavenger::Packs,
     /// Who shows on whose minimap (`shooter_sim::radar`).
     radar: Radar,
-    /// The UAVs and Counter-UAVs up (`shooter_sim::streak`).
-    sky: Sky,
-    /// Care Packages called in and not yet taken (`shooter_sim::care_package`).
-    crates: care_package::Crates,
     /// The map's lanes for bots to follow (`BotLanes`), from one side to the other.
     bot_lanes: Vec<Vec<Vector3>>,
     /// Tick of the next scoreboard update.
@@ -371,11 +316,6 @@ pub struct NetServer {
     /// The navigation mesh bots walk, when they play.
     navigation: Option<BotNavigation>,
     navigation_pending: bool,
-    /// Capture the Flag: both flags (none in Team Deathmatch).
-    flags: Option<Flags>,
-    flag_rules: FlagRules,
-    /// The map's flag bases, if it marks them.
-    flag_homes: Option<[Vec3; tdm::TEAM_COUNT]>,
     /// Hardpoint: the map's zones in rotation order, the live one, and who
     /// holds it.
     zones: Vec<Zone>,
@@ -428,8 +368,6 @@ struct ClientSlot {
     ready: bool,
     /// The class for the next spawn, checked when it arrived.
     class: Class,
-    /// The scorestreaks for the next spawn.
-    streaks: Loadout,
     /// Chat rate limit.
     chat: ChatLimiter,
     /// Packet rate and garbage limits (`integrity`).
@@ -466,21 +404,12 @@ struct Avatar {
     hit_part: u8,
     /// Stride phase and reload and mantle progress, sent in snapshots.
     clock: BodyClock,
-    /// Gun Game: this player's place on the weapon ladder.
-    progress: Progress,
     /// Hardpoint: time in the live zone this match.
     hill: HillTime,
     /// Holding interact, as of the last input applied.
     interact: bool,
     /// Aim, view tick, and input flow heuristics (`integrity`).
     watch: Watch,
-    /// Scorestreaks (`shooter_sim::streak`): the three this life counts
-    /// toward, the ones chosen for the next spawn, the count and what is
-    /// held, and the score already counted.
-    streak_loadout: Loadout,
-    streak_wanted: Loadout,
-    streaks: StreakState,
-    streak_seen: u32,
 }
 
 /// A shot fired this tick, waiting to be checked.
@@ -587,9 +516,6 @@ impl INode3D for NetServer {
             self.probe = Some(Probe::new(f64::from(self.bandwidth_probe_rtt_ms)));
         }
         self.game = match Mode::parse(&self.mode.to_string()) {
-            Some(Mode::GunGame(_)) => Mode::GunGame(gun_game::Rules {
-                kills_per_weapon: self.kills_per_weapon.clamp(1, 255) as u8,
-            }),
             Some(mode) => mode,
             None => {
                 godot_warn!(
@@ -599,23 +525,15 @@ impl INode3D for NetServer {
                 Mode::TeamDeathmatch
             }
         };
-        self.custom = self.read_custom_settings();
-        if let Some(rounds) = self.custom.rounds_to_win {
-            self.rounds_to_win = i32::from(rounds.max(1));
-        }
         let score_limit = match self.score_limit {
             limit if limit > 0 => limit as u32,
             _ => self.game.default_score_limit(),
         };
-        self.rules = self.custom.match_rules(
-            &self.game,
-            MatchRules {
-                score_limit,
-                time_limit: Some(self.time_limit_minutes.max(0.1) * 60.0),
-                ..MatchRules::default()
-            },
-        );
-        self.params.health = self.custom.health_params(self.params.health);
+        self.rules = MatchRules {
+            score_limit,
+            time_limit: Some(self.time_limit_minutes.max(0.1) * 60.0),
+            ..MatchRules::default()
+        };
         if self.game == Mode::SearchAndDestroy {
             // Rounds won are the score, and there is no match clock.
             self.snd_rules = SndRules {
@@ -633,35 +551,9 @@ impl INode3D for NetServer {
             self.game.label()
         );
         self.spawn_rules = SpawnRules::for_mode(&self.game);
-        if self.game == Mode::CaptureTheFlag {
-            // Longer than Team Deathmatch, so clearing a base buys time to
-            // take its flag before the defenders are back.
-            self.respawn_delay = self.respawn_delay.max(CTF_RESPAWN_SECONDS);
-        }
-        if let Some(seconds) = self.custom.respawn_delay {
-            self.respawn_delay = f32::from(seconds);
-        }
         self.load_map();
         if self.spawn_points.is_empty() {
             self.spawn_points = fallback_spawns(self.spawn);
-        }
-        if self.game.free_for_all() {
-            // Every spawn is anyone's: no sides without teams.
-            for point in &mut self.spawn_points {
-                point.team = None;
-            }
-        }
-        if self.game == Mode::CaptureTheFlag {
-            let homes = self
-                .flag_homes
-                .unwrap_or_else(|| fallback_flag_homes(&self.spawn_points));
-            self.flags = Some(Flags::new(homes));
-            godot_print!(
-                "server: flags at {} and {}, first to {} captures",
-                to_godot(homes[0]),
-                to_godot(homes[1]),
-                self.rules.score_limit
-            );
         }
         self.hardpoint_rules = HardpointRules::default();
         self.hardpoint = HardpointState::new(&self.hardpoint_rules);
@@ -716,15 +608,6 @@ impl INode3D for NetServer {
         self.host = Some(host);
 
         let skill = Skill::parse(&self.bot_skill.to_string());
-        self.read_team_bots(skill);
-        if let Some(per_team) = self.bots_per_team {
-            // Custom games: each team's own number and difficulty.
-            self.navigation_pending =
-                per_team.iter().sum::<u8>() > 0 && self.team_skills.iter().any(Option::is_some);
-            self.balance_bots();
-            self.start_query_responder();
-            return;
-        }
         // CSG builds its collision a frame after entering the tree, so the
         // navigation mesh bakes on an early tick (`physics_process`).
         self.navigation_pending = skill.is_some() && self.bots > 0;
@@ -787,11 +670,9 @@ impl INode3D for NetServer {
         }
         let modes = profile::scope("server/modes");
         self.update_charge();
-        self.update_flags();
         self.update_hardpoint();
         self.update_domination();
         self.update_scavenger();
-        self.update_streaks();
         self.update_match();
         drop(modes);
         self.tick += 1;
@@ -826,33 +707,11 @@ impl INode3D for NetServer {
 }
 
 impl NetServer {
-    /// The custom settings this server runs: `custom_settings` parsed, or
-    /// the normal rules when they do not parse.
-    fn read_custom_settings(&self) -> custom::Settings {
-        let text = self.custom_settings.to_string();
-        if text.trim().is_empty() {
-            return custom::Settings::default();
-        }
-        match custom::Settings::parse(&text) {
-            Ok(settings) => {
-                godot_print!("server: custom settings: {}", settings.to_text());
-                settings
-            }
-            Err(error) => {
-                godot_warn!("server: custom settings ignored: {error}");
-                custom::Settings::default()
-            }
-        }
-    }
-
     /// A player asks to change teams in the lobby: they move to the other team and respawn there, and the bots
-    /// even out. Only before the countdown, and only in team modes.
+    /// even out. Only before the countdown.
     fn switch_team(&mut self, index: usize) {
         let client = &self.clients[index];
-        if client.player.is_none()
-            || self.match_state.phase != Phase::Lobby
-            || self.game.free_for_all()
-        {
+        if client.player.is_none() || self.match_state.phase != Phase::Lobby {
             return;
         }
         let Some(id) = client.player else { return };
@@ -865,19 +724,17 @@ impl NetServer {
         let team = avatar.team;
         self.broadcast_event(&joined);
         self.respawn(id, None, false);
-        if self.bots_per_team.is_none() {
-            // A bot of the team they joined makes way, and the bots refill
-            // the team they left.
-            let bot = self
-                .avatars
-                .iter()
-                .filter(|a| a.bot && a.team == team)
-                .map(|a| a.id)
-                .max();
-            if let Some(bot) = bot {
-                self.despawn_avatar(bot);
-                self.broadcast_event(&GameEvent::Left { id: bot });
-            }
+        // A bot of the team they joined makes way, and the bots refill the
+        // team they left.
+        let bot = self
+            .avatars
+            .iter()
+            .filter(|a| a.bot && a.team == team)
+            .map(|a| a.id)
+            .max();
+        if let Some(bot) = bot {
+            self.despawn_avatar(bot);
+            self.broadcast_event(&GameEvent::Left { id: bot });
         }
         self.balance_bots();
         self.next_scoreboard = self.tick;
@@ -957,13 +814,6 @@ impl NetServer {
         d
     }
 
-    /// Players currently in the game, bots included.
-    /// The custom settings in force (as `NetClient.custom_settings`).
-    #[func]
-    fn custom_rules(&self) -> VarDictionary {
-        super::client::custom_dict(&self.custom)
-    }
-
     /// Seconds a dead player waits to respawn.
     #[func]
     fn respawn_seconds(&self) -> f32 {
@@ -1019,15 +869,6 @@ impl NetServer {
             .map_or(-1, |a| i64::from(a.score.kills))
     }
 
-    /// A player's place on the Gun Game ladder (tests), or -1 if absent.
-    #[func]
-    fn player_level(&self, id: i32) -> i32 {
-        self.avatars
-            .iter()
-            .find(|a| i32::from(a.id) == id)
-            .map_or(-1, |a| i32::from(a.progress.level))
-    }
-
     /// The weapon key a player holds (tests), or "" if absent.
     #[func]
     fn player_weapon(&self, id: i32) -> GString {
@@ -1039,8 +880,8 @@ impl NetServer {
             })
     }
 
-    /// The winner of the match that just ended: a team, or a player id in
-    /// free-for-all modes; -1 for a draw or no result yet.
+    /// The winning team of the match that just ended; -1 for a draw or no
+    /// result yet.
     #[func]
     fn match_winner(&self) -> i32 {
         match self.match_state.phase {
@@ -1049,7 +890,7 @@ impl NetServer {
         }
     }
 
-    /// "tdm", "ctf", "hardpoint", "gungame", or "snd".
+    /// "hardpoint", "snd", "dom", or "tdm".
     #[func]
     fn game_mode(&self) -> GString {
         GString::from(self.game.key())
@@ -1082,7 +923,7 @@ impl NetServer {
         GString::from(match self.match_state.period {
             Period::Regulation => "regulation",
             Period::SecondHalf => "second_half",
-            Period::Overtime { .. } => "overtime",
+            Period::Overtime => "overtime",
         })
     }
 
@@ -1136,33 +977,6 @@ impl NetServer {
         }
     }
 
-    /// Capture the Flag (tests and debugging): where team `team`'s flag is,
-    /// "home", "carried", or "dropped", or "" in other modes.
-    #[func]
-    fn flag_status(&self, team: i32) -> GString {
-        let Some(flags) = &self.flags else {
-            return GString::new();
-        };
-        let Ok(team) = Team::try_from(team) else {
-            return GString::new();
-        };
-        GString::from(match flags.flag(team).state {
-            FlagState::Home => "home",
-            FlagState::Carried { .. } => "carried",
-            FlagState::Dropped { .. } => "dropped",
-        })
-    }
-
-    /// Capture the Flag (tests): where team `team`'s flag's base is now (the
-    /// other team's in the second half), or the origin in other modes.
-    #[func]
-    fn flag_home(&self, team: i32) -> Vector3 {
-        match (&self.flags, Team::try_from(team)) {
-            (Some(flags), Ok(team)) => to_godot(flags.flag(team).home),
-            _ => Vector3::ZERO,
-        }
-    }
-
     /// Captures a player has made this match (tests), or -1 if absent.
     #[func]
     fn player_captures(&self, id: i32) -> i64 {
@@ -1173,7 +987,7 @@ impl NetServer {
     }
 
     /// A player's match so far (the bot bench): `team`, `bot`, `score`,
-    /// `kills`, `deaths`, `captures`, `returns`, and `defends`. Empty if
+    /// `kills`, `deaths`, `captures`, `defuses`, and `defends`. Empty if
     /// absent.
     #[func]
     fn player_stats(&self, id: i32) -> VarDictionary {
@@ -1187,7 +1001,7 @@ impl NetServer {
             "kills" => i64::from(a.score.kills),
             "deaths" => i64::from(a.score.deaths),
             "captures" => i64::from(a.score.captures),
-            "returns" => i64::from(a.score.returns),
+            "defuses" => i64::from(a.score.defuses),
             "defends" => i64::from(a.score.defends),
         }
     }
@@ -1251,92 +1065,6 @@ impl NetServer {
         }
     }
 
-    /// The scorestreaks player `id` holds, oldest first, as keys (tests).
-    #[func]
-    fn streaks_held(&self, id: i32) -> PackedStringArray {
-        self.avatars
-            .iter()
-            .find(|a| i32::from(a.id) == id)
-            .map(|a| {
-                a.streaks
-                    .held
-                    .iter()
-                    .map(|s| GString::from(s.key()))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// Player `id`'s count toward their next scorestreak (tests).
-    #[func]
-    fn streak_progress(&self, id: i32) -> i32 {
-        self.avatars
-            .iter()
-            .find(|a| i32::from(a.id) == id)
-            .map_or(0, |a| a.streaks.progress as i32)
-    }
-
-    /// Debug: player `id` holds scorestreak `key` as if earned (tests).
-    #[func]
-    fn debug_give_streak(&mut self, id: i32, key: GString) {
-        let Some(streak) = Streak::by_key(&key.to_string()) else {
-            return;
-        };
-        if let Some(avatar) = self.avatars.iter_mut().find(|a| i32::from(a.id) == id) {
-            avatar.streaks.hold(streak);
-        }
-    }
-
-    /// The Care Packages out, as dictionaries with `id`, `owner`,
-    /// `position`, `landed`, and `contents` (tests).
-    #[func]
-    fn crates(&self) -> Array<VarDictionary> {
-        self.crates
-            .list
-            .iter()
-            .map(|c| {
-                let mut d = VarDictionary::new();
-                d.set("id", i32::from(c.id));
-                d.set("owner", i32::from(c.owner));
-                d.set("position", to_godot(c.at));
-                d.set("landed", c.landed(self.tick));
-                d.set("contents", c.contents.key());
-                d
-            })
-            .collect()
-    }
-
-    /// Debug: player `id` brings the streaks `keys` from now on (tests).
-    #[func]
-    fn debug_set_streaks(&mut self, id: i32, keys: PackedStringArray) {
-        let mut slots = [None; 3];
-        for (slot, key) in slots.iter_mut().zip(keys.as_slice()) {
-            *slot = Streak::by_key(&key.to_string());
-        }
-        let loadout = Loadout(slots).sorted();
-        if let Some(avatar) = self.avatars.iter_mut().find(|a| i32::from(a.id) == id) {
-            avatar.streak_loadout = loadout;
-            avatar.streak_wanted = loadout;
-        }
-    }
-
-    /// Debug: player `id` calls in their held streak `key` (tests).
-    #[func]
-    fn debug_use_streak(&mut self, id: i32, key: GString) {
-        if let (Ok(id), Some(streak)) = (u8::try_from(id), Streak::by_key(&key.to_string())) {
-            let _ = self.use_streak(id, streak);
-        }
-    }
-
-    /// Whether player `id`'s minimap is jammed (tests).
-    #[func]
-    fn radar_jammed(&self, id: i32) -> bool {
-        self.avatars
-            .iter()
-            .find(|a| i32::from(a.id) == id)
-            .is_some_and(|a| self.radar_view(a).jammed)
-    }
-
     /// Debug: player `id`'s inputs hold the trigger while `held`, whatever
     /// they send (tests).
     #[func]
@@ -1355,7 +1083,6 @@ impl NetServer {
             return PackedInt32Array::new();
         };
         self.radar_view(avatar)
-            .blips
             .iter()
             .map(|b| i32::from(b.id))
             .collect()
@@ -1582,30 +1309,6 @@ impl NetServer {
         }
     }
 
-    /// The UAVs and Counter-UAVs up (tests), as dictionaries with `id`,
-    /// `streak`, `owner`, `side`, `position` now, `position_in_1s`, and
-    /// `damage`.
-    #[func]
-    fn aircraft(&self) -> Array<VarDictionary> {
-        self.sky
-            .aircraft(self.tick)
-            .map(|(a, at)| {
-                let mut d = VarDictionary::new();
-                d.set("id", i32::from(a.id));
-                d.set("streak", a.streak.key());
-                d.set("owner", i32::from(a.owner));
-                d.set("side", i32::from(a.side));
-                d.set("position", to_godot(at));
-                d.set(
-                    "position_in_1s",
-                    to_godot(self.sky.position(a, self.tick + TICK_RATE)),
-                );
-                d.set("damage", a.damage);
-                d
-            })
-            .collect()
-    }
-
     /// Debug: turns a bot to face `point` level (tests).
     #[func]
     fn debug_bot_face(&mut self, id: i32, point: Vector3) {
@@ -1686,8 +1389,8 @@ impl NetServer {
             .map_or(-1.0, |a| a.predicted.state.health)
     }
 
-    /// Points a team has this match: kills, captures in Capture the Flag,
-    /// Hardpoint points, or rounds won in Search and Destroy.
+    /// Points a team has this match: kills in Team Deathmatch, rounds won
+    /// in Search and Destroy.
     #[func]
     fn team_score(&self, team: i32) -> i64 {
         usize::try_from(team)
@@ -1748,19 +1451,9 @@ impl NetServer {
         }
         self.spawn_points = map_spawns(&map);
         self.bot_lanes = map_lanes(&map);
-        self.flag_homes = map_flags(&map);
         self.zones = map_zones(&map);
         self.dom_points = map_dom_points(&map);
         (self.charge_site_names, self.charge_sites) = map_charge_sites(&map).into_iter().unzip();
-        // The UAVs and Counter-UAVs circle over everywhere players spawn,
-        // walk, and fight (as the bots' navigation does).
-        let points = self.play_points();
-        if let Some(first) = points.first() {
-            let (min, max) = points.iter().fold((*first, *first), |(min, max), p| {
-                (min.coord_min(*p), max.coord_max(*p))
-            });
-            self.sky.orbit = streak::Orbit::over(to_sim(min), to_sim(max));
-        }
         for name in CLIENT_ONLY_NODES {
             if let Some(node) = map.get_node_or_null(name) {
                 node.free();
@@ -1793,7 +1486,6 @@ impl NetServer {
                     outbox: Vec::new(),
                     ready: false,
                     class: Class::default(),
-                    streaks: Loadout::default(),
                     chat: ChatLimiter::default(),
                     limit: PacketLimit::new(self.tick),
                     kicked: false,
@@ -1910,34 +1602,15 @@ impl NetServer {
             snapshot_interval: self.snapshot_interval.clamp(1, 255) as u8,
             mode: self.game,
             server_build: crate::build_info::BUILD.to_owned(),
-            custom: self.custom,
         };
         transport::send_reliable(&mut peer, &welcome.encode(&[]));
         // Everyone already here, then the newcomer for everyone.
         let roster: Vec<GameEvent> = self.avatars.iter().map(joined_event).collect();
         self.clients[index].outbox.extend(roster);
         self.spawn_avatar(id, false, &name, class, None);
-        let streaks = self.clients[index].streaks;
-        if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id) {
-            avatar.streak_wanted = streaks;
-            avatar.streak_loadout = streaks;
-        }
-        self.send_streaks(id);
-        let sky = self.sky_event();
-        self.send_event(id, sky);
-        for crate_ in self.crates.list.clone() {
-            self.send_event(id, crate_incoming(&crate_));
-            if crate_.capture.is_some() {
-                let capture = self.crate_capture_event(crate_.id);
-                self.send_event(id, capture);
-            }
-        }
         self.balance_bots();
         let event = self.match_event();
         self.send_event(id, event);
-        if let Some(event) = self.flags_event() {
-            self.send_event(id, event);
-        }
         if !self.zones.is_empty() {
             let zones = self.zones_event();
             self.send_event(id, zones);
@@ -2009,12 +1682,6 @@ impl NetServer {
                 }
                 self.apply_class(index, class);
             }
-            ClientMessage::Streaks(loadout) => self.apply_streaks(index, loadout),
-            ClientMessage::UseStreak(streak) => {
-                if let Some(id) = self.clients[index].player {
-                    let _ = self.use_streak(id, streak);
-                }
-            }
             ClientMessage::Chat { text, team } => self.relay_chat(index, &text, team),
             ClientMessage::SkipKillcam => self.skip_killcam(index),
             ClientMessage::SwitchTeam => self.switch_team(index),
@@ -2026,32 +1693,18 @@ impl NetServer {
     fn apply_class(&mut self, index: usize, class: Class) {
         self.clients[index].class = class;
         let freeze = self.round.is_some_and(|r| r.phase == RoundPhase::Freeze);
-        let gun_game = matches!(self.game, Mode::GunGame(_));
         if let Some(id) = self.clients[index].player
             && let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id)
         {
             avatar.class = class;
-            let class = self.custom.loadouts.restrict(class);
             // During a round's freeze a new class applies at once.
-            if freeze && !gun_game && avatar.predicted.state.alive() {
+            if freeze && avatar.predicted.state.alive() {
                 let movement = avatar.predicted.state.movement;
                 avatar.predicted.state = PlayerState::new(loadout_for(&class));
                 avatar.predicted.state.movement = movement;
                 avatar.predicted.state.combat = class.combat().first_draw();
                 avatar.predicted.state.perks = class.perks;
             }
-        }
-    }
-
-    /// Applies the scorestreaks the client asked for: each streak once,
-    /// cheapest first, from the next spawn, as Black Ops 2's do.
-    fn apply_streaks(&mut self, index: usize, loadout: Loadout) {
-        let loadout = loadout.sorted();
-        self.clients[index].streaks = loadout;
-        if let Some(id) = self.clients[index].player
-            && let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id)
-        {
-            avatar.streak_wanted = loadout;
         }
     }
 
@@ -2074,8 +1727,7 @@ impl NetServer {
     }
 
     /// Passes a chat message on, cleaned and rate limited: to everyone, or to
-    /// the sender's team (in Free-for-all, a team message reaches only the
-    /// sender).
+    /// the sender's team.
     fn relay_chat(&mut self, index: usize, text: &str, team: bool) {
         let Some(from) = self.clients[index].player else {
             return;
@@ -2094,11 +1746,11 @@ impl NetServer {
         let Some(sender) = self.avatars.iter().find(|a| a.id == from) else {
             return;
         };
-        let side = self.side(sender);
+        let side = sender.team;
         let recipients: Vec<u8> = self
             .avatars
             .iter()
-            .filter(|a| self.side(a) == side)
+            .filter(|a| a.team == side)
             .map(|a| a.id)
             .collect();
         for id in recipients {
@@ -2128,38 +1780,11 @@ impl NetServer {
         class: Class,
         brain: Option<BotBrain>,
     ) {
-        self.spawn_avatar_on(id, bot, name, class, brain, None);
-    }
-
-    /// `spawn_avatar` on `team`, or with `None` on the team that needs them.
-    fn spawn_avatar_on(
-        &mut self,
-        id: u8,
-        bot: bool,
-        name: &str,
-        class: Class,
-        brain: Option<BotBrain>,
-        team: Option<Team>,
-    ) {
         let mut counts = [0; tdm::TEAM_COUNT];
         for avatar in &self.avatars {
-            // With bots per team, players even out among themselves: the
-            // bots are each team's own.
-            if self.bots_per_team.is_none() || !avatar.bot {
-                counts[usize::from(avatar.team)] += 1;
-            }
+            counts[usize::from(avatar.team)] += 1;
         }
-        // Without teams everyone is on team 0.
-        let team = if self.game.free_for_all() {
-            0
-        } else if let Some(team) = team {
-            team.min(1)
-        } else if self.bots_per_team.is_some() {
-            // The first player is on the first team (the allies).
-            tdm::assign_team(counts, 0)
-        } else {
-            tdm::assign_team(counts, u8::from(bot))
-        };
+        let team = tdm::assign_team(counts, u8::from(bot));
         let mut parts = body::build_body(&format!("Player{id}"));
         self.base_mut().add_child(&parts.body);
         let predicted = Predicted {
@@ -2187,25 +1812,16 @@ impl NetServer {
             hit_heading: 0,
             hit_part: 0,
             clock: BodyClock::default(),
-            progress: Progress::default(),
             hill: HillTime::default(),
             interact: false,
             watch: Watch::default(),
-            // Bots bring every streak there is (Call of Duty's bots bring
-            // a fixed set).
-            streak_loadout: if bot { BOT_STREAKS } else { Loadout::default() },
-            streak_wanted: if bot { BOT_STREAKS } else { Loadout::default() },
-            streaks: StreakState::default(),
-            streak_seen: 0,
         });
         let event = joined_event(self.avatars.last().expect("just pushed"));
         self.broadcast_event(&event);
-        // Before a match the team starts together; during one, or without
-        // teams, somewhere safe. In a Search and Destroy round, at their
+        // Before a match the team starts together; during one, somewhere safe. In a Search and Destroy round, at their
         // side: joiners in a round's freeze play it, and later ones wait for
         // the next round.
-        let start =
-            (!self.match_state.scoring() && !self.game.free_for_all()) || self.round.is_some();
+        let start = !self.match_state.scoring() || self.round.is_some();
         let slot = counts[usize::from(team)];
         // A joiner's first spawn is their first of the game.
         self.respawn(id, start.then_some(slot), true);
@@ -2219,12 +1835,12 @@ impl NetServer {
     }
 
     /// The side of the map `team` plays from: their own, except in Search
-    /// and Destroy, where the attackers take side 0, and in Domination's and
-    /// Capture the Flag's second half, when the teams have swapped.
+    /// and Destroy, where the attackers take side 0, and in Domination's
+    /// second half, when the teams have swapped.
     fn side_of(&self, team: Team) -> Team {
         match self.round {
             Some(round) => round.side_of(team),
-            None if self.dom.swapped || self.flags.is_some_and(|f| f.swapped()) => 1 - team.min(1),
+            None if self.dom.swapped => 1 - team.min(1),
             None => team,
         }
     }
@@ -2242,14 +1858,12 @@ impl NetServer {
     fn play_points(&self) -> Vec<Vector3> {
         let spawns = self.spawn_points.iter().map(|s| to_godot(s.position));
         let lanes = self.bot_lanes.iter().flatten().copied();
-        let flags = self.flag_homes.iter().flatten().map(|p| to_godot(*p));
         let zones = self.zones.iter().map(|z| to_godot(z.center));
         let dom = self.dom_points.iter().map(|f| to_godot(f.center));
         let sites = self.charge_sites.iter().map(|s| to_godot(s.center));
         std::iter::once(self.spawn)
             .chain(spawns)
             .chain(lanes)
-            .chain(flags)
             .chain(zones)
             .chain(dom)
             .chain(sites)
@@ -2268,8 +1882,7 @@ impl NetServer {
     }
 
     /// Brings everyone back at their side's start spawns, in join order, at
-    /// the start of a match or a round. Without teams, each player spawns
-    /// somewhere away from the others.
+    /// the start of a match or a round.
     fn respawn_all_at_start(&mut self) {
         self.recent_deaths.clear();
         // And no Scavenger packs.
@@ -2279,13 +1892,12 @@ impl NetServer {
         // A fresh match or round starts with no grenades about.
         self.grenades.clear();
         self.smokes.clear();
-        let free_for_all = self.game.free_for_all();
         let mut slots = [0; tdm::TEAM_COUNT];
         let mut order: Vec<(Team, u8)> = self.avatars.iter().map(|a| (a.team, a.id)).collect();
         order.sort_unstable();
         for (team, id) in order {
             let slot = &mut slots[usize::from(team)];
-            self.respawn(id, (!free_for_all).then_some(*slot), true);
+            self.respawn(id, Some(*slot), true);
             *slot += 1;
         }
     }
@@ -2307,9 +1919,6 @@ impl NetServer {
             return;
         };
         let tick = self.tick;
-        let max_health = self.params.health.max_health;
-        let loadouts = self.custom.loadouts;
-        let gun_game = matches!(self.game, Mode::GunGame(_));
         let avatar = &mut self.avatars[index];
         if let Some(brain) = &mut avatar.brain {
             // Bots pick a default class every life, as Call of Duty's
@@ -2323,26 +1932,12 @@ impl NetServer {
             });
             brain.on_spawn(point.yaw, tick);
         }
-        // A custom game's loadout rule (pistols only, say).
-        let class = loadouts.restrict(avatar.class);
-        let mut state = if gun_game {
-            // Gun Game: the ladder's weapon and nothing else.
-            let weapon = gun_game::weapon(avatar.progress.level);
-            let mut state = PlayerState::new([weapon, weapon]);
-            state.combat = CombatState::only(weapon);
-            state
-        } else {
-            let mut state = PlayerState::new(loadout_for(&class));
-            state.combat = class.combat();
-            // Perks come with the class; Gun Game carries none.
-            state.perks = class.perks;
-            state
-        };
+        let mut state = PlayerState::new(loadout_for(&avatar.class));
+        state.combat = avatar.class.combat();
+        state.perks = avatar.class.perks;
         if first {
             state.combat = state.combat.first_draw();
         }
-        // A custom game's health (hardcore's 30).
-        state.health = max_health;
         avatar.predicted = Predicted {
             state,
             position: point.position,
@@ -2351,8 +1946,6 @@ impl NetServer {
         avatar.yaw = point.yaw;
         avatar.pitch = 0.0;
         avatar.spawned_at = tick;
-        avatar.streak_loadout = avatar.streak_wanted;
-        avatar.streak_seen = avatar.score.score;
         avatar.respawn_in = self.respawn_delay;
         avatar.killcam_since = None;
         body::place(&mut avatar.parts, &self.params.movement, &avatar.predicted);
@@ -2415,82 +2008,7 @@ impl NetServer {
         )
     }
 
-    /// Playing bots fill the teams up to the size the server started with
-    /// (its bots plus one player): each player who joins takes a bot's place,
-    /// and a bot comes back when a player leaves. Teams stay even.
-    /// Parses `team_bots` and `team_bot_skill`. Free-for-all modes take the
-    /// sum as `bots`, with the first difficulty.
-    fn read_team_bots(&mut self, skill: Option<Skill>) {
-        let pair = |text: &GString| -> Option<[String; 2]> {
-            let text = text.to_string();
-            let (a, b) = text.split_once(',')?;
-            Some([a.trim().to_owned(), b.trim().to_owned()])
-        };
-        let Some([a, b]) = pair(&self.team_bots) else {
-            return;
-        };
-        let (Ok(a), Ok(b)) = (a.parse::<u8>(), b.parse::<u8>()) else {
-            godot_warn!("server: team bots \"{}\" ignored", self.team_bots);
-            return;
-        };
-        let (a, b) = (a.min(11), b.min(12));
-        self.team_skills = match pair(&self.team_bot_skill) {
-            Some([x, y]) => [Skill::parse(&x).or(skill), Skill::parse(&y).or(skill)],
-            None => [skill, skill],
-        };
-        if self.game.free_for_all() {
-            self.bots = i32::from(a) + i32::from(b);
-            if let Some(first) = self.team_skills[0] {
-                self.bot_skill = GString::from(first.key());
-            }
-            return;
-        }
-        godot_print!("server: bots per team {a} and {b}");
-        self.bots_per_team = Some([a, b]);
-    }
-
-    /// Custom games: each team gets exactly its number of bots, at its
-    /// difficulty.
-    fn balance_team_bots(&mut self, per_team: [u8; tdm::TEAM_COUNT]) {
-        for team in 0..tdm::TEAM_COUNT as u8 {
-            let want = usize::from(per_team[usize::from(team)]);
-            loop {
-                let have: Vec<u8> = self
-                    .avatars
-                    .iter()
-                    .filter(|a| a.bot && a.team == team)
-                    .map(|a| a.id)
-                    .collect();
-                if have.len() > want {
-                    let id = *have.iter().max().expect("not empty");
-                    self.despawn_avatar(id);
-                    self.broadcast_event(&GameEvent::Left { id });
-                } else if have.len() < want {
-                    let Some(id) = (FIRST_BOT_ID..=u8::MAX)
-                        .find(|id| !self.avatars.iter().any(|a| a.id == *id))
-                    else {
-                        return;
-                    };
-                    let brain = self.team_skills[usize::from(team)].map(|skill| {
-                        BotBrain::new(
-                            skill,
-                            rng::hash(u32::from(id), self.tick.wrapping_add(self.bot_seed as u32)),
-                        )
-                    });
-                    let name = format!("Bot {}", id - FIRST_BOT_ID + 1);
-                    self.spawn_avatar_on(id, true, &name, Class::default(), brain, Some(team));
-                } else {
-                    break;
-                }
-                self.next_scoreboard = self.tick;
-            }
-        }
-    }
-
     fn balance_bots(&mut self) {
-        if let Some(per_team) = self.bots_per_team {
-            return self.balance_team_bots(per_team);
-        }
         let Some(skill) = Skill::parse(&self.bot_skill.to_string()) else {
             return;
         };
@@ -2536,12 +2054,6 @@ impl NetServer {
 
     fn despawn_avatar(&mut self, id: u8) {
         self.radar.forget(id);
-        for change in self.crates.forget(id) {
-            if let care_package::Change::Capture { id } = change {
-                let event = self.crate_capture_event(id);
-                self.broadcast_event(&event);
-            }
-        }
         if let Some(index) = self.avatars.iter().position(|a| a.id == id) {
             let avatar = self.avatars.swap_remove(index);
             avatar.parts.body.upcast::<Node>().queue_free();
@@ -2567,26 +2079,12 @@ impl NetServer {
             .iter()
             .map(|a| BotPlayer {
                 id: a.id,
-                team: self.side(a),
+                team: a.team,
                 alive: a.predicted.state.alive(),
                 feet: to_godot(a.predicted.position),
                 crouch: a.predicted.state.movement.crouch,
                 lane: a.brain.as_ref().and_then(|b| b.lane()),
                 perks: a.predicted.state.perks,
-            })
-            .collect();
-        // Scorestreak aircraft, and how each moves, for bots with launchers.
-        let bot_aircraft: Vec<BotAircraft> = self
-            .sky
-            .aircraft(tick)
-            .map(|(a, at)| {
-                let later = self.sky.position(a, tick + TICK_RATE / 10);
-                BotAircraft {
-                    id: a.id,
-                    side: a.side,
-                    position: to_godot(at),
-                    velocity: to_godot((later - at) * 10.0),
-                }
             })
             .collect();
         // Each team's own side, for bots' goals on the enemy's side.
@@ -2605,7 +2103,7 @@ impl NetServer {
             .iter()
             .map(|a| Fighter {
                 id: a.id,
-                side: self.side(a),
+                side: a.team,
                 alive: a.predicted.state.alive(),
                 spawned_at: a.spawned_at,
             })
@@ -2637,7 +2135,7 @@ impl NetServer {
             })
             .collect();
         let mut throw_checks = THROW_CHECKS_PER_TICK;
-        // What each bot's minimap shows, as a player's would (jamming too).
+        // What each bot's minimap shows, as a player's would.
         let bot_radar: Vec<(u8, Vec<RadarDot>)> = self
             .avatars
             .iter()
@@ -2646,7 +2144,6 @@ impl NetServer {
                 let floor = a.predicted.position.y;
                 let dots = self
                     .radar_view(a)
-                    .blips
                     .iter()
                     .map(|b| {
                         let at = b.position();
@@ -2663,7 +2160,6 @@ impl NetServer {
         self.update_snd_plan();
         let mut objectives = self.bot_objectives();
         self.scavenger_objectives(&mut objectives);
-        self.crate_objectives(&mut objectives);
         let frozen = self.frozen();
         // Planting and defusing hold the player still with the weapon away.
         let charge = self.charge;
@@ -2678,8 +2174,6 @@ impl NetServer {
             .base()
             .get_world_3d()
             .and_then(|world| world.get_direct_space_state());
-        // Gun Game hands out weapons by the ladder only.
-        let racks = !matches!(self.game, Mode::GunGame(_));
         drop(bot_world);
         let avatars = profile::scope("server/simulate/avatars");
         for avatar in &mut self.avatars {
@@ -2706,7 +2200,6 @@ impl NetServer {
                                 .iter()
                                 .find(|(id, _)| *id == avatar.id)
                                 .map_or(&[], |(_, dots)| dots.as_slice()),
-                            aircraft: &bot_aircraft,
                         };
                         let objective = objectives
                             .iter()
@@ -2775,7 +2268,7 @@ impl NetServer {
                 avatar.interact = input.interact;
                 // A pickup counts only from a rack in reach.
                 if let Some(weapon) = input.pickup
-                    && !(racks && pickup_in_reach(avatar, &input, weapon, &self.params))
+                    && !(pickup_in_reach(avatar, &input, weapon, &self.params))
                 {
                     input.pickup = None;
                 }
@@ -2943,7 +2436,6 @@ impl NetServer {
         let deaths = profile::scope("server/simulate/deaths and respawns");
         for id in fall_deaths {
             self.record_death(id);
-            self.on_suicide(id);
         }
         for id in respawns {
             self.respawn(id, None, false);
@@ -3026,20 +2518,6 @@ impl NetServer {
             .map(|a| (a.id, a.predicted.position))
             .collect();
         self.grenades.strike_bodies(&bodies, TICK_DT);
-        // And on the enemy's scorestreak aircraft, any of which one rocket
-        // downs (Black Ops 2's `rocketdamageoneshot`).
-        let sky = &self.sky;
-        let tick = self.tick;
-        let sides: Vec<(u8, u8)> = self.avatars.iter().map(|a| (a.id, self.side(a))).collect();
-        let struck = self.grenades.strike_aircraft(TICK_DT, |owner, from, to| {
-            let side = sides.iter().find(|(id, _)| *id == owner)?.1;
-            sky.first_on_segment(from, to, equipment::ROCKET_AIRCRAFT_RADIUS, tick, |a| {
-                a.side != side
-            })
-        });
-        for (id, owner) in struck {
-            self.hurt_aircraft(id, streak::AIRCRAFT_HEALTH + 1.0, owner, u32::MAX);
-        }
         let outcome = self.grenades.step(&mut space, TICK_DT);
         for blast in outcome.blasts {
             self.resolve_grenade(&mut space, &blast);
@@ -3074,12 +2552,8 @@ impl NetServer {
         let attacker = blast
             .owner
             .filter(|id| self.avatars.iter().any(|a| a.id == *id));
-        let attacker_side = attacker.and_then(|id| {
-            self.avatars
-                .iter()
-                .find(|a| a.id == id)
-                .map(|a| self.side(a))
-        });
+        let attacker_side =
+            attacker.and_then(|id| self.avatars.iter().find(|a| a.id == id).map(|a| a.team));
         let center = to_godot(at);
         let radius = equipment::blast_radius(kind);
         let mut victims: Vec<(u8, f32, f32)> = Vec::new();
@@ -3089,8 +2563,8 @@ impl NetServer {
             }
             let own = Some(avatar.id) == attacker;
             if !own
-                && attacker_side.is_some_and(|side| side == self.side(avatar))
-                && !self.friendly_fire_on()
+                && attacker_side.is_some_and(|side| side == avatar.team)
+                && !self.rules.friendly_fire
             {
                 continue;
             }
@@ -3130,7 +2604,6 @@ impl NetServer {
             attacker.and_then(|id| self.avatars.iter().find(|a| a.id == id).map(|a| a.team));
         let scoring = self.match_state.scoring();
         let mut kills = Vec::new();
-        let victims = self.split_friendly_damage(attacker, victims);
         for (id, distance, damage) in victims {
             let teamkill = attacker.is_some_and(|attacker| self.teammates(attacker, id));
             let Some(victim) = self.avatars.iter_mut().find(|a| a.id == id) else {
@@ -3191,19 +2664,15 @@ impl NetServer {
                 headshot: false,
             });
             self.record_death(id);
-            if credited.is_none() {
-                self.on_suicide(id);
-            } else if !teamkill {
+            if credited.is_some() && !teamkill {
                 kills.push(Kill {
                     distance,
                     headshot: false,
                 });
             }
             let victim_team = self.avatars.iter().find(|a| a.id == id).map(|a| a.team);
-            let end = match (self.game, credited) {
-                (Mode::GunGame(rules), Some(killer)) => self.climb(killer, &rules),
-                (Mode::FreeForAll, Some(killer)) => self.free_for_all_end(killer, kills.len()),
-                (Mode::TeamDeathmatch, _) => victim_team.and_then(|victim_team| {
+            let end = match self.game {
+                Mode::TeamDeathmatch => victim_team.and_then(|victim_team| {
                     self.match_state
                         .on_kill(&self.rules, credited.and(attacker_team), victim_team)
                 }),
@@ -3279,7 +2748,7 @@ impl NetServer {
         if !self.attacks_hurt() {
             return;
         }
-        let side = self.side(attacker);
+        let side = attacker.team;
         let Some(mut space) = attacker
             .parts
             .body
@@ -3356,7 +2825,7 @@ impl NetServer {
         {
             return;
         }
-        let shooter_side = self.side(shooter);
+        let shooter_side = shooter.team;
         let Some(shooter) = self.avatars.iter().find(|a| a.id == shot.shooter) else {
             return;
         };
@@ -3403,31 +2872,6 @@ impl NetServer {
         let rewind = self
             .lag
             .rewind_target_for(self.tick, shot.view_tick, shot.rtt);
-        // Aircraft where the shooter saw them, as players are.
-        let air_tick = rewind.round().max(0.0) as Tick;
-        // Scorestreak aircraft overhead: a pellet that meets one before any
-        // wall does its damage there (Black Ops 2: bullets wear a UAV down).
-        let mut aircraft_hits: Vec<(u16, f32)> = Vec::new();
-        for pellet in &pellets {
-            let reach = pellet.max_distance.min(def.range);
-            let to = pellet.origin + pellet.direction * reach;
-            if let Some((id, t)) = self.sky.first_on_segment(
-                pellet.origin,
-                to,
-                streak::AIRCRAFT_HIT_RADIUS,
-                air_tick,
-                |a| a.side != shooter_side,
-            ) {
-                let damage = def.damage_at(reach * t);
-                match aircraft_hits.iter_mut().find(|(hit, _)| *hit == id) {
-                    Some((_, total)) => *total += damage,
-                    None => aircraft_hits.push((id, damage)),
-                }
-            }
-        }
-        for (id, damage) in aircraft_hits {
-            self.hurt_aircraft(id, damage, shot.shooter, shot.shot);
-        }
         let tick = self.tick;
         let stretched = self
             .lag
@@ -3496,25 +2940,6 @@ impl NetServer {
     /// Applies the hits decided for one attack (a shot's pellets or a knife
     /// strike): damage, hit and kill events, the mode's rules, and score.
     fn apply_hits(&mut self, attack: &Attack, hits: &[TargetHit]) {
-        // Friendly fire: a teammate takes their share, and the rest
-        // reflects onto the attacker after the hits.
-        let mut reflected = 0.0;
-        let mut split = Vec::with_capacity(hits.len());
-        for hit in hits {
-            if !self.teammates(attack.attacker, hit.id) {
-                split.push(*hit);
-                continue;
-            }
-            let (kept, back) = self.custom.friendly_fire.split(hit.damage);
-            reflected += back;
-            if kept > 0.0 {
-                split.push(TargetHit {
-                    damage: kept,
-                    ..*hit
-                });
-            }
-        }
-        let hits = &split[..];
         let Some(attacker) = self.avatars.iter().find(|a| a.id == attack.attacker) else {
             return;
         };
@@ -3523,7 +2948,6 @@ impl NetServer {
         // Whether this attack scores, decided before its kills can end the match.
         let scoring = self.match_state.scoring();
         let mut kills = Vec::new();
-        let mut carrier_kills = 0;
         let mut objective_kills = Vec::new();
         for hit in hits {
             let Some(victim) = self.avatars.iter_mut().find(|a| a.id == hit.id) else {
@@ -3570,16 +2994,6 @@ impl NetServer {
                 });
             }
             if killed {
-                // The flag drops on the next flag update; it is still on them.
-                if !teamkill
-                    && self
-                        .flags
-                        .as_ref()
-                        .and_then(|f| f.carried_by(hit.id))
-                        .is_some_and(|flag| flag == shooter_team)
-                {
-                    carrier_kills += 1;
-                }
                 let cause = if attack.melee {
                     protocol::KillCause::Knife
                 } else {
@@ -3643,24 +3057,14 @@ impl NetServer {
                 }
                 let victim_team = victim.map(|(team, _)| team);
                 let end = match self.game {
-                    // A knife kill sets the victim back a weapon instead
-                    // (the classic humiliation rule).
-                    Mode::GunGame(_) if attack.melee => {
-                        self.on_humiliated(hit.id);
-                        None
-                    }
-                    Mode::GunGame(rules) => self.climb(attack.attacker, &rules),
                     // Search and Destroy scores rounds, not kills (`update_round`).
                     Mode::SearchAndDestroy => None,
                     Mode::TeamDeathmatch => victim_team.and_then(|victim_team| {
                         self.match_state
                             .on_kill(&self.rules, Some(shooter_team), victim_team)
                     }),
-                    // Only captures score for the team.
-                    Mode::CaptureTheFlag => None,
                     // Only holding the zone (or the flags) scores for the team.
                     Mode::Hardpoint | Mode::Domination => None,
-                    Mode::FreeForAll => self.free_for_all_end(attack.attacker, kills.len()),
                 };
                 if let Some(end) = end {
                     self.on_transition(end);
@@ -3668,21 +3072,6 @@ impl NetServer {
                     self.broadcast_match();
                 }
             }
-        }
-        if reflected > 0.0 {
-            let cause = if attack.melee {
-                protocol::KillCause::Knife
-            } else {
-                protocol::KillCause::Weapon
-            };
-            self.hurt_players(
-                Some(attack.attacker),
-                Some(shooter_team),
-                origin,
-                vec![(attack.attacker, 0.0, reflected)],
-                attack.weapon,
-                cause,
-            );
         }
         // Points only count in a match, not in the lobby's warm-up. The kill
         // that ends a match still counts.
@@ -3692,9 +3081,6 @@ impl NetServer {
                 return;
             };
             let mut awards = shooter.score.on_shot_kills(&rules, &kills);
-            for _ in 0..carrier_kills {
-                awards.extend(shooter.score.on_flag_play(&rules, Award::CarrierKill));
-            }
             let (zone_points, flag_points) = (
                 self.hardpoint_rules.objective_kill_points,
                 self.dom_rules.objective_kill_points,
@@ -3750,7 +3136,7 @@ impl NetServer {
             // set it off can hurt themselves.
             if !self_hit
                 && attacker_team.is_some_and(|team| team == avatar.team)
-                && !self.friendly_fire_on()
+                && !self.rules.friendly_fire
             {
                 continue;
             }
@@ -3772,7 +3158,6 @@ impl NetServer {
         }
 
         let weapon = default_primary();
-        let victims = self.split_friendly_damage(attacker, victims);
         self.hurt_players(
             attacker,
             attacker_team,
@@ -3850,10 +3235,9 @@ impl NetServer {
                 let killer_team = credited.and(attacker_team);
                 // Only Team Deathmatch scores kills for the team, as with
                 // shots and grenades: Search and Destroy scores rounds,
-                // Capture the Flag captures, Hardpoint the zone.
-                let end = match (self.game, credited) {
-                    (Mode::FreeForAll, Some(killer)) => self.free_for_all_end(killer, kills.len()),
-                    (Mode::TeamDeathmatch, _) => victim_team.and_then(|victim_team| {
+                // Hardpoint the zone, Domination the flags.
+                let end = match self.game {
+                    Mode::TeamDeathmatch => victim_team.and_then(|victim_team| {
                         self.match_state
                             .on_kill(&self.rules, killer_team, victim_team)
                     }),
@@ -3893,8 +3277,7 @@ impl NetServer {
         if phase == Phase::Playing && record.killer != record.victim {
             self.last_kill = Some(record);
         }
-        if !self.custom.killcam
-            || !killcam::respawn_killcam(self.game, phase, record.killer, record.victim)
+        if !killcam::respawn_killcam(self.game, phase, record.killer, record.victim)
             || self.client_of(record.victim).is_none()
         {
             return;
@@ -3913,10 +3296,6 @@ impl NetServer {
     /// match, if it is recent enough to replay, and keeps the round's end
     /// (or the results) up until it has played.
     fn play_ending_killcam(&mut self, kind: killcam::Kind) {
-        if !self.custom.killcam {
-            self.last_kill = None;
-            return;
-        }
         let Some(killcam) = killcam::ending_killcam(self.last_kill.take(), kind, self.tick) else {
             return;
         };
@@ -3949,7 +3328,7 @@ impl NetServer {
             .iter()
             .map(|a| scavenger::Taker {
                 id: a.id,
-                side: Some(self.side(a)),
+                side: a.team,
                 feet: a.predicted.position,
                 perks: a.predicted.state.perks,
                 alive: a.predicted.state.alive(),
@@ -3977,20 +3356,16 @@ impl NetServer {
         let Some(avatar) = self.avatars.iter().find(|a| a.id == id) else {
             return;
         };
-        let (at, side) = (avatar.predicted.position, self.side(avatar));
+        let (at, side) = (avatar.predicted.position, avatar.team);
         let team = avatar.team;
         self.recent_deaths.push_back((tick, at));
         self.radar.forget(id);
-        if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id) {
-            avatar.streaks.on_death();
-        }
-        self.send_streaks(id);
         if self.round.is_some() {
             self.snd_plan.on_death(team, at, tick);
         }
         self.next_scoreboard = tick;
         // Everyone leaves a Scavenger pack, for their enemies with the perk.
-        let (pack, pushed_out) = self.scavenger.drop_pack(at, id, Some(side), tick);
+        let (pack, pushed_out) = self.scavenger.drop_pack(at, id, side, tick);
         if let Some(old) = pushed_out {
             self.broadcast_event(&GameEvent::Scavenger(ScavengerEvent::Gone { id: old.id }));
         }
@@ -4037,25 +3412,12 @@ impl NetServer {
         }
         let all_ready = self.auto_start || humans.iter().all(|c| c.ready);
         let phase = self.match_state.phase;
-        let leader = match self.game {
-            Mode::TeamDeathmatch
-            | Mode::CaptureTheFlag
-            | Mode::Hardpoint
-            | Mode::Domination
-            | Mode::SearchAndDestroy => self.match_state.team_leader(),
-            Mode::GunGame(_) => gun_game::leader(self.avatars.iter().map(|a| (a.id, a.progress))),
-            Mode::FreeForAll => {
-                tdm::kill_leader(self.avatars.iter().map(|a| (a.id, a.score.kills)))
-            }
-        };
+        let leader = self.match_state.team_leader();
         if self.game == Mode::Hardpoint
             && let Some(end) = self.hardpoint_overtime(leader)
         {
             self.on_transition(end);
             return;
-        }
-        if self.game == Mode::CaptureTheFlag {
-            self.ctf_periods();
         }
         let transition = self
             .match_state
@@ -4097,62 +3459,9 @@ impl NetServer {
             state.scores[0],
             state.scores[1]
         );
-        self.match_state.start_overtime(None);
+        self.match_state.start_overtime();
         self.broadcast_match();
         None
-    }
-
-    /// Capture the Flag's halves and overtime, as in Black Ops 2: at half the
-    /// clock the teams swap bases, and a draw when the clock runs out goes to
-    /// an overtime round from the original bases, as long as a half, where
-    /// the next capture wins. Each change sends both flags home and everyone
-    /// back to their side's starts; the score carries over.
-    fn ctf_periods(&mut self) {
-        let state = self.match_state;
-        let Some(limit) = self.rules.time_limit else {
-            return;
-        };
-        if state.phase != Phase::Playing {
-            return;
-        }
-        if ctf::halftime_due(
-            state.time_left,
-            Some(limit),
-            state.period == Period::Regulation,
-        ) {
-            godot_print!(
-                "server: halftime ({} to {}), the teams swap bases",
-                state.scores[0],
-                state.scores[1]
-            );
-            self.match_state.period = Period::SecondHalf;
-            self.change_sides(true);
-        } else if !state.overtime()
-            && state.time_left - TICK_DT <= 0.0
-            && state.team_leader().is_none()
-        {
-            godot_print!(
-                "server: overtime ({} to {}), the next capture wins",
-                state.scores[0],
-                state.scores[1]
-            );
-            self.match_state.start_overtime(Some(limit * 0.5));
-            self.change_sides(false);
-        }
-    }
-
-    /// Capture the Flag: puts the flags at their bases for the new period
-    /// (`swapped` for the second half), brings everyone back at their starts,
-    /// and tells the clients.
-    fn change_sides(&mut self, swapped: bool) {
-        if let Some(flags) = &mut self.flags {
-            flags.set_sides(swapped);
-        }
-        self.respawn_all_at_start();
-        if let Some(event) = self.flags_event() {
-            self.broadcast_event(&event);
-        }
-        self.broadcast_match();
     }
 
     /// Runs a Search and Destroy round: its clock, wipe-outs, the round's
@@ -4442,34 +3751,17 @@ impl NetServer {
             Transition::Started => {
                 godot_print!("server: match started");
                 self.last_kill = None;
-                self.reset_flags();
                 if self.game == Mode::SearchAndDestroy {
                     self.round = Some(RoundState::first(&self.snd_rules));
                     let sites = self.charge_sites_event();
                     self.broadcast_event(&sites);
                 }
-                // Everyone starts fresh on their own side, in join order;
-                // without teams, each somewhere away from the others.
+                // Everyone starts fresh on their own side, in join order.
                 self.hardpoint = HardpointState::new(&self.hardpoint_rules);
                 self.dom = DominationState::new(self.dom_points.len());
                 for avatar in &mut self.avatars {
                     avatar.score = ScoreState::default();
-                    avatar.progress = Progress::default();
                     avatar.hill = HillTime::default();
-                    avatar.streaks = StreakState::default();
-                    avatar.streak_seen = 0;
-                }
-                self.sky.clear();
-                let sky = self.sky_event();
-                self.broadcast_event(&sky);
-                for change in self.crates.clear() {
-                    if let care_package::Change::Gone { id } = change {
-                        self.broadcast_event(&GameEvent::Streak(StreakEvent::CrateGone { id }));
-                    }
-                }
-                let ids: Vec<u8> = self.avatars.iter().map(|a| a.id).collect();
-                for id in ids {
-                    self.send_streaks(id);
                 }
                 self.respawn_all_at_start();
                 self.new_charge();
@@ -4486,22 +3778,12 @@ impl NetServer {
                 }
             }
             Transition::Ended { winner } => {
-                if self.game.free_for_all() {
-                    let name = winner
-                        .and_then(|id| self.avatars.iter().find(|a| a.id == id))
-                        .map(|a| a.name.clone());
-                    godot_print!(
-                        "server: match over, {}",
-                        name.map_or("a draw".to_owned(), |name| format!("{name} won"))
-                    );
-                } else {
-                    godot_print!(
-                        "server: match over, {} ({} to {})",
-                        winner.map_or("a draw".to_owned(), |t| format!("team {} won", t + 1)),
-                        self.match_state.scores[0],
-                        self.match_state.scores[1]
-                    );
-                }
+                godot_print!(
+                    "server: match over, {} ({} to {})",
+                    winner.map_or("a draw".to_owned(), |t| format!("team {} won", t + 1)),
+                    self.match_state.scores[0],
+                    self.match_state.scores[1]
+                );
                 // Ready-up again only before the first match of a session.
                 for client in &mut self.clients {
                     client.ready = true;
@@ -4511,7 +3793,6 @@ impl NetServer {
                 if self.game != Mode::SearchAndDestroy {
                     self.play_ending_killcam(killcam::Kind::Final);
                 }
-                self.reset_flags();
             }
             Transition::NextCountdown => {
                 self.round = None;
@@ -4810,15 +4091,7 @@ impl NetServer {
             ends_at,
             scores: state.scores,
             period: state.period,
-            score_limit: match self.game {
-                Mode::TeamDeathmatch
-                | Mode::CaptureTheFlag
-                | Mode::Hardpoint
-                | Mode::Domination
-                | Mode::SearchAndDestroy
-                | Mode::FreeForAll => self.rules.score_limit,
-                Mode::GunGame(_) => u32::from(gun_game::LEVELS),
-            },
+            score_limit: self.rules.score_limit,
         }
     }
 
@@ -4866,10 +4139,8 @@ impl NetServer {
                         transport::round_trip_ms(&c.peer).clamp(0.0, 9999.0) as u16
                     }),
                     ready: client.is_none_or(|c| c.ready),
-                    level: a.progress.level,
-                    level_kills: a.progress.kills,
                     captures: a.score.captures,
-                    returns: a.score.returns,
+                    defuses: a.score.defuses,
                     hill_seconds: a.hill.whole_seconds(),
                     defends: a.score.defends,
                     alive: a.predicted.state.alive(),
@@ -4879,615 +4150,40 @@ impl NetServer {
         self.broadcast_event(&GameEvent::Scoreboard { rows });
     }
 
-    /// Who a player fights for: their team, or in free-for-all modes
-    /// themselves (their id; bots read it as a team).
-    fn side(&self, avatar: &Avatar) -> u8 {
-        if self.game.free_for_all() {
-            avatar.id
-        } else {
-            avatar.team
-        }
-    }
-
-    /// Whether a custom game's friendly fire lets teammates hurt each other
-    /// (free-for-all modes have no teammates).
-    fn friendly_fire_on(&self) -> bool {
-        self.custom.friendly_fire != custom::FriendlyFire::Off && !self.game.free_for_all()
-    }
-
     /// Whether an attack from `side` can hurt `avatar`: an enemy, or a
     /// teammate with friendly fire on.
     fn can_hurt(&self, side: u8, avatar: &Avatar) -> bool {
-        self.side(avatar) != side || self.friendly_fire_on()
+        avatar.team != side || self.rules.friendly_fire
     }
 
-    /// Whether players `a` and `b` are different players on one team, in a
-    /// team mode.
+    /// Whether players `a` and `b` are different players on one team.
     fn teammates(&self, a: u8, b: u8) -> bool {
-        if a == b || self.game.free_for_all() {
+        if a == b {
             return false;
         }
         let team = |id: u8| self.avatars.iter().find(|p| p.id == id).map(|p| p.team);
         matches!((team(a), team(b)), (Some(x), Some(y)) if x == y)
     }
 
-    /// Friendly fire for a blast's `victims` (id, distance, damage): each
-    /// teammate of `attacker` keeps their share, and what reflects lands on
-    /// the attacker.
-    fn split_friendly_damage(
-        &self,
-        attacker: Option<u8>,
-        victims: Vec<(u8, f32, f32)>,
-    ) -> Vec<(u8, f32, f32)> {
-        let Some(attacker) = attacker else {
-            return victims;
-        };
-        let mut reflected = 0.0;
-        let mut out = Vec::with_capacity(victims.len() + 1);
-        for (id, distance, damage) in victims {
-            if !self.teammates(attacker, id) {
-                out.push((id, distance, damage));
-                continue;
-            }
-            let (kept, back) = self.custom.friendly_fire.split(damage);
-            reflected += back;
-            if kept > 0.0 {
-                out.push((id, distance, kept));
-            }
-        }
-        if reflected > 0.0
-            && self
-                .avatars
-                .iter()
-                .any(|a| a.id == attacker && a.predicted.state.alive())
-        {
-            out.push((attacker, 0.0, reflected));
-        }
-        out
-    }
-
-    /// Whether `a` and `b` are enemies.
-    /// Whether this game has scorestreaks: not Gun Game, or outside a match
-    /// (Black Ops 2's party modes have none).
-    fn streaks_on(&self) -> bool {
-        !matches!(self.game, Mode::GunGame(_)) && self.custom.streaks && self.match_state.scoring()
-    }
-
-    /// Counts score earned since the last look toward each living player's
-    /// streaks, runs the UAVs' sweeps, and sends off what has left.
-    fn update_streaks(&mut self) {
-        let on = self.streaks_on();
-        let mut changed = Vec::new();
-        for avatar in &mut self.avatars {
-            let points = avatar.score.score.saturating_sub(avatar.streak_seen);
-            avatar.streak_seen = avatar.score.score;
-            if !on || points == 0 || !avatar.predicted.state.alive() {
-                continue;
-            }
-            let hardline = avatar.predicted.state.perks.has(Perk::Hardline);
-            avatar
-                .streaks
-                .on_points(avatar.streak_loadout, points, hardline);
-            changed.push(avatar.id);
-        }
-        for id in changed {
-            self.send_streaks(id);
-        }
-        // Bots call in what they hold as soon as they are alive to, as
-        // Call of Duty's bots do (passive test bots hold on to them).
-        // A bot tries what it holds in turn, twice a second, until one
-        // goes (a Care Package needs open sky to land in).
-        let bot_calls: Vec<(u8, Vec<Streak>)> = self
-            .avatars
-            .iter()
-            .filter(|a| a.brain.as_ref().is_some_and(|b| !b.passive) && a.predicted.state.alive())
-            .filter(|a| (self.tick + u32::from(a.id)).is_multiple_of(TICK_RATE / 2))
-            .map(|a| {
-                let mut held = a.streaks.held.clone();
-                held.dedup();
-                (a.id, held)
-            })
-            .collect();
-        for (id, streaks) in bot_calls {
-            for streak in streaks {
-                if self.use_streak(id, streak) {
-                    break;
-                }
-            }
-        }
-        if self.sky.expire(self.tick) {
-            let sky = self.sky_event();
-            self.broadcast_event(&sky);
-        }
-        self.update_crates();
-        for side in self.sky.sweeps(self.tick) {
-            let found: Vec<(u8, Vec3)> = self
-                .avatars
-                .iter()
-                .filter(|a| a.predicted.state.alive() && self.side(a) != side && !self.ghosted(a))
-                .map(|a| (a.id, a.predicted.position))
-                .collect();
-            self.radar.sweep(side, &found, self.tick);
-        }
-        self.constant_radar();
-    }
-
-    /// Custom games' constant radar: a UAV for every side that never goes
-    /// down (Black Ops 2's `forceRadar`), sweeping at the UAV's interval.
-    /// Ghost still hides a moving player from it.
-    fn constant_radar(&mut self) {
-        let interval = streak::seconds_to_ticks(streak::UAV_SWEEP_SECONDS).max(1);
-        if self.custom.radar != custom::Radar::Constant || !self.tick.is_multiple_of(interval) {
-            return;
-        }
-        let mut sides: Vec<u8> = self.avatars.iter().map(|a| self.side(a)).collect();
-        sides.sort_unstable();
-        sides.dedup();
-        for side in sides {
-            let found: Vec<(u8, Vec3)> = self
-                .avatars
-                .iter()
-                .filter(|a| a.predicted.state.alive() && self.side(a) != side && !self.ghosted(a))
-                .map(|a| (a.id, a.predicted.position))
-                .collect();
-            self.radar.sweep(side, &found, self.tick);
-        }
-    }
-
-    /// Ghost: hidden from UAV sweeps while moving, or planting or defusing
-    /// (Black Ops 2's Ghost; standing still shows the player).
-    fn ghosted(&self, avatar: &Avatar) -> bool {
-        if !avatar.predicted.state.perks.has(Perk::Ghost) {
-            return false;
-        }
-        let velocity = avatar.predicted.state.movement.velocity;
-        let moving = Vec3::new(velocity.x, 0.0, velocity.z).length() > perk::GHOST_MOVING_SPEED;
-        let using_charge = self
-            .charge
-            .and_then(|c| c.using)
-            .is_some_and(|u| u.by == avatar.id);
-        moving || using_charge
-    }
-
-    /// Calls in `id`'s first held `streak`, if they hold one and may.
-    /// Returns whether it went.
-    fn use_streak(&mut self, id: u8, streak: Streak) -> bool {
-        if !self.streaks_on() {
-            return false;
-        }
-        let tick = self.tick;
-        let Some(avatar) = self.avatars.iter().find(|a| a.id == id) else {
-            return false;
-        };
-        if !avatar.predicted.state.alive() {
-            return false;
-        }
-        let side = self.side(avatar);
-        if !avatar.streaks.held.contains(&streak) {
-            return false;
-        }
-        // A Care Package needs open sky to land in; without it the streak
-        // stays held.
-        let drop = match streak {
-            Streak::CarePackage => match self.crate_spot(avatar) {
-                Some(at) => Some(at),
-                None => return false,
-            },
-            _ => None,
-        };
-        let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id) else {
-            return false;
-        };
-        let Some(index) = avatar.streaks.held.iter().position(|s| *s == streak) else {
-            return false;
-        };
-        avatar.streaks.select(index);
-        avatar.streaks.take();
-        match (streak, drop) {
-            (Streak::CarePackage, Some(at)) => {
-                let seed = rng::hash(
-                    u32::from(id) << 16 | u32::from(self.crates.list.len() as u8),
-                    tick,
-                );
-                let (crate_, pushed) = self.crates.call(id, at, tick, seed);
-                if let Some(old) = pushed {
-                    self.broadcast_event(&GameEvent::Streak(StreakEvent::CrateGone { id: old.id }));
-                }
-                self.broadcast_event(&crate_incoming(&crate_));
-            }
-            _ => {
-                let phase = rng::hash(u32::from(id) << 8 | streak.code() as u32, tick) as u16;
-                self.sky.call(streak, id, side, tick, phase);
-            }
-        }
-        godot_print!("server: player {id} called in a {}", streak.label());
-        self.send_streaks(id);
-        let sky = self.sky_event();
-        self.broadcast_event(&sky);
-        true
-    }
-
-    /// Where `avatar`'s Care Package lands: the floor where they aim, up to
-    /// 40 m off, or at their feet, whichever is first under open sky (Black
-    /// Ops 2 drops it at the thrown marker). None when neither is.
-    fn crate_spot(&self, avatar: &Avatar) -> Option<Vec3> {
-        const REACH: f32 = 40.0;
-        const SKY: f32 = 80.0;
-        let mut space = self
-            .base()
-            .get_world_3d()
-            .and_then(|world| world.get_direct_space_state())?;
-        let feet = to_godot(avatar.predicted.position);
-        let eye = feet + Vector3::UP * 1.6;
-        let dir = to_godot(shooter_sim::look::view_direction(avatar.yaw, avatar.pitch));
-        let aimed = world_hit(&mut space, eye, eye + dir * REACH).map(|hit| hit - dir * 0.6);
-        for spot in aimed
-            .into_iter()
-            .chain(std::iter::once(feet + Vector3::UP * 0.2))
-        {
-            let floor = world_hit(
-                &mut space,
-                spot + Vector3::UP * 0.3,
-                spot - Vector3::UP * 30.0,
-            )?;
-            let open = world_hit(
-                &mut space,
-                floor + Vector3::UP * 0.5,
-                floor + Vector3::UP * SKY,
-            )
-            .is_none();
-            if open {
-                return Some(to_sim(floor));
-            }
-        }
-        None
-    }
-
-    /// Runs the Care Packages: captures, the streak to whoever takes one,
-    /// and crates running out.
-    fn update_crates(&mut self) {
-        if self.crates.list.is_empty() {
-            return;
-        }
-        let takers: Vec<care_package::Taker> = self
-            .avatars
-            .iter()
-            .map(|a| care_package::Taker {
-                id: a.id,
-                feet: a.predicted.position,
-                holding: a.interact && a.predicted.state.alive(),
-            })
-            .collect();
-        for change in self.crates.update(self.tick, &takers) {
-            match change {
-                care_package::Change::Capture { id } => {
-                    let event = self.crate_capture_event(id);
-                    self.broadcast_event(&event);
-                }
-                care_package::Change::Taken { id, by, contents } => {
-                    if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == by) {
-                        avatar.streaks.hold(contents);
-                    }
-                    self.send_streaks(by);
-                    self.broadcast_event(&GameEvent::Streak(StreakEvent::CrateTaken {
-                        id,
-                        by,
-                        contents,
-                    }));
-                }
-                care_package::Change::Gone { id } => {
-                    self.broadcast_event(&GameEvent::Streak(StreakEvent::CrateGone { id }));
-                }
-            }
-        }
-    }
-
-    fn crate_capture_event(&self, id: u16) -> GameEvent {
-        let capture = self
-            .crates
-            .list
-            .iter()
-            .find(|c| c.id == id)
-            .and_then(|c| c.capture);
-        GameEvent::Streak(StreakEvent::CrateCapture {
-            id,
-            by: capture.map(|c| c.by),
-            started: capture.map_or(0, |c| c.started),
-            done_at: capture.map_or(0, |c| c.done_at),
-        })
-    }
-
-    /// Bots go for a landed crate near them: their own within 40 m, anyone
-    /// else's within 15 m, and hold use on it when there.
-    fn crate_objectives(&self, objectives: &mut Vec<(u8, Option<BotObjective>)>) {
-        for avatar in self.avatars.iter().filter(|a| a.brain.is_some()) {
-            if !avatar.predicted.state.alive() {
-                continue;
-            }
-            let current = objectives.iter().position(|(id, _)| *id == avatar.id);
-            let busy = current
-                .and_then(|i| objectives[i].1)
-                .is_some_and(|o| matches!(o.kind, ObjectiveKind::Run | ObjectiveKind::Use));
-            if busy {
-                continue;
-            }
-            let feet = avatar.predicted.position;
-            let Some(crate_) = self.crates.list.iter().find(|c| {
-                let range = if c.owner == avatar.id { 40.0 } else { 15.0 };
-                c.landed(self.tick) && c.at.distance(feet) <= range
-            }) else {
-                continue;
-            };
-            let d = crate_.at - feet;
-            let at = to_godot(crate_.at);
-            let objective =
-                if Vec3::new(d.x, 0.0, d.z).length() < care_package::CAPTURE_RADIUS * 0.6 {
-                    BotObjective::use_here(at)
-                } else {
-                    BotObjective::run(at)
-                };
-            match current {
-                Some(i) => objectives[i].1 = Some(objective),
-                None => objectives.push((avatar.id, Some(objective))),
-            }
-        }
-    }
-
-    /// Tells `id` their streak count and what they hold.
-    fn send_streaks(&mut self, id: u8) {
-        let Some(avatar) = self.avatars.iter().find(|a| a.id == id) else {
-            return;
-        };
-        let event = GameEvent::Streak(StreakEvent::State {
-            progress: avatar.streaks.progress,
-            held: avatar.streaks.held.clone(),
-            loadout: avatar.streak_loadout,
-        });
-        self.send_event(id, event);
-    }
-
-    fn sky_event(&self) -> GameEvent {
-        GameEvent::Streak(StreakEvent::Sky {
-            orbit: self.sky.orbit,
-            up: self
-                .sky
-                .up
-                .iter()
-                .map(|a| AirView {
-                    id: a.id,
-                    streak: a.streak,
-                    owner: a.owner,
-                    side: a.side,
-                    from: a.from,
-                    phase: a.phase,
-                    until: a.until,
-                })
-                .collect(),
-        })
-    }
-
-    /// Aircraft `id` takes `damage` from player `by` (a rocket's is its
-    /// whole health): a hit marker for them, and if that downs it, it falls
-    /// out of the sky, everyone hears of it, and `by` scores for it (Black
-    /// Ops 2's `plane_damage_monitor`).
-    fn hurt_aircraft(&mut self, id: u16, damage: f32, by: u8, shot: u32) {
-        self.send_event(
-            by,
-            GameEvent::Hit {
-                victim: u8::MAX,
-                shot,
-                damage,
-                headshot: false,
-                killed: false,
-            },
-        );
-        let Some(downed) = self.sky.hurt(id, damage, self.tick) else {
-            return;
-        };
-        godot_print!(
-            "server: player {by} shot down player {}'s {}",
-            downed.air.owner,
-            downed.air.streak.label()
-        );
-        self.broadcast_event(&GameEvent::Streak(StreakEvent::Downed {
-            id,
-            streak: downed.air.streak,
-            owner: downed.air.owner,
-            by,
-            at: downed.at,
-        }));
-        let sky = self.sky_event();
-        self.broadcast_event(&sky);
-        if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == by) {
-            let scored = avatar
-                .score
-                .award(Award::ShotDown(downed.air.streak), streak::SHOT_DOWN_POINTS);
-            let totals = avatar.score.totals();
-            self.send_event(
-                by,
-                GameEvent::Score {
-                    awards: vec![scored],
-                    totals,
-                },
-            );
-        }
-    }
-
     /// What `viewer`'s minimap shows of the enemy: only the dots their radar
     /// has, so a client learns nothing more (`shooter_sim::radar`).
-    fn radar_view(&self, viewer: &Avatar) -> RadarView {
-        if self.custom.radar == custom::Radar::Off {
-            return RadarView::default();
-        }
+    fn radar_view(&self, viewer: &Avatar) -> Vec<BlipView> {
         let hostile = |id: u8| {
             self.avatars
                 .iter()
                 .find(|a| a.id == id)
                 .is_some_and(|other| self.hostile(viewer, other))
         };
-        let side = self.side(viewer);
-        let jammed = self.sky.jammed(side)
-            && !viewer.predicted.state.perks.has(Perk::HardWired)
-            && viewer.predicted.state.alive();
-        if jammed {
-            return RadarView {
-                jammed,
-                blips: Vec::new(),
-            };
-        }
-        RadarView {
-            jammed,
-            blips: self
-                .radar
-                .blips_for(self.tick, side, hostile)
-                .iter()
-                .map(|blip| BlipView::new(blip, self.tick))
-                .collect(),
-        }
+        self.radar
+            .blips_for(self.tick, hostile)
+            .iter()
+            .map(|blip| BlipView::new(blip, self.tick))
+            .collect()
     }
 
+    /// Whether `a` and `b` are enemies.
     fn hostile(&self, a: &Avatar, b: &Avatar) -> bool {
-        a.id != b.id && self.side(a) != self.side(b)
-    }
-
-    /// Gun Game: a kill by `id` counts toward their weapon. Moving up swaps
-    /// the weapon in their hands for the next one, and the last weapon's last
-    /// kill wins the match.
-    /// Free-for-all: ends the match if `killer` reached the kill limit with
-    /// `pending` kills not yet in their score (they are added after the shot
-    /// or blast resolves).
-    fn free_for_all_end(&mut self, killer: u8, pending: usize) -> Option<Transition> {
-        if !self.match_state.scoring() {
-            return None;
-        }
-        let kills = self
-            .avatars
-            .iter()
-            .find(|a| a.id == killer)
-            .map_or(0, |a| a.score.kills)
-            + pending as u32;
-        (kills >= self.rules.score_limit)
-            .then(|| self.match_state.finish(&self.rules, Some(killer)))
-    }
-
-    fn climb(&mut self, id: u8, rules: &gun_game::Rules) -> Option<Transition> {
-        if !self.match_state.scoring() {
-            return None;
-        }
-        let avatar = self.avatars.iter_mut().find(|a| a.id == id)?;
-        self.next_scoreboard = self.tick;
-        match avatar.progress.on_kill(rules, self.tick) {
-            Step::Counted => None,
-            Step::Promoted => {
-                let weapon = gun_game::weapon(avatar.progress.level);
-                avatar.predicted.state.combat.rearm(weapon);
-                None
-            }
-            Step::Won => Some(self.match_state.finish(&self.rules, Some(id))),
-        }
-    }
-
-    /// Gun Game: a player killed themselves (a fall) and drops a weapon. They
-    /// are dead, so the lower weapon comes with the respawn.
-    /// Gun Game: a player was knifed and drops a weapon, as for a suicide.
-    fn on_humiliated(&mut self, id: u8) {
-        self.on_suicide(id);
-    }
-
-    fn on_suicide(&mut self, id: u8) {
-        if !matches!(self.game, Mode::GunGame(_)) || !self.match_state.scoring() {
-            return;
-        }
-        if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id) {
-            avatar.progress.on_suicide(self.tick);
-            self.next_scoreboard = self.tick;
-        }
-    }
-
-    /// Capture the Flag: moves the flags with their carriers and decides
-    /// takes, drops, returns, and captures, then pays out and tells everyone.
-    fn update_flags(&mut self) {
-        let Some(flags) = &mut self.flags else {
-            return;
-        };
-        let players: Vec<FlagPlayer> = self
-            .avatars
-            .iter()
-            .map(|a| FlagPlayer {
-                id: a.id,
-                team: a.team,
-                alive: a.predicted.state.alive(),
-                position: a.predicted.position,
-            })
-            .collect();
-        let before = *flags;
-        let mut events = Vec::new();
-        flags.tick(
-            &self.flag_rules,
-            TICK_DT,
-            self.match_state.scoring(),
-            &players,
-            &mut events,
-        );
-        for event in events {
-            self.on_flag_event(event);
-        }
-        if self.flags.is_some_and(|f| status_changed(&before, &f))
-            && let Some(event) = self.flags_event()
-        {
-            self.broadcast_event(&event);
-        }
-    }
-
-    fn on_flag_event(&mut self, event: FlagEvent) {
-        let team_of =
-            |avatars: &[Avatar], id: u8| avatars.iter().find(|a| a.id == id).map(|a| a.team);
-        let (flag, play, player, award) = match event {
-            FlagEvent::Taken {
-                flag,
-                by,
-                from_base,
-            } => (
-                flag,
-                FlagPlay::Taken,
-                Some(by),
-                // Only from the base, so dropping and retaking pays nothing.
-                from_base.then_some(Award::FlagTaken),
-            ),
-            FlagEvent::Dropped { flag, by, at } => {
-                let floor = self.floor_below(to_godot(at));
-                if let Some(flags) = &mut self.flags {
-                    flags.settle(flag, to_sim(floor));
-                }
-                (flag, FlagPlay::Dropped, Some(by), None)
-            }
-            FlagEvent::Returned { flag, by } => {
-                (flag, FlagPlay::Returned, by, by.map(|_| Award::FlagReturn))
-            }
-            FlagEvent::Captured { flag, by } => {
-                (flag, FlagPlay::Captured, Some(by), Some(Award::FlagCapture))
-            }
-        };
-        godot_print!(
-            "server: team {} flag {play:?}{}",
-            flag + 1,
-            player.map_or(String::new(), |p| format!(" by player {p}"))
-        );
-        self.broadcast_event(&GameEvent::FlagPlay { flag, play, player });
-        if let Some(id) = player
-            && let Some(award) = award
-        {
-            self.pay_flag_play(id, award);
-        }
-        if play == FlagPlay::Captured
-            && let Some(team) = player.and_then(|id| team_of(&self.avatars, id))
-        {
-            match self.match_state.on_capture(&self.rules, team) {
-                Some(end) => self.on_transition(end),
-                None => self.broadcast_match(),
-            }
-        }
-        self.next_scoreboard = self.tick;
+        a.team != b.team
     }
 
     /// Search and Destroy: scores a plant, defuse, or round medal for a
@@ -5528,20 +4224,6 @@ impl NetServer {
         self.resolve_explosion(&blast, protocol::KillCause::Charge);
     }
 
-    /// Scores a flag play for a player and tells them.
-    fn pay_flag_play(&mut self, id: u8, award: Award) {
-        let rules = self.score_rules;
-        let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id) else {
-            return;
-        };
-        let Some(scored) = avatar.score.on_flag_play(&rules, award) else {
-            return;
-        };
-        let totals = avatar.score.totals();
-        let awards: Vec<Scored> = vec![scored];
-        self.send_event(id, GameEvent::Score { awards, totals });
-    }
-
     /// Where something dropped at `at` lands: the floor under it, or `at`.
     fn floor_below(&self, at: Vector3) -> Vector3 {
         let Some(mut space) = self
@@ -5552,41 +4234,7 @@ impl NetServer {
             return at;
         };
         let from = at + Vector3::UP * 0.5;
-        world_hit(&mut space, from, at - Vector3::UP * FLAG_DROP_FALL).unwrap_or(at)
-    }
-
-    /// Both flags home, for the start and end of a match.
-    fn reset_flags(&mut self) {
-        let Some(flags) = &mut self.flags else {
-            return;
-        };
-        // Every match starts, and ends, from the first half's bases.
-        flags.set_sides(false);
-        if let Some(event) = self.flags_event() {
-            self.broadcast_event(&event);
-        }
-    }
-
-    /// Where both flags are, for clients (Capture the Flag only).
-    fn flags_event(&self) -> Option<GameEvent> {
-        let flags = self.flags.as_ref()?;
-        let view = |team: usize| {
-            let flag = &flags.flags[team];
-            FlagView {
-                home: flag.home,
-                status: match flag.state {
-                    FlagState::Home => FlagStatus::Home,
-                    FlagState::Carried { by } => FlagStatus::Carried { by },
-                    FlagState::Dropped { at, return_in } => FlagStatus::Dropped {
-                        at,
-                        returns_at: self.tick + (return_in.max(0.0) * TICK_RATE as f32) as Tick,
-                    },
-                },
-            }
-        };
-        Some(GameEvent::Flags {
-            flags: [view(0), view(1)],
-        })
+        world_hit(&mut space, from, at - Vector3::UP * CHARGE_DROP_FALL).unwrap_or(at)
     }
 
     /// Bots with Scavenger low on ammunition go for a pack they may take
@@ -5610,7 +4258,7 @@ impl NetServer {
             }
             let taker = scavenger::Taker {
                 id: avatar.id,
-                side: Some(self.side(avatar)),
+                side: avatar.team,
                 feet: avatar.predicted.position,
                 perks: state.perks,
                 alive: true,
@@ -5628,15 +4276,8 @@ impl NetServer {
         }
     }
 
-    /// What each playing bot should go for in Capture the Flag (nothing in
-    /// Team Deathmatch, where bots roam and hunt).
-    ///
-    /// - A carrier runs the flag home.
-    /// - When a team's flag lies dropped, its two nearest bots go to return it.
-    /// - Otherwise a third of each team (at least one bot in teams of three or
-    ///   more) defends: it holds spots near its flag, or chases the enemy
-    ///   carrying it. The rest attack: they go for the enemy's flag, or
-    ///   escort the teammate carrying it from a few metres off.
+    /// What each playing bot should go for, by the mode (nothing in Team
+    /// Deathmatch, where bots roam and hunt).
     fn bot_objectives(&self) -> Vec<(u8, Option<BotObjective>)> {
         if let (Some(round), Some(charge)) = (self.round, self.charge) {
             return self.charge_objectives(round, &charge);
@@ -5647,81 +4288,7 @@ impl NetServer {
         if !self.dom_points.is_empty() {
             return self.dom_objectives();
         }
-        let Some(flags) = &self.flags else {
-            return Vec::new();
-        };
-        let period = self.tick / (ZONE_SPOT_SECONDS * TICK_RATE);
-        let position = |id: u8| {
-            self.avatars
-                .iter()
-                .find(|a| a.id == id)
-                .map(|a| to_godot(a.predicted.position))
-        };
-        let mut out = Vec::new();
-        for team in 0..tdm::TEAM_COUNT as Team {
-            let own = flags.flag(team);
-            let enemy = flags.flag(1 - team);
-            let mut bots: Vec<&Avatar> = self
-                .avatars
-                .iter()
-                .filter(|a| a.team == team && a.brain.is_some())
-                .collect();
-            bots.sort_unstable_by_key(|a| a.id);
-            let team_size = self.avatars.iter().filter(|a| a.team == team).count();
-            // The bots nearest the team's dropped flag go to return it.
-            let returners: Vec<u8> = match own.state {
-                FlagState::Dropped { at, .. } => {
-                    let mut by_distance: Vec<(f32, u8)> = bots
-                        .iter()
-                        .map(|a| (a.predicted.position.distance(at), a.id))
-                        .collect();
-                    by_distance.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-                    by_distance.iter().take(2).map(|(_, id)| *id).collect()
-                }
-                _ => Vec::new(),
-            };
-            for (i, bot) in bots.iter().enumerate() {
-                let defender = team_size >= 3 && i % 3 == 0;
-                let objective = if flags.carried_by(bot.id).is_some() {
-                    BotObjective::run(to_godot(own.home))
-                } else if returners.contains(&bot.id) {
-                    BotObjective::run(to_godot(own.position))
-                } else if defender {
-                    match own.state {
-                        FlagState::Carried { by } => {
-                            BotObjective::hunt(position(by).unwrap_or(to_godot(own.home)))
-                        }
-                        _ => BotObjective::hold(self.defend_spot(bot.id, own.home))
-                            .with_area(to_godot(own.home), OBJECTIVE_GRENADE_REACH),
-                    }
-                } else {
-                    match enemy.state {
-                        // Escort: a spot round the carrier, as Black Ops 2's
-                        // bots take a node 64 to 512 units from it
-                        // (`bot_ctf_capture`), changing every few seconds.
-                        FlagState::Carried { by } => match position(by) {
-                            Some(at) => {
-                                let angle = rng::unit(u32::from(bot.id), period * 2)
-                                    * std::f32::consts::TAU;
-                                let reach = ESCORT_RING.0
-                                    + rng::unit(u32::from(bot.id), period * 2 + 1)
-                                        * (ESCORT_RING.1 - ESCORT_RING.0);
-                                BotObjective::hunt(
-                                    at + Vector3::new(angle.cos(), 0.0, angle.sin()) * reach,
-                                )
-                            }
-                            None => BotObjective::hunt(to_godot(own.home)),
-                        },
-                        // Attackers grab a dropped flag as urgently as a returner.
-                        FlagState::Dropped { at, .. } => BotObjective::run(to_godot(at)),
-                        FlagState::Home => BotObjective::hunt(to_godot(enemy.home))
-                            .with_area(to_godot(enemy.home), OBJECTIVE_GRENADE_REACH),
-                    }
-                };
-                out.push((bot.id, Some(objective)));
-            }
-        }
-        out
+        Vec::new()
     }
 
     /// The middle of `team`'s side's spawns this round, if it has any.
@@ -6160,15 +4727,6 @@ impl NetServer {
         out
     }
 
-    /// A spot near `home` for defender `id` to hold, changing every few
-    /// seconds.
-    fn defend_spot(&self, id: u8, home: Vec3) -> Vector3 {
-        let period = self.tick / (DEFEND_SPOT_SECONDS * TICK_RATE);
-        let angle = rng::unit(u32::from(id), period) * std::f32::consts::TAU;
-        let offset = Vector3::new(angle.cos(), 0.0, angle.sin()) * DEFEND_RADIUS;
-        to_godot(home) + offset
-    }
-
     fn client_of(&self, id: u8) -> Option<&ClientSlot> {
         self.clients.iter().find(|c| c.player == Some(id))
     }
@@ -6275,7 +4833,7 @@ impl NetServer {
         self.lag.record(self.tick, views.clone());
         let tick = self.tick;
         self.radar.expire(tick);
-        let radars: Vec<(u8, RadarView)> = self
+        let radars: Vec<(u8, Vec<BlipView>)> = self
             .avatars
             .iter()
             .map(|viewer| (viewer.id, self.radar_view(viewer)))
@@ -6326,7 +4884,7 @@ struct SnapshotParts<'a> {
     grenades: &'a [protocol::GrenadeView],
     smokes: &'a [protocol::SmokeView],
     /// Each player's minimap of the enemy, by player id.
-    radars: &'a [(u8, RadarView)],
+    radars: &'a [(u8, Vec<BlipView>)],
 }
 
 impl SnapshotParts<'_> {
@@ -6360,7 +4918,7 @@ impl SnapshotParts<'_> {
                 players: others,
                 grenades: self.grenades.to_vec(),
                 smokes: self.smokes.to_vec(),
-                radar: self
+                blips: self
                     .radars
                     .iter()
                     .find(|(viewer, _)| *viewer == id)
@@ -6515,27 +5073,6 @@ fn pickup_in_reach(
         .is_some_and(|pickup| pickup.bind().weapon_id() == Some(weapon))
 }
 
-/// The streaks bots bring: all three there are, the UAV, the Counter-UAV,
-/// and the Care Package (Black Ops 2's bots bring theirs from the unlocked
-/// list, `_bot_loadout.gsc`).
-const BOT_STREAKS: Loadout = Loadout([
-    Some(Streak::Uav),
-    Some(Streak::CounterUav),
-    Some(Streak::CarePackage),
-]);
-
-fn crate_incoming(c: &care_package::Crate) -> GameEvent {
-    GameEvent::Streak(StreakEvent::CrateIncoming {
-        id: c.id,
-        owner: c.owner,
-        at: c.at,
-        heading: c.heading,
-        drop_at: c.drop_at,
-        lands_at: c.lands_at,
-        contents: c.contents,
-    })
-}
-
 fn joined_event(avatar: &Avatar) -> GameEvent {
     GameEvent::Joined {
         id: avatar.id,
@@ -6655,68 +5192,6 @@ fn fallback_spawns(start: Vector3) -> Vec<SpawnPoint> {
             ]
         })
         .collect()
-}
-
-/// The map's flag bases for Capture the Flag: `Node3D` children of a `Flags`
-/// node with a `team` metadata of 0 or 1. `None` unless both teams have one.
-fn map_flags(map: &Gd<Node>) -> Option<[Vec3; tdm::TEAM_COUNT]> {
-    let parent = map
-        .get_node_or_null("Flags")
-        .and_then(|n| n.try_cast::<Node3D>().ok())?;
-    let base = parent.get_transform();
-    let mut homes: [Option<Vec3>; tdm::TEAM_COUNT] = [None; tdm::TEAM_COUNT];
-    for child in parent.get_children().iter_shared() {
-        let Ok(marker) = child.try_cast::<Node3D>() else {
-            continue;
-        };
-        let team = marker
-            .get_meta_ex("team")
-            .default(&(-1).to_variant())
-            .done()
-            .try_to::<i32>()
-            .ok()
-            .and_then(|t| usize::try_from(t).ok())
-            .filter(|t| *t < tdm::TEAM_COUNT);
-        if let Some(team) = team {
-            homes[team] = Some(to_sim((base * marker.get_transform()).origin));
-        }
-    }
-    Some([homes[0]?, homes[1]?])
-}
-
-/// Flag bases for maps that mark none: the middle of each team's spawn
-/// points (or of all of them, for a team without its own).
-fn fallback_flag_homes(points: &[SpawnPoint]) -> [Vec3; tdm::TEAM_COUNT] {
-    let centre = |team: Team| {
-        let own: Vec<Vec3> = points
-            .iter()
-            .filter(|p| p.team == Some(team))
-            .map(|p| p.position)
-            .collect();
-        let chosen: Vec<Vec3> = if own.is_empty() {
-            points.iter().map(|p| p.position).collect()
-        } else {
-            own
-        };
-        chosen.iter().copied().sum::<Vec3>() / chosen.len().max(1) as f32
-    };
-    [centre(0), centre(1)]
-}
-
-/// Whether a flag changed hands or place in a way clients must hear about
-/// (not just a carrier walking, or a dropped flag's clock running down).
-fn status_changed(before: &Flags, after: &Flags) -> bool {
-    before.flags.iter().zip(&after.flags).any(|(a, b)| {
-        !matches!((a.state, b.state), (FlagState::Home, FlagState::Home))
-            && !matches!(
-                (a.state, b.state),
-                (FlagState::Carried { by: x }, FlagState::Carried { by: y }) if x == y
-            )
-            && !matches!(
-                (a.state, b.state),
-                (FlagState::Dropped { at: x, .. }, FlagState::Dropped { at: y, .. }) if x == y
-            )
-    })
 }
 
 /// The map's Hardpoint zones, in rotation order: `Node3D` children of a

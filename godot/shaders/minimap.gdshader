@@ -3,8 +3,7 @@ shader_type canvas_item;
 // top-down image (tools/build_minimaps.gd), centred on the player and turned
 // so they face up, and recoloured as Black Ops 3 shades its minimap (pale
 // ground, dark blocks). Past the plan's edge, thin red contour lines mark
-// the ground outside the map, as Black Ops 3's minimap marks its bounds. Jammed
-// (an enemy Counter-UAV), it shows static instead.
+// the ground outside the map, as Black Ops 3's minimap marks its bounds.
 
 uniform sampler2D plan : source_color, filter_linear, repeat_disable;
 // The player's place on the image, in UV.
@@ -16,9 +15,6 @@ uniform float aspect = 1.0;
 // Turns the image under the window, in radians.
 uniform float turn = 0.0;
 uniform float opacity = 1.0;
-// 0 to 1: how far static has replaced the plan.
-uniform float jammed = 0.0;
-uniform float time = 0.0;
 // One metre in UV, for the contour lines round the map's edge.
 uniform float metre = 0.01;
 uniform vec4 bounds_colour : source_color = vec4(0.66, 0.31, 0.24, 0.7);
@@ -28,10 +24,6 @@ uniform vec2 ground_max = vec2(1.0);
 uniform vec3 floor_colour : source_color = vec3(0.722, 0.769, 0.8);
 uniform vec3 room_colour : source_color = vec3(0.6, 0.65, 0.69);
 uniform vec3 block_colour : source_color = vec3(0.298, 0.341, 0.384);
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
 
 void fragment() {
 	vec2 p = vec2(UV.x - 0.5, (UV.y - 0.5) * aspect);
@@ -66,12 +58,5 @@ void fragment() {
 	// Quieten the plan towards the window's edge.
 	float rim = max(abs(UV.x - 0.5), abs(UV.y - 0.5)) * 2.0;
 	plan_colour.a *= opacity * mix(1.0, 0.7, smoothstep(0.75, 1.0, rim));
-	if (jammed > 0.0) {
-		vec2 cell = floor(UV * vec2(96.0, 96.0 * aspect)) + floor(time * 24.0) * vec2(7.0, 13.0);
-		float n = hash(cell);
-		float band = step(0.82, fract(UV.y * 3.0 - time * 1.7)) * 0.25;
-		vec4 noise = vec4(vec3(0.55 + 0.45 * n), (0.35 + 0.45 * n + band) * opacity);
-		plan_colour = mix(plan_colour, noise, jammed);
-	}
 	COLOR = plan_colour;
 }

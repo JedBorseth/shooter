@@ -97,11 +97,7 @@ func _colour_of(id: int) -> Color:
 		return TeamColours.ally
 	var match_info := client.match_info()
 	var team := client.team_of(id)
-	if (
-		team >= 0
-		and team == int(match_info.get("my_team", -1))
-		and not match_info.get("free_for_all", false)
-	):
+	if team >= 0 and team == int(match_info.get("my_team", -1)):
 		return TeamColours.ally
 	return TeamColours.enemy
 

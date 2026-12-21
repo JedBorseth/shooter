@@ -115,12 +115,10 @@ The table below is the default layout.
 | Aim | Right mouse | LT |
 | Reload | R | X |
 | Interact | F | X (shares reload) |
-| Melee (and mount while aimed at cover) | V | R3 |
+| Melee | V | R3 |
 | Lethal (frag) | G | RB |
 | Tactical (flashbang or smoke) | Q | LB |
 | Switch weapon | Mouse wheel, 1 (primary), 2 (secondary) | Y |
-| Use scorestreak | 4 | D-pad right |
-| Next scorestreak | 5 | D-pad left |
 | Inspect weapon | I | D-pad down |
 | Loadout (class menu) | L | D-pad up |
 | Scoreboard | Tab | Back |
@@ -171,7 +169,7 @@ only while Subtitles is on. The buses are in [audio.md](audio.md).
 | Camera motion | on | Head bob and strafe tilt while moving | Camera Movement |
 | Show FPS counter | off | Frame rate, top right | Telemetry, FPS Counter (off by default) |
 | Team colours | Default, Protanopia, Deuteranopia, Tritanopia (Default) | Your side's and the enemy's colour everywhere they appear: score block, kill feed, scoreboard, minimap, objective markers, mode HUDs, chat (`godot/scripts/ui/team_colours.gd`) | Color Customization, HUD Color Palette (protanopia, deuteranopia, tritanopia) |
-| HUD size | 80 to 125% (100%) | Scales the corner pieces (health, ammo, score block, minimap, kill feed, streaks, points, prompts) about the screen corner each is anchored to, margins included (`Settings.fit_hud`) | HUD size / Magnified HUD preset (Black Ops 6) |
+| HUD size | 80 to 125% (100%) | Scales the corner pieces (health, ammo, score block, minimap, kill feed, points, prompts) about the screen corner each is anchored to, margins included (`Settings.fit_hud`) | HUD size / Magnified HUD preset (Black Ops 6) |
 | HUD opacity | 30 to 100% (100%) | Fades the same pieces; the crosshair, hit markers, and damage indicators keep theirs | Black Ops 6 has crosshair and minimap opacity; one slider here |
 | Skip killcams | off | Respawn without watching the replay of each death; the kill that ends a round or the match still plays for everyone | Skip Killcam (a button press in Call of Duty) |
 | Rotate minimap | on | The minimap turns with the player, who always faces up; off keeps north at the top | Minimap Shape and Rotation |

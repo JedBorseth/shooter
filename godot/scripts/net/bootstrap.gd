@@ -6,30 +6,20 @@ extends Node
 ##   --server [--port N] [--bots N] [--bot-skill easy|normal|hard] [--bot-damage]
 ##            [--name NAME]
 ##            [--query-port N] [--map breakwater|arena]
-##            [--mode tdm|ctf|hardpoint|dom|gungame|snd] [--kills-per-weapon N]
-##            [--rounds N]
+##            [--mode hardpoint|snd|dom|tdm] [--rounds N]
 ##            [--score-limit N] [--time-limit MINUTES] [--auto-start]
-##            [--custom SETTINGS]
-##            [--team-bots ALLIES,ENEMIES] [--team-bot-skill SKILL,SKILL]
 ##                                    run as a dedicated server (use with --headless);
 ##                                    with --bot-skill the bots play the match; without
 ##                                    it they are scripted targets, and --bot-damage
 ##                                    lets their bursts hurt players.
 ##                                    Joining games see NAME, and ask UDP port
 ##                                    N+1 (or --query-port) for the map first.
-##                                    Team Deathmatch to N kills (75), Capture the
-##                                    Flag to N captures (3), Hardpoint to N points
-##                                    (250), Domination to N points (200), or
-##                                    MINUTES (10), or Gun Game with N
-##                                    kills per weapon (2), or Search and Destroy to
-##                                    N rounds (6); --auto-start skips the
-##                                    lobby's ready-up.
-##                                    --custom sets a custom game's rules, as
-##                                    key=value pairs ("hardcore=on,ff=reflect";
-##                                    docs/custom-games.md).
-##                                    --team-bots gives each team exactly that
-##                                    many bots (players take no bot's place),
-##                                    each at its --team-bot-skill.
+##                                    Hardpoint to N points (250), Search and
+##                                    Destroy to N rounds (6), Domination to N
+##                                    points (200), or MINUTES (10); "tdm" (Team
+##                                    Deathmatch) and the arena map are for
+##                                    tests. --auto-start skips the lobby's
+##                                    ready-up.
 ##   --connect HOST[:PORT] [--lag MS] [--jitter MS] [--loss PERCENT]
 ##                                    join a server; lag, jitter, and loss are
 ##                                    simulated in each direction for testing
@@ -39,10 +29,8 @@ extends Node
 ##
 ## From the menus: the Join screen calls `join`, and leaving a server or
 ## losing the connection calls `leave`, which returns to the Join screen.
-## The title screen's Team Deathmatch, Capture the Flag, Hardpoint,
-## Domination, Gun Game, and Search and Destroy setups call `start_local_match`, which runs a
-## dedicated server in a background process and joins it; leaving stops that
-## server.
+## The title screen's lobby calls `start_local_match`, which runs a dedicated
+## server in a background process and joins it; leaving stops that server.
 
 const SERVER_SCENE := "res://scenes/server.tscn"
 const ARENA_SCENE := "res://scenes/main.tscn"
@@ -61,11 +49,6 @@ const OVERLAY_SCRIPT := "res://scripts/net/net_overlay.gd"
 const STATUS_SCRIPT := "res://scripts/net/net_status.gd"
 const TDM_HUD_SCRIPT := "res://scripts/net/tdm_hud.gd"
 const MINIMAP_SCRIPT := "res://scripts/net/minimap.gd"
-const STREAKS_HUD_SCRIPT := "res://scripts/net/streaks_hud.gd"
-const CARE_PACKAGE_VIEW_SCRIPT := "res://scripts/net/care_package_view.gd"
-const SKY_VIEW_SCRIPT := "res://scripts/net/sky_view.gd"
-const ENGINEER_VIEW_SCRIPT := "res://scripts/net/engineer_view.gd"
-const CTF_VIEW_SCRIPT := "res://scripts/net/ctf_view.gd"
 const HARDPOINT_VIEW_SCRIPT := "res://scripts/net/hardpoint_view.gd"
 const DOMINATION_VIEW_SCRIPT := "res://scripts/net/domination_view.gd"
 const SND_HUD_SCRIPT := "res://scripts/net/snd_hud.gd"
@@ -154,12 +137,10 @@ func join(target: String, options: Dictionary = {}, arena: PackedScene = null) -
 
 
 ## Starts a dedicated server in a background process with `options` (`mode`,
-## "tdm", "ctf", "hardpoint", "dom", "gungame", or "snd"; `map`,
-## `bots`, `bot_skill`, `score_limit` (0 for the mode's usual limit),
-## `kills_per_weapon`, `time_limit` in minutes, `rounds_to_win`, `name`,
-## `auto_start` to skip the ready-up, `custom` for a custom game's settings in
-## their text form) and joins it. The server pauses with
-## the pause menu and answers no queries.
+## "hardpoint", "snd", "dom", or "tdm"; `map`, `bots`, `bot_skill`,
+## `score_limit` (0 for the mode's usual limit), `time_limit` in minutes,
+## `rounds_to_win`, `name`, `auto_start` to skip the ready-up) and joins it.
+## The server pauses with the pause menu and answers no queries.
 func start_local_match(options: Dictionary) -> void:
 	stop_local_server()
 	_local_pause_file = OS.get_user_data_dir().path_join("local-pause-%d" % OS.get_process_id())
@@ -174,7 +155,7 @@ func start_local_match(options: Dictionary) -> void:
 		return
 	join(
 		"127.0.0.1:%d" % port,
-		{"map": map, "name": server_name, "mode": String(options.get("mode", "tdm"))}
+		{"map": map, "name": server_name, "mode": String(options.get("mode", "hardpoint"))}
 	)
 
 
@@ -204,11 +185,9 @@ func local_server_args(options: Dictionary, port: int, pause_file: String) -> Pa
 				"--bot-skill",
 				String(options.get("bot_skill", "normal")),
 				"--mode",
-				String(options.get("mode", "tdm")),
+				String(options.get("mode", "hardpoint")),
 				"--score-limit",
 				str(int(options.get("score_limit", 0))),
-				"--kills-per-weapon",
-				str(int(options.get("kills_per_weapon", 2))),
 				"--time-limit",
 				str(float(options.get("time_limit", 10))),
 				"--rounds",
@@ -220,12 +199,6 @@ func local_server_args(options: Dictionary, port: int, pause_file: String) -> Pa
 	args.append_array(["--query-port", "-1", "--pause-file", pause_file])
 	if bool(options.get("auto_start", false)):
 		args.append("--auto-start")
-	var custom := String(options.get("custom", ""))
-	if not custom.is_empty():
-		args.append_array(["--custom", custom])
-	for key: String in ["team_bots", "team_bot_skill"]:
-		if String(options.get(key, "")) != "":
-			args.append_array(["--" + key.replace("_", "-"), String(options[key])])
 	return args
 
 
@@ -310,15 +283,10 @@ func _start_server(options: Dictionary) -> void:
 		server.score_limit = maxi(int(options["score-limit"]), 0)
 	if options.has("time-limit"):
 		server.time_limit_minutes = maxf(float(options["time-limit"]), 0.1)
-	server.mode = String(options.get("mode", "tdm"))
-	if options.has("kills-per-weapon"):
-		server.kills_per_weapon = clampi(int(options["kills-per-weapon"]), 1, 10)
+	server.mode = String(options.get("mode", "hardpoint"))
 	if options.has("rounds"):
 		server.rounds_to_win = maxi(int(options["rounds"]), 1)
 	server.auto_start = options.has("auto-start")
-	server.custom_settings = String(options.get("custom", ""))
-	server.team_bots = String(options.get("team-bots", ""))
-	server.team_bot_skill = String(options.get("team-bot-skill", ""))
 	server.pause_file = String(options.get("pause-file", ""))
 	if not server.pause_file.is_empty():
 		server.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -396,50 +364,12 @@ func _attach_client(main: Node, target: String, options: Dictionary) -> void:
 		minimap, tdm_hud.find_child("ScoreBlock", true, false), tdm_hud.get("_feed")
 	]:
 		Settings.fit_hud(piece)
-	# Scorestreaks: the chosen three, calls, and the use and next keys.
-	var streaks := Control.new()
-	streaks.name = "StreaksHud"
-	streaks.set_script(load(STREAKS_HUD_SCRIPT))
-	streaks.set("client", client)
-	streaks.set("player", player)
-	tdm_hud.add_child(streaks)
-	# Under the match HUD's own pieces, so its menus and scoreboard cover them.
-	tdm_hud.move_child(streaks, 0)
+	# Under the match HUD's own pieces, so its menus and scoreboard cover it.
 	tdm_hud.move_child(minimap, 0)
-	Settings.fit_hud(streaks)
-	# Engineer: Care Packages not ours through walls.
-	var engineer := Control.new()
-	engineer.name = "EngineerView"
-	engineer.set_script(load(ENGINEER_VIEW_SCRIPT))
-	engineer.set("client", client)
-	tdm_hud.add_child(engineer)
-	tdm_hud.move_child(engineer, 0)
-	# Care Packages: the flyover, the crate, and its capture prompt.
-	var crates := Node3D.new()
-	crates.name = "CarePackageView"
-	crates.set_script(load(CARE_PACKAGE_VIEW_SCRIPT))
-	crates.set("client", client)
-	crates.set("player", player)
-	main.add_child(crates)
-	# UAVs and Counter-UAVs circling overhead, and their wrecks.
-	var sky := Node3D.new()
-	sky.name = "SkyView"
-	sky.set_script(load(SKY_VIEW_SCRIPT))
-	sky.set("client", client)
-	main.add_child(sky)
 	# Match stings: start, result, time warning, and rounds.
 	var stings := MatchStings.new()
 	stings.client = client
 	main.add_child(stings)
-
-	# Flags, flag markers, and flag calls; it shows nothing outside Capture the Flag.
-	var ctf := Node3D.new()
-	ctf.name = "CtfView"
-	ctf.set_script(load(CTF_VIEW_SCRIPT))
-	ctf.set("client", client)
-	ctf.set("player", player)
-	ctf.set("hud", tdm_hud)
-	main.add_child(ctf)
 
 	# The live zone, its marker, and the calls; it shows nothing outside Hardpoint.
 	var hardpoint := Node3D.new()

@@ -71,43 +71,7 @@ func _run() -> void:
 	_check(int(tactics.lanes) >= bots, "the bots follow the lanes, %d routes" % tactics.lanes)
 	_check(int(tactics.cover) >= 1, "hurt bots take cover, %d times" % tactics.cover)
 	server.queue_free()
-	await process_frame
-	await _free_for_all()
 	_finish()
-
-
-## Free-for-all: four bots hunt each other to a kill limit of three, and the
-## match ends with the player who got there as the winner.
-func _free_for_all() -> void:
-	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
-	server.map_name = "Breakwater"
-	server.port = _port
-	server.query_port = -1
-	server.bots = 4
-	server.bot_skill = "normal"
-	server.mode = "ffa"
-	server.score_limit = 3
-	server.auto_start = true
-	root.add_child(server)
-	# On main before stance changes took time, a bot got there in 42-66 s
-	# (eight runs); with 0.25-0.3 s crouches the bots' crouch-and-stand
-	# fighting at range runs a little slower, 54-86 s. The budget leaves room
-	# for the slow tail without hiding a match that never ends.
-	for i in 150 * Engine.physics_ticks_per_second:
-		await physics_frame
-		if server.match_phase() == "ended":
-			break
-	_check(server.match_phase() == "ended", "Free-for-all: a bot reaches the kill limit")
-	var winner := server.match_winner()
-	_check(
-		winner >= 200 and server.player_kills(winner) >= 3,
-		(
-			"the winner is the bot that got there, %d with %d kills"
-			% [winner, server.player_kills(winner)]
-		)
-	)
-	server.queue_free()
 
 
 func _check(ok: bool, description: String) -> void:

@@ -2,7 +2,7 @@ extends Control
 ## The screen a match shows while its map loads and the game connects, laid
 ## out as Black Ops 3's loading screens are: the map's picture, softened and
 ## darkened, under a header with the map name in small orange caps and the
-## mode in big squared caps beside a hexagon mark; for team modes a band
+## mode in big squared caps beside a hexagon mark; a band
 ## across the middle with each side's team mark and YOUR TEAM / ENEMY on light
 ## plates either side of "VS" (as the lobby, scoreboard, and pause menu name
 ## them); and
@@ -29,17 +29,10 @@ const BLUR_SHADER := preload("res://shaders/loading_backdrop.gdshader")
 
 const MODE_NAMES := {
 	"tdm": "Team Deathmatch",
-	"gungame": "Gun Game",
-	"ffa": "Free-for-all",
-	"ctf": "Capture the Flag",
 	"hardpoint": "Hardpoint",
 	"dom": "Domination",
 	"snd": "Search and Destroy",
-	"practice": "Practice",
-	"free_roam": "Free Roam",
 }
-## Modes without teams: no VS band.
-const SOLO_MODES := ["gungame", "ffa", "practice", "free_roam"]
 const MAP_NAMES := {"breakwater": "Breakwater", "arena": "Testing Area"}
 const MAP_PICTURES := {
 	"breakwater": "res://assets/ui/maps/breakwater.jpg",
@@ -49,14 +42,10 @@ const MAP_PICTURES := {
 const TIPS := [
 	"Sprint, then crouch to slide into cover without slowing down.",
 	"Jump at a ledge to climb over it: you mantle anything up to chest height.",
-	"Aim at a wall or a ledge to mount your weapon and steady it.",
 	"Headshots kill faster with every gun: aim for the head.",
 	"The killcam shows where your killer was. Use it to find them.",
-	"A UAV shows every enemy on your minimap each time it sweeps.",
-	"A Counter-UAV scrambles the enemy minimap while it flies.",
 	"Firing without a suppressor puts a red dot on the enemy minimap.",
 	"Go prone to make yourself small behind low cover.",
-	"Your scorestreak count resets when you die. Play the objective to earn it back.",
 	"Reloading before the magazine is empty is quicker than from empty.",
 	"Flashbangs blind and deafen. Look away from one to shake it off sooner.",
 ]
@@ -64,13 +53,8 @@ const TIPS := [
 const OBJECTIVES := {
 	"tdm": "Kill enemy players. The first team to the kill limit wins.",
 	"dom": "Capture and hold A, B, and C.",
-	"ctf": "Take the enemy flag and bring it home to your own.",
 	"hardpoint": "Hold the live zone to score. It moves every minute.",
 	"snd": "Plant the charge at A or B, or stop the enemy planting theirs. One life each round.",
-	"ffa": "Every player for themselves. First to the kill limit wins.",
-	"gungame": "Up the ladder of weapons, one kill at a time.",
-	"practice": "Try every weapon and move on the range.",
-	"free_roam": "Walk Breakwater on your own.",
 }
 ## Header and foot band heights, and where the bar runs.
 const HEADER_HEIGHT := 112.0
@@ -80,7 +64,7 @@ const BAR_MARGIN := 64.0
 const FILL_OUT := 0.15
 const FADE_OUT := 0.3
 
-## "tdm", "ctf", …: which mode, or "" when not known yet.
+## "hardpoint", "snd", …: which mode, or "" when not known yet.
 var mode := "":
 	set(value):
 		mode = value
@@ -175,7 +159,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, y, view.size.x, 1), line)
 		y += 4.0
 	_draw_header(view)
-	if not mode.is_empty() and not SOLO_MODES.has(mode):
+	if not mode.is_empty():
 		_draw_versus(view)
 	_draw_you(view)
 	_draw_foot(view)
@@ -221,14 +205,6 @@ func _draw_mode_mark(at: Vector2) -> void:
 		"dom":
 			for x: float in [-11.0, 0.0, 11.0]:
 				draw_circle(at + Vector2(x, 0), 4.0, ink)
-		"ctf":
-			draw_line(at + Vector2(-8, 13), at + Vector2(-8, -13), ink, 3.0)
-			draw_colored_polygon(
-				PackedVector2Array(
-					[at + Vector2(-7, -13), at + Vector2(11, -7), at + Vector2(-7, -1)]
-				),
-				ink
-			)
 		"hardpoint":
 			draw_rect(Rect2(at - Vector2(9, 9), Vector2(18, 18)), ink, false, 3.0)
 			draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), ink)
@@ -255,23 +231,6 @@ func _draw_mode_mark(at: Vector2) -> void:
 				true
 			)
 			draw_set_transform(Vector2.ZERO)
-		"gungame":
-			for dy: float in [-6.0, 4.0]:
-				draw_polyline(
-					PackedVector2Array(
-						[
-							at + Vector2(-10, dy + 6),
-							at + Vector2(0, dy - 3),
-							at + Vector2(10, dy + 6)
-						]
-					),
-					ink,
-					3.0,
-					true
-				)
-		"ffa":
-			draw_arc(at, 11.0, 0.0, TAU, 32, ink, 3.0, true)
-			draw_circle(at, 3.5, ink)
 		_:
 			HudShapes.hexagon(self, at, 14.0, ink, Color.TRANSPARENT, 0.0, false)
 
@@ -336,19 +295,9 @@ func _draw_you(view: Rect2) -> void:
 		HudPaint.text_centred(
 			self, BODY_FONT, objective, Vector2(centre_x, top + 4), 17, Color(UiTheme.TEXT, 0.9)
 		)
-	var card := Rect2(centre_x - 120, top + 30, 240, 58)
+	var card := Rect2(centre_x - 120, top + 30, 240, 32)
 	draw_rect(card, Color(0, 0, 0, 0.62))
 	draw_rect(card.grow(-0.5), Color(1, 1, 1, 0.26), false, 1.0)
-	var rank := Progression.rank(ProgressStore.xp())
-	HudPaint.text(
-		self,
-		LABEL_FONT,
-		"LEVEL %d" % int(rank.level),
-		card.position + Vector2(10, 22),
-		14,
-		UiTheme.TEXT_DIM,
-		1.5
-	)
 	var strip := Rect2(card.position.x, card.end.y - 26, card.size.x, 26)
 	draw_rect(strip, UiTheme.READY)
 	var name := Settings.player_name.strip_edges()

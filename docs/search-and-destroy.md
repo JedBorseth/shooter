@@ -80,7 +80,7 @@ Destroy plays only on Breakwater and its setup card has no map row.
 ## Bots
 
 Bots play the charge (`charge_objectives` in the server, through the bots'
-objectives, as in Capture the Flag and Hardpoint):
+objectives, as in Hardpoint):
 
 - A bot standing where holding interact would plant or defuse holds it
   (`ObjectiveKind::Use`), looking about, and fights first if an enemy is in

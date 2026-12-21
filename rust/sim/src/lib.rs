@@ -5,33 +5,26 @@
 //! and can be unit-tested without the engine.
 
 pub mod bot;
-pub mod care_package;
 pub mod chat;
 pub mod class;
-pub mod ctf;
-pub mod custom;
 pub mod domination;
 pub mod equipment;
 pub mod fmath;
-pub mod gun_game;
 pub mod hardpoint;
 pub mod hitbox;
 pub mod killcam;
 pub mod look;
 pub mod melee;
-pub mod mount;
 pub mod movement;
 pub mod net;
 pub mod penetration;
 pub mod perk;
 pub mod player;
-pub mod progression;
 pub mod radar;
 pub mod rng;
 pub mod scavenger;
 pub mod score;
 pub mod snd;
-pub mod streak;
 pub mod tdm;
 pub mod weapon;
 

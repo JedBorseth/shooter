@@ -1,10 +1,10 @@
 extends SceneTree
 ## Captures the in-match HUD for reviewing its look: a server runs in this
 ## process on Breakwater with bots (MODE picks the game: tdm by default, or
-## dom, hardpoint, ctf, snd, gungame), and we join it and stage each HUD state
+## dom, hardpoint, snd), and we join it and stage each HUD state
 ## through the server's debug hooks and the player's signals: a clean spawn
 ## (looking at a dark wall, at the bright sky, and turned round), the kill feed with score
-## popups, a medal, a scorestreak earned, low ammo, being hit, the death
+## popups, a medal, low ammo, being hit, the death
 ## card, (in Domination) capturing a flag, the scores after the bots have
 ## fought a while, and the clock's last seconds. Needs a GPU and a display (or Xvfb):
 ##   CAPTURE_DIR=/path/to/out MODE=tdm godot --path godot --resolution 1600x900 \
@@ -57,7 +57,6 @@ func _run() -> void:
 	for id in client.remote_ids():
 		_server.debug_bot_passive(id, true)
 	var me := client.player_id()
-	_server.debug_set_streaks(me, PackedStringArray(["uav", "counter_uav", "care_package"]))
 	await _frames(120)
 	var tdm_hud := current_scene.get_node("TdmHud")
 	tdm_hud.call("_set_menu_open", false)
@@ -108,19 +107,6 @@ func _run() -> void:
 	await _shot("04_medal_hold")
 	await _seconds(2.5)
 
-	# A streak earned: the column lights and the ready plate shows.
-	_server.debug_score(me, 450)
-	# The kill that earned it: its plate and the ready plate together.
-	hud.show_victim(names[2], enemy)
-	await _frames(20)
-	await _shot("05_streak_ready")
-	# Turned round with the plate up: markers behind us stay above it.
-	player.set_look(yaw + PI, -0.05)
-	await _frames(10)
-	await _shot("05b_ready_turned")
-	player.set_look(yaw, -0.05)
-	await _seconds(3.3)
-
 	# Low ammo: fire most of the magazine.
 	Input.action_press("fire")
 	for i in 240:
@@ -141,16 +127,12 @@ func _run() -> void:
 	await _frames(8)
 	await _shot("07_damaged")
 	await _seconds(1.0)
-	# An enemy calls a UAV: the notice under the minimap.
+	# An enemy to throw the next frag.
 	var foe := -1
 	for id in client.remote_ids():
 		if client.team_of(id) != client.team_of(me):
 			foe = id
-			_server.debug_give_streak(id, "uav")
-			_server.debug_use_streak(id, "uav")
 			break
-	await _seconds(0.8)
-	await _shot("07b_enemy_uav")
 	# A live frag ahead and to the right: the danger warning and its pointer
 	# (just before we die anyway, so its blast changes nothing after).
 	var aside := ahead.rotated(Vector3.UP, deg_to_rad(-35.0))
@@ -191,13 +173,6 @@ func _run() -> void:
 			_server.debug_teleport(me, zone.center)
 		await _seconds(2.0)
 		await _shot("10_capturing")
-	elif _mode == "ctf":
-		# Take their flag: the carry reminder and the flags' rows.
-		for flag: Dictionary in client.flag_info():
-			if int(flag.team) != client.team_of(me):
-				_server.debug_teleport(me, flag.home + Vector3.UP * 0.5)
-		await _seconds(2.0)
-		await _shot("10_carrying")
 	await _seconds(9.0)
 	await _shot("11_scores")
 

@@ -3,59 +3,41 @@ extends Control
 ## with the game's name, a list of caps items on dark plates down the left
 ## (the focused one a solid orange plate with a small pointer beside it), a
 ## line under the list saying what the focused item does, a card in the
-## lower left showing where it leads, the player's name and level top right,
+## lower left showing where it leads, the player's name top right,
 ## and a footer band of key prompts, all over a still of Breakwater darkened
 ## from the left.
 ##
 ## The list has three pages, pushed one over the other as Black Ops 2 and 3
 ## push their menus (the header names the page, the footer offers Back):
-## - Multiplayer: Local Match, Join Server, the Testing Area, Free Roam,
-##   Options, and Quit.
+## - Multiplayer: Local Match, Join Server, Options, and Quit.
 ## - Local Match, the lobby of a local match against bots, as Black Ops 3's
 ##   local and custom games lobby: Start Game, Game Mode, and Setup Game, with
 ##   the card showing the map and mode and the line the rules.
-## - Game Mode: the seven modes; choosing one returns to the lobby on Start
+## - Game Mode: the three modes; choosing one returns to the lobby on Start
 ##   Game, as Black Ops does after a mode is picked.
 ## Setup Game opens the mode's rules as a panel on the right; the lobby keeps
 ## what was chosen there (and the mode) for Start Game, until the game quits.
-## The Join screen and Options take the whole screen. The Testing Area and
-## Free Roam (Breakwater, alone) load straight away, behind a loading screen.
-## Keep the arena as a path, never a preload or scene dependency: launch is UI only.
+## The Join screen and Options take the whole screen.
+## Never preload a map or make one a scene dependency: launch is UI only.
 
 const FooterKeys := preload("res://scripts/ui/footer_keys.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
 const LoadingScreen := preload("res://scripts/ui/loading_screen.gd")
 const TdmSetup := preload("res://scripts/tdm_setup.gd")
-const ARENA_PATH := "res://scenes/main.tscn"
-const BREAKWATER_PATH := "res://scenes/breakwater.tscn"
 const JOIN_PATH := "res://scenes/join_server.tscn"
 const BREAKWATER_PICTURE := "res://assets/ui/maps/breakwater.jpg"
-const ARENA_PICTURE := "res://assets/ui/maps/arena.jpg"
 ## The menu button for each local match mode.
 const SETUP_BUTTONS := {
-	"tdm": "TeamDeathmatch",
-	"ctf": "CaptureTheFlag",
 	"hardpoint": "Hardpoint",
-	"dom": "Domination",
-	"gungame": "GunGame",
-	"ffa": "FreeForAll",
 	"snd": "SearchAndDestroy",
+	"dom": "Domination",
 }
 ## The items on each page of the list, top to bottom, and the page's header.
 const PAGES := {
-	"root": ["LocalMatch", "JoinServer", "TestingArea", "FreeRoam", "Options", "Quit"],
+	"root": ["LocalMatch", "JoinServer", "Options", "Quit"],
 	"local": ["StartGame", "GameMode", "SetupGame"],
-	"modes":
-	[
-		"TeamDeathmatch",
-		"GunGame",
-		"FreeForAll",
-		"CaptureTheFlag",
-		"Hardpoint",
-		"Domination",
-		"SearchAndDestroy",
-	],
+	"modes": ["Hardpoint", "SearchAndDestroy", "Domination"],
 }
 ## Each page's header: [title, context line above it].
 const PAGE_HEADERS := {
@@ -66,31 +48,23 @@ const PAGE_HEADERS := {
 ## The page Back returns to from each page, and the item it focuses there.
 const PARENTS := {"local": ["root", "LocalMatch"], "modes": ["local", "GameMode"]}
 ## Spacers shown on the Multiplayer page only.
-const ROOT_GAPS := ["PracticeGap", "SystemGap"]
+const ROOT_GAPS := ["SystemGap"]
 ## Each item's kind, shown in the map card's header strip, and the line the
 ## status shows. The lobby's items and the modes write their own.
 const ROUTES := {
-	"TeamDeathmatch": ["TEAMS", "Two teams race to the kill limit."],
-	"GunGame": ["LADDER", "Up eight weapons, one kill at a time."],
-	"FreeForAll": ["FREE FOR ALL", "Every player for themselves, first to the kill limit."],
-	"CaptureTheFlag": ["OBJECTIVE", "Bring the enemy flag home to your own."],
 	"Hardpoint": ["OBJECTIVE", "Hold the moving zone to score."],
 	"Domination": ["OBJECTIVE", "Take and hold flags A, B, and C."],
 	"SearchAndDestroy": ["ONE LIFE", "Rounds with one life each."],
 	"LocalMatch": ["VS BOTS", "Play any mode against bots on this machine."],
 	"GameMode": ["", "Choose the mode to play."],
-	"SetupGame": ["", "The map, teams, bots, limits, and game settings."],
+	"SetupGame": ["", "Your name and how well the bots play."],
 	"JoinServer": ["BY IP", "Join a dedicated server by its address."],
-	"TestingArea": ["EVERY WEAPON", "Movement, weapons, and target practice."],
-	"FreeRoam": ["NO BOTS", "Walk Breakwater on your own."],
 	"Options": ["", "Controls, video, audio, and gameplay."],
 	"Quit": ["", "Close the game."],
 }
 ## What the map card shows for each item: [picture, header, plate, line].
 const CARDS := {
 	"JoinServer": [BREAKWATER_PICTURE, "ONLINE", "Dedicated server", "Join by address"],
-	"TestingArea": [ARENA_PICTURE, "PRACTICE", "Testing Area", "Target practice"],
-	"FreeRoam": [BREAKWATER_PICTURE, "PRACTICE", "Breakwater", "Free roam"],
 }
 ## Where the focus pointer sits, left of the list's plates.
 const POINTER_X := 50.0
@@ -103,7 +77,7 @@ const FLASH_TIME := 0.1
 ## same setup.
 var lobby_mode: String:
 	get:
-		return Net.lobby.get("mode", "tdm")
+		return Net.lobby.get("mode", "hardpoint")
 	set(value):
 		Net.lobby["mode"] = value
 var lobby_picks: Dictionary:
@@ -113,27 +87,21 @@ var lobby_picks: Dictionary:
 var _loading := false
 ## The page of the list shown: "root", "local", or "modes".
 var _page := "root"
-var _scene_path := ARENA_PATH
-var _destination := "testing arena"
 var _tdm_setup: Node
 var _loading_screen: Control
 var _pointer: Control
 
 @onready var _menu: Control = $Margin/Layout/Menu
-@onready var _testing: Button = $Margin/Layout/Menu/TestingArea
 @onready var _status: Label = $Margin/Layout/Status
 @onready var _card: Control = $Margin/Layout/MapCard
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	set_process(false)
-	_testing.pressed.connect(_start_testing)
 	_menu.get_node("LocalMatch").pressed.connect(_show_page.bind("local", "StartGame"))
 	_menu.get_node("StartGame").pressed.connect(_start_lobby)
 	_menu.get_node("GameMode").pressed.connect(_open_modes)
 	_menu.get_node("SetupGame").pressed.connect(func() -> void: _open_setup(lobby_mode))
-	_menu.get_node("FreeRoam").pressed.connect(start_free_roam)
 	%Options.pressed.connect(_open_options)
 	%Quit.pressed.connect(get_tree().quit)
 	for mode: String in SETUP_BUTTONS:
@@ -220,7 +188,7 @@ func _choose_mode(mode: String) -> void:
 func _start_lobby() -> void:
 	if _loading:
 		return
-	_start_tdm(TdmSetup.start_options(lobby_mode, lobby_picks.get(lobby_mode, {})))
+	_start_tdm(TdmSetup.options_for(lobby_mode, lobby_picks.get(lobby_mode, {})))
 
 
 ## Every button on the title menu, top to bottom.
@@ -261,7 +229,7 @@ func _describe(button: Button) -> void:
 	if key in ["LocalMatch", "StartGame", "GameMode", "SetupGame"]:
 		_show_lobby_card(key == "LocalMatch")
 		if key == "StartGame":
-			_status.text = TdmSetup.summary(lobby_mode, lobby_picks.get(lobby_mode, {}))
+			_status.text = TdmSetup.summary(lobby_picks.get(lobby_mode, {}))
 		elif key == "GameMode":
 			_status.text = "Choose the mode to play. Now: %s." % TdmSetup.MODE_NAMES[lobby_mode]
 	elif CARDS.has(key):
@@ -276,12 +244,11 @@ func _describe(button: Button) -> void:
 ## The card for the lobby: the map its match is on, and its mode; `kind`
 ## names the mode's kind in the header strip, else "VS BOTS" alone.
 func _show_lobby_card(kind: bool) -> void:
-	var map: Array = TdmSetup.map_for(lobby_mode, lobby_picks.get(lobby_mode, {}))
 	var header := "VS BOTS"
 	if kind:
 		header += "  ·  %s" % ROUTES[SETUP_BUTTONS[lobby_mode]][0]
 	_card.call(
-		&"show_card", TdmSetup.MAP_PICTURES[map[1]], header, map[0], TdmSetup.MODE_NAMES[lobby_mode]
+		&"show_card", TdmSetup.MAP[2], header, TdmSetup.MAP[0], TdmSetup.MODE_NAMES[lobby_mode]
 	)
 
 
@@ -331,9 +298,9 @@ func _open_join(message := "") -> void:
 	)
 
 
-## Makes `mode` ("tdm", "ctf", "hardpoint", "dom", "gungame", "ffa", or
-## "snd") the lobby's and opens its setup, with the rules kept for it, as a
-## panel beside the lobby's list, closing any panel already open.
+## Makes `mode` ("hardpoint", "snd", or "dom") the lobby's and opens its
+## setup, with the choices kept for it, as a panel beside the lobby's list,
+## closing any panel already open.
 func _open_setup(mode: String) -> void:
 	if _loading:
 		return
@@ -352,7 +319,6 @@ func _open_setup(mode: String) -> void:
 	move_child(setup, _pointer.get_index())
 	_show_setup_chrome(true, TdmSetup.MODE_NAMES[mode])
 	setup.back_requested.connect(_close_tdm)
-	setup.page_changed.connect(func(page_title: String) -> void: $Frame.set("title", page_title))
 	setup.start_requested.connect(_start_tdm)
 
 
@@ -402,7 +368,7 @@ func _start_tdm(options: Dictionary) -> void:
 	_loading = true
 	_set_buttons_disabled(true)
 	_status.text = "Starting a local server…"
-	_show_loading(String(options.get("mode", "tdm")), String(options.get("map", "breakwater")))
+	_show_loading(String(options.mode), String(options.map))
 	_loading_screen.set("status", "Starting a local server")
 	# Let the loading screen draw before the map loads.
 	await get_tree().process_frame
@@ -422,69 +388,6 @@ func _show_loading(mode: String, map: String) -> void:
 	add_child(_loading_screen)
 
 
-## Loads Breakwater to walk alone.
-func start_free_roam() -> void:
-	_close_tdm(false)
-	_start_scene(BREAKWATER_PATH, "Breakwater")
-
-
-func _start_testing() -> void:
-	_start_scene(ARENA_PATH, "testing arena")
-
-
-func _start_scene(path: String, destination: String) -> void:
-	if _loading:
-		return
-	_scene_path = path
-	_destination = destination
-	_loading = true
-	_set_buttons_disabled(true)
-	_status.text = "Loading %s…" % _destination
-	var error := ResourceLoader.load_threaded_request(_scene_path)
-	if error != OK:
-		_loading_failed(error_string(error))
-		return
-	var arena := path == ARENA_PATH
-	_show_loading("practice" if arena else "free_roam", "arena" if arena else "breakwater")
-	_loading_screen.set("progress", 0.0)
-	_loading_screen.set("status", "Loading")
-	set_process(true)
-
-
 func _set_buttons_disabled(disabled: bool) -> void:
 	for button in _buttons():
 		button.disabled = disabled
-
-
-func _process(_delta: float) -> void:
-	var progress: Array = []
-	var state := ResourceLoader.load_threaded_get_status(_scene_path, progress)
-	match state:
-		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if not progress.is_empty():
-				_status.text = "Loading %s… %d%%" % [_destination, int(progress[0] * 100.0)]
-				if _loading_screen != null:
-					_loading_screen.set("progress", float(progress[0]))
-		ResourceLoader.THREAD_LOAD_LOADED:
-			set_process(false)
-			var arena := ResourceLoader.load_threaded_get(_scene_path) as PackedScene
-			if arena == null:
-				_loading_failed("Invalid arena scene")
-				return
-			var error := get_tree().change_scene_to_packed(arena)
-			if error != OK:
-				_loading_failed(error_string(error))
-		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_loading_failed("Arena could not be loaded")
-
-
-func _loading_failed(reason: String) -> void:
-	set_process(false)
-	_loading = false
-	_set_buttons_disabled(false)
-	if _loading_screen != null:
-		_loading_screen.queue_free()
-		_loading_screen = null
-	_status.text = "Unable to open %s. Please try again." % _destination
-	_testing.grab_focus()
-	push_error("%s: %s" % [_destination, reason])

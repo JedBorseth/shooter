@@ -20,7 +20,7 @@ matches the players' build.
 ```sh
 docker run -d --name shooter --restart unless-stopped \
   -p 27015:27015/udp -p 27016:27016/udp \
-  -e SHOOTER_NAME="Friday night" -e SHOOTER_MAP=breakwater -e SHOOTER_MODE=tdm \
+  -e SHOOTER_NAME="Friday night" -e SHOOTER_MAP=breakwater -e SHOOTER_MODE=hardpoint \
   -e SHOOTER_BOTS=6 -e SHOOTER_BOT_SKILL=normal \
   ghcr.io/jedborseth/shooter-server:nightly
 ```
@@ -41,7 +41,7 @@ Each option is an environment variable, read by
 `docker/server/entrypoint.sh`. Any argument after the image name is passed to
 the server as well and wins over the variables, since the server takes the
 last value of a repeated option (`docker run … shooter-server:nightly
---time-limit 5`). Options with no variable, such as `--kills-per-weapon`,
+--time-limit 5`). Options with no variable, such as `--bot-damage`,
 go that way. Every server option is in [multiplayer.md](multiplayer.md).
 
 | Variable | Default | Server option |
@@ -49,16 +49,13 @@ go that way. Every server option is in [multiplayer.md](multiplayer.md).
 | `SHOOTER_PORT` | 27015 | `--port`: the UDP game port |
 | `SHOOTER_QUERY_PORT` | the game port + 1 | `--query-port`: where joining games and the health check ask |
 | `SHOOTER_MAP` | `breakwater` | `--map`: `breakwater` or `arena` |
-| `SHOOTER_MODE` | `tdm` | `--mode`: `tdm`, `ffa`, `gungame`, `ctf`, `hardpoint`, `dom`, or `snd` |
+| `SHOOTER_MODE` | `hardpoint` | `--mode`: `hardpoint`, `snd`, or `dom` |
 | `SHOOTER_NAME` | "Shooter server" | `--name`: the name joining games show |
 | `SHOOTER_BOTS` | 0 | `--bots`: bots that fill the teams; each player who joins takes one's place |
 | `SHOOTER_BOT_SKILL` | none (scripted targets) | `--bot-skill`: `easy`, `normal`, `hard` |
 | `SHOOTER_SCORE_LIMIT` | the mode's | `--score-limit` |
 | `SHOOTER_TIME_LIMIT` | 10 | `--time-limit`, in minutes |
 | `SHOOTER_ROUNDS` | 6 | `--rounds`: round wins in Search and Destroy |
-| `SHOOTER_CUSTOM` | none | `--custom`: a custom game's rules, such as `hardcore=on,ff=reflect` ([custom-games.md](custom-games.md)) |
-| `SHOOTER_TEAM_BOTS` | none | `--team-bots ALLIES,ENEMIES`: exactly that many bots on each team; players take no bot's place |
-| `SHOOTER_TEAM_BOT_SKILL` | `SHOOTER_BOT_SKILL` for both | `--team-bot-skill SKILL,SKILL`: each team's bot difficulty |
 | `SHOOTER_AUTO_START` | off | `1`, `true`, or `yes` skips the lobby's ready-up (`--auto-start`) |
 
 The server runs as an unprivileged `shooter` user (uid 10001), with its logs

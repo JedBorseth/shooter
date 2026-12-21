@@ -1,6 +1,6 @@
 """Shared pieces for building game sounds from real recordings.
 
-The area tools (``build_streak_audio.py``, ``build_launcher_audio.py``)
+The area tools (``build_sentry_audio.py``, ``build_launcher_audio.py``)
 describe each sound as takes cut from CC0 recordings; this module fetches
 those recordings (checked against pinned SHA-256 hashes), processes them in
 code (band limits, shelves, varispeed, compression, look-ahead limiting,

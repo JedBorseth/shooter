@@ -39,8 +39,6 @@
     scope: Some((sway: 0.3, hold_breath: 4.0, breath_recovery: 2.5)),
     tracer_every: 0,
     attachments: [Suppressor, Grip, ExtendedMag],
-    // The player level that unlocks it (Create-a-Class, docs/create-a-class.md).
-    unlock_level: 37,
     // Hands on the model: GripRight and GripLeft in dm7_view.tscn.
     grips: Some((right: (0, -0.1316, 0.1067), left: (0, -0.0908, -0.3009), rake: 32, section: Some((centre: (0.0001, -0.0798), half: (0.0242, 0.0238))))),
     // Finger poses fitted to the model by tests/bake_hand_poses.gd:

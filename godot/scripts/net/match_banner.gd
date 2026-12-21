@@ -14,9 +14,8 @@ extends Control
 ## - after a round or match, the team strip across the middle, built as the
 ##   loading screen's VS band (each side's name plate, mark, and score either
 ##   side of the hexagon VS chip, the goal under it, the halves sliding in as
-##   the scores count up), and after a match the match's XP on a plate with
-##   our XP mark;
-## - smaller calls (halftime, flag plays) on a smaller grey plate in the
+##   the scores count up);
+## - smaller calls (halftime) on a smaller grey plate in the
 ##   result's slot (under the result while one shows);
 ## - a prompt hint in the lower third ("[L] Pick a class").
 ##
@@ -33,8 +32,6 @@ const VICTORY_WORD := Color("ecf8c0")
 const STRIP_LEFT := 300.0
 const STRIP_TOP := 410.0
 const STRIP_H := 80.0
-## The match XP plate's middle, under the strip's goal.
-const BONUS_Y := 552.0
 
 ## The main banner, and a smaller callout below it.
 var title := ""
@@ -65,8 +62,6 @@ var countdown_objective := ""
 ## ("First to 75", optional)}, each side {"name", "score": int, "team": int,
 ## "colour"}; empty for none.
 var strip := {}
-## The match's XP (score plus bonus) under the strip, or -1 for none.
-var bonus := -1
 
 var _title_age := 0.0
 var _shown_title := ""
@@ -117,8 +112,6 @@ func _draw() -> void:
 		_draw_countdown()
 	if not strip.is_empty():
 		_draw_strip()
-	if bonus >= 0:
-		_draw_bonus(Vector2(800, BONUS_Y if not strip.is_empty() else 760.0))
 	if title != "":
 		_draw_title()
 	if callout != "":
@@ -341,31 +334,3 @@ func _draw_strip() -> void:
 			Color(UiTheme.TEXT_DIM, slide),
 			2.5
 		)
-
-
-## The match's XP under the strip (score and bonus, the report's total): our
-## XP mark, MATCH XP, and the value in the reward yellow on one dark plate,
-## `centre` its middle.
-func _draw_bonus(centre: Vector2) -> void:
-	var alpha := clampf((_strip_age - 0.4) / 0.2, 0.0, 1.0) if not strip.is_empty() else 1.0
-	if alpha <= 0.0:
-		return
-	var value := "+" + MatchPaint.number(bonus)
-	var label_w := Paint.text_width(Paint.LABEL, "MATCH XP", 15, 2.5)
-	var value_w := Paint.text_width(Paint.DISPLAY, value, 26)
-	var width := 14.0 + 30.0 + 14.0 + label_w + 16.0 + value_w + 18.0
-	var rect := Rect2(centre.x - width / 2.0, centre.y - 22.0, width, 44.0)
-	draw_rect(rect, Color(0.03, 0.04, 0.05, 0.92 * alpha))
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 2)), Color(UiTheme.XP_BLUE, 0.9 * alpha))
-	MatchPaint.xp_mark(self, Vector2(rect.position.x + 29.0, centre.y + 1.0), 30.0, alpha)
-	var x := rect.position.x + 58.0
-	var dim := Color(UiTheme.TEXT_DIM, alpha)
-	Paint.text(self, Paint.LABEL, "MATCH XP", Vector2(x, centre.y + 7.0), 15, dim, 2.5)
-	Paint.text(
-		self,
-		Paint.DISPLAY,
-		value,
-		Vector2(x + label_w + 16.0, centre.y + 10.0),
-		26,
-		Color(UiTheme.LEVEL, alpha)
-	)

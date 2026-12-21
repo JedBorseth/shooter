@@ -11,10 +11,7 @@ extends Control
 ##   every other number column banded lighter. Our
 ##   row has orange rules along its top and bottom and pale yellow type;
 ##   players out of the round (Search and Destroy) are faded with a skull.
-##   The last column is a ping meter;
-## - in Free-for-all and Gun Game, one list with each player's place, the
-##   top three in gold, silver, and bronze, and the goal under the list when
-##   the header has no room for it.
+##   The last column is a ping meter.
 ##
 ## It fades in over 100 ms with its rows a beat apart. `tdm_hud.gd` fills
 ## `title`, `clock`, `top`, and `sections`.
@@ -42,14 +39,7 @@ const ROW_PITCH := 32.0
 ## A team block never gets shorter than this, so its plate and score fit.
 const BLOCK_MIN := 98.0
 const COLUMN_W := 112.0
-## Free-for-all has fewer columns: wider ones, so the numbers sit nearer the
-## names.
-const FFA_COLUMN_W := 136.0
-const WIDE_COLUMN_W := 230.0
 const PING_W := 58.0
-## First, second, and third place in a free-for-all (not yellow, which means
-## you).
-const PODIUM := [Color("e8c840"), Color("c0c6cc"), Color("c08850")]
 ## Where the panel's top sits when held open, and under the result banner.
 const TOP := 206.0
 
@@ -64,8 +54,7 @@ var top := TOP
 ## Each section: {"name", "score" (String, may be empty), "colour", "team"
 ## (0 or 1, for its mark), "headings": Array[String] (the first is the name
 ## column, unused), "rows": Array of {"cells": Array[String], "me": bool,
-## "faint": bool (out of the round), "tag": String}}. One section with no
-## score is a free-for-all list.
+## "faint": bool (out of the round), "tag": String}}.
 var sections: Array = []
 
 var _age := 0.0
@@ -74,7 +63,6 @@ var _left := 154.0
 var _width := WIDTH
 ## The alpha the current row draws at (rows fade in one after another).
 var _alpha := 1.0
-var _ffa := false
 ## The goal ("FIRST TO 30 KILLS") when it does not fit in the header: drawn
 ## under the board's right end instead.
 var _goal_below := ""
@@ -118,16 +106,13 @@ func _draw() -> void:
 	var scale := MatchPaint.design_scale(size)
 	draw_set_transform(MatchPaint.design_origin(size), 0.0, Vector2(scale, scale))
 	_alpha = clampf(_age / 0.1, 0.0, 1.0)
-	var ffa: bool = sections.size() == 1 and String(sections[0].get("score", "")) == ""
-	_ffa = ffa
 	var headings: Array = sections[0].headings
 	_me_rect = Rect2()
 	_width = WIDTH
 	_left = 0.0
 	var columns := _columns(headings)
 	var used := WIDTH - float(columns[0][0]) + float(columns[0][1])
-	# Free-for-all keeps room in its header for the goal.
-	_width = clampf(used + NAME_W + (0.0 if ffa else TEAM_W), 880.0 if ffa else 760.0, WIDTH)
+	_width = clampf(used + NAME_W + TEAM_W, 760.0, WIDTH)
 	_left = (MatchPaint.DESIGN.x - _width) / 2.0
 	columns = _columns(headings)
 	_draw_header(headings, columns)
@@ -143,25 +128,20 @@ func _draw() -> void:
 			# bright stripe through the board.
 			draw_rect(Rect2(_left, y - 6.0, _width, 6.0), _a(GAP_FILL))
 		var block_h := maxf(rows.size() * ROW_PITCH, BLOCK_MIN)
-		if ffa:
-			block_h = rows.size() * ROW_PITCH
 		# Behind the section, so the gutter beside the team block and the
 		# seams between rows are dark rather than the scene.
 		draw_rect(Rect2(_left, y, _width, block_h), _a(SEAM))
-		if not ffa:
-			draw_rect(Rect2(_left + TEAM_W - 4.0, y, 4.0, block_h), _a(GAP_FILL))
-			draw_rect(Rect2(_left, y + block_h - 1.0, TEAM_W - 4.0, 1.0), _a(GAP_FILL))
-			_draw_team_block(section, Rect2(_left, y, TEAM_W - 4.0, block_h - 1.0))
-		var rows_left := _left + (0.0 if ffa else TEAM_W)
+		draw_rect(Rect2(_left + TEAM_W - 4.0, y, 4.0, block_h), _a(GAP_FILL))
+		draw_rect(Rect2(_left, y + block_h - 1.0, TEAM_W - 4.0, 1.0), _a(GAP_FILL))
+		_draw_team_block(section, Rect2(_left, y, TEAM_W - 4.0, block_h - 1.0))
+		var rows_left := _left + TEAM_W
 		for i in rows.size():
 			_alpha = clampf((_age - row_index * 0.015) / 0.1, 0.0, 1.0)
 			_draw_row(
 				rows[i],
 				section,
 				Rect2(rows_left, y + i * ROW_PITCH, _left + _width - rows_left, ROW_H),
-				columns,
-				i,
-				ffa
+				columns
 			)
 			row_index += 1
 		y += block_h + 6.0
@@ -193,11 +173,8 @@ func _columns(headings: Array) -> Array:
 		if heading.to_upper() == "PING":
 			out.push_front([_left + _width, PING_W])
 			continue
-		var width := WIDE_COLUMN_W if heading.to_upper() == "WEAPON" else COLUMN_W
-		if _ffa and heading.to_upper() != "WEAPON":
-			width = FFA_COLUMN_W
-		out.push_front([right, width])
-		right -= width
+		out.push_front([right, COLUMN_W])
+		right -= COLUMN_W
 	return out
 
 
@@ -310,16 +287,12 @@ func panel_width() -> float:
 	return _width
 
 
-func _draw_row(
-	row: Dictionary, section: Dictionary, rect: Rect2, columns: Array, index: int, ffa: bool
-) -> void:
+func _draw_row(row: Dictionary, section: Dictionary, rect: Rect2, columns: Array) -> void:
 	var colour: Color = section.colour
 	var me: bool = row.get("me", false)
 	var out: bool = row.get("faint", false)
 	# Team rows: the team colour pressed dark, see-through.
 	var fill := Color(colour.darkened(0.8), 0.9)
-	if ffa:
-		fill = Color(0.09, 0.1, 0.11, 0.9)
 	if out:
 		fill = Color(fill.darkened(0.45), fill.a)
 	draw_rect(rect, _a(fill))
@@ -342,21 +315,7 @@ func _draw_row(
 	var cells: Array = row.cells
 	# Round modes keep room on the left for the skull.
 	var name_x := rect.position.x + (40.0 if _round_mode() else 16.0)
-	if ffa:
-		# Place: the top three in gold, silver, and bronze.
-		var place_colour: Color = PODIUM[index] if index < 3 else UiTheme.TEXT_DIM
-		if me:
-			place_colour = MatchPaint.SELF_ROW
-		Paint.text_right(
-			self,
-			Paint.DISPLAY,
-			str(index + 1),
-			Vector2(rect.position.x + 32.0, baseline),
-			18,
-			_a(place_colour)
-		)
-		name_x = rect.position.x + 48.0
-	elif out:
+	if out:
 		MatchPaint.skull(
 			self, Vector2(rect.position.x + 20.0, rect.get_center().y), 15.0, _a(UiTheme.TEXT_DIM)
 		)

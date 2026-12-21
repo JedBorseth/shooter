@@ -253,12 +253,7 @@ func _board() -> void:
 ## keeps its mark.
 func _class_editing() -> void:
 	ClassStore.use_file("user://capture_polish_classes.cfg")
-	ProgressStore.use_file("user://capture_polish_progress.cfg")
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	ClassStore.reload()
-	ProgressStore.reload()
-	ProgressStore.add(48000, {"m4": 60, "pdw9": 100})
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ClassStore.path()))
 	ClassStore.reload()
 	Input.warp_mouse(Vector2.ZERO)
 	var menu: Control = load("res://scripts/net/match_menu.gd").new()
@@ -282,8 +277,7 @@ func _class_editing() -> void:
 		card.grab_focus()
 		await _seconds(0.4)
 		await _shot("class_02_editing_" + slot)
-	for file in [ClassStore.path(), ProgressStore.path()]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ClassStore.path()))
 
 
 func _frames(count: int) -> void:

@@ -2,7 +2,7 @@
 
 # Shooter
 
-A multiplayer first-person shooter in the style of Call of Duty, built on Godot 4.7 (Forward+, Jolt physics) with the gameplay written in Rust. Matches run on dedicated servers at a 120 Hz simulation, against bots or other players: Team Deathmatch, objective modes, and Search and Destroy, with Black Ops 2's Create-a-Class, scorestreaks, and progression. Each feature follows a named Call of Duty game, and its docs page records which.
+A multiplayer first-person shooter in the style of Call of Duty, built on Godot 4.7 (Forward+, Jolt physics) with the gameplay written in Rust. Matches run on dedicated servers at a 120 Hz simulation, against bots or other players: Hardpoint, Search and Destroy, and Domination, with Black Ops 2's Create-a-Class. Each feature follows a named Call of Duty game, and its docs page records which.
 
 What is in the game, and what was cut on purpose, is in [SCOPE.md](SCOPE.md). The plan and the owner's decisions are in [docs/roadmap.md](docs/roadmap.md). Open tasks are in [TODO.md](TODO.md).
 
@@ -93,53 +93,46 @@ Cargo builds the extension for your Mac's architecture. The first build and impo
 
 ## What's in the game
 
-The title menu (`godot/scripts/title_screen.gd`) groups its routes:
+The title menu (`godot/scripts/title_screen.gd`):
 
-- **Vs bots:** Team Deathmatch, Gun Game, Free-for-all, Capture the Flag, Hardpoint, Domination, and Search and Destroy. Each opens a setup card (map, team size or player count, bot skill, limits, and custom game rules), then starts a dedicated server in the background and joins it.
-- **Online:** Join Server (a dedicated server, by its address).
-- **Practice:** Testing Area (the training range) and Free Roam (walk Breakwater alone).
+- **Local Match:** a lobby against bots. Pick one of the three modes and how well the bots play; it starts a dedicated server in the background and joins it.
+- **Join Server:** a dedicated server, by its address.
 - **Options** and **Quit**.
 
 ### Modes
 
 | Mode | `--mode` | Rules | Docs |
 | --- | --- | --- | --- |
-| Team Deathmatch | `tdm` | Two teams to 75 kills or 10 minutes. | [modes.md](docs/modes.md) |
-| Free-for-all | `ffa` | Every player for themselves, to 30 kills. | [modes.md](docs/modes.md) |
-| Gun Game | `gungame` | Up a ladder of eight weapons, LSW-6 to M1911; a fall or a knife death moves you down. | [modes.md](docs/modes.md) |
-| Capture the Flag | `ctf` | Carry the enemy flag to your own, which must be home; to 3 captures. | [modes.md](docs/modes.md) |
 | Hardpoint | `hardpoint` | Hold the live zone, which moves every 60 seconds, for a point a second; to 250. | [modes.md](docs/modes.md) |
 | Domination | `dom` | Hold flags A, B, and C; each scores every 5 seconds; to 200, sides swap at halftime. | [domination.md](docs/domination.md) |
 | Search and Destroy | `snd` | One life a round; the attackers win by wiping out the defenders or by planting the charge at a site until it goes off; first to 6 rounds. | [search-and-destroy.md](docs/search-and-destroy.md) |
 
-Any mode can run as a custom game, with Black Ops 2's game settings (limits, health and regeneration, friendly fire, radar, killcams, streaks, loadout rules, hardcore) and a bot count and skill per team ([docs/custom-games.md](docs/custom-games.md)). Bots play every multiplayer mode at Easy, Normal, or Hard ([docs/bots.md](docs/bots.md)).
+Bots play every mode at Easy, Normal, or Hard ([docs/bots.md](docs/bots.md)).
 
 ### Maps
 
 | Map | `--map` | What it is |
 | --- | --- | --- |
 | Breakwater | `breakwater` | A coastal fuel terminal on a mole between two harbour basins, with a truck loading rack in the middle. The one multiplayer map. |
-| Testing Area | `arena` | The training range: weapon racks, target dummies, steel plates, and a sentry that shoots back. |
+| Testing Area | `arena` | A training range kept for tests, on no menu: weapon racks, target dummies, steel plates, and a sentry that shoots back. |
 
-Every mode plays on Breakwater; all but Search and Destroy can also be played in the Testing Area. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).
+Every match is played on Breakwater. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).
 
-### Classes, streaks, and progression
+### Classes and killcams
 
-- **Create-a-Class:** Black Ops 2's Pick 10: two weapons, up to two attachments (three with a wildcard), grenades, three perk tiers, and wildcards; weapons, and custom classes themselves, unlock with level ([docs/create-a-class.md](docs/create-a-class.md)).
-- **Scorestreaks:** UAV, Counter-UAV, and Care Package, with a minimap ([docs/scorestreaks.md](docs/scorestreaks.md)).
-- **Progression:** XP and 55 levels, with level and weapon-kill unlocks ([docs/progression.md](docs/progression.md)).
+- **Create-a-Class:** Black Ops 2's Pick 10: two weapons, up to two attachments (three with a wildcard), grenades, three perk tiers, and wildcards, all unlocked from the start ([docs/create-a-class.md](docs/create-a-class.md)).
 - **Killcams:** the killer's view after a death, a round-winning killcam in Search and Destroy, and the final killcam at the end of a match ([docs/killcam.md](docs/killcam.md)).
 
 ### Online
 
-Join Server takes a dedicated server's address (HOST or HOST:PORT), asks the server for its map and version, and joins; it keeps the last few addresses. There are no accounts, server lists, or matchmaking: progress stays on the machine ([docs/multiplayer.md](docs/multiplayer.md)). The netcode (prediction, interpolation, server-side hit detection with lag compensation) is in [docs/netcode.md](docs/netcode.md).
+Join Server takes a dedicated server's address (HOST or HOST:PORT), asks the server for its map and version, and joins; it keeps the last few addresses. There are no accounts, server lists, or matchmaking: classes and settings stay on the machine ([docs/multiplayer.md](docs/multiplayer.md)). The netcode (prediction, interpolation, server-side hit detection with lag compensation) is in [docs/netcode.md](docs/netcode.md).
 
 ## Quick multiplayer
 
 Multiplayer always runs on a dedicated server, even on one machine. Start one headless, then connect with the same map:
 
 ```sh
-godot --headless --path godot -- --server --map breakwater --mode tdm --bots 6 --bot-skill normal
+godot --headless --path godot -- --server --map breakwater --mode hardpoint --bots 6 --bot-skill normal
 godot --path godot -- --connect 127.0.0.1 --map breakwater  # HOST or HOST:PORT
 ```
 
@@ -159,10 +152,9 @@ The server also ships as a Linux zip, as `shooter-launcher serve`, and as a Dock
 | Fire / aim down sights | Left / right mouse |
 | Reload | R |
 | Interact: take a weapon, plant or defuse | F |
-| Knife (lunges at an enemy within about 3 m); while aiming at cover, mount the weapon | V |
+| Knife (lunges at an enemy within about 3 m) | V |
 | Frag grenade (hold to cook) / tactical (flashbang or smoke) | G / Q |
 | Primary / secondary weapon, or switch | 1 / 2, mouse wheel |
-| Use scorestreak / next scorestreak | 4 / 5 |
 | Inspect weapon | I |
 | Class menu and Ready | L |
 | Scoreboard (hold) | Tab |
@@ -182,10 +174,9 @@ On a ladder, walk into it to climb, W and S to go up and down, crouch to slide d
 | Fire / aim down sights | RT / LT |
 | Reload; interact when facing something | X |
 | Switch weapon | Y |
-| Knife; mount while aiming | R3 |
+| Knife | R3 |
 | Frag / tactical | RB / LB |
 | Class menu / inspect | D-pad up / D-pad down |
-| Use scorestreak / next scorestreak | D-pad right / D-pad left |
 | Scoreboard / pause | View / Menu |
 
 Keyboard and mouse bindings can be changed under Options, Keybinds. **Input device** (Keyboard & mouse or Controller) locks the other device out of play, and aim assist works on controllers only. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
@@ -194,22 +185,22 @@ Keyboard and mouse bindings can be changed under Options, Keybinds. **Input devi
 
 One RON file per weapon in `godot/data/weapons/`; a debug build reloads a file when it changes. Health is 100. Damage is per bullet (per pellet for shotguns), near and far.
 
-| Weapon | Class | Fire | RPM | Mag | Damage | Unlock | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| M4A1 | Assault rifle | Auto | 750 | 30 | 30–21 | 1 | Four hits up close, five at range. |
-| AK-47 | Assault rifle | Auto | 600 | 30 | 34–24 | 4 | Three hits to about 9 m; heavier climb. |
-| BR-3 | Assault rifle | 3-round burst | 800 | 30 | 34–25 | 12 | One burst kills inside about 6 m; reflex sight. |
-| KR-12 | Assault rifle | Auto | 540 | 20 | 40–30 | 31 | Three hits to about 42 m; heavy climb. |
-| PDW-9 | SMG | Auto | 1000 | 32 | 25–14 | 1 | Falls off early; quick handling; reflex sight. |
-| CQ-10 | SMG | Auto | 1150 | 32 | 33–14 | 28 | Four hits to about 12 m; jumpy climb; reflex sight. |
-| LSW-6 | LMG | Auto | 650 | 75 | 30–22 | 16 | Four hits to about 49 m; slow handling. |
-| M870 | Shotgun | Pump | 600 | 6 | 10 × 18–10 | 8 | One shot to about 9 m; loads shell by shell. |
-| SG-12 | Shotgun | Semi | 450 | 8 | 8 × 24–9 | 34 | One shot to about 7.5 m; box magazine. |
-| DM-7 | Marksman | Semi | 300 | 10 | 70–55 | 37 | Two chest hits at any range; low-power scope. |
-| M40 | Sniper | Bolt | 600 | 5 | 100 | 22 | One shot to the head or chest; 4x scope that sways. |
-| M1911 | Pistol | Semi | 400 | 8 | 40–25 | 1 | Fast handling. |
-| BP-9 | Pistol | 3-round burst | 1150 | 30 | 35–22 | 13 | One burst kills to about 11 m. |
-| RL-4 | Launcher | Single | 60 | 1 | 200 blast | 19 | A rocket that goes off on what it meets; two spare. |
+| Weapon | Class | Fire | RPM | Mag | Damage | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| M4A1 | Assault rifle | Auto | 750 | 30 | 30–21 | Four hits up close, five at range. |
+| AK-47 | Assault rifle | Auto | 600 | 30 | 34–24 | Three hits to about 9 m; heavier climb. |
+| BR-3 | Assault rifle | 3-round burst | 800 | 30 | 34–25 | One burst kills inside about 6 m; reflex sight. |
+| KR-12 | Assault rifle | Auto | 540 | 20 | 40–30 | Three hits to about 42 m; heavy climb. |
+| PDW-9 | SMG | Auto | 1000 | 32 | 25–14 | Falls off early; quick handling; reflex sight. |
+| CQ-10 | SMG | Auto | 1150 | 32 | 33–14 | Four hits to about 12 m; jumpy climb; reflex sight. |
+| LSW-6 | LMG | Auto | 650 | 75 | 30–22 | Four hits to about 49 m; slow handling. |
+| M870 | Shotgun | Pump | 600 | 6 | 10 × 18–10 | One shot to about 9 m; loads shell by shell. |
+| SG-12 | Shotgun | Semi | 450 | 8 | 8 × 24–9 | One shot to about 7.5 m; box magazine. |
+| DM-7 | Marksman | Semi | 300 | 10 | 70–55 | Two chest hits at any range; low-power scope. |
+| M40 | Sniper | Bolt | 600 | 5 | 100 | One shot to the head or chest; 4x scope that sways. |
+| M1911 | Pistol | Semi | 400 | 8 | 40–25 | Fast handling. |
+| BP-9 | Pistol | 3-round burst | 1150 | 30 | 35–22 | One burst kills to about 11 m. |
+| RL-4 | Launcher | Single | 60 | 1 | 200 blast | A rocket that goes off on what it meets; two spare. |
 
 Each class is held to a time-to-kill band by a test; the rules for recoil, spread, reloads, and equipment (frag, flashbang, smoke) are in [docs/weapons.md](docs/weapons.md).
 
@@ -243,7 +234,7 @@ Each fitted combination is its own weapon variant (`m4+reddot+grip`), so predict
 ## Repository layout
 
 - `rust/`: the Cargo workspace.
-  - `sim/` (`shooter-sim`): the engine-free, deterministic simulation that client and server share: movement, weapons, health, equipment, hit zones, every mode's rules, classes, streaks, progression, bots' decisions, and the netcode core in `src/net/`.
+  - `sim/` (`shooter-sim`): the engine-free, deterministic simulation that client and server share: movement, weapons, health, equipment, hit zones, every mode's rules, classes, bots' decisions, and the netcode core in `src/net/`.
   - `game/` (`shooter-game`): the GDExtension that puts the simulation in Godot: the player, characters, weapons' views, sound, and the dedicated server and client (`src/net/`).
   - `launcher/` (`shooter-launcher`): installs, updates, and starts the game or a dedicated server.
 - `godot/`: the Godot project: `scenes/` (maps, the player, menus), `scripts/` (menus, HUD, settings, and the `Net` autoload in `scripts/net/`), `data/weapons/`, `assets/` (in LFS), `shaders/`, `tests/` (headless tests and capture scripts), and `addons/` (editor plugins).
@@ -256,21 +247,18 @@ Each fitted combination is its own weapon variant (`m4+reddot+grip`), so predict
 
 Playing:
 
-- [movement.md](docs/movement.md): how the player moves (sprint, slide, jump, mantle, prone, ladders, weapon mount) and the Call of Duty rule each part follows.
+- [movement.md](docs/movement.md): how the player moves (sprint, slide, jump, mantle, prone, ladders) and the Call of Duty rule each part follows.
 - [weapons.md](docs/weapons.md): firing, recoil, aiming, reloads, equipment, and each class's time-to-kill band.
 - [settings.md](docs/settings.md): every setting, its default, and the Call of Duty option it follows.
-- [create-a-class.md](docs/create-a-class.md): Pick 10 classes, attachments, perks, wildcards, and unlocks.
-- [progression.md](docs/progression.md): XP and levels.
-- [scorestreaks.md](docs/scorestreaks.md): the streaks, how they are earned and used, and the minimap.
+- [create-a-class.md](docs/create-a-class.md): Pick 10 classes, attachments, perks, and wildcards.
 - [killcam.md](docs/killcam.md): respawn, round-winning, and final killcams, and their Call of Duty timings.
 
 Modes:
 
-- [modes.md](docs/modes.md): every mode, the match flow (lobby, countdown, periods, results), score and medals, and the rules of Team Deathmatch, Free-for-all, Hardpoint, Capture the Flag, and Gun Game.
+- [modes.md](docs/modes.md): every mode, the match flow (lobby, countdown, periods, results), score and medals, and the rules of Hardpoint.
 - [domination.md](docs/domination.md): Domination's flags, scoring, and halftime.
 - [search-and-destroy.md](docs/search-and-destroy.md): rounds, the charge, sites, and the spectating dead.
 - [spawns.md](docs/spawns.md): how the server chooses spawns in each mode, and each map's spawn points.
-- [custom-games.md](docs/custom-games.md): custom game settings, hardcore, bots per team, and the lobby.
 - [bots.md](docs/bots.md): how bots see, aim, move, and play each mode.
 
 Online and servers:

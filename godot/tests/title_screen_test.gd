@@ -1,5 +1,6 @@
 extends SceneTree
-## Verify UI-only startup, then enter the real arena. --startup-only needs no Rust build.
+## The title screen's pages, the three modes and their setup, and that the menu
+## loads no gameplay.
 ## godot --headless --path godot --script res://tests/title_screen_test.gd
 
 const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
@@ -40,22 +41,27 @@ func _run() -> void:
 	_check(
 		(
 			(shown.call() as Array).map(func(b: Button) -> String: return b.name)
-			== ["LocalMatch", "JoinServer", "TestingArea", "FreeRoam", "Options", "Quit"]
+			== ["LocalMatch", "JoinServer", "Options", "Quit"]
 		),
-		"the Multiplayer page lists Local Match, Join Server, practice, Options, and Quit"
+		"the Multiplayer page lists Local Match, Join Server, Options, and Quit"
+	)
+	_check(
+		(
+			menu.get_children().filter(func(node: Node) -> bool: return node is Button).size()
+			== 4 + 3 + 3
+		),
+		"the menu holds no other item: four on the first page, three in the lobby, three modes"
 	)
 	_check(
 		(title.get_node("%Quit") as Control).get_global_rect().end.y <= 900.0,
 		"every menu button fits on a 900 px screen"
 	)
-	var testing := menu.get_node("TestingArea") as Button
-	_check(not testing.disabled, "Testing Area is enabled")
 	_check(
 		(menu.get_node("LocalMatch") as Button).has_focus(),
 		"Local Match has keyboard focus at launch"
 	)
 	_check(
-		String(title.get_node("Margin/Layout/MapCard").get("_header")).ends_with("TEAMS"),
+		String(title.get_node("Margin/Layout/MapCard").get("_header")).ends_with("OBJECTIVE"),
 		"the map card names the lobby mode's kind"
 	)
 	_check(
@@ -64,12 +70,6 @@ func _run() -> void:
 			== "Play any mode against bots on this machine."
 		),
 		"the status describes the focused route"
-	)
-	var free_roam := menu.get_node("FreeRoam") as Button
-	_check(not free_roam.disabled, "Free Roam is a home-screen option")
-	_check(
-		free_roam.pressed.is_connected(title.start_free_roam),
-		"Free Roam loads Breakwater straight away, with no map card"
 	)
 	_check(not (menu.get_node("JoinServer") as Button).disabled, "Join Server is available")
 	var options_button := title.get_node("%Options") as Button
@@ -107,17 +107,25 @@ func _run() -> void:
 		title.get_node("Margin/Layout/Footer/BackPrompt").visible, "the lobby's footer offers Back"
 	)
 	_check(
-		title.get_node("Margin/Layout/Status").text == "6v6  ·  75 Kills  ·  10 Minutes",
+		title.get_node("Margin/Layout/Status").text == "6v6  ·  Normal Bots",
 		"Start Game describes the lobby's match"
 	)
 	(menu.get_node("GameMode") as Button).pressed.emit()
 	await process_frame
 	var routes: Array = shown.call()
-	_check(routes.size() == 7, "Game Mode lists the seven modes")
-	var tdm := menu.get_node("TeamDeathmatch") as Button
-	_check(routes[0] == tdm and not tdm.disabled, "Team Deathmatch is the first route")
-	_check(tdm.has_focus(), "the mode list focuses the lobby's mode")
-	_check(tdm.theme_type_variation == &"FrontMenuItemCurrent", "the lobby's mode wears the plate")
+	_check(
+		(
+			routes.map(func(b: Button) -> String: return b.name)
+			== ["Hardpoint", "SearchAndDestroy", "Domination"]
+		),
+		"Game Mode lists the three modes"
+	)
+	var hardpoint := menu.get_node("Hardpoint") as Button
+	_check(hardpoint.has_focus(), "the mode list focuses the lobby's mode")
+	_check(
+		hardpoint.theme_type_variation == &"FrontMenuItemCurrent",
+		"the lobby's mode wears the plate"
+	)
 	_cancel()
 	await process_frame
 	_check(
@@ -136,8 +144,8 @@ func _run() -> void:
 		(menu.get_node("LocalMatch") as Button).has_focus(), "Back on the Multiplayer page stays"
 	)
 	var setup_game := menu.get_node("SetupGame") as Button
-	var setup := await _setup_for(menu, tdm)
-	_check(setup != null, "Team Deathmatch opens its setup")
+	var setup := await _setup_for(menu, hardpoint)
+	_check(setup != null, "Hardpoint opens its setup")
 	_check(title.get_node("Margin").visible, "the setup is a card beside the menu")
 	_check(
 		setup_game.theme_type_variation == &"FrontMenuItemCurrent",
@@ -148,38 +156,21 @@ func _run() -> void:
 		_check(
 			(
 				options
-				== {
-					"mode": "tdm",
-					"map": "breakwater",
-					"bots": 11,
-					"bot_skill": "normal",
-					"team_bots": "5,6",
-					"team_bot_skill": "normal,normal",
-					"score_limit": 75,
-					"time_limit": 10
-				}
+				== {"mode": "hardpoint", "map": "breakwater", "bots": 11, "bot_skill": "normal"}
 			),
-			"the default local match is 6v6 Breakwater with normal bots, got %s" % options
-		)
-		var maps: Control = setup.get("_map")
-		_check(maps.call("item_count") == 2, "the map row offers Breakwater and the Testing Area")
-		maps.call("choose", 1)
-		_check(setup.options()["map"] == "arena", "Testing Arena selection starts the arena")
-		_check(
-			(setup.get("_map_title") as Label).text == "Testing Area",
-			"the card shows the chosen map"
-		)
-		maps.call("choose", 0)
-		_check(
-			setup.options()["map"] == "breakwater", "Breakwater selection starts the Breakwater map"
+			"the default local match is Hardpoint on Breakwater with normal bots, got %s" % options
 		)
 		_check(
-			(setup.get("_picture") as TextureRect).texture != null,
-			"the card shows Breakwater's picture"
+			(
+				(setup.get("_map_title") as Label).text == "Breakwater"
+				and (setup.get("_picture") as TextureRect).texture != null
+			),
+			"the card shows Breakwater and its picture"
 		)
-		maps.call("select", 1)
-		_check(setup.options()["map"] == "arena", "select() chooses a map like an OptionButton")
-		(setup.find_child("KillLimit", true, false) as Control).call("choose", 3)
+		var skill := setup.find_child("BotSkill", true, false)
+		_check(skill.call("item_count") == 3, "bots play Easy, Normal, or Hard")
+		skill.call("choose", 2)
+		_check(setup.options()["bot_skill"] == "hard", "the bot skill changes")
 		setup.back_requested.emit()
 		await process_frame
 		_check(title.get_node_or_null("TdmSetup") == null, "Back closes the setup")
@@ -188,182 +179,44 @@ func _run() -> void:
 			setup_game.theme_type_variation == &"FrontMenuItem",
 			"closing the setup clears the plate"
 		)
-		var start := menu.get_node("StartGame") as Button
-		start.grab_focus()
+		(menu.get_node("StartGame") as Button).grab_focus()
 		await process_frame
 		_check(
-			title.get_node("Margin/Layout/Status").text == "6v6  ·  100 Kills  ·  10 Minutes",
-			"the lobby keeps the rules chosen in its setup"
+			title.get_node("Margin/Layout/Status").text == "6v6  ·  Hard Bots",
+			"the lobby keeps the skill chosen in its setup"
 		)
+		var card := title.get_node("Margin/Layout/MapCard")
 		_check(
 			(
-				String(title.get_node("Margin/Layout/MapCard").get("_title")) == "Testing Area"
-				and (
-					String(title.get_node("Margin/Layout/MapCard").get("_subtitle"))
-					== "Team Deathmatch"
-				)
+				String(card.get("_title")) == "Breakwater"
+				and String(card.get("_subtitle")) == "Hardpoint"
 			),
-			"the lobby's card shows the chosen map and mode"
+			"the lobby's card shows the map and the mode"
 		)
 		setup_game.pressed.emit()
 		await process_frame
-		setup = title.get_node_or_null("TdmSetup")
-		var limit := setup.find_child("KillLimit", true, false)
+		skill = title.get_node("TdmSetup").find_child("BotSkill", true, false)
 		_check(
-			limit.get("selected") == 3 and limit.get("default_index") == 2,
+			skill.get("selected") == 2 and skill.get("default_index") == 1,
 			"reopened, the setup keeps the choice and its starred default"
 		)
-		limit.call("choose", 2)
-		(setup.get("_map") as Control).call("choose", 0)
-		setup.back_requested.emit()
-		await process_frame
-	setup_game.pressed.emit()
-	await process_frame
-	title.call("_open_setup", "ctf")
+	title.call("_open_setup", "dom")
 	await process_frame
 	var cards := title.get_children().filter(
 		func(node: Node) -> bool: return node.name == "TdmSetup"
 	)
 	_check(
-		cards.size() == 1 and cards[0].get("mode") == "ctf",
+		cards.size() == 1 and cards[0].get("mode") == "dom",
 		"opening another mode's setup replaces the open card"
 	)
 	cards[0].back_requested.emit()
 	await process_frame
-	var gun_game := menu.get_node("GunGame") as Button
-	_check(routes[1] == gun_game and not gun_game.disabled, "Gun Game is the second route")
-	setup = await _setup_for(menu, gun_game)
-	_check(setup != null, "Gun Game opens its setup")
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			(
-				options
-				== {
-					"mode": "gungame",
-					"map": "breakwater",
-					"bots": 7,
-					"bot_skill": "normal",
-					"kills_per_weapon": 2,
-					"time_limit": 10
-				}
-			),
-			"the default Gun Game is eight players on Breakwater, got %s" % options
-		)
-		setup.back_requested.emit()
-		await process_frame
-		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
-	var ffa := menu.get_node("FreeForAll") as Button
-	_check(routes[2] == ffa and not ffa.disabled, "Free-for-all is the third route")
-	setup = await _setup_for(menu, ffa)
-	_check(setup != null, "Free-for-all opens its setup")
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			(
-				options
-				== {
-					"mode": "ffa",
-					"map": "breakwater",
-					"bots": 7,
-					"bot_skill": "normal",
-					"score_limit": 30,
-					"time_limit": 10
-				}
-			),
-			"the default Free-for-all is 8 players to 30 kills, got %s" % options
-		)
-		setup.back_requested.emit()
-		await process_frame
-	var ctf := menu.get_node("CaptureTheFlag") as Button
-	_check(routes[3] == ctf and not ctf.disabled, "Capture the Flag is the fourth route")
-	setup = await _setup_for(menu, ctf)
-	_check(setup != null, "Capture the Flag opens its setup")
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			(
-				options
-				== {
-					"mode": "ctf",
-					"map": "breakwater",
-					"bots": 11,
-					"bot_skill": "normal",
-					"team_bots": "5,6",
-					"team_bot_skill": "normal,normal",
-					"score_limit": 3,
-					"time_limit": 10
-				}
-			),
-			"the default Capture the Flag is 6v6 on Breakwater to 3 captures, got %s" % options
-		)
-		setup.back_requested.emit()
-		await process_frame
-		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
-	var hardpoint := menu.get_node("Hardpoint") as Button
-	_check(routes[4] == hardpoint, "Hardpoint is the fifth route")
-	setup = await _setup_for(menu, hardpoint)
-	_check(setup != null, "Hardpoint opens the setup")
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			options.mode == "hardpoint" and options.score_limit == 250,
-			"the setup opens on Hardpoint to 250 points, got %s" % options
-		)
-		setup.back_requested.emit()
-		await process_frame
-		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
-	var dom := menu.get_node("Domination") as Button
-	_check(routes[5] == dom and not dom.disabled, "Domination is the sixth route")
-	setup = await _setup_for(menu, dom)
-	_check(setup != null, "Domination opens the setup")
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			(
-				options
-				== {
-					"mode": "dom",
-					"map": "breakwater",
-					"bots": 11,
-					"bot_skill": "normal",
-					"team_bots": "5,6",
-					"team_bot_skill": "normal,normal",
-					"score_limit": 200,
-					"time_limit": 10
-				}
-			),
-			"the default Domination is 6v6 on Breakwater to 200 points, got %s" % options
-		)
-		setup.back_requested.emit()
-		await process_frame
-		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
-	var snd := menu.get_node("SearchAndDestroy") as Button
-	_check(routes[6] == snd and not snd.disabled, "Search and Destroy is the seventh route")
-	setup = await _setup_for(menu, snd)
-	_check(setup != null, "Search and Destroy opens its setup")
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			(
-				options
-				== {
-					"mode": "snd",
-					"map": "breakwater",
-					"bots": 11,
-					"bot_skill": "normal",
-					"team_bots": "5,6",
-					"team_bot_skill": "normal,normal",
-					"rounds_to_win": 6
-				}
-			),
-			"the default Search and Destroy is 6v6 to six rounds on Breakwater, got %s" % options
-		)
-		_check(setup.get("_map") == null, "Search and Destroy has no map row: Breakwater only")
-		_check(
-			(setup.get("_map_title") as Label).text == "Breakwater",
-			"the Search and Destroy card shows Breakwater"
-		)
+	for entry: Array in [["SearchAndDestroy", "snd"], ["Domination", "dom"]]:
+		setup = await _setup_for(menu, menu.get_node(entry[0]) as Button)
+		_check(setup != null, "%s opens its setup" % entry[0])
+		if setup == null:
+			continue
+		_check(setup.options()["mode"] == entry[1], "and starts %s" % entry[1])
 		setup.back_requested.emit()
 		await process_frame
 		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
@@ -382,32 +235,10 @@ func _run() -> void:
 		title.find_children("*", "Node3D", true, false).is_empty(),
 		"menu contains no 3D gameplay nodes"
 	)
-	_check(not title.is_processing(), "menu does not poll for arena loading while idle")
-	if "--startup-only" in OS.get_cmdline_user_args():
-		_finish()
-		return
-	if not ClassDB.class_exists("FpsPlayer"):
-		_check(false, "build the Rust extension before testing the arena transition")
-		_finish()
-		return
-	# Repeated activation during loading must still enter just one arena.
-	testing.pressed.emit()
-	testing.pressed.emit()
-	_check(testing.disabled, "Testing Area disables during loading")
-	var deadline := Time.get_ticks_msec() + 30000
-	while Time.get_ticks_msec() < deadline:
-		if current_scene != null and current_scene.scene_file_path == "res://scenes/main.tscn":
-			break
-		await process_frame
-	var entered_arena := (
-		current_scene != null and current_scene.scene_file_path == "res://scenes/main.tscn"
-	)
-	_check(entered_arena, "Testing Area transitions into the existing arena")
-	if entered_arena:
-		_check(current_scene.get_node_or_null("Player") != null, "arena contains the player")
+	_check(not title.is_processing(), "the menu does no work while idle")
 	# Leaving a local match returns to the lobby, with its mode and rules.
 	var net := root.get_node("Net")
-	net.set("lobby", {"mode": "dom", "picks": {"dom": {"score": 0}}})
+	net.set("lobby", {"mode": "dom", "picks": {"dom": {"bot_skill": 0}}})
 	net.set("return_to_lobby", true)
 	change_scene_to_file("res://scenes/title_screen.tscn")
 	await process_frame
@@ -419,10 +250,7 @@ func _run() -> void:
 	)
 	_check(not net.get("return_to_lobby"), "the title screen clears the return flag")
 	_check(
-		(
-			(back.get_node("Margin/Layout/Status") as Label).text
-			== "6v6  ·  100 Points  ·  10 Minutes"
-		),
+		(back.get_node("Margin/Layout/Status") as Label).text == "6v6  ·  Easy Bots",
 		"the lobby keeps its mode and rules through a match"
 	)
 	_finish()

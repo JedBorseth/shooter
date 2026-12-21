@@ -13,17 +13,13 @@ extends Control
 ##
 ## - us, a yellow arrow in the middle;
 ## - teammates, cyan chevrons pointing where they look;
-## - the mode's objectives as hexagons: Capture the Flag's flags, the live
+## - the mode's objectives as hexagons: the live
 ##   Hardpoint, Domination's lettered flags, and Search and Destroy's sites
 ##   and charge, in their holder's colour. One out of the window is held at
 ##   its edge, as Call of Duty holds objective icons;
 ## - enemies only where the server reveals them (`NetClient.radar_blips`):
-##   red diamonds where they fired an unsuppressed weapon, or where our UAV's
-##   sweep found them, fading out (`shooter_sim::radar`). Jammed by an enemy
-##   Counter-UAV, static covers the plan and it shows nobody but us;
-## - landed Care Packages, ours cyan and anyone else's white;
-## - tags along its foot for every UAV and Counter-UAV up, ours cyan and
-##   the enemy's red.
+##   red diamonds where they fired an unsuppressed weapon, fading out
+##   (`shooter_sim::radar`).
 ## It hides during killcams and on maps without a plan. `Net`
 ## adds it to the match HUD.
 
@@ -67,14 +63,13 @@ var _width := 1.0
 ## Where we stand (x, z), and the turn applied to the world (our yaw, or 0).
 var _here := Vector2.ZERO
 var _turn := 0.0
-var _jam := 0.0
 ## Our heading for the compass, degrees clockwise from north (-Z).
 var _heading := 0.0
 ## Our yaw, or the watched teammate's while spectating.
 var _yaw := 0.0
 var _watching := false
 ## The objective under our arrow, drawn as a hollow ring: [point, letter,
-## colour, flag], or empty.
+## colour], or empty.
 var _ring_mark: Array = []
 
 
@@ -104,18 +99,15 @@ func has_plan() -> bool:
 	return _map_key != ""
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if client == null or not is_instance_valid(client) or player == null:
 		visible = false
 		return
 	_find_plan()
 	var ended: bool = client.match_info().phase == "ended"
-	# A custom game's radar off, or hardcore's bare HUD, takes it away.
-	var info := client.match_info()
-	var off: bool = info.get("radar_off", false) or info.get("hardcore", false)
 	# Held scoreboard: the board takes the screen, as in Black Ops 3.
 	var board := Input.is_action_pressed(&"scoreboard")
-	visible = has_plan() and not off and not client.in_killcam() and not ended and not board
+	visible = has_plan() and not client.in_killcam() and not ended and not board
 	if not visible:
 		return
 	var feet := player.global_position
@@ -140,9 +132,6 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"span", WINDOW.x / PIXELS_PER_METRE / _width)
 	_material.set_shader_parameter(&"metre", 1.0 / _width)
 	_material.set_shader_parameter(&"turn", -_turn)
-	_material.set_shader_parameter(&"jammed", _jam)
-	_material.set_shader_parameter(&"time", Time.get_ticks_msec() / 1000.0)
-	_jam = move_toward(_jam, 1.0 if client.radar_jammed() else 0.0, delta * 4.0)
 	queue_redraw()
 	_plan.queue_redraw()
 	_icons.queue_redraw()
@@ -218,33 +207,29 @@ func _draw_icons() -> void:
 		return
 	_icons.draw_set_transform_matrix(_tilt())
 	var my_team := client.team_of(client.player_id())
-	var teams := not bool(client.match_info().get("free_for_all", false))
-	if _jam < 0.5:
-		for blip: Dictionary in client.radar_blips():
-			var p: Vector3 = blip.position
-			var dot := to_window(Vector2(p.x, p.z))
-			if _inside(dot):
-				_diamond(dot, float(blip.alpha))
-		for id in client.remote_ids():
-			var remote := client.remote_player(id)
-			if remote == null or not remote.is_alive():
-				continue
-			if not teams or client.team_of(id) != my_team:
-				continue
-			var feet := remote.feet()
-			var at := to_window(Vector2(feet.x, feet.z))
-			if _inside(at):
-				# Dimmed by our arrow, so a crowd at the spawn stays one arrow.
-				var by_us := at.distance_to(WINDOW / 2.0) < 20.0
-				var colour := Color(TeamColours.ally, 0.5 if by_us else 1.0)
-				_chevron(at, window_angle(remote.view_angles().x), colour)
+	for blip: Dictionary in client.radar_blips():
+		var p: Vector3 = blip.position
+		var dot := to_window(Vector2(p.x, p.z))
+		if _inside(dot):
+			_diamond(dot, float(blip.alpha))
+	for id in client.remote_ids():
+		var remote := client.remote_player(id)
+		if remote == null or not remote.is_alive():
+			continue
+		if client.team_of(id) != my_team:
+			continue
+		var feet := remote.feet()
+		var at := to_window(Vector2(feet.x, feet.z))
+		if _inside(at):
+			# Dimmed by our arrow, so a crowd at the spawn stays one arrow.
+			var by_us := at.distance_to(WINDOW / 2.0) < 20.0
+			var colour := Color(TeamColours.ally, 0.5 if by_us else 1.0)
+			_chevron(at, window_angle(remote.view_angles().x), colour)
 	# Objectives over the player marks, so no dot covers a letter.
 	_draw_objectives()
-	_draw_crates()
 	if _arrow_shown():
 		_arrow(WINDOW / 2.0, window_angle(_yaw), SELF_ARROW)
 	_draw_ring()
-	_draw_sky()
 	_draw_frame()
 	_draw_compass()
 	_icons.draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -307,53 +292,9 @@ func _draw_compass() -> void:
 	Shapes.pointer(_icons, Vector2(middle, strip.position.y + 3.0), 6.0, Vector2.DOWN, SELF_ARROW)
 
 
-## Landed Care Packages, as small crates: ours in cyan, anyone else's white.
-func _draw_crates() -> void:
-	for c: Dictionary in client.crates():
-		if float(c.land_seconds) > 0.0:
-			continue
-		var p: Vector3 = c.position
-		var at := to_window(Vector2(p.x, p.z))
-		if not _inside(at):
-			continue
-		var colour := TeamColours.ally if bool(c.mine) else UiTheme.TEXT
-		var rect := Rect2(at - Vector2(4.5, 3.5), Vector2(9, 7))
-		_icons.draw_rect(rect.grow(1.0), Color(0, 0, 0, 0.55))
-		_icons.draw_rect(rect, colour)
-		_icons.draw_line(
-			rect.position + Vector2(0, 3.5), rect.end - Vector2(0, 3.5), Color(0, 0, 0, 0.6)
-		)
-
-
-## Tags along the window's foot for the UAVs and Counter-UAVs up: ours in
-## cyan, the enemy's in red, as Black Ops 2 marks them on its minimap.
-func _draw_sky() -> void:
-	var sky := client.sky_info()
-	var x := 6.0
-	for tag: Array in [
-		["uav", "UAV", TeamColours.ally],
-		["counter_uav", "C-UAV", TeamColours.ally],
-		["enemy_uav", "UAV", TeamColours.enemy],
-		["enemy_counter_uav", "C-UAV", TeamColours.enemy],
-	]:
-		if float(sky.get(tag[0], 0.0)) <= 0.0:
-			continue
-		var label: String = tag[1]
-		var colour: Color = tag[2]
-		var width := Paint.text_width(Paint.LABEL, label, 12, 1.0) + 10.0
-		var rect := Rect2(x, WINDOW.y - 20.0, width, 15.0)
-		# A near-black plate and light letters, so the tag holds over the light
-		# map; the side's colour is the tab and the tint.
-		_icons.draw_rect(rect, Color(0, 0, 0, 0.8))
-		_icons.draw_rect(Rect2(rect.position, Vector2(2, rect.size.y)), colour)
-		var ink := colour.lerp(Color.WHITE, 0.5)
-		Paint.text(_icons, Paint.LABEL, label, rect.position + Vector2(6, 12), 12, ink, 1.0, false)
-		x += width + 4.0
-
-
 ## The objective under our arrow: a hollow ring round the arrow in its
 ## colour, so the arrow does not erase it, and what it is in a small tag at
-## the ring's top right (its letter, or a flag's or zone's glyph).
+## the ring's top right (its letter, or a zone's glyph).
 func _draw_ring() -> void:
 	if _ring_mark.is_empty():
 		return
@@ -369,7 +310,7 @@ func _draw_ring() -> void:
 			_icons, Paint.LABEL, mark[1], tag + Vector2(0, 4.0), 11, mark[2], 0.0, false
 		)
 	else:
-		Marks.glyph(_icons, "flag" if mark[3] else "zone", tag, 0.55, mark[2])
+		Marks.glyph(_icons, "zone", tag, 0.55, mark[2])
 
 
 func _arrow_shown() -> bool:
@@ -431,38 +372,31 @@ func _diamond(at: Vector2, fade: float) -> void:
 
 func _draw_objectives() -> void:
 	_ring_mark = []
-	# Each: [point, letter, colour, flag]; drawn after spreading any held at
+	# Each: [point, letter, colour]; drawn after spreading any held at
 	# the edge so none sits on another.
 	var marks: Array = []
-	var flags := client.flag_info()
-	for flag: Dictionary in flags:
-		var ours: bool = int(flag.team) == client.team_of(client.player_id())
-		var p: Vector3 = flag.position
-		marks.append([_held(to_window(Vector2(p.x, p.z))), "", TeamColours.of(ours), true])
 	var hardpoint := client.hardpoint_info()
 	var zones: Array = hardpoint.get("zones", [])
 	if not zones.is_empty():
 		var zone: Dictionary = zones[int(hardpoint.active)]
 		var c: Vector3 = zone.center
-		marks.append(
-			[
-				_held(to_window(Vector2(c.x, c.z))),
-				"",
-				_holder_colour(String(hardpoint.holder)),
-				false
-			]
+		(
+			marks
+			. append(
+				[
+					_held(to_window(Vector2(c.x, c.z))),
+					"",
+					_holder_colour(String(hardpoint.holder)),
+				]
+			)
 		)
 	for flag: Dictionary in client.domination_info().get("flags", []):
 		var c: Vector3 = flag.center
-		marks.append(
-			[_held(to_window(Vector2(c.x, c.z))), String(flag.name), _flag_colour(flag), false]
-		)
+		marks.append([_held(to_window(Vector2(c.x, c.z))), String(flag.name), _flag_colour(flag)])
 	var charge := client.charge_info()
 	for site: Dictionary in charge.get("sites", []):
 		var c: Vector3 = site.center
-		marks.append(
-			[_held(to_window(Vector2(c.x, c.z))), String(site.name), UiTheme.NEUTRAL, false]
-		)
+		marks.append([_held(to_window(Vector2(c.x, c.z))), String(site.name), UiTheme.NEUTRAL])
 	_spread(marks)
 	for mark: Array in marks:
 		var at: Vector2 = mark[0]
@@ -471,7 +405,7 @@ func _draw_objectives() -> void:
 			# teammates by it (`_draw_ring`), so it reads clearly.
 			_ring_mark = mark
 			continue
-		_hex(mark[0], mark[1], mark[2], mark[3])
+		_hex(mark[0], mark[1], mark[2])
 	if charge.get("has_position", false) and String(charge.status) != "carried":
 		var c: Vector3 = charge.position
 		var at := _held(to_window(Vector2(c.x, c.z)))
@@ -524,11 +458,11 @@ func _side_colour(side: String) -> Color:
 
 
 ## An objective: a pointy-topped hexagon in its holder's colour with a light
-## rim, and its letter (or a flag, or a zone's chevrons).
-func _hex(at: Vector2, letter: String, colour: Color, flag := false) -> void:
+## rim, and its letter (or a zone's chevrons).
+func _hex(at: Vector2, letter: String, colour: Color) -> void:
 	var marker := {"fill": colour}
 	if letter != "":
 		marker.letter = letter
 	else:
-		marker.glyph = "flag" if flag else "zone"
+		marker.glyph = "zone"
 	Marks.badge(_icons, at, marker, 10.5, 0.7)

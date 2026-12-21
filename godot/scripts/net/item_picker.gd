@@ -1,10 +1,9 @@
 extends Control
 ## The items for one Create-a-Class slot, as Black Ops 3's item select shows
 ## them: the slot's name in small caps, a grid of cards (`loadout_tile.gd`:
-## the item's art, its name, a yellow tick on the chosen ones, a grey lock and
-## what unlocks it while locked), and under it the focused item's detail: its
-## name in caps on a light label plate, what it does, why it is greyed out,
-## a scorestreak's cost, and for a weapon its stat bars, with the difference
+## the item's art, its name, a yellow tick on the chosen ones), and under it
+## the focused item's detail: its name in caps on a light label plate, what it
+## does, why it is greyed out, and for a weapon its stat bars, with the difference
 ## from the equipped weapon in green or red. `class_menu.gd` fills it with
 ## `show_entries`.
 
@@ -37,9 +36,9 @@ func _ready() -> void:
 
 
 ## Shows `entries` under `heading`. Each entry: {"text" (the button's text),
-## "title", "chosen", "lock", "disabled", and optionally "weapon", "art",
+## "title", "chosen", "disabled", and optionally "weapon", "art",
 ## "grenade", "count", "caption", "summary", "stats" ([[label, 0..1]]),
-## "note" and "reason" (why it is disabled), "cost"}.
+## "note" and "reason" (why it is disabled)}.
 func show_entries(heading: String, entries: Array) -> void:
 	_heading = heading
 	_entries = entries
@@ -60,7 +59,6 @@ func show_entries(heading: String, entries: Array) -> void:
 		card.text = String(entry.text)
 		card.title = String(entry.get("title", entry.text))
 		card.chosen = bool(entry.get("chosen", false))
-		card.lock = String(entry.get("lock", ""))
 		card.disabled = bool(entry.get("disabled", false))
 		card.weapon = String(entry.get("weapon", ""))
 		card.art = entry.get("art") as Texture2D
@@ -111,22 +109,12 @@ func _draw() -> void:
 	var entry: Dictionary = _entries[_shown]
 	var y := _detail_top
 	var name := String(entry.get("title", entry.text)).to_upper()
-	var plate_w := MatchPaint.label_plate(self, Vector2(0, y), name, 36.0, Paint.LABEL)
-	var cost := int(entry.get("cost", 0))
-	if cost > 0:
-		_cost_box(Vector2(plate_w + 10.0, y), cost)
+	MatchPaint.label_plate(self, Vector2(0, y), name, 36.0, Paint.LABEL)
 	y += 48.0
 	var summary := String(entry.get("summary", ""))
 	if summary != "":
 		y = _paragraph(summary, y + 20.0, 480.0, UiTheme.TEXT)
-	var lock := String(entry.get("lock", ""))
 	var reason := String(entry.get("reason", ""))
-	if lock != "":
-		reason = (
-			"Locked. Unlocks at %s." % lock.to_lower()
-			if lock.begins_with("Level")
-			else ("Locked. Unlocks after %s with this weapon." % lock.to_lower())
-		)
 	if reason != "":
 		y = _paragraph(reason, y + 6.0, 480.0, UiTheme.TEXT_DIM)
 	var stats: Array = entry.get("stats", [])
@@ -160,19 +148,6 @@ func _chosen_stats() -> Array:
 		if bool(entry.get("chosen", false)):
 			return entry.get("stats", [])
 	return []
-
-
-## A scorestreak's cost, in a ruled box beside the name, its top left at `at`.
-func _cost_box(at: Vector2, cost: int) -> void:
-	var value := str(cost)
-	var w := 34.0 + Paint.text_width(Paint.LABEL, "COST", 14, 1.2)
-	w += Paint.text_width(Paint.DISPLAY, value, 22)
-	var rect := Rect2(at, Vector2(w, 36.0))
-	draw_rect(rect, Color(UiTheme.BG, 0.85))
-	draw_rect(rect.grow(-0.5), UiTheme.LINE_HI, false, 1.0)
-	var x := rect.position.x + 12.0
-	x += Paint.text(self, Paint.LABEL, "COST", Vector2(x, at.y + 23.0), 14, UiTheme.TEXT_DIM, 1.2)
-	Paint.text(self, Paint.DISPLAY, value, Vector2(x + 10.0, at.y + 26.0), 22, UiTheme.TEXT)
 
 
 ## Wraps `text` to `width`, drawing lines from `y`; returns the y after.

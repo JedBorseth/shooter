@@ -4,9 +4,9 @@ extends RefCounted
 ## code, one per team), light label plates with dark type, the VS chips (a
 ## small plate, and the loading screen's hexagon), the result banner (a long
 ## plate with pointed ends, gapped leader lines, and a colour-split word),
-## our XP mark (a square with cut corners), the front end's level mark, ping
-## bars, and the small skull for a player sitting out a round. Text, key caps, and plates are
-## in `hud_paint.gd`; hexagons, banners, and focus rules in `hud_shapes.gd`.
+## ping bars, and the small skull for a player sitting out a round. Text, key
+## caps, and plates are in `hud_paint.gd`; hexagons, banners, and focus rules
+## in `hud_shapes.gd`.
 ##
 ## Everything is drawn at the 1600x900 design size; callers scale with
 ## `design_scale` and `CanvasItem.draw_set_transform`.
@@ -18,9 +18,6 @@ const HudPaint := preload("res://scripts/ui/hud_paint.gd")
 const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
 
 const DESIGN := Vector2(1600, 900)
-## The XP value box under the match bonus.
-const XP_BOX := Color("00303c")
-const XP_BOX_TEXT := Color("70d0e0")
 ## Your own row's text on the scoreboard: a muted "you" yellow.
 const SELF_ROW := Color("d8c878")
 const PING_WARN := Color("e8c840")
@@ -37,7 +34,7 @@ static func design_origin(view: Vector2) -> Vector2:
 	return (view - DESIGN * scale) / 2.0
 
 
-## A score or XP amount with a comma every three digits ("1,030"): every
+## A score with a comma every three digits ("1,030"): every
 ## number on the scoreboard, the result strip, the match report, and the
 ## pause card goes through this, so they all read alike.
 static func number(value: int) -> String:
@@ -347,70 +344,6 @@ static func vs_hex(item: CanvasItem, centre: Vector2, alpha := 1.0, radius := 34
 		centre + Vector2(0, radius * 0.29),
 		text_size,
 		Color(UiTheme.LABEL_INK, alpha),
-		0.0,
-		false
-	)
-
-
-## Our XP mark: a square with its corners cut, a blue edge, and "XP" in it,
-## centred on `centre`, `size` across.
-static func xp_mark(item: CanvasItem, centre: Vector2, size: float, alpha := 1.0) -> void:
-	var r := size / 2.0
-	var cut := size * 0.24
-	var points := PackedVector2Array(
-		[
-			centre + Vector2(-r + cut, -r),
-			centre + Vector2(r - cut, -r),
-			centre + Vector2(r, -r + cut),
-			centre + Vector2(r, r - cut),
-			centre + Vector2(r - cut, r),
-			centre + Vector2(-r + cut, r),
-			centre + Vector2(-r, r - cut),
-			centre + Vector2(-r, -r + cut),
-		]
-	)
-	item.draw_colored_polygon(points, Color(UiTheme.XP_BLUE, 0.2 * alpha))
-	points.append(points[0])
-	item.draw_polyline(points, Color(UiTheme.XP_BLUE, alpha), 2.0, true)
-	var text_size := int(size * 0.4)
-	HudPaint.text_centred(
-		item,
-		HudPaint.DISPLAY,
-		"XP",
-		centre + Vector2(0, HudPaint.DISPLAY.get_ascent(text_size) * 0.36),
-		text_size,
-		Color(UiTheme.TEXT, alpha),
-		0.0,
-		false
-	)
-
-
-## The level mark the front end shows beside the player's name: a blue
-## hexagon, points up and down, with the level in white, centred on
-## `centre`, `size` tall. `reached` false draws the next level hollow.
-static func level_mark(
-	item: CanvasItem, centre: Vector2, size: float, level: int, reached := true, alpha := 1.0
-) -> void:
-	var r := size / 2.0
-	HudShapes.hexagon(
-		item,
-		centre,
-		r,
-		Color(UiTheme.XP_BLUE, 0.18 * alpha),
-		Color(UiTheme.XP_BLUE, (1.0 if reached else 0.6) * alpha),
-		2.0,
-		false
-	)
-	var inner := Color(UiTheme.XP_BLUE, alpha) if reached else Color(0, 0, 0, 0.5 * alpha)
-	HudShapes.hexagon(item, centre, r * 0.77, inner, Color.TRANSPARENT, 0.0, false)
-	var text_size := int(size * 0.4)
-	HudPaint.text_centred(
-		item,
-		HudPaint.DISPLAY,
-		str(level),
-		centre + Vector2(0, HudPaint.DISPLAY.get_ascent(text_size) * 0.36),
-		text_size,
-		Color(UiTheme.TEXT, (1.0 if reached else 0.7) * alpha),
 		0.0,
 		false
 	)

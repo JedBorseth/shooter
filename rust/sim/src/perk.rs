@@ -12,19 +12,15 @@
 //! | --- | --- | --- |
 //! | 1 | Lightweight | moves 7% faster, no fall damage |
 //! | 1 | Flak Jacket | takes 35% of explosive damage |
-//! | 1 | Hardline | score counts 20% more toward scorestreaks |
-//! | 1 | Ghost | hidden from enemy UAV sweeps while moving |
 //! | 2 | Toughness | aim flinches a quarter as much when shot |
 //! | 2 | Fast Hands | switches weapons in half the time, throws faster |
 //! | 2 | Scavenger | refills ammo and grenades from packs enemies drop |
 //! | 2 | Sleight of Hand | reloads in half the time (Black Ops 1's Perk 2) |
-//! | 2 | Hard Wired | immune to enemy Counter-UAVs |
 //! | 2 | Cold-Blooded | no red name or crosshair when aimed at |
 //! | 3 | Dexterity | mantles 40% faster, climbs ladders 75% faster, weapon up sooner after a sprint |
 //! | 3 | Dead Silence | near-silent footsteps |
 //! | 3 | Awareness | hears enemy footsteps louder |
 //! | 3 | Tactical Mask | flashbangs blind for half as long |
-//! | 3 | Engineer | sees Care Packages not their own through walls |
 //!
 //! Movement and handling perks change what the client predicts, so they
 //! live in the player's simulated state ([`crate::player::PlayerState::perks`]),
@@ -35,11 +31,9 @@
 //!
 //! Black Ops 2's Extreme Conditioning is left out (sprint is unlimited here,
 //! a recorded project decision). Parts of other perks whose targets do not
-//! exist here are left out too: Hard Wired's EMP shield, Cold-Blooded's
-//! thermal and sensor immunity and its cover from enemy aircraft and
-//! streaks, Engineer's view of enemy Sentry Guns, its booby-trapped and
-//! rerolled Care Packages, and its delayed enemy explosives. Blind Eye is
-//! left out because the AI air support it hides from is not in the game.
+//! exist here are left out too: Cold-Blooded's thermal and sensor immunity.
+//! Perks that only serve scorestreaks (Hardline, Ghost, Hard Wired, Engineer,
+//! Blind Eye) are left out because the game has no scorestreaks.
 
 /// A perk's tier: the Create-a-Class slot it goes in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -75,11 +69,7 @@ pub enum Perk {
     DeadSilence,
     Awareness,
     TacticalMask,
-    Hardline,
-    Ghost,
-    HardWired,
     ColdBlooded,
-    Engineer,
 }
 
 /// Lightweight's movement speed (Black Ops 2 `perk_speedMultiplier` 1.07).
@@ -119,13 +109,9 @@ pub const AWARENESS_RANGE: f32 = 1.5;
 /// Tactical Mask: a flashbang blinds for this share of its time (Black Ops 2
 /// `perk_shellShockReduction` 0.5).
 pub const TACTICAL_MASK_FLASH: f32 = 0.5;
-/// Ghost hides a player from UAV sweeps while they move faster than this
-/// (metres a second), or plant or defuse (Black Ops 2: "undetectable by
-/// UAV while moving"; standing still shows them).
-pub const GHOST_MOVING_SPEED: f32 = 0.5;
 
 impl Perk {
-    pub const ALL: [Perk; 15] = [
+    pub const ALL: [Perk; 11] = [
         Perk::Lightweight,
         Perk::FlakJacket,
         Perk::Toughness,
@@ -136,27 +122,20 @@ impl Perk {
         Perk::DeadSilence,
         Perk::Awareness,
         Perk::TacticalMask,
-        Perk::Hardline,
-        Perk::Ghost,
-        Perk::HardWired,
         Perk::ColdBlooded,
-        Perk::Engineer,
     ];
 
     pub fn tier(self) -> Tier {
         match self {
-            Perk::Lightweight | Perk::FlakJacket | Perk::Hardline | Perk::Ghost => Tier::One,
+            Perk::Lightweight | Perk::FlakJacket => Tier::One,
             Perk::Toughness
             | Perk::FastHands
             | Perk::Scavenger
             | Perk::SleightOfHand
-            | Perk::HardWired
             | Perk::ColdBlooded => Tier::Two,
-            Perk::Dexterity
-            | Perk::DeadSilence
-            | Perk::Awareness
-            | Perk::TacticalMask
-            | Perk::Engineer => Tier::Three,
+            Perk::Dexterity | Perk::DeadSilence | Perk::Awareness | Perk::TacticalMask => {
+                Tier::Three
+            }
         }
     }
 
@@ -178,11 +157,7 @@ impl Perk {
             Perk::DeadSilence => "dead_silence",
             Perk::Awareness => "awareness",
             Perk::TacticalMask => "tactical_mask",
-            Perk::Hardline => "hardline",
-            Perk::Ghost => "ghost",
-            Perk::HardWired => "hard_wired",
             Perk::ColdBlooded => "cold_blooded",
-            Perk::Engineer => "engineer",
         }
     }
 
@@ -204,11 +179,7 @@ impl Perk {
             Perk::DeadSilence => "Soft Step",
             Perk::Awareness => "Keen Ears",
             Perk::TacticalMask => "Flash Guard",
-            Perk::Hardline => "Fast Track",
-            Perk::Ghost => "Low Profile",
-            Perk::HardWired => "Jam Proof",
             Perk::ColdBlooded => "Unmarked",
-            Perk::Engineer => "Field Tech",
         }
     }
 
@@ -227,11 +198,7 @@ impl Perk {
             Perk::DeadSilence => "Your footsteps are near silent.",
             Perk::Awareness => "Hear enemy footsteps louder.",
             Perk::TacticalMask => "Flashbangs blind you for half as long.",
-            Perk::Hardline => "Earn scorestreaks with less score.",
-            Perk::Ghost => "Enemy UAVs cannot see you while you move.",
-            Perk::HardWired => "Enemy Counter-UAVs cannot jam your minimap.",
             Perk::ColdBlooded => "No red name or crosshair when enemies aim at you.",
-            Perk::Engineer => "See Care Packages that are not yours through walls.",
         }
     }
 }
@@ -242,8 +209,7 @@ pub struct Perks(u16);
 
 impl Perks {
     pub const NONE: Perks = Perks(0);
-    /// Bits the set uses on the wire: one a perk, with room for one more. A
-    /// seventeenth perk widens the set and the wire format.
+    /// Bits the set uses on the wire: one a perk, with room for five more.
     pub const BITS: u32 = 16;
 
     pub fn from_bits(bits: u16) -> Option<Self> {
@@ -438,13 +404,13 @@ mod tests {
     fn sets_round_trip_their_bits() {
         let set = Perks::of(&[Perk::Lightweight, Perk::TacticalMask]);
         assert_eq!(Perks::from_bits(set.bits()), Some(set));
-        // Fifteen perks: the last bit is Engineer's, and the one above it
+        // Eleven perks: the last bit is Cold-Blooded's, and the one above it
         // is no perk.
         assert_eq!(
-            Perks::from_bits(1 << 14),
-            Some(Perks::of(&[Perk::Engineer]))
+            Perks::from_bits(1 << 10),
+            Some(Perks::of(&[Perk::ColdBlooded]))
         );
-        assert_eq!(Perks::from_bits(1 << 15), None);
+        assert_eq!(Perks::from_bits(1 << 11), None);
         assert_eq!(set.len(), 2);
         assert_eq!(set.in_tier(Tier::One), 1);
         assert_eq!(set.in_tier(Tier::Two), 0);

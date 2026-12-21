@@ -22,21 +22,7 @@ const PATH_META := &"class_store_path"
 
 static var _custom: Array[Dictionary] = []
 static var _selected := "default:0"
-## The scorestreaks to bring (keys), shared by every class as in Black Ops 2.
-static var _streaks := PackedStringArray()
 static var _loaded := false
-
-
-## The chosen scorestreaks' keys (up to three; the server sorts them).
-static func streaks() -> PackedStringArray:
-	_load()
-	return _streaks
-
-
-static func set_streaks(keys: PackedStringArray) -> void:
-	_load()
-	_streaks = keys.slice(0, 3)
-	save()
 
 
 ## The custom classes, loading them on first use.
@@ -77,23 +63,9 @@ static func selected_id() -> String:
 	return _selected
 
 
-## The class to spawn with, as `usable` gives it.
+## The class to spawn with.
 static func selected() -> Dictionary:
-	return usable(selected_id())
-
-
-## A class as it can be played now: a default as it is; a custom class
-## with anything still locked taken out (`ProgressStore.unlocked_class`),
-## or the first default before Create-a-Class opens.
-static func usable(id: String) -> Dictionary:
-	if not id.begins_with("custom"):
-		return by_id(id)
-	if not ProgressStore.can_create_classes():
-		return by_id("default:0")
-	var entry := ProgressStore.unlocked_class(by_id(id), NetClient.class_items())
-	if String(NetClient.check_class(entry).error) != "":
-		return by_id("default:0")
-	return entry
+	return by_id(selected_id())
 
 
 static func select(id: String) -> void:
@@ -138,7 +110,6 @@ static func save() -> void:
 	for i in _custom.size():
 		config.set_value("custom", str(i), _custom[i])
 	config.set_value("class", "selected", _selected)
-	config.set_value("class", "streaks", _streaks)
 	var err := config.save(path())
 	if err != OK:
 		push_warning("Could not save %s (%s)." % [path(), error_string(err)])
@@ -166,29 +137,31 @@ static func _load() -> void:
 		var entry: Dictionary
 		# A saved class that no longer passes (a weapon was removed, rules
 		# changed) goes back to its default.
-		if stored is Dictionary and String(NetClient.check_class(stored).error) == "":
-			entry = _clean(stored)
-			var name := String((stored as Dictionary).get("name", "")).left(NAME_CHARS)
+		var known := without_unknown(stored) if stored is Dictionary else {}
+		if not known.is_empty() and String(NetClient.check_class(known).error) == "":
+			entry = _clean(known)
+			var name := String(known.get("name", "")).left(NAME_CHARS)
 			entry["name"] = name if name != "" else "Custom %d" % (i + 1)
 		else:
 			entry = _clean(defaults[i % defaults.size()])
 			entry["name"] = "Custom %d" % (i + 1)
 		_custom.append(entry)
 	_selected = String(config.get_value("class", "selected", "default:0")) if err == OK else ""
-	var known := PackedStringArray()
-	for item: Dictionary in NetClient.streak_items():
-		known.append(String(item.key))
-	_streaks = PackedStringArray(["uav", "counter_uav"])
-	var stored_streaks: Variant = (
-		config.get_value("class", "streaks") if config.has_section_key("class", "streaks") else null
-	)
-	if stored_streaks is PackedStringArray:
-		_streaks = PackedStringArray()
-		for key in stored_streaks as PackedStringArray:
-			if key in known and not key in _streaks:
-				_streaks.append(key)
 	if not _valid_id(_selected):
 		_selected = "default:0"
+
+
+## A saved class without the perks and wildcards the game no longer has, so
+## a class from an older build keeps the rest of its loadout.
+static func without_unknown(stored: Dictionary) -> Dictionary:
+	var out := stored.duplicate(true)
+	var items := NetClient.class_items()
+	for field: String in ["perks", "wildcards"]:
+		if not out.has(field):
+			continue
+		var known := (items[field] as Array).map(func(item: Dictionary) -> String: return item.key)
+		out[field] = Array(out[field]).filter(func(key: Variant) -> bool: return key in known)
+	return out
 
 
 static func _valid_id(id: String) -> bool:
