@@ -18,9 +18,6 @@ use godot::classes::{
     AnimationNodeBlendSpace1D, AnimationNodeBlendTree, AnimationNodeTimeSeek, AnimationRootNode,
     AnimationTree, INode3D, MeshInstance3D, Node3D, PhysicsRayQueryParameters3D, Skeleton3D,
 };
-use godot::classes::{
-    AnimationNodeOneShot, AnimationNodeTimeScale, BoneAttachment3D, Mesh, QuadMesh,
-};
 use godot::prelude::*;
 use shooter_sim::hitbox::Activity;
 use shooter_sim::hitbox::action;
@@ -105,15 +102,6 @@ fn recoil_scale(def: &shooter_sim::weapon::WeaponDef) -> f32 {
         .map_or(REFERENCE_KICK, |k| k.length());
     (first / REFERENCE_KICK).clamp(0.6, 2.2)
 }
-
-/// Natural ground speed (m/s) of the zombie walk loop, measured from the planted foot.
-const ZOMBIE_WALK_SPEED: f32 = 0.95;
-/// A dead zombie's contact shadow (`contact_footprint`): its width and
-/// length (m) and darkness at the centre.
-const BODY_CONTACT_SIZE: f32 = 1.3;
-const BODY_CONTACT_DARKNESS: f32 = 0.55;
-/// Zombies slower than this play the shamble alone, sped up to their speed.
-const ZOMBIE_SHAMBLE_LIMIT: f32 = 2.1;
 
 // Weapon offsets from the eyes, the reload reach, and the hand placement are
 // in `shooter_sim::hitbox::carry`, shared with the arm hit zones.
@@ -245,8 +233,6 @@ impl SoldierFrame {
             mantling: self.mantling,
             vaulting: self.vaulting,
             reloading: self.reload.is_some(),
-            hunch: 0.0,
-            hound: false,
             ads: self.ads,
             velocity: to_sim(self.velocity),
             weapon: self.weapon,
@@ -258,7 +244,6 @@ impl SoldierFrame {
             },
             kneel: self.kneel(),
             slope: self.slope,
-            big_cat: false,
         }
     }
 
@@ -344,31 +329,6 @@ pub struct SoldierRig {
     #[export]
     #[init(val = 1)]
     team: i32,
-    /// Animate as a zombie: shambling walk, arms reaching, a scratch attack,
-    /// and no weapon. Set before the rig enters the tree.
-    #[export]
-    zombie: bool,
-    /// Other bodies this character may wear instead of `Model` (zombies): one
-    /// is picked per character, `Model` included.
-    #[export]
-    variants: Array<Gd<PackedScene>>,
-    /// Wear this body instead of the seed's pick (0 is `Model`, then
-    /// `variants` in order; -1 picks by seed). For captures and tests.
-    #[export]
-    #[init(val = -1)]
-    body: i32,
-    /// Draw these part groups hidden instead of the seed's pick (a bit per
-    /// group, as `hidden_parts` in the shader; -1 picks by seed): a zombie's
-    /// gore, for captures and tests.
-    #[export]
-    #[init(val = -1)]
-    hidden: i32,
-    /// This character's seed (its face, skin tone, garment colours, wear,
-    /// gore, and stride phase) instead of one from its instance id; -1 uses
-    /// the id. For captures and tests, so two runs draw the same people.
-    #[export]
-    #[init(val = -1)]
-    seed: i64,
 
     #[init(node = "Model")]
     model: OnReady<Gd<Node3D>>,
@@ -449,8 +409,6 @@ pub struct SoldierRig {
     fall_to: Vector3,
     /// Whether the last ragdoll came to rest before its time cap froze it.
     came_to_rest: bool,
-    /// Whether the body is a ragdoll (falling or fallen) since it died.
-    ragdolled: bool,
     was_alive: bool,
     was_mantling: bool,
     /// The stride phase and mantle progress drawn (the server's, or the
@@ -475,7 +433,6 @@ pub struct SoldierRig {
 #[godot_api]
 impl INode3D for SoldierRig {
     fn ready(&mut self) {
-        self.pick_body();
         self.was_alive = true;
         self.ik = 1.0;
         let Some(skeleton) = self.skeleton() else {
@@ -485,16 +442,14 @@ impl INode3D for SoldierRig {
         let mut poser = SoldierPoser::new_alloc();
         poser.set_name("Poser");
         skeleton.clone().upcast::<Node>().add_child(&poser);
-        if !self.zombie {
-            // The knife the support hand swings in a melee, and the grenade
-            // it throws.
-            let knife = crate::knife::build();
-            self.base_mut().add_child(&knife);
-            poser.bind_mut().knife = Some(knife);
-            let grenade = crate::grenade_hold::build();
-            self.base_mut().add_child(&grenade);
-            poser.bind_mut().grenade = Some(grenade);
-        }
+        // The knife the support hand swings in a melee, and the grenade
+        // it throws.
+        let knife = crate::knife::build();
+        self.base_mut().add_child(&knife);
+        poser.bind_mut().knife = Some(knife);
+        let grenade = crate::grenade_hold::build();
+        self.base_mut().add_child(&grenade);
+        poser.bind_mut().grenade = Some(grenade);
         self.poser = Some(poser);
 
         // Every kit is one mesh, `Body`, and a decimated copy, `BodyFar`, drawn
@@ -512,19 +467,12 @@ impl INode3D for SoldierRig {
         }
         self.apply_team();
         // A per-character seed for the shader's wear, skin tone, and blood.
-        let seed = self.seed();
+        let seed = self.base().instance_id().to_i64().unsigned_abs();
         let variant = (seed % 1009) as f32 * 0.0731;
         for child in skeleton.get_children().iter_shared() {
             if let Ok(mut mesh) = child.try_cast::<MeshInstance3D>() {
                 mesh.set_instance_shader_parameter("variant", &variant.to_variant());
-                if self.zombie {
-                    // A horde is many bodies at mid range: drop detail sooner.
-                    mesh.set_lod_bias(ZOMBIE_LOD_BIAS);
-                }
             }
-        }
-        if self.zombie {
-            add_zombie_eyes(&skeleton);
         }
 
         let tree = self.build_tree();
@@ -536,39 +484,6 @@ impl INode3D for SoldierRig {
 
 #[godot_api]
 impl SoldierRig {
-    /// Swaps `Model` for one of `variants`, chosen by this character's seed.
-    fn pick_body(&mut self) {
-        if self.variants.is_empty() {
-            return;
-        }
-        let seed = self.seed();
-        // Instance ids are spaced regularly, so mix the bits before picking:
-        // otherwise a horde wears only some of the bodies.
-        let pick = match usize::try_from(self.body) {
-            Ok(body) => body.min(self.variants.len()),
-            Err(_) => (splitmix(seed) % (self.variants.len() as u64 + 1)) as usize,
-        };
-        if pick == 0 {
-            return;
-        }
-        let Some(scene) = self.variants.get(pick - 1) else {
-            return;
-        };
-        let Some(mut body) = scene.try_instantiate_as::<Node3D>() else {
-            godot_error!("SoldierRig: a body variant is not a Node3D scene");
-            return;
-        };
-        let mut old = self.model.clone();
-        body.set_transform(old.get_transform());
-        let index = old.get_index();
-        self.base_mut().remove_child(&old);
-        old.queue_free();
-        body.set_name("Model");
-        self.base_mut().add_child(&body);
-        self.base_mut().move_child(&body, index);
-        *self.model = body;
-    }
-
     /// The world position of the weapon's muzzle, or the chest if unarmed.
     #[func]
     pub fn muzzle_position(&self) -> Vector3 {
@@ -585,41 +500,6 @@ impl SoldierRig {
     #[func]
     pub fn stance_blend(&self) -> Vector2 {
         Vector2::new(self.crouch.clamp(0.0, 1.0), self.slide.clamp(0.0, 1.0))
-    }
-
-    /// The per-character seed: `seed` if set, otherwise the instance id.
-    fn seed(&self) -> u64 {
-        if self.seed >= 0 {
-            self.seed.unsigned_abs()
-        } else {
-            self.base().instance_id().to_i64().unsigned_abs()
-        }
-    }
-
-    /// Where the contact shadow (`scripts/grounding.gd`) lies under: the
-    /// feet, or a zombie's falling or fallen body's centre of mass.
-    #[func]
-    pub fn contact_point(&self) -> Vector3 {
-        if self.zombie && self.ragdolled {
-            self.fall_to
-        } else {
-            self.base().get_global_position()
-        }
-    }
-
-    /// The contact shadow's footprint (`scripts/grounding.gd`) when the
-    /// stance does not shape it: a zombie's body on the floor (a soft round
-    /// patch under the whole body, whichever way it fell). Empty otherwise.
-    #[func]
-    pub fn contact_footprint(&self) -> VarDictionary {
-        let mut shape = VarDictionary::new();
-        if self.zombie && self.ragdolled {
-            shape.set("width", BODY_CONTACT_SIZE);
-            shape.set("length", BODY_CONTACT_SIZE);
-            shape.set("ahead", 0.0);
-            shape.set("darkness", BODY_CONTACT_DARKNESS);
-        }
-        shape
     }
 
     /// Horizontal direction (world) the body has fallen toward, or zero
@@ -1207,63 +1087,34 @@ impl SoldierRig {
             let set = |tree: &mut Gd<AnimationTree>, path: &str, value: Variant| {
                 tree.set(&format!("parameters/{path}"), &value);
             };
-            if self.zombie {
-                // Walkers shamble; faster zombies blend into a jog and a run.
-                let position = if !moving {
-                    0.0
-                } else if speed < ZOMBIE_SHAMBLE_LIMIT {
-                    ZOMBIE_WALK_SPEED
-                } else {
-                    speed.min(gait::SPRINT_SPEED)
-                };
-                let rate = if moving {
-                    (speed / position.max(ZOMBIE_WALK_SPEED)).clamp(0.5, 1.8)
-                } else {
-                    1.0
-                };
-                set(tree, "walk/blend_position", position.to_variant());
-                set(tree, "walk_rate/scale", rate.to_variant());
-                // The shamble's upper body over the walk and the jog; a
-                // sprinter has its own, reaching out in front
-                // (`Zombie_Sprint`).
-                let upper = if moving {
-                    let sprinting = ((speed - gait::JOG_SPEED)
-                        / (gait::SPRINT_SPEED - gait::JOG_SPEED))
-                        .clamp(0.0, 1.0);
-                    (speed / ZOMBIE_WALK_SPEED).clamp(0.0, 1.0) * (1.0 - sprinting)
-                } else {
-                    0.0
-                };
-                set(tree, "upper/blend_amount", upper.to_variant());
+            // Stepping round on the spot plays the walk at the stride, as
+            // the hit zones pose it.
+            let (stand_position, walk) = if stand_position <= 0.0 && self.step > 0.0 {
+                (gait::WALK_SPEED, self.step * gait::TURN_STEP_WEIGHT)
             } else {
-                // Turning in place borrows the walk loop at the current stride.
-                let (stand_position, walk) = if stand_position <= 0.0 && self.step > 0.0 {
-                    (gait::WALK_SPEED, self.step * gait::TURN_STEP_WEIGHT)
-                } else {
-                    (stand_position, gait::walk_share(stand_position))
-                };
-                // The travel's direction picks the loops; each direction
-                // blends its own by speed.
+                (stand_position, gait::walk_share(stand_position))
+            };
+            // The travel's direction picks the loops; each direction
+            // blends its own by speed.
+            set(
+                tree,
+                "stand_loops/blend_position",
+                self.direction.to_variant(),
+            );
+            for (_, name, _) in DIRECTION_POINTS {
                 set(
                     tree,
-                    "stand_loops/blend_position",
-                    self.direction.to_variant(),
+                    &format!("stand_loops/{name}/blend_position"),
+                    stand_position.to_variant(),
                 );
-                for (_, name, _) in DIRECTION_POINTS {
-                    set(
-                        tree,
-                        &format!("stand_loops/{name}/blend_position"),
-                        stand_position.to_variant(),
-                    );
-                }
-                set(
-                    tree,
-                    "crouch_loop/blend_position",
-                    self.direction.to_variant(),
-                );
-                set(tree, "stand_seek/seek_request", self.stride.to_variant());
-                set(tree, "stand/blend_amount", walk.to_variant());
             }
+            set(
+                tree,
+                "crouch_loop/blend_position",
+                self.direction.to_variant(),
+            );
+            set(tree, "stand_seek/seek_request", self.stride.to_variant());
+            set(tree, "stand/blend_amount", walk.to_variant());
             set(tree, "crouch_seek/seek_request", self.stride.to_variant());
             let crouch_walk = if moving { 1.0f32 } else { 0.0 };
             set(tree, "crouch/blend_amount", crouch_walk.to_variant());
@@ -1453,31 +1304,6 @@ impl SoldierRig {
             },
             turn: self.turn,
             step: self.step,
-        }
-    }
-
-    /// A zombie's lunging swipe (zombie rigs only).
-    pub fn attack(&mut self) {
-        if let Some(tree) = &mut self.tree
-            && self.zombie
-        {
-            tree.set(
-                "parameters/attack/request",
-                &(godot::classes::animation_node_one_shot::OneShotRequest::FIRE.ord()).to_variant(),
-            );
-        }
-    }
-
-    /// A zombie rocks back from a heavy hit (`Zombie_Stagger`; zombie rigs
-    /// only).
-    pub fn stagger(&mut self) {
-        if let Some(tree) = &mut self.tree
-            && self.zombie
-        {
-            tree.set(
-                "parameters/stagger/request",
-                &(godot::classes::animation_node_one_shot::OneShotRequest::FIRE.ord()).to_variant(),
-            );
         }
     }
 
@@ -1913,19 +1739,7 @@ impl SoldierRig {
         self.fall_from = ragdoll.centre();
         self.fall_to = self.fall_from;
         self.came_to_rest = false;
-        self.ragdolled = true;
-        if self.zombie {
-            // A falling zombie keeps its patch, under its centre of mass
-            // (`contact_point`): without it a body folding to the floor in
-            // the dark, where no light casts its shadow, hung in the air.
-            self.set_contact_shadow(true);
-        }
-        let cap = if self.zombie {
-            ragdoll::MAX_SIMULATING_ZOMBIES
-        } else {
-            ragdoll::MAX_SIMULATING
-        };
-        for id in ragdoll::admit(owner, cap) {
+        for id in ragdoll::admit(owner, ragdoll::MAX_SIMULATING) {
             if id == owner {
                 continue;
             }
@@ -1947,7 +1761,7 @@ impl SoldierRig {
             return;
         }
         let tree = self.base().get_tree();
-        let seed = splitmix(self.seed());
+        let seed = splitmix(self.base().instance_id().to_i64().unsigned_abs());
         let unit = |shift: u32| ((seed >> shift) & 0xff) as f32 / 255.0 * 2.0 - 1.0;
         let spin = Vector3::new(unit(0), unit(8), unit(16)) * 3.0;
         let toss = Vector3::new(unit(24), 0.3, unit(32)) * 0.6;
@@ -1976,7 +1790,6 @@ impl SoldierRig {
             ragdoll.discard();
         }
         self.death = Death::Alive;
-        self.ragdolled = false;
         self.set_contact_shadow(true);
         self.last_hit = None;
         self.wounds.clear();
@@ -2011,44 +1824,26 @@ impl SoldierRig {
             return;
         };
         // The kit this character wears (face coverings), from a per-character seed.
-        let seed = self.seed();
-        let hidden_parts = if self.hidden >= 0 {
-            self.hidden
-        } else {
-            palette::hidden_parts(seed, team)
-        };
+        let seed = self.base().instance_id().to_i64().unsigned_abs();
+        let hidden_parts = palette::hidden_parts(seed);
         // And a face: a head shape (blend shapes on the soldier's meshes) and
         // the skin tone that goes with it.
-        let face = palette::face(seed, team);
+        let face = palette::face(seed);
         for child in skeleton.get_children().iter_shared() {
             if let Ok(mut mesh) = child.try_cast::<MeshInstance3D>() {
                 mesh.set_instance_shader_parameter("hidden_parts", &hidden_parts.to_variant());
-                if let Some(face) = face {
-                    let [r, g, b] = face.tone;
-                    mesh.set_instance_shader_parameter(
-                        "skin_tone",
-                        &Vector3::new(r, g, b).to_variant(),
-                    );
-                    let [r, g, b] = face.hair;
-                    mesh.set_instance_shader_parameter(
-                        "hair_colour",
-                        &Vector3::new(r, g, b).to_variant(),
-                    );
-                    for i in 0..mesh.get_blend_shape_count() {
-                        mesh.set_blend_shape_value(i, face.blend(i as usize));
-                    }
-                } else if self.zombie {
-                    let [r, g, b] = palette::zombie_hair(seed);
-                    mesh.set_instance_shader_parameter(
-                        "hair_colour",
-                        &Vector3::new(r, g, b).to_variant(),
-                    );
-                    // Its own face: a mix of its body's head shapes.
-                    let count = mesh.get_blend_shape_count();
-                    let weights = palette::zombie_head(seed, count.max(0) as usize);
-                    for (i, w) in weights.into_iter().enumerate() {
-                        mesh.set_blend_shape_value(i as i32, w);
-                    }
+                let [r, g, b] = face.tone;
+                mesh.set_instance_shader_parameter(
+                    "skin_tone",
+                    &Vector3::new(r, g, b).to_variant(),
+                );
+                let [r, g, b] = face.hair;
+                mesh.set_instance_shader_parameter(
+                    "hair_colour",
+                    &Vector3::new(r, g, b).to_variant(),
+                );
+                for i in 0..mesh.get_blend_shape_count() {
+                    mesh.set_blend_shape_value(i, face.blend(i as usize));
                 }
                 recolour(mesh, team);
             }
@@ -2126,14 +1921,6 @@ impl SoldierRig {
             }
         }
         tree.set_root_node("../Model");
-        if self.zombie {
-            // Each zombie starts its moving loops at its own moment of a
-            // stride, so a horde that set off together does not walk in step.
-            let seed = self.seed();
-            let phase = (splitmix(seed ^ 0x5EED_57E9) % 1024) as f32 / 1024.0;
-            let graph = zombie_graph(&tree, phase);
-            return self.finish_tree(tree, graph);
-        }
 
         let mut graph = AnimationNodeBlendTree::new_gd();
         let mut add = |name: &str, node: Gd<AnimationNode>, x: f32| {
@@ -2439,204 +2226,6 @@ fn splitmix(mut x: u64) -> u64 {
 /// where the baked normal map carries the detail the far mesh drops.
 const FAR_DISTANCE: f32 = 15.0;
 const FAR_MARGIN: f32 = 1.0;
-
-/// LOD bias for zombies (1 is the default): a horde is two dozen bodies at
-/// mid range, where the lower levels of detail look the same.
-const ZOMBIE_LOD_BIAS: f32 = 0.2;
-
-/// Where the glow sits when a body's eyes cannot be found: offsets from the
-/// head bone, in skeleton space (the model faces +Z there).
-const EYE_SPREAD: f32 = 0.034;
-const EYE_UP: f32 = 0.075;
-const EYE_FORWARD: f32 = 0.095;
-/// `eyes` in the kits' palette roles (palette.rs ROLES), as the build tool
-/// writes it into UV2.x: (role + 0.5) / 16.
-const EYES_ROLE: f32 = 11.0;
-
-thread_local! {
-    /// Each body mesh's eye centres (rest pose, mesh space), left and right.
-    static EYE_CENTRES: std::cell::RefCell<std::collections::HashMap<Rid, Option<[Vector3; 2]>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-/// The centres of the left and right eyeballs of `mesh` at rest: the
-/// vertices of its `eyes` role, split by side.
-fn eye_centres(mesh: &Gd<Mesh>) -> Option<[Vector3; 2]> {
-    EYE_CENTRES.with_borrow_mut(|cache| {
-        *cache.entry(mesh.get_rid()).or_insert_with(|| {
-            if mesh.get_surface_count() < 1 {
-                return None;
-            }
-            let arrays = mesh.surface_get_arrays(0);
-            let positions = arrays
-                .get(godot::classes::mesh::ArrayType::VERTEX.ord() as usize)?
-                .try_to::<PackedVector3Array>()
-                .ok()?;
-            let roles = arrays
-                .get(godot::classes::mesh::ArrayType::TEX_UV2.ord() as usize)?
-                .try_to::<PackedVector2Array>()
-                .ok()?;
-            let mut sums = [(Vector3::ZERO, 0u32); 2];
-            for (p, uv) in positions.as_slice().iter().zip(roles.as_slice()) {
-                if (uv.x * 16.0).floor() == EYES_ROLE {
-                    let side = usize::from(p.x < 0.0);
-                    sums[side].0 += *p;
-                    sums[side].1 += 1;
-                }
-            }
-            if sums.iter().any(|(_, n)| *n == 0) {
-                return None;
-            }
-            Some(sums.map(|(sum, n)| sum / n as f32))
-        })
-    })
-}
-
-/// Two glowing eyes on the head bone, on the body's own eyeballs
-/// (`shaders/zombie_eye_glow.gdshader`).
-fn add_zombie_eyes(skeleton: &Gd<Skeleton3D>) {
-    let head = skeleton.find_bone("Head");
-    if head < 0 {
-        godot_error!("SoldierRig: no Head bone for the zombie's eyes");
-        return;
-    }
-    let rest = skeleton.get_bone_global_rest(head);
-    let centres = skeleton
-        .try_get_node_as::<MeshInstance3D>("Body")
-        .and_then(|body| body.get_mesh())
-        .and_then(|mesh| eye_centres(&mesh));
-    let eyes = centres.unwrap_or_else(|| {
-        [-1.0, 1.0].map(|side| {
-            rest.origin + rest.basis * Vector3::new(side * EYE_SPREAD, EYE_UP, EYE_FORWARD)
-        })
-    });
-    let mut attachment = BoneAttachment3D::new_alloc();
-    attachment.set_name("Eyes");
-    attachment.set_bone_name("Head");
-    skeleton.clone().upcast::<Node>().add_child(&attachment);
-    let mut card = QuadMesh::new_gd();
-    card.set_size(Vector2::new(1.0, 1.0));
-    card.set_material(&palette::zombie_eye_material());
-    let to_head = rest.affine_inverse();
-    let middle = to_head * ((eyes[0] + eyes[1]) * 0.5);
-    for eye in eyes {
-        let mut mesh = MeshInstance3D::new_alloc();
-        mesh.set_mesh(&card);
-        // Which way this eye sits from the middle: far off, the shader holds
-        // the two cards a few pixels apart along it.
-        mesh.set_instance_shader_parameter("side", &(to_head * eye - middle).to_variant());
-        mesh.set_cast_shadows_setting(
-            godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
-        );
-        // The card grows on screen at range; keep it from being culled
-        // by its tiny bounds.
-        mesh.set_custom_aabb(Aabb::new(Vector3::splat(-0.5), Vector3::splat(1.0)));
-        mesh.set_position(to_head * eye);
-        attachment.add_child(&mesh);
-    }
-}
-
-/// The zombie's animation graph: a shamble that blends into a jog and a
-/// sprinter's run with speed, a one-shot lunging swipe, and a stagger from
-/// heavy hits (the zombie clips in `gait.glb`, keyed by
-/// tools/build_gait_animations.py). Deaths are ragdolls.
-///
-/// The moving loops start `phase` (0 to 1) of the way through.
-fn zombie_graph(tree: &Gd<AnimationTree>, phase: f32) -> Gd<AnimationNodeBlendTree> {
-    let mut graph = AnimationNodeBlendTree::new_gd();
-    let clip = |name: &str| {
-        let mut a = AnimationNodeAnimation::new_gd();
-        a.set_animation(name);
-        a
-    };
-    let looped = |name: &str| {
-        let mut a = clip(name);
-        if let Some(animation) = tree.get_animation(name) {
-            let length = animation.get_length();
-            a.set_use_custom_timeline(true);
-            a.set_timeline_length(length);
-            a.set_stretch_time_scale(false);
-            a.set_start_offset(f64::from(phase) * length);
-            a.set_loop_mode(godot::classes::animation::LoopMode::LINEAR);
-        }
-        a
-    };
-    let mut walk = AnimationNodeBlendSpace1D::new_gd();
-    walk.set_min_space(0.0);
-    walk.set_max_space(gait::SPRINT_SPEED);
-    for (name, position) in [
-        ("ual2/Zombie_Idle", 0.0),
-        ("ual2/Zombie_Walk_Fwd", ZOMBIE_WALK_SPEED),
-        ("ual1/Jog_Fwd", gait::JOG_SPEED),
-        ("gait/Zombie_Sprint", gait::SPRINT_SPEED),
-    ] {
-        let point = name.rsplit('/').next().unwrap_or(name);
-        // The idle keeps its own start: a zombie stands still only to swing
-        // or tear at a barrier, and its hit zones are fitted at that start.
-        let node = if position > 0.0 {
-            looped(name)
-        } else {
-            clip(name)
-        };
-        walk.add_blend_point_ex(&node.upcast::<AnimationRootNode>(), position)
-            .name(point)
-            .done();
-    }
-    graph.add_node("walk", &walk.upcast::<AnimationNode>());
-    // A jogging zombie keeps the shamble's hunched back, lolling head, and
-    // hanging arms over the jog's legs: it lurches rather than running like
-    // a man, and its body stays where its hit zones are (fitted to the
-    // shamble; `chase::hitbox_pose`). At a sprint its own clip takes over,
-    // bent as far forward, arms thrown out in front as Black Ops' sprinters'.
-    graph.add_node(
-        "upper_clip",
-        &looped("ual2/Zombie_Walk_Fwd").upcast::<AnimationNode>(),
-    );
-    let mut upper = AnimationNodeBlend2::new_gd();
-    upper.set_filter_enabled(true);
-    for bone in ["Spine", "Chest", "UpperChest", "Neck", "Head"]
-        .into_iter()
-        .map(String::from)
-        .chain(arm_bones())
-    {
-        upper.set_filter_path(&NodePath::from(&format!("%GeneralSkeleton:{bone}")), true);
-    }
-    graph.add_node("upper", &upper.upcast::<AnimationNode>());
-    graph.add_node(
-        "walk_rate",
-        &AnimationNodeTimeScale::new_gd().upcast::<AnimationNode>(),
-    );
-    // A lunging swipe: it rakes down at the server's hit, 0.45 s in
-    // (`ZombieRules::attack_windup`).
-    let mut lunge = clip("gait/Zombie_Lunge");
-    lunge.set_loop_mode(godot::classes::animation::LoopMode::NONE);
-    graph.add_node("attack_clip", &lunge.upcast::<AnimationNode>());
-    let mut attack = AnimationNodeOneShot::new_gd();
-    attack.set_fadein_time(0.08);
-    attack.set_fadeout_time(0.25);
-    graph.add_node("attack", &attack.upcast::<AnimationNode>());
-    // A heavy hit snaps it back on buckling knees, then it lurches on.
-    let mut knockback = clip("gait/Zombie_Stagger");
-    knockback.set_loop_mode(godot::classes::animation::LoopMode::NONE);
-    graph.add_node("stagger_clip", &knockback.upcast::<AnimationNode>());
-    let mut stagger = AnimationNodeOneShot::new_gd();
-    stagger.set_fadein_time(0.05);
-    stagger.set_fadeout_time(0.2);
-    graph.add_node("stagger", &stagger.upcast::<AnimationNode>());
-    for (to, port, from) in [
-        ("upper", 0, "walk"),
-        ("upper", 1, "upper_clip"),
-        ("walk_rate", 0, "upper"),
-        ("attack", 0, "walk_rate"),
-        ("attack", 1, "attack_clip"),
-        ("stagger", 0, "attack"),
-        ("stagger", 1, "stagger_clip"),
-        ("output", 0, "stagger"),
-    ] {
-        graph.connect_node(to, port, from);
-    }
-    graph
-}
 
 /// Swaps each surface's imported material for the team's material of its kit.
 fn recolour(mut mesh: Gd<MeshInstance3D>, team: Team) {

@@ -89,12 +89,11 @@ def process_request(req_path):
     req_id = req_path.stem
     data = json.loads(req_path.read_text())
     worktree = data["worktree"]
-    scene = data.get("scene", "warehouse")
+    scene = data.get("scene", "breakwater")
     requester = data.get("requester", "")
     views = data.get("views", []) or []
     top = bool(data.get("top", False))
     preset = data.get("preset", "high")
-    power_on = bool(data.get("power_on", False))
     settle = data.get("settle", 0)
     width = data.get("width", 1600)
     height = data.get("height", 900)
@@ -150,8 +149,6 @@ def process_request(req_path):
         if top:
             env["CAPTURE_TOP"] = "1"
         env["CAPTURE_PRESET"] = preset
-        if power_on:
-            env["CAPTURE_ZOMBIES_POWER_ON"] = "1"
         env["CAPTURE_SETTLE"] = str(settle)
 
         cmd = [

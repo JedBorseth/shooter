@@ -1235,7 +1235,7 @@ stick_pitch_speed = 180.0
 tracer_scene = ExtResource("48_kf5aa")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.00064452505, 20)
 collision_layer = 2
-collision_mask = 81
+collision_mask = 17
 floor_constant_speed = true
 floor_snap_length = 0.45
 

@@ -1,6 +1,5 @@
 // The Testing Area's perimeter wall panels (map_testing_area's `range_panel`
-// look), after Warehouse's tilt-up panels (warehouse_tiltup.gdshader) without
-// their damage pass. World-space mapping along whichever horizontal axis the
+// look). World-space mapping along whichever horizontal axis the
 // wall runs. Every 4 m panel between the cast posts is its own casting: its
 // own tone and patch of the concrete scan and of the stain mask, so no two
 // neighbours match. On it: a grid of lifting-insert pockets, some weeping

@@ -203,6 +203,10 @@ def main():
     M.RECTS = B.RECTS
     B.MATERIALS = MATERIALS
     mats = B.Materials()
+    # Materials are numbered as they are first used. These come first, so the
+    # numbers stay the ones the Testing Area's lightmap was baked with.
+    for look in ("steel_galv", "board_dark"):
+        mats.resolve(look)
     # Set dressing last, so its new looks never renumber the others' materials.
     for name, builder in sorted(G.MODELS.items(), key=lambda item: (item[0].endswith("_dressing"), item[0])):
         build(name, builder, mats)

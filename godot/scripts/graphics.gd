@@ -46,7 +46,6 @@ const PRESETS := [
 		"wet": false,
 		"soft_smoke": false,
 		"sun_splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"ambient_particles": 0.5,
 	},
 	{
 		"upscaler": Viewport.SCALING_3D_MODE_FSR2,
@@ -71,7 +70,6 @@ const PRESETS := [
 		"wet": true,
 		"soft_smoke": false,
 		"sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"ambient_particles": 1.0,
 	},
 	{
 		"upscaler": Viewport.SCALING_3D_MODE_FSR2,
@@ -96,7 +94,6 @@ const PRESETS := [
 		"wet": true,
 		"soft_smoke": true,
 		"sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"ambient_particles": 1.0,
 	},
 ]
 
@@ -108,12 +105,6 @@ const _STALE_AUTHORED := &"_graphics_authored"
 ## map's live extras whose light is also baked, such as reflection probes
 ## or a sun shaft through a hole in a roof.
 const HIGH_ONLY := &"graphics_high_only"
-## A map's ambient particles that fill a lot of the screen with transparent
-## puffs (a smoke plume, steam, spray mist), saved in this group by their
-## effect scenes. Low emits half as many, as Call of Duty's low particle
-## quality draws fewer and cheaper particles: one smoke plume over a city
-## map cost 0.32 ms of Low's 4 ms there.
-const AMBIENT_PUFFS := &"graphics_ambient_puffs"
 const MotionBlur := preload("res://scripts/motion_blur.gd")
 const Looks := preload("res://scripts/looks.gd")
 ## The world surface shaders (all include shaders/world.gdshaderinc).
@@ -124,10 +115,6 @@ const WORLD_SHADER_PATHS: Array[String] = [
 	"res://shaders/world_wear.gdshader",
 	"res://shaders/world_wear_extras.gdshader",
 ]
-## Map shaders that only take the close-up detail switch: Warehouse's tilt-up
-## walls draw their spalls and cracks (a ray march and a per-panel damage
-## layout, about 1 ms on Medium on the reference card) on High only.
-const DETAIL_SHADER_PATHS: Array[String] = ["res://shaders/warehouse_tiltup.gdshader"]
 ## Gun smoke (first- and third-person puffs), soft against the world on High.
 const SMOKE_SHADER_PATH := "res://shaders/muzzle_smoke.gdshader"
 
@@ -156,7 +143,6 @@ static var _wet_allowed := true
 ## moments no map is loaded (start-up, between maps), or the next load would
 ## read the files again and lose it.
 static var _world_shaders: Array[Shader] = []
-static var _detail_shaders: Array[Shader] = []
 static var _smoke_shader: Shader
 
 
@@ -166,10 +152,6 @@ static var _smoke_shader: Shader
 ## off, but its code would still slow every pixel (shaders/world.gdshaderinc).
 static func set_world_detail(level: int) -> void:
 	_set_world_define("WORLD_DETAIL", clampi(level, 0, 1))
-	if _detail_shaders.is_empty():
-		for path: String in DETAIL_SHADER_PATHS:
-			_detail_shaders.append(load(path) as Shader)
-	_set_define(_detail_shaders, "WORLD_DETAIL", clampi(level, 0, 1))
 
 
 ## The level `set_world_detail` last compiled in.
@@ -345,7 +327,7 @@ static func adopt(node: Node, preset: int) -> void:
 			authored = _take_stale(light, authored)
 			authored["shadow_mode"] = light.directional_shadow_mode
 			_authored[id] = authored
-	elif not node.is_in_group(HIGH_ONLY) and not node.is_in_group(AMBIENT_PUFFS):
+	elif not node.is_in_group(HIGH_ONLY):
 		return
 	node.add_to_group(&"graphics_adopted")
 	_apply_node(node, PRESETS[clampi(preset, 0, PRESETS.size() - 1)])
@@ -404,8 +386,6 @@ static func _apply_node(node: Node, p: Dictionary) -> void:
 		# Low draws at most two shadow splits (its shadows reach only half as
 		# far): 0.08 ms at the worst view measured.
 		light.directional_shadow_mode = mini(authored["shadow_mode"], p["sun_splits"])
-	elif node is GPUParticles3D and node.is_in_group(AMBIENT_PUFFS):
-		(node as GPUParticles3D).amount_ratio = p["ambient_particles"]
 
 
 ## The scene of the map being played (its environment arrived last), for

@@ -26,25 +26,6 @@ From `docs/perf/baseline.json`: GPU milliseconds averaged over each map's viewpo
 | --- | --- | ---: | ---: | ---: |
 | Testing Area | GTX 1060 | 2.71 (2.83) | 5.66 (5.83) | 8.57 (9.02) |
 | Breakwater | GTX 1060 | 3.23 (3.42) | 6.90 (7.30) | 9.78 (10.24) |
-| Warehouse (Zombies, night) | GTX 1660 Ti | | 4.24 (4.48) | |
-
-Warehouse's rows are from the GTX 1660 Ti (rows with their own `adapter` in the
-baseline). On the reference card (steady runs, best of two, 2026-11-29) it
-measures Low 3.78 (4.58), Medium 6.16 (7.36), High 10.13 (11.80): Medium's
-worst view, the catwalk over the Stock Hall, is still over the gate. It was
-Low 4.30 (5.04), Medium 8.18 (9.06), High 12.63 (14.23) before its occluders
-(`tools/warehouse_occluders.py`), SSAO off (the baked fire and moonlight carry
-its contact shading at night), the tilt-up walls' spalls and cracks on High
-only, and the floor clutter's 18 m draw range. Its night costs 0.35 ms over
-the daytime multiplayer Warehouse's 4.13 ms worst view on the same card (the
-live work lamps and the power's high-bays). The moon is baked and casts no live
-shadow (`scripts/warehouse.gd`): its cascades over the whole plant cost about
-2.5 ms on Medium. The night sky reads no `TIME`, so it is drawn once, not
-every frame. The night's readable floor of light (the static moon
-and the moonlight spill under the roof, [zombies.md](zombies.md#night-and-apocalyptic-fire))
-is baked only: lit live with their shadows, the eighteen spill spots took
-the worst Medium view from 4.33 to 6.30 ms, so `scripts/baked_lights.gd`
-frees them in the game (4.37 ms, within noise of before).
 
 Breakwater is over the Medium gate because of Medium's own full-screen passes, measured at the worst views of Breakwater and of Slamcity (a city map since cut): ambient occlusion 1.35 to 1.43 ms (nearly all of it the normal and roughness prepass it makes every opaque surface render; its cheapest quality saves nothing), glow 0.72 to 0.78, SMAA 0.65 to 0.79 (FXAA would save 0.45), sun shadows 0.73 to 1.0 (no shorter reach, smaller atlas, or fewer splits moves it), and fog 0.17 to 0.37. Nothing left in the map itself is worth more than 0.2 ms. Getting it under 6.5 ms means turning one of those passes down on Medium, which changes the default look; that waits for the owner.
 
@@ -235,7 +216,6 @@ The presets live in `godot/scripts/graphics.gd`. The `Settings` autoload applies
 | Sun shadows | 2048 atlas, softest-cheapest filter, 50% reach, at most two splits | 4096, soft low, 80% reach, the map's splits | 4096, soft medium, full reach, the map's splits |
 | Omni and spot shadow atlas | 1024 | 2048 | 4096 |
 | Mesh LOD threshold | 2.0 (coarser sooner) | 1.0 | 1.0 |
-| Ambient smoke, steam, and spray (`graphics_ambient_puffs`) | half | all | all |
 | Anisotropic filtering | 2× | 4× | 16× |
 | Lightmap sampling | bilinear | bilinear | bicubic |
 | Mipmap bias | 0 | −0.35 | −0.25 |

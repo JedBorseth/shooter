@@ -39,13 +39,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] Confirm a custom-game choice: hardcore hides the score block.
 - [ ] Pistol attachments: the BP-9's file lists Red Dot, Suppressor, and Ext. Mag, but the class rules give a sidearm none (`rust/sim/src/class.rs`), so the editor greys them out. Allow them (Black Ops 2 lets pistols take attachments) or drop them from the file.
 
-## Zombies
-
-The Zombies work queue. Each task names its branch and PR, so any agent can pick one up after another stops on a usage limit: check out the branch, read the PR body and its last commits, and carry on. Delete a task here in the PR that finishes it. The order matters: a task waits on the ones it names.
-
-- [ ] **Zombies audio mix** (follow-up to `t3/zombies-full-playtest-1`). Listen to the positional cues under load, especially crate moves, the forge, and Big Cat and hound attacks. CI checks stream playback and the selected events it can observe in the live match; it cannot judge the audible balance.
-- [ ] Gemini Neon runs have stopped mid-task while "waiting" for builds. Brief them to run commands in the foreground, and commit and push often.
-
 ## Weapons and equipment
 
 - [ ] Frag grenade sounds: pin, spoon, and bounces, and a close explosion (the blast plays the distant `explosion_far` takes today).

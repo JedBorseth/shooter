@@ -37,11 +37,10 @@ def parse_view_spec(spec):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--worktree", required=True)
-    parser.add_argument("--scene", default="warehouse")
+    parser.add_argument("--scene", default="breakwater")
     parser.add_argument("--view", action="append", default=[])
     parser.add_argument("--top", action="store_true")
     parser.add_argument("--preset", default="high")
-    parser.add_argument("--power-on", action="store_true")
     parser.add_argument("--requester", default="")
     parser.add_argument("--wait", action="store_true")
     parser.add_argument("--width", type=int, default=1600)
@@ -58,7 +57,6 @@ def main(argv=None):
         "views": views,
         "top": args.top,
         "preset": args.preset,
-        "power_on": args.power_on,
         "settle": args.settle,
         "width": args.width,
         "height": args.height,
