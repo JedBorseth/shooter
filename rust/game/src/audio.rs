@@ -60,6 +60,22 @@ impl Voices3D {
         Self { players, turn: 0 }
     }
 
+    /// Lets distance set the level instead: full within `unit` metres, 6 dB
+    /// less per doubling past it, and gone by `range`.
+    pub fn falling_off(mut self, unit: f32, range: f32) -> Self {
+        for player in &mut self.players {
+            player.set_attenuation_model(AttenuationModel::INVERSE_DISTANCE);
+            player.set_unit_size(unit);
+            player.set_max_distance(range);
+        }
+        self
+    }
+
+    /// Whether the voices are still in the scene (their owner may be gone).
+    pub fn alive(&self) -> bool {
+        self.players.iter().all(|p| p.is_instance_valid())
+    }
+
     /// Plays `stream` at `position` at `volume_db`.
     pub fn play(&mut self, stream: &Gd<AudioStreamRandomizer>, position: Vector3, volume_db: f32) {
         let index = next_voice(self.players.iter().map(|p| p.is_playing()), self.turn);

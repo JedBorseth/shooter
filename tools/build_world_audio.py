@@ -36,7 +36,7 @@ a short reflection tail), plus new grass, tile, gravel, and carpet sets.
 
 ``player`` synthesizes the feedback and body sounds, seeded: hit, headshot,
 and kill markers (a dry tick, a struck-helmet ring, a thump and short ding),
-a heartbeat, breathing (normal and hurt), and a death fall. The jump,
+a heartbeat, hurt breathing, and a death fall. The jump,
 landing, mantle, vault, and sprint-out are real recordings
 (tools/build_movement_audio.py).
 
@@ -720,8 +720,6 @@ def player() -> None:
             (write_wav if wav else write_ogg)(path, x)
         print(f"  {folder.relative_to(REPO)}/{name}: {takes}")
     for kind, heavy, inhale, seconds in (
-        ("breath_in", 0.2, True, 0.42),
-        ("breath_out", 0.2, False, 0.5),
         ("breath_hurt_in", 0.8, True, 0.55),
         ("breath_hurt_out", 0.8, False, 0.7),
     ):

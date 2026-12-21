@@ -55,7 +55,22 @@ func _throw_and_bounce(main: Node, player: FpsPlayer) -> void:
 	if grenades.size() == 1:
 		var pin := (grenades[0] as Node).find_child("Pin", true, false) as Node3D
 		_check(pin != null and not pin.visible, "the thrown grenade has no pin")
-	await _sixtieths(60)
+	var events := _foley_events(player)
+	_check(events.count("pin") == 1, "the pin is heard once, got %d" % events.count("pin"))
+	_check(events.count("spoon") == 1, "and the spoon, got %d" % events.count("spoon"))
+	_check(events.find("pin") < events.find("spoon"), "in that order")
+	# Off the wall, then the floor: each contact starts a voice.
+	var bounces := 0
+	var ringing := {}
+	for i in 60:
+		await _sixtieths(1)
+		for voice: AudioStreamPlayer3D in main.find_children(
+			"Bounce*", "AudioStreamPlayer3D", true, false
+		):
+			if voice.playing and not ringing.get(voice, false):
+				bounces += 1
+			ringing[voice] = voice.playing
+	_check(bounces >= 2 and bounces <= 8, "its bounces are heard, %d of them" % bounces)
 	grenades = get_nodes_in_group(&"grenades")
 	var at := Vector3.INF
 	if grenades.size() == 1:
@@ -181,6 +196,15 @@ func _effect_near(at: Vector3, scene: String) -> Node3D:
 		):
 			return node
 	return null
+
+
+## Every handling sound the player's weapons have played.
+func _foley_events(player: FpsPlayer) -> Array:
+	var events := []
+	for foley in player.find_children("*", "WeaponFoley", true, false):
+		for event in foley.events_heard():
+			events.append(String(event))
+	return events
 
 
 ## A solid box of `size` centred at `at`, on the world layer.

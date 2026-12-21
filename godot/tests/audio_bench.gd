@@ -81,6 +81,10 @@ func _all() -> void:
 	await _steps("enemy_wall_08m", Vector3(0, 0, -8), 7.4, true, 0, false)
 	await _shoot("enemy_m4_wall_08m", "m4", 8, false)
 	wall.queue_free()
+	var plate := _solid(Vector3(0, -0.08, -8), Vector3(5, 0.2, 5))
+	plate.set_meta("surface", "metal")
+	await _steps("enemy_metal_08m", Vector3(0, 0.02, -8), 7.4, true, 0, false)
+	plate.queue_free()
 	await _own_steps("own_sprint", true)
 	await _own_steps("own_walk", false)
 	await _under_fire("enemy_sprint_10m_under_fire", 10)
@@ -92,7 +96,7 @@ func _all() -> void:
 	await _handling("enemy_reload_05m", "m4", true)
 	await _handling("enemy_switch_05m", "m4", false)
 	await _shoot("enemy_m40_05m", "m40", 5, true)
-	for d: int in [5, 15, 40]:
+	for d: int in [3, 5, 10, 15, 25, 40, 80]:
 		await _frag("frag_%02dm" % d, d)
 
 

@@ -11,8 +11,7 @@ code. Nothing is synthesized.
 Modern Call of Duty is the reference for how they sit in a match:
 
 - a footstep is a boot, not a click: the heel strike's weight under the
-  surface's own texture (grit on gravel, a hollow ring on a ship's deck, the
-  give of planks), dry and close, loud enough to place an enemy by;
+  surface's own texture (grit on gravel, the give of planks), dry and close, loud enough to place an enemy by;
 - a sprinting soldier's kit rattles and their clothes swish with each stride;
 - being shot is a heavy, close punch into the body with the round's sharp
   slap on top, felt more than heard, and never a ringing tone;
@@ -71,7 +70,7 @@ def _source(sid: int, user: str, uid: int, title: str, sha: str) -> None:
 
 
 # fmt: off
-# BlondPanda: Concrete Footsteps, Hollow Metal Footsteps, Cloth Foley packs.
+# BlondPanda: Concrete Footsteps and Cloth Foley packs.
 for _sid, _n, _sha in [
     (778499, "Cloth_And_Shoes_On_Concrete_01", "51093a1e0cb2"), (778500, "Cloth_And_Shoes_On_Concrete_02", "e87bb2dc7d1d"),
     (778473, "Cloth_And_Shoes_On_Concrete_03", "d1648d09410a"), (778474, "Cloth_And_Shoes_On_Concrete_04", "0226da8d473b"),
@@ -84,13 +83,6 @@ for _sid, _n, _sha in [
     (778495, "Cloth_And_Shoes_On_Concrete_17", "1bea737f4319"), (778496, "Cloth_And_Shoes_On_Concrete_18", "21d3abe344bb"),
     (778497, "Cloth_And_Shoes_On_Concrete_19", "09110f41b969"), (778498, "Cloth_And_Shoes_On_Concrete_20", "58b1bbdbce7a"),
     (778501, "Cloth_And_Shoes_On_Concrete_21", "669c344296fa"), (778502, "Cloth_And_Shoes_On_Concrete_22", "4c21d1a8d8ab"),
-    (778399, "Boots_On_Hollow_Metal_Deep_01", "42f99898de94"), (778400, "Boots_On_Hollow_Metal_Deep_02", "26f8ac99b9f8"),
-    (778401, "Boots_On_Hollow_Metal_Deep_03", "c17c1882170a"), (778402, "Boots_On_Hollow_Metal_Deep_04", "385afec36eee"),
-    (778403, "Boots_On_Hollow_Metal_Deep_05", "515aa0d47ed9"), (778404, "Boots_On_Hollow_Metal_Deep_06", "b7cf69064278"),
-    (778405, "Boots_On_Hollow_Metal_Deep_07", "aedb9f71da71"), (778406, "Boots_On_Hollow_Metal_Deep_08", "7d99c8013a72"),
-    (778407, "Boots_On_Hollow_Metal_Deep_09", "c7342b0ec4d4"), (778408, "Boots_On_Hollow_Metal_Deep_10", "47fd5ad14e56"),
-    (778409, "Boots_On_Hollow_Metal_Deep_11", "b4c4e66a580b"), (778410, "Boots_On_Hollow_Metal_Deep_12", "f525723679f7"),
-    (778411, "Boots_On_Hollow_Metal_Deep_13", "f7332aa211dd"), (778412, "Boots_On_Hollow_Metal_Deep_14", "7965a183c26b"),
     (778503, "Denim_And_Cloth_Step_Foley_01", "67915be5b1ed"), (778504, "Denim_And_Cloth_Step_Foley_02", "1108e18435e3"),
     (778505, "Denim_And_Cloth_Step_Foley_03", "6d4dece307e9"), (778506, "Denim_And_Cloth_Step_Foley_04", "03dd871aec57"),
     (778507, "Denim_And_Cloth_Step_Foley_05", "095d851198e3"), (778508, "Denim_And_Cloth_Step_Foley_06", "e7e64a80d2da"),
@@ -473,7 +465,6 @@ BOX = ("peak", 420.0, -2.5, 1.2)  # small-room boxiness
 HISS = ("high", 11000.0, -3.0, 0.7)
 
 BLONDPANDA_CONCRETE = tuple(range(778473, 778483)) + tuple(range(778491, 778503))
-BLONDPANDA_METAL_DEEP = tuple(range(778399, 778413))
 BLONDPANDA_CLOTH = tuple(range(778503, 778519))
 
 FOOTSTEPS: dict[str, Set] = {
@@ -486,16 +477,6 @@ FOOTSTEPS: dict[str, Set] = {
         bands=(WEIGHT, BOX, ("peak", 3200.0, 2.0, 1.0), HISS),
         oneshot=True,
         floor_db=-34.0,
-    ),
-    "metal": Set(
-        "footsteps/metal",
-        BLONDPANDA_METAL_DEEP,
-        lufs=-24.0,
-        length=0.5,
-        hp=45,
-        bands=(("peak", 110.0, 2.0, 1.0), ("peak", 2600.0, 2.5, 1.0), HISS),
-        oneshot=True,
-        floor_db=-36.0,
     ),
     "wood": Set(
         "footsteps/wood",

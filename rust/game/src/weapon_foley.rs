@@ -38,7 +38,7 @@ const VOICES: usize = 4;
 
 /// Every event `WeaponView::foley_event` emits, as the contract with the
 /// reload animation names them, plus `dry` (dry fire) and `pickup`.
-pub const EVENTS: [&str; 19] = [
+pub const EVENTS: [&str; 21] = [
     "mag_out",
     "mag_in",
     "bolt_release",
@@ -58,6 +58,8 @@ pub const EVENTS: [&str; 19] = [
     "sprint_out",
     "dry",
     "pickup",
+    "pin",
+    "spoon",
 ];
 
 /// Seconds from the start of an event's sound to its main hit (the magazine
@@ -145,6 +147,9 @@ fn layers(event: &str) -> Vec<Layer> {
         "sprint_out" => vec![s("sprint_out", -6.0, 0.0)],
         "dry" => vec![w("dry", 0.0)],
         "pickup" => vec![s("pouch", -4.0, 0.0), s("pouch", -8.0, 0.12)],
+        // A grenade's pin pulled, and its lever flying off as it leaves the hand.
+        "pin" => vec![s("pin", 7.0, 0.0)],
+        "spoon" => vec![s("spoon", 3.0, 0.0)],
         _ => vec![],
     }
 }

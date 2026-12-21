@@ -37,7 +37,7 @@ pub fn hand_for(grenade: Transform3D) -> Transform3D {
 }
 
 /// The progress at which the pin comes out.
-const PIN_OUT: f32 = 0.3;
+pub const PIN_OUT: f32 = 0.3;
 
 /// How far the support hand has left the weapon for the grenade (0..1) at
 /// throw progress `p`.

@@ -8,12 +8,24 @@ extends Node3D
 const FIREBALL := 16
 const SMOKE := 14
 const DEBRIS := 28
-const LIFETIME := 3.2
-const SOUNDS := [
-	"res://assets/audio/ambience/explosion_far_1.ogg",
-	"res://assets/audio/ambience/explosion_far_2.ogg",
-	"res://assets/audio/ambience/explosion_far_3.ogg",
-]
+const LIFETIME := 3.8
+const SndView := preload("res://scripts/net/snd_view.gd")
+## The blast up close, outdoors and in a room, and heard from across the map.
+const CLOSE := "res://assets/audio/equipment/frag_close_%d.ogg"
+const INDOOR := "res://assets/audio/equipment/frag_indoor_%d.ogg"
+const FAR := "res://assets/audio/ambience/explosion_far_%d.ogg"
+const CLOSE_TAKES := 4
+const FAR_TAKES := 3
+## Between these distances (metres) the close blast gives way to the far one.
+const CLOSE_UNTIL := 22.0
+const FAR_FROM := 55.0
+## Levels (dB) at the blast, and how much each loses per doubling of distance
+## past `FULL_WITHIN` metres.
+const CLOSE_DB := 5.0
+const FAR_DB := 4.0
+const FULL_WITHIN := 4.0
+const FALL_DB := 5.0
+const SPEED_OF_SOUND := 343.0
 
 
 func _ready() -> void:
@@ -170,14 +182,34 @@ func _debris() -> void:
 	particles.position = Vector3.UP * 0.15
 
 
+## The bang, once its sound has crossed the distance: sharp and full of grit up
+## close, a dull thump from across the map, and quieter with every doubling, so
+## how far off a grenade went is heard.
 func _bang() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var distance := 0.0
+	if camera != null:
+		distance = camera.global_position.distance_to(global_position)
+	if distance > SPEED_OF_SOUND * 0.02:
+		await get_tree().create_timer(distance / SPEED_OF_SOUND).timeout
+	var fall := FALL_DB * log(maxf(distance / FULL_WITHIN, 1.0)) / log(2.0)
+	var far := smoothstep(CLOSE_UNTIL, FAR_FROM, distance)
+	var close := INDOOR if SndView.indoors_at(get_tree(), global_position) else CLOSE
+	if far < 1.0:
+		_play(load(close % randi_range(1, CLOSE_TAKES)), CLOSE_DB - fall, 1.0 - far)
+	if far > 0.0:
+		_play(load(FAR % randi_range(1, FAR_TAKES)), FAR_DB - fall, far)
+
+
+## `share` (0 to 1) of `stream` at `level` dB, from the blast.
+func _play(stream: AudioStream, level: float, share: float) -> void:
 	var player := AudioStreamPlayer3D.new()
-	player.stream = load(SOUNDS[randi() % SOUNDS.size()])
+	player.stream = stream
 	player.bus = &"Effects"
-	player.volume_db = 10.0
-	player.unit_size = 18.0
-	player.max_db = 6.0
-	player.attenuation_filter_cutoff_hz = 6000.0
-	player.attenuation_filter_db = -12.0
+	player.volume_db = level + linear_to_db(sqrt(share))
+	player.pitch_scale = randf_range(0.96, 1.04)
+	# The level above is the distance's; Godot only pans it.
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	player.attenuation_filter_db = 0.0
 	add_child(player)
 	player.play()
