@@ -339,7 +339,7 @@ Teams differ in value first and in accent hue second (a unit test, `teams_differ
 | Surfaces per character | 1 | 1, plus the weapon |
 | Textures | One atlas per kit | 2048 px albedo, normal, and ORM for the soldier and the arms |
 
-`SoldierRig` draws `BodyFar` instead of `Body` past 15 m (`FAR_DISTANCE`, visibility ranges with a 1 m margin). Godot also generates LODs at import, but its simplifier does poorly on a kit of many small parts, so the far mesh is what makes distant characters cheap. Distant characters also animate less often (see [performance.md](performance.md)).
+`SoldierRig` draws `BodyFar` instead of `Body` past 15 m (`FAR_DISTANCE`, visibility ranges that overlap by 0.2 m and have no hysteresis margin: with 1 m margins a soldier first seen 14 to 16 m away drew neither mesh). Godot also generates LODs at import, but its simplifier does poorly on a kit of many small parts, so the far mesh is what makes distant characters cheap. Distant characters also animate less often (see [performance.md](performance.md)).
 
 ### Faces and variation
 
