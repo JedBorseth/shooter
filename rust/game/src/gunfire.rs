@@ -16,6 +16,10 @@
 //!   dark with distance, cross-faded in as the near layers fade out, falling
 //!   6 dB per doubling of distance.
 //!
+//! A suppressor takes the crack and most of the echo off, as it does for the
+//! local player's own gun, and with them the distance: past
+//! [`SUPPRESSED_RANGE`] a suppressed shot is not heard at all.
+//!
 //! And a shot is heard when its sound arrives: at the speed of sound, so a
 //! shot 170 m away lands half a second after its muzzle flash. A round that
 //! passes the listener cracks before its report (`bullets`).
@@ -26,7 +30,7 @@ use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{AudioStreamPlayer3D, AudioStreamRandomizer, Node3D};
 use godot::global::randf_range;
 use godot::prelude::*;
-use shooter_sim::weapon::WeaponId;
+use shooter_sim::weapon::{Attachment, WeaponId};
 
 use crate::acoustics::{self, SPEED_OF_SOUND, SpaceMix};
 use crate::audio;
@@ -37,9 +41,11 @@ use crate::viewmodel::view_scene_property;
 const NEAR_UNIT: f32 = 12.0;
 /// Distance the echo stays at full level, then falls 6 dB per doubling.
 const FAR_UNIT: f32 = 26.0;
-/// Other players' shots sit a little under the local player's own gun, which
-/// is heard from right behind it.
-const REMOTE_DB: f32 = -2.0;
+/// Other players' shots against the local player's own gun. A positional sound
+/// straight ahead already plays 3 dB under a plain one (Godot splits its power
+/// between the two sides), and a rifle a room away should still stand over
+/// the boots under it.
+const REMOTE_DB: f32 = 1.0;
 /// Where the mid and far layers start falling 6 dB per doubling (metres).
 const MID_REFERENCE: f32 = 40.0;
 const FAR_REFERENCE: f32 = 120.0;
@@ -48,6 +54,23 @@ const MID_DB: f32 = -1.0;
 const FAR_DB: f32 = 2.0;
 /// The bus distant layers play on; it sends into Weapons.
 const DISTANT_BUS: &str = "WeaponsDistant";
+/// What a suppressor takes off the close layer (snap), the body, and the
+/// tails (dB), for the local player's gun (`viewmodel`) and everyone else's.
+pub const SUPPRESSED_DB: [f32; 3] = [14.0, 7.0, 12.0];
+/// Suppressed fire falls off from this much closer, and is gone by this far
+/// (metres): heard in the same lane, not across the map.
+const SUPPRESSED_UNIT: f32 = 0.5;
+pub const SUPPRESSED_RANGE: f32 = 45.0;
+/// Teammates' fire sits under enemies' at the same distance.
+const TEAMMATE_DB: f32 = -4.0;
+/// Highs lost to the air and the ground on the way, above
+/// `AIR_CUTOFF_HZ` (dB per metre, up to `AIR_MAX_DB`).
+const AIR_DB: f32 = 0.12;
+const AIR_MAX_DB: f32 = 12.0;
+const AIR_CUTOFF_HZ: f32 = 5000.0;
+/// Voices for each distant recording: 2 s long, and full auto lays one over
+/// the next every 60 to 100 ms, so with two each was cut after a tenth.
+const DISTANT_VOICES: i32 = 8;
 /// Shots waiting for their sound to arrive, at most.
 const PENDING_MAX: usize = 8;
 
@@ -63,6 +86,13 @@ pub fn layer_weights(distance: f32) -> (f32, f32, f32) {
     let mid = ramp(20.0, 45.0) * (1.0 - ramp(140.0, 220.0));
     let far = ramp(100.0, 170.0);
     (near, mid, far)
+}
+
+/// How much of a suppressed shot is left at `distance` metres: all of it up
+/// close, nothing past [`SUPPRESSED_RANGE`].
+fn suppressed_weight(distance: f32) -> f32 {
+    let t = (distance / SUPPRESSED_RANGE).clamp(0.0, 1.0);
+    1.0 - t * t
 }
 
 /// The level (dB) of a mid or far layer at `distance`, with its own
@@ -96,6 +126,7 @@ struct Pending {
     muzzle: Vector3,
     distance: f32,
     space: SpaceMix,
+    friendly: bool,
 }
 
 /// The gunshot players of one other player, at their muzzle.
@@ -111,6 +142,8 @@ pub struct Gunfire {
     pending: Vec<Pending>,
     /// Shots played (tests).
     pub shots_played: u32,
+    /// The level (dB) of the latest shot's close layer (tests).
+    pub last_level: f32,
 }
 
 impl Gunfire {
@@ -124,6 +157,7 @@ impl Gunfire {
             player.set_unit_size(unit);
             player.set_max_polyphony(polyphony);
             player.set_max_distance(0.0);
+            audio::no_distance_filter(&mut player);
             owner.add_child(&player);
             player
         };
@@ -135,8 +169,9 @@ impl Gunfire {
                 audio::TAIL_VOICES,
             )
         });
-        let mut mid = make("ShotMid", AttenuationModel::DISABLED, 1.0, 2);
-        let mut far = make("ShotFar", AttenuationModel::DISABLED, 1.0, 2);
+        let disabled = AttenuationModel::DISABLED;
+        let mut mid = make("ShotMid", disabled, 1.0, DISTANT_VOICES);
+        let mut far = make("ShotFar", disabled, 1.0, DISTANT_VOICES);
         // Distant fire gives way to close fire (`acoustics::request_duck`).
         mid.set_bus(DISTANT_BUS);
         far.set_bus(DISTANT_BUS);
@@ -164,19 +199,21 @@ impl Gunfire {
             guns: HashMap::new(),
             pending: Vec::new(),
             shots_played: 0,
+            last_level: 0.0,
         }
     }
 
     /// One shot of `weapon` from `muzzle`. It plays once its sound reaches
     /// `listener` (now, without one); `space` is the shot's mix of acoustic
-    /// spaces (`acoustics::shot_space`). False when the weapon has no gunshot
-    /// layers.
+    /// spaces (`acoustics::shot_space`), and `friendly` whether a teammate
+    /// fired it. False when the weapon has no gunshot layers.
     pub fn fire(
         &mut self,
         weapon: WeaponId,
         muzzle: Vector3,
         listener: Option<Vector3>,
         space: SpaceMix,
+        friendly: bool,
     ) -> bool {
         if self.sounds(weapon).is_none() {
             return false;
@@ -184,7 +221,7 @@ impl Gunfire {
         let distance = listener.map_or(0.0, |l| l.distance_to(muzzle));
         let delay = distance / SPEED_OF_SOUND;
         if delay < 0.01 || self.pending.len() >= PENDING_MAX {
-            self.play(weapon, muzzle, distance, space);
+            self.play(weapon, muzzle, distance, space, friendly);
         } else {
             self.pending.push(Pending {
                 left: delay,
@@ -192,6 +229,7 @@ impl Gunfire {
                 muzzle,
                 distance,
                 space,
+                friendly,
             });
         }
         true
@@ -206,14 +244,14 @@ impl Gunfire {
         self.pending.retain_mut(|p| {
             p.left -= delta;
             if p.left <= 0.0 {
-                due.push((p.weapon, p.muzzle, p.distance, p.space));
+                due.push((p.weapon, p.muzzle, p.distance, p.space, p.friendly));
                 false
             } else {
                 true
             }
         });
-        for (weapon, muzzle, distance, space) in due {
-            self.play(weapon, muzzle, distance, space);
+        for (weapon, muzzle, distance, space, friendly) in due {
+            self.play(weapon, muzzle, distance, space, friendly);
         }
     }
 
@@ -224,13 +262,47 @@ impl Gunfire {
             .clone()
     }
 
-    fn play(&mut self, weapon: WeaponId, muzzle: Vector3, distance: f32, space: SpaceMix) {
-        let Some(gun) = self.sounds(weapon) else {
+    fn play(
+        &mut self,
+        weapon: WeaponId,
+        muzzle: Vector3,
+        distance: f32,
+        space: SpaceMix,
+        friendly: bool,
+    ) {
+        let Some(mut gun) = self.sounds(weapon) else {
             return;
         };
+        if friendly {
+            gun.levels = gun.levels.map(|level| level + TEAMMATE_DB);
+            gun.volume += TEAMMATE_DB;
+        }
+        let suppressed = weapon.def().fitted.has(Attachment::Suppressor);
         let pitch = randf_range(0.97, 1.03) as f32 * gun.pitch;
-        let (near, mid, far) = layer_weights(distance);
-        acoustics::request_duck(acoustics::duck_for_distance(distance));
+        let (mut near, mut mid, mut far) = layer_weights(distance);
+        let mut unit = 1.0;
+        let mut duck = acoustics::duck_for_distance(distance);
+        if suppressed {
+            if distance >= SUPPRESSED_RANGE {
+                self.shots_played += 1;
+                return;
+            }
+            for (level, cut) in gun.levels.iter_mut().zip(SUPPRESSED_DB) {
+                *level -= cut;
+            }
+            // The recordings from down the range are of open shots.
+            (near, mid, far) = (suppressed_weight(distance), 0.0, 0.0);
+            unit = SUPPRESSED_UNIT;
+            duck *= 0.3;
+        }
+        self.last_level = gun.levels[0] + 20.0 * near.max(1e-4).log10();
+        acoustics::request_duck(duck);
+        self.snap.set_unit_size(NEAR_UNIT * unit);
+        self.body.set_unit_size(NEAR_UNIT * unit);
+        self.tail.set_unit_size(FAR_UNIT * unit);
+        for player in &mut self.spaces {
+            player.set_unit_size(FAR_UNIT * unit);
+        }
         // Older guns: the room's tail from a shooter indoors.
         let indoors = space[2] + space[3] > 0.5;
         let tail = if indoors {
@@ -240,34 +312,65 @@ impl Gunfire {
         };
         for ((player, stream), share) in self.spaces.iter_mut().zip(&gun.spaces).zip(space) {
             let Some(stream) = stream else { continue };
-            play_layer(player, stream, muzzle, gun.levels[2], near * share, pitch);
+            let (level, weight) = (gun.levels[2], near * share);
+            play_layer(player, stream, muzzle, level, weight, pitch, Some(distance));
         }
         let layers = [
-            (&mut self.snap, Some(&gun.snap), gun.levels[0], near),
-            (&mut self.body, gun.body.as_ref(), gun.levels[1], near),
-            (&mut self.tail, tail, gun.levels[2], near),
+            (&mut self.snap, Some(&gun.snap), gun.levels[0], near, true),
+            (&mut self.body, gun.body.as_ref(), gun.levels[1], near, true),
+            (&mut self.tail, tail, gun.levels[2], near, true),
             (
                 &mut self.mid,
                 gun.mid.as_ref(),
                 gun.volume + MID_DB + distance_db(distance, MID_REFERENCE),
                 mid,
+                false,
             ),
             (
                 &mut self.far,
                 gun.far.as_ref(),
                 gun.volume + FAR_DB + distance_db(distance, FAR_REFERENCE),
                 far,
+                false,
             ),
         ];
-        for (player, stream, level, weight) in layers {
+        for (player, stream, level, weight, near) in layers {
             let Some(stream) = stream else { continue };
-            play_layer(player, stream, muzzle, level, weight, pitch);
+            let air = near.then_some(distance);
+            play_layer(player, stream, muzzle, level, weight, pitch, air);
         }
         self.shots_played += 1;
     }
 }
 
-/// Plays one layer of a shot at `muzzle`, `weight` (0 to 1) of its `level`.
+/// The highs (above `AIR_CUTOFF_HZ`) a shot loses over `distance` metres.
+fn air_loss_db(distance: f32) -> f32 {
+    (distance * AIR_DB).min(AIR_MAX_DB)
+}
+
+/// Takes the highs off a near layer at `level` by how far its sound came. The
+/// mid and far recordings are already dark with distance.
+///
+/// Godot scales its filter by how far the sound is turned down, counting the
+/// player's volume as if it were distance: left alone, it took 8 dB off the
+/// highs of a rifle fired 3 m away. This asks for what the distance alone
+/// takes, whatever the level.
+fn air_filter(player: &mut Gd<AudioStreamPlayer3D>, distance: f32, level: f32) {
+    let ratio = distance / player.get_unit_size().max(0.1);
+    let doublings = ratio.max(1.0).log2();
+    let fall = match player.get_attenuation_model() {
+        AttenuationModel::INVERSE_SQUARE_DISTANCE => 12.04 * doublings,
+        AttenuationModel::INVERSE_DISTANCE => 6.02 * doublings,
+        _ => 0.0,
+    };
+    let scale = 1.0 - 10f32.powf((level - fall) / 20.0).min(0.95);
+    player.set_attenuation_filter_cutoff_hz(AIR_CUTOFF_HZ);
+    player.set_attenuation_filter_db(-air_loss_db(distance) / scale);
+}
+
+/// Plays one layer of a shot at `muzzle`, `weight` (0 to 1) of its `level`,
+/// through `air` metres of air (None for a recording made at a distance).
+#[allow(clippy::too_many_arguments)]
 fn play_layer(
     player: &mut Gd<AudioStreamPlayer3D>,
     stream: &Gd<AudioStreamRandomizer>,
@@ -275,6 +378,7 @@ fn play_layer(
     level: f32,
     weight: f32,
     pitch: f32,
+    air: Option<f32>,
 ) {
     if weight < 0.02 {
         return;
@@ -289,6 +393,9 @@ fn play_layer(
     // Never louder than the gun's own level up close.
     player.set_max_db(level.max(-80.0));
     player.set_pitch_scale(pitch);
+    if let Some(distance) = air {
+        air_filter(player, distance, level);
+    }
     player.play();
 }
 
@@ -349,6 +456,21 @@ mod tests {
         assert!(near == 0.0 && mid > 0.9 && far > 0.2);
         let (near, mid, far) = layer_weights(300.0);
         assert!(near == 0.0 && mid == 0.0 && far == 1.0);
+    }
+
+    #[test]
+    fn the_air_takes_highs_by_distance_only() {
+        assert!(air_loss_db(3.0) < 0.5);
+        assert!((air_loss_db(50.0) - 6.0).abs() < 1e-4);
+        assert_eq!(air_loss_db(500.0), AIR_MAX_DB);
+    }
+
+    #[test]
+    fn a_suppressed_shot_fades_out_inside_its_range() {
+        assert_eq!(suppressed_weight(0.0), 1.0);
+        assert!(suppressed_weight(20.0) > 0.7);
+        assert_eq!(suppressed_weight(SUPPRESSED_RANGE), 0.0);
+        assert_eq!(suppressed_weight(200.0), 0.0);
     }
 
     #[test]

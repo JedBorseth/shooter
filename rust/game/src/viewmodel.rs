@@ -27,6 +27,7 @@ use crate::character::poser::Grips;
 use crate::character::poser::{Held, LadderLimbs};
 use crate::convert::to_godot;
 use crate::effects::{self, CombatEffects};
+use crate::gunfire::SUPPRESSED_DB;
 use crate::sights::{self, IronSights};
 use crate::spring::{Spring, damping_for, impulse_for_peak, smoothing};
 use crate::weapon_clips::{
@@ -2024,6 +2025,8 @@ impl WeaponView {
         let dir = format!("res://assets/audio/weapons/{key}");
         let pitch = self.fire_pitch;
         let (snap_db, body_db, tail_db) = (self.snap_db, self.body_db, self.tail_db);
+        // The tails have a bus of their own, so they can make room for steps
+        // (`acoustics::DUCKS`).
         let mut layer = |name: &str, node: &str, offset_db: f32, polyphony: i32| {
             // Pitch is set per shot in `Gunshot::play`, the same for every layer.
             let stream = audio::variations(&format!("{dir}/{name}"), 1.0)?;
@@ -2031,7 +2034,11 @@ impl WeaponView {
             player.set_name(node);
             player.set_stream(&stream);
             player.set_volume_db(self.fire_volume_db + offset_db);
-            player.set_bus("Weapons");
+            player.set_bus(if name.starts_with("tail") {
+                "WeaponTails"
+            } else {
+                "Weapons"
+            });
             player.set_max_polyphony(polyphony);
             self.base_mut().add_child(&player);
             Some(player)
@@ -2155,7 +2162,7 @@ impl Gunshot {
     /// A suppressor takes the crack off and most of the echo.
     fn set_suppressed(&mut self, on: bool) {
         self.suppressed = on;
-        let cut = if on { [14.0, 7.0, 12.0] } else { [0.0; 3] };
+        let cut = if on { SUPPRESSED_DB } else { [0.0; 3] };
         for ((player, volume), cut) in
             [Some(&mut self.snap), self.body.as_mut(), self.tail.as_mut()]
                 .into_iter()
@@ -2178,7 +2185,12 @@ impl Gunshot {
             player.set_pitch_scale(pitch);
             player.play();
         }
-        let base_tail = self.volumes[2] - if self.suppressed { 12.0 } else { 0.0 };
+        let base_tail = self.volumes[2]
+            - if self.suppressed {
+                SUPPRESSED_DB[2]
+            } else {
+                0.0
+            };
         // A four-space gun: each space's tail by how much of it the listener
         // hears (open ground, near walls, small room, big hall).
         let mix = acoustics::listener_space();

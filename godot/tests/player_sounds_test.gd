@@ -25,7 +25,7 @@ func _run() -> void:
 	await _seconds(0.5)
 	var body := player.get_node("PlayerSounds") as PlayerSounds
 	var env := player.get_node("AudioEnvironment") as AudioEnvironment
-	for bus in ["Player", "WeaponFoley", "WeaponsDistant"]:
+	for bus in ["Player", "WeaponFoley", "WeaponsDistant", "FootstepsOwn", "FootstepsTeam"]:
 		_check(AudioServer.get_bus_index(bus) >= 0, "the %s bus exists" % bus)
 	# Each movement sound has several takes, so repeats vary.
 	for sound in ["jump", "land", "mantle", "vault"]:
@@ -66,8 +66,9 @@ func _run() -> void:
 	await _seconds(0.05)
 	Input.action_release("fire")
 	await _seconds(0.05)
-	_check(env.duck_amount() > 0.5, "your shot ducks footsteps and distant fire")
-	_check(_bus_effect_db("Footsteps", "PriorityDuck") < -2.0, "the Footsteps bus dips")
+	_check(env.duck_amount() > 0.5, "your shot ducks your steps and distant fire")
+	_check(_bus_effect_db("FootstepsOwn", "PriorityDuck") < -2.0, "your own steps dip")
+	_check(_bus_effect_db("Footsteps", "PriorityDuck") == 0.0, "an enemy's steps never do")
 	await _seconds(2.0)
 	_check(env.duck_amount() == 0.0, "the duck lets go")
 

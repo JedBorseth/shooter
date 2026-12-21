@@ -24,7 +24,10 @@ use std::collections::HashMap;
 use godot::classes::{AudioStreamPlayer, AudioStreamRandomizer, INode, Node};
 use godot::prelude::*;
 
+use shooter_sim::weapon::WeaponId;
+
 use crate::audio;
+use crate::viewmodel::view_scene_property;
 
 /// The bus every handling sound plays on.
 pub const BUS: &str = "WeaponFoley";
@@ -333,13 +336,26 @@ pub fn remote_reload_cues(magazine: bool, empty: bool) -> &'static [(f32, &'stat
     }
 }
 
-/// A weapon's recording of `event` for another player's reload, or `None`.
-pub fn remote_sound(weapon: &str, event: &str) -> Option<Gd<AudioStreamRandomizer>> {
-    let own = audio::variations(&path(weapon, event, false), 1.04);
-    own.or_else(|| match event {
-        "bolt_release" => audio::variations(&path(weapon, "charge", false), 1.04),
-        _ => None,
-    })
+/// `weapon`'s recording of `event` as another player's hands make it: its
+/// own, or that of the weapon it borrows its handling from (`sound_from` in
+/// its view, as [`WeaponFoley::lender`] is for the local player). `None` when
+/// neither has one.
+pub fn remote_sound(weapon: WeaponId, event: &str) -> Option<Gd<AudioStreamRandomizer>> {
+    // What closes the action when there is no bolt release to press.
+    let events: &[&str] = match event {
+        "bolt_release" => &["bolt_release", "charge", "bolt_forward"],
+        "charge" => &["charge", "bolt_release"],
+        _ => &[event],
+    };
+    let lender = view_scene_property(weapon, ".", "sound_from")
+        .and_then(|v| v.try_to::<GString>().ok())
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    [weapon.def().model_key(), lender.as_str()]
+        .into_iter()
+        .filter(|key| !key.is_empty())
+        .flat_map(|key| events.iter().map(move |event| path(key, event, false)))
+        .find_map(|base| audio::variations(&base, 1.04))
 }
 
 #[cfg(test)]

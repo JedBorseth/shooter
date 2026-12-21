@@ -12,11 +12,11 @@
 
 use std::collections::HashMap;
 
-use godot::classes::{AudioStreamPlayer, AudioStreamRandomizer, INode, Node};
+use godot::classes::{AudioStreamRandomizer, INode, Node};
 use godot::prelude::*;
 
-use crate::audio;
-use crate::footsteps::Gait;
+use crate::audio::{self, Voices};
+use crate::footsteps::{Gait, OWN_BODY_DB, OWN_BUS};
 
 /// The bus breath, heartbeat, and the sound of being hit play on.
 pub const BUS: &str = "Player";
@@ -28,6 +28,11 @@ const HURT_BREATH: f32 = 0.35;
 /// leaves behind to recover from.
 const SPRINT_BREATH_AFTER: f32 = 2.5;
 const RECOVERY_MAX: f32 = 4.0;
+/// Breath levels in dB: sprinting, just after a sprint (settling 5 dB lower),
+/// and hurt (4 dB more near death). Low on purpose: breath sits in the same
+/// band as a boot's click, and a player who sprints breathes all match long.
+const SPRINT_BREATH_DB: f32 = -23.0;
+const HURT_BREATH_DB: f32 = -20.0;
 /// The thud of being hit by a round, and of a hard landing, in dB.
 const HIT_TAKEN_DB: f32 = -10.0;
 const FALL_TAKEN_DB: f32 = -14.0;
@@ -74,11 +79,11 @@ pub fn heart_interval(health: f32) -> Option<f32> {
 #[derive(GodotClass)]
 #[class(init, base = Node)]
 pub struct PlayerSounds {
-    breath: Option<Gd<AudioStreamPlayer>>,
-    heart: Option<Gd<AudioStreamPlayer>>,
-    hurt: Option<Gd<AudioStreamPlayer>>,
-    body: Option<Gd<AudioStreamPlayer>>,
-    gear: Option<Gd<AudioStreamPlayer>>,
+    breath: Option<Voices>,
+    heart: Option<Voices>,
+    hurt: Option<Voices>,
+    body: Option<Voices>,
+    gear: Option<Voices>,
     sounds: HashMap<String, Option<Gd<AudioStreamRandomizer>>>,
     last: BodyFrame,
     /// Seconds sprinting, and of recovery breathing left after a sprint.
@@ -98,11 +103,13 @@ pub struct PlayerSounds {
 #[godot_api]
 impl INode for PlayerSounds {
     fn ready(&mut self) {
-        self.breath = Some(self.player("Breath", BUS));
-        self.heart = Some(self.player("Heart", BUS));
-        self.hurt = Some(self.player("Hurt", BUS));
-        self.body = Some(self.player("BodyMoves", "Footsteps"));
-        self.gear = Some(self.player("StepGear", "Footsteps"));
+        let mut owner = self.to_gd().upcast::<Node>();
+        let mut voices = |name, bus, count| Some(Voices::new(&mut owner, name, bus, count));
+        self.breath = voices("Breath", BUS, 2);
+        self.heart = voices("Heart", BUS, 2);
+        self.hurt = voices("Hurt", BUS, 2);
+        self.body = voices("BodyMoves", OWN_BUS, 3);
+        self.gear = voices("StepGear", OWN_BUS, 2);
         self.last.alive = true;
         self.last.health = 1.0;
         self.last.on_floor = true;
@@ -136,10 +143,14 @@ impl PlayerSounds {
         // A jump's push-off, and hands on a ledge (a mantle) or one hand
         // planted on cover (a vault).
         if last.on_floor && !frame.on_floor && frame.rising > 1.5 {
-            self.play_on(Slot::Body, "res://assets/audio/player/jump", -6.0);
+            self.play_on(
+                Slot::Body,
+                "res://assets/audio/player/jump",
+                -4.0 + OWN_BODY_DB,
+            );
         }
         if frame.mantling && !last.mantling {
-            self.play_on(Slot::Body, climb_sound(frame.vaulting), -4.0);
+            self.play_on(Slot::Body, climb_sound(frame.vaulting), -4.0 + OWN_BODY_DB);
         }
 
         // The held breath.
@@ -217,13 +228,21 @@ impl PlayerSounds {
         }
         let (base, period, level) = if hurt {
             let t = (frame.health / HURT_BREATH).clamp(0.0, 1.0);
-            ("breath_hurt", 0.9 + 0.3 * t, -10.0 - 4.0 * t)
+            (
+                "breath_hurt",
+                0.9 + 0.3 * t,
+                HURT_BREATH_DB + 4.0 * (1.0 - t),
+            )
         } else if frame.sprinting {
-            ("breath", 0.42, -15.0)
+            ("breath", 0.42, SPRINT_BREATH_DB)
         } else {
             // Recovering: slower and quieter as it settles.
             let t = (self.recovery / RECOVERY_MAX).clamp(0.0, 1.0);
-            ("breath", 0.75 - 0.25 * t, -20.0 + 5.0 * t)
+            (
+                "breath",
+                0.75 - 0.25 * t,
+                SPRINT_BREATH_DB - 5.0 * (1.0 - t),
+            )
         };
         let half = if self.inhale { "in" } else { "out" };
         let path = format!("res://assets/audio/player/{base}_{half}");
@@ -252,15 +271,6 @@ impl PlayerSounds {
         self.beats += 1;
     }
 
-    fn player(&mut self, name: &str, bus: &str) -> Gd<AudioStreamPlayer> {
-        let mut player = AudioStreamPlayer::new_alloc();
-        player.set_name(name);
-        player.set_bus(bus);
-        player.set_max_polyphony(2);
-        self.base_mut().add_child(&player);
-        player
-    }
-
     fn play_on(&mut self, slot: Slot, base: &str, volume_db: f32) {
         let stream = self
             .sounds
@@ -276,9 +286,7 @@ impl PlayerSounds {
             Slot::Gear => &mut self.gear,
         };
         if let Some(player) = player {
-            player.set_stream(&stream);
-            player.set_volume_db(volume_db);
-            player.play();
+            player.play(&stream, volume_db);
         }
     }
 }

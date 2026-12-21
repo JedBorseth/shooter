@@ -67,14 +67,15 @@ const MAX_FPS_OPTIONS: Array[int] = [0, 60, 120, 144, 165, 240]
 const SAVE_DELAY := 0.75
 
 ## Audio mixes offered in the menu, by index. Each sets how wide positional
-## sounds pan (a multiplier on Godot's base 3D panning strength, which is tuned
-## for headphones: 0 centred, 1 as tuned), bus offsets in dB on top of the volume
-## sliders, and whether the Master bus compresses (quiet sounds lifted, loud
-## ones held down). Competitive brings footsteps forward and the ambience down.
+## sounds pan (a multiplier on Godot's base 3D panning strength of 0.5: at 1 a
+## sound hard to one side is only 6 dB louder on that side, at 1.5 it is 12 dB,
+## and at 1.7 about 16 dB), bus offsets in dB on top of the volume sliders, and
+## whether the Master bus compresses (quiet sounds lifted, loud ones held down).
+## Competitive brings footsteps forward and the ambience down.
 ## Night, as Call of Duty's Night Mode, narrows the loud end for quiet rooms:
 ## gunfire and explosions down, everything compressed, speaker-width panning.
 const AUDIO_MIXES: Array[String] = ["Headphones", "Speakers", "Competitive", "Night"]
-const MIX_PANNING: Array[float] = [1.0, 0.6, 1.5, 0.6]
+const MIX_PANNING: Array[float] = [1.5, 0.8, 1.7, 0.8]
 const MIX_BUS_OFFSETS: Array[Dictionary] = [
 	{},
 	{},

@@ -29,6 +29,12 @@ const CALL_SECONDS := 2.6
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
+## How each call's chirp is pitched, so the news is heard without looking up:
+## high for ours, low for theirs or lost, twice for contested, and plain for
+## the zone moving.
+const PITCH_GOOD := 1.12
+const PITCH_BAD := 0.8
+const REPEAT_AFTER := 0.16
 
 const WALL_SHADER := """
 shader_type spatial;
@@ -294,14 +300,15 @@ func _announce(info: Dictionary) -> void:
 		if playing:
 			match holder:
 				"ally":
-					_say("WE HAVE THE HARDPOINT", TeamColours.ally)
+					_say("WE HAVE THE HARDPOINT", TeamColours.ally, PITCH_GOOD)
 				"enemy":
-					_say("ENEMY HAS THE HARDPOINT", TeamColours.enemy)
+					_say("ENEMY HAS THE HARDPOINT", TeamColours.enemy, PITCH_BAD)
 				"contested":
 					_say("HARDPOINT CONTESTED", CONTESTED)
+					get_tree().create_timer(REPEAT_AFTER).timeout.connect(_sound.play)
 				"neutral":
 					if _last_holder == "ally":
-						_say("HARDPOINT LOST", TeamColours.enemy)
+						_say("HARDPOINT LOST", TeamColours.enemy, PITCH_BAD)
 		_last_holder = holder
 	var left: float = info.seconds_to_move
 	if playing and left > 0.0 and left <= WARN_SECONDS and _warned_for != active:
@@ -309,11 +316,12 @@ func _announce(info: Dictionary) -> void:
 		_say("HARDPOINT MOVING IN %d" % int(ceil(left)), NEUTRAL)
 
 
-func _say(text: String, colour: Color) -> void:
+func _say(text: String, colour: Color, pitch := 1.0) -> void:
 	_call.callout = text
 	_call.callout_colour = colour
 	_call_left = CALL_SECONDS
 	_pulse = 1.0
+	_sound.pitch_scale = pitch
 	if _sound.is_inside_tree():
 		_sound.play()
 

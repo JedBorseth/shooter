@@ -37,6 +37,12 @@
 //! one ahead. Every source also gets the panning strength of the audio mix
 //! (`set_panning_strength`, from Settings).
 //!
+//! **Height.** Stereo panning cannot say that someone is upstairs, so a sound
+//! from another floor changes tone: lighter from above, heavier from below.
+//!
+//! **Priority.** Close gunfire, and an enemy's footstep in earshot, turn what
+//! matters less down for a moment ([`DUCKS`]).
+//!
 //! The volume and bus a sound has when it starts playing are what it goes
 //! back to, and a change made while it plays (a new footstep's level) is kept.
 
@@ -44,12 +50,14 @@ use std::collections::HashMap;
 
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
-    AudioEffectAmplify, AudioEffectHighShelfFilter, AudioEffectLowPassFilter, AudioEffectReverb,
-    AudioServer, AudioStreamPlayer3D, AudioStreamRandomizer, INode, INode3D,
-    PhysicsRayQueryParameters3D,
+    AudioEffectAmplify, AudioEffectHighShelfFilter, AudioEffectLowPassFilter,
+    AudioEffectLowShelfFilter, AudioEffectReverb, AudioServer, AudioStreamPlayer3D,
+    AudioStreamRandomizer, INode, INode3D, PhysicsRayQueryParameters3D,
 };
 use godot::prelude::*;
 
+use crate::audio;
+use crate::footsteps::ENEMY_BUS;
 use crate::target::WORLD_LAYER;
 
 /// Buses the zone reverb is blended onto. Not Weapons: gunshots have their
@@ -59,6 +67,8 @@ const REVERB_BUSES: [&str; 2] = ["Effects", "Footsteps"];
 const WALL_DIRECTIONS: usize = 8;
 /// Walls further than this give no slapback (metres).
 const SLAPBACK_RANGE: f32 = 45.0;
+/// Echoes that ring together off each wall, enough for full auto.
+const ECHO_VOICES: i32 = 6;
 /// Walls closer than this are part of the shot itself.
 const SLAPBACK_MIN: f32 = 3.0;
 /// Walls within this distance make the listener "near walls" (metres); this
@@ -78,13 +88,51 @@ pub type SpaceMix = [f32; 4];
 /// Speed of sound, m/s.
 pub const SPEED_OF_SOUND: f32 = 343.0;
 
-/// Loudness priority: close gunfire (the local player's own, or anyone's
-/// within `DUCK_RANGE` metres) turns these buses down by these many dB, so
-/// the loud, important sound stays clear without a bus compressor pumping
-/// everything. It lets go over `DUCK_RELEASE` seconds.
-const DUCKED_BUSES: [(&str, f32); 2] = [("Footsteps", 4.0), ("WeaponsDistant", 6.0)];
+/// Priority: the sound that matters most turns down what matters less, by
+/// these many dB, so it stays clear without a bus compressor pumping
+/// everything. Two things ask for it: close gunfire (the local player's own,
+/// or anyone's within `DUCK_RANGE` metres), and an enemy's footstep the
+/// listener can hear (`request_step_focus`). Enemies' steps play on the
+/// Footsteps bus itself and nothing turns them down.
+struct Duck {
+    bus: &'static str,
+    gunfire_db: f32,
+    step_db: f32,
+}
+const DUCKS: [Duck; 4] = [
+    // The local player's own steps, and teammates' through the bus they share.
+    Duck {
+        bus: "FootstepsOwn",
+        gunfire_db: 4.0,
+        step_db: 5.0,
+    },
+    Duck {
+        bus: "WeaponsDistant",
+        gunfire_db: 6.0,
+        step_db: 4.0,
+    },
+    // The echo of the local player's own shots: it fills the gaps between
+    // rounds, which is where a step would be heard.
+    Duck {
+        bus: "WeaponTails",
+        gunfire_db: 0.0,
+        step_db: 6.0,
+    },
+    // Gunfire already pulls the ambience down (its GunfireDuck compressor).
+    Duck {
+        bus: "Ambience",
+        gunfire_db: 0.0,
+        step_db: 8.0,
+    },
+];
 pub const DUCK_RANGE: f32 = 15.0;
+/// Seconds the gunfire duck takes to let go, and the footstep one: long
+/// enough to hold from one step of a sprint or a walk to the next.
 const DUCK_RELEASE: f32 = 0.35;
+const FOCUS_RELEASE: f32 = 0.6;
+/// How much of its range an enemy's step may be through and still get the
+/// whole duck; from there it eases off to the edge.
+const FOCUS_FULL: f32 = 0.5;
 const DUCK_NAME: &str = "PriorityDuck";
 
 thread_local! {
@@ -94,12 +142,21 @@ thread_local! {
     static LISTENER_SPACE: std::cell::Cell<SpaceMix> = const { std::cell::Cell::new([1.0, 0.0, 0.0, 0.0]) };
     /// The strongest duck asked for since the environment last looked.
     static DUCK_REQUEST: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+    /// The same for the footstep focus.
+    static FOCUS_REQUEST: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
 }
 
 /// Asks for the loudness-priority duck at `strength` (0 to 1): the local
 /// player's shot is 1, another player's falls off over `DUCK_RANGE`.
 pub fn request_duck(strength: f32) {
     DUCK_REQUEST.with(|c| c.set(c.get().max(strength.clamp(0.0, 1.0))));
+}
+
+/// Asks for room for an enemy's footstep that is `nearness` of the way from
+/// the edge of its hearing range (0) to the listener (1).
+pub fn request_step_focus(nearness: f32) {
+    let strength = (nearness / FOCUS_FULL).clamp(0.0, 1.0);
+    FOCUS_REQUEST.with(|c| c.set(c.get().max(strength)));
 }
 
 /// The duck strength of gunfire `distance` metres from the listener.
@@ -184,6 +241,14 @@ const OCCLUSION_SLACK: f32 = 0.4;
 const OCCLUDED_DB: f32 = 9.0;
 /// Low-pass cutoff of the occluded buses, in Hz.
 const OCCLUDED_CUTOFF_HZ: f32 = 900.0;
+/// Footsteps through a wall lose less: muffled enough to say "behind that
+/// wall", clear enough to follow. At the full cut a sprint in the next room
+/// was lost under the outdoor bed.
+const STEP_OCCLUDED_DB: f32 = 4.0;
+const STEP_OCCLUDED_CUTOFF_HZ: f32 = 1_800.0;
+/// Someone whose feet a wall hides but whose chest it does not is behind low
+/// cover, not behind a wall (metres above the feet).
+const STEP_CHEST: f32 = 1.2;
 /// How fast occlusion changes once a source is playing, per second, so a
 /// sound does not jump when someone steps out from behind a pillar.
 const OCCLUSION_RATE: f32 = 8.0;
@@ -194,11 +259,36 @@ const BEHIND_ENTER: f32 = -0.3;
 const BEHIND_EXIT: f32 = -0.1;
 /// Sources closer than this are around the listener's head; no rear cue.
 const BEHIND_MIN_DISTANCE: f32 = 1.5;
-/// The rear shelf: highs above this frequency, kept at this linear gain.
+/// The rear shelf: highs above this frequency, down by this many dB. Much
+/// more, and a step behind you measures the same as one behind a wall.
 const BEHIND_SHELF_HZ: f32 = 2_200.0;
-const BEHIND_SHELF_GAIN: f32 = 0.42;
+const BEHIND_SHELF_DB: f32 = -8.0;
 /// Volume taken off a sound behind the listener, in dB.
 const BEHIND_DB: f32 = 1.5;
+/// A source this far above the listener's ear (metres), or this far below it
+/// (feet on the listener's own floor are 1.65 m below), is on another level,
+/// if it is also at least `ELEVATED_SLOPE` as high as it is far. Stereo
+/// panning says nothing about height, so the tone does: a sound above is
+/// lighter (less low end, a touch of the 6 kHz-up lift the outer ear gives
+/// sounds from overhead), a sound below is heavier and duller.
+const ABOVE_ENTER: f32 = 1.2;
+const ABOVE_EXIT: f32 = 0.9;
+const BELOW_ENTER: f32 = -3.0;
+const BELOW_EXIT: f32 = -2.6;
+const ELEVATED_SLOPE: f32 = 0.2;
+/// The tone of each level: dB below `LEVEL_LOW_HZ` and above `LEVEL_HIGH_HZ`.
+const LEVEL_LOW_HZ: f32 = 300.0;
+const LEVEL_HIGH_HZ: f32 = 5_000.0;
+const ABOVE_DB: (f32, f32) = (-6.0, 2.0);
+const BELOW_DB: (f32, f32) = (4.0, -8.0);
+/// The buses whose sounds say where someone is, so their height matters.
+const LEVEL_BUSES: [&str; 5] = [
+    "Footsteps",
+    "FootstepsTeam",
+    "WeaponFoley",
+    "Weapons",
+    "WeaponsDistant",
+];
 /// Group the environment joins, for Settings to reach it.
 pub const GROUP: &str = "audio_environment";
 /// Zones whose reverb wet is below this threshold are treated as outdoor
@@ -345,9 +435,44 @@ struct Source {
     blocked: bool,
     playing: bool,
     behind: bool,
+    level: Level,
     /// The volume and bus this module last set, to notice outside changes.
     applied_db: f32,
     applied_bus: StringName,
+}
+
+/// Whether a sound comes from the listener's own floor or another.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Level {
+    #[default]
+    Same,
+    Above,
+    Below,
+}
+
+impl Level {
+    /// The level of a source `offset` from the listener's ear that was at
+    /// `self` a moment ago, so it does not flicker at an edge.
+    fn next(self, offset: Vector3) -> Level {
+        let high = offset.y.abs() >= ELEVATED_SLOPE * offset.length();
+        let above = if self == Level::Above {
+            ABOVE_EXIT
+        } else {
+            ABOVE_ENTER
+        };
+        let below = if self == Level::Below {
+            BELOW_EXIT
+        } else {
+            BELOW_ENTER
+        };
+        if high && offset.y > above {
+            Level::Above
+        } else if high && offset.y < below {
+            Level::Below
+        } else {
+            Level::Same
+        }
+    }
 }
 
 /// Applies reverb zones and occlusion for the local listener. The player adds
@@ -377,8 +502,9 @@ pub struct AudioEnvironment {
     echoes: Vec<Gd<AudioStreamPlayer3D>>,
     next_echo: usize,
     pending_echoes: Vec<(f32, Gd<AudioStreamRandomizer>, Vector3, f32)>,
-    /// The loudness-priority duck now, 0 to 1.
+    /// The priority ducks now, 0 to 1: gunfire's, and enemy footsteps'.
     duck: f32,
+    focus: f32,
     base: Base<Node>,
 }
 
@@ -392,7 +518,8 @@ impl INode for AudioEnvironment {
             echo.set_name(&format!("Slapback{i}"));
             echo.set_bus("Weapons");
             echo.set_attenuation_model(AttenuationModel::DISABLED);
-            echo.set_max_polyphony(2);
+            echo.set_max_polyphony(ECHO_VOICES);
+            audio::no_distance_filter(&mut echo);
             self.base_mut().add_child(&echo);
             self.echoes.push(echo);
         }
@@ -436,7 +563,7 @@ impl INode for AudioEnvironment {
         set_reverb(None);
         LISTENER_INDOORS.with(|c| c.set(0.0));
         LISTENER_SPACE.with(|c| c.set(space_mix(0.0, 0.0, 0.0)));
-        set_duck(0.0);
+        set_ducks(0.0, 0.0);
         for source in self.sources.values_mut() {
             if source.player.is_instance_valid() {
                 source.player.set_bus(&source.bus);
@@ -467,6 +594,7 @@ impl AudioEnvironment {
             blocked: false,
             playing: false,
             behind: false,
+            level: Level::Same,
         });
     }
 
@@ -527,6 +655,12 @@ impl AudioEnvironment {
         self.duck
     }
 
+    /// How much room an enemy's footsteps are being given, 0 to 1 (tests).
+    #[func]
+    fn step_focus(&self) -> f32 {
+        self.focus
+    }
+
     /// The reverb mixed in now (wet, 0 outdoors), for tests and debugging.
     #[func]
     fn reverb_wet(&self) -> f32 {
@@ -578,13 +712,17 @@ impl AudioEnvironment {
     }
 
     fn update_duck(&mut self, delta: f32) {
+        let follow = |now: f32, asked: f32, release: f32| {
+            let next = asked.max(now * (-delta / release).exp());
+            if next < 0.01 { 0.0 } else { next }
+        };
         let asked = DUCK_REQUEST.with(|c| c.replace(0.0));
-        let released = self.duck * (-delta / DUCK_RELEASE).exp();
-        let next = asked.max(released);
-        let next = if next < 0.01 { 0.0 } else { next };
-        if next != self.duck {
-            self.duck = next;
-            set_duck(next);
+        let duck = follow(self.duck, asked, DUCK_RELEASE);
+        let asked = FOCUS_REQUEST.with(|c| c.replace(0.0));
+        let focus = follow(self.focus, asked, FOCUS_RELEASE);
+        if (duck, focus) != (self.duck, self.focus) {
+            (self.duck, self.focus) = (duck, focus);
+            set_ducks(duck, focus);
         }
     }
 
@@ -635,7 +773,10 @@ impl AudioEnvironment {
             self.next_echo = index + 1;
             if let Some(echo) = self.echoes.get_mut(index) {
                 echo.set_global_position(at);
-                echo.set_stream(&stream);
+                // Another stream would cut off the echoes still ringing.
+                if echo.get_stream().map(|s| s.instance_id()) != Some(stream.instance_id()) {
+                    echo.set_stream(&stream);
+                }
                 echo.set_volume_db(level);
                 echo.play();
             }
@@ -723,6 +864,7 @@ impl AudioEnvironment {
                     source.occlusion = 0.0;
                     source.next_check = -1.0;
                     source.behind = false;
+                    source.level = Level::Same;
                 }
                 source.playing = false;
                 continue;
@@ -757,6 +899,7 @@ impl AudioEnvironment {
             } else {
                 facing < BEHIND_ENTER
             };
+            source.level = source.level.next(offset);
             source.next_check -= delta;
             if source.next_check < 0.0 {
                 // Sounds that start together near one spot (a shotgun's
@@ -782,7 +925,9 @@ impl AudioEnvironment {
                         fresh_budget -= 1;
                     }
                     source.next_check = OCCLUSION_INTERVAL;
-                    source.blocked = blocked(&mut space, listener, position);
+                    source.blocked = blocked(&mut space, listener, position)
+                        && (!is_step_bus(&source.bus)
+                            || blocked(&mut space, listener, position + Vector3::UP * STEP_CHEST));
                     if just_started && verdicts.len() < 8 {
                         verdicts.push((position, source.blocked));
                     }
@@ -834,15 +979,27 @@ fn blocked(
 fn apply_occlusion(source: &mut Source) {
     let occlusion = source.occlusion.clamp(0.0, 1.0);
     let rear_db = if source.behind { BEHIND_DB } else { 0.0 };
-    let volume = source.volume_db - OCCLUDED_DB * occlusion - rear_db;
+    let step = is_step_bus(&source.bus);
+    let through_wall = if step { STEP_OCCLUDED_DB } else { OCCLUDED_DB };
+    let volume = source.volume_db - through_wall * occlusion - rear_db;
     source.player.set_volume_db(volume);
     source.applied_db = source.player.get_volume_db();
-    let bus = if occlusion > 0.5 {
-        filtered_bus(&source.bus, Filter::Occluded)
-    } else if source.behind {
-        filtered_bus(&source.bus, Filter::Behind)
+    let level = if LEVEL_BUSES.iter().any(|bus| source.bus == *bus) {
+        source.level
     } else {
-        source.bus.clone()
+        Level::Same
+    };
+    let filter = match (occlusion > 0.5, level) {
+        (true, Level::Same) => Some(Filter::Occluded),
+        (true, Level::Above) => Some(Filter::OccludedAbove),
+        (true, Level::Below) => Some(Filter::OccludedBelow),
+        (false, Level::Above) => Some(Filter::Above),
+        (false, Level::Below) => Some(Filter::Below),
+        (false, Level::Same) => source.behind.then_some(Filter::Behind),
+    };
+    let bus = match filter {
+        Some(filter) => filtered_bus(&source.bus, filter),
+        None => source.bus.clone(),
     };
     if source.player.get_bus() != bus {
         source.player.set_bus(&bus);
@@ -850,20 +1007,40 @@ fn apply_occlusion(source: &mut Source) {
     source.applied_bus = bus;
 }
 
+/// Whether `bus` carries footsteps (`footsteps::ENEMY_BUS`, `TEAM_BUS`).
+fn is_step_bus(bus: &StringName) -> bool {
+    bus.to_string().starts_with(ENEMY_BUS)
+}
+
 /// The filtered copies of a bus this module makes.
 #[derive(Clone, Copy)]
 enum Filter {
     Occluded,
+    OccludedAbove,
+    OccludedBelow,
     Behind,
+    Above,
+    Below,
 }
 
 impl Filter {
-    const ALL: [Filter; 2] = [Filter::Occluded, Filter::Behind];
+    const ALL: [Filter; 6] = [
+        Filter::Occluded,
+        Filter::OccludedAbove,
+        Filter::OccludedBelow,
+        Filter::Behind,
+        Filter::Above,
+        Filter::Below,
+    ];
 
     fn suffix(self) -> &'static str {
         match self {
             Filter::Occluded => " (occluded)",
+            Filter::OccludedAbove => " (occluded above)",
+            Filter::OccludedBelow => " (occluded below)",
             Filter::Behind => " (behind)",
+            Filter::Above => " (above)",
+            Filter::Below => " (below)",
         }
     }
 }
@@ -877,8 +1054,16 @@ fn authored_bus(bus: &StringName) -> StringName {
         .map_or_else(|| bus.clone(), StringName::from)
 }
 
+/// The `gain` that makes one of Godot's shelf filters change its band by `db`.
+/// The property reads like a linear gain, but the filter applies its square:
+/// 0.5 is -12 dB, not -6.
+fn shelf_gain(db: f32) -> f32 {
+    10f32.powf(db / 40.0)
+}
+
 /// The filtered copy of `bus`, made the first time it is needed: a low-pass
-/// for occlusion, a high shelf for the rear. It sends into `bus`, so that
+/// for occlusion, a high shelf for the rear, and two shelves for another
+/// level. It sends into `bus`, so that
 /// bus's volume setting and effects still apply.
 fn filtered_bus(bus: &StringName, filter: Filter) -> StringName {
     let name = StringName::from(format!("{bus}{}", filter.suffix()).as_str());
@@ -890,18 +1075,38 @@ fn filtered_bus(bus: &StringName, filter: Filter) -> StringName {
     server.add_bus();
     server.set_bus_name(index, &name.to_string());
     server.set_bus_send(index, bus);
-    match filter {
-        Filter::Occluded => {
-            let mut effect = AudioEffectLowPassFilter::new_gd();
-            effect.set_cutoff(OCCLUDED_CUTOFF_HZ);
-            server.add_bus_effect(index, &effect);
-        }
-        Filter::Behind => {
-            let mut effect = AudioEffectHighShelfFilter::new_gd();
-            effect.set_cutoff(BEHIND_SHELF_HZ);
-            effect.set_gain(BEHIND_SHELF_GAIN);
-            server.add_bus_effect(index, &effect);
-        }
+    if matches!(
+        filter,
+        Filter::Occluded | Filter::OccludedAbove | Filter::OccludedBelow
+    ) {
+        let mut effect = AudioEffectLowPassFilter::new_gd();
+        effect.set_cutoff(if is_step_bus(bus) {
+            STEP_OCCLUDED_CUTOFF_HZ
+        } else {
+            OCCLUDED_CUTOFF_HZ
+        });
+        server.add_bus_effect(index, &effect);
+    }
+    let gains = match filter {
+        Filter::Above | Filter::OccludedAbove => Some(ABOVE_DB),
+        Filter::Below | Filter::OccludedBelow => Some(BELOW_DB),
+        Filter::Behind | Filter::Occluded => None,
+    };
+    if let Some((low, high)) = gains {
+        let mut effect = AudioEffectLowShelfFilter::new_gd();
+        effect.set_cutoff(LEVEL_LOW_HZ);
+        effect.set_gain(shelf_gain(low));
+        server.add_bus_effect(index, &effect);
+        let mut effect = AudioEffectHighShelfFilter::new_gd();
+        effect.set_cutoff(LEVEL_HIGH_HZ);
+        effect.set_gain(shelf_gain(high));
+        server.add_bus_effect(index, &effect);
+    }
+    if matches!(filter, Filter::Behind) {
+        let mut effect = AudioEffectHighShelfFilter::new_gd();
+        effect.set_cutoff(BEHIND_SHELF_HZ);
+        effect.set_gain(shelf_gain(BEHIND_SHELF_DB));
+        server.add_bus_effect(index, &effect);
     }
     name
 }
@@ -921,12 +1126,14 @@ pub fn is_indoors_at(tree: &Gd<SceneTree>, point: Vector3) -> bool {
     zone_at(tree, point).is_some_and(|z| z.bind().is_indoor())
 }
 
-/// Turns the ducked buses down by their share of `amount` (0 to 1), with an
+/// Turns the ducked buses down by their share of the gunfire duck and the
+/// footstep `focus` (0 to 1 each), whichever asks for more, with an
 /// amplifier of this module's own, so their volume settings stay as set.
-fn set_duck(amount: f32) {
+fn set_ducks(gunfire: f32, focus: f32) {
     let mut server = AudioServer::singleton();
-    for (bus, depth) in DUCKED_BUSES {
-        let index = server.get_bus_index(bus);
+    for duck in &DUCKS {
+        let amount = (duck.gunfire_db * gunfire).max(duck.step_db * focus);
+        let index = server.get_bus_index(duck.bus);
         if index < 0 {
             continue;
         }
@@ -949,7 +1156,7 @@ fn set_duck(amount: f32) {
             .get_bus_effect(index, slot)
             .and_then(|e| e.try_cast::<AudioEffectAmplify>().ok())
         {
-            effect.set_volume_db(-depth * amount);
+            effect.set_volume_db(-amount);
         }
         server.set_bus_effect_enabled(index, slot, amount > 0.0);
     }
@@ -1020,6 +1227,26 @@ mod tests {
         assert_eq!(space_mix(0.0, 0.0, 1.0), [0.0, 1.0, 0.0, 0.0]);
         assert_eq!(space_mix(1.0, 0.0, 1.0), [0.0, 0.0, 1.0, 0.0]);
         assert_eq!(space_mix(1.0, 1.0, 0.0), [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn another_floor_is_told_from_the_same_one() {
+        let from = Level::Same;
+        // Feet on the listener's own floor, near and far, and a muzzle.
+        assert_eq!(from.next(Vector3::new(0.0, -1.65, -2.0)), Level::Same);
+        assert_eq!(from.next(Vector3::new(0.0, -1.65, -20.0)), Level::Same);
+        assert_eq!(from.next(Vector3::new(3.0, -0.2, -8.0)), Level::Same);
+        // Feet a storey (3.7 m) up and down.
+        assert_eq!(from.next(Vector3::new(0.0, 2.05, -6.0)), Level::Above);
+        assert_eq!(from.next(Vector3::new(0.0, -5.35, -6.0)), Level::Below);
+        // Too far off for the height to matter.
+        assert_eq!(from.next(Vector3::new(0.0, 2.05, -30.0)), Level::Same);
+        // It takes more to change than to stay.
+        assert_eq!(from.next(Vector3::new(0.0, 1.0, -3.0)), Level::Same);
+        assert_eq!(
+            Level::Above.next(Vector3::new(0.0, 1.0, -3.0)),
+            Level::Above
+        );
     }
 
     #[test]

@@ -32,9 +32,9 @@ use std::f32::consts::PI;
 
 use godot::classes::input::MouseMode;
 use godot::classes::{
-    AudioStreamPlayer, AudioStreamRandomizer, Camera3D, CharacterBody3D, CollisionShape3D, Engine,
-    ICharacterBody3D, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
-    InputEventMouseButton, InputEventMouseMotion, Node3D, PackedScene, PhysicsDirectSpaceState3D,
+    AudioStreamRandomizer, Camera3D, CharacterBody3D, CollisionShape3D, Engine, ICharacterBody3D,
+    Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventMouseButton,
+    InputEventMouseMotion, Node3D, PackedScene, PhysicsDirectSpaceState3D,
     PhysicsRayQueryParameters3D, PhysicsShapeQueryParameters3D, ShapeCast3D, SphereShape3D, Time,
 };
 use godot::prelude::*;
@@ -354,10 +354,9 @@ pub struct FpsPlayer {
     collision: OnReady<Gd<CollisionShape3D>>,
     #[init(node = "Headroom")]
     headroom: OnReady<Gd<ShapeCast3D>>,
-    #[init(node = "Footsteps")]
-    footsteps: OnReady<Gd<AudioStreamPlayer>>,
-    #[init(node = "BodySounds")]
-    body_sounds: OnReady<Gd<AudioStreamPlayer>>,
+    /// The local player's own steps, and their landings and slides.
+    footsteps: Option<audio::Voices>,
+    body_sounds: Option<audio::Voices>,
 
     params: PlayerParams,
     state: PlayerState,
@@ -556,6 +555,11 @@ impl ICharacterBody3D for FpsPlayer {
             let mut effects = CombatEffects::new_alloc();
             effects.set_name("CombatEffects");
             self.base_mut().add_child(&effects);
+            let mut owner = self.to_gd().upcast::<Node>();
+            let mut voices =
+                |name| Some(audio::Voices::new(&mut owner, name, footsteps::OWN_BUS, 2));
+            self.footsteps = voices("Footsteps");
+            self.body_sounds = voices("BodySounds");
             let mut body = PlayerSounds::new_alloc();
             body.set_name("PlayerSounds");
             self.base_mut().add_child(&body);
@@ -2772,30 +2776,24 @@ impl FpsPlayer {
     }
 
     fn play_rung(&mut self, volume_db: f32) {
-        let path = format!(
-            "res://assets/audio/footsteps/{}",
-            Surface::Metal.footstep_key()
-        );
-        let Some(stream) = self.sound(&path, 1.08) else {
-            return;
-        };
-        self.footsteps.set_stream(&stream);
-        let volume_db = volume_db + self.own_movement_db();
-        self.footsteps.set_volume_db(volume_db);
-        self.footsteps.play();
+        self.play_step_on(Surface::Metal, volume_db);
     }
 
     fn play_footstep(&mut self, volume_db: f32) {
-        let surface = footsteps::floor_surface(&self.to_gd().upcast(), self.current_position);
+        let surface = footsteps::floor_surface(&self.to_gd(), self.current_position);
         self.last_surface = surface;
+        self.play_step_on(surface, volume_db);
+    }
+
+    fn play_step_on(&mut self, surface: Surface, volume_db: f32) {
         let path = format!("res://assets/audio/footsteps/{}", surface.footstep_key());
         let Some(stream) = self.sound(&path, 1.08) else {
             return;
         };
-        self.footsteps.set_stream(&stream);
         let volume_db = volume_db + self.own_movement_db();
-        self.footsteps.set_volume_db(volume_db);
-        self.footsteps.play();
+        if let Some(voices) = &mut self.footsteps {
+            voices.play(&stream, volume_db);
+        }
     }
 
     /// A body movement sound: a landing or a slide.
@@ -2803,10 +2801,10 @@ impl FpsPlayer {
         let Some(stream) = self.sound(base, 1.05) else {
             return;
         };
-        self.body_sounds.set_stream(&stream);
-        let volume_db = volume_db + self.own_movement_db();
-        self.body_sounds.set_volume_db(volume_db);
-        self.body_sounds.play();
+        let volume_db = volume_db + footsteps::OWN_BODY_DB + self.own_movement_db();
+        if let Some(voices) = &mut self.body_sounds {
+            voices.play(&stream, volume_db);
+        }
     }
 
     fn sound(&mut self, base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {

@@ -10,6 +10,8 @@ const REMOTE_SCENE := preload("res://scenes/remote_player.tscn")
 const STEP := 1.0 / 60.0
 
 var _failures: PackedStringArray = []
+## Rounds the remote of `_check_information` has fired.
+var _shots := 0
 
 
 func _initialize() -> void:
@@ -47,6 +49,7 @@ func _run() -> void:
 	await _check_ambience(player, scape)
 	await _check_surfaces(player)
 	await _check_remote(level, player, env)
+	await _check_information(level, player, env)
 	_finish()
 
 
@@ -172,6 +175,86 @@ func _check_remote(level: Node3D, player: FpsPlayer, env: AudioEnvironment) -> v
 		reload_heard = reload_heard or (remote.get_node("Gear") as AudioStreamPlayer3D).playing
 	_check(reload_heard, "a reload 5 m away is heard")
 	remote.queue_free()
+
+
+## What a ranked player listens for: a suppressor quiets someone else's gun
+## and keeps it in the lane, hands on a weapon are heard (a switch, a bolt, a
+## reload with borrowed sounds), and an enemy's steps are told from a
+## teammate's and stand over your own.
+func _check_information(level: Node3D, player: FpsPlayer, env: AudioEnvironment) -> void:
+	player.teleport(Vector3(0, 0.05, 30), 0.0)
+	await _sixtieths(10)
+	var remote := REMOTE_SCENE.instantiate() as RemotePlayer
+	level.add_child(remote)
+	var near := Vector3(0, 0, 25)
+	var open: float = (await _shot(remote, near, "m4")).level
+	var quiet: float = (await _shot(remote, near, "m4+suppressor")).level
+	_check(open - quiet > 10.0, "a suppressor takes %.1f dB off another's shot" % (open - quiet))
+	var gone := await _shot(remote, Vector3(0, 0, -30), "m4+suppressor")
+	_check(not gone.played, "a suppressed shot 60 m away is not heard")
+	_check((await _shot(remote, Vector3(0, 0, -30), "m4")).played, "an open one is")
+
+	await _hold(remote, near, "m4", 60)
+	var hands := remote.handling_heard()
+	await _hold(remote, near, "m1911", 30)
+	_check(remote.handling_heard() - hands == 1, "a weapon switch 5 m away is heard")
+	await _hold(remote, near, "m40", 60)
+	hands = remote.handling_heard()
+	await _shot(remote, near, "m40")
+	await _hold(remote, near, "m40", 90)
+	_check(
+		remote.handling_heard() - hands >= 3,
+		"the bolt is worked after an M40's shot, %d beats" % (remote.handling_heard() - hands)
+	)
+	# The KR-12 has no handling recordings of its own: it borrows them.
+	await _hold(remote, near, "kr12", 60)
+	hands = remote.handling_heard()
+	for i in 60:
+		remote.apply_test_state(
+			{"feet": near, "weapon": "kr12", "reloading": true, "reload_progress": i / 60.0}, STEP
+		)
+		await process_frame
+	_check(remote.handling_heard() - hands >= 2, "a reload with borrowed sounds is heard")
+
+	var steps := remote.get_node("Steps") as AudioStreamPlayer3D
+	await _move(remote, Vector3(-4, 0, 22), Vector3(1, 0, 0), 7.4, 0, true, 60)
+	_check(String(steps.bus).begins_with("Footsteps"), "an enemy's steps on Footsteps")
+	_check(not String(steps.bus).begins_with("FootstepsTeam"), "and not on the team's bus")
+	_check(env.step_focus() > 0.3, "an enemy's steps ask for room (%.2f)" % env.step_focus())
+	var enemy_db := steps.volume_db
+	await _sixtieths(90)
+	remote.set_friendly(true)
+	await _move(remote, Vector3(-4, 0, 22), Vector3(1, 0, 0), 7.4, 0, true, 60)
+	_check(String(steps.bus).begins_with("FootstepsTeam"), "a teammate's on their own bus")
+	_check(enemy_db - steps.volume_db > 5.0, "and quieter")
+	_check(env.step_focus() < 0.1, "a teammate's steps ask for none (%.2f)" % env.step_focus())
+	remote.queue_free()
+
+
+## One shot of `weapon` at `at`, played out: its level, and whether it played.
+func _shot(remote: RemotePlayer, at: Vector3, weapon: String) -> Dictionary:
+	_shots += 1
+	await _hold(remote, at, weapon, 2)
+	for player: AudioStreamPlayer3D in remote.find_children(
+		"Shot*", "AudioStreamPlayer3D", true, false
+	):
+		player.stop()
+	_shots += 1
+	var played := false
+	for i in 24:
+		await _hold(remote, at, weapon, 1)
+		for player: AudioStreamPlayer3D in remote.find_children(
+			"Shot*", "AudioStreamPlayer3D", true, false
+		):
+			played = played or (i > 0 and player.playing)
+	return {"level": remote.shot_level(), "played": played}
+
+
+## `remote` stands at `at` holding `weapon` for `frames` sixtieths.
+func _hold(remote: RemotePlayer, at: Vector3, weapon: String, frames: int) -> void:
+	for i in frames:
+		remote.apply_test_state({"feet": at, "weapon": weapon, "shots_fired": _shots}, STEP)
+		await process_frame
 
 
 ## Feeds `remote` snapshots for `frames` sixtieths: walking from `from` along

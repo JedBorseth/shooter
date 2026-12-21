@@ -3,7 +3,9 @@
 How the game's sound is built and mixed, and where each part lives. The
 reference is a modern Call of Duty: every gun has its own voice, the space
 around a shot answers it, footsteps tell you where people are, and handling is
-heard beat by beat. Sources and licences for every file are in
+heard beat by beat. In a 4v4 ranked match sound is information first: an
+enemy's footsteps matter most, then their hands and their gun, and nothing may
+cover them (ambience, your own breath, your own echo). Sources and licences for every file are in
 [`godot/assets/CREDITS.md`](../godot/assets/CREDITS.md).
 
 ## Buses
@@ -14,10 +16,13 @@ The layout is `godot/default_bus_layout.tres`.
 | --- | --- | --- |
 | Master | | `MixCompressor` (off unless the audio mix turns it on), then a hard limiter at -0.5 dBFS. |
 | Weapons | Master | Gunshots, yours and everyone else's near layers, slapback, the sentry's gun. A compressor (threshold -12 dB, 2 ms attack, 120 ms release). No engine reverb: tails are baked. |
-| WeaponsDistant | Weapons | Other players' `mid` and `far` layers. Ducked by close gunfire. |
+| WeaponTails | Weapons | The tails of your own shots, so they can make room for an enemy's steps. |
+| WeaponsDistant | Weapons | Other players' `mid` and `far` layers. Ducked by close gunfire and enemy steps. |
 | Effects | Master | Impacts, near misses, case clinks, explosions, grenades. Gets the room reverb indoors. |
 | WeaponFoley | Effects | Weapon handling (`weapon_foley.rs`), so a reload follows the Effects slider and never ducks anything. |
-| Footsteps | Master | Everyone's steps, ladder rungs, landings, slides, mantles. Gets the room reverb indoors. |
+| Footsteps | Master | Enemies' steps, ladder rungs, landings, slides, mantles. Nothing ducks it. Gets the room reverb indoors. |
+| FootstepsOwn | Footsteps | The same sounds from you, and your kit. Ducked by gunfire and enemy steps. |
+| FootstepsTeam | FootstepsOwn | The same from teammates, with the weight taken out (a 250 Hz high-pass and 6 dB off above 2.5 kHz), so with friendly fire on a teammate is light scuffs where an enemy is boots. |
 | Ambience | Master | Beds, prop hums, one-shots. `GunfireDuck`, a compressor keyed from Weapons (threshold -30 dB, ratio 6, 600 ms release), pulls it down under gunfire. |
 | UI | Master | Menus, hit markers, medals, match stings, mode and streak calls. |
 | Player | Master | Your own breath, heartbeat, being hit, death. |
@@ -25,8 +30,11 @@ The layout is `godot/default_bus_layout.tres`.
 Buses made at runtime:
 
 - `AudioEnvironment` (`acoustics.rs`) adds filtered copies on demand:
-  `"<bus> (occluded)"` (a 900 Hz low-pass) and `"<bus> (behind)"` (a high
-  shelf).
+  `"<bus> (occluded)"` (a low-pass), `"<bus> (behind)"` (a high shelf),
+  `"<bus> (above)"` and `"<bus> (below)"` (two shelves), and
+  `"<bus> (occluded above)"` and `"<bus> (occluded below)"` (all three). Godot's
+  shelf `gain` is the square root of the change it makes; `shelf_gain` turns dB
+  into it.
 - `Soundscape` (`ambience.rs`) adds `"Ambience (outdoor)"`, the outdoor bed's
   own bus, so it can be muffled indoors.
 
@@ -34,15 +42,31 @@ The volume sliders (Master, Weapons, Effects, Footsteps, Ambience, Interface)
 and the Audio mix choice (Headphones, Speakers, Competitive, Night) are in
 `godot/scripts/settings.gd`. A mix sets the panning width of every positional
 sound, dB offsets on top of the sliders, and whether `MixCompressor` runs
-(Competitive and Night). See [settings.md](settings.md).
+(Competitive and Night). Headphones pans at 1.5 times Godot's strength (a sound
+hard to one side is 12 dB louder there; it was 6 dB at 1), Competitive at 1.7
+(16 dB), Speakers and Night at 0.8. See [settings.md](settings.md).
 
 ### Loudness priority
 
-Close gunfire asks for a duck (`acoustics::request_duck`): your own shot at full
-strength, anyone else's falling off to nothing at 15 m (`DUCK_RANGE`). The
-environment turns Footsteps down 4 dB and WeaponsDistant 6 dB by that amount,
-with an amplifier of its own (`PriorityDuck`) so the sliders stay as set, and
-lets go over 0.35 s. Handling sounds never duck anything.
+Two things turn what matters less down for a moment (`acoustics::DUCKS`), with an
+amplifier of the environment's own (`PriorityDuck`) so the sliders stay as set:
+
+| Bus | Close gunfire | An enemy's step |
+| --- | --- | --- |
+| FootstepsOwn (and FootstepsTeam through it) | 4 dB | 5 dB |
+| WeaponsDistant | 6 dB | 4 dB |
+| WeaponTails | | 6 dB |
+| Ambience | (its own compressor) | 8 dB |
+
+- **Close gunfire** (`request_duck`): your own shot at full strength, anyone
+  else's falling off to nothing at 15 m (`DUCK_RANGE`). It lets go over 0.35 s.
+- **An enemy's step** (`request_step_focus`): full strength in the nearer half of
+  the step's range, easing off to its edge. It lets go over 0.6 s, long enough to
+  hold from one step to the next.
+
+Enemies' steps are never ducked. Handling sounds never duck anything. An enemy
+sprinting 10 m away while you empty an M4 measures 7 dB over the rifle in the
+steps' band (1 to 8 kHz); before, it was 5 dB under.
 
 Being shot never dulls your hearing: there is no low-pass on the world at low
 health and no ringing after a hit, so footsteps and gunfire stay as clear as at
@@ -61,13 +85,19 @@ Every sound plays from a fixed set of players; nothing is made per shot.
 | Your gun (`WeaponView`): snap, body, tail, indoor tail, mech, hollow | snap 4 (14 for a whole shot), body 4, each tail 1, mech and hollow 3 |
 | Your four-space gun: close layer, one tail per space, hollow | close 6, each space tail 8 (`audio::TAIL_VOICES`), hollow 3 |
 | Your weapon's handling (`WeaponFoley`) | 4, round-robin |
-| Each other player's gunfire (`Gunfire`): snap, body, tail, space tails, mid, far | snap 14, body 4, tail 1, each space tail 8, mid 2, far 2 |
-| Each other player's movement (`footsteps::Foley`): steps, body, gear | 3, 2, 2 |
+| Each other player's gunfire (`Gunfire`): snap, body, tail, space tails, mid, far | snap 14, body 4, tail 1, each space tail 8, mid 8, far 8 |
+| Each other player's movement (`footsteps::Foley`): steps, body, gear | 2, 3, 3 |
 | Impacts and ricochets, everyone's (`ShotTracer`) | 10, taken in turn |
 | Near misses | 2 |
-| Slapback | 2 players of 2 voices |
+| Slapback | 2 players of 6 voices |
 | Fired cases' clinks (`CombatEffects`) | 4 |
-| Your body (`PlayerSounds`): breath, heart, hurt, body, gear | 2 each |
+| Your steps, landings, and slides (`FpsPlayer`) | 2 and 2 |
+| Your body (`PlayerSounds`): breath, heart, hurt, body, gear | 2, 2, 2, 3, 2 |
+
+Giving a Godot audio player another stream stops everything it is playing, so
+its own polyphony only helps a sound that repeats. Where the sounds differ
+(steps on changing ground, a reload's beats) each voice is a player of its own,
+taken in turn (`audio::Voices`, `audio::Voices3D`).
 
 Sounds that wait to arrive wait in bounded queues: other players' gunfire at
 the speed of sound (8 per player), bullet sounds at the bullet's speed (16),
@@ -164,7 +194,9 @@ same take twice running (`audio::variations`). Older layered guns (`snap`,
 `body`, `tail`, `tail_indoor`, `mech`) still play if a folder has them.
 
 A suppressor takes 14 dB off the close layer and 12 off every tail, and 10 more
-off the slapback.
+off the slapback. Other players' suppressors do the same
+(`gunfire::SUPPRESSED_DB`), and their shots fall off from half as far, never play
+the distant recordings, and are gone by 45 m (`SUPPRESSED_RANGE`).
 
 ### Space around a shot
 
@@ -176,13 +208,17 @@ by the round trip at 343 m/s, 8 dB under the snap and 6 dB quieter per doubling
 past 5 m.
 
 Other players' shots (`gunfire.rs`) play at their muzzle once the sound gets
-there (distance / 343 m/s), 2 dB under your own. The near layers (snap, body,
+there (distance / 343 m/s), 1 dB over your own to make up for most of the 3 dB
+Godot's panning takes off a sound straight ahead; teammates' play 4 dB lower. The near layers (snap, body,
 and tail, the indoor tail if the shooter is in an indoor reverb zone) fade out
 between 30 and 70 m; snap and body fall 12 dB per doubling past 12 m, the tail
 6 dB per doubling past 26 m. The `mid` recording fades in from 20 to 45 m and
 out from 140 to 220 m, and the `far` one in from 100 to 170 m, each falling 6 dB
 per doubling past its own reference (40 and 120 m), on WeaponsDistant
-(`gunfire::layer_weights`).
+(`gunfire::layer_weights`). The near layers lose highs to the air by distance
+alone (0.12 dB a metre above 5 kHz, at most 12 dB: `gunfire::air_filter`).
+Godot's own distance filter is not used on them, or on steps: it counts a
+player's volume as distance, and took the crack off a rifle 5 m away.
 
 The Testing Area's training sentry fires a light machine gun's rounds
 (`streaks/sentry_fire_N.ogg`; see [Scorestreaks](#scorestreaks)).
@@ -252,10 +288,18 @@ and out, draw, holster, inspect, pouch, held breath, and the knife's swing and
 strike) are synthesized into `assets/audio/foley/`. Mounting on cover uses the
 shared aim and pouch sounds.
 
-Other players' reloads play the same recordings at their position, on the
-WeaponFoley bus: magazine out at 20% of the reload, in at 69%, and the bolt
-release at 82% after an empty one; a pump gun's pump and shell at 0 and 50%
-(`weapon_foley::remote_reload_cues`). They carry 16 m (`RELOAD_RANGE`).
+Other players' hands are heard too, from the same recordings at their position,
+on the WeaponFoley bus, out to 16 m (`RELOAD_RANGE`):
+
+- **Reloads:** magazine out at 20%, in at 69%, and the bolt release at 82% after
+  an empty one; a pump gun's pump and shell at 0 and 50%
+  (`weapon_foley::remote_reload_cues`).
+- **The bolt or pump** worked after a shot, on the beats of the first-person clip
+  (`weapon_clips::cycle_beats`).
+- **A weapon switch:** the draw.
+
+A gun with no recordings of its own borrows them from its `sound_from` gun, as it
+does in first person (`weapon_foley::remote_sound`).
 
 ## Footsteps and movement
 
@@ -269,18 +313,21 @@ A gait sets the stride, the level, and how far another player hears it:
 | Walk | standing | 1.9 m | -11 dB | 24 m |
 | Sprint | sprinting | 2.3 m | -6 dB | 36 m |
 
+The levels are for anyone; an enemy's steps play 2 dB over them (`ENEMY_DB`).
 No steps below 0.6 m/s or in a slide. Other players' steps ignore Godot's
 distance attenuation: each step's level comes from `falloff_db` over its gait's
 range, nearly full close by and silent at the edge, so every gait has a range a
-player can learn. Teammates are 7 dB quieter and carry 60% as far; your own
-steps are 10 dB under someone else's at the same spot (`OWN_STEP_DB`), so enemy
-steps stand out. Dead Silence and Awareness scale level and range
+player can learn. Teammates are 6 dB down, carry 60% as far, have no kit rattle,
+and play through their own bus's filters; your own steps are 14 dB down
+(`OWN_STEP_DB`) and your landings, slides, and climbs 8 dB (`OWN_BODY_DB`), so
+enemy steps stand out. Measured in game, sprinting on concrete: an enemy 5 m away
+-27 dB, you -38 dB, a teammate 5 m away about -43 dB (loudest 100 ms). Dead Silence and Awareness scale level and range
 (`perk::heard`; see [create-a-class.md](create-a-class.md)).
 
 | Movement sound | Heard to |
 | --- | --- |
 | Landing after 0.25 s in the air (louder the faster the fall) | 32 m |
-| Slide scrape (-9 dB yours, 3 dB under that for others) | 28 m |
+| Slide scrape (-9 dB) | 28 m |
 | Mantle | 20 m |
 | Jump push-off | a walk's range |
 | Ladder rung, every 0.3 m climbed, 2 dB over a walking step | a walk's range |
@@ -363,11 +410,19 @@ All in `acoustics.rs`, judged from where the listener (the current camera) is.
 - **Occlusion.** Every playing positional sound is checked with a ray from the
   listener every 0.1 s (12 rays a frame, 4 more for sounds just started; sounds
   that start together within 1.5 m share one). Behind a wall it drops up to
-  9 dB and plays through the occluded bus. A wall within 0.4 m of the source
-  does not count, so an impact on the near face of a wall is not muffled.
+  9 dB and plays through the occluded bus (a 900 Hz low-pass). A wall within
+  0.4 m of the source does not count, so an impact on the near face of a wall is
+  not muffled. Footsteps lose less, 4 dB and a 1.8 kHz low-pass: plainly behind
+  a wall, and still followed. Someone whose feet are hidden but whose chest is
+  not is behind low cover, and is not muffled.
 - **Front and back.** A sound more than about 107° from the view direction, and
-  further than 1.5 m, plays 1.5 dB quieter through the behind bus (highs above
-  2.2 kHz at 0.42), so a step behind you sounds different from one ahead.
+  further than 1.5 m, plays 1.5 dB quieter through the behind bus (8 dB off
+  above 2.2 kHz), so a step behind you sounds different from one ahead.
+- **Above and below.** Panning says nothing about height, so the tone does. Steps,
+  handling, and gunfire from more than 1.2 m above the ear are lighter (6 dB off
+  below 300 Hz, 2 dB on above 5 kHz), and from a floor below heavier and duller
+  (4 dB on, 8 dB off), when the source is at least a fifth as high or low as it
+  is far (`acoustics::Level`).
 
 ### Indoor rooms: a real impulse response
 
@@ -400,7 +455,7 @@ can give each space its own response in the same files' place.
 `PlayerSounds` (`player_sounds.rs`, local player only) plays:
 
 - breathing after 2.5 s of sprinting, and recovery breaths after it for up to
-  4 s; hurt breathing below 35% health; the held breath and release on a scope;
+  4 s, kept low (-23 dB) because breath shares the footsteps' band; hurt breathing below 35% health; the held breath and release on a scope;
 - a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s;
 - being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
   a punch's slap on top, and a fist into dough under it, layered from real
@@ -519,7 +574,9 @@ back plays a thud and two dark stabs stepping down: the stings stand in for
 Call of Duty's announcer lines ("weapon upgraded", "humiliation") until there
 is a voice (`tools/build_world_audio.py mode-stings`). Hardpoint's zone moves, Domination's flag calls,
 and scorestreak calls play a two-tone radio chirp (`ui/hardpoint_call.ogg`;
-Domination pitches it down for bad news). Capture the Flag's calls are chimes
+both pitch it down for bad news. In Hardpoint it is high when your team takes the
+zone, low when the enemy takes it or you lose it, doubled when it is contested, and
+plain when it moves, so the state is heard without looking up). Capture the Flag's calls are chimes
 synthesized in `ctf_view.gd`: rising for good news, falling for bad, a fanfare
 for a capture. There is no announcer voice: no CC0 recordings good enough were
 found.
@@ -561,6 +618,15 @@ hears the room.
   energy below 120 Hz, and decay time. `tools/audio_report.py mix` lays several
   sounds on one time axis at given offsets and gains, with event markers, and
   draws the sum: a gunshot's layers, or a reload's beats against its animation.
+- `godot/tests/audio_bench.gd` plays one source at a time through the game's own
+  mixer (an enemy's steps by distance, side, height, and through a wall, a
+  teammate's, your own, steps under your own fire, shots, handling, a frag) and
+  records every bus; `tools/audio_bench.py bench DIR [--against OLD]` turns that
+  into levels, brightness, and left-right balance, against another build's.
+- `godot/tests/record_match_audio.gd` joins a real bot match, plays it, and
+  records what a player hears, bus by bus; `tools/audio_bench.py match DIR` gives
+  each bus's loudness and peak, the time spent at the limiter, and how far the
+  footsteps stand over everything else.
 - `tools/audio_preview.py compare OUT.mp3 <gun> old=DIR new=DIR` renders
   listening clips of your own gunfire mixed the way `viewmodel.rs` plays it
   (three single shots, then a burst at the fire rate, through an approximation

@@ -55,11 +55,8 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] Third-person defusing: the defuser kneels with a hand at the keypad as the planter does, with no cutters in hand.
 
 ## Audio
-- [ ] Other players' suppressed shots play at full volume and range: only your own gun's suppressor changes its sound (`rust/game/src/viewmodel.rs`), and `rust/game/src/gunfire.rs` never checks it.
-
 - [ ] An announcer for every mode's calls (Hardpoint, Domination, scorestreaks, Gun Game), once CC0 voice recordings good enough exist. Captions are ready for it (`Settings.caption`).
 - [ ] Footsteps on water and in puddles, and a hollower step on stairs.
-- [ ] Other players' weapon switches and bolt or pump cycles, positional (only their reloads play today, `footsteps::Foley`).
 - [ ] An HRTF spatializer (for example a Steam Audio GDExtension) in place of stereo panning and the rear shelf, if playtests want sharper elevation and front and back.
 - [ ] Movement sounds from Freesound's original files instead of its previews (`tools/build_movement_audio.py build --originals ~/Downloads`), once they are downloaded.
 - [ ] A sprint-in sound (the weapon going down as a sprint starts), and the recovery breathing after a sprint from real recordings instead of synthesis.
