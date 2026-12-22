@@ -5,12 +5,14 @@
 //! The replay draws its own copies of the players (`RemotePlayer`s in a
 //! `Killcam` node), so the live ones keep following the match underneath,
 //! hidden and silent, and nothing about them jumps when the killcam ends.
+//! The copies are kept from one killcam to the next (`Cast`).
 //! The killer's copy is drawn from their eyes: its body hides and the local
 //! player's first-person weapon rig plays their weapon (`ViewDriver`), aim,
 //! reloads, switches, shots, and knife. Bodies that fall in the replay are
 //! taken away when it ends, and bodies already lying in the world hide
 //! while it plays (they may not have fallen yet at the replayed moment).
 
+use godot::classes::node::ProcessMode;
 use godot::prelude::*;
 use shooter_sim::killcam::{Killcam, Playback, Tape};
 use shooter_sim::movement::{MoveParams, Stance};
@@ -212,8 +214,7 @@ pub fn eye(s: &RemoteSample) -> (Transform3D, f32) {
 /// A killcam being played.
 pub struct Playing {
     pub playback: Playback,
-    root: Gd<Node3D>,
-    bodies: Vec<(u8, Gd<RemotePlayer>)>,
+    cast: Cast,
     driver: ViewDriver,
     /// Bodies already lying in the world, hidden while the replay plays.
     hidden_corpses: Vec<Gd<SoldierRig>>,
@@ -225,115 +226,191 @@ pub struct Playing {
     grenades_tick: f64,
 }
 
-/// Seconds between the copies a [`Cast`] makes while a killcam waits to start.
-const COPY_EVERY: f32 = 0.06;
+/// Seconds between the steps of a [`Cast`]'s work.
+const STEP_EVERY: f32 = 0.06;
+/// Copies kept ready: a 4v4's players.
+const CAST: usize = 8;
+/// The cast's node while a killcam plays, and while it waits.
+const PLAYING_NAME: &str = "Killcam";
+const WAITING_NAME: &str = "KillcamCast";
 
-/// The players of a killcam that is about to start. Eight at once are
-/// 60 ms of work in one frame, so they are made one at a time, out of sight,
-/// over the second between the last kill and its replay.
+/// One of a [`Cast`]'s players: who it plays, if anyone, and whether what it
+/// did in the last killcam has been cleared.
+struct Copy {
+    node: Gd<RemotePlayer>,
+    who: Option<u8>,
+    tidy: bool,
+}
+
+/// The players killcams are drawn with. Making eight, or taking them away, was
+/// 60 or 25 ms of work in one frame, so they are kept from one killcam to the
+/// next, and everything slow about them is done out of sight, one at a time:
+/// made (or cleared of the last replay) while nobody can move
+/// ([`Self::stock`]), and dressed and armed over the second between the last
+/// kill and its replay ([`Self::prepare`]).
 pub struct Cast {
     root: Gd<Node3D>,
-    bodies: Vec<(u8, Gd<RemotePlayer>)>,
-    since_copy: f32,
+    copies: Vec<Copy>,
+    since_step: f32,
 }
 
 impl Cast {
     /// An empty, hidden cast under `parent`.
     pub fn new(parent: &mut Gd<Node>) -> Self {
         let mut root = Node3D::new_alloc();
-        root.set_name("Killcam");
+        root.set_name(WAITING_NAME);
         // Guns the replay's bodies drop go with it (`CorpseYard`).
         root.add_to_group(REPLAY_GROUP);
         root.set_visible(false);
+        root.set_process_mode(ProcessMode::DISABLED);
         parent.add_child(&root);
         Self {
             root,
-            bodies: Vec::new(),
-            since_copy: 0.0,
+            copies: Vec::new(),
+            since_step: 0.0,
         }
     }
 
-    /// Makes the next missing copy with `spawn` (which puts a named, dressed
-    /// player under the node it is given), once `COPY_EVERY` has passed since
-    /// the last.
+    /// Whether the scene it was made for is still there.
+    pub fn is_valid(&self) -> bool {
+        self.root.is_instance_valid()
+    }
+
+    /// Whether `STEP_EVERY` has passed since the last step.
+    fn due(&mut self, dt: f32) -> bool {
+        self.since_step += dt;
+        let due = self.since_step >= STEP_EVERY;
+        if due {
+            self.since_step = 0.0;
+        }
+        due
+    }
+
+    /// Between killcams: clears one copy of the last, or makes one that is
+    /// missing (`make` puts a new player under the node it is given).
+    pub fn stock(&mut self, dt: f32, make: impl FnOnce(&mut Gd<Node>) -> Option<Gd<RemotePlayer>>) {
+        if self.copies.len() >= CAST && self.copies.iter().all(|c| c.tidy) || !self.due(dt) {
+            return;
+        }
+        if let Some(copy) = self.copies.iter_mut().find(|c| !c.tidy) {
+            copy.clear();
+        } else {
+            self.make(make);
+        }
+    }
+
+    fn make(
+        &mut self,
+        make: impl FnOnce(&mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+    ) -> Option<usize> {
+        let node = make(&mut self.root.clone().upcast())?;
+        self.copies.push(Copy {
+            node,
+            who: None,
+            tidy: true,
+        });
+        Some(self.copies.len() - 1)
+    }
+
+    /// Readies one more player of `killcam`, once `STEP_EVERY` has passed
+    /// since the last. `dress` names a copy and gives it its colours.
     pub fn prepare(
         &mut self,
         killcam: &Killcam,
         tape: &Tape,
         dt: f32,
-        spawn: impl FnMut(u8, &mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+        make: impl FnMut(&mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+        dress: impl Fn(u8, &mut Gd<RemotePlayer>),
     ) {
-        self.since_copy += dt;
-        if self.since_copy >= COPY_EVERY {
-            self.since_copy = 0.0;
-            self.fill(killcam, tape, 1, spawn);
+        if self.due(dt) {
+            self.fill(killcam, tape, 1, make, dress);
         }
     }
 
-    /// Makes up to `count` of the missing copies, each in the pose it starts
-    /// the replay in with its weapon in its hands.
+    /// Readies up to `count` of the players still missing, each in the pose
+    /// it starts the replay in, with its weapon in its hands.
     fn fill(
         &mut self,
         killcam: &Killcam,
         tape: &Tape,
         count: usize,
-        mut spawn: impl FnMut(u8, &mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+        mut make: impl FnMut(&mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+        dress: impl Fn(u8, &mut Gd<RemotePlayer>),
     ) {
         let start = Playback::new(killcam);
-        let mut parent = self.root.clone().upcast::<Node>();
-        let mut left = count;
-        for id in tape.ids_between(killcam.start_tick(), killcam.end_tick()) {
-            if left == 0 {
+        let missing: Vec<u8> = tape
+            .ids_between(killcam.start_tick(), killcam.end_tick())
+            .into_iter()
+            .filter(|id| self.copies.iter().all(|c| c.who != Some(*id)))
+            .take(count)
+            .collect();
+        for id in missing {
+            let free = self.copies.iter().position(|c| c.who.is_none());
+            let Some(index) = free.or_else(|| self.make(&mut make)) else {
                 return;
-            }
-            if self.bodies.iter().any(|(made, _)| *made == id) {
-                continue;
-            }
-            let Some(mut node) = spawn(id, &mut parent) else {
-                continue;
             };
-            left -= 1;
+            let copy = &mut self.copies[index];
+            if !copy.tidy {
+                copy.clear();
+            }
+            copy.who = Some(id);
+            copy.tidy = false;
+            dress(id, &mut copy.node);
             let killer = id == killcam.killer;
             let tick = if killer {
                 start.tick()
             } else {
                 start.others_tick()
             };
-            {
-                let mut body = node.bind_mut();
-                body.set_replay();
-                body.set_first_person(killer);
-                if let Some(sample) = tape.sample(id, tick) {
-                    body.apply(&sample, 0.0);
-                }
-                // Nothing of a waiting copy can be shot.
-                body.clear_hitboxes();
+            let mut body = copy.node.bind_mut();
+            body.set_replay();
+            body.set_first_person(killer);
+            if let Some(sample) = tape.sample(id, tick) {
+                body.apply(&sample, 0.0);
             }
-            self.bodies.push((id, node));
         }
     }
 
-    /// Takes the cast away without playing it.
+    /// Hides everyone; nobody plays anyone any more.
+    pub fn strike(&mut self) {
+        self.root.set_name(WAITING_NAME);
+        self.root.set_visible(false);
+        self.root.set_process_mode(ProcessMode::DISABLED);
+        for copy in &mut self.copies {
+            copy.who = None;
+        }
+    }
+
+    /// Takes the cast away for good.
     pub fn dismiss(mut self) {
-        self.root.queue_free();
+        if self.root.is_instance_valid() {
+            self.root.queue_free();
+        }
+    }
+}
+
+impl Copy {
+    fn clear(&mut self) {
+        self.node.bind_mut().put_away();
+        self.tidy = true;
     }
 }
 
 impl Playing {
-    /// Starts playing `killcam` from `tape` with the `cast` made for it;
-    /// `spawn` makes whoever is still missing.
+    /// Starts playing `killcam` from `tape` with the `cast` readied for it;
+    /// whoever is still missing is readied now (see [`Cast::prepare`]).
     pub fn start(
         killcam: &Killcam,
         tape: &Tape,
         mut cast: Cast,
-        spawn: impl FnMut(u8, &mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+        make: impl FnMut(&mut Gd<Node>) -> Option<Gd<RemotePlayer>>,
+        dress: impl Fn(u8, &mut Gd<RemotePlayer>),
     ) -> Self {
-        cast.fill(killcam, tape, usize::MAX, spawn);
-        let Cast {
-            mut root, bodies, ..
-        } = cast;
-        root.set_visible(true);
-        let tree = root.get_tree();
+        cast.fill(killcam, tape, usize::MAX, make, dress);
+        cast.root.set_name(PLAYING_NAME);
+        cast.root.set_process_mode(ProcessMode::INHERIT);
+        cast.root.set_visible(true);
+        let tree = cast.root.get_tree();
         let yard = CorpseYard::of(&tree);
         let mut hidden_corpses: Vec<Gd<SoldierRig>> = yard.bind().corpses().iter_shared().collect();
         hidden_corpses.retain(|c| c.is_visible());
@@ -342,8 +419,7 @@ impl Playing {
         }
         Self {
             playback: Playback::new(killcam),
-            root,
-            bodies,
+            cast,
             driver: ViewDriver::default(),
             hidden_corpses,
             held: 0.0,
@@ -366,14 +442,17 @@ impl Playing {
         }
         let replay_dt = self.playback.advance(dt);
         let killer = self.playback.killcam().killer;
-        for (id, body) in &mut self.bodies {
-            let tick = if *id == killer {
+        for copy in &mut self.cast.copies {
+            let Some(id) = copy.who else {
+                continue;
+            };
+            let tick = if id == killer {
                 self.playback.tick()
             } else {
                 self.playback.others_tick()
             };
-            if let Some(sample) = tape.sample(*id, tick) {
-                body.bind_mut().apply(&sample, replay_dt);
+            if let Some(sample) = tape.sample(id, tick) {
+                copy.node.bind_mut().apply(&sample, replay_dt);
             }
         }
         self.draw_grenades(tape, replay_dt);
@@ -393,7 +472,7 @@ impl Playing {
     /// clouds aged to the moment.
     fn draw_grenades(&mut self, tape: &Tape, dt: f32) {
         let tick = self.playback.others_tick();
-        let mut parent = self.root.clone().upcast::<Node>();
+        let mut parent = self.cast.root.clone().upcast::<Node>();
         self.grenades.begin();
         for g in tape.grenades_at(tick) {
             let key = (Some(g.owner), g.shot);
@@ -431,19 +510,21 @@ impl Playing {
     }
 
     /// Takes the replay away: its players and the bodies they left, and
-    /// shows the bodies that were lying in the world again.
-    pub fn stop(mut self) {
-        for (_, body) in &mut self.bodies {
-            body.bind_mut().release_bodies();
+    /// shows the bodies that were lying in the world again. The cast is ready
+    /// for the next one.
+    pub fn stop(mut self) -> Cast {
+        for copy in &mut self.cast.copies {
+            copy.node.bind_mut().release_bodies();
         }
         self.grenades.clear();
-        let tree = self.root.get_tree();
+        let tree = self.cast.root.get_tree();
         CorpseYard::of(&tree).bind_mut().clear_replay_weapons();
-        self.root.queue_free();
+        self.cast.strike();
         for corpse in &mut self.hidden_corpses {
             if corpse.is_instance_valid() {
                 corpse.set_visible(true);
             }
         }
+        self.cast
     }
 }

@@ -191,7 +191,7 @@ pub struct NetClient {
     /// The killcam the server sent last, with the time it arrived, until
     /// it starts playing.
     killcam: Option<(Killcam, f64)>,
-    /// The players made so far for that killcam.
+    /// The players killcams are drawn with, while none plays.
     killcam_cast: Option<Cast>,
     /// The killcam playing.
     playing: Option<Playing>,
@@ -2022,11 +2022,21 @@ impl NetClient {
                 self.killcam = None;
                 self.start_killcam(&pending);
             } else if let Some(mut cast) = self.take_cast() {
-                cast.prepare(&pending, &self.tape, dt, |id, parent| {
-                    self.killcam_copy(id, parent)
-                });
+                cast.prepare(
+                    &pending,
+                    &self.tape,
+                    dt,
+                    |parent| self.killcam_copy(parent),
+                    |id, copy| self.dress_copy(id, copy),
+                );
                 self.killcam_cast = Some(cast);
             }
+        } else if self.playing.is_none()
+            && self.nobody_moves()
+            && let Some(mut cast) = self.take_cast()
+        {
+            cast.stock(dt, |parent| self.killcam_copy(parent));
+            self.killcam_cast = Some(cast);
         }
         let Some(playing) = &mut self.playing else {
             return;
@@ -2060,9 +2070,13 @@ impl NetClient {
         let Some(cast) = self.take_cast() else {
             return;
         };
-        let playing = Playing::start(killcam, &self.tape, cast, |id, parent| {
-            self.killcam_copy(id, parent)
-        });
+        let playing = Playing::start(
+            killcam,
+            &self.tape,
+            cast,
+            |parent| self.killcam_copy(parent),
+            |id, copy| self.dress_copy(id, copy),
+        );
         for remote in &mut self.remotes {
             remote.node.set_visible(false);
             remote.node.bind_mut().set_muted(true);
@@ -2073,19 +2087,28 @@ impl NetClient {
         self.signals().killcam_started().emit(&info);
     }
 
-    /// The players made ready for the waiting killcam, or an empty cast.
+    /// The players killcams are drawn with, or an empty cast.
     fn take_cast(&mut self) -> Option<Cast> {
-        self.killcam_cast.take().or_else(|| {
+        self.killcam_cast.take().filter(Cast::is_valid).or_else(|| {
             let mut parent = self.base().get_parent()?;
             Some(Cast::new(&mut parent))
         })
     }
 
+    /// The countdown to a match, or a round's freeze: a longer frame costs
+    /// nobody anything.
+    fn nobody_moves(&self) -> bool {
+        self.match_phase == Some(Phase::Countdown)
+            || self.round.is_some_and(|r| r.phase == RoundPhase::Freeze)
+    }
+
     /// Forgets the killcam waiting to start.
     fn drop_killcam(&mut self) {
         self.killcam = None;
-        if let Some(cast) = self.killcam_cast.take() {
-            cast.dismiss();
+        if let Some(cast) = &mut self.killcam_cast
+            && cast.is_valid()
+        {
+            cast.strike();
         }
     }
 
@@ -2093,7 +2116,7 @@ impl NetClient {
         let Some(playing) = self.playing.take() else {
             return;
         };
-        playing.stop();
+        self.killcam_cast = Some(playing.stop());
         self.playing_kind = None;
         if let Some(player) = &mut self.player {
             player.bind_mut().set_killcam(None);
@@ -2105,24 +2128,24 @@ impl NetClient {
         self.signals().killcam_ended().emit();
     }
 
-    /// A killcam's copy of player `id` (ourselves included) under `parent`,
-    /// named and in the colours we see them in.
-    fn killcam_copy(&self, id: u8, parent: &mut Gd<Node>) -> Option<Gd<RemotePlayer>> {
+    /// A new player for the killcams' cast, under `parent`.
+    fn killcam_copy(&self, parent: &mut Gd<Node>) -> Option<Gd<RemotePlayer>> {
         let scene = self.remote_player_scene.as_ref()?;
-        let mut node = scene.instantiate()?.try_cast::<RemotePlayer>().ok()?;
-        node.set_name(&format!("KillcamPlayer{id}"));
+        let node = scene.instantiate()?.try_cast::<RemotePlayer>().ok()?;
         parent.add_child(&node);
+        Some(node)
+    }
+
+    /// Names a killcam's copy of player `id` (ourselves included) and gives it
+    /// the colours we see them in.
+    fn dress_copy(&self, id: u8, copy: &mut Gd<RemotePlayer>) {
+        copy.set_name(&format!("KillcamPlayer{id}"));
         let entry = self.roster.iter().find(|e| e.id == id);
         let friendly =
             Some(id) == self.player_id || entry.is_some_and(|e| Some(e.team) == self.local_team());
-        {
-            let mut copy = node.bind_mut();
-            if let Some(entry) = entry {
-                copy.set_display_name(&entry.name);
-            }
-            copy.set_friendly(friendly);
-        }
-        Some(node)
+        let mut copy = copy.bind_mut();
+        copy.set_display_name(entry.map_or("", |e| e.name.as_str()));
+        copy.set_friendly(friendly);
     }
 
     fn spawn_remote(&mut self, id: u8) -> Option<Gd<RemotePlayer>> {
@@ -2208,7 +2231,10 @@ impl NetClient {
         self.stop_killcam();
         self.roster.clear();
         self.tape.clear();
-        self.drop_killcam();
+        self.killcam = None;
+        if let Some(cast) = self.killcam_cast.take() {
+            cast.dismiss();
+        }
         self.match_phase = None;
         self.match_period = Period::Regulation;
         self.match_clock = MatchClock::None;
