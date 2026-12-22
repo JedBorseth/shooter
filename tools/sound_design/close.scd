@@ -1,8 +1,7 @@
 // Sounds a ranked player hears at arm's length: a frag from pin to blast, boots
 // on Breakwater's stairs and catwalks, their own breath, and the rifle going
-// down as they sprint. See engine.scd for
-// what a layer can say, and tools/build_sound_design.py for where each
-// recording comes from. Slices were picked by measurement: clean hits (quiet
+// down as they sprint. See engine.scd for what a layer can say, and close.toml
+// for where each recording comes from. Slices were picked by measurement: clean hits (quiet
 // just before them) with the band each layer is there for.
 
 thisProcess.argv[0].load;
