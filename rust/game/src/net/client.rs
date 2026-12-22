@@ -1287,6 +1287,10 @@ impl NetClient {
             "loss_percent",
             (loss * 100.0).max(f64::from(self.loss_percent)),
         );
+        d.set(
+            "send_share",
+            self.server.as_ref().map_or(1.0, transport::send_share),
+        );
         d.set("snapshots", self.stats.snapshots);
         d.set("decode_errors", self.stats.decode_errors);
         d.set("late_snapshots", self.stats.late_snapshots);

@@ -101,8 +101,12 @@ impl InputQueue {
     }
 
     /// The server lost `ticks` ticks to a stall of its own, while the client
-    /// kept playing: that many inputs may drain on top of one per tick.
+    /// kept playing: that many inputs may drain on top of one per tick. Called
+    /// every tick, nearly always with 0, which must not put off the expiry.
     pub fn owe(&mut self, ticks: u32) {
+        if ticks == 0 {
+            return;
+        }
         self.credit.owed = (self.credit.owed + ticks).min(MAX_OWED);
         self.credit.stall = (self.credit.stall + ticks).min(MAX_OWED);
         self.credit.settled = 0;
@@ -485,7 +489,11 @@ mod tests {
         let mut seq = 1;
         play(&mut q, &mut seq, 60, |_| true);
         q.owe(MAX_OWED);
-        play(&mut q, &mut seq, SETTLED_TICKS + 1, |_| true);
+        for _ in 0..=SETTLED_TICKS {
+            // The server reports its lost ticks every tick, 0 of them now.
+            q.owe(0);
+            play(&mut q, &mut seq, 1, |_| true);
+        }
         assert_eq!((q.credit.owed, q.stall()), (0, 0));
     }
 

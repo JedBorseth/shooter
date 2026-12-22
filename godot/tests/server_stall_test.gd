@@ -6,7 +6,9 @@ extends SceneTree
 ##
 ## - the inputs waiting on the server drain back to where they were within two
 ##   seconds, instead of making every later shot arrive late;
-## - the player is not pulled back: every input the client played is run.
+## - the player is not pulled back: every input the client played is run;
+## - ENet, which takes the freeze for a congested network, drops nothing of
+##   what it is asked to send.
 ##
 ## A client that freezes instead must recover the same way, and a network that
 ## drops everything for a moment must not leave the other players drawn further
@@ -156,6 +158,7 @@ func _stall(seconds: float, usual: int) -> void:
 	OS.execute("kill", ["-CONT", str(_server_pid)])
 	await _seconds(0.05)
 	var peak := int(_client.stats().pending_inputs)
+	var share := float(_client.stats().send_share)
 	Input.action_release("move_forward")
 	await _seconds(DRAIN_SECONDS - 0.05)
 	var after := await _standing(0.5)
@@ -169,6 +172,8 @@ func _stall(seconds: float, usual: int) -> void:
 		_player.global_position.distance_to(from) > 1.0,
 		"%.1f s: the player keeps walking" % seconds
 	)
+	share = minf(share, float(stats.send_share))
+	_check(share == 1.0, "%.1f s: every input packet is sent, %.2f of them" % [seconds, share])
 	var made := int(stats.corrections) - corrections
 	_check(made == 0, "%.1f s: nothing pulls the player back, %d corrections" % [seconds, made])
 	_check(

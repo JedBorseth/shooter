@@ -120,7 +120,7 @@ queue always drains back to its usual two or three inputs, whoever stalled:
 | What stalled | What happens | What it costs the player |
 | --- | --- | --- |
 | The network, up to a quarter second | The ticks without an input are banked as credit, and the backlog drains three a tick | Nothing |
-| The server | It measures the ticks it lost on its own clock (`StallMeter`) and owes every client that many inputs, up to 2 s (`InputQueue::owe`). What a client does not need expires once its queue is short | Nothing: every input is run, and rewinds and view-tick checks allow for the delay (`lag::Link::stall`) |
+| The server | It measures the ticks it lost on its own clock (`StallMeter`) and owes every client that many inputs, up to 2 s (`InputQueue::owe`). What a client does not need expires once its queue has been short for a quarter second | Nothing: every input is run, and rewinds and view-tick checks allow for the delay (`lag::Link::stall`) |
 | The client's game | The engine plays at most 8 of the missed ticks and drops the rest, so no backlog forms | The time it was frozen |
 | The network for longer, or a client whose clock runs fast | Nobody owes these inputs. Once a backlog has stood for a quarter second, the server skips one input a tick, never one a button changes on, until it is gone | A small correction for each |
 
@@ -129,6 +129,18 @@ than the quarter-second bank, so a lag switch or a sped-up client still gets
 one input a tick (`faked_stalls_gain_nothing_over_time`). After a 2 s server
 stall with 30 ms each way, jitter, and 2% loss, 252 waiting inputs drain in
 about a second with no correction (`server_stall_test`).
+
+ENet must send what it is given for this to hold. By default it takes slow
+acknowledgements for a congested link and drops unreliable packets on purpose,
+up to 31 in 32 (its packet throttle). A frozen server acknowledges nothing, so a
+freeze of half a second could set that off. Each packet repeats only the last 24
+inputs, so inputs were lost for good and the player was pulled back, by up to 92
+cm at a time in tests on a busy machine. Both ends therefore turn the throttle
+off when they connect (`never_throttle` in `transport.rs`): the traffic is small
+and steady, and dropping it helps nobody. `send_share` in `NetClient.stats` is
+the share ENet sends, always 1. The Rust test `server_stall` plays hundreds of
+seeds of freezes, second hitches, 30 to 80 ms each way, jitter and loss against
+the queue and the meter, and shows what the throttle would lose.
 
 A game frozen for more than a second gets everything it missed at once. The
 server, hearing no acknowledgement, went on building on the last one for 64
@@ -380,8 +392,9 @@ assistance subtle enough to look human. Both need data the server does not have,
 | Test | Checks |
 | --- | --- |
 | `cargo test` in `rust/` | The protocol (round trips, and garbage that must never panic), delta coding, prediction, interpolation, lag compensation, sub-tick checks, the input queue, and the integrity heuristics |
+| `rust/sim/tests/server_stall.rs` | A frozen server never costs an input: 300 seeds of four freezes of 0.1 to 2 s, each with a second hitch, uneven server frames, 30 to 80 ms each way, up to 20 ms of jitter and 2% loss (`STALL_SEEDS` for more) |
 | `godot/tests/net_test.gd` | A server process with a bot, joined through 40 ms of latency, 15 ms of jitter, and 5% loss: the client joins, plays Team Deathmatch, interpolates the bot, kills it through lag compensation, and predicts its own movement without corrections |
-| `godot/tests/server_stall_test.gd` | The server frozen for 0.2, 0.6, and 2 s, and then the client: the inputs waiting drain within two seconds and nothing pulls the player back. A client frozen for 3 s is back in step at once and decodes every snapshot that is news |
+| `godot/tests/server_stall_test.gd` | The server frozen for 0.2, 0.6, and 2 s, and then the client: the inputs waiting drain within two seconds, nothing pulls the player back, and ENet drops nothing. A client frozen for 3 s is back in step at once and decodes every snapshot that is news |
 | `godot/tests/subtick_test.gd` | A click between ticks fires from the view at the click; held fire and flicks that the tick never passed through do not |
 | `godot/tests/hitbox_fit_test.gd` | Hit zones stay on the animated body in every state |
 | `godot/tests/integrity_test.gd` | Hard bots raise no flag; a flooding client and a garbage client are disconnected |

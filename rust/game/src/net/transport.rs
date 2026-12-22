@@ -35,7 +35,10 @@ pub fn service(host: &mut Gd<ENetConnection>, events: &mut Vec<NetEvent>) {
         };
         let peer = event.at(1).try_to::<Gd<ENetPacketPeer>>().ok();
         match (kind, peer) {
-            (EventType::CONNECT, Some(peer)) => events.push(NetEvent::Connect(peer)),
+            (EventType::CONNECT, Some(mut peer)) => {
+                never_throttle(&mut peer);
+                events.push(NetEvent::Connect(peer));
+            }
             (EventType::DISCONNECT, Some(peer)) => events.push(NetEvent::Disconnect(peer)),
             (EventType::RECEIVE, Some(mut peer)) => {
                 let packet = peer.get_packet().to_vec();
@@ -46,6 +49,32 @@ pub fn service(host: &mut Gd<ENetConnection>, events: &mut Vec<NetEvent>) {
             _ => {}
         }
     }
+}
+
+/// Turns off ENet's packet throttle, for both directions. When reliable packets
+/// come back slower than usual, ENet takes the link for congested and drops
+/// unreliable packets instead of sending them, up to 31 in 32. A server that
+/// freezes for half a second looks just like that, and so does a player whose
+/// ping jumps. Our packets are small, steady, and time-critical, and each
+/// repeats only the last [`MAX_INPUTS_PER_PACKET`] inputs, so the throttle
+/// saved nothing and lost inputs (`shooter_sim`'s `server_stall` test).
+///
+/// [`MAX_INPUTS_PER_PACKET`]: shooter_sim::net::protocol::MAX_INPUTS_PER_PACKET
+fn never_throttle(peer: &mut Gd<ENetPacketPeer>) {
+    const INTERVAL_MS: i32 = 5000;
+    let all = ENetPacketPeer::PACKET_THROTTLE_SCALE;
+    // Never slower (deceleration 0), and straight back to everything.
+    peer.throttle_configure(INTERVAL_MS, all, 0);
+}
+
+/// The share of unreliable packets ENet sends rather than drops: 1, always
+/// ([`never_throttle`]). 1 once the peer has gone.
+pub fn send_share(peer: &Gd<ENetPacketPeer>) -> f64 {
+    if !peer.is_active() {
+        return 1.0;
+    }
+    peer.get_statistic(PeerStatistic::PACKET_THROTTLE)
+        / f64::from(ENetPacketPeer::PACKET_THROTTLE_SCALE)
 }
 
 /// Sends unreliable and unsequenced: late snapshots and inputs are worthless,
