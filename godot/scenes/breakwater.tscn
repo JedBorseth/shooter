@@ -877,7 +877,7 @@ adjustment_saturation = 1.08
 
 [node name="Breakwater" type="Node3D"]
 script = ExtResource("20_level")
-metadata/layout_hash = "5bf07107162c8ad3"
+metadata/layout_hash = "eef9ed84c2a29f93"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env")
@@ -6136,43 +6136,43 @@ light_size = 0.4
 [node name="SpawnPoints" type="Node3D" parent="."]
 
 [node name="Team0_00" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-37, 0.05, 2.4)
-rotation = Vector3(0, -1.5708, 0)
+position = Vector3(-37, 0.05, 1.8)
+rotation = Vector3(0, -1.3963, 0)
 metadata/team = 0
 metadata/area = "west gate"
 
 [node name="Team0_01" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-37, 0.05, -2.2)
-rotation = Vector3(0, -2.0944, 0)
+position = Vector3(-37, 0.05, -1.8)
+rotation = Vector3(0, -2.1817, 0)
 metadata/team = 0
 metadata/area = "west gate"
 
 [node name="Team0_02" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-35, 0.05, 2)
-rotation = Vector3(0, -1.8326, 0)
+position = Vector3(-37, 0.05, 4.2)
+rotation = Vector3(0, -1.6581, 0)
 metadata/team = 0
 metadata/area = "west gate"
 
 [node name="Team0_03" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-35.1, 0.05, -2.6)
-rotation = Vector3(0, -2.3562, 0)
+position = Vector3(-37, 0.05, -4)
+rotation = Vector3(0, -2.2689, 0)
 metadata/team = 0
 metadata/area = "west gate"
 
 [node name="Team0_04" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-36, 0.05, 3.9)
-rotation = Vector3(0, -1.5708, 0)
+position = Vector3(-35, 0.05, 2)
+rotation = Vector3(0, -1.3963, 0)
 metadata/team = 0
 metadata/area = "west gate"
 
 [node name="Team0_05" type="Marker3D" parent="SpawnPoints"]
 position = Vector3(-39.4, 0.05, -2.6)
-rotation = Vector3(0, -1.8326, 0)
+rotation = Vector3(0, -2.0944, 0)
 metadata/team = 0
 metadata/area = "west gate"
 
 [node name="Team0_06" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-36.6, 0.05, -4.6)
+position = Vector3(-35.1, 0.05, -2.9)
 rotation = Vector3(0, -2.3562, 0)
 metadata/team = 0
 metadata/area = "west gate"
@@ -6268,43 +6268,43 @@ metadata/team = 0
 metadata/area = "west tank farm"
 
 [node name="Team1_00" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(37, 0.05, -2.4)
-rotation = Vector3(0, 1.5708, 0)
+position = Vector3(37, 0.05, -1.8)
+rotation = Vector3(0, 1.7453, 0)
 metadata/team = 1
 metadata/area = "east gate"
 
 [node name="Team1_01" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(37, 0.05, 2.2)
-rotation = Vector3(0, 1.0472, 0)
+position = Vector3(37, 0.05, 1.8)
+rotation = Vector3(0, 0.9599, 0)
 metadata/team = 1
 metadata/area = "east gate"
 
 [node name="Team1_02" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(35, 0.05, -2)
-rotation = Vector3(0, 1.309, 0)
+position = Vector3(37, 0.05, -4.2)
+rotation = Vector3(0, 1.4835, 0)
 metadata/team = 1
 metadata/area = "east gate"
 
 [node name="Team1_03" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(35.1, 0.05, 2.6)
-rotation = Vector3(0, 0.7854, 0)
+position = Vector3(37, 0.05, 4)
+rotation = Vector3(0, 0.8727, 0)
 metadata/team = 1
 metadata/area = "east gate"
 
 [node name="Team1_04" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(36, 0.05, -3.9)
-rotation = Vector3(0, 1.5708, 0)
+position = Vector3(35, 0.05, -2)
+rotation = Vector3(0, 1.7453, 0)
 metadata/team = 1
 metadata/area = "east gate"
 
 [node name="Team1_05" type="Marker3D" parent="SpawnPoints"]
 position = Vector3(39.4, 0.05, 2.6)
-rotation = Vector3(0, 1.309, 0)
+rotation = Vector3(0, 1.0472, 0)
 metadata/team = 1
 metadata/area = "east gate"
 
 [node name="Team1_06" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(36.6, 0.05, 4.6)
+position = Vector3(35.1, 0.05, 2.9)
 rotation = Vector3(0, 0.7854, 0)
 metadata/team = 1
 metadata/area = "east gate"
@@ -6491,11 +6491,11 @@ shape = SubResource("SiteCrate")
 [node name="Spawns" type="Node3D" parent="."]
 
 [node name="West" type="Marker3D" parent="Spawns"]
-position = Vector3(-37, 0.05, 2.4)
+position = Vector3(-37, 0.05, 1.8)
 rotation = Vector3(0, -1.5708, 0)
 
 [node name="East" type="Marker3D" parent="Spawns"]
-position = Vector3(37, 0.05, -2.4)
+position = Vector3(37, 0.05, -1.8)
 rotation = Vector3(0, 1.5708, 0)
 
 [node name="BotLanes" type="Node3D" parent="."]
@@ -6818,7 +6818,7 @@ outdoor_db = -15
 indoor_db = -14
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
-position = Vector3(-37, 0.05, 2.4)
+position = Vector3(-37, 0.05, 1.8)
 rotation = Vector3(0, -1.5708, 0)
 
 [node name="HUD" parent="." instance=ExtResource("19_hud")]

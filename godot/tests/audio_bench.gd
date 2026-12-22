@@ -42,6 +42,7 @@ var _level: Node3D
 var _player: FpsPlayer
 var _remote: RemotePlayer
 var _shots := 0
+var _wounded := false
 
 
 func _initialize() -> void:
@@ -108,11 +109,17 @@ func _all() -> void:
 	await _own_steps("own_walk", false)
 	for d: int in [5, 10, 20]:
 		await _under_fire("enemy_sprint_%02dm_under_fire" % d, d)
+		await _hurt("enemy_sprint_%02dm_hurt" % d, d, false)
+		await _hurt("enemy_sprint_%02dm_hurt_under_fire" % d, d, true)
 	for d: int in [5, 20, 50, 100]:
 		for gun: String in ["m4", "m4+suppressor", "pdw9", "ak47"]:
 			await _shoot("enemy_%s_%03dm" % [gun.replace("+suppressor", "_sup"), d], gun, d, false)
 	await _own_fire("own_m4", "m4")
 	await _own_fire("own_m4_sup", "m4+suppressor")
+	var steel := _solid(HOME + Vector3(0, 1.5, -2), Vector3(6, 4, 0.2))
+	steel.set_meta("surface", "metal")
+	await _own_fire("own_m4_steel_02m", "m4")
+	steel.queue_free()
 	await _handling("enemy_reload_05m", "m4", true)
 	await _handling("enemy_switch_05m", "m4", false)
 	await _shoot("enemy_m40_05m", "m40", 5, true)
@@ -170,6 +177,9 @@ func _steps(
 	_player.teleport(HOME, 0.0)
 	var floor_body := _solid(at + Vector3(0, -0.1, 0), Vector3(5, 0.2, 5)) if at.y != 0.0 else null
 	_spawn(friendly)
+	if _wounded:
+		# Health comes back 4 s after a hit, as the recording ends.
+		_player.take_damage(80.0, HOME + Vector3.BACK * 5.0)
 	var state := {"t": 0.0}
 	var tick := func(dt: float) -> void:
 		state.t += dt
@@ -221,6 +231,20 @@ func _under_fire(case: String, distance: float) -> void:
 	Input.action_release("fire")
 	process_frame.disconnect(_player.refill_all_ammo)
 	await _seconds(3.0)
+
+
+## The same enemy while the player is nearly dead, so the heart races and the
+## breath gasps; `firing` empties the M4 over it too.
+func _hurt(case: String, distance: float, firing: bool) -> void:
+	if not _wanted(case):
+		return
+	_wounded = true
+	if firing:
+		await _under_fire(case, distance)
+	else:
+		await _steps(case, Vector3(0.7, 0, -0.7) * distance, 7.4, true, 0, false)
+	_wounded = false
+	await _seconds(6.0)
 
 
 func _own_fire(case: String, weapon: String) -> void:

@@ -26,7 +26,8 @@ The layout is `godot/default_bus_layout.tres`.
 | FootstepsTeam | FootstepsOwn | The same from teammates, with the weight taken out (a 250 Hz high-pass and 6 dB off above 2.5 kHz), so with friendly fire on a teammate is light scuffs where an enemy is boots. |
 | Ambience | Master | Beds, prop hums, one-shots. `GunfireDuck`, a compressor keyed from Weapons (threshold -30 dB, ratio 6, 600 ms release), pulls it down under gunfire. |
 | UI | Master | Menus, hit markers, medals, match stings, mode calls. |
-| Player | Master | Your own breath, heartbeat, being hit, death. |
+| Player | Master | Your own heartbeat, being hit, death. |
+| Breath | Player | Your own breath. Ducked by enemy steps. |
 
 Buses made at runtime:
 
@@ -61,6 +62,7 @@ amplifier of the environment's own (`PriorityDuck`) so the sliders stay as set:
 | WeaponsDistant | 6 dB | 4 dB |
 | WeaponTails | | 4 dB, and 12 dB more above 900 Hz |
 | Casings | | 9 dB |
+| Breath | | 8 dB, and 8 dB more above 900 Hz |
 | Ambience | (its own compressor) | 8 dB |
 
 - **Close gunfire** (`request_duck`): your own shot at full strength, anyone
@@ -91,6 +93,37 @@ shooting to listen. The reference is Black Ops 6, whose mix gives every sound a
 and lifts an enemy closing on you over the clutter. The steps' own level and range
 stay as they are: Modern Warfare 4's beta turned both down for being too much.
 Activision publishes no figures, so the sizes here are ours.
+
+**Steps while hurt.** Below 40% health the heart beats and below 35% you gasp for
+air, just when you listen hardest. The breath sits in a step's band, so it gives
+way (the Breath row above). In 1 to 8 kHz it measures -48 dBFS (it was -36)
+against -33, -35, and -43 for an enemy sprinting 5, 10, and 20 m away.
+
+**The mix as a whole.** `audio_bench.py match` checks a recorded 4v4 Hardpoint
+(`godot/tests/record_match_audio.gd`, hard bots) and its busiest 10 seconds.
+Before impacts had a ceiling, then two matches after:
+
+| | Before | After |
+| --- | --- | --- |
+| Effects against Weapons, whole match | +5.5 LU | -1.3, -2.6 LU |
+| Busiest 10 s | -16.0 LUFS | -19.6, -20.5 LUFS |
+| Highest true peak there | -0.2 dBTP | -0.5, -1.6 dBTP |
+| Peak going into the limiter | +5.6 dBFS | +0.2, -1.6 dBFS |
+| Limiter takes off over 1 dB | 22% of the time | under 1% |
+| Steps over everything else, in the gaps | +7.1 dB | +10.3, +8.5 dB |
+
+Each sound a player must not miss stands this far over those seconds in its
+clearest third of an octave, at the median and at the worst tenth of moments
+(the lower of the two matches):
+
+| Sound | Median | Worst tenth |
+| --- | --- | --- |
+| Hit, headshot, kill | +25, +22, +22 dB | +10, +13, +13 dB |
+| Low ammo (the last rounds' ring) | +18 dB | +7 dB |
+| Next hill | +24 dB | +14 dB |
+| Bomb planted | +18 dB | +5 dB |
+| Bomb beep at 5 m, 15 m | +40, +30 dB | +31, +21 dB |
+| Grenade bounce at 4 m, 8 m | +26, +20 dB | +15, +9 dB |
 
 Being shot never dulls your hearing: there is no low-pass on the world at low
 health and no ringing after a hit, so footsteps and gunfire stay as clear as at
@@ -273,7 +306,9 @@ Another player's shot then only gets quieter with distance (LUFS over its loudes
 `layers` skips the near layers of a four-space gun and keeps its close layer and
 tails; `mech` writes no mechanical layer for one (the action is in its
 recording). Each layer picks from up to eight numbered takes and never plays the
-same take twice running (`audio::variations`). Older layered guns (`snap`,
+same take twice running (`audio::variations`). Your gun, and each player's steps
+and handling, remember their own last take; other players' shots share one memory
+for each gun. Older layered guns (`snap`,
 `body`, `tail`, `tail_indoor`, `mech`) still play if a folder has them.
 
 A suppressor takes 14 dB off the close layer and 12 off every tail, and 10 more
@@ -513,7 +548,9 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
 - **Impact.** Within 40 m of the listener, an impact plays at the hit from the
   surface's own set of eight takes (flesh for a hit zone). Metal, concrete, and
   tile ricochet 15% of the time. The local player's own impacts use the same
-  pool.
+  pool. Within 13 m an impact gets no louder (`IMPACT_CEILING_DB`, -10 dB):
+  without that, a burst into steel 2 m away was 10 dB louder than the gun, and
+  Effects, not Weapons, was the loudest thing in a match.
 
 `tools/build_world_audio.py bullets` synthesizes the cracks: a shock wave is
 simple enough to draw. Whizzes and ricochets are recordings
@@ -722,6 +759,9 @@ Domination's flag calls play a two-tone radio chirp (`ui/hardpoint_call.ogg`;
 both pitch it down for bad news). In Hardpoint it is high when your team takes
 the zone, low when the enemy takes it or you lose it, doubled when it is
 contested, and plain when it moves, so the state is heard without looking up.
+For 4 s after any call the zone changing hands is written but not heard: a fight
+over the hill flips it every couple of seconds (45 chirps in 105 s of a bot
+match), and the call that the hill is moving has to stand out.
 There is no announcer voice: no CC0 recordings good enough were
 found.
 

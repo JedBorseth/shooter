@@ -101,7 +101,7 @@ use shooter_sim::weapon::{self, CombatEvent, CombatState, WeaponId};
 use shooter_sim::{Vec2, Vec3, rng};
 
 use super::bots::{
-    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotSmoke, BotWorld,
+    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotSmoke, BotWorld, FragOut,
     ObjectiveKind, RadarDot, THROW_CHECKS_PER_TICK, bake_area,
 };
 use super::match_log::{MatchLog, RoundLog};
@@ -359,6 +359,8 @@ pub struct NetServer {
     smokes: Vec<HangingSmoke>,
     /// From when each team's bots may throw smoke again.
     smoke_from: [Tick; tdm::TEAM_COUNT],
+    /// The frags bots have out, for their teammates to keep clear of.
+    frags_out: Vec<FragOut>,
     /// The latest kill of the match (or the Search and Destroy round), for
     /// the killcam that ends it.
     last_kill: Option<KillRecord>,
@@ -2001,6 +2003,7 @@ impl NetServer {
         self.grenades.clear();
         self.smokes.clear();
         self.smoke_from = [0; tdm::TEAM_COUNT];
+        self.frags_out.clear();
         let mut slots = [0; tdm::TEAM_COUNT];
         let mut order: Vec<(Team, u8)> = self.avatars.iter().map(|a| (a.team, a.id)).collect();
         order.sort_unstable();
@@ -2281,6 +2284,7 @@ impl NetServer {
                 team: a.team,
                 alive: a.predicted.state.alive(),
                 feet: to_godot(a.predicted.position),
+                velocity: a.predicted.state.movement.velocity,
                 crouch: a.predicted.state.movement.crouch,
                 lane: a.brain.as_ref().and_then(|b| b.lane()),
                 perks: a.predicted.state.perks,
@@ -2397,6 +2401,7 @@ impl NetServer {
                             lanes: &self.bot_lanes,
                             grenades: &bot_grenades,
                             smoke_from: &mut self.smoke_from,
+                            frags_out: &mut self.frags_out,
                             smokes: &smokes,
                             throw_checks: &mut throw_checks,
                             radar: bot_radar

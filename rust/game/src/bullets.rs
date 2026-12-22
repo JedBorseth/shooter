@@ -65,6 +65,9 @@ const SUBSONIC_SPEED: f32 = 330.0;
 const IMPACT_HEARING: f32 = 40.0;
 /// Positional voices for impacts and ricochets, and for near misses.
 pub const IMPACT_VOICES: usize = 10;
+/// The loudest an impact plays (dB), however close: an impact is as loud here as
+/// at 13 m. Without it a burst into a wall 2 m away is 10 dB over the gun.
+const IMPACT_CEILING_DB: f32 = -10.0;
 const FLYBY_VOICES: usize = 2;
 /// Sounds waiting for their bullet to arrive, at most.
 const PENDING_MAX: usize = 16;
@@ -171,7 +174,8 @@ impl INode3D for ShotTracer {
         // Positional players that stay where they are put.
         self.base_mut().set_as_top_level(true);
         for i in 0..IMPACT_VOICES {
-            let player = self.voice(&format!("Impact{i}"), 5.0);
+            let mut player = self.voice(&format!("Impact{i}"), 5.0);
+            player.set_max_db(IMPACT_CEILING_DB);
             self.impacts.push(player);
         }
         for i in 0..FLYBY_VOICES {

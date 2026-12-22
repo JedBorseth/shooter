@@ -43,6 +43,12 @@ class LayoutTests(unittest.TestCase):
         self.assertGreaterEqual(checks.check_home_perches(), 15)
         self.assertGreaterEqual(checks.check_incursions(), 8)
 
+    def test_spawn_areas_open_onto_a_way_out(self):
+        checks.check_spawn_areas()
+
+    def test_a_team_starts_in_a_line(self):
+        checks.check_start_spawns()
+
     def test_hardpoint_rotation_moves(self):
         checks.check_hardpoint_hops()
 

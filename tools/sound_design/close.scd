@@ -72,7 +72,7 @@ thisProcess.argv[0].load;
 };
 4.do { |i|
 	~render.("frag_close_%".format(i + 1), ~blast.(i, false),
-		(dur: 2.6, thresh: 0.4, ratio: 0.55, clampTime: 0.012, relaxTime: 0.15, drive: 1));
+		(dur: 2.6, thresh: 0.4, ratio: 0.55, clampTime: 0.012, relaxTime: 0.15, drive: 2));
 	~render.("frag_indoor_%".format(i + 1), ~blast.(i, true),
 		(dur: 2.6, thresh: 0.4, ratio: 0.55, clampTime: 0.012, relaxTime: 0.15, drive: 1,
 			space: \kiln, spaceDb: -9));

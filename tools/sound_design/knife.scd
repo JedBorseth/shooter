@@ -31,7 +31,7 @@ thisProcess.argv[0].load;
 		(src: \stab, start: p[1] - 0.02, dur: 0.24, at: 0.004, db: -2, hp: 150, punch: 0.2,
 			speed: [1, 0.93, 0.97, 1.04][i], rel: 0.12),
 		(src: \leek, start: p[2] - 0.01, dur: 0.14, at: 0.002, db: -11, hp: 900, rel: 0.08)
-	], (thresh: 0.35, ratio: 0.55, clampTime: 0.003, drive: 2));
+	], (thresh: 0.35, ratio: 0.55, clampTime: 0.003, drive: 4));
 };
 
 "DONE".postln;

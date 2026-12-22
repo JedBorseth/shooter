@@ -2,8 +2,8 @@ extends SceneTree
 ## Headless test of the RL-4's sounds (tools/build_launcher_audio.py): its
 ## own launch, mid, and far takes exist; the launch is layered like the other
 ## guns (snap, an outdoor tail, and an indoor tail), so it sounds like where
-## it is fired rather than always outdoors; and a rocket in flight carries
-## its motor's loop.
+## it is fired rather than always outdoors; each player's gun keeps its own
+## order of takes; and a rocket in flight carries its motor's loop.
 ## Run from the repo root:
 ## godot --headless --path godot --script res://tests/launcher_sounds_test.gd
 
@@ -38,6 +38,7 @@ func _run() -> void:
 		tail != null and snap != null and is_equal_approx(tail.volume_db, snap.volume_db),
 		"snap and tail play at the level they were split at"
 	)
+	await _keeps_its_own_order(snap)
 	view.queue_free()
 	await process_frame
 
@@ -52,6 +53,25 @@ func _run() -> void:
 	await process_frame
 	print("launcher sounds test: %d failure(s)" % _failures.size())
 	quit(1 if _failures.size() > 0 else 0)
+
+
+## A second player with the same gun shares its recordings, but not the memory of
+## which one played last: otherwise their shot lets yours repeat itself.
+func _keeps_its_own_order(snap: AudioStreamPlayer) -> void:
+	var other := VIEW.instantiate() as Node3D
+	root.add_child(other)
+	await process_frame
+	var others := other.get_node(^"GunshotSnap") as AudioStreamPlayer
+	var mine := snap.stream as AudioStreamRandomizer
+	var theirs := others.stream as AudioStreamRandomizer
+	_check(mine != theirs, "two players' guns each remember their own last take")
+	_check(mine.get_stream(0) == theirs.get_stream(0), "over the same loaded recordings")
+	_check(
+		mine.playback_mode == AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS,
+		"and never play one twice running"
+	)
+	other.queue_free()
+	await process_frame
 
 
 func _from_rl4(player: AudioStreamPlayer) -> bool:
