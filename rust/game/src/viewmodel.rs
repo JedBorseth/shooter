@@ -27,6 +27,7 @@ use crate::character::poser::Grips;
 use crate::character::poser::{Held, LadderLimbs};
 use crate::convert::to_godot;
 use crate::effects::{self, CombatEffects};
+use crate::engine_cache::{EngineCache, EngineCacheKey};
 use crate::gunfire::SUPPRESSED_DB;
 use crate::sights::{self, IronSights};
 use crate::spring::{Spring, damping_for, impulse_for_peak, smoothing};
@@ -2334,7 +2335,7 @@ fn casing_mesh(name: &str, shader: &Gd<Shader>) -> Option<Gd<Mesh>> {
     if name.is_empty() {
         return None;
     }
-    if let Some(mesh) = CASES.with(|c| c.borrow().get(name).cloned()) {
+    if let Some(mesh) = CASES.with_borrow(|c| c.get(name).cloned()) {
         return Some(mesh);
     }
     let root = try_load::<PackedScene>(CASINGS).ok()?.instantiate()?;
@@ -2354,7 +2355,7 @@ fn casing_mesh(name: &str, shader: &Gd<Shader>) -> Option<Gd<Mesh>> {
             mesh.surface_set_material(surface, &case);
         }
     }
-    CASES.with(|c| c.borrow_mut().insert(name.to_string(), mesh.clone()));
+    CASES.with_borrow_mut(|c| c.insert(name.to_string(), mesh.clone()));
     Some(mesh)
 }
 
@@ -2642,13 +2643,13 @@ pub fn base_weapon(id: WeaponId) -> WeaponId {
 thread_local! {
     /// First-person copies of shaders (`shader_variant`), by the path of the
     /// shader they copy and what was added.
-    static VARIANT_SHADERS: std::cell::RefCell<std::collections::HashMap<String, Gd<Shader>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static VARIANT_SHADERS: EngineCache<std::collections::HashMap<String, Gd<Shader>>> =
+        EngineCache::default();
     /// Fired-case meshes by name, shared by every weapon that ejects one.
-    static CASES: std::cell::RefCell<std::collections::HashMap<String, Gd<Mesh>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-    static WEAPON_SCENES: std::cell::RefCell<std::collections::HashMap<String, Gd<PackedScene>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static CASES: EngineCache<std::collections::HashMap<String, Gd<Mesh>>> =
+        EngineCache::default();
+    static WEAPON_SCENES: EngineCache<std::collections::HashMap<String, Gd<PackedScene>>> =
+        EngineCache::default();
 }
 
 const WEAPON_SCENE_DIR: &str = "res://scenes/weapons";
@@ -2727,12 +2728,6 @@ fn variant_code(code: &str, keyed: bool, clipped: bool) -> Option<String> {
     Some(code)
 }
 
-pub fn clear_cache() {
-    VARIANT_SHADERS.with_borrow_mut(|cache| cache.clear());
-    WEAPON_SCENES.with_borrow_mut(|cache| cache.clear());
-    CASES.with_borrow_mut(|cache| cache.clear());
-}
-
 /// Loads every weapon's view scene into the cache, as Call of Duty precaches
 /// the weapons a match can show when the map loads: a remote player's first
 /// switch to a weapon nobody had drawn yet otherwise loaded its scene mid-match
@@ -2748,7 +2743,7 @@ pub fn precache_weapon_scenes() {
 /// scene in that folder whose root `weapon` property is the key.
 pub fn weapon_scene(id: WeaponId) -> Option<Gd<PackedScene>> {
     let key = id.def().model_key().to_owned();
-    if let Some(scene) = WEAPON_SCENES.with(|c| c.borrow().get(&key).cloned()) {
+    if let Some(scene) = WEAPON_SCENES.with_borrow(|c| c.get(&key).cloned()) {
         return Some(scene);
     }
     let mut loader = godot::classes::ResourceLoader::singleton();
@@ -2765,7 +2760,7 @@ pub fn weapon_scene(id: WeaponId) -> Option<Gd<PackedScene>> {
             .filter_map(|f| try_load::<PackedScene>(&format!("{WEAPON_SCENE_DIR}/{f}")).ok())
             .find(|scene| scene_weapon_key(scene).as_deref() == Some(key.as_str()))
     }?;
-    WEAPON_SCENES.with(|c| c.borrow_mut().insert(key, scene.clone()));
+    WEAPON_SCENES.with_borrow_mut(|c| c.insert(key, scene.clone()));
     Some(scene)
 }
 

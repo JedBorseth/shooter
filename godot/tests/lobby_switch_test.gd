@@ -5,8 +5,10 @@ extends SceneTree
 ## while the teams stay four a side (a bot makes way and another fills in).
 ## Run from the repo root: godot --headless --path godot --script res://tests/lobby_switch_test.gd
 
-const REMOTE_PLAYER_SCENE := preload("res://scenes/remote_player.tscn")
-const ARENA_SCENE := preload("res://scenes/main.tscn")
+# Loaded once the test runs: this script loads before the autoloads the arena's
+# scripts name (`Settings`), and they would not compile.
+const REMOTE_PLAYER_SCENE := "res://scenes/remote_player.tscn"
+const ARENA_SCENE := "res://scenes/main.tscn"
 ## With us, four a side.
 const BOTS := 7
 ## Seconds of wall time the server process gets to start and let us join.
@@ -48,7 +50,7 @@ func _run() -> void:
 	if _server_pid <= 0:
 		_finish()
 		return
-	var main: Node = ARENA_SCENE.instantiate()
+	var main := (load(ARENA_SCENE) as PackedScene).instantiate()
 	root.add_child(main)
 	for node_name in ["Targets", "Sentry"]:
 		main.get_node(node_name).free()
@@ -57,7 +59,7 @@ func _run() -> void:
 	client.address = "127.0.0.1"
 	client.port = _port
 	client.player_path = player.get_path()
-	client.remote_player_scene = REMOTE_PLAYER_SCENE
+	client.remote_player_scene = load(REMOTE_PLAYER_SCENE)
 	client.player_name = "Swapper"
 	main.add_child(client)
 	await _wait_until(

@@ -12,6 +12,7 @@ mod button_modes;
 mod character;
 mod convert;
 mod effects;
+mod engine_cache;
 mod footsteps;
 mod grenade_hold;
 mod grenade_view;
@@ -64,9 +65,7 @@ mod entry {
                 crate::audio::stop_mixer_fence();
             }
             if matches!(stage, InitStage::MainLoop | InitStage::Scene) {
-                crate::viewmodel::clear_cache();
-                crate::sights::clear_cache();
-                crate::character::palette::clear_cache();
+                crate::engine_cache::clear_all();
             }
         }
     }

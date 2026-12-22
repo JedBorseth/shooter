@@ -12,7 +12,6 @@
 //! `y = 0`, `+X` right. The rear sight's aperture or notch and the front post's
 //! tip both sit on the sight line, so they line up exactly at full ADS.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
@@ -21,6 +20,8 @@ use godot::classes::{
     ArrayMesh, INode3D, Mesh, MeshInstance3D, Node3D, Shader, ShaderMaterial, StandardMaterial3D,
 };
 use godot::prelude::*;
+
+use crate::engine_cache::{EngineCache, EngineCacheKey};
 
 /// Sight colour: a dark matte phosphate finish, darker than the weapon body so
 /// the sight picture reads against it.
@@ -119,7 +120,7 @@ impl INode3D for IronSights {
         };
         // Every soldier carrying this weapon shares one mesh and its materials.
         let key = format!("{style:?} {params:?} {:?} {world}", self.glow);
-        let meshes = SIGHT_MESHES.with(|cache| cache.borrow().get(&key).cloned());
+        let meshes = SIGHT_MESHES.with_borrow(|cache| cache.get(&key).cloned());
         let (mesh, body) = meshes.unwrap_or_else(|| {
             let parts = style.build(&params);
             let mut mesh = parts_mesh(&parts, self.glow, style.glow_energy(), world, self.size);
@@ -142,7 +143,7 @@ impl INode3D for IronSights {
                 }
             }
             let meshes = (mesh, body);
-            SIGHT_MESHES.with(|cache| cache.borrow_mut().insert(key, meshes.clone()));
+            SIGHT_MESHES.with_borrow_mut(|cache| cache.insert(key, meshes.clone()));
             meshes
         });
         for (name, mesh) in [("SightMesh", Some(mesh)), (SIGHT_BODY, body)] {
@@ -1104,16 +1105,11 @@ type SightMeshes = (Gd<ArrayMesh>, Option<Gd<ArrayMesh>>);
 
 thread_local! {
     /// Built sights, keyed by everything that shapes them.
-    static SIGHT_MESHES: RefCell<HashMap<String, SightMeshes>> = RefCell::new(HashMap::new());
+    static SIGHT_MESHES: EngineCache<HashMap<String, SightMeshes>> = EngineCache::default();
     /// Cut copies of imported meshes, keyed by the source mesh and the cut boxes,
     /// so every soldier carrying a weapon shares one.
-    static CUT_MESHES: RefCell<HashMap<(InstanceId, String), Gd<ArrayMesh>>> =
-        RefCell::new(HashMap::new());
-}
-
-pub fn clear_cache() {
-    SIGHT_MESHES.with_borrow_mut(|cache| cache.clear());
-    CUT_MESHES.with_borrow_mut(|cache| cache.clear());
+    static CUT_MESHES: EngineCache<HashMap<(InstanceId, String), Gd<ArrayMesh>>> =
+        EngineCache::default();
 }
 
 /// Removes every triangle whose centre lies inside one of `boxes` from the
@@ -1125,10 +1121,10 @@ fn cut_meshes(root: &Gd<Node>, space: &Gd<Node3D>, boxes: &[Aabb]) {
         {
             let to_space = relative_transform(&instance.clone().upcast(), space);
             let key = (source.instance_id(), format!("{boxes:?}"));
-            let cut = CUT_MESHES.with(|cache| cache.borrow().get(&key).cloned());
+            let cut = CUT_MESHES.with_borrow(|cache| cache.get(&key).cloned());
             let cut = cut.unwrap_or_else(|| {
                 let mesh = cut_mesh(&source, to_space, boxes);
-                CUT_MESHES.with(|cache| cache.borrow_mut().insert(key, mesh.clone()));
+                CUT_MESHES.with_borrow_mut(|cache| cache.insert(key, mesh.clone()));
                 mesh
             });
             instance.set_mesh(&cut);
