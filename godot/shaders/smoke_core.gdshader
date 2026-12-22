@@ -7,8 +7,8 @@
 // cloud equally well, or not at all, with one of them inside it or both outside
 // (`smoke_depth.gdshaderinc`). Where the simulation says it blocks sight, the
 // pixel is wholly smoke (and `smoke_wall.gdshader`, drawn first, keeps what is
-// behind out of every other pass too). Nothing below that line may change it, and no colour
-// may depend on what stands in the smoke or behind it.
+// behind out of every other pass too). Nothing below that line may change it,
+// and no colour may depend on what stands in the smoke or behind it.
 //
 // How it looks comes from a cloud simulated in Blender
 // (`tools/build_smoke_volume.py`): a few steps into its density find how far
@@ -51,8 +51,7 @@ uniform vec3 sun_colour = vec3(2.0);
 uniform vec3 toward_sun = vec3(0.0, 1.0, 0.0);
 /// How much of the cloud the sun reaches, and how much of that light the smoke
 /// hands on to every other part. It keeps a cloud half in a roof's shade pale
-/// there too, so the little light it lets through from behind is lost in its
-/// own: against dark smoke, players behind it showed.
+/// there too.
 uniform float sunlit = 1.0;
 uniform float handed_on = 0.4;
 /// The cloud's middle (world), its radius (metres), and how much light a
