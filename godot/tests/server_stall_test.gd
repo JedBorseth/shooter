@@ -78,7 +78,36 @@ func _run() -> void:
 	await _seconds(DRAIN_SECONDS)
 	var after := await _standing(0.5)
 	_check(after <= usual + DRAIN_SLACK, "a frozen game leaves no backlog, %d inputs" % after)
+	await _long_freeze()
 	_finish()
+
+
+## This game freezes for longer than the second of snapshots both ends keep,
+## then gets all it missed at once and, through the jitter, out of order. Some
+## build on a snapshot that is gone by then, but never one that is news: it
+## is back in step within a round trip or so.
+func _long_freeze() -> void:
+	Input.action_press("move_forward")
+	await _seconds(0.3)
+	var corrections := int(_client.stats().corrections)
+	OS.delay_msec(3000)
+	var thawed := Time.get_ticks_msec()
+	Input.action_release("move_forward")
+	while Time.get_ticks_msec() - thawed < 5000:
+		await physics_frame
+		var now := _client.stats()
+		if _player.global_position.distance_to(now.server_position) < 0.01:
+			break
+	var took := Time.get_ticks_msec() - thawed
+	var stats := _client.stats()
+	print(
+		(
+			"server stall: 3 s frozen, in step after %d ms, %d late snapshots, %d corrections"
+			% [took, stats.late_snapshots, int(stats.corrections) - corrections]
+		)
+	)
+	_check(took < 1000, "a game frozen for 3 s is back in step at once, %d ms" % took)
+	_check(int(stats.decode_errors) == 0, "every snapshot that is news decodes")
 
 
 func _stall(seconds: float, usual: int) -> void:

@@ -127,4 +127,77 @@ mod tests {
         assert!(h.own(10, 3).is_none());
         assert_eq!(h.get(40).unwrap()[0].id, 1);
     }
+
+    /// A client frozen for `stall` seconds, behind a link that jitters by
+    /// `jitter` seconds: how many of the server's snapshots were newer than
+    /// all it had on arrival, how many were built on one it no longer had, and
+    /// how many were both.
+    fn stalled_client(stall: f64, jitter: f32, seed: u32) -> (u32, u32, u32) {
+        use crate::net::conditioner::{LinkConditioner, LinkSettings};
+        let link = LinkSettings {
+            latency: 0.04,
+            jitter,
+            loss: 0.02,
+        };
+        let mut down = LinkConditioner::new(link, seed);
+        let mut up = LinkConditioner::new(link, seed + 1);
+        let (mut server, mut client) = (SnapshotHistory::default(), SnapshotHistory::default());
+        let (mut ack, mut waiting) = (None::<Tick>, Vec::new());
+        let (mut newest, mut lost, mut lost_newest) = (0, 0, 0);
+        for tick in 1..1200 {
+            let now = f64::from(tick) / 60.0;
+            for bytes in up.receive(now) {
+                ack = ack.max(Some(Tick::from_le_bytes(bytes[..4].try_into().unwrap())));
+            }
+            server.insert(tick, view(0));
+            let base = ack.filter(|t| server.get(*t).is_some()).unwrap_or(0);
+            let packet = [tick.to_le_bytes(), base.to_le_bytes()].concat();
+            waiting.push(packet);
+            // Frozen, the client takes nothing off the socket and sends nothing.
+            if now > 5.0 && now < 5.0 + stall {
+                continue;
+            }
+            for packet in waiting.drain(..) {
+                down.send(now, packet);
+            }
+            for bytes in down.receive(now) {
+                let word = |at: usize| Tick::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+                let (tick, base) = (word(0), word(4));
+                let is_newest = client.newest_tick().is_none_or(|n| tick > n);
+                if base != 0 && client.get(base).is_none() {
+                    lost += 1;
+                    lost_newest += u32::from(is_newest);
+                    continue;
+                }
+                newest += u32::from(is_newest);
+                client.insert(tick, view(0));
+            }
+            if let Some(newest) = client.newest_tick() {
+                up.send(now, newest.to_le_bytes().to_vec());
+            }
+        }
+        (newest, lost, lost_newest)
+    }
+
+    #[test]
+    fn only_a_snapshot_already_out_of_date_can_lose_its_baseline() {
+        let mut late = 0;
+        for stall in [0.0, 0.3, 0.8, 1.0, 1.2, 2.0, 5.0] {
+            for jitter in [0.0, 0.015, 0.06] {
+                for seed in 0..10 {
+                    let (_, lost, lost_newest) = stalled_client(stall, jitter, seed * 2 + 1);
+                    // To drop a baseline the client must hold 64 snapshots
+                    // newer than it, and the server never builds on one 64
+                    // back, so one of them is newer than the snapshot lost.
+                    assert_eq!(lost_newest, 0, "{stall} s stall, {jitter} s jitter");
+                    // In order, or without a stall, none is lost at all.
+                    if stall < 0.9 || jitter == 0.0 {
+                        assert_eq!(lost, 0, "{stall} s stall, {jitter} s jitter");
+                    }
+                    late += lost;
+                }
+            }
+        }
+        assert!(late > 0, "a long stall behind a jittery link loses some");
+    }
 }

@@ -12,6 +12,9 @@ pub enum DecodeError {
     Truncated,
     /// A field held a value that no valid packet contains.
     Invalid(&'static str),
+    /// The snapshot for this tick is written as changes from one the reader
+    /// does not have.
+    UnknownBaseline(u32),
 }
 
 impl fmt::Display for DecodeError {
@@ -19,6 +22,7 @@ impl fmt::Display for DecodeError {
         match self {
             DecodeError::Truncated => f.write_str("packet truncated"),
             DecodeError::Invalid(what) => write!(f, "invalid {what}"),
+            DecodeError::UnknownBaseline(tick) => write!(f, "unknown baseline for tick {tick}"),
         }
     }
 }
