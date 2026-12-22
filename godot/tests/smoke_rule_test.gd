@@ -34,6 +34,7 @@ func _run() -> void:
 		return
 	_check_lines(rule)
 	_check_ramp(rule)
+	_check_wisps(rule)
 	_check_shaders()
 	_finish()
 
@@ -106,11 +107,75 @@ func _check_ramp(rule: Object) -> void:
 		_check(most < 1e-6, "smoke that can be seen through hides no more than its light")
 
 
+## The wisps outside the ball cover no more than a third of anything, are the
+## same from either end of a line, and stop short of whoever stands before them.
+func _check_wisps(rule: Object) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 11
+	var most := 0.0
+	var apart := 0.0
+	var early := 0.0
+	var drawn := [0, 0]
+	for i in LINES * 4:
+		var radius := random.randf_range(1.0, 5.0)
+		var foot := -1.6
+		var a := _within(random, radius * 2.5)
+		var b := _within(random, radius * 2.5)
+		a.y = maxf(a.y, foot + 0.05)
+		b.y = maxf(b.y, foot)
+		var lobe := random.randf()
+		var there := _wisps(rule, a, b, radius, foot, lobe)
+		var back := _wisps(rule, b, a, radius, foot, lobe)
+		for k in 2:
+			most = maxf(most, there[k])
+			apart = maxf(apart, absf(there[k] - back[k]))
+			drawn[k] += int(there[k] > 0.05)
+		# Someone on the near side of all of it, seen from further out.
+		var near := a.normalized() * radius * 1.4
+		var before := _wisps(rule, near * 1.5, near, radius, foot, lobe)
+		early = maxf(early, maxf(before[0], before[1]))
+	_check(drawn.min() > 200, "lines pass the wisps and the skirt (%s)" % [drawn])
+	_check(most <= 0.35 + 1e-6, "wisps hide a third at most (%.3f)" % most)
+	_check(apart < 1e-3, "and as much from either end (%.5f apart)" % apart)
+	_check(early == 0.0, "and nothing in front of them (%.3f)" % early)
+
+
+## What the wisps round the ball, and the skirt, cover between two points about
+## the cloud's middle.
+func _wisps(rule: Object, eye: Vector3, to: Vector3, r: float, foot: float, lobe: float) -> Array:
+	var ray := (to - eye).normalized()
+	var mid := -eye.dot(ray)
+	var off := eye + ray * mid
+	var reach := eye.distance_to(to)
+	var miss := off.length()
+	if miss >= r * rule.SMOKE_WIDEST:
+		return [0.0, 0.0]
+	var low: float = rule.smoke_skirt_end(-1.0, miss, off.y, ray.y, r, foot)
+	var high: float = rule.smoke_skirt_end(1.0, miss, off.y, ray.y, r, foot)
+	var ground := off + ray * (low + high) * 0.5
+	var away := Vector2(ground.x, ground.z).length()
+	return [
+		rule.smoke_fringe(miss, mid, reach, r, lobe),
+		rule.smoke_skirt(low, high, away, mid, reach, r, foot, lobe),
+	]
+
+
 ## The shaders that draw the cloud take their opacity and depth from the rule.
 func _check_shaders() -> void:
 	var core := _code("res://shaders/smoke_core.gdshader")
 	_check(core.count("ALPHA =") == 1, "the core sets its opacity once")
-	_check(core.contains("ALPHA = smoke_cover(smoke, lobes);"), "the core covers by the rule")
+	_check(
+		(
+			core.contains("cover = smoke_cover(smoke, lobes);")
+			and core.contains("ALPHA = max(cover, wisps);")
+			and core.count("cover =") == 1
+		),
+		"the core covers by the rule, and its wisps never add to that"
+	)
+	_check(
+		core.count("wisps = ") == 3 and core.contains("wisps = smoke_fringe("),
+		"nothing but the rule's wisps lies outside the ball"
+	)
 	_check(
 		core.contains("smoke = smoke_along(off, mid, reach, radius, density);"),
 		"the core adds up the whole of the smoke"
@@ -163,7 +228,11 @@ func _translated(source: String) -> Object:
 		source = RegEx.create_from_string(change[0]).sub(source, change[1], true)
 	var script := GDScript.new()
 	script.source_code = (
-		"extends RefCounted\n%s\nfunc dot(a: Vector3, b: Vector3) -> float:\n\treturn a.dot(b)\n"
+		(
+			"extends RefCounted\n%s\n"
+			+ "func dot(a: Vector3, b: Vector3) -> float:\n\treturn a.dot(b)\n"
+			+ "func mix(a: float, b: float, t: float) -> float:\n\treturn lerpf(a, b, t)\n"
+		)
 		% source
 	)
 	return script.new() if script.reload() == OK else null

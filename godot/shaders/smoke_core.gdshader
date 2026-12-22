@@ -60,10 +60,21 @@ instance uniform vec3 centre = vec3(0.0, -1000.0, 0.0);
 instance uniform float radius = 5.0;
 instance uniform float density = 4.0;
 instance uniform float age = 0.0;
+/// The ground's height from the middle, and whether it is level enough round
+/// the cloud for a skirt along it (0 or 1).
+uniform float foot = -1.6;
+uniform float skirt = 1.0;
 
 varying vec3 world_at;
 
+// The noise's grid, turned so no wall or horizon lines up with it.
+const mat3 TILTED = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.6, 0.0), vec3(0.48, 0.64, 0.6));
+
 void vertex() {
+	// Room for the skirt along the ground.
+	if (VERTEX.y < 0.0) {
+		VERTEX.xz *= 1.25;
+	}
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -100,29 +111,56 @@ void fragment() {
 	vec3 off = eye + ray * mid - centre;
 	float miss = length(off);
 	float smoke = smoke_along(off, mid, reach, radius, density);
-	if (smoke <= 0.0) {
+	// Nothing of the cloud, its wisps, or its skirt before what is behind it.
+	float widest = radius * SMOKE_WIDEST;
+	if (miss >= widest || (smoke <= 0.0 && reach < mid - sqrt(widest * widest - miss * miss))) {
 		discard;
 	}
 	// Round lobes eaten into the soft rim, by where the line passes the
 	// middle, which is the same place whichever end it is looked along from.
 	float lobes = 0.0;
-	if (miss > radius * 0.6) {
-		lobes = smoothstep(0.6, 0.85, miss / radius)
-				* creases(vec3(off.x, off.y - age * 0.12, off.z) * 0.8 + age * 0.03);
+	float wisps = 0.0;
+	float folds = 0.0;
+	if (miss > radius * 0.6 && miss < radius + SMOKE_FRINGE) {
+		float crease = creases(TILTED * vec3(off.x, off.y - age * 0.12, off.z) * 0.9 + age * 0.03);
+		lobes = smoothstep(0.6, 0.85, miss / radius) * crease;
+		folds = smoothstep(0.6, 0.9, miss / radius) * smoothstep(0.15, 0.95, crease);
+		// Further out at the top, which billows most.
+		if (miss > radius * 0.8) {
+			float swell = smoothstep(0.25, 0.7, noise(TILTED * vec3(off.x, off.y - age * 0.12, off.z) * 0.55 + 3.0));
+			float lobe = clamp(swell * 1.5 - crease, 0.0, 1.0) * (0.75 + 0.25 * clamp(off.y / radius, 0.0, 1.0));
+			wisps = smoke_fringe(miss, mid, reach, radius, lobe) * density / 4.0;
+		}
 	}
-	ALPHA = smoke_cover(smoke, lobes);
+	float cover = smoke_cover(smoke, lobes);
+	if (cover < SMOKE_WISPS && skirt > 0.0) {
+		float low = smoke_skirt_end(-1.0, miss, off.y, ray.y, radius, foot);
+		float high = smoke_skirt_end(1.0, miss, off.y, ray.y, radius, foot);
+		vec3 on_ground = off + ray * (low + high) * 0.5;
+		float away = length(on_ground.xz);
+		if (away < widest) {
+			float lobe = 0.25 + 0.75 * noise(TILTED * vec3(on_ground.x, age * 0.15, on_ground.z) * 1.3);
+			wisps = max(wisps, smoke_skirt(low, high, away, mid, reach, radius, foot, lobe) * density / 4.0);
+		}
+	}
+	ALPHA = max(cover, wisps);
+	if (ALPHA <= 0.0) {
+		discard;
+	}
 
 	// The look. The simulated cloud fills the ball, and turns slowly, its top
 	// ahead of its foot; clouds in different places start turned differently.
-	float half_chord = sqrt(radius * radius - miss * miss);
-	float from = max(mid - half_chord, 0.0);
+	// The wisps take their colour from the smoke they come off, just inside.
+	vec3 shown = off * min(1.0, 0.95 * radius / max(miss, 0.001));
+	float half_chord = sqrt(radius * radius - dot(shown, shown));
+	float from = clamp(0.0, mid - half_chord, mid + half_chord);
 	// Never cut short at what stands in the smoke: a colour that changed there
 	// would draw its outline.
 	float far = min(mid + half_chord - from, radius * look_in);
 	float turn = dot(centre.xz, vec2(1.7, 2.3)) + age * 0.035 + (off.y / radius) * age * 0.02;
 	vec2 cs = vec2(cos(turn), sin(turn));
 	mat3 spin = mat3(vec3(cs.x, 0.0, cs.y), vec3(0.0, 1.0, 0.0), vec3(-cs.y, 0.0, cs.x));
-	vec3 start = spin * (eye + ray * from - centre) / radius * 0.5 + 0.5;
+	vec3 start = spin * (shown + ray * (from - mid)) / radius * 0.5 + 0.5;
 	float stride = far / float(steps);
 	vec3 step_uvw = spin * ray * stride / radius * 0.5;
 	float lod = max(log2(length(step_uvw) * float(textureSize(thickness, 0).x)) - 0.5, 0.0);
@@ -149,14 +187,14 @@ void fragment() {
 	through *= sqrt(through);
 	// The rim's lobes shade each other: the smoke has to fill the ball it
 	// hides, and evenly lit its edge read as a shell.
-	float shaded = 1.0 - 0.45 * lobes;
+	float shaded = 1.0 - 0.45 * folds;
 	through *= shaded;
 	// Smoke throws most light on ahead: brighter with the sun behind it.
 	float ahead = max(dot(ray, toward_sun), 0.0);
 	ahead *= ahead;
 	float sun = sun_gain * (through * (1.0 + ahead_gain * ahead * ahead) + 0.06);
 	// A shadow's edge across the smoke bends round its billows.
-	vec3 at = eye + ray * (from + into * stride) + side * radius * 0.12 - centre;
+	vec3 at = shown + ray * (from - mid + into * stride) + side * radius * 0.12;
 	vec4 here = textureLod(lit, at / lit_radius * 0.5 + 0.5, 0.0);
 	float open = mix(scattered, 1.0, smoothstep(0.0, 0.5, light.a)) * (1.0 + 0.6 * side.y) * mix(1.0, shaded, 0.6);
 	vec3 around = here.rgb + sun_colour * (sunlit * handed_on);
