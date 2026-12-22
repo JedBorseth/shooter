@@ -495,7 +495,7 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   than 2 m from the shooter, plays at the closest point when the bullet gets
   there (850 m/s for rifle rounds, 330 m/s otherwise): a crack for supersonic
   rounds (an N-wave shock, its reflections, and a late slap), a whiz for
-  pistols, the 9 mm SMGs, and buckshot (a Doppler-swept whistle), louder the
+  pistols, the 9 mm SMGs, and buckshot, louder the
   closer it passes. It calls `suppress(strength)` on group `lens`, weaker for
   subsonic rounds, so the picture closes in with the sound.
 - **Impact.** Within 40 m of the listener, an impact plays at the hit from the
@@ -503,8 +503,12 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   tile ricochet 15% of the time. The local player's own impacts use the same
   pool.
 
-`tools/build_world_audio.py bullets` synthesizes the cracks, whizzes, and
-ricochets.
+`tools/build_world_audio.py bullets` synthesizes the cracks: a shock wave is
+simple enough to draw. Whizzes and ricochets are recordings
+(`tools/sound_design/bullets.scd`): a whip's tip passing a microphone with a
+fly-by or a fishing rod's edge on it, and real rifle ricochets with a closer
+one's strike on the front. Both fall in pitch as they go. Nobody had listened to
+them when they merged.
 
 Metal, concrete, dirt, and wood impacts are recordings
 (`tools/sound_design/impacts.scd`): a snap a few milliseconds long, the body of
