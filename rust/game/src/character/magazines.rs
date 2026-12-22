@@ -170,6 +170,18 @@ impl MagazineDrops {
         drops
     }
 
+    /// Takes every magazine off the ground at once (a new match or round), if
+    /// the scene has any.
+    pub fn clear(tree: &Gd<SceneTree>) {
+        PENDING.with_borrow_mut(Vec::clear);
+        let drops = tree.get_first_node_in_group(GROUP);
+        if let Some(mut drops) = drops.and_then(|n| n.try_cast::<MagazineDrops>().ok()) {
+            for falling in &mut drops.bind_mut().pool {
+                falling.node.set_visible(false);
+            }
+        }
+    }
+
     fn add(&mut self, drop: Drop) {
         let Some(mesh) = drop.source.get_mesh() else {
             return;

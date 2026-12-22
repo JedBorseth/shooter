@@ -402,6 +402,33 @@ impl CorpseYard {
         }
     }
 
+    /// Takes every body and gun off the ground at once, keeping them for the
+    /// next deaths: a new match or round.
+    pub fn clear(&mut self) {
+        for corpse in std::mem::take(&mut self.corpses) {
+            if corpse.rig.is_instance_valid() {
+                self.shelve_body(corpse.rig);
+            }
+        }
+        for dropped in std::mem::take(&mut self.weapons) {
+            if dropped.body.is_instance_valid() {
+                self.clear_dropped(dropped);
+            }
+        }
+        // Guns let go of this frame, before the yard laid them.
+        for drop in DROPS.with_borrow_mut(std::mem::take) {
+            let mut view = drop.view;
+            if !view.is_instance_valid() {
+                continue;
+            }
+            let gun = view.clone().try_cast::<WeaponView>().ok();
+            match gun.and_then(|gun| gun.bind().world_id().map(|id| (id, gun.clone()))) {
+                Some((id, gun)) => self.shelve_weapon(id, gun),
+                None => view.queue_free(),
+            }
+        }
+    }
+
     /// Takes a gun that lay its time off the ground, keeping its model.
     fn clear_dropped(&mut self, mut dropped: Dropped) {
         if let Some((id, view)) = dropped.gun.take()

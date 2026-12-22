@@ -91,6 +91,18 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    they were, and the dead stay dead. Then the next match counts down by itself; only a server's first
    match waits for ready-ups.
 
+A fight leaves nothing for the next one. When a match counts down, a second
+half starts, or a Search and Destroy round's freeze begins, every client clears
+its map in one frame (`NetClient::clean_map`): bullet holes, blood, scorches,
+brass, magazines, bodies, dropped guns, smoke, and any blast still playing. It
+clears once more a moment later, when the others, who are drawn in the past,
+are drawn at their spawns too. Call of Duty does the same: a round there
+restarts the map, and the client then drops every mark, effect, and body it
+holds (id's Quake III, which Call of Duty's engine grew from, does it in
+`CG_MapRestart`). Nothing is cleared on a respawn. Bodies and guns are put by
+for the next deaths rather than freed, so nothing has to be built again
+(`godot/tests/clean_map_test.gd`).
+
 When every human leaves, the server goes back to the lobby and resets the
 map's props.
 

@@ -1241,9 +1241,10 @@ impl CombatEffects {
 
     /// Puts every effect away and takes every mark off the walls, keeping
     /// the pools: after the match warm-up (`scripts/net/match_warmup.gd`) has
-    /// filled them by playing each effect once behind the loading screen.
+    /// filled them by playing each effect once behind the loading screen, and
+    /// when a match or a round starts afresh (`NetClient::clean_map`).
     #[func]
-    fn clear(&mut self) {
+    pub fn clear(&mut self) {
         for impact in &mut self.impacts {
             impact.age = IMPACT_LIFETIME;
             impact.node.set_visible(false);
@@ -1256,6 +1257,9 @@ impl CombatEffects {
             for node in pool {
                 node.call("clear", &[]);
             }
+        }
+        if let Some(blast) = &mut self.charge_blast {
+            blast.call("clear", &[]);
         }
         for case in &mut self.cases {
             case.node.set_visible(false);

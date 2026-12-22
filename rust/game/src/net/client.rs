@@ -66,7 +66,10 @@ use super::class_dict::{class_from_dict, class_to_dict, error_text};
 use super::killcam::{Cast, KillcamView, Playing, ViewDriver, WeaponCue, eye};
 use super::remote::{RemotePlayer, RemoteSample};
 use super::transport::{self, NetEvent};
+use crate::character::corpses::CorpseYard;
+use crate::character::magazines::MagazineDrops;
 use crate::convert::{to_godot, to_sim};
+use crate::effects::CombatEffects;
 use crate::hitbox_rig::{self, HitboxRig};
 use crate::player::FpsPlayer;
 
@@ -79,6 +82,9 @@ const CHARGE_NAME: &str = "Charge";
 const GHOST_SECONDS: f32 = 1.5;
 /// Most rewound hitbox sets drawn at once (an automatic weapon fires many).
 const MAX_GHOSTS: usize = 24;
+/// Ticks past the newest snapshot by which the server has surely put everyone
+/// back for a fresh start it told us of (it sends one every other tick).
+const CLEAN_AGAIN_TICKS: Tick = 4;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Status {
@@ -211,6 +217,10 @@ pub struct NetClient {
     blips_at: f64,
     /// The enemy under our crosshair, shown by name in red (`update_aimed`).
     aimed: Option<u8>,
+    /// The server tick a fresh start is drawn at, until it is: other players
+    /// are drawn in the past, so what they do in their last moments before it
+    /// still lands on the map, and goes then ([`Self::clean_map`]).
+    clean_again: Option<Tick>,
 }
 
 #[derive(Clone, Copy)]
@@ -436,6 +446,13 @@ impl INode for NetClient {
         // Shots fired before the next frame aim at what was just drawn.
         if let Some(player) = &mut self.player {
             player.bind_mut().set_view_tick(render_tick);
+        }
+        if self
+            .clean_again
+            .is_some_and(|t| render_tick >= f64::from(t))
+        {
+            self.clean_map();
+            self.clean_again = None;
         }
         self.age_ghosts(delta as f32);
         self.update_spectating(watched, delta as f32);
@@ -1529,6 +1546,13 @@ impl NetClient {
                     self.drop_killcam();
                     self.stop_killcam();
                 }
+                // A new match, the ready-up before one, or a second half.
+                let between = matches!(phase, Phase::Lobby | Phase::Countdown);
+                if (between && self.match_phase != Some(phase))
+                    || (period != self.match_period && phase == Phase::Playing)
+                {
+                    self.start_afresh();
+                }
                 self.match_phase = Some(phase);
                 self.match_clock = clock;
                 self.team_scores = scores;
@@ -1584,6 +1608,12 @@ impl NetClient {
                     // A new round: whatever replay was left is over.
                     self.drop_killcam();
                     self.stop_killcam();
+                    if self
+                        .round
+                        .is_none_or(|r| (r.number, r.phase) != (number, phase))
+                    {
+                        self.start_afresh();
+                    }
                 }
                 self.set_round(Some(Round {
                     number,
@@ -1758,6 +1788,34 @@ impl NetClient {
         self.hold_player();
         if changed {
             self.signals().round_changed().emit();
+        }
+    }
+
+    /// A match, a half, or a round starts with nothing of the last on the
+    /// map, as in Call of Duty, whose rounds restart the map.
+    fn start_afresh(&mut self) {
+        self.clean_map();
+        // The snapshot with everyone back at their spawns may be the next.
+        self.clean_again = self.newest.map(|newest| newest + CLEAN_AGAIN_TICKS);
+    }
+
+    /// Takes everything a fight left off the map at once: marks, blood,
+    /// scorches, brass, magazines, bodies, dropped guns, smoke, and any effect
+    /// still playing. Nothing is built or thrown away but the marks, so it
+    /// fits in a frame.
+    fn clean_map(&mut self) {
+        if !self.base().is_inside_tree() {
+            return;
+        }
+        let _profile = crate::profile::scope("clean map");
+        let tree = self.base().get_tree();
+        if let Some(player) = &mut self.player {
+            player.bind_mut().clear_own_body();
+        }
+        CorpseYard::of(&tree).bind_mut().clear();
+        MagazineDrops::clear(&tree);
+        if let Some(mut effects) = CombatEffects::find(&tree) {
+            effects.bind_mut().clear();
         }
     }
 
@@ -2321,6 +2379,7 @@ impl NetClient {
             cast.dismiss();
         }
         self.match_phase = None;
+        self.clean_again = None;
         self.match_period = Period::Regulation;
         self.match_clock = MatchClock::None;
         self.zones.clear();

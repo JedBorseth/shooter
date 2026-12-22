@@ -12,7 +12,9 @@ match shell (lobby, countdown, results, scoring) is in [modes.md](modes.md).
   switch sides after every round. Team 0 attacks first.
 - Each round: a 5 s freeze at your side (look, aim, reload, change class;
   no moving or firing), then 1:30 of play, then 6 s of result. There is no
-  match clock.
+  match clock. The freeze finds the map clean of the last round's marks,
+  bodies, guns, brass, and smoke, as Call of Duty's map restart leaves it
+  ([modes.md](modes.md)).
 - Nobody respawns during a round. After 1.5 s the dead see through a living
   teammate's eyes, weapon in hand, and fire steps to the next one
   (`godot/scripts/net/snd_hud.gd`, `NetClient.spectate`). Never from behind
