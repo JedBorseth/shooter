@@ -45,13 +45,11 @@ round win and loss, the time warning, the hardpoint call: drums, a riser, and
 brass-like chords that open as they swell) and the world's one-shots (wind
 gusts, loose metal rattling, distant explosions).
 
-``charge`` synthesizes Search and Destroy's charge: its beep (one short
-electronic chirp; the client repeats it faster as the fuse runs down), its
-explosion up close (a deep thump, a roar, and falling debris), and the
-planted sting (a defuse ends the round, so the round's sting covers it). It writes only those files, so the other stings
-stay as they are. The explosion also gets an indoor version: its first
-0.3 s through a real room's impulse response (``recorded_audio.ROOM_IR``,
-public domain, fetched by pinned hash into ~/.cache/shooter-recorded-audio).
+``charge`` synthesizes the sounds of Search and Destroy's charge before it goes
+off: its beep (one short electronic chirp; the client repeats it faster as the
+fuse runs down) and the planted sting (a defuse ends the round, so the round's
+sting covers it). It writes only those files. The explosion is recorded
+(``tools/sound_design/charge.scd``).
 
 Download Kenney's Impact Sounds from https://kenney.nl/assets/impact-sounds
 (the site hands out a signed link per download) and pass the extracted folder.
@@ -67,7 +65,6 @@ import io
 from pathlib import Path
 
 import numpy as np
-import recorded_audio
 import soundfile as sf
 from scipy import signal
 
@@ -563,19 +560,6 @@ def kill_marker(rng: np.random.Generator) -> np.ndarray:
     return normalized(out, 0.9)
 
 
-def heartbeat(rng: np.random.Generator) -> np.ndarray:
-    """One heartbeat, lub-dub: two low thumps 160 ms apart, the second softer."""
-    n = int(0.5 * RATE)
-    out = np.zeros(n)
-    for at, gain, hz in ((0.0, 1.0, 58.0), (0.16, 0.7, 52.0)):
-        a = int(at * RATE)
-        m = n - a
-        beat = sine_sweep(m, hz * 1.5, hz, 0.02) * env_decay(m, 0.06) * (1 - env_decay(m, 0.004))
-        beat += 0.25 * lowpass(rng.standard_normal(m), 120) * env_decay(m, 0.03)
-        out[a:] += gain * beat
-    return normalized(out, 0.95)
-
-
 def death_sound(rng: np.random.Generator) -> np.ndarray:
     """Going down: a body and its kit hitting the ground, under a low falling
     pressure swell."""
@@ -602,13 +586,12 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 
 def player() -> None:
-    """Hit, headshot, and kill markers (audio/ui/), heartbeat,
-    and death (audio/player/)."""
+    """Hit, headshot, and kill markers (audio/ui/), and death
+    (audio/player/). The heartbeat is a recording (build_sound_design.py)."""
     makers = (
         (UI, "hit", hit_marker, 4, True),
         (UI, "hit_head", head_marker, 3, True),
         (UI, "kill", kill_marker, 3, True),
-        (PLAYER, "heartbeat", heartbeat, 2, False),
         (PLAYER, "death", death_sound, 2, False),
     )
     for folder, name, make, takes, wav in makers:
@@ -794,38 +777,6 @@ def charge_beep() -> np.ndarray:
     return normalized(tone + 0.3 * click, 0.7)
 
 
-def charge_explosion(rng: np.random.Generator) -> np.ndarray:
-    """The charge going off up close: a deep thump that drops in pitch, a
-    wide roar of noise that rolls off, and debris pattering down after it,
-    in stereo."""
-    seconds = 4.5
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    out = np.zeros((n, 2))
-    thump = sine_sweep(n, 90, 28, 0.22) * env_decay(n, 0.6)
-    crack = highpass(rng.standard_normal(n), 1_500) * np.exp(-t / 0.012)
-    for ch in range(2):
-        roar = lowpass(rng.standard_normal(n), 2_200) * np.exp(-t / 0.55) * (1 - np.exp(-t / 0.004))
-        rumble = lowpass(rng.standard_normal(n), 160, order=4) * np.exp(-t / 1.6)
-        debris = np.zeros(n)
-        at_s = 0.35 + rng.uniform(0, 0.1)
-        while at_s < seconds - 0.4:
-            a = int(at_s * RATE)
-            hit = modal(rng, n - a, [rng.uniform(700, 1_400), rng.uniform(2_000, 3_500)], rng.uniform(0.02, 0.06))
-            debris[a:] += rng.uniform(0.2, 0.7) * hit * np.exp(-at_s / 1.2)
-            at_s += rng.exponential(0.07)
-        out[:, ch] = (
-            1.4 * normalized(thump, 1)
-            + 0.9 * normalized(roar, 1)
-            + 0.8 * normalized(rumble, 1)
-            + 0.25 * crack
-            + 0.18 * normalized(debris, 1)
-        )
-    fade = int(0.4 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    return normalized(np.tanh(1.6 * out), 0.9)
-
-
 def charge_sting(kind: str) -> np.ndarray:
     """Planted: two low drum hits under a tense, unresolved brass cluster
     with the charge's beep on top."""
@@ -854,45 +805,14 @@ def charge_sting(kind: str) -> np.ndarray:
     return normalized(stereo, 0.8)
 
 
-# The charge going off indoors: the explosion's first CHARGE_HOLD seconds,
-# fading out over CHARGE_FADE, with a real room's answer (recorded_audio.ROOM_IR)
-# CHARGE_ROOM_DB over that early part's energy above the room's low cut, in
-# place of the outdoor roll-off. 1 dB lighter than the RL-4's room (whose
-# Weapons bus has no engine reverb): a listener in the same room also gets
-# the Effects bus's room reverb, which adds about 1 dB to the room at 0.5 s
-# and draws its last 30 dB out by about 0.1 s (see docs/audio.md).
-CHARGE_HOLD = 0.3
-CHARGE_FADE = 0.3
-CHARGE_ROOM_DB = 2.0
-CHARGE_DRIVE = 1.5
-
-
-def charge_explosion_indoor(outdoor: np.ndarray, ir: np.ndarray) -> np.ndarray:
-    """The charge going off in a room: the same blast, the room in place of
-    the long roar and rumble outside. The room's first reflections pile onto
-    the thump, so the sum is driven into the same soft clipping as the
-    outdoor blast (``charge_explosion``) rather than turned down: the blast
-    stays as loud as outside (CHARGE_DRIVE)."""
-    early, _ = recorded_audio.crossfade_split(outdoor, CHARGE_HOLD, CHARGE_FADE)
-    out = recorded_audio.through_room(early, ir, CHARGE_ROOM_DB)
-    out[: len(early)] += early
-    fade = int(0.05 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    return normalized(np.tanh(CHARGE_DRIVE * out), 0.9)
-
-
 def charge_audio() -> None:
     """Search and Destroy's charge: the audio/ui/charge_planted.ogg sting,
-    and audio/world/charge_beep.ogg, charge_explosion.ogg, and
-    charge_explosion_indoor.ogg."""
+    and audio/world/charge_beep.ogg. Its explosion is recorded
+    (tools/sound_design/charge.scd)."""
     write_ogg(UI / "charge_planted.ogg", charge_sting("charge_planted"))
     WORLD.mkdir(parents=True, exist_ok=True)
     write_ogg(WORLD / "charge_beep.ogg", charge_beep())
-    explosion = charge_explosion(np.random.default_rng(4512))
-    write_ogg(WORLD / "charge_explosion.ogg", explosion)
-    indoor = charge_explosion_indoor(explosion, recorded_audio.room_ir())
-    write_ogg(WORLD / "charge_explosion_indoor.ogg", indoor)
-    print("  audio/ui: charge sting; audio/world: charge beep and explosion, outdoors and in")
+    print("  audio/ui: charge sting; audio/world: charge beep")
 
 
 def stings_and_world() -> None:

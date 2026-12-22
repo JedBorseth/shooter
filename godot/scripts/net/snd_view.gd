@@ -47,7 +47,7 @@ const SITE_HIDE_DISTANCE := 3.0
 const MARKER_LIFT := 1.6
 ## The planted charge's lamp blinks this many times a second.
 const BLINK_RATE := 1.0
-## `tools/build_world_audio.py charge`.
+## `tools/build_world_audio.py charge`; the explosion is `tools/sound_design/charge.scd`.
 const BEEP_SOUND := preload("res://assets/audio/world/charge_beep.ogg")
 const EXPLOSION_SOUND := preload("res://assets/audio/world/charge_explosion.ogg")
 ## The same blast through a real room's impulse response, for a charge inside.
@@ -104,7 +104,7 @@ func _ready() -> void:
 	_boom.name = "Boom"
 	_boom.stream = EXPLOSION_SOUND
 	_boom.bus = &"Effects"
-	_boom.volume_db = 4.0
+	_boom.volume_db = 6.5
 	_boom.unit_size = 18.0
 	_boom.max_distance = 220.0
 	add_child(_boom)

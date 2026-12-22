@@ -46,6 +46,15 @@ not change: turning round every 0.3 s moves an aimed player 0.28 m (M4A1) to
 0.35 m (CQ-10) from side to side, less than a body's width, so fire held on the
 chest keeps landing.
 
+Firing from the hip slows the player, as in Modern Warfare 4, whose M4 walks at
+4.70 m/s and at 4.15 firing. Each class takes its MW4 guns' share of the walk
+(`WeaponClass::firing_move_scale`): 0.88 assault rifles, 0.89 SMGs and pistols,
+0.9 shotguns, 0.85 marksman rifles, 0.81 LMGs, 0.8 snipers (community-measured,
+[codloadout](https://codloadout.gitlab.io/mw4/weapons/m4/)). It lasts 0.2 s after a
+shot, so automatic fire is one slowdown and a pump or bolt gives the walk back
+between shots. It fades out as the sights come up: aimed speed is a figure of its
+own and firing does not lower it further. Slides are not slowed.
+
 Sprint and crouch are toggles (Settings can make either a hold, or aiming a
 toggle; [settings.md](settings.md)): a press starts a sprint, and it lasts until the
 player stops pushing forward, crouches, fires, aims, starts a reload, or

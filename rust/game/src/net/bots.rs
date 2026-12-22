@@ -42,7 +42,7 @@ use shooter_sim::net::Tick;
 use shooter_sim::net::protocol::Predicted;
 use shooter_sim::perk::{self, Perks};
 use shooter_sim::player::{PlayerInput, PlayerParams};
-use shooter_sim::tdm::Team;
+use shooter_sim::tdm::{TEAM_COUNT, Team};
 use shooter_sim::weapon::{FireMode, WeaponState};
 use shooter_sim::{TICK_DT, TICK_RATE, Vec2, Vec3, rng};
 
@@ -165,6 +165,17 @@ const THROW_AIM: f32 = 0.03;
 /// How far ahead of the thrower a smoke goes, in metres (between it and the
 /// threat).
 const SMOKE_THROW: (f32, f32) = (4.0, 9.0);
+/// Seconds after a bot starts to throw smoke before another of its team may:
+/// longer than a cloud hangs ([`equipment::SMOKE_SECONDS`]), so a team has one
+/// up at a time and a while without any.
+pub const TEAM_SMOKE_GAP: f32 = 25.0;
+/// An enemy known this close to where an objective wants smoke, in metres and
+/// seen within this many seconds, is a reason to throw it
+/// ([`BotObjective::with_smoke_against`]).
+const SMOKE_THREAT: (f32, f32) = (22.0, 6.0);
+/// A bot breaking for cover smokes a threat at least this far off, in metres:
+/// closer, the cloud only hides the fight from both.
+const COVER_SMOKE_THREAT: f32 = 14.0;
 /// How far from an objective's smoke spot a bot throws it, in metres.
 const OBJECTIVE_SMOKE_RANGE: (f32, f32) = (3.0, 25.0);
 /// A cloud this close to the spot, this young (seconds), already covers it.
@@ -218,6 +229,8 @@ pub struct BotObjective {
     /// Where to pop smoke on the way, once (an enemy flag being attacked, a
     /// plant or defuse to cover).
     pub smoke: Option<Vector3>,
+    /// Only with an enemy known near it.
+    pub smoke_against: bool,
     /// Chance a Hard bot fakes the plant or defuse here first
     /// ([`BotBrain::fake_use`]); zero never.
     pub bait: f32,
@@ -257,6 +270,7 @@ impl BotObjective {
             kind,
             area: None,
             smoke: None,
+            smoke_against: false,
             bait: 0.0,
             leash: DEFEND_CHASE,
             direct: false,
@@ -328,6 +342,12 @@ impl BotObjective {
     pub fn with_smoke(mut self, at: Vector3) -> Self {
         self.smoke = Some(at);
         self
+    }
+
+    /// Pop smoke at `at` on the way if an enemy is known to be near it.
+    pub fn with_smoke_against(mut self, at: Vector3) -> Self {
+        self.smoke_against = true;
+        self.with_smoke(at)
     }
 
     /// Whether a bot at `feet` keeps moving to this objective through a
@@ -645,6 +665,9 @@ pub struct BotWorld<'a> {
     pub lanes: &'a [Vec<Vector3>],
     /// Every live grenade.
     pub grenades: &'a [BotGrenade],
+    /// From when each team's bots may throw smoke again
+    /// ([`TEAM_SMOKE_GAP`]).
+    pub smoke_from: &'a mut [Tick; TEAM_COUNT],
     /// Every smoke cloud.
     pub smokes: &'a [BotSmoke],
     /// Throw checks left this tick ([`THROW_CHECKS_PER_TICK`]), shared by
@@ -683,6 +706,12 @@ pub struct BotSmoke {
 }
 
 impl BotWorld<'_> {
+    /// Whether a bot of `team` may throw smoke now: one cloud a team at a
+    /// time.
+    fn may_smoke(&self, team: Team) -> bool {
+        self.tick >= self.smoke_from[usize::from(team.min(1))]
+    }
+
     /// Whether smoke hides `to` from `from`.
     fn smoke_between(&self, from: Vector3, to: Vector3) -> bool {
         let (from, to) = (to_sim(from), to_sim(to));
@@ -1040,7 +1069,13 @@ impl BotBrain {
         let running =
             objective.is_some_and(|o| matches!(o.kind, ObjectiveKind::Run | ObjectiveKind::Use));
         if self.cover.is_none() && self.skill != Skill::Easy && !running {
-            self.consider_cover(me, state, target.as_ref(), world);
+            self.consider_cover(
+                me,
+                state,
+                target.as_ref(),
+                world,
+                objective.and_then(|o| o.area),
+            );
         }
         if let Some((spot, until)) = self.cover {
             // Reloaded and healed enough, with the enemy in sight from the
@@ -1280,8 +1315,19 @@ impl BotBrain {
         });
     }
 
+    /// Whether an enemy was seen, heard, or shown on the minimap lately within
+    /// [`SMOKE_THREAT`] of `at`.
+    fn enemy_known_near(&self, me: &BotPlayer, world: &BotWorld, at: Vector3) -> bool {
+        let (reach, seconds) = SMOKE_THREAT;
+        let recent = (seconds * TICK_RATE as f32) as Tick;
+        let near = |p: Vector3| horizontal_distance(p, at) < reach;
+        self.last_seen
+            .is_some_and(|(p, t)| near(p) && world.tick.saturating_sub(t) < recent)
+            || self.alert(me, world, f32::INFINITY).is_some_and(near)
+    }
+
     /// Pops the smoke an objective asks for ([`BotObjective::smoke`]), once a
-    /// life: from [`OBJECTIVE_SMOKE_RANGE`], not on Easy (Black Ops 2's
+    /// life and one cloud a team at a time ([`TEAM_SMOKE_GAP`]): from [`OBJECTIVE_SMOKE_RANGE`], not on Easy (Black Ops 2's
     /// Recruits throw nothing), and not where a cloud already hangs (Black
     /// Ops 2: none within 6.5 m in the last 12 s, `bot_combat_throw_smoke`).
     fn consider_smoke(
@@ -1291,19 +1337,22 @@ impl BotBrain {
         world: &mut BotWorld,
         objective: Option<BotObjective>,
     ) {
-        let Some(at) = objective.and_then(|o| o.smoke) else {
+        let Some((at, against)) = objective.and_then(|o| Some((o.smoke?, o.smoke_against))) else {
             return;
         };
         let combat = &state.state.combat;
         if self.skill == Skill::Easy
             || self.smoked
+            || !world.may_smoke(me.team)
             || combat.tactical != Kind::Smoke
             || !combat.can_throw(Kind::Smoke)
         {
             return;
         }
         let distance = horizontal_distance(at, me.feet);
-        if !(OBJECTIVE_SMOKE_RANGE.0..=OBJECTIVE_SMOKE_RANGE.1).contains(&distance) {
+        if !(OBJECTIVE_SMOKE_RANGE.0..=OBJECTIVE_SMOKE_RANGE.1).contains(&distance)
+            || (against && !self.enemy_known_near(me, world, at))
+        {
             return;
         }
         let covered = world.smokes.iter().any(|cloud| {
@@ -1316,34 +1365,50 @@ impl BotBrain {
         let eye = me.eye(world.params);
         let plans = bot::plan_throw(Kind::Smoke, to_sim(eye), to_sim(at), None);
         if let Some(plan) = plans.first() {
-            self.start_throw(Kind::Smoke, plan, world.tick);
-            self.smoked = true;
+            self.start_smoke(me, plan, world);
         }
     }
 
-    /// Pops smoke between the bot and `threat` as it breaks for cover.
+    fn start_smoke(&mut self, me: &BotPlayer, plan: &bot::ThrowPlan, world: &mut BotWorld) {
+        self.start_throw(Kind::Smoke, plan, world.tick);
+        self.smoked = true;
+        world.smoke_from[usize::from(me.team.min(1))] =
+            world.tick + (TEAM_SMOKE_GAP * TICK_RATE as f32) as Tick;
+    }
+
+    /// Pops smoke between the bot and `threat` as it breaks for cover across a
+    /// lane: from a threat at range ([`COVER_SMOKE_THREAT`]), by the same
+    /// limits as an objective's, and never on the objective's own ground.
     fn cover_with_smoke(
         &mut self,
         me: &BotPlayer,
         threat: Vector3,
         world: &mut BotWorld,
         state: &Predicted,
+        area: Option<(Vector3, f32)>,
     ) {
         let combat = &state.state.combat;
-        if combat.tactical != Kind::Smoke || !combat.can_throw(Kind::Smoke) {
+        if self.smoked
+            || !world.may_smoke(me.team)
+            || combat.tactical != Kind::Smoke
+            || !combat.can_throw(Kind::Smoke)
+        {
             return;
         }
         let distance = horizontal_distance(threat, me.feet);
-        if distance < SMOKE_THROW.0 {
+        if distance < COVER_SMOKE_THREAT {
             return;
         }
         let along = (distance * 0.5).clamp(SMOKE_THROW.0, SMOKE_THROW.1);
         let flat = Vector3::new(threat.x - me.feet.x, 0.0, threat.z - me.feet.z) / distance;
         let spot = world.navigation.closest_point(me.feet + flat * along);
+        if area.is_some_and(|(center, reach)| horizontal_distance(spot, center) < reach) {
+            return;
+        }
         let eye = me.eye(world.params);
         let plans = bot::plan_throw(Kind::Smoke, to_sim(eye), to_sim(spot), None);
         if let Some(plan) = plans.first() {
-            self.start_throw(Kind::Smoke, plan, world.tick);
+            self.start_smoke(me, plan, world);
         }
     }
 
@@ -1713,6 +1778,7 @@ impl BotBrain {
         state: &Predicted,
         target: Option<&BotPlayer>,
         world: &mut BotWorld,
+        area: Option<(Vector3, f32)>,
     ) {
         let tick = world.tick;
         let shot_at = self
@@ -1732,7 +1798,7 @@ impl BotBrain {
             self.covers_taken += 1;
             self.set_goal(spot, tick);
             if self.throwing.is_none() {
-                self.cover_with_smoke(me, threat, world, state);
+                self.cover_with_smoke(me, threat, world, state, area);
             }
         }
     }

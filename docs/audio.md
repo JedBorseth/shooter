@@ -556,7 +556,7 @@ All in `acoustics.rs`, judged from where the listener (the current camera) is.
 
 ### Indoor rooms: a real impulse response
 
-The RL-4's indoor tail and the charge's indoor explosion are those sounds
+The RL-4's indoor tail is the launch
 fired through a real room: a recorded impulse response (convolution, not
 a synthetic reverb), `recorded_audio.ROOM_IR`, fetched by the build from
 its pinned URL and SHA-256 like every other source. It is OpenAIR's
@@ -589,7 +589,10 @@ can give each space its own response in the same files' place.
   because breath shares the footsteps' band; hurt breathing below 35%
   health, someone gasping, from the same tool;
   the held breath and release on a scope;
-- a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s;
+- a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s: six
+  different beats of a real heart through a stethoscope and a chest
+  (`tools/sound_design/heart.scd`), all under 400 Hz so it never covers a
+  step's click (1 to 8 kHz);
 - being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
   a punch's slap on top, and a fist into dough under it, layered from real
   recordings by `tools/build_steps_and_hits.py`, cut to 0.18 s and softly
@@ -637,8 +640,8 @@ listening clip with the old and new takes at the same loudness.
 The HUD (`godot/scripts/hud.gd`) plays a dry tick for a hit, a struck-helmet
 ring for a headshot, and a thump with a short ding for a kill; a headshot kill
 plays the ring under the kill, so neither is lost. Medals chime
-(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers,
-heartbeat, and death.
+(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers
+and death.
 
 ## Equipment and the training sentry
 
@@ -714,26 +717,22 @@ drum hits under an unresolved brass cluster, the charge's beep on top); its
 beep from where it stands, a dry 2.6 kHz piezo chirp every second, then faster
 as the fuse runs down (the fuse left divided by 25 s, between 1 s and 0.12 s,
 as Call of Duty's bomb ticks faster to the end), heard by everyone within
-45 m on the Effects bus; and a close explosion when it goes off (a falling
-thump, a roar, and debris), heard across the map, over the frag's blast. A
+45 m on the Effects bus; and a close explosion when it goes off, heard across
+the map, over the frag's blast. A
 defuse has no sting of its own: it ends the round, whose sting plays.
 
-The explosion has an indoor version, `world/charge_explosion_indoor.ogg`:
-its first 0.3 s (fading out by 0.6 s) with the [real room](#indoor-rooms-a-real-impulse-response)'s
-answer 2 dB over it, in place of the long roar and rumble outside, driven
-into the same soft clipping as the outdoor blast so its peak is as loud
-(within 0.1 LU, 400 ms momentary). `snd_view.gd` plays it when the charge
-goes off inside an indoor reverb zone (`explosion_at`: the smallest zone
-around the point, and only an enclosed one, by `ReverbZone.is_indoor`, as
-`acoustics::is_indoors_at` decides), so site A in the pump house booms in
-the room and site B on the quay rolls off outdoors. A listener inside the
-same room also gets the Effects bus's own room reverb on top. Measured with
-the engine's reverb recorded at the pump room's settings, that adds about
-1 dB to the room at 0.5 s, and the sound takes 0.75 s instead of 0.67 s
-to fall 30 dB, all well under the blast; so the baked room is set 1 dB lighter than the
-RL-4's (whose Weapons bus has no engine reverb) instead of turning the
-engine's reverb off for it, and a listener outside, through the door, still
-hears the room.
+The explosion is recorded (`tools/sound_design/charge.scd`), from the same
+charges as the frag's blast but slowed, lower, and longer: a 4 kg TNT charge's
+crack, a close boom and a second charge under it, their roar rolling off for two
+seconds, and rubble, stones, and grit landing after. `snd_view.gd` plays
+`world/charge_explosion_indoor.ogg` instead when the charge goes off inside an
+indoor reverb zone (`explosion_at`: the smallest zone around the point, and only
+an enclosed one, by `ReverbZone.is_indoor`, as `acoustics::is_indoors_at`
+decides): the same blast with the [real room](#indoor-rooms-a-real-impulse-response)
+answering in place of most of the open-air roar, and as loud (within 0.1 LU, 400 ms
+momentary). A listener in that room also gets the Effects bus's own reverb on
+top; one outside, through the door, still hears the room. Nobody had listened to
+either when they merged.
 
 ## Reviewing sound without listening
 

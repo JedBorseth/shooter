@@ -414,12 +414,17 @@ pub fn resolve_shot(def: &WeaponDef, pellets: &[Pellet], targets: &[Target]) -> 
         .iter()
         .map(|t| (t.id, hitbox::hitboxes(&t.pose)))
         .collect();
+    let cast = if def.through_arms {
+        hitbox::raycast_through_arms
+    } else {
+        hitbox::raycast
+    };
     let mut hits: Vec<TargetHit> = Vec::new();
     for pellet in pellets {
         let nearest = shapes
             .iter()
             .filter_map(|(id, boxes)| {
-                hitbox::raycast(boxes, pellet.origin, pellet.direction, pellet.max_distance)
+                cast(boxes, pellet.origin, pellet.direction, pellet.max_distance)
                     .map(|hit| (*id, hit))
             })
             .min_by(|a, b| a.1.distance.total_cmp(&b.1.distance));

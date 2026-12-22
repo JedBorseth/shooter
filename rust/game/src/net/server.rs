@@ -153,6 +153,9 @@ const ZONE_SPOT_SECONDS: u32 = 4;
 /// How far out from a charge being planted or defused a bot pops its smoke,
 /// toward the other side, in metres.
 const COVER_SMOKE_OUT: f32 = 5.0;
+/// How far beyond a hill's or a flag's edge a bot's smoke goes, in metres:
+/// the cloud screens it and leaves most of its ground clear.
+const SCREEN_OUT: f32 = 5.0;
 /// Chance a Hard bot fakes a plant, and a defuse, before the real one when
 /// an enemy is about. The fake defuse is the classic bait; a fake plant
 /// costs the attackers time at the site, and on the bench halved their
@@ -354,6 +357,8 @@ pub struct NetServer {
     /// only as far as they allow, and snapshots carry them so players who
     /// join after one popped still see it.
     smokes: Vec<HangingSmoke>,
+    /// From when each team's bots may throw smoke again.
+    smoke_from: [Tick; tdm::TEAM_COUNT],
     /// The latest kill of the match (or the Search and Destroy round), for
     /// the killcam that ends it.
     last_kill: Option<KillRecord>,
@@ -1995,6 +2000,7 @@ impl NetServer {
         // A fresh match or round starts with no grenades about.
         self.grenades.clear();
         self.smokes.clear();
+        self.smoke_from = [0; tdm::TEAM_COUNT];
         let mut slots = [0; tdm::TEAM_COUNT];
         let mut order: Vec<(Team, u8)> = self.avatars.iter().map(|a| (a.team, a.id)).collect();
         order.sort_unstable();
@@ -2390,6 +2396,7 @@ impl NetServer {
                             team_spawns: &team_spawns,
                             lanes: &self.bot_lanes,
                             grenades: &bot_grenades,
+                            smoke_from: &mut self.smoke_from,
                             smokes: &smokes,
                             throw_checks: &mut throw_checks,
                             radar: bot_radar
@@ -4723,8 +4730,7 @@ impl NetServer {
             // a defuse.
             let cover = |at: Vec3| {
                 let from = if attacking { defend_side } else { attack_side };
-                let flat = Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or_zero();
-                to_godot(at + flat * COVER_SMOKE_OUT)
+                to_godot(screen(at, from, COVER_SMOKE_OUT))
             };
             if charge.spot(&cx, &charge_player(bot, true)).is_some()
                 && (attacking || (defusable && !saving))
@@ -4942,6 +4948,20 @@ impl NetServer {
                 // Black Ops 2's bots frag the enemy nearest a contested hill
                 // (`bot_hill_grenade`).
                 let objective = objective.with_area(center, reach + OBJECTIVE_GRENADE_REACH);
+                // Smoke at the edge of a hill the enemy holds, on the side we
+                // come from, to get across the ground they watch.
+                let objective = if goal == HillGoal::Zone
+                    && index == live
+                    && self.hardpoint.holder == Holder::Held(1 - team)
+                {
+                    objective.with_smoke_against(to_godot(screen(
+                        to_sim(center),
+                        feet,
+                        reach + SCREEN_OUT,
+                    )))
+                } else {
+                    objective
+                };
                 out.push((id, Some(objective)));
             }
         }
@@ -5016,12 +5036,19 @@ impl NetServer {
                     BotObjective::hunt(to_godot(Vec3::new(point.center.x, floor, point.center.z)))
                 };
                 // Black Ops 2's bots smoke a flag they go to take and frag a
-                // contested one (`bot_flag_grenade`).
+                // contested one (`bot_flag_grenade`). Ours put the cloud
+                // between the flag and the enemy's side, not on the flag, and
+                // only with an enemy known about.
                 let center = to_godot(Vec3::new(point.center.x, floor, point.center.z));
                 let objective = objective.with_area(center, point.radius + OBJECTIVE_GRENADE_REACH);
                 let objective = match goal {
                     BotGoal::Capture(_) if self.dom.flags[flag].owner.is_some() => {
-                        objective.with_smoke(center)
+                        let side = self.side_centroid(1 - team).unwrap_or(point.center);
+                        objective.with_smoke_against(to_godot(screen(
+                            to_sim(center),
+                            side,
+                            point.radius + SCREEN_OUT,
+                        )))
                     }
                     _ => objective,
                 };
@@ -5607,6 +5634,12 @@ fn fallback_dom_points(spawns: &[SpawnPoint]) -> Vec<FlagPoint> {
         Some((a, b)) => domination::fallback_points(a, b),
         None => Vec::new(),
     }
+}
+
+/// The point `out` metres from `at` toward `from`, level with it: where smoke
+/// screens `at` from there.
+fn screen(at: Vec3, from: Vec3, out: f32) -> Vec3 {
+    at + Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or_zero() * out
 }
 
 /// What the charge needs to know about a player.

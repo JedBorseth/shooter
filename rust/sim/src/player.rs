@@ -6,7 +6,7 @@
 use glam::{Vec2, Vec3};
 
 use crate::melee;
-use crate::movement::{self, MoveEnv, MoveInput, MoveParams, MoveState};
+use crate::movement::{self, MoveEnv, MoveInput, MoveParams, MoveState, Stance};
 use crate::perk::Perks;
 use crate::weapon::{self, CombatContext, CombatEvent, CombatInput, CombatState, WeaponId};
 
@@ -395,6 +395,13 @@ pub fn step(
     } else {
         params.movement
     };
+    // Firing from the hip slows a walk. A slide keeps the speed it came in with,
+    // and a sprint ends on the shot.
+    let firing = if state.movement.sprinting || state.movement.stance == Stance::Sliding {
+        1.0
+    } else {
+        state.combat.firing_move_scale()
+    };
     let move_input = MoveInput {
         wish: input.wish,
         yaw: input.yaw,
@@ -416,6 +423,7 @@ pub fn step(
         // Lightweight moves faster in every stance.
         speed_multiplier: def.move_scale
             * (1.0 + (def.ads_move_scale - 1.0) * ads)
+            * firing
             * perks.speed_scale(),
         // Dexterity's sprint-out is shorter; the legs follow the gun.
         sprint_out_time: def.sprint_out_time / perks.handling().sprint_out,
@@ -456,7 +464,7 @@ pub fn aim_direction(yaw: f32, pitch: f32, offset: Vec2) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::weapon::{Action, Raise};
+    use crate::weapon::{Action, CombatState, Raise, WeaponId};
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -519,6 +527,45 @@ mod tests {
         assert!(events.is_empty(), "no shot during sprint-out");
         let events = run(&mut s, fire, MoveEnv::default(), 20);
         assert!(fired(&events));
+    }
+
+    /// Settled strafing speed holding `fire` and `aim`.
+    fn strafing_speed(weapon: &str, fire: bool, aim: bool) -> f32 {
+        let mut s = ready_state();
+        s.combat = CombatState::only(WeaponId::expect(weapon));
+        s.combat.action = Action::Ready;
+        let input = PlayerInput {
+            wish: Vec2::X,
+            fire,
+            aim,
+            ..Default::default()
+        };
+        run(&mut s, input, MoveEnv::default(), 60);
+        s.movement.velocity.length()
+    }
+
+    #[test]
+    fn firing_from_the_hip_slows_the_walk_and_aiming_does_not_add_to_it() {
+        for (weapon, scale) in [("m4", 0.88), ("cq10", 0.89), ("lsw6", 0.81)] {
+            let walk = strafing_speed(weapon, false, false);
+            let firing = strafing_speed(weapon, true, false);
+            assert!((firing / walk - scale).abs() < 0.01, "{weapon}: {firing}");
+            let aimed = strafing_speed(weapon, false, true);
+            let aimed_firing = strafing_speed(weapon, true, true);
+            assert!((aimed - aimed_firing).abs() < 0.01, "{weapon}: aimed");
+        }
+        // Letting go gives the walk back.
+        let mut s = ready_state();
+        let mut input = PlayerInput {
+            wish: Vec2::X,
+            fire: true,
+            ..Default::default()
+        };
+        run(&mut s, input, MoveEnv::default(), 60);
+        let firing = s.movement.velocity.length();
+        input.fire = false;
+        run(&mut s, input, MoveEnv::default(), 40);
+        assert!(s.movement.velocity.length() > firing * 1.1);
     }
 
     fn melee_events(events: &[PlayerEvent]) -> (usize, usize) {

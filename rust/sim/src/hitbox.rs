@@ -68,6 +68,12 @@ impl HitZone {
         }
     }
 
+    /// The head or torso: what a sniper round is not robbed of by an arm in
+    /// front of it (`raycast_through_arms`).
+    pub fn vital(self) -> bool {
+        matches!(self, HitZone::Head | HitZone::Chest | HitZone::Stomach)
+    }
+
     pub fn from_name(name: &str) -> Option<HitZone> {
         HitZone::ALL.into_iter().find(|z| z.name() == name)
     }
@@ -722,6 +728,37 @@ pub fn raycast(
         .min_by(|x, y| x.distance.total_cmp(&y.distance))
 }
 
+/// [`raycast`] for a round an arm does not stop (`WeaponDef::through_arms`):
+/// when an arm is hit first with the head, neck, or torso behind it, the hit is
+/// what is behind it. An arm with nothing behind it is still an arm.
+pub fn raycast_through_arms(
+    boxes: &[Hitbox],
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+) -> Option<RayHit> {
+    let first = raycast(boxes, origin, direction, max_distance)?;
+    if first.zone != HitZone::Arm {
+        return Some(first);
+    }
+    let length = direction.length();
+    let body = boxes
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| b.zone.vital())
+        .filter_map(|(index, b)| {
+            ray_capsule(origin, direction / length, b.a, b.b, b.radius)
+                .filter(|&t| t <= max_distance)
+                .map(|distance| RayHit {
+                    zone: b.zone,
+                    distance,
+                    index,
+                })
+        })
+        .min_by(|x, y| x.distance.total_cmp(&y.distance));
+    Some(body.unwrap_or(first))
+}
+
 /// Distance along a unit ray to the first point inside a capsule, if any.
 fn ray_capsule(origin: Vec3, dir: Vec3, a: Vec3, b: Vec3, radius: f32) -> Option<f32> {
     let axis = b - a;
@@ -843,6 +880,36 @@ mod tests {
         // From the side, at the hand: an arm.
         let origin = Vec3::new(p.feet.x - 5.0, hand.y, hand.z);
         let hit = raycast(&boxes, origin, Vec3::X, 100.0).unwrap();
+        assert_eq!(hit.zone, HitZone::Arm);
+    }
+
+    #[test]
+    fn a_round_through_the_arms_hits_the_body_behind_them() {
+        let p = pose(Stance::Standing);
+        let boxes = hitboxes(&p);
+        let chest = (boxes[2].a + boxes[2].b) * 0.5;
+        // All round the body, every line through the middle of the chest is a
+        // chest hit once arms do not stop it. Some are not before.
+        let mut covered = None;
+        for degrees in (0..360).step_by(5) {
+            let (sin, cos) = (degrees as f32).to_radians().sin_cos();
+            let from = chest + Vec3::new(sin, 0.0, cos) * 20.0;
+            let first = raycast(&boxes, from, chest - from, 100.0).unwrap();
+            let through = raycast_through_arms(&boxes, from, chest - from, 100.0).unwrap();
+            assert!(through.zone.vital(), "{degrees}: {:?}", through.zone);
+            assert!(through.distance >= first.distance);
+            if first.zone == HitZone::Arm {
+                covered = Some((from, first.distance));
+            }
+        }
+        // A wall just past the arm still stops the round there.
+        let (from, arm) = covered.expect("an arm in front of the chest");
+        let short = raycast_through_arms(&boxes, from, chest - from, arm + 0.01).unwrap();
+        assert_eq!(short.zone, HitZone::Arm);
+        // An arm with nothing behind it is an arm.
+        let hand = boxes[5].b;
+        let beside = Vec3::new(p.feet.x - 5.0, hand.y, hand.z);
+        let hit = raycast_through_arms(&boxes, beside, Vec3::X, 100.0).unwrap();
         assert_eq!(hit.zone, HitZone::Arm);
     }
 
