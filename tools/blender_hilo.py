@@ -138,19 +138,41 @@ def group_weights(obj) -> tuple[list[str], np.ndarray]:
     return names, w
 
 
-def tuck_boundary(obj, depth: float):
-    """Turns open edges in by `depth`, so a tube's end has thickness."""
+def tuck_boundary(obj, depth: float, back: float = 0.0):
+    """Turns open edges in by `depth`, so a tube's end has thickness, and
+    then `back` up the inside of the tube, so looking into its end shows
+    cloth and not through it."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.normal_update()
-    edges = [e for e in bm.edges if e.is_boundary]
-    ret = bmesh.ops.extrude_edge_only(bm, edges=edges)
-    for v in [g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)]:
-        n = Vector((0, 0, 0))
-        for f in v.link_faces:
-            n += f.normal
-        if n.length > 0:
-            v.co -= n.normalized() * depth
+    move_in: dict = {}
+    for step in ("in", "back") if back else ("in",):
+        edges = [e for e in bm.edges if e.is_boundary]
+        # Where each edge vertex goes, by its place: the vertices the extrusion
+        # makes start there and touch only its new faces, which have no area
+        # and so no normal yet.
+        move = {}
+        for v in {v for e in edges for v in e.verts}:
+            if step == "in":
+                move[v.co.to_tuple(7)] = -v.normal * depth
+            else:
+                inner = move_in[v.co.to_tuple(7)]
+                move[v.co.to_tuple(7)] = inner * back
+        # The way back along the cloth from each edge vertex.
+        along = {}
+        if step == "in" and back:
+            for e in edges:
+                for v in e.verts:
+                    k = [o.other_vert(v).co - v.co for o in v.link_edges if not o.is_boundary]
+                    if k:
+                        d = sum(k, Vector((0, 0, 0)))
+                        along[v.co.to_tuple(7)] = d.normalized() if d.length > 0 else d
+        ret = bmesh.ops.extrude_edge_only(bm, edges=edges)
+        move_in = {}
+        for v in [g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)]:
+            key = v.co.to_tuple(7)
+            v.co += move.get(key, Vector((0, 0, 0)))
+            move_in[v.co.to_tuple(7)] = along.get(key, Vector((0, 0, 0)))
     bm.to_mesh(obj.data)
     bm.free()
 
@@ -238,60 +260,117 @@ class Hand:
 # --- The glove ----------------------------------------------------------------------
 
 # Panels, for the high-detail glove's material: (albedo, roughness, leather,
-# velcro) per panel. The glove's palette role tints all of them; the albedo
-# here is only the difference between panels.
+# velcro) per panel, in linear light. The glove's palette role tints all of
+# them, and 0.5 is the palette's own colour (GLOVE_MID in
+# build_character_assets.py), so a panel at a fifth of the fabric's value reads
+# as a black part sewn onto a coyote glove. A service glove reads by those
+# parts: until 2026-12-21 every panel sat within a third of the fabric and the
+# hands read as one lump of clay.
 PANELS = {
-    "fabric": (0.5, 0.84, 0.0, 0.0),
-    "leather": (0.4, 0.5, 1.0, 0.0),
-    "rubber": (0.36, 0.6, 0.35, 0.0),
-    "neoprene": (0.45, 0.88, 0.0, 0.0),
-    "strap": (0.38, 0.9, 0.0, 1.0),
-    "thread": (0.6, 0.9, 0.0, 0.0),
+    "fabric": (0.5, 0.86, 0.0, 0.0),
+    "mesh": (0.34, 0.92, 0.0, 0.0),
+    "leather": (0.15, 0.56, 1.0, 0.0),
+    "rubber": (0.075, 0.5, 0.25, 0.0),
+    "neoprene": (0.17, 0.9, 0.0, 0.0),
+    "strap": (0.11, 0.93, 0.0, 1.0),
+    "tape": (0.1, 0.72, 0.0, 0.0),
+    "thread": (0.62, 0.85, 0.0, 0.0),
 }
+
+
+def lattice(p: np.ndarray, scale, seed: int) -> np.ndarray:
+    """Smooth 0..1 value noise on a lattice, `scale` cells a metre (one number
+    or one per axis)."""
+    q = p * np.asarray(scale, dtype=float) + 1000.0 + seed * 17.31
+    i = np.floor(q).astype(np.int64)
+    f = q - i
+    f = f * f * (3.0 - 2.0 * f)
+    out = np.zeros(len(p))
+    for c in range(8):
+        o = np.array([(c >> k) & 1 for k in range(3)])
+        h = ((i + o) * np.array([73856093, 19349663, 83492791])).sum(axis=1) + seed * 2654435761
+        h = (h ^ (h >> 13)) * 1274126177
+        value = ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+        out += value * np.prod(np.where(o == 1, f, 1.0 - f), axis=1)
+    return out
+
+
+def folds(p: np.ndarray, scale, seed: int) -> np.ndarray:
+    """0..1 creased cloth: rounded ridges between narrow valleys, stretched by
+    `scale` (cells a metre on each axis), with a finer set over it."""
+    q = np.asarray(scale, dtype=float)
+    big = np.abs(2.0 * lattice(p, q, seed) - 1.0)
+    small = np.abs(2.0 * lattice(p, q * 2.1, seed + 1) - 1.0)
+    return np.clip(np.sqrt(big) * 0.7 + np.sqrt(small) * 0.3, 0.0, 1.0)
+
+
+def rounded(a: np.ndarray, b: np.ndarray, ha, hb, r: float) -> np.ndarray:
+    """Signed distance (m) to a rounded rectangle of half sizes `ha`, `hb`."""
+    qa, qb = np.abs(a) - ha + r, np.abs(b) - hb + r
+    return np.hypot(np.maximum(qa, 0), np.maximum(qb, 0)) + np.minimum(np.maximum(qa, qb), 0) - r
 
 
 def glove_shape(hand: Hand, p: np.ndarray, n: np.ndarray, detail: bool):
     """How far each point of the bare hand moves out along its normal to
-    become the glove, and (for the high-detail glove) which panel it is on and
-    how much thread shows there. `detail` False keeps only the large forms."""
+    become the glove, and (for the high-detail glove) each point's panel row
+    (PANELS). `detail` False keeps only the large forms, for the game mesh.
+
+    The glove is a present-day impact glove: a stretch-woven back, moulded
+    black rubber over the knuckles and along each finger, breathable mesh
+    between the fingers, a black synthetic-leather palm and fingertips, and a
+    webbing strap with a moulded pull tab at the wrist."""
     u, w, h = hand.local(p)
     along = (p - hand.wrist) @ hand.arm  # up the forearm is negative
     finger, dist, s, arc, cos = hand.finger_coords(p)
-    on_finger = (dist < 0.0135) & (s > 0.04) & (along > 0.01)
+    on_finger = ((dist < 0.0135) | (s > 2.2)) & (s > 0.04) & (along > 0.01)
     up = n @ hand.back
     thumb = finger == 4
+    seed = 3 if hand.side == "L" else 11
+    local = np.column_stack([u, w, h])
 
-    disp = np.full(len(p), 0.0016) + on_finger * 0.0004
+    # Each point's phalanx length, and how far round its finger it sits from
+    # the nail line (m).
+    lengths = np.array([[np.linalg.norm(j[k + 1] - j[k]) for k in range(3)] for j, _ in hand.fingers.values()])
+    phalanx = lengths[finger, np.clip(np.floor(s).astype(int), 0, 2)]
+    across = np.arccos(np.clip(cos, -1.0, 1.0)) * np.maximum(dist, 0.004)
+
+    disp = np.full(len(p), 0.0016) + on_finger * 0.0002
     thread = np.zeros(len(p))
+    hard = np.zeros(len(p))  # moulded rubber: no cloth folds on it
 
     # Leather over the palm side: the palm, the palm side of every finger,
     # the fingertips, and the thumb crotch.
     # Blended smoothly, so the panel edge follows the hand, not its triangles.
-    palm_side = np.where(on_finger, smoothstep(-0.1, -0.35, cos), smoothstep(-0.02, -0.3, up))
-    tips = on_finger * smoothstep(2.3, 2.4, s) * smoothstep(0.65, 0.45, cos)
+    palm_side = np.where(on_finger, smoothstep(-0.24, -0.3, cos), smoothstep(-0.12, -0.2, up)) * (along > -0.004)
+    tips = on_finger * smoothstep(2.28, 2.31, s)
     leather = np.maximum(palm_side, tips)
+    # The mesh strips between the fingers.
+    mesh = on_finger * smoothstep(-0.26, -0.2, cos) * smoothstep(0.42, 0.36, cos) * (1.0 - tips)
 
-    # The gauntlet: neoprene from the wrist up the forearm, with a rolled hem.
+    # The gauntlet: neoprene from the wrist up the forearm, with a taped hem.
     cuff = smoothstep(0.004, -0.006, along)
-    disp += cuff * 0.0011
-    neoprene = smoothstep(-0.002, -0.006, along)
-    hem = np.exp(-(((along + GAUNTLET - 0.003) / 0.0022) ** 2))
-    disp += hem * 0.0009
+    disp += cuff * 0.0009
+    neoprene = smoothstep(-0.003, -0.005, along)
+    hem = smoothstep(-GAUNTLET + 0.0075, -GAUNTLET + 0.0065, along)
+    disp += hem * 0.0008
 
-    # The wrist strap: a 20 mm hook-and-loop strap round the wrist, doubled
-    # where it wraps over the back of the wrist, ending in a pull tab.
-    strap_c, strap_half = -0.021, 0.0095
-    strap = smoothstep(strap_half + 0.0007, strap_half - 0.0007, np.abs(along - strap_c))
-    disp += strap * 0.0012
+    # The wrist strap: 20 mm webbing round the wrist, doubled where it wraps
+    # over the back of the wrist, ending in a moulded pull tab.
+    strap_c, strap_half = -0.021, 0.0105
+    strap = smoothstep(strap_half + 0.0005, strap_half - 0.0005, np.abs(along - strap_c))
+    disp += strap * 0.0014
     radial = p - (hand.wrist + np.outer(along, hand.arm))
-    rdir = radial / np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-9)
+    girth = np.linalg.norm(radial, axis=1)
+    rdir = radial / np.maximum(girth[:, None], 1e-9)
     around = rdir @ hand.back
     lateral = rdir @ hand.x  # toward the little finger's side
-    overlap = strap * smoothstep(0.05, 0.3, around) * smoothstep(0.8, 0.6, lateral)
-    disp += overlap * 0.0011
-    tab = strap * smoothstep(0.1, 0.3, around) * smoothstep(0.35, 0.5, lateral) * smoothstep(0.85, 0.7, lateral)
-    disp += tab * 0.0006
-
+    turn = np.arctan2(lateral, around) * np.maximum(girth, 0.01)  # m round the wrist from its back
+    overlap = strap * smoothstep(-0.026, -0.025, turn) * smoothstep(0.026, 0.025, turn)
+    disp += overlap * 0.0013
+    tab_sdf = rounded(turn - 0.017, along - strap_c, 0.0105, strap_half - 0.0014, 0.003)
+    tab = smoothstep(0.0003, -0.0007, tab_sdf) * (np.abs(along) < 0.05) * (along < 0)
+    disp += tab * 0.0016
+    hard = np.maximum(hard, tab)
 
     # The knuckle guard: a moulded plate over the knuckles, its wrist edge
     # drawn to a point like a shield, a lobe over each knuckle.
@@ -302,118 +381,150 @@ def glove_shape(hand: Hand, p: np.ndarray, n: np.ndarray, detail: bool):
     cu, hu = (lo_u + hi_u) / 2, (hi_u - lo_u) / 2
     span = np.clip((u - cu) / hu, -1.0, 1.0)
     front_edge = wk + 0.006
-    back_edge = wk - 0.026 - 0.009 * (1.0 - span * span)
-    cw, hw = (front_edge + back_edge) / 2, (front_edge - back_edge) / 2
-    r = 0.006
-    qu = np.abs(u - cu) - hu + r
-    qw = np.abs(w - cw) - hw + r
-    sdf = np.hypot(np.maximum(qu, 0), np.maximum(qw, 0)) + np.minimum(np.maximum(qu, qw), 0) - r
+    back_edge = wk - 0.02 - 0.009 * (1.0 - span * span)
+    sdf = rounded(u - cu, w - (front_edge + back_edge) / 2, hu, (front_edge - back_edge) / 2, 0.006)
     dorsal = (up > 0.15) & ~(on_finger & (s > 0.45))
-    guard = smoothstep(0.001, -0.0022, sdf) * dorsal
-    disp += guard * 0.0048
+    guard = smoothstep(0.0006, -0.0018, sdf) * dorsal
+    disp += guard * 0.0042
     for f in FINGERS:
         kf = hand.knuckles[f] - hand.wrist
         uf, wf = kf @ hand.x, kf @ hand.y
-        lobe = np.exp(-(((u - uf) / 0.0075) ** 2 + ((w - wf + 0.006) / 0.009) ** 2))
-        disp += guard * lobe * 0.0022
+        lobe = np.exp(-(((u - uf) / 0.007) ** 2 + ((w - wf + 0.005) / 0.0085) ** 2))
+        disp += guard * lobe * 0.0026
+    hard = np.maximum(hard, smoothstep(0.2, 0.6, guard))
     if detail:
         # Flex grooves between the lobes, and vents across the plate's back.
         ks = sorted((hand.knuckles[f] - hand.wrist) @ hand.x for f in FINGERS)
-        inner = smoothstep(-0.0015, -0.004, sdf)
+        inner = smoothstep(-0.0015, -0.003, sdf)
         for a_, b_ in zip(ks, ks[1:]):
             m = (a_ + b_) / 2
-            disp -= guard * inner * np.exp(-(((u - m) / 0.0008) ** 2)) * smoothstep(wk - 0.016, wk - 0.012, w) * 0.0012
+            disp -= guard * np.exp(-(((u - m) / 0.0011) ** 2)) * smoothstep(wk - 0.014, wk - 0.011, w) * 0.0022
         for k in range(3):
-            vent = np.exp(-(((w - (wk - 0.019 - k * 0.0045)) / 0.0007) ** 2)) * smoothstep(0.75, 0.6, np.abs(span))
-            disp -= guard * inner * vent * 0.0008
-        # A stitched seam round the plate.
-        disp -= np.exp(-(((sdf - 0.0013) / 0.0005) ** 2)) * dorsal * 0.0005
-        stitch = np.exp(-(((sdf - 0.0028) / 0.00035) ** 2)) * dorsal
-        dash = (np.cos((u + w) * 2 * math.pi / 0.0028) > 0.1).astype(float)
-        disp -= stitch * dash * 0.00022
-        thread += stitch * dash
+            vent = smoothstep(0.0009, 0.0004, np.abs(w - (wk - 0.0165 - k * 0.0038))) * smoothstep(0.72, 0.66, np.abs(span))
+            disp -= guard * inner * vent * 0.0013
 
-
-    if detail:
-        # A padded back panel between the gauntlet and the guard, with flex
-        # lines across it, stitched round.
-        b_lo, b_hi = 0.012, wk - 0.042
-        bq_u = np.abs(u - cu) - (hu - 0.003) + 0.008
-        bq_w = np.abs(w - (b_lo + b_hi) / 2) - (b_hi - b_lo) / 2 + 0.008
-        bsdf = np.hypot(np.maximum(bq_u, 0), np.maximum(bq_w, 0)) + np.minimum(np.maximum(bq_u, bq_w), 0) - 0.008
-        back_ok = (up > 0.25) & ~on_finger
-        pad = smoothstep(0.0008, -0.0016, bsdf) * back_ok * (1 - guard)
-        disp += pad * 0.0012
-        for k in range(1, 4):
-            line = np.exp(-(((w - (b_lo + (b_hi - b_lo) * k / 4)) / 0.0006) ** 2))
-            disp -= pad * line * smoothstep(-0.003, -0.005, bsdf) * 0.0006
-        stitch = np.exp(-(((bsdf + 0.0024) / 0.00035) ** 2)) * back_ok
-        dash = (np.cos((u + w) * 2 * math.pi / 0.0028) > 0.1).astype(float)
-        disp -= stitch * dash * 0.00025
-        thread += stitch * dash
+    # Moulded rubber along the back of each finger: a plate on the first two
+    # phalanges, cut into three ribs so it bends; one on the thumb's.
+    for lo_s, hi_s, half, who in ((0.34, 0.8, 0.0056, ~thumb), (1.2, 1.72, 0.005, ~thumb), (1.18, 1.78, 0.0056, thumb)):
+        mid = (lo_s + hi_s) / 2
+        fsdf = rounded(across, (s - mid) * phalanx, half, (hi_s - lo_s) / 2 * phalanx, 0.0022)
+        plate = smoothstep(0.0003, -0.0011, fsdf) * on_finger * who * (np.floor(s) == math.floor(lo_s))
+        disp += plate * 0.0017
+        hard = np.maximum(hard, smoothstep(0.15, 0.5, plate))
+        if detail:
+            t = (s - lo_s) / (hi_s - lo_s)
+            for c in (1 / 3, 2 / 3):
+                # Chevron grooves.
+                d = np.abs((t - c) * (hi_s - lo_s) * phalanx - across * 0.35)
+                disp -= plate * smoothstep(0.0009, 0.0004, d) * 0.0012
+            # The welt it is sewn down by.
+            stitch = np.exp(-(((fsdf - 0.0014) / 0.00028) ** 2)) * on_finger * who * (np.floor(s) == math.floor(lo_s))
+            dash = (np.cos((arc + across) * 2 * math.pi / 0.0022) > -0.1).astype(float)
+            disp -= np.exp(-(((fsdf - 0.0008) / 0.0005) ** 2)) * on_finger * who * 0.0003
+            disp += stitch * dash * 0.00018
+            thread += stitch * dash * (1.0 - hard)
 
     # Palm pads: foam under the leather at the heel of the hand (both sides)
-    # and across the base of the fingers, each stitched round.
+    # and across the base of the fingers.
     palm = (up < -0.2) & ~on_finger
     pads = (
         ((ui + 0.004 if ui < up_ else ui - 0.004), 0.04, 0.016, 0.021),  # thenar
         ((up_ - 0.002 if ui < up_ else up_ + 0.002), 0.05, 0.013, 0.03),  # hypothenar
         (cu, None, hu - 0.004, 0.007),  # under the knuckles
     )
+    pad_edge = np.zeros(len(p))
     for pu, pw, ru, rw in pads:
         pw_ = wk - 0.012 if pw is None else pw
         e = np.sqrt(((u - pu) / ru) ** 2 + ((w - pw_) / rw) ** 2)
-        foam = smoothstep(1.08, 0.82, e) * palm
-        disp += foam * 0.0016
+        disp += smoothstep(1.06, 0.88, e) * palm * 0.0017
         if detail:
-            ring = np.exp(-(((e - 0.9) / 0.03) ** 2)) * palm
-            dash = (np.cos((u + w) * 2 * math.pi / 0.0026) > 0.1).astype(float)
-            disp -= ring * dash * 0.00025
+            ring = np.exp(-(((e - 0.86) / 0.022) ** 2)) * palm
+            dash = (np.cos((u + w) * 2 * math.pi / 0.0026) > -0.1).astype(float)
+            disp -= ring * 0.00035
+            disp += ring * dash * 0.0002
             thread += ring * dash
+            pad_edge = np.maximum(pad_edge, ring)
 
-    # Fingers: a pad over each proximal and middle phalanx on the nail side,
-    # flex ridges over the middle joint, and the fourchette seams down the sides.
-    nail_side = smoothstep(0.25, 0.45, cos) * on_finger
-    prox = smoothstep(0.2, 0.32, s) * smoothstep(0.86, 0.74, s) * nail_side
-    disp += prox * np.where(thumb, 0.0008, 0.0014)
+    soft = (1.0 - hard) * (1.0 - strap)
+    # Slack cloth: the back of the hand gathers into folds across it above the
+    # wrist, and round the base of the thumb; the fingers crease across at
+    # each joint. The large ones are in the game mesh's shape too.
+    crease_w = np.where(on_finger, 0.0, smoothstep(0.055, 0.012, w) + 0.35 * smoothstep(0.0, 0.03, np.abs(u - cu) - hu * 0.55))
+    back_folds = folds(local, (38.0, 135.0, 60.0), seed)
+    disp += soft * crease_w * (1.0 - neoprene) * (1.0 - palm) * (back_folds - 0.35) * 0.0019
+    wrist = smoothstep(0.02, 0.002, along) * smoothstep(-0.0095, -0.006, along)
+    disp += soft * wrist * (folds(local, (45.0, 210.0, 45.0), seed + 5) - 0.4) * 0.0014
+    disp += soft * neoprene * (1.0 - hem) * (folds(local, (55.0, 105.0, 55.0), seed + 7) - 0.4) * 0.0008
     if detail:
-        mid = smoothstep(1.18, 1.28, s) * smoothstep(1.78, 1.68, s) * nail_side * ~thumb
-        disp += mid * 0.0007
-        ridges = smoothstep(0.86, 0.9, s) * smoothstep(1.16, 1.12, s) * smoothstep(0.1, 0.35, cos) * on_finger
-        disp += ridges * (0.5 + 0.5 * np.cos((s - 0.9) * 2 * math.pi / 0.085)) * 0.0006
-        # A seam round each pad.
-        edge = np.minimum(np.abs(s - 0.26), np.abs(s - 0.8))
-        disp -= np.exp(-((edge / 0.012) ** 2)) * nail_side * 0.0004
-        # Fourchettes: a seam where the palm leather meets the back fabric,
-        # with stitching beside it.
-        seam = np.exp(-(((cos + 0.25) / 0.06) ** 2)) * on_finger
-        disp -= seam * 0.0005
-        stitch = np.exp(-(((cos + 0.12) / 0.03) ** 2)) * on_finger
-        dash = (np.cos(arc * 2 * math.pi / 0.0026) > 0.2).astype(float)
-        disp -= stitch * dash * 0.0002
-        thread += stitch * dash
-        # Fingertip caps: a seam where the cap meets the finger.
-        cap = np.exp(-(((s - 2.35) / 0.03) ** 2)) * on_finger * (cos < 0.6)
-        disp -= cap * 0.0004
-        # The palm's edge: stitched where the leather meets the fabric on the
-        # sides of the hand.
-        palm_edge = np.exp(-(((up + 0.15) / 0.08) ** 2)) * ~on_finger * (along > 0.0)
-        dash = (np.cos((w + u) * 2 * math.pi / 0.0028) > 0.1).astype(float)
-        disp -= palm_edge * 0.00035
-        thread += palm_edge * dash * 0.7
-        # Hem stitching on the strap and the gauntlet.
-        for c in (strap_c - strap_half + 0.0016, strap_c + strap_half - 0.0016, -GAUNTLET + 0.007):
-            line = np.exp(-(((along - c) / 0.0003) ** 2))
-            dash = (np.cos(np.arctan2(rdir @ hand.x, around) * 120) > 0.0).astype(float)
-            disp -= line * dash * 0.00025
-            thread += line * dash
-    thread = np.clip(thread, 0.0, 1.0)
+        joint = np.exp(-(((s - 1.0) / 0.17) ** 2)) + 0.8 * np.exp(-(((s - 2.0) / 0.13) ** 2)) + 0.7 * np.exp(-(((s - 0.08) / 0.12) ** 2))
+        lines = np.column_stack([arc * 1.0, across * 0.25, finger * 0.05])
+        disp += on_finger * soft * np.minimum(joint, 1.0) * (folds(lines, (430.0, 430.0, 1000.0), seed + 9) - 0.5) * 0.0011
+        # Leather creases on the palm, along the lines a fist folds it on.
+        disp += palm * (folds(local, (55.0, 120.0, 40.0), seed + 13) - 0.5) * 0.0007
+        # Everything cloth is a little uneven.
+        disp += soft * (folds(local, (120.0, 160.0, 120.0), seed + 21) - 0.5) * 0.00045
+
+    if detail:
+        # Seams: where the leather meets the cloth along each finger and the
+        # side of the hand, a sunk line with the stitching beside it.
+        for centre, width, where, line in (
+            (cos + 0.27, 0.05, on_finger & (s < 2.3), arc),
+            (up + 0.16, 0.05, ~on_finger & (along > 0.002), w + u),
+            ((s - 2.295) * 0.6, 0.02, on_finger, across * 1.0),
+        ):
+            disp -= np.exp(-((centre / width) ** 2)) * where * 0.00055
+            stitch = np.exp(-(((centre - width * 1.9) / (width * 0.55)) ** 2)) * where
+            dash = (np.cos(line * 2 * math.pi / 0.0024) > -0.1).astype(float)
+            disp += stitch * dash * 0.00016
+            thread += stitch * dash * 0.8
+        # The mesh's cells.
+        cell = np.maximum(np.cos(arc * 2 * math.pi / 0.0016), np.cos(across * 2 * math.pi / 0.0016))
+        disp -= mesh * smoothstep(0.55, 0.9, cell) * 0.00025
+        # Webbing: ribs along the strap, stitched at both edges and boxed
+        # where it is doubled; ridges across the pull tab.
+        rib = np.cos((along - strap_c) * 2 * math.pi / 0.0021)
+        disp += strap * (1.0 - tab) * rib * 0.00016
+        disp += tab * smoothstep(-0.0012, -0.002, tab_sdf) * np.cos(turn * 2 * math.pi / 0.0026) * 0.0005
+        lines = [(along - c, turn, strap) for c in (strap_c - strap_half + 0.0016, strap_c + strap_half - 0.0016)]
+        lines += [(along + GAUNTLET - 0.0052, turn, np.ones(len(p))), (turn + 0.022, along, strap)]
+        for off, run, where in lines:
+            stitch = np.exp(-((off / 0.0003) ** 2)) * where * (1.0 - tab)
+            dash = (np.cos(run * 2 * math.pi / 0.0024) > -0.1).astype(float)
+            disp += stitch * dash * 0.00016
+            thread += stitch * dash
+    thread = np.clip(thread, 0.0, 1.0) * (1.0 - hard)
+
     # Each texel's (albedo, roughness, leather, velcro): back fabric, then
     # each panel laid over it by its weight.
     rows = np.tile(np.array(PANELS["fabric"]), (len(p), 1))
-    for name, weight in (("leather", leather), ("neoprene", neoprene), ("strap", strap), ("rubber", guard), ("thread", thread)):
+    order = (("mesh", mesh), ("leather", leather), ("neoprene", neoprene), ("tape", hem), ("strap", strap),
+             ("rubber", hard), ("thread", thread * 0.85))
+    for name, weight in order:
         rows += (np.array(PANELS[name]) - rows) * np.asarray(weight, dtype=float)[:, None]
-    return disp, rows, guard
+    if detail:
+        wear_glove(rows, local, disp, hard, leather * (1.0 - hard), thread, seed)
+    return disp, rows, smoothstep(0.2, 0.8, guard)
+
+
+def wear_glove(rows: np.ndarray, local: np.ndarray, disp: np.ndarray, hard: np.ndarray, leather: np.ndarray,
+               thread: np.ndarray, seed: int):
+    """Field wear, painted into the panel rows: cloth faded on its folds and
+    grimed between them, rubber scuffed grey on its high edges, leather
+    polished and rubbed pale where it grips, dust everywhere in patches."""
+    cloth = np.clip(1.0 - hard - leather, 0.0, 1.0)
+    patch = lattice(local, 55.0, seed + 31) * 0.6 + lattice(local, 140.0, seed + 32) * 0.4
+    grain = lattice(local, 900.0, seed + 33)
+    fold = np.clip((disp - 0.0016) / 0.0014, -0.6, 0.8)
+    rows[:, 0] *= 1.0 + cloth * (0.22 * fold + 0.34 * (patch - 0.5) + 0.12 * (grain - 0.5))
+    rubbed = smoothstep(0.52, 0.72, lattice(local, 210.0, seed + 34) * 0.5 + lattice(local, 700.0, seed + 35) * 0.5)
+    high = smoothstep(0.0034, 0.0066, disp)
+    rows[:, 0] += hard * (0.05 * rubbed * (0.35 + high) + 0.022 * patch)
+    rows[:, 1] += hard * (0.16 * (patch - 0.5) - 0.06 * high)
+    grip = smoothstep(0.45, 0.75, patch)
+    rows[:, 0] += leather * (0.06 * grip + 0.05 * (grain - 0.5) + 0.05 * rubbed)
+    rows[:, 1] -= leather * (0.12 * grip - 0.05)
+    rows[:, 0] = np.clip(rows[:, 0], 0.02, 0.95)
+    rows[:, 1] = np.clip(rows[:, 1], 0.3, 1.0)
 
 
 def glove(human, frames: dict, side: str, tuck: float = 0.0):
@@ -536,8 +647,20 @@ def paint_panels(obj, rows: np.ndarray):
 SLEEVE_PANELS = {
     "ripstop": (0.5, 0.86, 0.0, 0.0),
     "thread": (0.6, 0.9, 0.0, 0.0),
-    "velcro": (0.38, 0.95, 0.0, 1.0),
+    "velcro": (0.3, 0.95, 0.0, 1.0),
 }
+
+
+def quiet_pattern(p: np.ndarray, seed: int) -> np.ndarray:
+    """A low-contrast camouflage, as a factor on the cloth's albedo: three
+    tones within a sixth of each other in patches a few centimetres across. It
+    breaks up bare cloth close by and averages back to the team's colour at
+    range, where only the colour may speak."""
+    warp = np.column_stack([lattice(p, 60.0, seed + k) - 0.5 for k in (40, 41, 42)]) * 0.02
+    q = p + warp
+    a = lattice(q, 26.0, seed + 50) * 0.65 + lattice(q, 62.0, seed + 51) * 0.35
+    b = lattice(q, 34.0, seed + 52) * 0.6 + lattice(q, 90.0, seed + 53) * 0.4
+    return 1.0 - 0.2 * smoothstep(0.53, 0.56, a) + 0.13 * smoothstep(0.6, 0.63, b) * smoothstep(0.55, 0.52, a)
 
 
 def arm_radius(tree, centre: Vector, axis: Vector, up: Vector, segments: int) -> list[float]:
@@ -627,10 +750,14 @@ def sleeve(human, frames: dict, side: str, ease: float = 0.012, slack: float = 0
                 i = segs
             uv.data[li].uv = (i / segs * 0.3, r / (rings - 1))
     high = duplicate(obj, f"sleeve_high_{side}")
-    tuck_boundary(obj, 0.004)
+    tuck_boundary(obj, 0.0022, back=0.012)
+    # What the decimation may thin: everything but the cuff's edge.
+    keep = obj.vertex_groups.new(name="keep")
+    from_end = (np.array(tuple(end)) - coords(obj)) @ np.array(tuple(arm))
+    keep.add([int(i) for i in np.nonzero(from_end > 0.014)[0]], 1.0, "REPLACE")
     subdivide(high, 2)
     detail_sleeve(high, hand, start, end, arm)
-    tuck_boundary(high, 0.004)
+    tuck_boundary(high, 0.0022, back=0.012)
     shade_smooth(high)
     for o in (obj, high):
         o["role"] = "uniform"
@@ -698,7 +825,6 @@ def detail_sleeve(high, hand: Hand, start: Vector, end: Vector, arm: Vector):
     down = rdir @ np.array([0.0, 0.0, -1.0])
     front = rdir @ np.array([0.0, -1.0, 0.0])
     disp = np.zeros(len(p))
-    panel = np.zeros(len(p), dtype=int)
     thread = np.zeros(len(p))
     # Felled seam on the underside: two ridges and a groove, stitched.
     seam = np.exp(-(((down - 0.985) / 0.01) ** 2))
@@ -720,11 +846,23 @@ def detail_sleeve(high, hand: Hand, start: Vector, end: Vector, arm: Vector):
     up = rdir @ np.array([0.0, 0.0, 1.0])
     tab = smoothstep(0.03, 0.026, from_cuff) * smoothstep(0.004, 0.007, from_cuff) * smoothstep(0.55, 0.7, up)
     disp += tab * 0.0016
-    panel[tab > 0.5] = 2
     thread = np.clip(thread, 0, 1)
-    panel[thread > 0.5] = 1
+    seed = 60 if hand.side == "L" else 80
+    # Small creases between the simulated folds, across the arm.
+    lines = np.column_stack([along, ang * 0.045, np.zeros(len(p))])
+    loose = 1.0 - hem
+    disp += loose * (folds(lines, (75.0, 24.0, 1.0), seed) - 0.5) * 0.0011
+    disp += loose * (folds(p, 130.0, seed + 3) - 0.5) * 0.0004
     set_coords(high, p + n * disp[:, None])
-    paint_panels(high, np.array(list(SLEEVE_PANELS.values()))[panel])
+    rows = np.tile(np.array(SLEEVE_PANELS["ripstop"]), (len(p), 1))
+    rows[:, 0] *= quiet_pattern(p, 5)
+    for name, weight in (("velcro", tab), ("thread", thread * 0.8)):
+        rows += (np.array(SLEEVE_PANELS[name]) - rows) * weight[:, None]
+    # Dust and sweat in patches, grime toward the cuff, the hem's edge rubbed.
+    patch = lattice(p, 30.0, seed + 8) * 0.6 + lattice(p, 95.0, seed + 9) * 0.4
+    rows[:, 0] *= 1.0 + 0.2 * (patch - 0.5) - 0.16 * smoothstep(0.09, 0.02, from_cuff) * patch
+    rows[:, 0] *= 1.0 + 0.2 * smoothstep(0.0022, 0.0004, from_cuff)
+    paint_panels(high, rows)
 
 
 # --- Baking -------------------------------------------------------------------------
@@ -734,6 +872,8 @@ def detail_sleeve(high, hand: Hand, start: Vector, end: Vector, arm: Vector):
 # blender_characters.main from the kit's assets. About 12 cm across.
 FABRIC_SCAN: str | None = None
 FABRIC_TILE = 0.12
+# The tile's size on the first-person glove (a finer stretch weave) and sleeve.
+FP_FABRIC_TILE = {"glove": 0.09, "sleeve": 0.17}
 
 
 def gear_material(name: str) -> bpy.types.Material:
@@ -884,7 +1024,29 @@ def high_material(name: str, kind: str) -> bpy.types.Material:
     grid.inputs["Scale"].default_value = 900.0 if kind == "glove" else 520.0
     links.new(coord, grid.inputs["Vector"])
     fabric = math_node("MULTIPLY", math_node("ADD", weave.outputs["Fac"], grid.outputs["Fac"]), 0.5)
-    if kind in ("sleeve", "shirt", "boot", "trousers"):
+    weave_lum = None
+    if kind in ("glove", "sleeve") and FABRIC_SCAN:
+        # The first-person cloth takes a scanned nylon weave: at the arms'
+        # five texels a millimetre a drawn wave aliased into rings like wood
+        # grain.
+        size = nodes.new("ShaderNodeMapping")
+        size.inputs["Scale"].default_value = (1 / FP_FABRIC_TILE[kind],) * 3
+        links.new(coord, size.inputs["Vector"])
+
+        def scan(suffix):
+            tex = nodes.new("ShaderNodeTexImage")
+            tex.image = bpy.data.images.load(f"{FABRIC_SCAN}/Fabric075_2K-JPG_{suffix}.jpg", check_existing=True)
+            tex.image.colorspace_settings.name = "Non-Color"
+            tex.projection = "BOX"
+            tex.projection_blend = 0.3
+            links.new(size.outputs[0], tex.inputs["Vector"])
+            bw = nodes.new("ShaderNodeRGBToBW")
+            links.new(tex.outputs["Color"], bw.inputs[0])
+            return bw.outputs[0]
+
+        fabric = scan("Displacement")
+        weave_lum = math_node("DIVIDE", scan("Color"), 0.297)
+    elif kind in ("sleeve", "shirt", "boot", "trousers"):
         # Ripstop: a heavier thread every 6 mm both ways.
         rip = nodes.new("ShaderNodeTexBrick")
         rip.inputs["Scale"].default_value = 160.0
@@ -922,7 +1084,7 @@ def high_material(name: str, kind: str) -> bpy.types.Material:
                        math_node("MULTIPLY", velcro.outputs["Fac"], velcro_w))
     bump = nodes.new("ShaderNodeBump")
     # Leather grain reads; the knit and ripstop stay a texture, not a grid.
-    strength = math_node("ADD", 0.06 if kind in ("shirt", "boot", "trousers") else 0.12, math_node("MULTIPLY", leather_w, 0.12))
+    strength = math_node("ADD", 0.06 if kind in ("shirt", "boot", "trousers") else 0.3, math_node("MULTIPLY", leather_w, 0.05))
     links.new(strength, bump.inputs["Strength"])
     bump.inputs["Distance"].default_value = 0.0004
     links.new(height, bump.inputs["Height"])
@@ -931,6 +1093,10 @@ def high_material(name: str, kind: str) -> bpy.types.Material:
     contrast = 0.08 if kind in ("shirt", "boot", "trousers") else 0.18
     shade = math_node("ADD", 1.0 - contrast * 0.8, math_node("MULTIPLY", height, contrast))
     albedo = math_node("MULTIPLY", sep.outputs[0], shade)
+    if weave_lum is not None:
+        plain = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, leather_w), math_node("SUBTRACT", 1.0, velcro_w))
+        mottle = math_node("ADD", 1.0, math_node("MULTIPLY", math_node("SUBTRACT", weave_lum, 1.0), math_node("MULTIPLY", plain, 0.6)))
+        albedo = math_node("MULTIPLY", albedo, mottle)
     if kind == "trousers":
         # Dirt worked in from the boots up to the knee, patchy, and a little
         # at the seat and knees (rest-pose height in metres).
@@ -1225,11 +1391,16 @@ def build(spec: dict, human, frames: dict, clothes: list = ()):
             before = len(lo.data.polygons)
             mod = lo.modifiers.new("decimate", "DECIMATE")
             mod.ratio = ratio
+            if "keep" in lo.vertex_groups:
+                # The cuff's edge stays whole: thinned, it read as torn.
+                mod.vertex_group = "keep"
             for o in bpy.context.selected_objects:
                 o.select_set(False)
             lo.select_set(True)
             bpy.context.view_layer.objects.active = lo
             bpy.ops.object.modifier_apply(modifier=mod.name)
+            if "keep" in lo.vertex_groups:
+                lo.vertex_groups.remove(lo.vertex_groups["keep"])
             shade_smooth(lo)
             log(f"{lo.name}: {before} -> {len(lo.data.polygons)} faces")
     return lows, pairs
