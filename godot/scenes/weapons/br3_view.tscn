@@ -9,6 +9,7 @@ size = Vector2(0.18, 0.18)
 
 [node name="BR3" type="WeaponView"]
 weapon = "br3"
+front_sight = Vector2(-0.452, 0.079)
 snap_db = 3.0
 mid_db = 2.5
 far_db = 3.0
@@ -37,7 +38,7 @@ style = "reflex"
 rear_base = -0.0245
 front_base = -0.0245
 front_z = 0.0
-glow = Color(1, 0.12, 0.06, 1)
+glow = Color(1, 0, 0, 1)
 
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0.0000, -0.0533, -0.6622)

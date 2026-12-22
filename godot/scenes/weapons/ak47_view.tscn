@@ -9,6 +9,7 @@ size = Vector2(0.2, 0.2)
 
 [node name="AK47" type="WeaponView"]
 weapon = "ak47"
+front_sight = Vector2(-0.38, 0.06)
 snap_db = 0.0
 mid_db = 3.5
 far_db = 3.5
