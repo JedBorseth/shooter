@@ -17,8 +17,9 @@
 //! - **The server was late.** When the server itself stalls, its lost ticks
 //!   are measured on its own clock ([`StallMeter`]) and every client is owed
 //!   that many inputs ([`InputQueue::owe`]): they kept playing in the
-//!   meantime. A client has no say in it. What it does not need for its
-//!   backlog expires as soon as the queue is short again.
+//!   meantime. A client has no say in it. The debt first refills the bank,
+//!   which drains the backlog until the stall is measured; what the client
+//!   does not need of the rest expires once the queue is short again.
 //!
 //! A backlog nobody is owed (a network outage longer than the bank, a client
 //! whose clock runs fast, a speed hack) would otherwise sit in the queue for
@@ -107,7 +108,12 @@ impl InputQueue {
         if ticks == 0 {
             return;
         }
-        self.credit.owed = (self.credit.owed + ticks).min(MAX_OWED);
+        // The bank paid for the drain until the stall was measured. It gets
+        // that back first, or it would still be empty at the next hitch once
+        // the rest has expired.
+        let repaid = ticks.min(MAX_CREDIT.saturating_sub(self.credit.banked));
+        self.credit.banked += repaid;
+        self.credit.owed = (self.credit.owed + ticks - repaid).min(MAX_OWED);
         self.credit.stall = (self.credit.stall + ticks).min(MAX_OWED);
         self.credit.settled = 0;
     }
@@ -479,6 +485,41 @@ mod tests {
         assert!(applied <= ticks + MAX_CREDIT + 1, "{applied} in {ticks}");
         assert!(worst <= 120 + MAX_CREDIT + 1, "{worst} inputs in a second");
         assert_eq!(q.stall(), 0, "only the server's clock makes a stall");
+    }
+
+    #[test]
+    fn a_stall_leaves_the_bank_full_for_the_next() {
+        // Every stall is measured only after the bank has paid for a while.
+        let mut q = InputQueue::default();
+        let mut seq = 1;
+        for _ in 0..10 {
+            server_stall(&mut q, &mut seq, 72);
+            play(&mut q, &mut seq, StallMeter::WINDOW as u32, |_| true);
+            q.owe(72);
+            play(&mut q, &mut seq, 240, |_| true);
+            assert_eq!((q.credit.owed, q.stall()), (0, 0), "the rest expired");
+            assert!(q.credit.banked >= MAX_CREDIT - 2, "{}", q.credit.banked);
+        }
+        assert_eq!(q.skipped, 0);
+    }
+
+    #[test]
+    fn server_stalls_do_not_speed_a_client_up() {
+        // The server really stalls every second, and a tampered client sends
+        // two inputs a tick through it all: it gets one for each tick of real
+        // time, and the bank once.
+        let mut q = InputQueue::default();
+        let mut seq = 1;
+        let (mut applied, mut time) = (0, 0);
+        for tick in 0..60 * crate::TICK_RATE {
+            let lost = if tick % 120 == 0 { 40 } else { 0 };
+            q.owe(lost);
+            time += 1 + lost;
+            q.receive(seq, &inputs(2 * (1 + lost) as usize));
+            seq += 2 * (1 + lost);
+            applied += q.take().count() as u32;
+        }
+        assert!(applied <= time + MAX_CREDIT + 1, "{applied} in {time}");
     }
 
     #[test]

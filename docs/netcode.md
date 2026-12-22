@@ -120,7 +120,7 @@ queue always drains back to its usual two or three inputs, whoever stalled:
 | What stalled | What happens | What it costs the player |
 | --- | --- | --- |
 | The network, up to a quarter second | The ticks without an input are banked as credit, and the backlog drains three a tick | Nothing |
-| The server | It measures the ticks it lost on its own clock (`StallMeter`) and owes every client that many inputs, up to 2 s (`InputQueue::owe`). What a client does not need expires once its queue has been short for a quarter second | Nothing: every input is run, and rewinds and view-tick checks allow for the delay (`lag::Link::stall`) |
+| The server | It measures the ticks it lost on its own clock (`StallMeter`) and owes every client that many inputs, up to 2 s (`InputQueue::owe`). The debt first refills the bank, which pays for the drain until the stall is measured (about 16 ticks); what a client does not need of the rest expires once its queue has been short for a quarter second | Nothing: every input is run, and rewinds and view-tick checks allow for the delay (`lag::Link::stall`) |
 | The client's game | The engine plays at most 8 of the missed ticks and drops the rest, so no backlog forms | The time it was frozen |
 | The network for longer, or a client whose clock runs fast | Nobody owes these inputs. Once a backlog has stood for a quarter second, the server skips one input a tick, never one a button changes on, until it is gone | A small correction for each |
 

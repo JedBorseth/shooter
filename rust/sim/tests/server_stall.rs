@@ -46,8 +46,9 @@ struct Report {
     longest_drain: f64,
 }
 
-/// Four freezes of 0.1 to 2 s, each with a second hitch while the backlog
-/// drains. `throttle` is how much ENet lets the client send for two seconds
+/// Ten freezes of 0.1 to 2 s, each with a second hitch while the backlog
+/// drains, on a machine that also pauses both ends for up to 0.1 s now and
+/// then. `throttle` is how much ENet lets the client send for two seconds
 /// after each freeze (32 all of it).
 fn play(seed: u32, throttle: u32) -> Report {
     let mut draws = Draws(seed, 0);
@@ -68,12 +69,12 @@ fn play(seed: u32, throttle: u32) -> Report {
     // When the server does not run: from, to.
     let mut frozen = Vec::new();
     let mut at = 2.0;
-    for _ in 0..4 {
+    for _ in 0..10 {
         let until = at + draws.between(0.1, 2.0);
         let again = until + draws.between(0.02, 0.6);
         frozen.push((at, until));
         frozen.push((again, again + draws.between(0.02, 0.25)));
-        at = until + 4.0;
+        at = until + draws.between(2.5, 4.0);
     }
 
     let (mut sent, mut acked) = (0u32, 0u32);
@@ -85,7 +86,7 @@ fn play(seed: u32, throttle: u32) -> Report {
     };
     let (mut next_frame, mut last_frame, mut owing) = (0.0, 0.0, 0.0);
     let mut drain_from = None;
-    let mut client_tick = 0u32;
+    let (mut client_tick, mut busy_until) = (0u32, 0.0f64);
     while f64::from(client_tick) * TICK < at {
         client_tick += 1;
         let now = f64::from(client_tick) * TICK;
@@ -103,8 +104,12 @@ fn play(seed: u32, throttle: u32) -> Report {
             .step_by(2)
             .any(|(_, until)| (*until..until + 2.0).contains(&now));
         enet.level = if thawed { throttle } else { 32 };
+        // A paused client catches up with several ticks at once.
+        if now > busy_until && draws.between(0.0, 1.0) < 0.02 {
+            busy_until = now + draws.between(0.0, 8.0) * TICK;
+        }
         if enet.sends() {
-            up.send(now, packet);
+            up.send(now.max(busy_until), packet);
         }
 
         // The server's frames until then, 7 ms apart and now and then late.
@@ -137,7 +142,7 @@ fn play(seed: u32, throttle: u32) -> Report {
                 }
             }
             let late = draws.between(0.0, 1.0) < 0.05;
-            next_frame = frame + draws.between(0.004, if late { 0.060 } else { 0.010 });
+            next_frame = frame + draws.between(0.004, if late { 0.100 } else { 0.010 });
             if let Some((_, until)) = frozen.iter().find(|(a, b)| (*a..*b).contains(&next_frame)) {
                 next_frame = *until;
             }
@@ -150,7 +155,7 @@ fn play(seed: u32, throttle: u32) -> Report {
 
 /// More seeds with `STALL_SEEDS=5000 cargo test --release`.
 fn seeds() -> u32 {
-    std::env::var("STALL_SEEDS").map_or(300, |n| n.parse().expect("a number of seeds"))
+    std::env::var("STALL_SEEDS").map_or(200, |n| n.parse().expect("a number of seeds"))
 }
 
 #[test]
