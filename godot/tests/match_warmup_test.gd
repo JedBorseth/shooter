@@ -74,7 +74,9 @@ func _reads_and_rehearses() -> void:
 	var map := _map()
 	await process_frame
 	var shares: Array[float] = []
-	await _warmup.run(map, map.get_node(^"Player"), func(share: float) -> void: shares.append(share))
+	await _warmup.run(
+		map, map.get_node(^"Player"), func(share: float) -> void: shares.append(share)
+	)
 	_check(_warmup.read() == 1.0, "every file is read")
 	_check(_warmup.held() > 500, "and held (%d)" % _warmup.held())
 	_check(shares.back() == 1.0, "the loading bar ends full")

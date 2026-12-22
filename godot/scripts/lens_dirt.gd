@@ -38,8 +38,9 @@ static func show(dirty: bool) -> void:
 
 
 static func clean() -> Image:
-	var image := Image.create_empty(WIDTH, HEIGHT, true, Image.FORMAT_RGB8)
+	var image := Image.create_empty(WIDTH, HEIGHT, false, Image.FORMAT_RGB8)
 	image.fill(Color(CLEAN, CLEAN, CLEAN))
+	image.generate_mipmaps()
 	return image
 
 

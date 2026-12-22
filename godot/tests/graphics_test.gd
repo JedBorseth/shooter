@@ -351,10 +351,15 @@ func _check_lens(settings: Node) -> void:
 		),
 		"turning lens effects off removes the vignette and grain and keeps sharpening"
 	)
-	var glass := LensDirt.texture().get_image()
+	_check(not LensDirt._dirty, "and cleans the glass the bloom shines through")
+	var glass := LensDirt.clean().get_data()
 	_check(
-		glass.get_data() == LensDirt.clean().get_data(),
-		"and cleans the glass the bloom shines through"
+		(
+			glass.size() == LensDirt.build().get_data().size()
+			and glass.count(glass[0]) == glass.size()
+			and absf(glass[0] / 255.0 - LensDirt.CLEAN) < 0.01
+		),
+		"clean glass is as bright as the dirt map's clean parts, all over and in every mipmap"
 	)
 	lens.suppress(0.8)
 	lens._process(0.1)
