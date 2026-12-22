@@ -10,13 +10,26 @@ use std::collections::VecDeque;
 
 #[cfg(test)]
 use super::TICK_DT;
+use super::lag::MAX_REWIND_TICKS;
 use super::{TICK_RATE, Tick};
 
-/// How fast the remembered worst snapshot gap shrinks back once packets stop
-/// going missing: ticks of gap forgotten per tick that passes (0.6 ticks a
-/// second), so a lossy patch keeps the delay wide for several seconds rather
-/// than freezing remote players at every burst.
-const GAP_DECAY: f64 = 0.005;
+/// The longest gap between snapshots the delay stretches to cover, in ticks
+/// (about 117 ms: six snapshots lost in a row at 60 a second). A longer one
+/// is an outage. Remote players froze for it already, and drawing them that
+/// far back afterwards would hide nothing and put them past what the server
+/// rewinds (`lag::MAX_REWIND`).
+const LONGEST_GAP: f64 = 14.0;
+/// The most the delay may be, in ticks (120 ms), with the jitter added.
+const MAX_DELAY: f64 = 14.4;
+/// Part of the server's rewind the delay leaves alone besides the round trip,
+/// in ticks (50 ms): inputs queued before the server runs them, and a ping
+/// estimate that lags a change.
+const REWIND_MARGIN: f64 = 6.0;
+/// How long one gap widens the delay, in ticks (2 s).
+const GAP_MEMORY: f64 = 2.0 * TICK_RATE as f64;
+/// How long a gap widens it when another as long came in that time (12 s), so
+/// a link that loses snapshots in bursts every few seconds stays smooth.
+const REPEATED_GAP_MEMORY: f64 = 12.0 * TICK_RATE as f64;
 
 /// Estimates the server tick and the delayed tick to render remote players at.
 ///
@@ -25,7 +38,9 @@ const GAP_DECAY: f64 = 0.005;
 /// snapshots when more go missing, plus a margin for arrival jitter. On a
 /// clean link at 60 Hz snapshots that is about 35 to 50 ms. Every tick of delay
 /// is time an opponent has already moved on the server, so a shorter delay
-/// means less peeker's advantage and fewer deaths after reaching cover.
+/// means less peeker's advantage and fewer deaths after reaching cover. It
+/// never grows past [`MAX_DELAY`], nor past what the round trip leaves of the
+/// server's rewind: a remote player drawn further back cannot be hit.
 #[derive(Clone, Debug)]
 pub struct SnapshotClock {
     /// Estimated current server tick (fractional).
@@ -38,9 +53,13 @@ pub struct SnapshotClock {
     interval: f64,
     /// Newest snapshot tick received.
     newest: f64,
-    /// Longest recent gap between snapshots received, in ticks, decaying by
-    /// [`GAP_DECAY`]. Lost snapshots widen it.
-    gap_peak: f64,
+    /// Recent gaps between snapshots received that lost snapshots widened
+    /// ([`LONGEST_GAP`] at most): when each ended by `elapsed`, and its ticks.
+    gaps: VecDeque<(f64, f64)>,
+    /// Ticks of play since the clock was made.
+    elapsed: f64,
+    /// The delay the round trip leaves room for, in ticks.
+    room: f64,
     /// Smallest interpolation delay, in ticks.
     min_delay: f64,
     started: bool,
@@ -57,7 +76,9 @@ impl SnapshotClock {
             jitter: 0.0,
             interval: 1.0,
             newest: 0.0,
-            gap_peak: 0.0,
+            gaps: VecDeque::new(),
+            elapsed: 0.0,
+            room: MAX_DELAY,
             min_delay: f64::from(min_delay.max(0.0)) * f64::from(TICK_RATE),
             started: false,
         }
@@ -80,12 +101,14 @@ impl SnapshotClock {
             self.newest = tick;
             self.render_tick = tick - self.delay();
             self.jitter = 0.0;
-            self.gap_peak = 0.0;
+            self.gaps.clear();
             return;
         }
         if tick > self.newest {
             let gap = tick - self.newest;
-            self.gap_peak = gap.max(self.gap_peak - gap * GAP_DECAY);
+            if gap > self.interval * 2.0 && gap <= LONGEST_GAP {
+                self.gaps.push_back((self.elapsed, gap));
+            }
             self.newest = tick;
         }
         self.jitter += (error.abs() - self.jitter) * 0.05;
@@ -99,6 +122,13 @@ impl SnapshotClock {
         self.interval = f64::from(ticks.max(1));
     }
 
+    /// Records the round trip to the server in seconds, which the delay has to
+    /// share the server's rewind with.
+    pub fn set_round_trip(&mut self, rtt: f32) {
+        let rtt = f64::from(rtt.max(0.0)) * f64::from(TICK_RATE);
+        self.room = f64::from(MAX_REWIND_TICKS) - REWIND_MARGIN - rtt;
+    }
+
     /// Interpolation delay in ticks: room for a lost snapshot or the longest
     /// recent gap between snapshots, whichever is longer, plus jitter.
     ///
@@ -107,14 +137,24 @@ impl SnapshotClock {
     /// only if the delay covers that gap, so a client that is losing packets
     /// draws a little further back until the loss stops.
     pub fn delay(&self) -> f64 {
-        let gap = (self.interval * 2.0).max(self.gap_peak);
-        self.min_delay.max(gap + self.jitter * 2.5)
+        let shortest = self.interval * 2.0;
+        let wanted = shortest.max(self.gap_ticks()) + self.jitter * 2.5;
+        self.min_delay
+            .max(wanted.min(MAX_DELAY).min(self.room).max(shortest))
     }
 
     /// Advances by `dt` seconds and returns the tick to render remote players at.
     pub fn advance(&mut self, dt: f32) -> f64 {
         let ticks = f64::from(dt) * f64::from(TICK_RATE);
         self.server_tick += ticks;
+        self.elapsed += ticks;
+        while self
+            .gaps
+            .front()
+            .is_some_and(|(at, _)| *at < self.elapsed - REPEATED_GAP_MEMORY)
+        {
+            self.gaps.pop_front();
+        }
         let target = self.server_tick - self.delay();
         let error = target - self.render_tick;
         // Run up to 10% fast or slow to close the gap without visible jumps.
@@ -138,9 +178,23 @@ impl SnapshotClock {
         self.jitter
     }
 
-    /// Longest recent gap between snapshots, in ticks.
+    /// The gap between snapshots the delay covers, in ticks: the longest of
+    /// the last [`GAP_MEMORY`], or one matched or passed by another within
+    /// [`REPEATED_GAP_MEMORY`]. 0 when none were lost.
     pub fn gap_ticks(&self) -> f64 {
-        self.gap_peak
+        let (mut longest, mut second, mut fresh) = (0.0_f64, 0.0_f64, 0.0_f64);
+        for (at, gap) in &self.gaps {
+            if *gap >= longest {
+                second = longest;
+                longest = *gap;
+            } else {
+                second = second.max(*gap);
+            }
+            if *at >= self.elapsed - GAP_MEMORY {
+                fresh = fresh.max(*gap);
+            }
+        }
+        fresh.max(second)
     }
 }
 
@@ -357,6 +411,71 @@ mod tests {
             "recovered to {:.2} ticks",
             clock.delay()
         );
+    }
+
+    #[test]
+    fn an_outage_does_not_push_remote_players_into_the_past() {
+        let mut clock = SnapshotClock::new(0.0);
+        let (mut newest, _) = run_link(&mut clock, 1000, 10, |_| false, |_| false);
+        // 0.2, 0.4 and 1 s without a snapshot, then steady ones again.
+        for lost in [12, 24, 60] {
+            let mut worst = 0.0_f64;
+            for _ in 0..8 {
+                let first = newest + 2 + 2 * lost;
+                for _ in 0..2 * lost {
+                    clock.advance(TICK_DT);
+                    worst = worst.max(clock.server_tick() - clock.render_tick());
+                }
+                for i in 0..10 {
+                    clock.on_snapshot(first + 2 * i);
+                    clock.advance(TICK_DT);
+                    clock.advance(TICK_DT);
+                    worst = worst.max(clock.server_tick() - clock.render_tick());
+                }
+                newest = first + 18;
+            }
+            assert!(worst <= MAX_DELAY + 0.5, "{lost} lost: {worst:.1} ticks");
+            let (last, _) = run_link(&mut clock, newest + 2, 2, |_| false, |_| false);
+            newest = last;
+            assert!(
+                clock.delay() < 5.5,
+                "{lost} lost: still {:.1} ticks two seconds later",
+                clock.delay()
+            );
+        }
+    }
+
+    #[test]
+    fn one_burst_is_forgotten_in_two_seconds_and_repeated_ones_are_not() {
+        let mut clock = SnapshotClock::new(0.0);
+        // Three snapshots lost in a row, once.
+        let once = |i: u32| (300..303).contains(&i);
+        run_link(&mut clock, 1000, 6, once, |_| false);
+        assert!(clock.gap_ticks() >= 8.0, "covers the burst");
+        let (last, _) = run_link(&mut clock, 1720, 2, |_| false, |_| false);
+        assert!(clock.gap_ticks() == 0.0, "got {}", clock.gap_ticks());
+        // The same burst every five seconds: the delay stays wide between.
+        let often = |i: u32| i % 300 < 3;
+        run_link(&mut clock, last + 2, 14, often, |_| false);
+        assert!(clock.gap_ticks() >= 8.0, "got {}", clock.gap_ticks());
+    }
+
+    #[test]
+    fn the_round_trip_and_the_delay_fit_the_rewind_together() {
+        let late = |i: u32| crate::rng::hash(i, 3) % 2 == 1;
+        let lost = |i: u32| crate::rng::hash(i / 5, 11).is_multiple_of(8);
+        for rtt in [0.0, 0.06, 0.12, 0.2] {
+            let mut clock = SnapshotClock::new(0.0);
+            clock.set_round_trip(rtt);
+            run_link(&mut clock, 1000, 10, lost, late);
+            let age = clock.delay() / f64::from(TICK_RATE) + f64::from(rtt);
+            assert!(age <= 0.25, "{rtt} s round trip: views are {age:.3} s old");
+        }
+        // A round trip that fills the rewind leaves the shortest delay.
+        let mut clock = SnapshotClock::new(0.0);
+        clock.set_round_trip(0.5);
+        run_link(&mut clock, 1000, 5, lost, late);
+        assert!((clock.delay() - 4.0).abs() < 1e-6);
     }
 
     #[test]

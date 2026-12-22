@@ -135,6 +135,7 @@ pub struct NetClient {
     #[export]
     jitter_ms: f32,
     /// Simulated packet loss in each direction, in percent (testing only).
+    /// On a simulated link it can change at any time: 100 is an outage.
     #[export]
     loss_percent: f32,
 
@@ -357,6 +358,12 @@ impl INode for NetClient {
             }
         }
         self.net_events = events;
+        for link in [&mut self.incoming, &mut self.outgoing]
+            .into_iter()
+            .flatten()
+        {
+            link.settings.loss = self.loss_percent / 100.0;
+        }
         if let Some(link) = &mut self.incoming {
             for bytes in link.receive(now) {
                 if !paused {
@@ -393,9 +400,11 @@ impl INode for NetClient {
         {
             return;
         }
+        let round_trip = (self.ping_ms() / 1000.0) as f32;
         let Some(clock) = &mut self.clock else {
             return;
         };
+        clock.set_round_trip(round_trip);
         let render_tick = clock.advance(delta as f32);
         // A fire press that no tick has acted on yet aims at the frame it was
         // clicked on, and the server rewinds hitboxes to that frame's tick.
@@ -1234,11 +1243,8 @@ impl NetClient {
             Status::Disconnected => "disconnected",
         };
         d.set("status", status);
-        let simulated_rtt = 2.0 * f64::from(self.latency_ms + self.jitter_ms / 2.0);
-        let (rtt, loss) = self.server.as_ref().map_or((0.0, 0.0), |peer| {
-            (transport::round_trip_ms(peer), transport::packet_loss(peer))
-        });
-        d.set("ping_ms", rtt + simulated_rtt);
+        let loss = self.server.as_ref().map_or(0.0, transport::packet_loss);
+        d.set("ping_ms", self.ping_ms());
         d.set(
             "loss_percent",
             (loss * 100.0).max(f64::from(self.loss_percent)),
@@ -2200,6 +2206,13 @@ impl NetClient {
     fn count_out(&mut self, bytes: usize) {
         self.stats.bytes_out += bytes as u64;
         self.stats.window_out += bytes as u64;
+    }
+
+    /// Round trip to the server in milliseconds, with the simulated part
+    /// ENet does not see.
+    fn ping_ms(&self) -> f64 {
+        let simulated = 2.0 * f64::from(self.latency_ms + self.jitter_ms / 2.0);
+        self.server.as_ref().map_or(0.0, transport::round_trip_ms) + simulated
     }
 
     fn update_bandwidth(&mut self, now: f64) {
