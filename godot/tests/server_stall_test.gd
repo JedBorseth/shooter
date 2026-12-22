@@ -37,7 +37,9 @@ func _run() -> void:
 		print("server stall test: skipped, no way to freeze a process here")
 		quit(0)
 		return
-	var args := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://")])
+	var args := PackedStringArray(
+		["--headless", "--path", ProjectSettings.globalize_path("res://")]
+	)
 	args.append_array(["--", "--server", "--map", "arena", "--port", str(_port)])
 	args.append_array(["--query-port", "-1", "--auto-start"])
 	_server_pid = OS.create_process(OS.get_executable_path(), args)
@@ -99,13 +101,11 @@ func _stall(seconds: float, usual: int) -> void:
 		"%.1f s: the backlog is gone within two seconds, %d inputs" % [seconds, after]
 	)
 	_check(
-		_player.global_position.distance_to(from) > 1.0, "%.1f s: the player keeps walking" % seconds
+		_player.global_position.distance_to(from) > 1.0,
+		"%.1f s: the player keeps walking" % seconds
 	)
 	var made := int(stats.corrections) - corrections
-	_check(
-		made == 0,
-		"%.1f s: nothing pulls the player back, %d corrections" % [seconds, made]
-	)
+	_check(made == 0, "%.1f s: nothing pulls the player back, %d corrections" % [seconds, made])
 	_check(
 		_player.global_position.distance_to(stats.server_position) < 0.01,
 		"%.1f s: client and server agree on the position" % seconds
