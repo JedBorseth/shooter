@@ -589,7 +589,10 @@ can give each space its own response in the same files' place.
   because breath shares the footsteps' band; hurt breathing below 35%
   health, someone gasping, from the same tool;
   the held breath and release on a scope;
-- a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s;
+- a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s: six
+  different beats of a real heart through a stethoscope and a chest
+  (`tools/sound_design/heart.scd`), all under 400 Hz so it never covers a
+  step's click (1 to 8 kHz);
 - being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
   a punch's slap on top, and a fist into dough under it, layered from real
   recordings by `tools/build_steps_and_hits.py`, cut to 0.18 s and softly
@@ -637,8 +640,8 @@ listening clip with the old and new takes at the same loudness.
 The HUD (`godot/scripts/hud.gd`) plays a dry tick for a hit, a struck-helmet
 ring for a headshot, and a thump with a short ding for a kill; a headshot kill
 plays the ring under the kill, so neither is lost. Medals chime
-(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers,
-heartbeat, and death.
+(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers
+and death.
 
 ## Equipment and the training sentry
 

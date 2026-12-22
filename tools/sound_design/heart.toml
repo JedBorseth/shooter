@@ -1,0 +1,24 @@
+# The heartbeat at low health; heart.scd builds it.
+# tools/build_sound_design.py says what every field means.
+
+[sources.heart]
+id = 730291
+user = "madvilela"
+title = "Heart sound"
+file = "730291_15697841"
+sha256 = "69ee83745b5f53d96c83d941790a67a8bc3d99da24a00db36ac67bab198accc2"
+
+[sources.chest]
+id = 692820
+user = "UnderASpell"
+title = "Heartbeat.mp3"
+file = "692820_12711963"
+sha256 = "fbc4b4ce746c74d69b2af8b88aada0b244088bae3d78a9b2983f8b7ad3a20429"
+
+[sets.heart]
+path = "player/heartbeat"
+lufs = -19.5
+longest = 0.42
+fade = 0.08
+play_db = -8.0
+gap = 0.6
