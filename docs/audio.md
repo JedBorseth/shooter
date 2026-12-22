@@ -367,8 +367,13 @@ library's 3.3 GB archive with HTTP range requests, checks each against a pinned
 SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
 no two weapons share a voice (`FOLEY` in the tool). The shared layers (aim in
-and out, draw, holster, inspect, pouch, held breath, and the knife's swing and
-strike) are synthesized into `assets/audio/foley/`.
+and out, draw, holster, inspect, pouch, held breath) are synthesized into
+`assets/audio/foley/`.
+
+The knife is recorded (`tools/sound_design/knife.scd`). The swing is a thin rod
+whipped through the air over an arm's heavier whoosh; the strike is a blow to a
+body, a blade going into something wet, and the crisp front of a real knife
+cutting. Nobody had listened to them when they merged.
 
 Other players' hands are heard too, from the same recordings at their position,
 on the WeaponFoley bus, out to 16 m (`RELOAD_RANGE`):
