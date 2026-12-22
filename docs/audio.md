@@ -121,7 +121,7 @@ clearest third of an octave, at the median and at the worst tenth of moments
 | Hit, headshot, kill | +25, +22, +22 dB | +10, +13, +13 dB |
 | Low ammo (the last rounds' ring) | +18 dB | +7 dB |
 | Next hill | +24 dB | +14 dB |
-| Bomb planted | +18 dB | +5 dB |
+| Bomb planted | +21 dB | +10 dB |
 | Bomb beep at 5 m, 15 m | +40, +30 dB | +31, +21 dB |
 | Grenade bounce at 4 m, 8 m | +26, +20 dB | +15, +9 dB |
 
@@ -817,7 +817,8 @@ sounds.
 
 Search and Destroy's charge (`scripts/net/snd_view.gd`, synthesized by
 `tools/build_world_audio.py charge`): a tense sting when it is planted (two
-drum hits under an unresolved brass cluster, the charge's beep on top); its
+drum hits under an unresolved brass cluster, the charge's beep on top, which is
+what stands over a firefight); its
 beep from where it stands, a dry 2.6 kHz piezo chirp every second, then faster
 as the fuse runs down (the fuse left divided by 25 s, between 1 s and 0.12 s,
 as Call of Duty's bomb ticks faster to the end), heard by everyone within
