@@ -34,7 +34,8 @@ use shooter_sim::weapon::{Attachment, WeaponId};
 
 use crate::acoustics::{self, SPEED_OF_SOUND, SpaceMix};
 use crate::audio;
-use crate::viewmodel::view_scene_property;
+use crate::engine_cache::{EngineCache, EngineCacheKey};
+use crate::viewmodel::{base_weapon, view_scene_property};
 
 /// Distance (metres) the crack and punch stay at full level, then fall 12 dB
 /// per doubling.
@@ -101,6 +102,24 @@ fn distance_db(distance: f32, reference: f32) -> f32 {
     -6.0 * (distance / reference).max(1.0).log2()
 }
 
+thread_local! {
+    /// Every weapon's layers, shared by all players: reading a weapon's scene
+    /// and finding its files took 6 to 8 ms, in the middle of the first shot
+    /// each player fired with it.
+    static GUNS: EngineCache<HashMap<WeaponId, Option<GunSounds>>> = EngineCache::default();
+}
+
+/// The layers of `weapon`, whatever is fitted to it. Asking once behind the
+/// loading screen (`CorpseYard::prepare`) keeps the first shot from it.
+pub fn precache(weapon: WeaponId) {
+    let _ = sounds(weapon);
+}
+
+fn sounds(weapon: WeaponId) -> Option<GunSounds> {
+    let base = base_weapon(weapon);
+    GUNS.with_borrow_mut(|guns| guns.entry(base).or_insert_with(|| load(base)).clone())
+}
+
 /// One weapon's layers and levels, from its view scene.
 #[derive(Clone)]
 struct GunSounds {
@@ -138,7 +157,6 @@ pub struct Gunfire {
     spaces: [Gd<AudioStreamPlayer3D>; 4],
     mid: Gd<AudioStreamPlayer3D>,
     far: Gd<AudioStreamPlayer3D>,
-    guns: HashMap<WeaponId, Option<GunSounds>>,
     pending: Vec<Pending>,
     /// Shots played (tests).
     pub shots_played: u32,
@@ -196,7 +214,6 @@ impl Gunfire {
             // dark with distance.
             mid,
             far,
-            guns: HashMap::new(),
             pending: Vec::new(),
             shots_played: 0,
             last_level: 0.0,
@@ -215,7 +232,7 @@ impl Gunfire {
         space: SpaceMix,
         friendly: bool,
     ) -> bool {
-        if self.sounds(weapon).is_none() {
+        if sounds(weapon).is_none() {
             return false;
         }
         let distance = listener.map_or(0.0, |l| l.distance_to(muzzle));
@@ -255,13 +272,6 @@ impl Gunfire {
         }
     }
 
-    fn sounds(&mut self, weapon: WeaponId) -> Option<GunSounds> {
-        self.guns
-            .entry(weapon)
-            .or_insert_with(|| load(weapon))
-            .clone()
-    }
-
     fn play(
         &mut self,
         weapon: WeaponId,
@@ -270,7 +280,7 @@ impl Gunfire {
         space: SpaceMix,
         friendly: bool,
     ) {
-        let Some(mut gun) = self.sounds(weapon) else {
+        let Some(mut gun) = sounds(weapon) else {
             return;
         };
         if friendly {
