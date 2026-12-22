@@ -13,9 +13,14 @@ match shell (lobby, countdown, results, scoring) is in [modes.md](modes.md).
 - Each round: a 5 s freeze at your side (look, aim, reload, change class;
   no moving or firing), then 1:30 of play, then 6 s of result. There is no
   match clock.
-- Nobody respawns during a round. After 1.5 s
-  the dead watch a living teammate over the shoulder, and fire steps to the
-  next one (`godot/scripts/net/snd_hud.gd`). Players who join after the
+- Nobody respawns during a round. After 1.5 s the dead see through a living
+  teammate's eyes, weapon in hand, and fire steps to the next one
+  (`godot/scripts/net/snd_hud.gd`, `NetClient.spectate`). Never from behind
+  them: a camera over the shoulder sees round corners its owner cannot, so the
+  Call of Duty League turns third-person spectating off
+  ([2026 settings](https://dotesports.com/call-of-duty/news/cdl-2026-competitive-settings),
+  "Player View" only; [Modern Warfare's rules](https://mp1st.com/news/modern-warfare-competitive-rules-v1-6)
+  did too, with only your team to watch). Players who join after the
   freeze wait for the next round.
 - A round ends when a team is wiped out, when the clock runs out (the
   defenders win), when the charge goes off (the attackers win), or when it

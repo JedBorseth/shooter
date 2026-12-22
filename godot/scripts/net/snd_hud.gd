@@ -4,9 +4,10 @@ extends CanvasLayer
 ## menu). It stays hidden in other modes. It shows:
 ##
 ## - the round banners: the freeze before each round, and the round's result;
-## - spectating: once we die, a camera follows a living teammate over the
-##   shoulder until the next round, with their name and the key for the next
-##   teammate in the lower centre. Fire switches to the next teammate.
+## - spectating: once we die, we see through a living teammate's eyes until
+##   the next round (`NetClient.spectate`: only what they see, as the league
+##   plays it), with their name and the key for the next teammate in the lower
+##   centre. Fire switches to the next teammate.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const MenuStyle := preload("res://scripts/ui/menu_style.gd")
@@ -18,11 +19,6 @@ const MatchResults := preload("res://scripts/net/match_results.gd")
 
 ## Seconds after dying before the camera moves to a teammate.
 const SPECTATE_DELAY := 1.5
-## Over-the-shoulder offset from a teammate's eyes: back, right, and up.
-const SHOULDER := Vector3(0.55, 0.3, 2.3)
-## Keep the camera this far in front of walls behind the teammate.
-const WALL_MARGIN := 0.25
-const WORLD_LAYER := 1
 
 var client: NetClient
 var player: FpsPlayer
@@ -35,10 +31,7 @@ var _plate: Control
 ## Who we watch, and the line under their name ("" while not spectating).
 var _watching := ""
 var _watch_hint := ""
-var _camera: Camera3D
 var _dead_for := 0.0
-## The name tag hidden over the teammate we watch.
-var _hidden_tag: GeometryInstance3D
 ## Player id being spectated, or -1.
 var _target := -1
 
@@ -183,11 +176,7 @@ func _update_spectating(delta: float, in_round: bool) -> void:
 	if not teammates.has(_target) or Input.is_action_just_pressed(&"fire"):
 		var at := teammates.find(_target)
 		_target = teammates[(at + 1) % teammates.size()]
-	var remote := client.remote_player(_target)
-	if remote == null:
-		return
-	_hide_tag(remote)
-	_follow(remote, delta)
+	client.spectate(_target)
 	_watching = client.name_of(_target)
 	_watch_hint = "[%s] Next teammate" % Settings.prompt_key(&"fire")
 
@@ -206,73 +195,10 @@ func _living_teammates() -> Array[int]:
 	return ids
 
 
-func _follow(remote: RemotePlayer, delta: float) -> void:
-	if _camera == null:
-		_camera = Camera3D.new()
-		_camera.name = "SpectatorCamera"
-		_camera.fov = 75.0
-		player.get_parent().add_child(_camera)
-		_camera.top_level = true
-		_camera.global_position = remote.feet() + Vector3.UP * 2.0
-	if not _camera.current:
-		_camera.make_current()
-		_set_player_hud(false)
-	var angles := remote.view_angles()
-	var basis := Basis.from_euler(Vector3(angles.y, angles.x, 0.0))
-	var eye := remote.feet() + Vector3.UP * remote.eye_height()
-	var wanted := eye + basis.x * SHOULDER.x + Vector3.UP * SHOULDER.y + basis.z * SHOULDER.z
-	# Pull in front of any wall between the teammate's head and the camera.
-	var space := _camera.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(eye, wanted, WORLD_LAYER)
-	var hit := space.intersect_ray(query)
-	if not hit.is_empty():
-		var hit_at: Vector3 = hit.position
-		wanted = hit_at + (eye - hit_at).normalized() * WALL_MARGIN
-	var blend := 1.0 - exp(-14.0 * delta)
-	_camera.global_position = _camera.global_position.lerp(wanted, blend)
-	_camera.global_basis = _camera.global_basis.slerp(basis, blend).orthonormalized()
-
-
-## Hides the name over the teammate we watch (the camera rides their
-## shoulder, so it would fill the screen), and shows the last one's again.
-func _hide_tag(remote: Node) -> void:
-	var tag := remote.get_node_or_null(^"Name") as GeometryInstance3D
-	if tag == _hidden_tag:
-		return
-	_show_tag()
-	_hidden_tag = tag
-	if tag != null:
-		tag.transparency = 1.0
-
-
-func _show_tag() -> void:
-	if _hidden_tag != null and is_instance_valid(_hidden_tag):
-		_hidden_tag.transparency = 0.0
-	_hidden_tag = null
-
-
 func _stop_spectating() -> void:
-	_show_tag()
 	_target = -1
-	if _camera == null:
-		return
-	if is_instance_valid(_camera):
-		if _camera.current and player != null and is_instance_valid(player):
-			var own := player.get_node_or_null("Camera") as Camera3D
-			if own != null:
-				own.make_current()
-		_camera.queue_free()
-	_camera = null
-	_set_player_hud(true)
-
-
-## Shows or hides the local player's own HUD (crosshair, ammo, health).
-func _set_player_hud(visible_now: bool) -> void:
-	if player == null or not is_instance_valid(player):
-		return
-	var hud := player.get_parent().get_node_or_null("HUD") as CanvasLayer
-	if hud != null:
-		hud.visible = visible_now
+	if client != null and is_instance_valid(client):
+		client.spectate(-1)
 
 
 # --- Layout ----------------------------------------------------------------------

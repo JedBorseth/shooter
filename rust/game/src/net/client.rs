@@ -63,7 +63,7 @@ use shooter_sim::tdm::{MatchRules, Mode, Period, Phase, TEAM_COUNT, Team};
 use shooter_sim::weapon::{Slot, WeaponId};
 
 use super::class_dict::{class_from_dict, class_to_dict, error_text};
-use super::killcam::{Playing, WeaponCue};
+use super::killcam::{KillcamView, Playing, ViewDriver, WeaponCue, eye};
 use super::remote::{RemotePlayer, RemoteSample};
 use super::transport::{self, NetEvent};
 use crate::convert::{to_godot, to_sim};
@@ -193,6 +193,8 @@ pub struct NetClient {
     killcam: Option<(Killcam, f64)>,
     /// The killcam playing.
     playing: Option<Playing>,
+    /// The teammate we watch through the eyes of ([`Self::spectate`]).
+    spectating: Option<(u8, ViewDriver)>,
     /// The kind of the killcam playing, for the HUD.
     playing_kind: Option<killcam::Kind>,
     /// Search and Destroy: the map's charge sites, and the charge as the
@@ -415,11 +417,15 @@ impl INode for NetClient {
             .as_ref()
             .and_then(|player| player.bind().pending_press_view_tick())
             .filter(|tick| *tick < render_tick);
+        let mut watched = None;
         for remote in &mut self.remotes {
             // Sampled first: the buffer drops snapshots older than a sample.
             let held = pressed_at.and_then(|tick| remote.buffer.sample(tick));
             if let Some(sample) = remote.buffer.sample(render_tick) {
                 remote.node.bind_mut().apply(&sample, delta as f32);
+                if self.spectating.as_ref().is_some_and(|s| s.0 == remote.id) {
+                    watched = Some(sample);
+                }
             }
             if let Some(held) = held {
                 remote.node.bind_mut().hold_hitboxes(&held);
@@ -430,6 +436,7 @@ impl INode for NetClient {
             player.bind_mut().set_view_tick(render_tick);
         }
         self.age_ghosts(delta as f32);
+        self.update_spectating(watched, delta as f32);
         self.update_killcam(delta as f32);
         self.update_aimed();
     }
@@ -756,6 +763,29 @@ impl NetClient {
         info.set("past_kill", playback.past_kill());
         info.set("me_killer", Some(k.killer) == self.player_id);
         info
+    }
+
+    /// Dead in Search and Destroy: watches player `id` through their own eyes,
+    /// weapon in hand, until called with another id, or -1 for our own view.
+    #[func]
+    fn spectate(&mut self, id: i32) {
+        let id = u8::try_from(id).ok();
+        if id == self.spectating.as_ref().map(|s| s.0) || (id.is_some() && self.playing.is_some()) {
+            return;
+        }
+        self.stop_spectating();
+        if let Some(id) = id
+            && let Some(remote) = self.remotes.iter_mut().find(|r| r.id == id)
+        {
+            remote.node.bind_mut().set_first_person(true);
+            self.spectating = Some((id, ViewDriver::default()));
+        }
+    }
+
+    /// The player watched through their own eyes, or -1.
+    #[func]
+    fn spectated(&self) -> i32 {
+        self.spectating.as_ref().map_or(-1, |s| i32::from(s.0))
     }
 
     /// Whether a killcam is playing.
@@ -2024,16 +2054,8 @@ impl NetClient {
         };
         let mut cues = Vec::new();
         let view = playing.update(&self.tape, dt, &mut cues);
-        if let Some(player) = &mut self.player {
-            let mut player = player.bind_mut();
-            player.set_killcam(view);
-            for cue in cues {
-                match cue {
-                    WeaponCue::Fired(weapon) => player.killcam_fired(weapon),
-                    WeaponCue::Melee => player.killcam_melee(),
-                }
-            }
-        }
+        let done = playing.held() >= killcam::FINAL_HOLD;
+        self.show_view(view, true, cues);
         // Players who joined while it plays stay hidden under it.
         for remote in &mut self.remotes {
             if remote.node.is_visible() {
@@ -2041,13 +2063,61 @@ impl NetClient {
                 remote.node.bind_mut().set_muted(true);
             }
         }
-        let done = playing.held() >= killcam::FINAL_HOLD;
         if view.is_none() || done {
             self.stop_killcam();
         }
     }
 
+    /// Draws `view`, another player's eyes and weapon, instead of ours, with
+    /// what their weapon did this frame.
+    fn show_view(&mut self, view: Option<KillcamView>, replay: bool, cues: Vec<WeaponCue>) {
+        let Some(player) = &mut self.player else {
+            return;
+        };
+        let mut player = player.bind_mut();
+        player.set_killcam(view, replay);
+        for cue in cues {
+            match cue {
+                WeaponCue::Fired(weapon) => player.killcam_fired(weapon),
+                WeaponCue::Melee => player.killcam_melee(),
+            }
+        }
+    }
+
+    /// Draws the watched teammate's view from the sample they were drawn at
+    /// this frame, or ends it once they are gone.
+    fn update_spectating(&mut self, sample: Option<RemoteSample>, dt: f32) {
+        let Some((_, driver)) = &mut self.spectating else {
+            return;
+        };
+        let Some(sample) = sample.filter(|s| s.alive) else {
+            self.stop_spectating();
+            return;
+        };
+        let mut cues = Vec::new();
+        let frame = driver.frame(&sample, dt, &mut cues);
+        let (camera, zoom) = eye(&sample);
+        let view = KillcamView {
+            camera,
+            zoom,
+            frame,
+        };
+        self.show_view(Some(view), false, cues);
+    }
+
+    /// Back to our own view from a teammate's.
+    fn stop_spectating(&mut self) {
+        let Some((id, _)) = self.spectating.take() else {
+            return;
+        };
+        if let Some(remote) = self.remotes.iter_mut().find(|r| r.id == id) {
+            remote.node.bind_mut().set_first_person(false);
+        }
+        self.show_view(None, false, Vec::new());
+    }
+
     fn start_killcam(&mut self, killcam: &Killcam) {
+        self.stop_spectating();
         let Some(mut parent) = self.base().get_parent() else {
             return;
         };
@@ -2069,7 +2139,7 @@ impl NetClient {
         playing.stop();
         self.playing_kind = None;
         if let Some(player) = &mut self.player {
-            player.bind_mut().set_killcam(None);
+            player.bind_mut().set_killcam(None, true);
         }
         for remote in &mut self.remotes {
             remote.node.set_visible(true);
