@@ -229,7 +229,9 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // whether a zone is live yet, round events lost `halftime_after` (sides swap
 // every round), and the killcam on every death went with
 // `ClientMessage::SkipKillcam`.
-pub const PROTOCOL_VERSION: u16 = 101;
+// Version 102 changed the numbers of every weapon to recent ranked play's, which
+// the client predicts its shots with; the messages are the same.
+pub const PROTOCOL_VERSION: u16 = 102;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).

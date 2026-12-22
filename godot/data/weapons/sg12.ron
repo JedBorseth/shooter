@@ -30,7 +30,7 @@
     // A lighter kick than the pump's, but every pull lands it.
     recoil: (
         pattern: [(1.5, 0.15)],
-        jitter: (0.22, 0.3),
+        jitter: (0.04, 0.04),
         ads_scale: 0.8,
         kick_return: 0.62,
         recovery_delay: 0.04,

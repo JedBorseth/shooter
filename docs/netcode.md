@@ -150,8 +150,9 @@ snapshot carries does not hold everything the next tick depends on. The
 engine's body keeps one such thing: whether its last move touched the floor,
 without which it does not snap down to it. A body that rolled off an edge onto
 level ground used to hang a centimetre over it on the server while each replay
-dropped it, so every snapshot corrected the client. `body::tick` now snaps such
-a body to the floor itself.
+dropped it, so every snapshot corrected the client. So did one that stepped up
+onto a kerb and slowed or stopped at its lip, up to 8 cm over the edge.
+`body::tick` now snaps such a body to the floor itself.
 
 ## Interpolation
 

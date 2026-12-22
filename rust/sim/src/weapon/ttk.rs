@@ -10,11 +10,13 @@ use super::def::{FireMode, WeaponClass, WeaponDef};
 use crate::hitbox::HitZone;
 
 /// What a weapon class's numbers must stay within, so each new weapon keeps
-/// its class's shape (Black Ops 2's: rifles kill in 200 to 400 ms at every
-/// range, SMGs faster up close and slower past 20 m, LMGs steady to long
-/// range and slow to handle, shotguns one or two shots up close and nothing
-/// at range, marksman rifles two shots anywhere, snipers one, pistols a
-/// sidearm's few hits). Checked against every weapon file by
+/// its class's shape. Rifles, SMGs, and pistols follow recent ranked play
+/// (Black Ops 6 to Modern Warfare 4): rifles kill in 270 to 325 ms at their
+/// range, SMGs in 220 to 265 ms up close and clearly slower than any rifle
+/// past 15 m, and a pistol never beats a primary. The rest keep Black Ops 2's
+/// shapes: LMGs steady to long range and slow to handle, shotguns one or two
+/// shots up close and nothing at range, marksman rifles two shots anywhere,
+/// snipers one. Checked against every weapon file by
 /// `every_weapon_lands_in_its_class_band`, and listed in `docs/weapons.md`.
 #[derive(Clone, Copy, Debug)]
 pub struct Band {
@@ -36,29 +38,29 @@ pub fn band(class: WeaponClass) -> Band {
     match class {
         WeaponClass::AssaultRifle => Band {
             ttk: &[
-                (5.0, 0.12, 0.32),
-                (10.0, 0.18, 0.40),
-                (20.0, 0.18, 0.40),
-                (30.0, 0.18, 0.40),
-                (40.0, 0.18, 0.42),
-                (50.0, 0.22, 0.45),
-                (70.0, 0.22, 0.45),
+                (5.0, 0.27, 0.325),
+                (10.0, 0.27, 0.325),
+                (20.0, 0.27, 0.325),
+                (30.0, 0.27, 0.325),
+                (40.0, 0.27, 0.40),
+                (50.0, 0.30, 0.42),
+                (70.0, 0.30, 0.42),
             ],
             ads: (0.22, 0.32),
-            sprint_out: (0.20, 0.30),
+            sprint_out: (0.20, 0.25),
             move_scale: (0.93, 1.0),
         },
         WeaponClass::Smg => Band {
             ttk: &[
-                (5.0, 0.12, 0.22),
-                (10.0, 0.12, 0.25),
-                (15.0, 0.12, 0.30),
-                (20.0, 0.15, 0.35),
-                (30.0, 0.30, 0.60),
-                (50.0, 0.30, 0.80),
+                (5.0, 0.22, 0.265),
+                (10.0, 0.22, 0.30),
+                (15.0, 0.28, 0.42),
+                (20.0, 0.33, 0.50),
+                (30.0, 0.40, 0.60),
+                (50.0, 0.40, 0.60),
             ],
-            ads: (0.15, 0.22),
-            sprint_out: (0.12, 0.20),
+            ads: (0.15, 0.24),
+            sprint_out: (0.10, 0.13),
             move_scale: (1.0, 1.05),
         },
         WeaponClass::Lmg => Band {
@@ -108,7 +110,7 @@ pub fn band(class: WeaponClass) -> Band {
             move_scale: (0.88, 0.95),
         },
         WeaponClass::Pistol => Band {
-            ttk: &[(5.0, 0.08, 0.35), (15.0, 0.10, 0.45), (30.0, 0.25, 0.90)],
+            ttk: &[(5.0, 0.35, 0.50), (15.0, 0.40, 0.65), (30.0, 0.50, 1.0)],
             ads: (0.12, 0.20),
             sprint_out: (0.08, 0.15),
             move_scale: (1.0, 1.1),
@@ -246,41 +248,46 @@ mod tests {
     #[test]
     fn classes_keep_their_identity() {
         let at = |key: &str, d: f32| ttk(def(key), d, HitZone::Chest, 100.0).unwrap();
-        // Rifles: 200-400 ms everywhere. The AK wins up close, the M4 at
-        // mid and long range.
-        for key in ["m4", "ak47"] {
-            for d in [5.0, 20.0, 50.0] {
-                let t = at(key, d);
-                assert!((0.18..=0.41).contains(&t), "{key} at {d} m: {t}");
+        const RIFLES: [&str; 4] = ["m4", "ak47", "kr12", "br3"];
+        // The M4 is the flexible rifle and the AK-47 hits harder: a hit fewer
+        // for the same time, and nothing it does is faster to 40 m.
+        for d in [5.0, 20.0, 35.0] {
+            assert_eq!(at("m4", d), at("ak47", d), "{d} m");
+            let hits = |key: &str| shots_to_kill(def(key), d, HitZone::Chest, 100.0).unwrap();
+            assert_eq!((hits("m4"), hits("ak47")), (5, 4), "{d} m");
+        }
+        assert!(def("m4").ads_time < def("ak47").ads_time);
+        // The KR-12 is slowest up close and fastest at long range.
+        for key in ["m4", "ak47", "br3"] {
+            for d in [5.0, 20.0, 30.0] {
+                assert!(at("kr12", d) > at(key, d), "{key} at {d} m");
+            }
+            for d in [45.0, 60.0, 80.0] {
+                assert!(at("kr12", d) < at(key, d), "{key} at {d} m");
             }
         }
-        assert!(at("ak47", 8.0) < at("m4", 8.0));
-        assert!(at("m4", 20.0) < at("ak47", 20.0));
-        assert!(at("m4", 50.0) < at("ak47", 50.0));
-        // The burst rifle kills in one burst only point-blank...
-        assert!(at("br3", 5.0) < 0.16);
-        // ...and nothing beats the SMG from there to 15 m.
-        for d in [7.0, 10.0, 15.0] {
-            for key in ["br3", "ak47", "m4", "lsw6"] {
-                assert!(at("pdw9", d) < at(key, d), "{key} at {d} m");
+        // Either SMG beats every rifle to 10 m and loses to every rifle from
+        // 20 m. The CQ-10 is the close one, the PDW-9 the longer.
+        for smg in ["pdw9", "cq10"] {
+            for rifle in RIFLES {
+                for d in [3.0, 7.0, 10.0] {
+                    assert!(at(smg, d) < at(rifle, d) - 0.05, "{smg}, {rifle}, {d} m");
+                }
+                for d in [20.0, 30.0, 50.0] {
+                    assert!(at(smg, d) > at(rifle, d) + 0.03, "{smg}, {rifle}, {d} m");
+                }
+                assert!(def(smg).sprint_out_time < def(rifle).sprint_out_time - 0.07);
             }
         }
-        assert!(at("br3", 25.0) > 0.3);
-        // The CQ-10 out-kills the PDW-9 to about 12 m and loses from 13 to
-        // 20 m; past that its kick, not its damage, loses it the fight.
         for d in [5.0, 10.0] {
             assert!(at("cq10", d) < at("pdw9", d), "{d} m");
         }
-        for d in [15.0, 20.0] {
+        for d in [12.0, 15.0, 20.0] {
             assert!(at("cq10", d) > at("pdw9", d), "{d} m");
         }
         // The LMG kills in four to about 49 m, five beyond.
         assert_eq!(at("lsw6", 5.0), at("lsw6", 45.0));
         assert!(at("lsw6", 55.0) > at("lsw6", 45.0));
-        // The SMG wins to 15 m and loses at range.
-        assert!(at("pdw9", 5.0) < at("m4", 5.0));
-        assert!(at("pdw9", 15.0) < at("m4", 15.0));
-        assert!(at("pdw9", 30.0) > at("m4", 30.0));
         // The shotgun one-shots to about 9 m and two-shots to about 12 m.
         assert_eq!(at("m870", 9.0), 0.0);
         assert!(at("m870", 10.0) > 0.0);
@@ -288,24 +295,6 @@ mod tests {
             shots_to_kill(def("m870"), 12.0, HitZone::Chest, 100.0),
             Some(2)
         );
-        // The battle rifle kills in three to about 42 m: slower than the AK
-        // point-blank, faster than either rifle from 10 m out.
-        assert_eq!(
-            shots_to_kill(def("kr12"), 40.0, HitZone::Chest, 100.0),
-            Some(3)
-        );
-        assert!(at("ak47", 5.0) < at("kr12", 5.0));
-        for d in [10.0, 20.0, 40.0] {
-            assert!(at("kr12", d) < at("m4", d) && at("kr12", d) < at("ak47", d));
-        }
-        // The burst pistol kills in one burst to about 11 m, and out-kills
-        // the M1911 everywhere it reaches but is a sidearm past 20 m.
-        assert_eq!(
-            shots_to_kill(def("bp9"), 9.0, HitZone::Chest, 100.0),
-            Some(3)
-        );
-        assert!(at("bp9", 5.0) < at("m1911", 5.0));
-        assert!(at("bp9", 30.0) > at("m4", 30.0));
         // The semi-automatic shotgun one-shots to about 7.5 m, and its
         // second shell lands 133 ms later out to about 10 m, where the pump
         // takes 550 ms.
@@ -327,6 +316,49 @@ mod tests {
         );
         // The sniper one-shots the chest anywhere.
         assert_eq!(at("m40", 100.0), 0.0);
+    }
+
+    /// A pistol is a backup: at no range does it kill faster than a rifle or
+    /// an SMG.
+    #[test]
+    fn no_pistol_beats_a_primary() {
+        for pistol in ["m1911", "bp9"] {
+            for primary in ["m4", "ak47", "kr12", "br3", "pdw9", "cq10"] {
+                for half_metres in 1..200 {
+                    let d = half_metres as f32 * 0.5;
+                    let time = |key| ttk(def(key), d, HitZone::Chest, 100.0).unwrap();
+                    assert!(
+                        time(pistol) + 1e-4 >= time(primary),
+                        "{pistol} beats {primary} at {d} m"
+                    );
+                }
+            }
+        }
+    }
+
+    /// No single trigger pull of a burst weapon kills, even with every round
+    /// in the head.
+    #[test]
+    fn no_burst_kills_alone() {
+        for id in WeaponId::all() {
+            let d = id.def();
+            if let FireMode::Burst { rounds, .. } = d.fire_mode {
+                let dealt = shot_damage(d, 1.0, HitZone::Head) * f32::from(rounds);
+                assert!(dealt < 100.0, "{} deals {dealt} in a burst", d.key);
+            }
+        }
+    }
+
+    /// Aimed fire goes where the sights point, and each gun's kick is its
+    /// pattern: the variation on it is a trace.
+    #[test]
+    fn aimed_recoil_is_learnable() {
+        for id in WeaponId::all() {
+            let d = id.def();
+            assert_eq!(d.spread.ads, 0.0, "{} spreads while aimed", d.key);
+            let worst = d.recoil.jitter.max_element() * d.recoil.ads_scale;
+            assert!(worst <= 0.035, "{} varies by {worst} degrees", d.key);
+        }
     }
 
     /// The headless balance check: every weapon file's time to kill at each

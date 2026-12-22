@@ -1,6 +1,6 @@
-// AK-47-style rifle: slower and harder-hitting than the M4 (3-shot kill to
-// about 9 m, where the SMG still wins), but it falls off further (5 hits past
-// about 42 m) and its climb is heavier, hooking right then left.
+// AK-47-style rifle: slower and harder-hitting than the M4. Four hits
+// (300 ms) to about 41 m, five beyond, and a headshot takes one off. It pays
+// with a heavier climb that hooks right then left, the same way every time.
 (
     name: "AK-47",
     class: AssaultRifle,
@@ -9,17 +9,17 @@
     rounds_per_minute: 600,
     magazine: 30,
     reserve: 120,
-    damage: (near: 34, far: 24, falloff_start: 7, falloff_end: 45, headshot: 1.4),
+    damage: (near: 33, far: 24, falloff_start: 10, falloff_end: 45, headshot: 1.4),
     range: 400,
     penetration: 0.36,
     reload: Magazine(time: 2.4, empty_time: 2.9, mag_in: Some(1.6)),
     ads_time: 0.27,
-    sprint_out_time: 0.25,
+    sprint_out_time: 0.22,
     raise_time: 0.46,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 1.2,
     lower_time: 0.3,
-    spread: (hip: 2.5, hip_moving: 4.5, air: 6.5, ads: 0.05, bloom: 0.3, bloom_max: 2.5, ads_sway: 0.13),
+    spread: (hip: 2.5, hip_moving: 4.5, air: 6.5, ads: 0.0, bloom: 0.3, bloom_max: 2.5, ads_sway: 0.13),
     ads_fov_scale: 0.8,
     ads_move_scale: 0.58,
     move_scale: 0.97,
@@ -29,7 +29,7 @@
             (0.5, 0.35), (0.49, -0.08), (0.48, -0.4), (0.48, -0.45),
             (0.47, -0.16), (0.47, 0.29), (0.46, 0.42), (0.46, 0.22),
         ],
-        jitter: (0.06, 0.15),
+        jitter: (0.02, 0.02),
         ads_scale: 0.7,
         kick_return: 0.45,
         recovery_delay: 0.02,

@@ -30,7 +30,7 @@
     move_scale: 0.95,
     recoil: (
         pattern: [(1.25, 0.12)],
-        jitter: (0.2, 0.25),
+        jitter: (0.04, 0.04),
         ads_scale: 0.8,
         kick_return: 0.62,
         recovery_delay: 0.04,

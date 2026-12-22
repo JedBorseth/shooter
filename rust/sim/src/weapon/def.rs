@@ -1064,9 +1064,9 @@ mod tests {
     #[test]
     fn damage_falls_off_linearly() {
         let m4 = WeaponId::expect("m4").def();
-        assert_eq!(m4.damage_at(10.0), 30.0);
-        assert_eq!(m4.damage_at(37.5), 25.5);
-        assert_eq!(m4.damage_at(100.0), 21.0);
+        assert_eq!(m4.damage_at(10.0), 24.0);
+        assert_eq!(m4.damage_at(37.5), 20.5);
+        assert_eq!(m4.damage_at(100.0), 17.0);
     }
 
     #[test]

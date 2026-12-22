@@ -1,29 +1,30 @@
-// M1911-style sidearm: semi-automatic, fast handling.
+// M1911-style sidearm: semi-automatic, fast handling. Four hits (400 ms) to
+// about 15 m: a backup that never beats a primary.
 (
     name: "M1911",
     class: Pistol,
     slot: Secondary,
     fire_mode: Semi,
-    rounds_per_minute: 400,
+    rounds_per_minute: 450,
     magazine: 8,
     reserve: 32,
-    damage: (near: 40, far: 25, falloff_start: 10, falloff_end: 30, headshot: 1.4),
+    damage: (near: 33, far: 20, falloff_start: 8, falloff_end: 20, headshot: 1.4),
     range: 200,
     penetration: 0.12,
     reload: Magazine(time: 1.5, empty_time: 1.9, mag_in: Some(0.95)),
     ads_time: 0.16,
-    sprint_out_time: 0.12,
+    sprint_out_time: 0.1,
     raise_time: 0.3,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 0.8,
     lower_time: 0.2,
-    spread: (hip: 2.0, hip_moving: 3.0, air: 5.0, ads: 0.1, bloom: 0.4, bloom_max: 1.5, ads_sway: 0.14),
+    spread: (hip: 2.0, hip_moving: 3.0, air: 5.0, ads: 0.0, bloom: 0.4, bloom_max: 1.5, ads_sway: 0.14),
     ads_fov_scale: 0.9,
     ads_move_scale: 0.75,
     move_scale: 1.05,
     recoil: (
         pattern: [(0.95, 0.07)],
-        jitter: (0.15, 0.22),
+        jitter: (0.03, 0.03),
         ads_scale: 0.75,
         kick_return: 0.6,
         recovery_delay: 0.03,

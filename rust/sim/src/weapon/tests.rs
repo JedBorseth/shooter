@@ -81,9 +81,9 @@ fn tap_fire(state: &mut CombatState, period: usize, ticks: usize) -> Vec<CombatE
 fn full_auto_matches_fire_rate() {
     let mut s = ready();
     let events = run(&mut s, fire(), CombatContext::default(), 120);
-    // 750 RPM for 2 s is 25 rounds.
-    assert_eq!(shots(&events), 25);
-    assert_eq!(s.weapon().magazine, 5);
+    // 800 RPM is a round every 75 ms: 27 in 2 s, the first at once.
+    assert_eq!(shots(&events), 27);
+    assert_eq!(s.weapon().magazine, 3);
 }
 
 #[test]
@@ -135,8 +135,8 @@ fn full_auto_matches_fire_rate_at_the_real_tick_rate() {
             &mut events,
         );
     }
-    // 750 RPM for 2 s is 25 rounds, whatever the tick rate.
-    assert_eq!(shots(&events), 25);
+    // 800 RPM for 2 s is 27 rounds, whatever the tick rate.
+    assert_eq!(shots(&events), 27);
 }
 
 #[test]

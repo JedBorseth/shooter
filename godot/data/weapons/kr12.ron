@@ -1,26 +1,26 @@
-// KR-12 battle rifle: slower and harder-hitting than either rifle. Three
-// hits to about 42 m and four beyond, 540 rpm, a 20-round magazine, a
-// heavy straight climb, and slower handling. Black Ops 2's SCAR-H: 625 rpm,
-// three to four hits, the class's long-range hitter.
+// KR-12 battle rifle, the long-range option: four hits (321 ms) at any
+// range, where the other rifles need another hit past 40 m. It pays with the
+// slowest kill of the rifles up close, 20 rounds, the heaviest climb, and
+// slower handling.
 (
     name: "KR-12",
     class: AssaultRifle,
     slot: Primary,
     fire_mode: Auto,
-    rounds_per_minute: 540,
+    rounds_per_minute: 560,
     magazine: 20,
     reserve: 100,
-    damage: (near: 40, far: 30, falloff_start: 25, falloff_end: 50, headshot: 1.35),
+    damage: (near: 33, far: 26, falloff_start: 30, falloff_end: 60, headshot: 1.35),
     range: 400,
     penetration: 0.42,
     reload: Magazine(time: 2.5, empty_time: 3.0, mag_in: Some(1.65)),
     ads_time: 0.29,
-    sprint_out_time: 0.27,
+    sprint_out_time: 0.24,
     raise_time: 0.48,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 1.25,
     lower_time: 0.3,
-    spread: (hip: 2.8, hip_moving: 4.8, air: 6.8, ads: 0.05, bloom: 0.35, bloom_max: 2.8, ads_sway: 0.13),
+    spread: (hip: 2.8, hip_moving: 4.8, air: 6.8, ads: 0.0, bloom: 0.35, bloom_max: 2.8, ads_sway: 0.13),
     ads_fov_scale: 0.8,
     ads_move_scale: 0.55,
     move_scale: 0.95,
@@ -31,7 +31,7 @@
             (0.5, 0.04), (0.6, 0.1), (0.66, 0.12), (0.68, 0.04),
             (0.68, -0.08), (0.66, -0.14), (0.66, -0.06), (0.64, 0.08),
         ],
-        jitter: (0.06, 0.14),
+        jitter: (0.02, 0.02),
         ads_scale: 0.7,
         kick_return: 0.45,
         recovery_delay: 0.02,

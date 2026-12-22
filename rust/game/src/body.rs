@@ -65,10 +65,6 @@ const GROUND_STICK: f32 = 0.5;
 /// than this count as stepping down, which the camera eases.
 const STEP_DOWN_MIN: f32 = 0.005;
 
-/// Ground this close below the feet (metres) counts as stood on: a body over
-/// it that touches nothing is put down on it.
-const HANGING: f32 = 0.04;
-
 /// What a tick did, for presentation.
 pub struct TickOutcome {
     /// What the simulation saw before moving.
@@ -147,26 +143,28 @@ pub fn tick(
     p.on_floor = step_height > 0.0
         || parts.body.is_on_floor()
         || (grounded && floor_below(parts, STEP_HEIGHT));
-    if p.on_floor && step_height == 0.0 && !parts.body.is_on_floor() && floor_below(parts, HANGING)
-    {
+    let mut settled = 0.0;
+    if p.on_floor && step_height == 0.0 && !parts.body.is_on_floor() {
         // The engine only snaps down a body it had on the floor last move, so
-        // one that rolled off an edge onto level ground would hang a
-        // centimetre or two over it, with no gravity, until it touched
-        // something. (On stairs the tread is further below: the round bottom
-        // rests on an edge there, and is left to roll or step off it.) A replay snaps it when it places it
+        // one that rolled off an edge onto level ground, or stepped up onto a
+        // kerb and slowed at its lip, would hang over it, with no gravity,
+        // until it touched something. A replay snaps it when it places it
         // (`sync_floor_contact`), and every snapshot would then correct the
         // client.
+        let hung = parts.body.get_global_position().y;
         parts.body.apply_floor_snap();
+        settled = hung - parts.body.get_global_position().y;
     }
     drop(slide);
     p.state.movement.velocity = to_sim(velocity);
     p.position = to_sim(parts.body.get_global_position());
     // Going down stairs the body drops faster than any walkable slope could:
-    // that excess is a step down, eased out of the camera.
+    // that excess is a step down, eased out of the camera. So is settling
+    // onto an edge.
     let end = parts.body.get_global_position();
     let moved = Vector2::new(end.x - start.origin.x, end.z - start.origin.z).length();
     let slope = moved * parts.body.get_floor_max_angle().tan();
-    let excess = start.origin.y - end.y - slope;
+    let excess = (start.origin.y - end.y - slope).max(settled);
     if step_height == 0.0 && grounded && p.on_floor && excess > STEP_DOWN_MIN {
         step_height = -excess;
     }
@@ -365,18 +363,21 @@ fn floor_below(parts: &BodyParts, depth: f32) -> bool {
 /// horizontal reverse of its normal. Works at any angle, including a body
 /// already sliding along a riser that the input still pushes into. The
 /// capsule's rounded bottom meets a low riser's edge at a slant, so anything
-/// too steep to stand on counts.
+/// too steep to stand on counts. One collision can touch both the tread
+/// underfoot and the riser ahead, so every contact of it is looked at.
 fn blocking_wall(body: &Gd<CharacterBody3D>, motion: Vector3) -> Option<Vector3> {
     let floor = body.get_floor_max_angle().cos();
     (0..body.get_slide_collision_count()).find_map(|i| {
         let collision = body.get_slide_collision(i)?;
-        let normal = collision.get_normal();
-        let flat = Vector3::new(normal.x, 0.0, normal.z);
-        (normal.y < floor
-            && normal.y > -0.3
-            && flat.length_squared() > 0.01
-            && motion.dot(flat) < -1e-5)
-            .then(|| -flat.normalized())
+        (0..collision.get_collision_count()).find_map(|contact| {
+            let normal = collision.get_normal_ex().collision_index(contact).done();
+            let flat = Vector3::new(normal.x, 0.0, normal.z);
+            (normal.y < floor
+                && normal.y > -0.3
+                && flat.length_squared() > 0.01
+                && motion.dot(flat) < -1e-5)
+                .then(|| -flat.normalized())
+        })
     })
 }
 

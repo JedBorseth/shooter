@@ -62,6 +62,7 @@ func _run() -> void:
 				continue
 			checked += 1
 			query.transform = Transform3D(Basis(), feet + Vector3.UP * (0.36 + 0.002))
+			_clear_walls(space, query)
 			var gap := space.cast_motion(query)[0] * 0.4 - 0.002
 			if gap > CLEARANCE:
 				hanging[id] = "%.1f cm over the floor at %s" % [gap * 100.0, feet]
@@ -73,6 +74,17 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	quit(1 if _failures > 0 else 0)
+
+
+## Moves the query a millimetre off a wall the body is flush against: a cast
+## leaves out a collider it starts out touching, and here that wall and the
+## floor are one.
+func _clear_walls(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D) -> void:
+	for i in 2:
+		var normal: Vector3 = space.get_rest_info(query).get("normal", Vector3.ZERO)
+		if absf(normal.y) > 0.1 or normal == Vector3.ZERO:
+			return
+		query.transform.origin += Vector3(normal.x, 0.0, normal.z).normalized() * 0.001
 
 
 func _check(ok: bool, description: String) -> void:

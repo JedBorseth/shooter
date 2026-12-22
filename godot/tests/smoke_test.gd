@@ -310,21 +310,21 @@ func _characters(main: Node, player: FpsPlayer) -> void:
 		"hitboxes cover head, chest, stomach, arms, and legs, got %s" % [zones.keys()]
 	)
 
-	# One aimed shot at the head, then one at a shin: 30 damage x1.4, then x0.85.
+	# One aimed shot at the head, then one at a shin: 24 damage x1.4, then x0.85.
 	Input.action_press("aim")
 	await _sixtieths(20)
 	var headshots := _headshots
 	await _shoot_at(player, shapes[0][1] as Vector3)
 	_check(_headshots == headshots + 1, "a shot at the head is a headshot")
 	_check(
-		is_equal_approx(dummy.health(), 58.0),
+		is_equal_approx(dummy.health(), 66.4),
 		"a headshot does 1.4x damage, health %.1f" % dummy.health()
 	)
 	var shin_a: Vector3 = shapes[9][1]
 	var shin_b: Vector3 = shapes[9][2]
 	await _shoot_at(player, shin_a.lerp(shin_b, 0.5))
 	_check(
-		is_equal_approx(dummy.health(), 32.5),
+		is_equal_approx(dummy.health(), 46.0),
 		"a leg shot does 0.85x damage, health %.1f" % dummy.health()
 	)
 	Input.action_release("aim")
@@ -432,18 +432,21 @@ func _burst_and_lmg(main: Node, player: FpsPlayer) -> void:
 	player.give_weapon("br3")
 	await _sixtieths(60)
 	_check(player.weapon_name() == "BR-3", "burst rifle equipped, got %s" % player.weapon_name())
-	# One burst kills point-blank (to about 6 m; docs/weapons.md).
+	# One burst never kills; the second does (docs/weapons.md).
 	var dummy := await _dummy_ahead(main, player, 5.0)
 	Input.action_press("aim")
 	await _sixtieths(30)
 	var kills_before := _kills
 	await _tap("fire")
 	await _sixtieths(30)
-	Input.action_release("aim")
 	_check(
 		player.magazine() == 27, "one tap fires a three-round burst, %d left" % player.magazine()
 	)
-	_check(_kills == kills_before + 1, "one aimed burst to the chest kills at 5 m")
+	_check(_kills == kills_before, "one aimed burst to the chest does not kill at 5 m")
+	await _tap("fire")
+	await _sixtieths(30)
+	Input.action_release("aim")
+	_check(_kills == kills_before + 1, "and the second one does")
 	await _sixtieths(20)
 	dummy.queue_free()
 	player.give_weapon("m4+extmag")
