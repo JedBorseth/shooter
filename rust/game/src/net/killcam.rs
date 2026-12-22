@@ -518,10 +518,13 @@ impl Playing {
         }
         self.grenades.clear();
         let tree = self.cast.root.get_tree();
-        CorpseYard::of(&tree).bind_mut().clear_replay_weapons();
+        let mut yard = CorpseYard::of(&tree);
+        yard.bind_mut().clear_replay_weapons();
         self.cast.strike();
+        // Not one that sank away meanwhile: it waits, hidden, to be worn.
+        let lying = yard.bind().corpses();
         for corpse in &mut self.hidden_corpses {
-            if corpse.is_instance_valid() {
+            if corpse.is_instance_valid() && lying.contains(&*corpse) {
                 corpse.set_visible(true);
             }
         }

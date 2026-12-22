@@ -2954,6 +2954,19 @@ impl FpsPlayer {
             .adopt(rig, corpses::SOLDIER_SECONDS);
     }
 
+    /// Our body goes with everyone's ([`CorpseYard::clear`]): the death
+    /// camera, if we are still dead, watches where we died.
+    pub(crate) fn clear_own_body(&mut self) {
+        let dying = std::mem::take(&mut self.own_body_dying);
+        // Not in the yard yet: it was to fall this frame.
+        if let Some(mut rig) = self.own_body.take()
+            && dying
+            && rig.is_instance_valid()
+        {
+            rig.queue_free();
+        }
+    }
+
     /// Where the death camera watches our body: its hips as they fall, or
     /// where we died without a body.
     fn own_body_point(&self) -> Vector3 {

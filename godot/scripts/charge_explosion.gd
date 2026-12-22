@@ -51,9 +51,16 @@ func setup(floor_y := -1000.0) -> void:
 	_flash.visible = true
 	_flash.light_energy = FLASH_ENERGY
 	_flash_left = FLASH_TIME
+	visible = true
 	set_process(true)
 	if not ResourceLoader.exists(OWN_SOUND):
 		_bang()
+
+
+## Puts it away at once (`CombatEffects.clear`).
+func clear() -> void:
+	visible = false
+	set_process(false)
 
 
 func _ready() -> void:

@@ -1234,9 +1234,16 @@ impl Ragdoll {
         self.discard();
     }
 
-    /// Frees the capsules without touching the pose (the joints and the
-    /// place in the cap go as it drops).
+    /// Frees the capsules without touching the pose (the rebuilt joints and
+    /// the place in the cap go as it drops). The joint nodes go at once: they
+    /// find their capsules by path, which fails if a body still falling is
+    /// put away and worn again within the frame ([`super::corpses`]).
     pub fn discard(mut self) {
+        for joint in &mut self.joints {
+            if joint.node.is_instance_valid() {
+                joint.node.clone().free();
+            }
+        }
         if self.holder.is_instance_valid() {
             self.holder.queue_free();
         }
