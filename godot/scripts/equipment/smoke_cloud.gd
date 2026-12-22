@@ -41,6 +41,18 @@ func radius() -> float:
 	return _cloud.radius() if _owns_cloud() else 0.0
 
 
+## Online: the cloud is `seconds` old in the simulation (every snapshot).
+func set_age(seconds: float) -> void:
+	if _owns_cloud():
+		_cloud.set_age(seconds)
+
+
+## Seconds since the cloud popped, as it is drawn (its whole life without
+## one: it hides nothing).
+func age() -> float:
+	return _cloud.age() if _owns_cloud() else SECONDS
+
+
 ## Fades the cloud out quickly and frees this (the server dropped it).
 func dissipate() -> void:
 	if _owns_cloud():

@@ -190,6 +190,21 @@ func _run() -> void:
 	_check(cloud != null and effects.smokes_hanging() == 1, "a smoke cloud hangs")
 	var late: Node3D = effects.smoke(Vector3(-4, 0, -8), 8.0)
 	_check(late != null and is_equal_approx(late.radius(), 5.0), "a late cloud starts full grown")
+	# One hidden for its first two seconds, as for a player looking away, is
+	# the cloud a player who watched it sees, billow for billow. The camera is
+	# far off, so both draw their billows.
+	var watched: Node3D = effects.smoke(Vector3(40, 0, -60), 0.0)
+	var unwatched: Node3D = effects.smoke(Vector3(60, 0, -60), 0.0)
+	unwatched.visible = false
+	while watched.age() < 2.0:
+		await _frames(1)
+	unwatched.visible = true
+	await _frames(1)
+	_check(watched.radius() > 4.0, "a cloud grows, %.1f m" % watched.radius())
+	_check(_billows(watched) == _billows(unwatched), "seen or not, a cloud is the same")
+	# The server's age wins over the time since this game drew it.
+	unwatched.set_age(9.0)
+	_check(is_equal_approx(unwatched.age(), 9.0), "a cloud takes the simulation's age")
 	for i in effects.budget()["smokes"] + 2:
 		effects.smoke(Vector3(i * 3.0, 0, -10), 0.0)
 	_check(effects.smokes_hanging() <= effects.budget()["smokes"], "clouds stay within the budget")
@@ -200,6 +215,9 @@ func _run() -> void:
 	effects.flash_pop(Vector3(0, 0, -6))
 	_check(effects.flashes_played() == pops + 1, "a flashbang pops")
 	await _frames(60)
+	# They thin away over half a second, however fast the frames run.
+	await create_timer(0.6).timeout
+	await _frames(1)
 	_check(effects.smokes_hanging() == 0, "dropped clouds fade away")
 
 	# Fired cases fly, clink, and come to rest on the floor, within budget.
@@ -300,3 +318,11 @@ func _solid(parent: Node, position: Vector3, size: Vector3) -> StaticBody3D:
 	body.position = position
 	parent.add_child(body)
 	return body
+
+
+## Where a smoke cloud's billows are, about its foot.
+func _billows(cloud: Node3D) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i in 9:
+		out.append(cloud.billow(i))
+	return out

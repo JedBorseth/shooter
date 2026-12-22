@@ -52,6 +52,24 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 const float SOFT_DEPTH = 1.2;
 #endif
 
+// 1 draws a billow only where a smoke grenade's core already hides what is
+// behind it (`smoke_core.gdshader`), so the billows never block sight the core
+// does not: seen through one side of a cloud but not the other, they would.
+// Each corner of the (subdivided) quad is slid along its line of sight to
+// where that line has gone a quarter of the radius into the cloud: the depth
+// test then hides the billow behind a player standing in front of that, and a
+// player deeper in, whom the core hides, never cuts their outline out of it.
+// Reading the scene's depth per pixel instead cost about 1.5 ms more on
+// Medium with the cloud filling the view. A copy with the line rewritten
+// (`billows.gd`), for the smoke grenade only; keep the line's form.
+#define SMOKE_CORE 0
+#if SMOKE_CORE
+/// The core's radius now (metres).
+instance uniform float radius = 5.0;
+const float COVER_DEPTH = 0.75;
+varying float core_miss;
+#endif
+
 uniform sampler2D flipbook : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D flipbook_b : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 tint : source_color = vec4(0.8, 0.8, 0.79, 1.0);
@@ -137,6 +155,15 @@ void vertex() {
 		normal = normalize(mix(facing, normalize(out_dir + facing * 0.001), rounding));
 	}
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+#if SMOKE_CORE
+	vec3 middle = (VIEW_MATRIX * vec4(centre, 1.0)).xyz;
+	vec3 ray = normalize(VERTEX);
+	float mid = dot(middle, ray);
+	float miss = length(ray * mid - middle);
+	float inner = radius * COVER_DEPTH;
+	VERTEX = ray * max(mid - sqrt(max(inner * inner - miss * miss, 0.0)), 0.2);
+	core_miss = miss / radius;
+#endif
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	// The quad's X runs along (cos a, -sin a) on screen, its Y along
 	// (sin a, cos a).
@@ -194,17 +221,21 @@ void fragment() {
 	float ground = clamp((world_y - ground_y) / ground_fade, 0.0, 1.0);
 	// The rim keeps only the denser parts of a billow, rescaled so they stay
 	// soft at their new edge.
-	float density = clamp((tex.a - cut) / max(1.0 - cut, 0.05), 0.0, 1.0);
+	float dense = clamp((tex.a - cut) / max(1.0 - cut, 0.05), 0.0, 1.0);
 	// A billow grown large shows its frame's square edge where the cloud
 	// reaches it: fade every billow out toward the rim of its quad.
 	// A thinning billow (`fade_soften`) fades from much nearer its middle,
 	// so its blurred outline never meets the quad's round edge as an arc.
 	float rim = 1.0 - smoothstep(mix(0.72, 0.15, thinning), 1.0, length(corner_uv * 2.0 - 1.0));
-	ALPHA = min(density * opacity * thick, 1.0) * COLOR.a * ground * rim;
+	ALPHA = min(dense * opacity * thick, 1.0) * COLOR.a * ground * rim;
 #if SOFT_EDGE
 	float raw = texture(depth_tex, SCREEN_UV).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	ALPHA *= clamp((VERTEX.z - behind.z / behind.w) / SOFT_DEPTH, 0.0, 1.0);
+#endif
+#if SMOKE_CORE
+	// Out where the core thins, the billows are gone before it is.
+	ALPHA *= 1.0 - smoothstep(0.78, 0.96, core_miss);
 #endif
 }
 

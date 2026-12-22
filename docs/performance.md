@@ -89,12 +89,12 @@ Measured on the reference card with the tools below. "The city map" is Slamcity,
   | Tracers in flight | 8 | 16 | 24 |
   | Scorch marks kept | 4 | 8 | 12 |
   | Fires burning | 2 | 4 | 6 |
-  | Smoke grenade clouds | 2 | 3 | 4 |
   | Fired cases | 12 | 24 | 40 |
 
 - Big transparent puffs are the expensive part of a fight. The blood mist is three lit quads per hit; at five it cost about 0.25 ms on Medium in the firefight.
 - Transparent particles cost a lot up close: one steam vent filling the view cost 0.15 to 0.5 ms on Medium. Use few, small particles, and no proximity fade. A map's smoke plumes, steam, and spray mist are in the `graphics_ambient_puffs` group, and Low emits half of them, as Call of Duty's low particle quality does (the city map's plume cost 0.32 ms of Low's 4 ms).
 - Big lit smoke costs through its lighting. Lit per pixel, the city map's plume (44 puffs of 9 to 13 m) cost 0.8 ms at the worst view. A camera-facing puff has one normal across the quad, so `smoke.gdshader` lights per vertex without shadow lookups: 0.34 ms less, with no visible change.
+- Smoke grenade clouds are not in the budget table: they block sight, so every preset draws every cloud (`protocol::MAX_SMOKES`). On the GTX 1060 at 1080p, a full cloud 6 m ahead adds 1.7 ms on Low, 3.1 ms on Medium and 4.2 ms on High (`combat_fx.gd` with `FX_BENCH=1`, 2026-12-21), up from 1.1, 2.0 and 3.8 ms when the cloud was particles that did not hide the same on every preset. Most of it is the billows' overdraw, so those on the far side are not drawn; the core that blocks sight costs about 1.3 ms on Medium.
 - A heat haze over hot barrels needs a copy of the screen and cost 0.4 ms on High in the firefight; it is left out.
 
 ## Run the benchmark
