@@ -38,6 +38,9 @@ Buses made at runtime:
 - `Soundscape` (`ambience.rs`) adds `"Ambience (outdoor)"`, the outdoor bed's
   own bus, so it can be muffled indoors.
 
+Both add the bus with the mixer held (`audio::with_mixer_held`): Godot 4.7
+changes its list of buses without its own lock.
+
 The volume sliders (Master, Weapons, Effects, Footsteps, Ambience, Interface)
 and the Audio mix choice (Headphones, Speakers, Competitive, Night) are in
 `godot/scripts/settings.gd`. A mix sets the panning width of every positional
@@ -99,6 +102,15 @@ Giving a Godot audio player another stream stops everything it is playing, so
 its own polyphony only helps a sound that repeats. Where the sounds differ
 (steps on changing ground, a reload's beats) each voice is a player of its own,
 taken in turn (`audio::Voices`, `audio::Voices3D`).
+
+Once a frame the game waits for any mix in progress to finish
+(`audio::wait_for_mixer`). Godot 4.7 frees a playing sound's old bus and volumes
+two frames after replacing them, even if the mixing thread is still reading
+them, and then the game crashes in `AudioServer::_mix_step`
+([godot#124217](https://github.com/godotengine/godot/issues/124217)). Every
+moving sound replaces them every tick. The wait is at most one mix. On macOS
+Godot plays one silent buffer if a mix starts at the instant the game holds the
+lock, which lasts well under a microsecond a frame.
 
 Sounds that wait to arrive wait in bounded queues: other players' gunfire at
 the speed of sound (8 per player), bullet sounds at the bullet's speed (16),

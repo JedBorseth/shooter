@@ -2,8 +2,8 @@
 
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
-    AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer, Node, Node3D,
-    ResourceLoader,
+    AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer, Node,
+    Node3D, ResourceLoader,
 };
 use godot::prelude::*;
 
@@ -20,6 +20,37 @@ pub const TAIL_VOICES: i32 = 8;
 
 /// Voices for the close layer of a four-space gun (its first ~50 ms).
 pub const CLOSE_VOICES: i32 = 6;
+
+/// Waits for the sound being mixed right now, if any. Called once a frame, just
+/// before the engine frees what the mixer may have been reading.
+///
+/// Godot 4.7 replaces a playing sound's bus and volume while it mixes, and
+/// frees the old ones two frames later without asking whether the mixing
+/// thread is done with them (godotengine/godot#124217). A mixing thread held up
+/// for those two frames reads freed memory, and the game dies in
+/// `AudioServer::_mix_step`. Every audio driver mixes with this lock held, so
+/// once a frame has had the lock, no mix that began before it is still running.
+/// Remove this when the engine waits by itself.
+pub fn wait_for_mixer() {
+    let mut server = AudioServer::singleton();
+    server.lock();
+    server.unlock();
+}
+
+/// Runs `change` with the mixer kept out: for adding a bus, which the engine
+/// does without its own lock while the mixer walks the list of buses.
+pub fn with_mixer_held<R>(change: impl FnOnce(&mut Gd<AudioServer>) -> R) -> R {
+    /// Lets the mixer go again, even if `change` panics.
+    struct Held(Gd<AudioServer>);
+    impl Drop for Held {
+        fn drop(&mut self) {
+            self.0.unlock();
+        }
+    }
+    let mut held = Held(AudioServer::singleton());
+    held.0.lock();
+    change(&mut held.0)
+}
 
 /// The next voice of a pool: a free one, or else the one whose turn it is (the
 /// oldest, since voices are handed out in turn).

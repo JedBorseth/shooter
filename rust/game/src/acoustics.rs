@@ -1067,10 +1067,19 @@ fn shelf_gain(db: f32) -> f32 {
 /// bus's volume setting and effects still apply.
 fn filtered_bus(bus: &StringName, filter: Filter) -> StringName {
     let name = StringName::from(format!("{bus}{}", filter.suffix()).as_str());
-    let mut server = AudioServer::singleton();
-    if server.get_bus_index(&name) >= 0 {
-        return name;
+    if AudioServer::singleton().get_bus_index(&name) < 0 {
+        crate::audio::with_mixer_held(|server| add_filtered_bus(server, &name, bus, filter));
     }
+    name
+}
+
+/// Adds `bus`'s filtered copy, called `name`.
+fn add_filtered_bus(
+    server: &mut Gd<AudioServer>,
+    name: &StringName,
+    bus: &StringName,
+    filter: Filter,
+) {
     let index = server.get_bus_count();
     server.add_bus();
     server.set_bus_name(index, &name.to_string());
@@ -1108,7 +1117,6 @@ fn filtered_bus(bus: &StringName, filter: Filter) -> StringName {
         effect.set_gain(shelf_gain(BEHIND_SHELF_DB));
         server.add_bus_effect(index, &effect);
     }
-    name
 }
 
 /// The smallest reverb zone around `point`, if any: the room it is in.

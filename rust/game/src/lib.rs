@@ -56,6 +56,7 @@ mod entry {
 
         fn on_main_loop_frame() {
             crate::weapon_data::poll();
+            crate::audio::wait_for_mixer();
         }
 
         fn on_stage_deinit(stage: InitStage) {
