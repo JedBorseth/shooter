@@ -346,9 +346,9 @@ pub struct NetServer {
     /// walk to and stand on (`find_standing_spots`).
     zone_spots: Vec<Vec<Vec3>>,
     site_spots: Vec<Vec<Vec3>>,
-    /// Where bots hold the planted charge from, in order round it
-    /// (`find_guard_spots`).
-    guard_spots: Vec<Vec3>,
+    /// The attackers' posts round the planted charge, and who holds each
+    /// (`post_guards`).
+    guard_posts: Vec<(u8, Vec3)>,
     /// Every live grenade.
     grenades: GrenadeSim,
     /// Smoke clouds still hanging, oldest first: bots see through them
@@ -1106,6 +1106,12 @@ impl NetServer {
             );
         }
         d
+    }
+
+    /// Where smoke hangs now, oldest first (tests, the bot bench).
+    #[func]
+    fn smoke_positions(&self) -> PackedVector3Array {
+        self.smokes.iter().map(|s| to_godot(s.at)).collect()
     }
 
     /// Debug: moves a player's feet to `position` (tests).
@@ -3783,7 +3789,7 @@ impl NetServer {
                 ChargeEvent::Stopped { .. } => {}
                 ChargeEvent::Planted { by, site, at } => {
                     self.charge_planter = Some(by);
-                    self.find_guard_spots(at);
+                    self.post_guards(round, at);
                     self.pay_charge_play(by, Award::ChargePlanted);
                     godot_print!(
                         "server: player {by} planted the charge at site {}",
@@ -3824,15 +3830,32 @@ impl NetServer {
         }
     }
 
-    /// The charge was planted at `at`: finds places round it that see it.
-    fn find_guard_spots(&mut self, at: Vec3) {
-        self.guard_spots.clear();
+    /// The charge was planted at `at`: gives each living attacker a post to
+    /// hold it from (`snd_bots::guard_posts`), the nearest one left to it.
+    fn post_guards(&mut self, round: RoundState, at: Vec3) {
+        self.guard_posts.clear();
         let space = self
             .base()
             .get_world_3d()
             .and_then(|world| world.get_direct_space_state());
-        if let (Some(navigation), Some(mut space)) = (&mut self.navigation, space) {
-            self.guard_spots = navigation.watching_spots(&snd_bots::guard_ring(at), at, &mut space);
+        let (Some(navigation), Some(mut space)) = (&mut self.navigation, space) else {
+            return;
+        };
+        let spots = navigation.watching_spots(&snd_bots::guard_ring(at), at, &mut space);
+        let mut guards: Vec<(u8, Vec3)> = self
+            .avatars
+            .iter()
+            .filter(|a| a.team == round.attackers && a.predicted.state.alive())
+            .map(|a| (a.id, a.predicted.position))
+            .collect();
+        for post in snd_bots::guard_posts(at, &spots, guards.len(), round.number) {
+            let nearest = (0..guards.len()).min_by(|a, b| {
+                let to = |i: usize| guards[i].1.distance_squared(post);
+                to(*a).total_cmp(&to(*b))
+            });
+            if let Some(i) = nearest {
+                self.guard_posts.push((guards.swap_remove(i).0, post));
+            }
         }
     }
 
@@ -4618,6 +4641,20 @@ impl NetServer {
             }
             _ => false,
         };
+        // Too few of them left to win it, they may keep what they have
+        // instead (`snd_bots::saves`): settled afresh whenever someone dies.
+        // Bots do not leave a player to retake alone.
+        let saving = matches!(charge.state, ChargeState::Planted { .. }) && {
+            let alive = |attacking: bool| {
+                self.avatars
+                    .iter()
+                    .filter(move |a| (a.team == round.attackers) == attacking)
+                    .filter(|a| a.predicted.state.alive())
+            };
+            let (left, against) = (alive(false).count(), alive(true).count());
+            let roll = rng::unit(round.number, (90 + left * 16 + against) as u32);
+            alive(false).all(|a| a.brain.is_some()) && snd_bots::saves(left, against, roll)
+        };
         let defend_side = self
             .side_centroid(1 - round.attackers)
             .unwrap_or(target.center);
@@ -4664,7 +4701,9 @@ impl NetServer {
                 let flat = Vec3::new(from.x - at.x, 0.0, from.z - at.z).normalize_or_zero();
                 to_godot(at + flat * COVER_SMOKE_OUT)
             };
-            if charge.spot(&cx, &charge_player(bot, true)).is_some() && (attacking || defusable) {
+            if charge.spot(&cx, &charge_player(bot, true)).is_some()
+                && (attacking || (defusable && !saving))
+            {
                 let here = bot.predicted.position;
                 out.push((
                     id,
@@ -4692,19 +4731,33 @@ impl NetServer {
                     ChargeState::Dropped { at } if fetcher == Some(id) => {
                         BotObjective::run(to_godot(at))
                     }
-                    // After the plant: hold a spot off the charge, eyes on it.
-                    ChargeState::Planted { at, .. } => BotObjective::hold(to_godot({
-                        let mates = self.avatars.iter().filter(|a| a.team == bot.team);
-                        let index = mates.clone().filter(|a| a.id < id).count();
-                        let spots = &self.guard_spots;
-                        let share =
-                            snd_bots::guard_share(spots.len(), index, mates.count(), round.number);
-                        spots.get(share).copied().unwrap_or_else(|| {
-                            snd_bots::guard_point(at, id, round.number) + Vec3::Y * 0.3
-                        })
-                    }))
-                    .with_leash(snd_bots::GUARD_RING.1)
-                    .watching(to_godot(at + Vec3::Y)),
+                    // Nobody has time left to defuse it: out of the blast.
+                    ChargeState::Planted { .. }
+                        if charge.using.is_none()
+                            && !snd_bots::can_defuse(
+                                0.0,
+                                round.time_left,
+                                self.snd_rules.defuse_time,
+                            ) =>
+                    {
+                        BotObjective::run(to_godot(attack_side))
+                    }
+                    // After the plant: hold a post off the charge that sees
+                    // it, eyes on it and on the way the defenders come, and
+                    // fire into smoke thrown to hide a defuse.
+                    ChargeState::Planted { at, .. } => {
+                        let post = self.guard_posts.iter().find(|(guard, _)| *guard == id);
+                        BotObjective::hold(to_godot(post.map_or_else(
+                            || snd_bots::guard_point(at, id, round.number) + Vec3::Y * 0.3,
+                            |(_, post)| *post,
+                        )))
+                        .with_leash(snd_bots::GUARD_LEASH)
+                        .watching(to_godot(at + Vec3::Y))
+                        .facing(to_godot(
+                            snd_bots::staging_point(target, defend_side) + Vec3::Y * 1.4,
+                        ))
+                        .suppressing(Some(to_godot(at)))
+                    }
                     _ => {
                         match self.snd_plan.role(id) {
                             AttackRole::Escort if self.snd_plan.planting => BotObjective::hold(
@@ -4731,8 +4784,9 @@ impl NetServer {
                 }
             } else {
                 match charge.state {
-                    // Too late for anyone to defuse it: out of the blast.
-                    ChargeState::Planted { .. } if !defusable => {
+                    // Too late for anyone to defuse it, or too few left to
+                    // try: out of the blast.
+                    ChargeState::Planted { .. } if !defusable || saving => {
                         BotObjective::run(to_godot(defend_side))
                     }
                     ChargeState::Planted { site, .. } if !retaking => {
