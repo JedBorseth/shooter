@@ -82,6 +82,16 @@ func _run() -> void:
 	_check(spots.size() == 5, "the bots looked for places to stand in all five zones")
 	for i in spots.size():
 		_check(spots[i] > 0, "zone %d has places to stand (%d)" % [i, spots[i]])
+	for i in 60:
+		if server.bot_overlooks().size() == 5:
+			break
+		await physics_frame
+	var overlooks := server.bot_overlooks()
+	_check(overlooks.size() == 5, "the bots looked for places over all five zones")
+	_check(
+		Array(overlooks).any(func(count: int) -> bool: return count > 0),
+		"a raised floor watches the way in to a zone (%s)" % overlooks
+	)
 	server.queue_free()
 	print("bot navigation test: %d failure(s)" % _failures)
 	for i in 4:
