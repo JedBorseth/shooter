@@ -858,9 +858,15 @@ impl AudioEnvironment {
             let playing = source.player.is_playing();
             if !playing {
                 if source.playing {
-                    // Restore it, so the next play starts as authored.
-                    source.player.set_bus(&source.bus);
-                    source.player.set_volume_db(source.volume_db);
+                    // Restore it, so the next play starts as authored, but keep
+                    // a bus or volume the game has set since (a player who
+                    // changed teams as their step ended).
+                    if source.player.get_bus() == source.applied_bus {
+                        source.player.set_bus(&source.bus);
+                    }
+                    if source.player.get_volume_db() == source.applied_db {
+                        source.player.set_volume_db(source.volume_db);
+                    }
                     source.occlusion = 0.0;
                     source.next_check = -1.0;
                     source.behind = false;
