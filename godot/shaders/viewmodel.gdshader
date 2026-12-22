@@ -55,7 +55,14 @@ uniform float emission_energy = 1.0;
 uniform bool use_vertex_color = false;
 uniform bool vertex_color_srgb = false;
 
+// The front sight folded down under an optic (`WeaponView.front_sight`): what
+// lies ahead of x stands no higher than y.
+uniform vec2 front_sight = vec2(-1000.0, 1000.0);
+
 void vertex() {
+	if (VERTEX.z < front_sight.x) {
+		VERTEX.y = min(VERTEX.y, front_sight.y);
+	}
 	POSITION = viewmodel_position(PROJECTION_MATRIX, MODELVIEW_MATRIX, VERTEX);
 }
 

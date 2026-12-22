@@ -178,14 +178,14 @@ enum Style {
 
 impl Style {
     /// How far the glow (tritium, fibre, or reticle) is lit past its colour.
-    /// A red dot or chevron lit as hard as a tritium vial burns to white
-    /// through the tonemap and bloom; lit less it stays red, with a halo.
+    /// A chevron lit as hard as a tritium vial burns to white through the
+    /// tonemap and bloom; lit less it stays red. (A red dot is drawn by its
+    /// own shader, unlit.)
     /// The pistol's three dots are painted (0: no emission): lit, the
     /// 1 mm dots burned to white stars in daylight, where a real three-dot
     /// sight reads as flat white paint.
     fn glow_energy(self) -> f32 {
         match self {
-            Self::Reflex => 1.1,
             Self::Acog => 2.8,
             Self::Pistol => 0.0,
             _ => 6.0,
@@ -245,9 +245,9 @@ struct Parts {
     /// Steel of an optic's body ahead of its eyepiece, built as its own mesh
     /// (`SightBody`) so first person can hide it when fully aimed.
     body: Builder,
-    /// A disc round a red dot that its glow fades out over
-    /// (`sight_dot_halo.gdshader`), first person only.
-    halo: Builder,
+    /// The disc a red dot is drawn on (`sight_dot.gdshader`), first person
+    /// only.
+    dot: Builder,
 }
 
 /// AR-15 style: a flip-up aperture between two protective ears, and an
@@ -610,31 +610,15 @@ fn reflex(p: &Params, parts: &mut Parts) {
         zr - REFLEX_WINDOW_BEHIND * s,
         36,
     );
-    // The dot sits just behind the lens, so the tint never dims it. About
-    // 12 px across aimed at 1080p (a 2 MOA dot as Call of Duty draws it):
-    // big enough to find, and lit only so far that it stays red through
-    // the bloom rather than burning to white.
-    parts.glow.cylinder(
-        Axis::Z,
-        Vector2::ZERO,
-        0.0006 * s,
-        zr - 0.0056 * s,
-        zr - 0.0054 * s,
-        16,
-    );
-    // The dot's bloom: an LED reflected off the coated glass is not a hard
-    // disc but a bright core with a soft falloff (Black Ops 3's and Modern
-    // Warfare's red dots glow a few dot widths out). Drawn as its own
-    // additive disc so the core can stay red instead of being pushed into
-    // the tonemap's white.
+    // The dot sits just behind the lens, so the tint never dims it. The shader
+    // gives it its size on screen.
     parts
-        .halo
-        .disc(Vector2::ZERO, REFLEX_HALO * s, zr - 0.0053 * s, 24);
+        .dot
+        .disc(Vector2::ZERO, REFLEX_DOT * s, zr - 0.0053 * s, 24);
 }
 
-/// Radius of the red dot's halo (`Parts::halo`), at size 1: about four dot
-/// widths.
-const REFLEX_HALO: f32 = 0.0026;
+/// Radius of the disc the red dot is drawn on (`Parts::dot`), at size 1.
+const REFLEX_DOT: f32 = 0.0012;
 
 /// The ACOG-style prism sight: the modelled housing (`ACOG_MODEL`), the
 /// eyepiece's glass, and the reticle.
@@ -1006,12 +990,12 @@ fn parts_mesh(
         add(&parts.glow, lit.upcast());
     }
 
-    if !world && glow.a > 0.0 && !parts.halo.vertices.is_empty() {
-        let mut halo = ShaderMaterial::new_gd();
-        halo.set_shader(&load::<Shader>("res://shaders/sight_dot_halo.gdshader"));
-        halo.set_shader_parameter("glow", &glow.to_variant());
-        halo.set_shader_parameter("radius", &(REFLEX_HALO * size).to_variant());
-        add(&parts.halo, halo.upcast());
+    if !world && glow.a > 0.0 && !parts.dot.vertices.is_empty() {
+        let mut dot = ShaderMaterial::new_gd();
+        dot.set_shader(&load::<Shader>("res://shaders/sight_dot.gdshader"));
+        dot.set_shader_parameter("glow", &glow.to_variant());
+        dot.set_shader_parameter("radius", &(REFLEX_DOT * size).to_variant());
+        add(&parts.dot, dot.upcast());
     }
 
     if !parts.glass.vertices.is_empty() {

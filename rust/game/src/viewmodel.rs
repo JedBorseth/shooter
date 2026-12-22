@@ -584,6 +584,12 @@ pub struct WeaponView {
     #[export]
     #[init(val = 1.0)]
     albedo_boost: f32,
+    /// The front sight, which an optic takes down so nothing stands in its
+    /// glass under the dot: everything of the model's `Body` ahead of x and
+    /// above y (metres, in the body mesh's own space: z and height). Zero
+    /// leaves it up.
+    #[export]
+    front_sight: Vector2,
     /// Offset (metres) at the middle of a bolt or pump cycle.
     #[export]
     #[init(val = Vector3::new(0.0, -0.01, 0.03))]
@@ -928,6 +934,9 @@ impl INode3D for WeaponView {
         }
         if self.scope_eyepiece.y > 0.0 {
             self.set_lens_clip(true);
+        }
+        if self.base().has_node("Sights") {
+            self.lower_front_sight(true);
         }
         self.find_parts();
         self.add_foley();
@@ -1482,6 +1491,7 @@ impl WeaponView {
         // The rail shows under an optic, and always under a built-in one.
         let built_in = self.base().has_node("Sights");
         self.show_part("OpticRail", optic || built_in);
+        self.lower_front_sight(optic || built_in);
         let mut iron = self.base().try_get_node_as::<IronSights>("Sights");
         if let Some(iron) = &mut iron {
             iron.set_visible(!optic);
@@ -1555,8 +1565,7 @@ impl WeaponView {
             let (style, glow) = if acog {
                 ("acog", Color::from_rgba(1.0, 0.25, 0.1, 1.0))
             } else {
-                // A deep red: the dot is lit only a little past its colour
-                // (sights.rs `glow_energy`), so it must start red to stay red.
+                // Pure red: the tonemap turns anything less toward orange.
                 ("reflex", Color::from_rgba(1.0, 0.0, 0.0, 1.0))
             };
             let mut sights = IronSights::optic(style, z, base, size, glow);
@@ -1580,6 +1589,33 @@ impl WeaponView {
             && let Some(optic) = parts.try_get_node_as::<Node>("Optic")
         {
             crate::effects::keep_flash_off(&optic);
+        }
+    }
+
+    /// Folds the front sight down (`front_sight`), or stands it back up. The
+    /// shader does it, so the weapon keeps one mesh with its levels of detail.
+    fn lower_front_sight(&mut self, down: bool) {
+        if self.world_model || self.front_sight == Vector2::ZERO {
+            return;
+        }
+        let Some(body) = self
+            .base()
+            .try_get_node_as::<MeshInstance3D>("Model/Mesh/Body")
+        else {
+            return;
+        };
+        let fold = if down {
+            self.front_sight
+        } else {
+            Vector2::new(-1000.0, 1000.0)
+        };
+        for surface in 0..body.get_surface_override_material_count() {
+            if let Some(Ok(mut material)) = body
+                .get_active_material(surface)
+                .map(Gd::try_cast::<ShaderMaterial>)
+            {
+                material.set_shader_parameter("front_sight", &fold.to_variant());
+            }
         }
     }
 
@@ -2412,8 +2448,13 @@ fn casing_mesh(name: &str, shader: &Gd<Shader>) -> Option<Gd<Mesh>> {
 /// its colour map, a softer polish, and the scene's light only, like the
 /// world's case it becomes 0.09 s later (`SHELL_HANDOFF`), which keeps its
 /// full polish and glints in the sun as it tumbles.
-const VIEW_CASE_TINT: Color = Color::from_rgb(0.8, 0.68, 0.42);
-const VIEW_CASE_ROUGHNESS: f32 = 0.35;
+const VIEW_CASE_TINT: Color = Color::from_rgb(0.6, 0.5, 0.29);
+const VIEW_CASE_ROUGHNESS: f32 = 0.5;
+/// The size a case is drawn at in the first-person view. The weapon is drawn
+/// through a narrower lens than the world (55 degrees against about 80), so
+/// life-sized brass by the port covered a fifth of the screen's height; at
+/// this share it is as big as the world's case it becomes.
+const VIEW_CASE_SCALE: f32 = 0.6;
 
 /// A casing: a small cylinder drawn with the viewmodel shader.
 fn shell_mesh(shader: &Gd<Shader>, color: Color, size: Vector2) -> Gd<CylinderMesh> {
@@ -3280,9 +3321,10 @@ impl ViewmodelRig {
                 shell.mesh.set_visible(false);
                 continue;
             }
-            shell
-                .mesh
-                .set_global_transform(Transform3D::new(basis, shell.position));
+            shell.mesh.set_global_transform(Transform3D::new(
+                basis.scaled(Vector3::splat(VIEW_CASE_SCALE)),
+                shell.position,
+            ));
             if !shell.clinked && shell.age > 0.45 {
                 shell.clinked = true;
                 clink = true;
