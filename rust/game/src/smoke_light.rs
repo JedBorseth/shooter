@@ -278,7 +278,9 @@ impl SmokeLight {
         let side = SIDE as i32;
         let slices: Array<Gd<Image>> = self
             .values
-            .chunks_exact(SIDE * SIDE * 4)
+            .as_chunks::<{ SIDE * SIDE * 4 }>()
+            .0
+            .iter()
             .filter_map(|slice| {
                 let bytes: PackedByteArray = slice.iter().flat_map(|v| v.to_ne_bytes()).collect();
                 let mut image = Image::create_from_data(side, side, false, Format::RGBAF, &bytes)?;
