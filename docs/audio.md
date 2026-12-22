@@ -273,7 +273,9 @@ Another player's shot then only gets quieter with distance (LUFS over its loudes
 `layers` skips the near layers of a four-space gun and keeps its close layer and
 tails; `mech` writes no mechanical layer for one (the action is in its
 recording). Each layer picks from up to eight numbered takes and never plays the
-same take twice running (`audio::variations`). Older layered guns (`snap`,
+same take twice running (`audio::variations`). Your gun, and each player's steps
+and handling, remember their own last take; other players' shots share one memory
+for each gun. Older layered guns (`snap`,
 `body`, `tail`, `tail_indoor`, `mech`) still play if a folder has them.
 
 A suppressor takes 14 dB off the close layer and 12 off every tail, and 10 more

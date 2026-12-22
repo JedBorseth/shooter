@@ -13,11 +13,11 @@ use godot::prelude::*;
 
 use crate::engine_cache::{EngineCache, EngineCacheKey};
 
-/// What [`variations`] has found, or found missing, by base path and pitch.
-type Known = HashMap<(String, u32), Option<Gd<AudioStreamRandomizer>>>;
+/// The takes [`variations`] has found by base path; none when it found nothing.
+type Known = HashMap<String, Vec<Gd<AudioStream>>>;
 
 thread_local! {
-    static VARIATIONS: EngineCache<Known> = EngineCache::default();
+    static TAKES: EngineCache<Known> = EngineCache::default();
 }
 
 /// Voices for a gunshot whose snap layer is the whole shot (room and echo
@@ -266,20 +266,31 @@ pub fn shot_source(own: &str, lender: &str) -> String {
 /// transient sounds use them because Vorbis smears sharp attacks. Returns `None`
 /// when no file exists, so missing optional sounds are skipped silently.
 ///
-/// Everyone who asks for the same sound shares one: finding its files takes a
-/// dozen questions to the file system, and every player fires, steps, and
-/// reloads with the same recordings. Do not change what this returns.
+/// The files are found once and shared: that takes a dozen questions to the
+/// file system, and every player fires, steps, and reloads with the same
+/// recordings. The randomizer is the caller's own, because it is what
+/// remembers the last take. Two players on one randomizer would each advance
+/// the other's memory, and either could then hear its own last take again.
 pub fn variations(base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {
-    let key = (base.to_owned(), pitch.to_bits());
-    if let Some(known) = VARIATIONS.with_borrow(|known| known.get(&key).cloned()) {
-        return known;
+    let known = TAKES.with_borrow(|known| known.get(base).cloned());
+    let takes = known.unwrap_or_else(|| {
+        let found = load_takes(base);
+        TAKES.with_borrow_mut(|known| known.insert(base.to_owned(), found.clone()));
+        found
+    });
+    if takes.is_empty() {
+        return None;
     }
-    let found = load_variations(base, pitch);
-    VARIATIONS.with_borrow_mut(|known| known.insert(key, found.clone()));
-    found
+    let mut randomizer = AudioStreamRandomizer::new_gd();
+    for take in &takes {
+        randomizer.add_stream(-1, take);
+    }
+    randomizer.set_random_pitch(pitch);
+    randomizer.set_random_volume_offset_db(1.5);
+    Some(randomizer)
 }
 
-fn load_variations(base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {
+fn load_takes(base: &str) -> Vec<Gd<AudioStream>> {
     let mut loader = ResourceLoader::singleton();
     let mut paths = Vec::new();
     paths.extend(find(&mut loader, base));
@@ -289,21 +300,10 @@ fn load_variations(base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> 
         };
         paths.push(path);
     }
-    if paths.is_empty() {
-        return None;
-    }
-    let mut randomizer = AudioStreamRandomizer::new_gd();
-    for path in &paths {
-        if let Some(stream) = loader
-            .load(path)
-            .and_then(|r| r.try_cast::<AudioStream>().ok())
-        {
-            randomizer.add_stream(-1, &stream);
-        }
-    }
-    randomizer.set_random_pitch(pitch);
-    randomizer.set_random_volume_offset_db(1.5);
-    Some(randomizer)
+    paths
+        .iter()
+        .filter_map(|path| loader.load(path)?.try_cast::<AudioStream>().ok())
+        .collect()
 }
 
 /// The path of `<stem>.ogg` or `<stem>.wav`, whichever exists.
