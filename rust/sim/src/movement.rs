@@ -394,13 +394,15 @@ pub struct MoveParams {
 impl Default for MoveParams {
     fn default() -> Self {
         Self {
-            walk_speed: 5.0,
-            sprint_speed: 6.9,
-            crouch_speed: 2.6,
+            // Modern Warfare 4's M4: 4.70 walking, 3.60 to the side, 6.18
+            // sprinting (docs/movement.md).
+            walk_speed: 4.7,
+            sprint_speed: 6.2,
+            crouch_speed: 2.4,
             sprint_in_time: 0.25,
             sprint_strafe: 0.5,
             sprint_diagonal_scale: 0.88,
-            strafe_scale: 0.8,
+            strafe_scale: 0.77,
             backpedal_scale: 0.7,
             sprint_min_forward: 0.5,
             ground_accel: 8.0,
@@ -417,7 +419,7 @@ impl Default for MoveParams {
             slide_min_sprint: 0.3,
             slide_duration: 0.65,
             slide_hold: 0.15,
-            slide_friction: 1.4,
+            slide_friction: 1.3,
             slide_cooldown: 0.5,
             slide_steer_rate: 1.4,
             slide_out_time: 0.5,

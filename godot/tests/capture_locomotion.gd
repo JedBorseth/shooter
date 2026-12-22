@@ -105,7 +105,7 @@ func _moves() -> Dictionary:
 		# A sprint drifting right (the diagonal sprint, about 27°) and one
 		# straight ahead to compare, at the sprint's stride.
 		"gait_sprint_drift": [0.4, SPRINT_MOMENTS, _gait.bind(26.6, 6.0, {"sprinting": true})],
-		"gait_sprint": [0.4, SPRINT_MOMENTS, _gait.bind(0.0, 6.9, {"sprinting": true})],
+		"gait_sprint": [0.4, SPRINT_MOMENTS, _gait.bind(0.0, 6.2, {"sprinting": true})],
 		"gait_aimed_walk_right": [1.0, GAIT_SLOW_MOMENTS, _gait.bind(90.0, 1.6, {"ads": 1.0})],
 		"gait_crouch_left":
 		[1.0, GAIT_SLOW_MOMENTS, _gait.bind(-90.0, 1.8, {"stance": "crouching"})],

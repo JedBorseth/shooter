@@ -46,6 +46,7 @@ is connected.
 Hold and toggle are this machine's business: `rust/game/src/button_modes.rs`
 turns the player's fingers into the presses the simulation expects, so the
 server, prediction, and the movement rules are the same for everyone.
+`godot/tests/button_modes_test.gd` holds and taps each one on a live server.
 
 ### Input device
 

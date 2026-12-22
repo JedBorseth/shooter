@@ -757,8 +757,8 @@ def build(only: set[str] | None) -> dict[str, list[np.ndarray]]:
 # --- Listening clips ----------------------------------------------------------
 
 # Game numbers the clips follow (footsteps.rs, player_sounds.rs, movement.rs).
-WALK = (5.0 / 1.9, -11.0)  # steps a second, level dB
-SPRINT = (6.9 / 2.3, -6.0)
+WALK = (4.7 / 1.9, -11.0)  # steps a second, level dB
+SPRINT = (6.2 / 2.3, -6.0)
 GEAR_WALK_DB, GEAR_SPRINT_DB, CLOTH_SPRINT_DB = -16.0, -10.0, -13.0
 HIT_TAKEN_DB = -10.0
 

@@ -21,7 +21,7 @@
     lower_time: 0.22,
     spread: (hip: 1.4, hip_moving: 2.6, air: 5.0, ads: 0.0, bloom: 0.18, bloom_max: 1.6, ads_sway: 0.13),
     ads_fov_scale: 0.86,
-    ads_move_scale: 0.72,
+    ads_move_scale: 0.64,
     move_scale: 1.05,
     // Light per round but nineteen rounds a second: it climbs and hops
     // right and left harder than the PDW-9, so it loses at range.

@@ -840,7 +840,8 @@ mod tests {
         run(&mut s, input, MoveEnv::default(), 120);
         let speed = Vec2::new(s.movement.velocity.x, s.movement.velocity.z).length();
         let walk = MoveParams::default().walk_speed;
-        assert!((speed - walk * 0.6).abs() < 0.2, "speed {speed}");
+        let aimed = walk * WeaponId::expect("m4").def().ads_move_scale;
+        assert!((speed - aimed).abs() < 0.1, "speed {speed}, not {aimed}");
     }
 
     #[test]

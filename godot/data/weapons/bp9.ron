@@ -20,7 +20,7 @@
     lower_time: 0.22,
     spread: (hip: 2.2, hip_moving: 3.2, air: 5.0, ads: 0.0, bloom: 0.35, bloom_max: 2.0, ads_sway: 0.14),
     ads_fov_scale: 0.9,
-    ads_move_scale: 0.75,
+    ads_move_scale: 0.67,
     move_scale: 1.05,
     // Each burst climbs: the third round kicks most, then it settles in the
     // pause before the next.

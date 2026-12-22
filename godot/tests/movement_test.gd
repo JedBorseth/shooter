@@ -13,8 +13,8 @@ extends SceneTree
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const SPAWN := Vector3(0, 0.02, 0)
 ## Sprint speed (`MoveParams::sprint_speed`) and the slide's entry ratio.
-const SPRINT_SPEED := 6.9
-const WALK_SPEED := 5.0
+const SPRINT_SPEED := 6.2
+const WALK_SPEED := 4.7
 const SLIDE_RATIO := 1.1
 ## `MoveParams::eye_height(Standing)`.
 const STAND_EYE := 1.68
@@ -577,7 +577,9 @@ func _strafe_and_backpedal() -> void:
 	var back := _player.horizontal_speed()
 	Input.action_release("move_back")
 	await _record(60)
-	_check(absf(strafe - WALK_SPEED * 0.8) < 0.1, "strafing runs at 0.8 x walk, %.2f m/s" % strafe)
+	_check(
+		absf(strafe - WALK_SPEED * 0.77) < 0.1, "strafing runs at 0.77 x walk, %.2f m/s" % strafe
+	)
 	_check(absf(back - WALK_SPEED * 0.7) < 0.1, "walking back runs at 0.7 x walk, %.2f m/s" % back)
 	await _reset()
 

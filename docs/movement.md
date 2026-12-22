@@ -11,22 +11,26 @@ state goes into `MoveState` and its wire encoding
 (`rust/sim/src/net/protocol.rs`).
 
 The reference is Modern Warfare (2019) and MWII class movement (community
-measurements and the classic IW engine values), with Black Ops 2's prone.
+measurements and the classic IW engine values), with Black Ops 2's prone. The
+ground speeds are Modern Warfare 4's, from its
+[M4's base stats](https://codloadout.gitlab.io/mw4/weapons/m4/); until
+2026-12-21 ours were 6 to 20% faster (walk 5.0, strafe 4.0, aimed 3.0, sprint
+6.9 m/s), which made a strafing player harder to hit than the guns allow for.
 Numbers are approximate; the aim is the feel, not a copy.
 
 ## Ground and sprint
 
 | | Here | Reference |
 | --- | --- | --- |
-| Walk | 5.0 m/s x the weapon's `move_scale` (0.88 LSW-6 to 1.05 pistols and SMGs) | rifle walk about 4.7 to 5 m/s |
-| Crouch walk | 2.6 m/s x the same scale | about half a walk |
-| Aimed | the walk x the weapon's `ads_move_scale` (0.4 M40 to 0.75 pistols), eased in with the aim | ADS movement speed per weapon |
+| Walk | 4.7 m/s x the weapon's `move_scale` (0.88 LSW-6 to 1.05 pistols and SMGs) | 4.70 m/s with MW4's M4 |
+| Crouch walk | 2.4 m/s x the same scale | about half a walk |
+| Aimed | the walk x the weapon's `ads_move_scale` (0.36 M40 to 0.67 pistols; 2.5 m/s with an M4A1), eased in with the aim | 2.51 m/s with MW4's M4 |
 | Rest to 95% walk | 0.23 s (accel 8, friction 6) | about 0.2 to 0.25 s |
 | Walk to a stop | 0.28 s (stop speed 2.5) | about 0.25 to 0.3 s |
-| Strafe, backpedal | 0.8 x, 0.7 x | classic IW 0.8, 0.7 |
-| Sprint | 6.9 m/s x the weapon's `move_scale` | about 6.5 to 7 m/s |
+| Strafe, backpedal | 0.77 x (3.6 m/s), 0.7 x | 3.60 m/s to the side with MW4's M4; classic IW 0.8, 0.7 |
+| Sprint | 6.2 m/s x the weapon's `move_scale` | 6.18 m/s with MW4's M4 |
 | Walk to sprint | about 0.22 s (`sprint_in_time` 0.25 s) | about 0.2 to 0.3 s |
-| Sprint to walk | the weapon's `sprint_out_time` (0.12 s pistols to 0.38 s LSW-6 and RL-4) | heavier guns are slower out |
+| Sprint to walk | the weapon's `sprint_out_time` (0.10 s pistols and the CQ-10 to 0.38 s LSW-6 and RL-4) | heavier guns are slower out |
 | 45-degree diagonal sprint | 0.88 x sprint, turned mostly forward | no full speed on diagonals |
 
 Sprint and crouch are toggles (Settings can make either a hold, or aiming a
@@ -127,8 +131,8 @@ room; `net_test.gd` predicts prone online with no corrections.
 
 | | Here | Reference |
 | --- | --- | --- |
-| Entry speed | 1.1 x sprint x the weapon's `move_scale` (7.6 m/s with an M4A1) | about sprint speed, at most 1.1 x |
-| Duration | 0.65 s (holds speed 0.15 s, then friction 1.4) | about 0.6 to 0.7 s |
+| Entry speed | 1.1 x sprint x the weapon's `move_scale` (6.8 m/s with an M4A1) | about sprint speed, at most 1.1 x |
+| Duration | 0.65 s (holds speed 0.15 s, then friction 1.3) | about 0.6 to 0.7 s |
 | Distance | 3.5 to 4.5 m from a rifle sprint (tested) | about 3.5 to 4 m |
 | To earn one | 0.3 s of unbroken sprint at 0.85 x sprint speed or more, and 0.5 s on the ground since the last | a short sprint |
 | From the air | crouch while sprinting in the air queues one; it starts on landing if earned and the heading is within about 45° of the view, else the player lands crouched | IW8 `Slide_CanSlideFromAir`: a minimum air speed and a heading within an angle of the view |

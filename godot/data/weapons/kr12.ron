@@ -22,7 +22,7 @@
     lower_time: 0.3,
     spread: (hip: 2.8, hip_moving: 4.8, air: 6.8, ads: 0.0, bloom: 0.35, bloom_max: 2.8, ads_sway: 0.13),
     ads_fov_scale: 0.8,
-    ads_move_scale: 0.55,
+    ads_move_scale: 0.49,
     move_scale: 0.95,
     // Each round kicks harder than the AK's and mostly straight up, with a
     // slow lean left then right: tap it, or pull down hard.

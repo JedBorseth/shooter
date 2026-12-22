@@ -71,12 +71,13 @@ Objectives (all in `tools/breakwater_layout.py`):
 - **Bots** follow three lanes: North, Middle, South.
 
 **Ranked play.** `python3 tools/breakwater_competitive.py` measures the map as
-a 4v4 league map: it walks the collision at sprint speed (6.9 m/s, no slides
+a 4v4 league map: it walks the collision at sprint speed (6.2 m/s, no slides
 or jumps) and prints arrivals, rotations, bomb-site leads, what each power
 position sees and how many ways lead up to it, head-glitches, and where the
 spawn rules put each team with every hill or set of flags held.
 `breakwater_checks.check_competitive` fails CI outside its limits. Before and
-after the ranked pass of 2026-12-21:
+after the ranked pass of 2026-12-21, at the 6.9 m/s sprint of the time (the
+slower sprint since makes every time about 1.1 times as long):
 
 | Measure | Before | After |
 | --- | --- | --- |

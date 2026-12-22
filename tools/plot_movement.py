@@ -27,24 +27,24 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-SPRINT = 6.9
-WALK = 5.0
-CROUCH = 2.6
+SPRINT = 6.2
+WALK = 4.7
+CROUCH = 2.4
 STAND_EYE = 1.68
 CROUCH_EYE = 0.98
 
 # Reference lines per panel: (value, label). Bands: (low, high, label).
 SPEED_LINES = [
-    (WALK, "walk 5.0"),
-    (SPRINT, "sprint 6.9"),
-    (CROUCH, "crouch 2.6"),
+    (WALK, "walk 4.7"),
+    (SPRINT, "sprint 6.2"),
+    (CROUCH, "crouch 2.4"),
 ]
 SPEED_BANDS = {
     "slide": [(SPRINT * 1.0, SPRINT * 1.1, "slide entry, MW ~1.0-1.1x sprint")],
     "slide_chain": [(0.0, SPRINT, "never faster than a sprint on average")],
     "jump_land": [(WALK * 0.6, WALK * 0.75, "MW touchdown ~0.65 x")],
     "strafe_back": [
-        (WALK * 0.8 - 0.05, WALK * 0.8 + 0.05, "IW strafe 0.8 x"),
+        (WALK * 0.77 - 0.05, WALK * 0.77 + 0.05, "MW4 strafe 0.77 x"),
         (WALK * 0.7 - 0.05, WALK * 0.7 + 0.05, "IW backpedal 0.7 x"),
     ],
 }
