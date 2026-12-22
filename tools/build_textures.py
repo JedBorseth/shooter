@@ -180,6 +180,8 @@ def fix_imports(assets: Path = REPO / "godot/assets") -> None:
     props = assets / "props"
     weapons = assets / "weapons"
     texture_dirs = [assets / "textures" / name for name in (*SETS, "decals", "noise", "slamcity")]
+    # Breakwater's walls, modelled and baked in Blender (tools/build_breakwater_surfaces.py).
+    texture_dirs += sorted((assets / "textures").glob("bw_*"))
     texture_dirs.extend(props / name for name in sorted({folder(name) for name in PROPS}))
     paths = [
         path

@@ -15,6 +15,7 @@ from __future__ import annotations
 # strong relief or a smooth finish (brick courses, planks, paint, steel,
 # tiles) take little or none, or they read as hammered foil.
 DETAIL: dict[str, float] = {
+    "bw_block": 0.4, "bw_cast": 0.7, "bw_cladding": 0.1, "bw_plate": 0.1, "bw_precast": 0.7,
     "asphalt": 1.0, "brick": 0.55, "brick_painted": 0.45, "brick_tan": 0.55, "canvas": 0.4,
     "cobble": 0.6, "concrete_floor": 1.1, "concrete_panels": 1.0, "concrete_smooth": 0.8,
     "concrete_stained": 1.1, "container": 0.25, "corrugated": 0.25, "dirt": 1.3, "gravel": 0.5,

@@ -43,20 +43,27 @@ LOOKS: dict[str, dict] = {
     "slab": _t("concrete_floor", 4.0, (0.68, 0.7, 0.72), grime=0.0),
     "slab_old": _t("concrete_stained", 4.0, (0.7, 0.7, 0.69), grime=0.0),
     "quay": _t("concrete_stained", 4.0, (0.8, 0.78, 0.74), grime=0.0),
-    "quay_edge": _t("concrete_smooth", 2.0, (0.72, 0.71, 0.68), grime=0.2),
+    "quay_edge": _t("bw_cast", 2.0, (0.72, 0.71, 0.68), grime=0.2),
     "bund_gravel": _t("gravel", 1.6, (0.78, 0.74, 0.68), grime=0.0),
     "road": _t("asphalt", 4.0, (0.7, 0.7, 0.71), grime=0.0),
     "grass_dry": _t("dirt", 6.0, (0.62, 0.62, 0.46), grime=0.0),
     "rock": _t("gravel", 6.0, (0.62, 0.6, 0.57), grime=0.0),
-    # Buildings: painted block, claddings, and roofs.
-    "block_white": _t("concrete_smooth", 3.0, (0.86, 0.85, 0.82), grime=0.4, normal=0.5),
-    "block_sand": _t("concrete_smooth", 3.0, (0.86, 0.78, 0.62), grime=0.4, normal=0.5),
-    "block_grey": _t("concrete_panels", 3.0, (0.74, 0.74, 0.73), grime=0.35),
-    "clad_blue": _t("corrugated", 2.4, (0.42, 0.55, 0.68), metal=0.5, grime=0.25),
-    "clad_cream": _t("corrugated", 2.4, (0.88, 0.84, 0.72), metal=0.5, grime=0.25),
-    "clad_green": _t("corrugated", 2.4, (0.36, 0.48, 0.4), metal=0.5, grime=0.25),
-    "clad_red": _t("corrugated", 2.4, (0.62, 0.22, 0.16), metal=0.5, grime=0.25),
-    "roof_sheet": _t("corrugated", 2.0, (0.66, 0.67, 0.68), metal=0.6, grime=0.0),
+    # Buildings: painted block, claddings, and roofs, on the sets modelled and
+    # baked in Blender (tools/build_breakwater_surfaces.py). Mid-light, even
+    # tints: a dark soldier reads against every one of them, in sun or shade.
+    "block_white": _t("bw_block", 2.4, (0.84, 0.84, 0.82), grime=0.2),
+    "block_sand": _t("bw_block", 2.4, (0.86, 0.77, 0.6), grime=0.2),
+    "block_grey": _t("bw_precast", 2.4, (0.6, 0.61, 0.61), grime=0.2),
+    "clad_blue": _t("bw_cladding", 2.4, (0.3, 0.45, 0.62), grime=0.2),
+    "clad_cream": _t("bw_cladding", 2.4, (0.84, 0.78, 0.64), grime=0.2),
+    "clad_green": _t("bw_cladding", 2.4, (0.36, 0.48, 0.4), grime=0.2),
+    "clad_red": _t("bw_cladding", 2.4, (0.62, 0.22, 0.16), grime=0.2),
+    "roof_sheet": _t("bw_cladding", 2.4, (0.58, 0.6, 0.61), grime=0.2),
+    "roof_pavers": _t("bw_precast", 2.4, (0.62, 0.6, 0.56), grime=0.2),
+    "stair_concrete": _t("bw_cast", 2.0, (0.62, 0.62, 0.62), grime=0.2),
+    "stone_trim": _t("bw_cast", 2.0, (0.78, 0.77, 0.73), grime=0.2),
+    "paint_white": _t("bw_cast", 2.0, (0.8, 0.8, 0.78), rough=0.9, grime=0.2),
+    "paint_yellow": _t("bw_cast", 2.0, (0.84, 0.62, 0.14), rough=0.9, grime=0.2),
     "plaster_white": _t("plaster", 3.0, (0.9, 0.9, 0.88), grime=0.1),
     # Plant: tanks, pipes, steel.
     # Storage tanks: plain paint (the shared smudge map breaks it up); the
@@ -89,11 +96,10 @@ LOOKS: dict[str, dict] = {
     "container_grey": _t("container", 2.5, (0.56, 0.57, 0.57), metal=0.6, grime=0.2),
     # Antifouling red below the waterline band: paint, its rust and weed are
     # stains and streaks laid over it (layout `basin`).
-    # The hull is plain paint (the shared smudge map and the baked wear break
-    # it up): the painted-metal scan's blotches read as noise across 90 m of
-    # side.
-    "hull_red": _p((0.38, 0.1, 0.07), 0.7),
-    "hull_black": _p((0.1, 0.11, 0.12), 0.75),
+    # The hull is welded plate, dished a little between its frames: the
+    # painted-metal scan's blotches read as noise across 90 m of side.
+    "hull_red": _t("bw_plate", 4.8, (0.42, 0.1, 0.07), grime=0.0),
+    "hull_black": _t("bw_plate", 4.8, (0.15, 0.17, 0.2), grime=0.0),
     "ship_white": _t("painted_metal", 3.0, (0.86, 0.86, 0.84), metal=0.3, grime=0.0),
     "deck_green": _t("painted_metal", 3.0, (0.3, 0.42, 0.34), metal=0.3, grime=0.0),
     # Paint and signs.
@@ -344,17 +350,76 @@ def pickup(b: Model, color=0):
 
 @model
 def fuel_bowser(b: Model):
-    """A small towed fuel tank on two wheels, 3 m long."""
-    b.box(-0.5, 0.5, 0.35, 0.5, -1.5, 1.6, "steel_dark")
-    b.cyl("z", -1.3, 1.1, (0.0, 1.0), 0.6, "steel_red", sides=16)
-    for z in (-1.3, 1.1):
-        b.cyl("z", *sorted((z, z + (0.08 if z > 0 else -0.08))), (0.0, 1.0), 0.52, "steel_red", sides=16)
+    """A towed fuel bowser on two wheels, 3 m long: a barrel with dished ends
+    on saddles, a manway, a drawbar with its jockey wheel, mudguards, and a
+    hose cabinet at the rear."""
+    for x in (-0.42, 0.42):
+        b.box(x - 0.05, x + 0.05, 0.36, 0.5, -1.45, 1.35, "steel_dark", bevel=0.008)
+    for z in (-1.35, -0.2, 0.9):
+        b.box(-0.42, 0.42, 0.38, 0.48, z - 0.04, z + 0.04, "steel_dark")
+    turned(b, "z", (0.0, 1.02), [(0.0, -1.5), (0.2, -1.485), (0.38, -1.43), (0.5, -1.35), (0.565, -1.25), (0.58, -1.18),
+                                 (0.58, 1.02), (0.565, 1.09), (0.5, 1.19), (0.38, 1.27), (0.2, 1.325), (0.0, 1.34)],
+           "steel_red", sides=28)
+    for z in (-0.95, 0.75):  # the saddles and the straps over the barrel
+        b.box(-0.45, 0.45, 0.48, 0.62, z - 0.07, z + 0.07, "steel_dark", bevel=0.01)
+        turned(b, "z", (0.0, 1.02), [(0.578, z - 0.04), (0.592, z - 0.04), (0.592, z + 0.04), (0.578, z + 0.04)],
+               "steel_galv", sides=28, detail=True)
     for s in (-1, 1):
-        b.wheel(s * 0.62, 0.35, -0.2, 0.35, 0.22)
-        b.box(s * 0.72 - 0.06, s * 0.72 + 0.06, 0.7, 0.75, -0.75, 0.35, "steel_dark", detail=True)
-    b.tube([(0.0, 0.45, 1.6), (0.0, 0.45, 2.1)], 0.05, "steel_dark", sides=6, detail=False)
-    b.cyl("y", 1.55, 1.68, (0.0, 0.3), 0.18, "steel_grey", sides=10)
-    b.box(-0.25, 0.25, 0.9, 1.25, 1.12, 1.16, "safety_yellow", detail=True)
+        b.wheel(s * 0.66, 0.35, -0.2, 0.35, 0.22)
+        _mudguard(b, *sorted((s * 0.52, s * 0.8)), 0.35, -0.2, 0.42)
+        b.box(s * 0.34 - 0.07, s * 0.34 + 0.07, 0.84, 0.9, -1.53, -1.49, "tail_lens", detail=True)
+    for s in (-1, 1):  # the drawbar's two arms and its eye
+        b.tube([(s * 0.42, 0.43, 1.3), (0.0, 0.43, 2.1)], 0.045, "steel_dark", sides=8, detail=False)
+    turned(b, "y", (0.0, 2.18), [(0.05, 0.4), (0.09, 0.4), (0.09, 0.46), (0.05, 0.46), (0.05, 0.4)], "steel_galv", sides=16)
+    b.tube([(0.16, 0.95, 1.75), (0.16, 0.2, 1.75)], 0.03, "steel_galv", sides=8, detail=True)
+    b.cyl("x", 0.12, 0.2, (0.1, 1.75), 0.1, "rubber", sides=14, detail=True)
+    b.cyl("y", 1.56, 1.66, (0.0, 0.1), 0.24, "steel_red", sides=24)
+    b.cyl("y", 1.66, 1.7, (0.0, 0.1), 0.28, "steel_galv", sides=24)
+    for k in range(10):
+        t = 2 * PI * k / 10
+        b.cyl("y", 1.7, 1.725, (math.cos(t) * 0.245, 0.1 + math.sin(t) * 0.245), 0.014, "steel_dark", sides=6, detail=True)
+    b.box(-0.3, 0.3, 0.5, 0.95, -1.78, -1.5, "steel_grey", bevel=0.015)
+    b.box(-0.27, 0.27, 0.53, 0.92, -1.795, -1.78, "steel_red", bevel=0.005)
+    b.box(-0.05, 0.05, 0.7, 0.73, -1.82, -1.795, "chrome", detail=True)
+    b.box(0.5, 0.592, 0.9, 1.14, -0.25, 0.1, "safety_yellow", detail=True)
+
+
+def turned(b: Model, axis, c, profile, look, sides=24, detail=False):
+    """A lathed shape: (radius, position along `axis`) stations round the
+    centre line c, smooth where the profile bends gently and creased where it
+    turns sharply. Rounds what stacked cylinders left faceted: dished ends,
+    valve bodies, rings."""
+    def ring(r, t):
+        out = []
+        for i in range(sides):
+            a = 2 * PI * i / sides
+            p, q = c[0] + r * math.cos(a), c[1] + r * math.sin(a)
+            out.append((t, p, q) if axis == "x" else (p, t, q) if axis == "y" else (p, q, t))
+        return out
+
+    def turn(i):
+        (r0, t0), (r1, t1), (r2, t2) = profile[i - 1:i + 2]
+        return abs(math.remainder(math.atan2(t2 - t1, r2 - r1) - math.atan2(t1 - t0, r1 - r0), 2 * PI))
+
+    start = 0
+    for i in range(1, len(profile)):
+        if i < len(profile) - 1 and turn(i) < math.radians(40):
+            continue
+        part = profile[start:i + 1]
+        verts = [v for r, t in part for v in ring(max(r, 1e-4), t)]
+        faces = []
+        for k in range(len(part) - 1):
+            for j in range(sides):
+                p, q = k * sides + j, k * sides + (j + 1) % sides
+                faces.append((p, q, q + sides, p + sides))
+        # Outward: the first face's normal against its own place on the ring.
+        (r0, t0), (r1, t1) = part[0], part[1]
+        flip = (t1 - t0 if abs(t1 - t0) > 1e-6 else r0 - r1) < 0
+        if (axis == "y") != flip:
+            faces = [tuple(reversed(f)) for f in faces]
+        b._add({"kind": "shaded", "look": look, "verts": verts, "faces": faces, "smooth": True,
+                "mix": [(1.0, 1.0, 1.0, 0.0, 1.0)] * len(verts)}, detail)
+        start = i
 
 
 # --- Plant ------------------------------------------------------------------------------------
@@ -662,8 +727,10 @@ def storage_tank(b: Model, r=4.6, h=11.0, look="tank_white", stair_from=0.0):
         b.cyl("y", h - 0.45, h - 0.4, (cx, cz), 0.3, "pipe_red", sides=12, detail=True)
         b.tube([(c * (r + 0.02), h - 0.75, s * (r + 0.02)), (cx, h - 0.75, cz)], 0.1, "pipe_red", sides=8,
                detail=False)
-        b.tube([(cx, h - 1.35, cz), (cx, 0.9, cz), (c * (r + 0.9), 0.9, s * (r + 0.9)),
-                (c * (r + 0.9), 0.0, s * (r + 0.9))], 0.07, "pipe_red", sides=8, detail=False)
+        b.tube([(cx, h - 1.35, cz), (cx, 1.0, cz), (c * (r + 0.85), 1.0, s * (r + 0.85)),
+                (c * (r + 0.85), 0.0, s * (r + 0.85))], 0.07, "pipe_red", sides=12, detail=False)
+        turned(b, "y", (c * (r + 0.85), s * (r + 0.85)), [(0.07, 0.03), (0.14, 0.03), (0.14, 0.07), (0.07, 0.07)],
+               "pipe_red", sides=16, detail=True)
         for y in (2.0, 4.6, 7.2, 9.4):
             if y < h - 1.4:
                 b.tube([(c * (r + 0.01), y, s * (r + 0.01)), (cx, y, cz)], 0.02, "steel_dark", sides=4, detail=True)
@@ -910,19 +977,27 @@ def loading_arm(b: Model, look="steel_grey", reach=4.5):
     top = (0.0, 4.3 + reach * 0.8, -reach * 0.55)
     b.tube([(0.0, 4.3, 0.0), top], 0.2, look, sides=16, detail=False)
     b.tube([(0.0, 4.3, 0.0), (0.0, 3.6, 1.6)], 0.12, look, sides=8, detail=False)
-    # The counterweight: steel plates bolted in a stack, painted like the arm.
+    # The counterweight: cast discs clamped on the tail of the arm, slim
+    # enough to see past on the rack's deck.
+    turned(b, "x", (3.55, 1.68), [(0.0, -0.24), (0.3, -0.24), (0.36, -0.2), (0.36, -0.09), (0.31, -0.07), (0.31, 0.07),
+                                  (0.36, 0.09), (0.36, 0.2), (0.3, 0.24), (0.0, 0.24)], look, sides=24)
+    b.cyl("x", -0.29, 0.29, (3.55, 1.68), 0.07, "steel_dark", sides=6, detail=True)
+    # Its slewing ring, stiffeners round the foot, and holding-down bolts.
+    turned(b, "y", (0.0, 0.0), [(0.22, 3.72), (0.33, 3.72), (0.33, 3.82), (0.29, 3.84), (0.29, 3.92), (0.33, 3.94),
+                                (0.33, 4.04), (0.22, 4.04)], look, sides=24)
     for k in range(4):
-        y = 2.9 + k * 0.2
-        b.box(-0.45, 0.45, y + 0.005, y + 0.195, 1.4, 2.2, look, bevel=0.025)
-    for x in (-0.3, 0.3):
-        for z in (1.55, 2.05):
-            b.cyl("y", 3.7, 3.74, (x, z), 0.035, "steel_dark", sides=6, detail=True)
+        t = PI / 4 + k * PI / 2
+        c, s = math.cos(t), math.sin(t)
+        b.hull([(c * rr - s * w, y, s * rr + c * w) for w in (-0.015, 0.015)
+                for rr, y in ((0.2, 0.3), (0.46, 0.3), (0.2, 0.8))], look)
+        b.cyl("y", 0.3, 0.37, (c * 0.56, s * 0.56), 0.035, "steel_galv", sides=6, detail=True)
     b.cyl("x", -0.25, 0.25, (top[1], top[2]), 0.28, look, sides=20)
     end = (0.0, top[1] - reach * 0.9, top[2] - reach * 0.35)
     b.tube([top, end], 0.17, look, sides=16, detail=False)
     b.cyl("y", end[1] - 0.6, end[1], (0.0, end[2]), 0.2, "steel_dark", sides=10)
     b.cyl("y", end[1] - 0.7, end[1] - 0.6, (0.0, end[2]), 0.32, "safety_yellow", sides=12, detail=True)
-    b.tube([(0.0, 1.2, 0.2), (0.0, 1.2, 1.4), (0.0, 0.5, 1.6)], 0.16, "pipe_grey", sides=16, detail=False)
+    b.tube([(0.0, 1.2, 0.2), (0.0, 1.2, 1.62), (0.0, 0.0, 1.62)], 0.16, "pipe_grey", sides=16, detail=False)
+    disc(b, (0.0, 0.05, 1.62), (0.0, 1.0, 0.0), 0.27, 0.05, "pipe_grey", sides=20)
     # The arm's isolation valve: a ball valve body between flanges, its
     # bonnet, and a gearbox handwheel, in place of a plain red drum.
     b.smooth_hull([(math.cos(2 * PI * i / 10) * rr, 1.2 + math.sin(2 * PI * i / 10) * rr, z)
@@ -1557,10 +1632,29 @@ def portacabin(b: Model, length=5.5, width=3.0, look="clad_cream"):
     for z in (-hl + 0.5, hl - 0.5):
         for x in (-hw + 0.3, hw - 0.3):
             b.box(x - 0.2, x + 0.2, 0.0, 0.25, z - 0.2, z + 0.2, "quay_edge")
-    b.box(hw - 0.01, hw + 0.03, 0.3, 2.3, -0.5, 0.5, "door_steel", detail=True)
+    # Folded corner posts, a base rail, and the eaves' drip.
+    for x in (-hw, hw):
+        for z in (-hl, hl):
+            b.box(x - 0.07, x + 0.07, 0.22, 2.85, z - 0.07, z + 0.07, "steel_grey", bevel=0.015)
+    for x in (-hw, hw):
+        b.box(x - 0.03, x + 0.03, 0.22, 0.4, -hl, hl, "steel_grey", bevel=0.01)
+    for z in (-hl, hl):
+        b.box(-hw, hw, 0.22, 0.4, z - 0.03, z + 0.03, "steel_grey", bevel=0.01)
+    # The door in its frame: hinges, a kick plate, a lever, and a light.
+    for z0, z1, y0, y1 in ((-0.56, -0.5, 0.3, 2.36), (0.5, 0.56, 0.3, 2.36), (-0.56, 0.56, 2.3, 2.36)):
+        b.box(hw - 0.01, hw + 0.06, y0, y1, z0, z1, "steel_grey", bevel=0.006)
+    b.box(hw - 0.01, hw + 0.03, 0.32, 2.3, -0.495, 0.495, "door_steel", bevel=0.006)
+    b.box(hw + 0.03, hw + 0.034, 0.36, 0.62, -0.45, 0.45, "steel_galv", detail=True)
+    b.box(hw + 0.03, hw + 0.036, 1.45, 2.05, -0.2, 0.2, "window_dark", detail=True)
+    b.box(hw + 0.03, hw + 0.08, 1.2, 1.23, 0.32, 0.44, "chrome", bevel=0.004, detail=True)
+    for y in (0.6, 1.3, 2.0):
+        b.cyl("y", y - 0.05, y + 0.05, (hw + 0.045, -0.5), 0.014, "steel_galv", sides=8, detail=True)
     for z in (-hl + 1.2, hl - 1.2):
-        b.box(hw - 0.01, hw + 0.03, 1.2, 2.2, z - 0.6, z + 0.6, "window_dark", detail=True)
-        b.box(hw - 0.01, hw + 0.05, 1.15, 1.2, z - 0.65, z + 0.65, "trim_dark", detail=True)
+        b.box(hw - 0.01, hw + 0.02, 1.2, 2.2, z - 0.6, z + 0.6, "window_dark", detail=True)
+        for z0, z1, y0, y1 in ((z - 0.66, z - 0.58, 1.14, 2.26), (z + 0.58, z + 0.66, 1.14, 2.26),
+                               (z - 0.66, z + 0.66, 2.18, 2.26), (z - 0.03, z + 0.03, 1.2, 2.2)):
+            b.box(hw - 0.01, hw + 0.05, y0, y1, z0, z1, "window_steel", bevel=0.006)
+        b.box(hw - 0.01, hw + 0.1, 1.11, 1.17, z - 0.7, z + 0.7, "steel_grey", bevel=0.01)
     b.box(hw, hw + 0.8, 0.0, 0.3, -0.6, 0.6, "grate", bevel=0.01)
 
 

@@ -90,6 +90,8 @@ PUMP_SHED = (-21.0, -9.0, 14.0, 21.0)
 PUMP_W = (-6.0, 1.5, -36.0, -27.0)  # the pump house's two rooms (Red: the fire pumps)
 PUMP_E = (1.5, 9.0, -36.0, -22.0)
 PUMP_TOP = 5.2
+SUBSTATION = (-17.0, -13.0, -27.0, -13.0)
+GARAGES = (-35.0, -33.0, -27.0, -8.0)
 TANKS = [(-31.5, 28.5), (-19.5, 29.5)]
 TANK_R = 4.6
 TANK_H = 11.0
@@ -178,6 +180,7 @@ def mass(x0, x1, z0, z1, top, look, m, roof_look="roof_tar"):
     solid(x0, x1, STREET, top, z0, z1, look, m=m)
     deco(x0 + 0.05, x1 - 0.05, top, top + 0.02, z0 + 0.05, z1 - 0.05, roof_look, m, faces="top")
     coping(x0, x1, z0, z1, top, m, look="quay_edge")
+    skin(x0, x1, z0, z1, top, look, m)
 
 
 def name_board(body, x, y, z, yaw, m, size=0.42, look="sign_blue", width=None):
@@ -201,7 +204,7 @@ def ladder_down(x, z, m, depth=2.4):
         tube([(x - 0.22, y, z - 0.35), (x + 0.22, y, z - 0.35)], 0.018, "steel_galv", m, sides=4)
 
 
-def louvres(axis, t0, t1, a0, a1, y0, y1, m, look="steel_galv", pitch=0.11, posts=1.4, detail=False):
+def louvres(axis, t0, t1, a0, a1, y0, y1, m, look="louvre_paint", pitch=0.11, posts=1.4, detail=False):
     """A louvred screen or vent: blades sloping down toward t1 (the outside)
     between a0 and a1 along the wall, y0 to y1 high, across t0..t1 (z for axis
     "x", x for axis "z"), each overlapping the next so no sight line runs
@@ -234,21 +237,87 @@ def louvres(axis, t0, t1, a0, a1, y0, y1, m, look="steel_galv", pitch=0.11, post
             deco(tl, th, y0, y1, a - w, a + w, "steel_grey", m, detail=detail)
 
 
-def shell(*args, **kw):
+def shell(x0, x1, z0, z1, top, look, m, **kw):
     """Slamcity's `shell`, with Breakwater's windows glazed in steel frames
-    whose glass is shot out."""
+    whose glass is shot out, and its outside dressed (`skin`)."""
     kw.setdefault("glazing", "window_steel")
-    return K.shell(*args, **kw)
+    walls = K.shell(x0, x1, z0, z1, top, look, m, **kw)
+    skin(x0, x1, z0, z1, top, look, m, kw.get("doors"), kw.get("door_h", 2.45), kw.get("base", STREET))
+    return walls
+
+
+def built(x, z):
+    """Whether a point on Blue's half is inside a building."""
+    return any(a0 < x < a1 and b0 < z < b1 for a0, a1, b0, b1 in (
+        CONTROL, METER, WORKSHOP, DRUMS, PUMP_SHED, PUMP_W, PUMP_E, SUBSTATION, GARAGES))
+
+
+def skin(x0, x1, z0, z1, top, look, m, doors=None, door_h=2.45, base=STREET):
+    """What finishes a building's outside walls: a cast plinth along the
+    ground with a weathered top, folded flashings over it and under the coping
+    on clad walls, corner flashings (steel guards on blockwork), and a worn
+    tread plate in each doorway. All of it stands within 5 cm of the wall, so
+    it needs no collision and leaves every sightline as it was."""
+    clad = look.startswith("clad")
+    trim = ("steel_blue" if not m else "steel_red") if clad else "steel_galv"
+    foot = base + 0.32
+    for key, (a0, a1, face, d) in {"N": (x0, x1, z0, -1), "S": (x0, x1, z1, 1),
+                                   "W": (z0, z1, x0, -1), "E": (z0, z1, x1, 1)}.items():
+        along_x = key in "NS"
+
+        def strip(b0, b1, y0, y1, out, lk, bevel=0.0, a=along_x, f=face, s=d, detail=False):
+            t0, t1 = sorted((f - s * 0.01, f + s * out))
+            if a:
+                deco(b0, b1, y0, y1, t0, t1, lk, m, bevel=bevel, detail=detail)
+            else:
+                deco(t0, t1, y0, y1, b0, b1, lk, m, bevel=bevel, detail=detail)
+
+        openings = sorted((doors or {}).get(key, []))
+        # The wall's free runs: not in a doorway, not against the next building.
+        step, free, start = 0.25, [], None
+        n = round((a1 - a0) / step)
+        for i in range(n + 1):
+            a = a0 + (i + 0.5) * step
+            q = (a, face + d * 0.3) if along_x else (face + d * 0.3, a)
+            ok = i < n and not built(*q)
+            if ok and start is None:
+                start = a0 + i * step
+            if not ok and start is not None:
+                free.append((start, a0 + i * step))
+                start = None
+        for f0, f1 in free:
+            cuts = [f0, *(c for o in openings if f0 < o[0] < f1 for c in (o[0] - 0.09, o[1] + 0.09)), f1]
+            for b0, b1 in zip(cuts[::2], cuts[1::2]):
+                strip(b0, b1, base, foot, 0.045, "quay_edge", bevel=0.018)
+                if clad:
+                    strip(b0, b1, foot, foot + 0.05, 0.03, trim, detail=True)
+            if clad:
+                strip(f0, f1, top - 0.2, top, 0.035, trim, bevel=0.008)
+            # Corners: the ends of a run that end at the building's own corner.
+            for end, inward in ((f0, 1), (f1, -1)):
+                if abs(end - (a0 if inward > 0 else a1)) > 0.01:
+                    continue
+                c0, c1 = sorted((end, end + inward * (0.14 if clad else 0.07)))
+                if any(o0 - 0.1 < c1 and c0 < o1 + 0.1 for o0, o1 in openings):
+                    continue
+                strip(c0, c1, foot, (top - 0.2) if clad else base + 1.5, 0.036 if clad else 0.008, trim,
+                      bevel=0.008 if clad else 0.0, detail=not clad)
+        for o0, o1 in openings:
+            t0, t1 = sorted((face + d * 0.02, face - d * T))
+            if along_x:
+                deco(o0, o1, WALK, WALK + 0.006, t0, t1, "tread_plate", m, faces="top", detail=True)
+            else:
+                deco(t0, t1, WALK, WALK + 0.006, o0, o1, "tread_plate", m, faces="top", detail=True)
 
 
 def lamp_light(x, y, z, energy, rng, m):
     """A ceiling batten's baked light: most of it thrown down in a cone, so
     the floor under it pools brighter and the walls fall off with height (a
-    60 degree half-angle: wider and the cone lit the room evenly, like a
-    hemisphere), and a weak unshadowed fill that lights the ceiling round the
-    fitting."""
-    light(x, y, z, energy * 1.15, LAMP, rng, m, kind="spot", angle=60.0, size=0.5)
-    light(x, y + 0.1, z, energy * 0.3, LAMP, rng * 0.6, m, shadow=False)
+    68 degree half-angle), and an unshadowed fill that lifts the walls and
+    ceiling: indoors, too, a player has to pick a dark soldier off the wall
+    behind them, and rooms lit by the cone alone read near black above it."""
+    light(x, y, z, energy * 1.5, LAMP, rng, m, kind="spot", angle=68.0, size=0.5)
+    light(x, y - 0.5, z, energy * 0.9, LAMP, rng, m, shadow=False)
 
 
 def lamp(x, z, yaw, m, y=STREET):
@@ -526,9 +595,9 @@ def ground():
             road_paint(x - 1.5, x + 1.5, 1.94, 2.06, "paint_yellow", m)
         road_paint(-41.0, -6.0, -35.3, -35.15, "paint_yellow", m)
         road_paint(-41.0, -6.0, -27.9, -27.75, "paint_yellow", m)
-        for k in range(8):
-            z = -25.0 + k * 2.2
-            road_paint(-38.9, -37.1, z, z + 0.6, "paint_white", m)
+        for x in (-40.6, -36.0):
+            road_paint(x - 0.05, x + 0.05, -26.5, -8.5, "paint_white", m)
+        drains(side.m)
     # Saw-cut joints in the concrete slabs, the apron, and the quay: thin
     # dark lines on a 4.5 m grid (a multiply stain, out of the bake).
     for side in SIDES:
@@ -541,6 +610,54 @@ def ground():
         rack_box(-12.5, 12.5, v0 + 0.02, v1 - 0.02, STREET, STREET + 0.004, "slab_old")
     for v in (4.6, -4.6):
         rack_box(-12.5, 12.5, v - 0.06, v + 0.06, STREET, STREET + 0.006, "paint_yellow")
+
+
+def grating(x0, x1, z0, z1, m):
+    """A channel drain's cast gratings, a metre long each, set flush: a dark
+    channel under bars 25 mm apart in a frame."""
+    along_x = x1 - x0 > z1 - z0
+    a0, a1, c0, c1 = (x0, x1, z0, z1) if along_x else (z0, z1, x0, x1)
+
+    def lay(b0, b1, d0, d1, y, look):
+        if along_x:
+            deco(b0, b1, STREET, y, d0, d1, look, m, faces="top", detail=True)
+        else:
+            deco(d0, d1, STREET, y, b0, b1, look, m, faces="top", detail=True)
+
+    lay(a0, a1, c0, c1, STREET + 0.002, "trim_black")
+    for d0, d1 in ((c0, c0 + 0.025), (c1 - 0.025, c1)):
+        lay(a0, a1, d0, d1, STREET + 0.006, "steel_galv")
+    n = round((a1 - a0) / 0.05)
+    for k in range(n + 1):
+        a = a0 + (a1 - a0) * k / n
+        w = 0.02 if k % 20 == 0 else 0.0125
+        lay(a - w, a + w, c0, c1, STREET + 0.006, "steel_galv")
+
+
+def manhole(x, z, m, r=0.33):
+    """A cast-iron cover in its frame, set flush in a concrete collar."""
+    deco(x - 0.52, x + 0.52, STREET, STREET + 0.003, z - 0.52, z + 0.52, "quay_edge", m, faces="top", detail=True)
+    cyl(x, STREET, STREET + 0.006, z, r + 0.05, "steel_dark", m, sides=24, detail=True)
+    cyl(x, STREET, STREET + 0.008, z, r, "steel_grey", m, sides=24, detail=True)
+    for i in range(-3, 4):
+        for j in range(-3, 4):
+            px, pz = x + i * 0.085, z + j * 0.085
+            if math.hypot(px - x, pz - z) < r - 0.05:
+                deco(px - 0.026, px + 0.026, STREET, STREET + 0.012, pz - 0.026, pz + 0.026, "steel_dark", m,
+                     faces="top", detail=True)
+
+
+def drains(m):
+    """Where the terminal's ground sheds its water: channel drains along the
+    lanes' edges and round the rack, and the covers over them."""
+    grating(-31.0, -19.0, 5.45, 5.65, m)  # the main road, by the workshop
+    grating(-40.5, -31.0, -27.55, -27.35, m)  # the quay
+    grating(-23.0, -7.0, -27.55, -27.35, m)
+    grating(-19.1, -18.9, -25.0, -15.0, m)  # the pipe alley
+    grating(-8.0, 8.0, -13.6, -13.4, m)  # the apron, before the rack
+    for x, z in ((-29.0, 3.9), (-15.0, 4.6), (-38.2, -9.6), (-33.6, -30.6), (-12.0, -31.2), (3.5, -19.0),
+                 (-36.2, 9.2)):
+        manhole(x, z, m)
 
 
 def boundary():
@@ -638,11 +755,16 @@ def gate_road(side: Side):
     mass(x0, x1, z0, z1, 4.0, "block_grey", m)
     for k in range(4):
         zc = z0 + 2.4 + k * 4.6
-        deco(x0 - 0.06, x0, 0.05, 3.2, zc - 1.6, zc + 1.6, "door_steel", m)
-        for j in range(16):
-            y = 0.15 + j * 0.19
-            deco(x0 - 0.08, x0 - 0.06, y, y + 0.03, zc - 1.6, zc + 1.6, "trim_dark", m, detail=True)
-        deco(x0 - 0.12, x0, 3.2, 3.5, zc - 1.75, zc + 1.75, "steel_grey", m)
+        # Interlocking slats between guide channels, a bottom rail with its
+        # rubber, and the box the curtain rolls into.
+        deco(x0 - 0.03, x0, 0.05, 3.2, zc - 1.6, zc + 1.6, "trim_dark", m)
+        for j in range(28):
+            y = 0.2 + j * 0.107
+            deco(x0 - 0.062, x0 - 0.02, y, y + 0.1, zc - 1.6, zc + 1.6, "door_steel", m, bevel=0.018)
+        deco(x0 - 0.075, x0 - 0.02, 0.05, 0.19, zc - 1.6, zc + 1.6, "steel_galv", m, bevel=0.01)
+        for z in (zc - 1.66, zc + 1.66):
+            deco(x0 - 0.1, x0, STREET, 3.2, z - 0.06, z + 0.06, "steel_galv", m, bevel=0.01)
+        deco(x0 - 0.3, x0, 3.2, 3.55, zc - 1.75, zc + 1.75, "steel_grey", m, bevel=0.03)
     # The weighbridge office, a cabin by the road.
     place("portacabin", -36.9, STREET, -18.25, PI, m, length=5.5, width=3.4, look=side.clad)
     blocker(-38.6, -35.2, STREET, 3.0, -21.0, -15.5, m)
@@ -762,11 +884,11 @@ def control_house(side: Side):
     # Outside: a clad band at the upper floor, a canopy over the south door, the name.
     for zf, d in ((z1, 1), (z0, -1)):
         f0, f1 = sorted((zf, zf + d * 0.08))
-        deco(x0, x1, ceil, ceil + 0.3, f0, f1, side.clad, m)
+        deco(x0, x1, ceil, ceil + 0.3, f0, f1, side.trim, m)
         f0, f1 = sorted((zf, zf + d * 0.12))
         deco(x0 - 0.12, x1 + 0.12, top - 0.35, top, f0, f1, side.trim, m)
-    deco(x1, x1 + 0.08, ceil, ceil + 0.3, z0, z1, side.clad, m)
-    deco(x0 - 0.08, x0, ceil, ceil + 0.3, z0, z1, side.clad, m)
+    deco(x1, x1 + 0.08, ceil, ceil + 0.3, z0, z1, side.trim, m)
+    deco(x0 - 0.08, x0, ceil, ceil + 0.3, z0, z1, side.trim, m)
     deco(-30.6, -27.8, 2.5, 2.62, z1, z1 + 1.2, "steel_grey", m, bevel=0.02)
     name_board(side.control, -24.0, 6.6, z1 + 0.06, 0.0, m, size=0.45, look="sign_blue" if not m else "sign_green")
     for x in (x0 + 0.3, x1 - 0.3):
@@ -951,7 +1073,9 @@ def main_road(side: Side):
     solid(-14.4, -13.6, 3.2, 5.9, -2.05, 6.05, side.clad, "metal", m=m)
     for x, y, r, look in ((-14.2, 6.15, 0.25, "pipe_grey"), (-13.75, 6.15, 0.18, "pipe_green")):
         cyl(x, -13.0, 13.0, y, r, look, m, axis="z")
-    name_board("SPEED LIMIT 10", -14.42, 4.3, 2.0, -PI / 2, m, size=0.34, look="sign_blue")
+    # Its board names what lies past it, readable from the gate.
+    name_board("LOADING RACK", -14.42, 4.45, 2.0, -PI / 2, m, size=0.62,
+               look="sign_blue" if not m else "sign_green")
     place("water_barrier", -31.5, STREET, -1.2, 0.0, m)
     blocker(-32.4, -30.6, STREET, 0.9, -1.6, -0.8, m, "concrete")
 
@@ -1083,6 +1207,37 @@ def tank_farm(side: Side):
 
 
 # --- The loading rack ---------------------------------------------------------------------------
+def crossing_wall(m: bool):
+    """The island's end wall in the crossing, the middle of the map: pale
+    pressed-steel panels between posts, a kick plate, the bay's end in letters
+    to call out, a cable tray under the deck, and a lit batten overhead."""
+    u = -ISLAND[0]
+    for v0, v1 in ((-1.28, -0.02), (0.02, 1.28)):
+        rack_box(u, u + 0.03, v0, v1, 0.5, 3.2, "locker_grey", None, m)
+        for y0, y1 in ((0.62, 1.32), (1.4, 3.08)):
+            c = [(along(u + d, v), y) for v, y, d in (
+                (v0 + 0.08, y0, 0.03), (v1 - 0.08, y0, 0.03), (v1 - 0.08, y1, 0.03), (v0 + 0.08, y1, 0.03),
+                (v0 + 0.12, y0 + 0.04, 0.045), (v1 - 0.12, y0 + 0.04, 0.045), (v1 - 0.12, y1 - 0.04, 0.045),
+                (v0 + 0.12, y1 - 0.04, 0.045))]
+            PARTS.append({"kind": "hull", "look": "locker_grey", "points": [t3(px, y, pz, m) for (px, pz), y in c]})
+        for y in (0.56, 1.36, 3.14):
+            for v in (v0 + 0.05, (v0 + v1) / 2, v1 - 0.05):
+                rack_box(u + 0.03, u + 0.036, v - 0.012, v + 0.012, y - 0.012, y + 0.012, "steel_galv", None, m,
+                         detail=True)
+    rack_box(u, u + 0.045, -1.36, 1.36, 0.3, 0.5, "steel_galv", None, m)
+    for v in (-1.33, 1.33):
+        rack_box(u - 0.02, u + 0.05, v - 0.05, v + 0.05, 0.3, DECK - 0.3, "safety_yellow", None, m)
+    x, z = along(u + 0.05, 0.0)
+    text("WEST" if not m else "EAST", x, 2.05, z, PI / 2 + RACK_YAW, 0.55, "sign_blue" if not m else "hazard_red", m,
+         depth=0.012)
+    rack_box(u + 0.1, u + 0.3, -1.3, 1.3, DECK - 0.46, DECK - 0.42, "steel_galv", None, m)
+    for v in (-0.9, 0.0, 0.9):
+        rack_box(u + 0.08, u + 0.32, v - 0.02, v + 0.02, DECK - 0.44, DECK - 0.3, "steel_galv", None, m, detail=True)
+    x, z = along(-0.55, 0.0)
+    place("batten", x, DECK - 0.3, z, RACK_YAW + PI / 2, m)
+    lamp_light(x, DECK - 0.55, z, 1.6, 6.0, m)
+
+
 def rack_stair(m: bool):
     """Blue's stair onto the deck (Red's is its twin): from u = -13.4 on the
     ground up the axis to the deck's west end at u = -8.5. Its slope stays
@@ -1216,6 +1371,7 @@ def rack():
                 x, z = along(u, v)
                 clip(x - 0.15, x + 0.15, STREET, DECK - 0.3, z - 0.15, z + 0.15, "metal", m)
                 deco(x - 0.14, x + 0.14, STREET, DECK - 0.3, z - 0.14, z + 0.14, "steel_grey", m)
+        crossing_wall(m)
         # The tanker in the bay (Red's: the twin bay).
         u, v = TRUCK
         x, z = along(u, v)
@@ -1975,36 +2131,6 @@ def weathering(side: Side):
     for u, v, r in ((-10.0, 3.1, 0.55), (-6.5, 2.8, 0.7), (-3.4, 3.2, 0.45)):
         x, z = along(u, v)
         stain(x, z, r, "slab_old", m, y=STREET + 0.004, w=0.55, stretch=1.3, yaw=RACK_YAW)
-    # Rust run from the roller doors' hoods down the garage row.
-    for k, dz in ((0, -1.6), (1, 1.6), (2, -1.6), (3, 1.6), (3, -1.6)):
-        zc = -27.0 + 2.4 + k * 4.6
-        streak(-35.0, 3.2, zc + dz, -PI / 2, 0.22, rng.uniform(0.9, 1.6), "block_grey", m, seed=k)
-    # Dirt run from the control house's sills, rust from its clad band.
-    up = (UPPER + 0.95, UPPER + 2.25)
-    for zf, yaw, wins in ((-2.0, 0.0, ((-26.0, -22.0, 0.95), (-31.6, -30.0, up[0]), (-27.6, -25.6, up[0]),
-                                        (-24.6, -22.6, up[0]))),
-                          (-27.0, PI, ((-31.0, -29.6, up[0]), (-25.0, -23.6, up[0])))):
-        for a0, a1, y0 in wins:
-            for x in (a0 + 0.1, a1 - 0.1):
-                streak(x, y0 - 0.09, zf, yaw, 0.18, rng.uniform(0.5, 1.2) if y0 < 2 else rng.uniform(0.9, 1.7),
-                       side.block, m, color=DIRT, w=0.35, rough=1.0)
-        for x in (-30.4, -25.0, -22.0):
-            streak(x + rng.uniform(-0.6, 0.6), UPPER - 0.2, zf, yaw, 0.25, rng.uniform(0.8, 1.6), side.block, m,
-                   w=0.4)
-    # Rust from the pump house's louvres and the substation's grilles. A run
-    # over a doorway stops on the lintel: the streak is a quad on the wall's
-    # face, so below the door head it hung in the open doorway as a sunlit
-    # strip.
-    doors = {-27.0: [(-4.0, -2.0)], -22.0: [(4.0, 6.0)]}
-    for x in (-4.0, 0.0, 4.0, 7.0):
-        zf = -27.0 if x < 1.5 else -22.0
-        for dx in (-0.6, 0.55):
-            length = rng.uniform(1.0, 2.0)
-            if any(d0 - 0.2 < x + dx < d1 + 0.2 for d0, d1 in doors[zf]):
-                length = min(length, 3.55 - 2.8 - 0.12)
-            streak(x + dx, 3.55, zf, 0.0, 0.2, length, side.block, m, w=0.5)
-    for z in (-24.0, -19.0):
-        streak(-13.0, 2.0, z + rng.uniform(-0.5, 0.5), PI / 2, 0.3, 1.4, side.block, m, w=0.45)
     # Rust down the storage tanks from under the roof's edge and the rings.
     for i, (x, z) in enumerate(TANKS):
         for k in range(8):

@@ -283,8 +283,28 @@ def cyl_geo(axis, a0, a1, c, r, sides, cap=True):
     return verts, outward(verts, faces, tuple(mid)), smooth
 
 
+def swept(pts, r):
+    """A pipe's path with each sharp corner turned into a swept elbow: a mitre
+    in one ring pinched the pipe flat at the bend."""
+    out = [pts[0]]
+    steps = 6 if r >= 0.06 else 3
+    for a, p, b in zip(pts, pts[1:], pts[2:]):
+        into, away = p - a, b - p
+        if into.length < 1e-6 or away.length < 1e-6 or into.angle(away) < math.radians(30):
+            out.append(p)
+            continue
+        back = min(3.0 * r * math.tan(into.angle(away) / 2), 0.45 * into.length, 0.45 * away.length)
+        p0, p1 = p - into.normalized() * back, p + away.normalized() * back
+        for i in range(steps + 1):
+            t = i / steps
+            out.append(p0 * (1 - t) ** 2 + p * 2 * t * (1 - t) + p1 * t * t)
+    return [*out, pts[-1]]
+
+
 def tube_geo(points, r, sides, sag=0.0):
     pts = [Vector(p) for p in points]
+    if len(pts) > 2:
+        pts = swept(pts, r)
     if sag and len(pts) == 2:
         a, b = pts
         n = 12
@@ -292,8 +312,12 @@ def tube_geo(points, r, sides, sag=0.0):
     verts, faces = [], []
     for i, p in enumerate(pts):
         d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        up = Vector((0, 1, 0)) if abs(d.y) < 0.95 else Vector((1, 0, 0))
-        u = d.cross(up).normalized()
+        if i == 0:
+            u = d.cross(Vector((0, 1, 0)) if abs(d.y) < 0.95 else Vector((1, 0, 0)))
+        else:
+            # Carried along from the last ring, so the sides do not twist.
+            u = u - d * u.dot(d)
+        u.normalize()
         w = d.cross(u).normalized()
         for k in range(sides):
             t = 2 * math.pi * k / sides
