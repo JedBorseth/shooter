@@ -658,7 +658,7 @@ func _attachment_entries(weapon: String, field: String) -> Array:
 
 
 func _tactical_entries() -> Array:
-	var tactical := String(_draft.get("tactical", "flash"))
+	var tactical := String(_draft.get("tactical", "smoke"))
 	var tacticals := int(_draft.get("tacticals", 0))
 	var out := [
 		_entry("None", _rules.with_value.bind("tacticals", 0), tacticals == 0, {"empty": true})

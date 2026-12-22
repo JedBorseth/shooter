@@ -22,8 +22,8 @@ player and draw everyone else a little in the past.
 | Simulation tick, server and client prediction | 120 Hz | `shooter_sim::TICK_RATE` |
 | Snapshots, server to each client | 60 Hz (every 2 ticks) | `NetServer.snapshot_interval` |
 | Input packets, client to server | 120 Hz, one a tick | `NetClient` |
-| Players per server | 12 (6v6) | `net::MAX_PLAYERS` |
-| Protocol version | 100 | `protocol::PROTOCOL_VERSION` |
+| Players per server | 8 (4v4) | `net::MAX_PLAYERS` |
+| Protocol version | 101 | `protocol::PROTOCOL_VERSION` |
 | Transport | Godot's ENet, two channels | `rust/game/src/net/transport.rs` |
 
 ENet is only a packet pipe. Channel 0 carries snapshots and inputs, unreliable
@@ -39,7 +39,7 @@ format is tested without the engine.
 - **Client to server.** A hello (protocol version and name), then one
   `InputPacket` a tick. Each packet carries every input the server has not
   acknowledged, up to 24 (200 ms), so a lost packet costs nothing while a
-  later one arrives. Reliable messages cover ready-up, the class, chat, skipping a killcam, and switching teams in the lobby.
+  later one arrives. Reliable messages cover ready-up, the class, chat, and switching teams in the lobby.
 - **Server to client.** A welcome (player id, tick, snapshot interval, the
   mode and its rules, and the server's build), then snapshots. A client of another protocol version gets a `Reject` with the
   server's version.
@@ -245,16 +245,16 @@ encoded in the real wire format and counted, payload alone and with IPv4,
 UDP, and ENet headers (40 bytes a packet). Reliable game events are not
 counted: they are rare next to 60 snapshots and 120 input packets a second.
 
-The run is a 6v6 of Normal bots playing Team Deathmatch on Breakwater for
+The run is a 4v4 of Normal bots playing Team Deathmatch on Breakwater for
 60 s. It fails past its budget, so CI catches a regression:
 
 | Run | Down budget | Up budget |
 | --- | --- | --- |
-| Team Deathmatch, 6v6 | 110 kbps | 70 kbps |
+| Team Deathmatch, 4v4 | 95 kbps | 55 kbps |
 
 ```sh
 godot --headless --fixed-fps 120 --path godot --script res://tests/bandwidth_test.gd
-RTT_MS=30 BOTS=12 SECONDS=60 godot --headless --fixed-fps 120 --path godot --script res://tests/bandwidth_test.gd
+RTT_MS=30 BOTS=8 SECONDS=60 godot --headless --fixed-fps 120 --path godot --script res://tests/bandwidth_test.gd
 ```
 
 Typical results per client, payload kbps with headers in brackets (runs vary
@@ -262,7 +262,7 @@ by up to 10%, and busier bots cost more):
 
 | Run | RTT | Down | Own state | Up |
 | --- | --- | --- | --- | --- |
-| Team Deathmatch, 6v6 | 80 ms | 81 to 85 (100 to 104) | 15 to 16 | 39 to 41 (77 to 79) |
+| Team Deathmatch, 4v4 | 80 ms | 72 (91) | 15 | 40 (78) |
 
 Up traffic grows with ping, since each packet resends every unacknowledged
 input. At 120 packets a second a packet's headers cost more than its
@@ -317,7 +317,7 @@ Ricochet likewise gather evidence on the server before anyone is banned.
   only froze sends at most the 8 ticks the engine catches up on, and a stall
   of the server's own stops its count of ticks too, so neither is flagged.
 
-The thresholds hold against honest play: twelve Hard bots (whose 420 degrees
+The thresholds hold against honest play: eight Hard bots (whose 420 degrees
 a second is a fast player's turn) play 45 s of Team Deathmatch with no flag;
 the netcode test plays through 40 ms of latency with 15 ms of jitter each way
 and 5% loss without a disconnect; and unit tests run a controller at full

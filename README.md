@@ -2,7 +2,7 @@
 
 # Shooter
 
-A multiplayer first-person shooter in the style of Call of Duty, built on Godot 4.7 (Forward+, Jolt physics) with the gameplay written in Rust. Matches run on dedicated servers at a 120 Hz simulation, against bots or other players: Hardpoint, Search and Destroy, and Domination, with Black Ops 2's Create-a-Class. Each feature follows a named Call of Duty game, and its docs page records which.
+A multiplayer first-person shooter in the style of Call of Duty, built on Godot 4.7 (Forward+, Jolt physics) with the gameplay written in Rust. Matches run on dedicated servers at a 120 Hz simulation, against bots or other players: 4v4 Hardpoint, Search and Destroy, and Domination by the Call of Duty League's rules, with Black Ops 2's Create-a-Class. Each feature follows a named Call of Duty game, and its docs page records which.
 
 What is in the game, and what was cut on purpose, is in [SCOPE.md](SCOPE.md). The plan and the owner's decisions are in [docs/roadmap.md](docs/roadmap.md). Open tasks are in [TODO.md](TODO.md).
 
@@ -103,11 +103,11 @@ The title menu (`godot/scripts/title_screen.gd`):
 
 | Mode | `--mode` | Rules | Docs |
 | --- | --- | --- | --- |
-| Hardpoint | `hardpoint` | Hold the live zone, which moves every 60 seconds, for a point a second; to 250. | [modes.md](docs/modes.md) |
-| Domination | `dom` | Hold flags A, B, and C; each scores every 5 seconds; to 200, sides swap at halftime. | [domination.md](docs/domination.md) |
-| Search and Destroy | `snd` | One life a round; the attackers win by wiping out the defenders or by planting the charge at a site until it goes off; first to 6 rounds. | [search-and-destroy.md](docs/search-and-destroy.md) |
+| Hardpoint | `hardpoint` | Hold the live zone, which moves every 60 seconds, for a point a second; to 250 in 5:00, and the clock stops while a team holds it. | [modes.md](docs/modes.md) |
+| Domination | `dom` | Hold flags A, B, and C; each scores every 5 seconds; most points after two 6:00 halves. | [domination.md](docs/domination.md) |
+| Search and Destroy | `snd` | One life a round; the attackers win by wiping out the defenders or by planting the charge at a site until it goes off; first to 6 rounds, sides switch every round. | [search-and-destroy.md](docs/search-and-destroy.md) |
 
-Bots play every mode at Easy, Normal, or Hard ([docs/bots.md](docs/bots.md)).
+Matches are 4v4 with friendly fire on, by the Call of Duty League's rules ([where they come from](docs/modes.md#where-the-rules-come-from)). Bots play every mode at Easy, Normal, or Hard ([docs/bots.md](docs/bots.md)).
 
 ### Maps
 
@@ -120,8 +120,8 @@ Every match is played on Breakwater. Each map's layout, objectives, and build pi
 
 ### Classes and killcams
 
-- **Create-a-Class:** Black Ops 2's Pick 10: two weapons, up to two attachments (three with a wildcard), grenades, three perk tiers, and wildcards, all unlocked from the start ([docs/create-a-class.md](docs/create-a-class.md)).
-- **Killcams:** the killer's view after a death, a round-winning killcam in Search and Destroy, and the final killcam at the end of a match ([docs/killcam.md](docs/killcam.md)).
+- **Create-a-Class:** Black Ops 2's Pick 10: two weapons, up to two attachments (three with a wildcard), grenades, three perk tiers, and wildcards, all unlocked from the start, less the items ranked play restricts ([docs/create-a-class.md](docs/create-a-class.md)).
+- **Killcams:** none on a death; the kill that ends a match or a Search and Destroy round replays for everyone ([docs/killcam.md](docs/killcam.md)).
 
 ### Online
 
@@ -132,7 +132,7 @@ Join Server takes a dedicated server's address (HOST or HOST:PORT), asks the ser
 Multiplayer always runs on a dedicated server, even on one machine. Start one headless, then connect with the same map:
 
 ```sh
-godot --headless --path godot -- --server --map breakwater --mode hardpoint --bots 6 --bot-skill normal
+godot --headless --path godot -- --server --map breakwater --mode hardpoint --bots 7 --bot-skill normal
 godot --path godot -- --connect 127.0.0.1 --map breakwater  # HOST or HOST:PORT
 ```
 
@@ -251,7 +251,7 @@ Playing:
 - [weapons.md](docs/weapons.md): firing, recoil, aiming, reloads, equipment, and each class's time-to-kill band.
 - [settings.md](docs/settings.md): every setting, its default, and the Call of Duty option it follows.
 - [create-a-class.md](docs/create-a-class.md): Pick 10 classes, attachments, perks, and wildcards.
-- [killcam.md](docs/killcam.md): respawn, round-winning, and final killcams, and their Call of Duty timings.
+- [killcam.md](docs/killcam.md): the round-winning and final killcams, and their Call of Duty timings.
 
 Modes:
 

@@ -19,7 +19,7 @@
 //!
 //! When the fuse runs out, everyone within [`FRAG_RADIUS`] whose body the
 //! blast can see takes damage that falls off with distance ([`frag_damage`]).
-//! No friendly fire, but the thrower's own grenade hurts them. Everyone
+//! Teammates and the thrower take it too where friendly fire is on. Everyone
 //! spawns with one of each ([`SPAWN_LETHALS`], [`SPAWN_TACTICALS`]).
 //!
 //! Tacticals go on a second button (Q, left bumper) and do not cook: their
@@ -48,7 +48,7 @@ pub enum Kind {
 
 impl Kind {
     /// The tacticals a loadout can pick from.
-    pub const TACTICALS: [Kind; 2] = [Kind::Flash, Kind::Smoke];
+    pub const TACTICALS: [Kind; 2] = [Kind::Smoke, Kind::Flash];
 
     /// The wire and save code.
     pub fn code(self) -> u8 {

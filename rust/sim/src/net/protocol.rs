@@ -36,7 +36,7 @@ use crate::player::{FireAim, PlayerInput, PlayerState};
 use crate::radar;
 use crate::score::{Award, ScoreTotals, Scored};
 use crate::snd::{RoundEnd, RoundPhase, UseKind};
-use crate::tdm::{MAX_NAME_CHARS, Mode, Period, Phase, TEAM_COUNT, Team};
+use crate::tdm::{Clock, MAX_NAME_CHARS, Mode, Period, Phase, TEAM_COUNT, Team};
 use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, WeaponState};
 
 /// Bumped whenever the wire format changes; mismatched clients are rejected.
@@ -224,7 +224,12 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // perks that only served them, weapon mounting, and custom game settings,
 // with their messages, events, and fields (their ids are left unused).
 // `ScoreRow::returns` became `defuses`.
-pub const PROTOCOL_VERSION: u16 = 100;
+// Version 101 plays the ranked rules: match events carry a clock that can
+// stand still ([`MatchClock`]) and no overtime period, Hardpoint events say
+// whether a zone is live yet, round events lost `halftime_after` (sides swap
+// every round), and the killcam on every death went with
+// `ClientMessage::SkipKillcam`.
+pub const PROTOCOL_VERSION: u16 = 101;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -282,9 +287,6 @@ pub enum ClientMessage {
         text: String,
         team: bool,
     },
-    /// The killcam playing after our death is over, skipped or finished:
-    /// respawn as soon as the respawn delay allows (`killcam`).
-    SkipKillcam,
     /// In the lobby: move us to the other team. The server ignores it once the match counts down.
     SwitchTeam,
 }
@@ -371,13 +373,11 @@ pub enum GameEvent {
     },
     /// To everyone: a player left.
     Left { id: u8 },
-    /// To everyone: the match phase or the team scores changed. `ends_at` is
-    /// the server tick the phase's clock runs out (none in the lobby, or
-    /// while playing a mode without a match clock, as Search and Destroy).
-    /// `period`: regulation, the second half, or overtime.
+    /// To everyone: the match phase, its clock, or the team scores changed.
+    /// `period`: regulation, or the second half. A `score_limit` of 0 is none.
     Match {
         phase: Phase,
-        ends_at: Option<Tick>,
+        clock: MatchClock,
         scores: [u32; TEAM_COUNT],
         score_limit: u32,
         period: Period,
@@ -390,9 +390,11 @@ pub enum GameEvent {
     /// Sent on joining.
     HardpointZones { zones: Vec<ZoneView> },
     /// To everyone (Hardpoint): zone `active` is live until server tick
-    /// `moves_at` (none while the clock is stopped), and `holder` has it.
+    /// `moves_at` (none before the match), and `holder` has it. Not `live`:
+    /// it is the first zone, which goes live at `moves_at`.
     Hardpoint {
         active: u8,
+        live: bool,
         holder: Holder,
         moves_at: Option<Tick>,
     },
@@ -400,14 +402,13 @@ pub enum GameEvent {
     /// messages go only to the sender's team.
     Chat { from: u8, text: String, team: bool },
     /// To everyone, in Search and Destroy: the round changed. `ends_at` is
-    /// the server tick the phase's clock runs out. The teams swap sides after
-    /// round `halftime_after`.
+    /// the server tick the phase's clock runs out. The teams swap sides every
+    /// round.
     Round {
         number: u32,
         phase: RoundPhase,
         ends_at: Tick,
         attackers: Team,
-        halftime_after: u32,
     },
     /// To everyone (Search and Destroy): the map's charge sites, named A, B,
     /// and so on. Sent on joining.
@@ -424,9 +425,8 @@ pub enum GameEvent {
         kind: equipment::Kind,
         at: Vec3,
     },
-    /// A killcam to play: to the victim of a kill, after their death
-    /// (`killcam::Kind::Respawn`), or to everyone after the kill that ended
-    /// a round or the match. Clients replay it from their own recording of
+    /// A killcam to play, to everyone: the kill that ended a round or the
+    /// match. Clients replay it from their own recording of
     /// the snapshots (`killcam::Tape`).
     Killcam(Killcam),
     /// To everyone (Domination): the map's flags, A, B, C. Sent on joining.
@@ -524,6 +524,62 @@ pub struct UseView {
     pub kind: UseKind,
     pub started_at: Tick,
     pub done_at: Tick,
+}
+
+/// The clock of a match's phase, as clients count it down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MatchClock {
+    /// No clock: the lobby, or a match only rounds end.
+    #[default]
+    None,
+    /// It runs out on this server tick.
+    EndsAt(Tick),
+    /// It stands still with this many ticks left.
+    Paused(Tick),
+}
+
+impl MatchClock {
+    /// `clock` as of server tick `now`.
+    pub fn new(clock: Clock, now: Tick) -> Self {
+        let ticks = |seconds: f32| (seconds.max(0.0) * crate::TICK_RATE as f32).round() as Tick;
+        match clock {
+            Clock::None => Self::None,
+            Clock::Running(seconds) => Self::EndsAt(now + ticks(seconds)),
+            Clock::Paused(seconds) => Self::Paused(ticks(seconds)),
+        }
+    }
+
+    /// Ticks left at server tick `now`; `None` without a clock.
+    pub fn ticks_left(self, now: Tick) -> Option<Tick> {
+        match self {
+            Self::None => None,
+            Self::EndsAt(tick) => Some(tick.saturating_sub(now)),
+            Self::Paused(left) => Some(left),
+        }
+    }
+
+    fn write(self, w: &mut BitWriter) {
+        match self {
+            Self::None => w.bits(0, 2),
+            Self::EndsAt(tick) => {
+                w.bits(1, 2);
+                w.u32(tick);
+            }
+            Self::Paused(left) => {
+                w.bits(2, 2);
+                w.varint(left);
+            }
+        }
+    }
+
+    fn read(r: &mut BitReader) -> DecodeResult<Self> {
+        match r.bits(2)? {
+            0 => Ok(Self::None),
+            1 => Ok(Self::EndsAt(r.u32()?)),
+            2 => Ok(Self::Paused(r.varint()?)),
+            _ => Err(DecodeError::Invalid("match clock")),
+        }
+    }
 }
 
 /// One Hardpoint zone as clients see it: a box around `center`.
@@ -1113,7 +1169,6 @@ impl ClientMessage {
                 w.bool(*team);
                 write_string(&mut w, text, chat::MAX_BYTES);
             }
-            ClientMessage::SkipKillcam => w.bits(6, TAG_BITS),
             ClientMessage::SwitchTeam => {
                 w.bits(7, TAG_BITS);
                 w.bits(4, MORE_TAG_BITS);
@@ -1176,7 +1231,6 @@ impl ClientMessage {
                     team,
                 })
             }
-            6 => Ok(ClientMessage::SkipKillcam),
             7 => match r.bits(MORE_TAG_BITS)? {
                 4 => Ok(ClientMessage::SwitchTeam),
                 _ => Err(DecodeError::Invalid("client message tag")),
@@ -1597,7 +1651,7 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
         }
         GameEvent::Match {
             phase,
-            ends_at,
+            clock,
             scores,
             score_limit,
             period,
@@ -1616,16 +1670,12 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
                     w.u8(winner);
                 }
             }
-            write_option_tick(w, *ends_at);
+            clock.write(w);
             for score in scores {
                 w.varint(*score);
             }
             w.varint(*score_limit);
-            match period {
-                Period::Regulation => w.bits(0, 2),
-                Period::SecondHalf => w.bits(1, 2),
-                Period::Overtime => w.bits(2, 2),
-            }
+            w.bool(*period == Period::SecondHalf);
         }
         GameEvent::Scoreboard { rows } => {
             w.bits(8, EVENT_TAG_BITS);
@@ -1661,11 +1711,13 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
         }
         GameEvent::Hardpoint {
             active,
+            live,
             holder,
             moves_at,
         } => {
             w.bits(13, EVENT_TAG_BITS);
             w.u8(*active);
+            w.bool(*live);
             match holder {
                 Holder::Neutral => w.bits(0, 2),
                 Holder::Held(team) => {
@@ -1687,7 +1739,6 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
             phase,
             ends_at,
             attackers,
-            halftime_after,
         } => {
             w.bits(16, EVENT_TAG_BITS);
             w.varint(*number);
@@ -1710,7 +1761,6 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
             }
             w.u32(*ends_at);
             w.bits(u32::from(*attackers), 1);
-            w.varint(*halftime_after);
         }
         GameEvent::Blast {
             owner,
@@ -1997,21 +2047,20 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
                     winner: if r.bool()? { Some(r.u8()?) } else { None },
                 },
             };
-            let ends_at = read_option_tick(r)?;
+            let clock = MatchClock::read(r)?;
             let mut scores = [0; TEAM_COUNT];
             for score in &mut scores {
                 *score = r.varint()?;
             }
             let score_limit = r.varint()?;
-            let period = match r.bits(2)? {
-                0 => Period::Regulation,
-                1 => Period::SecondHalf,
-                2 => Period::Overtime,
-                _ => return Err(DecodeError::Invalid("period")),
+            let period = if r.bool()? {
+                Period::SecondHalf
+            } else {
+                Period::Regulation
             };
             Ok(GameEvent::Match {
                 phase,
-                ends_at,
+                clock,
                 scores,
                 score_limit,
                 period,
@@ -2060,6 +2109,7 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
         }
         13 => Ok(GameEvent::Hardpoint {
             active: r.u8()?,
+            live: r.bool()?,
             holder: match r.bits(2)? {
                 0 => Holder::Neutral,
                 1 => Holder::Held(r.bits(1)? as Team),
@@ -2098,7 +2148,6 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
                 phase,
                 ends_at: r.u32()?,
                 attackers: r.bits(1)? as Team,
-                halftime_after: r.varint()?,
             })
         }
         17 => Ok(GameEvent::Blast {
@@ -4316,7 +4365,7 @@ mod tests {
                     cause: KillCause::Equipment(equipment::Kind::Frag),
                     headshot: false,
                 }
-                .killcam(killcam::Kind::Respawn),
+                .killcam(killcam::Kind::Round),
             ),
             GameEvent::Killcam(
                 killcam::KillRecord {
@@ -4417,31 +4466,31 @@ mod tests {
             },
             GameEvent::Match {
                 phase: Phase::Lobby,
-                ends_at: None,
+                clock: MatchClock::None,
                 scores: [0, 0],
                 score_limit: 75,
                 period: Period::Regulation,
             },
             GameEvent::Match {
                 phase: Phase::Ended { winner: Some(1) },
-                ends_at: Some(123_456),
+                clock: MatchClock::EndsAt(123_456),
                 scores: [41, 75],
                 score_limit: 75,
                 period: Period::Regulation,
             },
             GameEvent::Match {
                 phase: Phase::Ended { winner: None },
-                ends_at: Some(9),
+                clock: MatchClock::EndsAt(9),
                 scores: [3, 3],
-                score_limit: 1,
+                score_limit: 0,
                 period: Period::SecondHalf,
             },
             GameEvent::Match {
                 phase: Phase::Playing,
-                ends_at: None,
+                clock: MatchClock::Paused(31_440),
                 scores: [200, 190],
                 score_limit: 250,
-                period: Period::Overtime,
+                period: Period::Regulation,
             },
             GameEvent::Scoreboard {
                 rows: vec![
@@ -4480,16 +4529,19 @@ mod tests {
             },
             GameEvent::Hardpoint {
                 active: 1,
+                live: true,
                 holder: Holder::Held(1),
                 moves_at: Some(40_000),
             },
             GameEvent::Hardpoint {
                 active: 0,
+                live: true,
                 holder: Holder::Contested,
                 moves_at: None,
             },
             GameEvent::Hardpoint {
-                active: 3,
+                active: 0,
+                live: false,
                 holder: Holder::Neutral,
                 moves_at: Some(1),
             },
@@ -4535,14 +4587,12 @@ mod tests {
                 phase: RoundPhase::Freeze,
                 ends_at: 600,
                 attackers: 0,
-                halftime_after: 5,
             },
             GameEvent::Round {
                 number: 7,
                 phase: RoundPhase::Live,
                 ends_at: 1_234_567,
                 attackers: 1,
-                halftime_after: 5,
             },
             GameEvent::Round {
                 number: 11,
@@ -4552,7 +4602,6 @@ mod tests {
                 },
                 ends_at: 99,
                 attackers: 0,
-                halftime_after: 3,
             },
             GameEvent::Round {
                 number: 2,
@@ -4562,7 +4611,6 @@ mod tests {
                 },
                 ends_at: 5,
                 attackers: 0,
-                halftime_after: 5,
             },
             GameEvent::Round {
                 number: 3,
@@ -4572,7 +4620,6 @@ mod tests {
                 },
                 ends_at: 5,
                 attackers: 1,
-                halftime_after: 5,
             },
             GameEvent::Round {
                 number: 4,
@@ -4582,7 +4629,6 @@ mod tests {
                 },
                 ends_at: 5,
                 attackers: 1,
-                halftime_after: 5,
             },
             GameEvent::ChargeSites {
                 sites: vec![
@@ -4703,7 +4749,6 @@ mod tests {
                 ]),
             }),
             ClientMessage::Class(Class::default()),
-            ClientMessage::SkipKillcam,
             ClientMessage::SwitchTeam,
         ] {
             assert_eq!(ClientMessage::decode(&msg.encode()).unwrap(), msg);

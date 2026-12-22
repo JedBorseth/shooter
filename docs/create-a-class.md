@@ -16,9 +16,9 @@ grenade, each perk, each wildcard. An empty slot frees its point.
 | --- | --- | --- |
 | Primary weapon | one, any primary | |
 | Primary attachments | two | Third Attachment: three |
-| Secondary weapon | one, any secondary | Two Primaries: a primary instead |
+| Secondary weapon | one, any secondary | Two Primaries: a primary instead (restricted) |
 | Lethal | one frag | Extra Lethal: two |
-| Tactical | two of one kind (flashbang or smoke) | |
+| Tactical | two of one kind: smoke (the flashbang is restricted) | |
 | Perk 1, Perk 2, Perk 3 | one perk of that tier | Extra Perk 1, 2, or 3: two |
 
 - A weapon takes only the attachments its file lists (`attachments:` in
@@ -26,15 +26,41 @@ grenade, each perk, each wildcard. An empty slot frees its point.
   combination is its own weapon-table variant ([weapons.md](weapons.md)).
 - A primary carried with Two Primaries takes up to two attachments, as in
   Black Ops 2. A sidearm takes none.
+- Items on the [restricted list](#restricted-items) cost a point like any
+  other, but no class may use them.
 - Player-facing names describe what an item does; Call of Duty's names are
   kept in the code and here for reference.
+
+### Restricted items
+
+Ranked play leaves some items out. They are listed in one file,
+`godot/data/ruleset.ron` (`rust/sim/src/ruleset.rs`). The server refuses a class
+that uses one (`Class::validate`, `ClassError::Restricted`), Create-a-Class does
+not show it, and no default or bot class carries it. To allow an item again,
+delete its line: its data, model, sounds, and rules are all still in the game.
+
+| Kind | Restricted | Offered |
+| --- | --- | --- |
+| Primaries | LSW-6 (light machine gun), DM-7 (marksman rifle), M870 and SG-12 (shotguns) | M4A1, AK-47, BR-3, KR-12 (assault rifles), PDW-9, CQ-10 (submachine guns), M40 (sniper) |
+| Secondaries | RL-4 (launcher) | M1911, BP-9 |
+| Equipment | flashbang | frag, smoke, knife |
+| Perks | Scavenger, Cold-Blooded; Tactical Mask, which only acts on flashbangs | the other eight |
+| Wildcards | Two Primaries | the other five |
+| Attachments | none (lasers are on the league's list; this game has none) | all |
+
+The list follows Modern Warfare 4's CDL settings, from a secondary source
+([modes.md](modes.md#where-the-rules-come-from)). Three calls are this
+project's: the BR-3 and KR-12 count as assault rifles, which is their class
+here; suppressors stay, as the source does not list them; and Tactical Mask and
+Two Primaries go because the first has nothing left to do and the second
+stands for the league's banned Overkill.
 
 ### Wildcards
 
 | Wildcard (in game) | Black Ops 2 | Effect |
 | --- | --- | --- |
 | Third Attachment | Primary Gunfighter | a third attachment on the primary |
-| Two Primaries | Overkill | a primary in the secondary slot |
+| Two Primaries (restricted) | Overkill | a primary in the secondary slot |
 | Extra Lethal | Danger Close | a second frag |
 | Extra Perk 1, 2, 3 | Perk 1, 2, 3 Greed | a second perk of that tier |
 
@@ -64,10 +90,10 @@ opens a second perk of that tier. The rules and numbers are in
 | 2 | Toughness (Unshaken) | a hit's aim flinch is a quarter as strong | `perk_damageKickReduction` 0.25 |
 | 2 | Fast Hands (Quick Hands) | switches weapons in half the time; a throw's wind-up and follow-through take 60% | `perk_weapSwitchMultiplier` 0.5, `perk_weapEquipmentUseMultiplier` 0.6 |
 | 2 | Sleight of Hand (Fast Reload) | reloads in half the time | `perk_weapReloadMultiplier` 0.5 |
-| 2 | Scavenger (Scrounger) | refills ammo and grenades from packs dead enemies drop | one magazine, one lethal, one tactical per pack (`perk_scavenger_*`) |
-| 2 | Cold-Blooded (Unmarked) | an enemy aiming at them sees no red name or crosshair | `specialty_nokillstreakreticle` |
+| 2 | Scavenger (Scrounger), restricted | refills ammo and grenades from packs dead enemies drop | one magazine, one lethal, one tactical per pack (`perk_scavenger_*`) |
+| 2 | Cold-Blooded (Unmarked), restricted | an enemy aiming at them sees no red name or crosshair | `specialty_nokillstreakreticle` |
 | 3 | Dexterity (Climber) | mantles and vaults in 60% of the time, climbs ladders 1.75 x as fast, weapon up after a sprint in half the time | `perk_mantleReduction` 0.4, `perk_fastLadderClimbMultiplier` 1.75; the sprint-out share is an estimate |
-| 3 | Tactical Mask (Flash Guard) | flashbangs blind for half as long | `perk_shellShockReduction` 0.5 |
+| 3 | Tactical Mask (Flash Guard), restricted | flashbangs blind for half as long | `perk_shellShockReduction` 0.5 |
 | 3 | Dead Silence (Soft Step) | movement 12 dB quieter, heard at a quarter of the range | none published; an estimate |
 | 3 | Awareness (Keen Ears) | enemy movement 6 dB louder, heard 1.5 times as far | none published; an estimate |
 
@@ -127,7 +153,7 @@ scorestreaks. Sleight of Hand is not in Black
 Ops 2 (its Fast Mag attachment did the job); it takes Black Ops 1's Perk 2
 slot here, since there is no Fast Mag.
 
-Bots take a random perk of each tier every life.
+Bots take a random allowed perk of each tier every life.
 
 In the editor, Perk 1, Perk 2, and Perk 3 are columns of two slots with
 their icons (`godot/assets/ui/perks/`, white line icons drawn for this game);
@@ -140,24 +166,23 @@ Perk wildcard off keeps the tier's first perk.
 
 ## Default classes
 
-Six ready-made classes, one per weapon class, each with two attachments and a
+Six ready-made classes, all from offered items, each with two attachments and a
 perk of each tier (in-game perk names in brackets):
 
-| Class | Weapon and attachments | Tactical | Perks |
-| --- | --- | --- | --- |
-| Assault | M4A1, red dot and grip | flashbang | Lightweight, Fast Hands, Dexterity (Light Load, Quick Hands, Climber) |
-| Rifleman | AK-47, red dot and extended magazine | flashbang | Flak Jacket, Toughness, Tactical Mask (Blast Vest, Unshaken, Flash Guard) |
-| Close Quarters | PDW-9, suppressor and grip | flashbang | Lightweight, Sleight of Hand, Dead Silence (Light Load, Fast Reload, Soft Step) |
-| Support | LSW-6, grip and extended magazine | smoke | Flak Jacket, Sleight of Hand, Awareness (Blast Vest, Fast Reload, Keen Ears) |
-| Breacher | M870, grip and extended magazine | flashbang | Lightweight, Fast Hands, Dexterity (Light Load, Quick Hands, Climber) |
-| Marksman | M40, suppressor and extended magazine | smoke | Flak Jacket, Toughness, Tactical Mask (Blast Vest, Unshaken, Flash Guard) |
+| Class | Weapon and attachments | Perks |
+| --- | --- | --- |
+| Assault | M4A1, red dot and grip | Lightweight, Fast Hands, Dexterity (Light Load, Quick Hands, Climber) |
+| Rifleman | AK-47, red dot and extended magazine | Flak Jacket, Toughness, Awareness (Blast Vest, Unshaken, Keen Ears) |
+| Close Quarters | PDW-9, suppressor and grip | Lightweight, Sleight of Hand, Dead Silence (Light Load, Fast Reload, Soft Step) |
+| Support | KR-12, grip and extended magazine | Flak Jacket, Sleight of Hand, Awareness (Blast Vest, Fast Reload, Keen Ears) |
+| Breacher | CQ-10, grip and extended magazine | Lightweight, Fast Hands, Dead Silence (Light Load, Quick Hands, Soft Step) |
+| Marksman | M40, suppressor and extended magazine | Flak Jacket, Toughness, Dexterity (Blast Vest, Unshaken, Climber) |
 
-Each carries the M1911, one frag, and one tactical: nine points, as Black Ops
+Each carries the M1911, one frag, and one smoke: nine points, as Black Ops
 2's defaults leave room. A player who has not picked a class spawns with Assault.
 Bots take a random default class each life, as Call of Duty's bots use the
-default classes, with its primary swapped for any weapon of the same class
-(the Marksman class for a sniper or marksman rifle) and its sidearm for any
-secondary but the RL-4 (`class::bot_class`).
+default classes, with its primary swapped for any offered weapon of the same
+class and its sidearm for any offered secondary (`class::bot_class`).
 
 ## The class menu
 
@@ -198,9 +223,10 @@ saving.
 
 Classes are saved in `user://classes.cfg` (`godot/scripts/class_store.gd`),
 with which one is equipped. A custom slot starts as a copy of the default in
-its place. A class saved by an older build loads without the perks and
-wildcards the game no longer has; one that still does not pass the rules (a
-weapon removed, say) goes back to its default.
+its place. A class saved by an older build loads without the attachments, perks,
+and wildcards no longer offered, and with a restricted sidearm or tactical
+swapped for one that is; one that still does not pass the rules (its primary is
+restricted, say) goes back to its default.
 
 ![The class list and the editor](media/create-a-class.jpg)
 

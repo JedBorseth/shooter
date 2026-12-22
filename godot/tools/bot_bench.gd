@@ -6,13 +6,14 @@ extends SceneTree
 ## captures, the bots' tactics (lanes, cover, grenades), and the objective's
 ## own log: Search and Destroy rounds (winner, how they ended, the site
 ## planted, whether the attackers switched sites) and Hardpoint zones (how
-## soon each team reached each zone, and how long each held it). Domination
+## soon each team reached each zone, how long each held it, and how long it
+## stood empty). Domination
 ## also samples flag ownership every second.
 ##
 ## Run it at a fixed frame rate so it plays faster than real time:
 ##   godot --headless --fixed-fps 120 --path godot --script res://tools/bot_bench.gd -- \
 ##     --modes tdm,dom,hardpoint,snd --maps breakwater --skill normal \
-##     --bots 12 --matches 2 --minutes 5 --out ../bench.json
+##     --bots 8 --matches 2 --minutes 5 --out ../bench.json
 ## Each match runs to its end or for --minutes of play, whichever comes first.
 ## --seed changes the bots' random choices; each match adds its index to it.
 ## The summary printed at the end is also in the JSON under "summary".
@@ -27,7 +28,7 @@ var _options := {
 	"modes": "tdm,dom,hardpoint,snd",
 	"maps": "breakwater",
 	"skill": "normal",
-	"bots": "12",
+	"bots": "8",
 	"matches": "1",
 	"minutes": "5",
 	"seed": "1",
@@ -196,6 +197,8 @@ func _objective_line(group: Array) -> String:
 	var switched := 0
 	var attack_wins := 0
 	var arrivals := []
+	var live := 0.0
+	var empty := 0.0
 	var flag_seconds := [0, 0]
 	for r in group:
 		var objective: Dictionary = r.log
@@ -206,6 +209,8 @@ func _objective_line(group: Array) -> String:
 			switched += 1 if rnd.switched else 0
 			attack_wins += 1 if int(rnd.winner) == int(rnd.attackers) else 0
 		for zone in objective.zones:
+			live += zone.live
+			empty += zone.empty
 			for t in zone.first_in:
 				if float(t) >= 0.0:
 					arrivals.append(float(t))
@@ -220,6 +225,8 @@ func _objective_line(group: Array) -> String:
 		)
 	if arrivals.size() > 0:
 		line += ", zone arrival mean %.1f s" % _mean(arrivals)
+	if live > 0.0:
+		line += ", zone empty %.0f%%" % (100.0 * empty / live)
 	if flag_seconds[0] + flag_seconds[1] > 0:
 		line += ", flag-seconds owned %s" % [flag_seconds]
 	return line

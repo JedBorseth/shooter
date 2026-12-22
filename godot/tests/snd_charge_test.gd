@@ -4,15 +4,15 @@ extends SceneTree
 ## through the test hooks (teleports and a held interact button):
 ##
 ## - round 1: an attacker carries the charge; killed, they drop it; a defender
-##   walking over it leaves it, an attacker takes it; a 4 s hold at site A
+##   walking over it leaves it, an attacker takes it; a 5 s hold at site A
 ##   plants it with the planter held still; letting go of a defuse starts it
-##   over; a 7 s hold defuses it and wins the round for the defenders;
+##   over; a 7.5 s hold defuses it and wins the round for the defenders;
 ## - round 2: planted at site B, wiping out the attackers does not end the
 ##   round, and the charge going off wins it for them.
 ## godot --headless --path godot --script res://tests/snd_charge_test.gd
 
 const BOTS := 4
-## Long enough for round 1's interrupted defuse (5 s, a let-go, then 7.3 s).
+## Long enough for round 1's interrupted defuse (5 s, a let-go, then 7.8 s).
 const FUSE := 20.0
 
 var _port := 30000 + OS.get_process_id() % 20000
@@ -91,12 +91,12 @@ func _run() -> void:
 	await _seconds(2.0)
 	_check(_server.charge_user() == taker, "holding interact at a site plants")
 	var held := _server.player_position(taker)
-	await _seconds(1.5)
-	_check(_server.charge_status() == "carried", "the plant takes longer than 3.5 s")
+	await _seconds(2.5)
+	_check(_server.charge_status() == "carried", "the plant takes longer than 4.5 s")
 	_check(_server.player_position(taker).distance_to(held) < 0.05, "the planter is held still")
 	var before_plant := _server.player_score(taker)
 	await _seconds(0.8)
-	_check(_server.charge_status() == "planted", "the plant finishes after 4 s")
+	_check(_server.charge_status() == "planted", "the plant finishes after 5 s")
 	_check(
 		_server.player_score(taker) == before_plant + 200,
 		"a plant scores 200 (%d -> %d)" % [before_plant, _server.player_score(taker)]
@@ -118,8 +118,8 @@ func _run() -> void:
 		"letting go starts the defuse over: 5 s more does not finish it"
 	)
 	var before_defuse := _server.player_score(defuser)
-	await _seconds(2.3)
-	_check(_server.charge_status() == "defused", "a 7 s hold defuses it")
+	await _seconds(2.8)
+	_check(_server.charge_status() == "defused", "a 7.5 s hold defuses it")
 	# An attacker is still alive: the defuse earns Wire Cutter on top.
 	_check(
 		_server.player_score(defuser) == before_defuse + 300,
@@ -143,12 +143,15 @@ func _run() -> void:
 		"round 2 goes live"
 	)
 	_check(_server.charge_status() == "carried", "every round hands out a fresh charge")
+	_check(
+		_server.attackers() == defending_team, "the teams switch sides: the defenders now attack"
+	)
 	attackers = _team(_server.attackers())
 	carrier = _server.charge_carrier()
 	_server.debug_teleport(carrier, sites[1] + Vector3(0, 0, -1.4))
 	await _ticks(5)
 	_server.debug_interact(carrier, true)
-	await _seconds(4.3)
+	await _seconds(5.3)
 	_check(_server.charge_status() == "planted", "the charge plants at site B")
 	_server.debug_interact(carrier, false)
 	# A defender standing beside the charge dies when it goes off.

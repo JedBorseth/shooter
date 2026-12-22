@@ -3,7 +3,7 @@ extends SceneTree
 ## measures what each bot would cost on the wire if it were a client 80 ms of
 ## round trip away (`NetServer.bandwidth_report`): every snapshot and input
 ## packet is encoded with the real wire format and counted: Team Deathmatch on
-## Breakwater with twelve bots (a full 6v6).
+## Breakwater with eight bots (a full 4v4).
 ##
 ## Prints kilobits per second per client, down and up, payload alone and with
 ## IP, UDP, and ENet headers, and fails if a direction grows past its budget.
@@ -16,8 +16,8 @@ const BREAKWATER := "res://scenes/breakwater.tscn"
 ## Seconds of play before counting, after the countdown.
 const WARM_UP := 5
 ## Payload budgets per client, in kilobits per second (docs/netcode.md).
-const DOWN_BUDGET := 110.0
-const UP_BUDGET := 70.0
+const DOWN_BUDGET := 95.0
+const UP_BUDGET := 55.0
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -29,7 +29,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var rtt := _env_int("RTT_MS", 80)
-	var bots := _env_int("BOTS", 12)
+	var bots := _env_int("BOTS", 8)
 	var seconds := _env_int("SECONDS", 60)
 	var r := await _measure(BREAKWATER, "tdm", bots, seconds, rtt)
 	_report("Team Deathmatch", bots, rtt, r)

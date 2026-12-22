@@ -601,9 +601,7 @@ in a match is real.
 riser, and brass cues: when a match goes live, its result (win, loss, draw), a
 warning at 30 seconds left (captioned when Subtitles is on), and in Search and
 Destroy each round's start and result. Halftime (Domination)
-gets two drum hits under a held open fifth, and overtime a riser into a double
-hit, a tense brass cluster, and three warning pulses
-(`tools/build_world_audio.py mode-stings`). Hardpoint's zone moves and
+gets two drum hits under a held open fifth (`tools/build_world_audio.py mode-stings`). Hardpoint's zone moves and
 Domination's flag calls play a two-tone radio chirp (`ui/hardpoint_call.ogg`;
 both pitch it down for bad news). In Hardpoint it is high when your team takes
 the zone, low when the enemy takes it or you lose it, doubled when it is

@@ -1,24 +1,26 @@
 # Domination
 
 Two teams fight over three flags, A, B, and C (`--mode dom`,
-`rust/sim/src/domination.rs`). The reference game is **Black Ops 2**
-(Treyarch, in line with the project's graphics target), played the classic
-way with no twists.
+`rust/sim/src/domination.rs`), by the rules the Call of Duty League played it
+with: Modern Warfare competitive rules v1.6
+([where they come from](modes.md#where-the-rules-come-from)). What those leave
+out follows Black Ops 2.
 
 ## Rules
 
 | Rule | Here | Call of Duty |
 | --- | --- | --- |
 | Flags | Three: A by team 0's spawn, B in the middle, C by team 1's | Same in every game since Call of Duty 4 |
-| Capture | Stand in a flag's circle for 10 s (`DominationRules::capture_seconds`) | 10 s in Call of Duty 4 and Black Ops 2 (`dom.gsc`) |
-| More capturers | Each extra teammate adds one person's speed: 2 take 5 s, 3 take 3.3 s | The scripts' use rate is the number of claimants (CoD4 and Black Ops 2 `gameobjects.gsc`); later games cap the speed-up |
-| Enemy flags | Take as long as neutral ones, in one step | Same in Black Ops 2; Modern Warfare (2019) onward first neutralises an enemy flag, which this project does not |
+| Capture | Stand in a flag's circle for 10 s (`DominationRules::capture_seconds`) | 10 s in the competitive rules, and in Call of Duty 4 and Black Ops 2 (`dom.gsc`) |
+| More capturers | Each extra teammate adds one person's speed: 2 take 5 s, 3 take 3.3 s, 4 take 2.5 s | "Objective Scaler x4" in the competitive rules; the scripts' use rate is the number of claimants (Call of Duty 4 and Black Ops 2 `gameobjects.gsc`) |
+| Enemy flags | Two steps: 10 s to neutralise (`neutralize_seconds`), when it stops scoring for its owner, then 10 s to capture, so 20 s alone and 5 s for four | Neutralise is on in the competitive rules. They give no time for the step; as long as a capture is this project's reading |
 | Contested | Both teams in the circle: the capture stalls and keeps its progress | Same ("progress is stalled until only one team is left on the flag", Modern Warfare beta notes, 2019) |
-| Leaving | The capturing team walking out, or the owners stepping on, starts the capture over | Same in Black Ops 2; Black Ops 3 onward lets progress decay slowly |
+| Leaving | The capturing team walking out, or the owners stepping on, starts the step under way over; a flag already neutralised stays neutral | Same in Black Ops 2; Black Ops 3 onward lets progress decay slowly |
 | Team score | Every 5 s, a point per owned flag (`point_seconds`) | Same: one point per flag every five seconds |
-| Score limit | 200 | 200 in Black Ops 2 and Modern Warfare (2019) |
-| Time limit | 10 minutes in two halves | Black Ops 2 plays two rounds of 5 minutes |
-| Halftime | At half the clock the teams swap sides, every flag goes back to neutral, and everyone respawns at their new side; the score carries over (`halftime_due`), and the match moves to its second half (`tdm::Period::SecondHalf`) | Same: Black Ops 2's second round starts from neutral flags with the sides swapped |
+| Win | Most points after both halves; there is no score limit | Same in the competitive rules |
+| Time limit | Two halves of 6:00, each with its own clock | 6:00 a half in the competitive rules |
+| Respawn | 5 s | 5 s in the competitive rules |
+| Halftime | When the first half's clock runs out the teams swap sides, every flag goes back to neutral, and everyone respawns at their new side; the score carries over (`DominationState::halftime`), and the match moves to its second half (`tdm::Period::SecondHalf`) | Sides switch at the half in the competitive rules; neutral flags as in Black Ops 2's second round |
 | Draw | The team ahead when the clock runs out wins; level is a draw | Same in Black Ops 2; overtime belongs to later games |
 
 Flags are circles 3.5 m in radius and 4 m tall
@@ -27,8 +29,7 @@ Feet up to 0.5 m below the floor still count, for uneven ground. Only living
 players count. In the lobby's warm-up flags change hands for practice but
 score nothing; they stop through the countdown and the results.
 
-Kills score nothing for the team. Halftime needs a clock: with no time limit
-there is one half.
+Kills score nothing for the team.
 
 ## Player score
 
@@ -58,18 +59,19 @@ Bots play the objective (`domination::bot_goals`, `NetServer::dom_objectives`):
   team owns.
 - A bot within 6 m of the edge of a flag its team does not own takes it,
   whatever else it was doing.
-- One bot in four guards a flag the team owns, holding spots inside its
-  circle so an enemy capture is contested.
-- The rest take the flags the team does not own: the nearest, with every
-  third attacker going for the next nearest, so a team splits over two flags
-  (at the start, its home flag and B).
+- With no flag (a half's start), one bot takes the home flag and everyone else
+  goes on to B.
+- With one flag, three bots in four go for the nearest flag the team does not
+  own and one goes behind the enemy for the next.
+- With two flags, half the team guards them, the front line first, and half
+  pushes the enemy's last flag, so the enemy has to defend it.
 - With all three flags, everyone guards.
 - Within 8 m of its flag a bot holds a spot inside the circle (a new one
   every 4 s); further away it hunts its way there, fighting what it meets.
 
-Black Ops 2's bots (`bot_dom_think`) play the same way: a bot at a flag it
-does not hold takes it, the rest go for the nearest flags they do not hold,
-and a few go back when one is being taken. See [bots.md](bots.md).
+Black Ops 2's bots (`bot_dom_think`) are the base: a bot at a flag it does not
+hold takes it, the rest go for the nearest flags they do not hold, and a few go
+back when one is being taken. Pushing the last flag is what teams do. See [bots.md](bots.md).
 
 ## Network
 
@@ -87,9 +89,9 @@ between events (`NetClient::domination_info`).
 | --- | --- | --- |
 | Flag row | Under the minimap, on its slope (hidden with it) | A, B, C as lettered hexagons in the owner's colour (sand while neutral, flashing between the two sides twice a second while contested), with a ring filling round each in the capturing side's colour |
 | Markers | Over each flag | The same hexagon with CAPTURE or DEFEND over it and the distance under it; off screen, held to a rounded path just inside the screen's edges with an arrow toward the flag; close together, spread apart with the nearer flag's words kept (`ui/objective_marks.gd`); none for the flag you stand in |
-| Capture bar | Below the crosshair, in a circle | CAPTURING B, CONTESTED, LOSING B (the enemy's capture of your flag; standing on it alone stops it), or B SECURED, over a 260 px bar filling with the capture |
+| Capture bar | Below the crosshair, in a circle | CAPTURING B (NEUTRALISING B for the first step on an enemy flag), CONTESTED, LOSING B (the enemy's capture of your flag; standing on it alone stops it), or B SECURED, over a 260 px bar filling with the capture |
 | World | Each flag | A ring decal at the circle's edge and a low wall of light around it, in the owner's colour (a pulse when it changes) |
-| Calls | Upper third | WE'VE TAKEN B, WE'VE LOST B, and ENEMY TOOK B, each with a short chime (there is no announcer); the match HUD calls HALFTIME ("Switching sides") for the second half ([modes.md](modes.md)) |
+| Calls | Upper third | WE'VE TAKEN B, WE'VE LOST B (neutralised), ENEMY TOOK B, and B NEUTRALISED, each with a short chime (there is no announcer); the match HUD calls HALFTIME ("Switching sides") for the second half ([modes.md](modes.md)) |
 | Scoreboard | Tab | CAPS and DEF columns |
 
 Black Ops 2 and 3 show the same pieces: the flags' state near the minimap,
@@ -117,5 +119,4 @@ Maps without flags get three between the teams' spawns
 50%, C at 78%) when the sides are at least 40 m apart, otherwise across the
 middle 13 m apart (the testing arena).
 
-Not built yet: an announcer, a flag pole model at each flag, and overtime;
-see [TODO.md](../TODO.md).
+Not built yet: an announcer and a flag pole model at each flag; see [TODO.md](../TODO.md).

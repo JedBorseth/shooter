@@ -1,54 +1,47 @@
 # Killcam
 
-After a death, a replay of the last few seconds through the killer's eyes;
-at the end of a match or a Search and Destroy round, the deciding kill
-replayed for everyone. Timings follow Call of Duty's killcam script
-(`_killcam.gsc`, the same in Call of Duty 4 and Black Ops 3). The rules are
-in `rust/sim/src/killcam.rs`, playback in `rust/game/src/net/killcam.rs`, and
-the overlay in `godot/scripts/net/killcam_hud.gd`.
+Ranked play has no killcam on a death. The kill that ends a match or a Search
+and Destroy round still replays for everyone through the killer's eyes.
+Timings follow Call of Duty's killcam script (`_killcam.gsc`, the same in Call
+of Duty 4 and Black Ops 3). The rules are in `rust/sim/src/killcam.rs`,
+playback in `rust/game/src/net/killcam.rs`, and the overlay in
+`godot/scripts/net/killcam_hud.gd`.
+
+After any other death you see your own body fall and the death card (who, with
+what), then respawn on the mode's delay ([modes.md](modes.md#the-modes)); in
+Search and Destroy you watch a living teammate instead. The Call of Duty
+League's settings turn killcams off
+([source](modes.md#where-the-rules-come-from)): a replay from the killer's
+eyes gives away where they are.
 
 ## Kinds
 
-| Kind | Who sees it | When |
-| --- | --- | --- |
-| KILLCAM | The victim | After a death by another player, in modes with respawns, while the match is being played |
-| ROUND WINNING KILL | Everyone | After a Search and Destroy round won by wiping out the other team |
-| FINAL KILLCAM | Everyone | After the kill that ends a match, or the round that wins a Search and Destroy match |
+| Kind | When |
+| --- | --- |
+| ROUND WINNING KILL | After a Search and Destroy round won by wiping out the other team |
+| FINAL KILLCAM | After the kill that ends a match, or the round that wins a Search and Destroy match |
 
-No killcam plays for a suicide or a fall, in the lobby's warm-up, for bots,
-or on a death in Search and Destroy, where the dead watch a teammate
-instead. An ending killcam needs a kill at most 8 s
-before the end; otherwise none plays.
+Everyone sees both, dead or alive. An ending killcam needs a kill by a player
+at most 8 s before the end; otherwise none plays (not for a suicide or a
+fall). When the clock or the last point ends the match, the last kill before
+it plays.
 
 ## Timings
 
 | | Seconds | `_killcam.gsc` |
 | --- | --- | --- |
-| Watching your own death first | 2 | 0.25, then `waitForTimeOrNotifies(1.75)` |
-| Shown before a gun or knife kill | 2.5 | `camtime = 2.5` |
-| Shown before a grenade kill, for its flight | 4.25 | 4.25 in Black Ops 3, 4.5 in Call of Duty 4 |
-| Shown before the kill in an ending killcam | 5 | `camtime = 5.0` |
+| Shown before the kill | 5 | `camtime = 5.0` |
 | Shown after the kill | 2 | `postdelay = 2` |
-| Pause before an ending killcam | 1 | `wait 0.35`, rounded up so the result reads first |
-| Hold on an ending killcam's last frame | 1.5 | `wait 1.5` in Black Ops 3 |
+| Pause before it starts | 1 | `wait 0.35`, rounded up so the result reads first |
+| Hold on its last frame | 1.5 | `wait 1.5` in Black Ops 3 |
 
-An ending killcam slows to a quarter speed around the kill
+It slows to a quarter speed around the kill
 (`setSlowMotion(1.0, 0.25, ...)`): it eases in over the half second before,
 holds a quarter second after, and eases back over 0.75 s. The server keeps
 the round's result or the match's results up until it has played.
 
-## Skipping
-
-A respawn killcam can be skipped with interact (F) or the reload button
-(X / Square), as Call of Duty's "Press [Use] to skip". The **Skip killcams**
-setting (Settings, General) skips every one after the death camera. Ending
-killcams cannot be skipped.
-
-The server holds the victim's respawn until the killcam ends or is skipped
-(the client says so with `ClientMessage::SkipKillcam`), then respawns them
-as soon as the respawn delay allows. A client that never answers is
-respawned after the death delay, the replay, and a second's margin
-(`killcam::respawn_wait`).
+It cannot be skipped: everyone waits for it, and the next round or match starts
+after it.
 
 ## How it plays
 
@@ -72,24 +65,15 @@ go when it ends, and bodies already lying in the world hide while it plays.
 While a killcam plays, the rest of the HUD steps aside and
 `killcam_hud.gd` draws:
 
-- the title at the top centre, with a thin bar filling as the replay plays;
-- the killer's card at the bottom centre: their name in the colour we see
-  them in, the weapon and attachment, and a headshot mark; an ending
-  killcam also names the victim;
-- "[F] Skip" under the card, on a respawn killcam only.
-
-Call of Duty shows the same parts: a KILLCAM title, the killer's name card
-with the weapon and attachments, and the skip prompt.
-
-## Differences
-
-Call of Duty plays a killcam on death in Search and Destroy and then lets
-the dead spectate; here the dead go straight to watching a teammate, by the
-project's choice, and the round's last kill is replayed for everyone.
+- the title at the top centre, with a thin bar filling as the replay plays, and
+  the side that won the match or round under it, which is not always the
+  killer's (nothing after a draw);
+- the killer's and victim's name cards at the bottom centre, in the colours we
+  see them in, and the weapon, its attachments, and a headshot mark.
 
 ## Tests
 
 - `rust/sim/src/killcam.rs`: timings, slow motion, the tape, and which
-  deaths earn a killcam.
-- `godot/tests/killcam_test.gd`: a bot's kill replayed and skipped on a
-  server.
+  kills earn a killcam.
+- `godot/tests/killcam_test.gd`: a death without a killcam, then the final
+  killcam, on a server; `-- --snd` plays the round-winning kill.

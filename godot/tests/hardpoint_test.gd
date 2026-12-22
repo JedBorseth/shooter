@@ -6,8 +6,9 @@ extends SceneTree
 ## kills alone score nothing, and that the zone moves on after its minute.
 ## godot --headless --path godot --script res://tests/hardpoint_test.gd
 
-## A little more than one zone's minute, so the zone has moved once.
-const SECONDS := 64
+## The first zone's 15 s wait and a little more than its minute, so the zone
+## has moved once.
+const SECONDS := 79
 
 var _failures := 0
 ## A port per process, so test runs in parallel on one machine don't meet.

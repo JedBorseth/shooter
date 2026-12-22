@@ -123,7 +123,7 @@ func _killcams() -> void:
 		. set(
 			"preview",
 			{
-				"kind": "respawn",
+				"kind": "round",
 				"killer": 7,
 				"killer_name": "Okafor",
 				"killer_team": 1,
@@ -136,13 +136,12 @@ func _killcams() -> void:
 				"attachment": "Red Dot",
 				"headshot": true,
 				"progress": 0.4,
-				"skippable": true,
 			}
 		)
 	)
 	root.add_child(cam)
 	await _seconds(0.8)
-	await _shot("killcam_01_respawn")
+	await _shot("killcam_01_round")
 	cam.set("preview", {})
 	await _frames(2)
 	(
@@ -162,7 +161,6 @@ func _killcams() -> void:
 				"weapon": "M4A1",
 				"attachment": "",
 				"progress": 0.7,
-				"skippable": false,
 			}
 		)
 	)
@@ -175,7 +173,7 @@ func _killcams() -> void:
 		. set(
 			"preview",
 			{
-				"kind": "respawn",
+				"kind": "round",
 				"killer": 7,
 				"killer_name": "Okafor",
 				"killer_team": 1,
@@ -187,7 +185,6 @@ func _killcams() -> void:
 				"weapon": "Knife",
 				"attachment": "",
 				"progress": 0.5,
-				"skippable": true,
 			}
 		)
 	)

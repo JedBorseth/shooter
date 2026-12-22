@@ -33,6 +33,9 @@ pub struct ZoneLog {
     pub first_in: [Option<Tick>; TEAM_COUNT],
     /// Ticks each team held it alone.
     pub held: [Tick; TEAM_COUNT],
+    /// Ticks it was live, and live with nobody in it.
+    pub live: Tick,
+    pub empty: Tick,
 }
 
 #[derive(Default)]
@@ -57,11 +60,15 @@ impl MatchLog {
                 started: tick,
                 first_in: [None; TEAM_COUNT],
                 held: [0; TEAM_COUNT],
+                live: 0,
+                empty: 0,
             });
         }
         let Some(log) = self.zones.last_mut() else {
             return;
         };
+        log.live += 1;
+        log.empty += Tick::from(presence.iter().all(|count| *count == 0));
         for (team, count) in presence.iter().enumerate() {
             if *count > 0 && log.first_in[team].is_none() {
                 log.first_in[team] = Some(tick.saturating_sub(log.started));
@@ -96,6 +103,8 @@ impl MatchLog {
             let held: Array<f32> = z.held.iter().map(|t| seconds(*t)).collect();
             d.set("first_in", &first);
             d.set("held", &held);
+            d.set("live", seconds(z.live));
+            d.set("empty", seconds(z.empty));
             zones.push(&d);
         }
         let mut d = VarDictionary::new();
@@ -128,6 +137,7 @@ mod tests {
         assert_eq!(log.zones.len(), 2);
         assert_eq!(log.zones[0].first_in, [Some(1), Some(2)]);
         assert_eq!(log.zones[0].held, [1, 0]);
+        assert_eq!((log.zones[0].live, log.zones[0].empty), (3, 1));
         assert_eq!(log.zones[1].first_in, [None, Some(0)]);
         assert_eq!(log.zones[1].held, [0, 1]);
     }

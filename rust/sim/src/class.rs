@@ -27,11 +27,15 @@
 //!   slot) for a lethal button that can throw one.
 //!
 //! The server checks every class it is sent with [`Class::validate`] and
-//! never trusts the client's arithmetic.
+//! never trusts the client's arithmetic. On top of Pick 10, the ranked rules
+//! restrict some items altogether ([`crate::ruleset`]): two primaries, for
+//! one, so the row above that allows them only counts once its line in
+//! `godot/data/ruleset.ron` is gone.
 
 use crate::equipment;
 pub use crate::perk::{Perk, Perks, Tier};
 use crate::rng;
+use crate::ruleset::{self, Ruleset};
 pub use crate::weapon::Attachments;
 use crate::weapon::{Attachment, CombatState, Slot, WeaponClass, WeaponDef, WeaponId};
 
@@ -230,6 +234,8 @@ pub enum ClassError {
     NotATactical,
     /// More perks of one tier than its slot takes.
     TooManyPerks,
+    /// It uses an item the ranked rules restrict ([`crate::ruleset`]).
+    Restricted,
 }
 
 /// A class: what a player spawns with.
@@ -266,8 +272,32 @@ impl Class {
             + self.wildcards.len()
     }
 
-    /// Checks every rule. The server refuses a class that fails.
+    /// Checks every rule, the ranked restrictions included. The server
+    /// refuses a class that fails.
     pub fn validate(&self) -> Result<(), ClassError> {
+        if !self.allowed(ruleset::ranked()) {
+            return Err(ClassError::Restricted);
+        }
+        self.pick_ten()
+    }
+
+    /// Whether `rules` allow everything the class uses. A tactical slot that
+    /// carries none may name any kind.
+    fn allowed(&self, rules: &Ruleset) -> bool {
+        [self.primary, self.secondary]
+            .into_iter()
+            .flatten()
+            .all(|gun| {
+                rules.weapon(gun.base) && gun.attachments.iter().all(|a| rules.attachment(a))
+            })
+            && (self.lethals == 0 || rules.equipment(equipment::Kind::Frag))
+            && (self.tacticals == 0 || rules.equipment(self.tactical))
+            && self.perks.iter().all(|p| rules.perk(p))
+            && self.wildcards.iter().all(|w| rules.wildcard(w))
+    }
+
+    /// Create-a-Class's own rules: slots, wildcards, and the ten points.
+    fn pick_ten(&self) -> Result<(), ClassError> {
         if self.primary.is_none() && self.secondary.is_none() {
             return Err(ClassError::NoGun);
         }
@@ -371,10 +401,11 @@ pub fn is_class_weapon(id: WeaponId, slot: Slot) -> bool {
     def.slot == slot && def.plain()
 }
 
-/// The plain weapons a class may carry in `slot`, in table order.
+/// The plain weapons a class may carry in `slot` under the ranked rules, in
+/// table order.
 pub fn class_weapons(slot: Slot) -> Vec<WeaponId> {
     WeaponId::all()
-        .filter(|id| is_class_weapon(*id, slot))
+        .filter(|id| is_class_weapon(*id, slot) && ruleset::ranked().weapon(*id))
         .collect()
 }
 
@@ -414,53 +445,43 @@ impl DefaultClass {
     pub fn class(self) -> Class {
         use Attachment::*;
         use Perk::*;
-        use equipment::Kind::{Flash, Smoke};
+        use equipment::Kind::Smoke;
+        // Ranked items only ([`crate::ruleset`]), each class a different job.
         // One perk of each tier, as Black Ops 2's default classes carry.
         let pistol = Some(Gun::plain(WeaponId::expect("m1911")));
-        let (primary, attachments, tactical, perks): (&str, &[Attachment], _, [Perk; 3]) =
-            match self {
-                DefaultClass::Assault => (
-                    "m4",
-                    &[RedDot, Grip],
-                    Flash,
-                    [Lightweight, FastHands, Dexterity],
-                ),
-                DefaultClass::Rifleman => (
-                    "ak47",
-                    &[RedDot, ExtendedMag],
-                    Flash,
-                    [FlakJacket, Toughness, TacticalMask],
-                ),
-                DefaultClass::CloseQuarters => (
-                    "pdw9",
-                    &[Suppressor, Grip],
-                    Flash,
-                    [Lightweight, SleightOfHand, DeadSilence],
-                ),
-                DefaultClass::Support => (
-                    "lsw6",
-                    &[Grip, ExtendedMag],
-                    Smoke,
-                    [FlakJacket, SleightOfHand, Awareness],
-                ),
-                DefaultClass::Breacher => (
-                    "m870",
-                    &[Grip, ExtendedMag],
-                    Flash,
-                    [Lightweight, FastHands, Dexterity],
-                ),
-                DefaultClass::Marksman => (
-                    "m40",
-                    &[Suppressor, ExtendedMag],
-                    Smoke,
-                    [FlakJacket, Toughness, TacticalMask],
-                ),
-            };
+        let (primary, attachments, perks): (&str, &[Attachment], [Perk; 3]) = match self {
+            DefaultClass::Assault => ("m4", &[RedDot, Grip], [Lightweight, FastHands, Dexterity]),
+            DefaultClass::Rifleman => (
+                "ak47",
+                &[RedDot, ExtendedMag],
+                [FlakJacket, Toughness, Awareness],
+            ),
+            DefaultClass::CloseQuarters => (
+                "pdw9",
+                &[Suppressor, Grip],
+                [Lightweight, SleightOfHand, DeadSilence],
+            ),
+            DefaultClass::Support => (
+                "kr12",
+                &[Grip, ExtendedMag],
+                [FlakJacket, SleightOfHand, Awareness],
+            ),
+            DefaultClass::Breacher => (
+                "cq10",
+                &[Grip, ExtendedMag],
+                [Lightweight, FastHands, DeadSilence],
+            ),
+            DefaultClass::Marksman => (
+                "m40",
+                &[Suppressor, ExtendedMag],
+                [FlakJacket, Toughness, Dexterity],
+            ),
+        };
         Class {
             primary: Some(Gun::with(WeaponId::expect(primary), attachments)),
             secondary: pistol,
             lethals: 1,
-            tactical,
+            tactical: Smoke,
             tacticals: 1,
             perks: Perks::of(&perks),
             wildcards: Wildcards::NONE,
@@ -473,7 +494,8 @@ impl DefaultClass {
 /// same weapon class (so bots carry every SMG, not only the default's) and
 /// its sidearm for any of the secondaries a default class could carry.
 /// Attachments the new weapon does not take are left off. The Marksman
-/// class's bots take marksman rifles as well as snipers.
+/// class's bots take marksman rifles as well as snipers, if the ranked rules
+/// allow them.
 pub fn bot_class(roll: u32) -> Class {
     let default = DefaultClass::ALL[roll as usize % DefaultClass::ALL.len()];
     let mut class = default.class();
@@ -542,7 +564,7 @@ mod tests {
             primary,
             secondary: Some(Gun::plain(WeaponId::expect("m1911"))),
             lethals: 1,
-            tactical: Kind::Flash,
+            tactical: Kind::Smoke,
             tacticals: 1,
             perks: Perks::NONE,
             wildcards: Wildcards::NONE,
@@ -559,10 +581,55 @@ mod tests {
         }
     }
 
+    /// The server's check: a class built by hand with any restricted item is
+    /// refused, whatever its points.
+    #[test]
+    fn a_restricted_item_is_refused_wherever_it_sits() {
+        let fine = class(Some(Gun::plain(m4())));
+        assert_eq!(fine.validate(), Ok(()));
+        for key in ["lsw6", "dm7", "m870", "sg12"] {
+            let c = class(Some(Gun::plain(WeaponId::expect(key))));
+            assert_eq!(c.pick_ten(), Ok(()), "{key} is still a weapon");
+            assert_eq!(c.validate(), Err(ClassError::Restricted), "{key}");
+        }
+        let mut c = fine;
+        c.secondary = Some(Gun::plain(WeaponId::expect("rl4")));
+        assert_eq!(c.validate(), Err(ClassError::Restricted));
+        let mut c = fine;
+        c.tactical = Kind::Flash;
+        assert_eq!(c.validate(), Err(ClassError::Restricted));
+        c.tacticals = 0;
+        assert_eq!(c.validate(), Ok(()), "an empty slot names no item");
+        for perk in [Perk::Scavenger, Perk::ColdBlooded, Perk::TacticalMask] {
+            let mut c = fine;
+            c.perks = Perks::of(&[perk]);
+            assert_eq!(c.validate(), Err(ClassError::Restricted), "{perk:?}");
+        }
+        let mut c = fine;
+        c.wildcards = Wildcards::of(&[Wildcard::Overkill]);
+        assert_eq!(c.validate(), Err(ClassError::Restricted));
+        assert!(c.allowed(&Ruleset::default()), "no list, no limits");
+    }
+
+    #[test]
+    fn menus_and_bots_are_offered_no_restricted_weapon() {
+        let keys = |slot| -> Vec<String> {
+            class_weapons(slot)
+                .into_iter()
+                .map(|id| id.def().key.clone())
+                .collect()
+        };
+        assert_eq!(
+            keys(Slot::Primary),
+            ["ak47", "br3", "cq10", "kr12", "m4", "m40", "pdw9"]
+        );
+        assert_eq!(keys(Slot::Secondary), ["bp9", "m1911"]);
+    }
+
     #[test]
     fn every_item_costs_one_point() {
         let mut c = class(Some(Gun::with(m4(), &[Attachment::Grip])));
-        // Primary + grip + sidearm + frag + flashbang.
+        // Primary + grip + sidearm + frag + smoke.
         assert_eq!(c.cost(), 5);
         c.tacticals = 2;
         c.wildcards = Wildcards::of(&[Wildcard::DangerClose]);
@@ -584,32 +651,32 @@ mod tests {
         ]);
         // 2 + 1 + 2 + 2 + 3 = 10: allowed.
         assert_eq!(c.cost(), 10);
-        assert_eq!(c.validate(), Ok(()));
+        assert_eq!(c.pick_ten(), Ok(()));
         c.secondary = Some(Gun::with(WeaponId::expect("ak47"), &[Attachment::Grip]));
         assert_eq!(c.cost(), 11);
-        assert_eq!(c.validate(), Err(ClassError::OverBudget));
+        assert_eq!(c.pick_ten(), Err(ClassError::OverBudget));
     }
 
     #[test]
     fn slot_limits_and_their_wildcards() {
         let mut c = class(Some(Gun::plain(m4())));
         c.lethals = 2;
-        assert_eq!(c.validate(), Err(ClassError::TooManyLethals));
+        assert_eq!(c.pick_ten(), Err(ClassError::TooManyLethals));
         c.wildcards = Wildcards::of(&[Wildcard::DangerClose]);
-        assert_eq!(c.validate(), Ok(()));
+        assert_eq!(c.pick_ten(), Ok(()));
 
         let mut c = class(Some(Gun::plain(m4())));
         c.tacticals = 3;
-        assert_eq!(c.validate(), Err(ClassError::TooManyTacticals));
+        assert_eq!(c.pick_ten(), Err(ClassError::TooManyTacticals));
         c.tacticals = 1;
         c.tactical = Kind::Frag;
-        assert_eq!(c.validate(), Err(ClassError::NotATactical));
+        assert_eq!(c.pick_ten(), Err(ClassError::NotATactical));
 
         let mut c = class(Some(Gun::plain(m4())));
         c.secondary = Some(Gun::plain(WeaponId::expect("ak47")));
-        assert_eq!(c.validate(), Err(ClassError::NotASecondary));
+        assert_eq!(c.pick_ten(), Err(ClassError::NotASecondary));
         c.wildcards = Wildcards::of(&[Wildcard::Overkill]);
-        assert_eq!(c.validate(), Ok(()));
+        assert_eq!(c.pick_ten(), Ok(()));
     }
 
     #[test]
@@ -696,23 +763,23 @@ mod tests {
         let before = c.cost();
         c.perks = Perks::of(&[Perk::Lightweight, Perk::FastHands, Perk::Dexterity]);
         assert_eq!(c.cost(), before + 3);
-        assert_eq!(c.validate(), Ok(()));
+        assert_eq!(c.pick_ten(), Ok(()));
         c.perks = c.perks.with(Perk::FlakJacket);
-        assert_eq!(c.validate(), Err(ClassError::TooManyPerks));
+        assert_eq!(c.pick_ten(), Err(ClassError::TooManyPerks));
         // Perk 1 Greed opens a second Perk 1, for a point of its own.
         c.wildcards = Wildcards::of(&[Wildcard::Perk1Greed]);
-        assert_eq!(c.validate(), Ok(()));
+        assert_eq!(c.pick_ten(), Ok(()));
         assert_eq!(c.cost(), before + 5);
         // Another tier's greed does not.
         c.wildcards = Wildcards::of(&[Wildcard::Perk2Greed]);
-        assert_eq!(c.validate(), Err(ClassError::TooManyPerks));
+        assert_eq!(c.pick_ten(), Err(ClassError::TooManyPerks));
         // No tier ever takes three.
         let mut c = class(None);
         c.lethals = 0;
         c.tacticals = 0;
         c.perks = Perks::of(&[Perk::Toughness, Perk::FastHands, Perk::Scavenger]);
         c.wildcards = Wildcards::of(&[Wildcard::Perk2Greed]);
-        assert_eq!(c.validate(), Err(ClassError::TooManyPerks));
+        assert_eq!(c.pick_ten(), Err(ClassError::TooManyPerks));
     }
 
     #[test]

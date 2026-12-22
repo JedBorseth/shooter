@@ -1,9 +1,9 @@
 extends SceneTree
 ## Headless test of the server's integrity checks (docs/netcode.md): runs a
-## dedicated server in this process on Breakwater with twelve hard bots and
+## dedicated server in this process on Breakwater with eight hard bots and
 ## checks that
 ##
-## - a 6v6 of the best bots, which turn as fast as a quick player, raises no
+## - a 4v4 of the best bots, which turn as fast as a quick player, raises no
 ##   flag: no aim snaps onto hits, no stretched view ticks, no stalls;
 ## - a client that floods packets is disconnected;
 ## - a client that sends packets that do not decode is disconnected.
@@ -11,7 +11,7 @@ extends SceneTree
 
 const SERVER_SCENE := "res://scenes/server.tscn"
 const BREAKWATER := "res://scenes/breakwater.tscn"
-const BOTS := 12
+const BOTS := 8
 const SECONDS := 45
 
 var _port := 30000 + OS.get_process_id() % 20000
@@ -49,8 +49,8 @@ func _run() -> void:
 	_check(snaps == 0, "no hit follows a snap, got %d" % snaps)
 	_check(flagged.is_empty(), "no bot is flagged, got %s" % [flagged])
 
-	# SkipKillcam: one byte that decodes, so only the rate stops it.
-	_check(await _abuse(PackedByteArray([6]), 2000), "a client flooding packets is disconnected")
+	# Not ready: one byte that decodes, so only the rate stops it.
+	_check(await _abuse(PackedByteArray([3]), 2000), "a client flooding packets is disconnected")
 	# A hello cut short: never decodes.
 	_check(await _abuse(PackedByteArray([0]), 20), "a client sending garbage is disconnected")
 	_finish()

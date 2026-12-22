@@ -49,10 +49,10 @@ Options go after `--`. A repeated option takes its last value.
 | `--name NAME` | "Shooter server" | The name joining games show (32 bytes at most) |
 | `--map MAP` | `breakwater` | `breakwater` or `arena` |
 | `--mode MODE` | `hardpoint` | `hardpoint`, `snd`, or `dom` (`tdm` for tests); an unknown mode runs Team Deathmatch with a warning |
-| `--score-limit N` | the mode's | Points to win; 0 keeps the mode's own limit |
-| `--time-limit MINUTES` | 10 | Length of a match (0.1 at least) |
+| `--score-limit N` | the mode's | Points to win; 0 keeps the mode's own (none in Domination) |
+| `--time-limit MINUTES` | the mode's | Match clock, or a half's in Domination; 0 keeps the mode's own |
 | `--rounds N` | 6 | Search and Destroy: round wins to take the match |
-| `--bots N` | 0 | Bots that fill the teams; each player who joins takes one's place |
+| `--bots N` | 0 | Bots that fill the teams (at most 8); each player who joins takes one's place |
 | `--bot-skill SKILL` | none | `easy`, `normal`, or `hard` bots that play the match ([bots.md](bots.md)); without it, bots are scripted targets that strafe and fire bursts |
 | `--bot-damage` | off | Scripted bots' bursts hurt players |
 | `--auto-start` | off | Skip the lobby's ready-up |
@@ -72,7 +72,8 @@ menu (L), then a countdown starts the match; after the results, the next
 match counts down by itself. Beside the class menu a panel lists both teams
 (who is ready, and the bots). Its **Switch team** button asks the server for
 the other team (`ClientMessage::SwitchTeam`): a bot there makes way, and the
-bots refill the team left behind. Teams cannot be switched once the match is
+bots refill the team left behind, so it stays 4 v 4. A team of four players
+takes nobody else. Teams cannot be switched once the match is
 under way. Online, the practice targets and the sentry are
 removed and the ammo refill key is off, since the server owns ammo and
 health.

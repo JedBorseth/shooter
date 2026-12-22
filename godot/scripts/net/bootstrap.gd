@@ -16,8 +16,9 @@ extends Node
 ##                                    Joining games see NAME, and ask UDP port
 ##                                    N+1 (or --query-port) for the map first.
 ##                                    Hardpoint to N points (250), Search and
-##                                    Destroy to N rounds (6), Domination to N
-##                                    points (200), or MINUTES (10); "tdm" (Team
+##                                    Destroy to N rounds (6), Domination to the
+##                                    most points after two halves; MINUTES (the
+##                                    mode's own) set the match or half clock; "tdm" (Team
 ##                                    Deathmatch) and the arena map are for
 ##                                    tests. --auto-start skips the lobby's
 ##                                    ready-up.
@@ -163,7 +164,7 @@ func join(target: String, options: Dictionary = {}, arena: PackedScene = null) -
 
 ## Starts a dedicated server in a background process with `options` (`mode`,
 ## "hardpoint", "snd", "dom", or "tdm"; `map`, `bots`, `bot_skill`,
-## `score_limit` (0 for the mode's usual limit), `time_limit` in minutes,
+## `score_limit` and `time_limit` in minutes (0 for the mode's own),
 ## `rounds_to_win`, `name`, `auto_start` to skip the ready-up) and joins it.
 ## The server pauses with the pause menu and answers no queries.
 func start_local_match(options: Dictionary) -> void:
@@ -214,7 +215,7 @@ func local_server_args(options: Dictionary, port: int, pause_file: String) -> Pa
 				"--score-limit",
 				str(int(options.get("score_limit", 0))),
 				"--time-limit",
-				str(float(options.get("time_limit", 10))),
+				str(float(options.get("time_limit", 0))),
 				"--rounds",
 				str(int(options.get("rounds_to_win", 6))),
 			]
@@ -302,11 +303,11 @@ func _start_server(options: Dictionary) -> void:
 	if String(options.get("name", "")) != "":
 		server.server_name = options["name"]
 	server.query_port = int(options.get("query-port", 0))
-	# 0 (or none) keeps the mode's usual limit.
+	# 0 (or none) keeps the mode's own limits.
 	if options.has("score-limit"):
 		server.score_limit = maxi(int(options["score-limit"]), 0)
 	if options.has("time-limit"):
-		server.time_limit_minutes = maxf(float(options["time-limit"]), 0.1)
+		server.time_limit_minutes = maxf(float(options["time-limit"]), 0.0)
 	server.mode = String(options.get("mode", "hardpoint"))
 	if options.has("rounds"):
 		server.rounds_to_win = maxi(int(options["rounds"]), 1)

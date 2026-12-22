@@ -1,20 +1,21 @@
 extends SceneTree
 ## Headless killcam test: starts a dedicated server process with one bot at
-## hard skill, joins it, and faces the bot until it kills us. After
-## each death it checks Call of Duty's respawn killcam: it starts once we
-## have watched our own death for about two seconds, it replays the bot's
-## kill from the bot's eyes (the camera at its eye, its live body hidden, a
-## card naming it), the server holds the respawn until it is over, and
-## everything the replay drew is gone afterwards, the guns its bodies dropped
-## included. A second death is skipped
-## with the use key, and the respawn follows at once.
+## hard skill, joins it, and faces the bot until it kills us. The first death
+## plays no killcam (ranked play has none): we respawn on the mode's delay.
+## The kill that ends the match replays for everyone as the final killcam,
+## from the bot's eyes (the camera at its eye, its live body hidden, a card
+## naming it and the side that won), and everything the replay drew is gone
+## afterwards, the guns its bodies dropped included.
 ## Run from the repo root: godot --headless --path godot --script res://tests/killcam_test.gd
 
 const REMOTE_PLAYER_SCENE := preload("res://scenes/remote_player.tscn")
 ## Seconds of wall time the server process gets to start and let us join.
 const JOIN_SECONDS := 90.0
 ## Seconds to wait for the bot to kill us.
-const DEATH_WAIT := 120
+const DEATH_WAIT := 70
+## Seconds of wall time the whole test may take, under the CI's 300 s limit:
+## past it the test fails and says so rather than being killed.
+const WHOLE_TEST := 260.0
 ## Seconds unfound before we draw the bot with shots (`_wait_for_death`).
 const LURE_AFTER := 8
 
@@ -29,6 +30,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_watch_the_clock()
 	var snd := OS.get_cmdline_user_args().has("--snd")
 	var args := PackedStringArray(
 		[
@@ -48,15 +50,16 @@ func _run() -> void:
 			"--bot-skill",
 			"hard",
 			"--auto-start",
-			# The bot's fourth kill ends the match: the final killcam.
+			# The bot's second kill ends the match: the final killcam.
 			"--score-limit",
-			"4",
+			"2",
 		]
 	)
 	if snd:
-		# Two rounds to win: the bot wiping out our one-player team in round
-		# 1 wins it, and the round winning kill replays for everyone.
-		args.append_array(["--mode", "snd", "--rounds", "2"])
+		# The bot wiping out our one-player team wins it the round, and the
+		# round winning kill replays for everyone. Enough rounds that the
+		# match goes on after it, even if the bot won one while we loaded.
+		args.append_array(["--mode", "snd", "--rounds", "6"])
 	else:
 		args.append_array(["--mode", "tdm"])
 	_server_pid = OS.create_process(OS.get_executable_path(), args)
@@ -100,21 +103,19 @@ func _run() -> void:
 		await _round_winning_kill(player, client)
 		_finish()
 		return
-	await _watch_death(main, player, client, false)
-	await _watch_death(main, player, client, true)
-	await _skip_by_setting(player, client)
-	await _final_killcam(main, player, client)
+	await _plain_death(player, client)
+	await _final_killcam(main, player, client, hud)
 	_finish()
 
 
-## Search and Destroy: no killcam on our death (we would spectate), but the
-## kill that wins the round replays for everyone once it is over, and the
+## Search and Destroy: the kill that wins the round replays for everyone once it is over, and the
 ## next round waits for it.
 func _round_winning_kill(player: FpsPlayer, client: NetClient) -> void:
-	for i in 30 * Engine.physics_ticks_per_second:
-		if String(client.round_info().get("phase", "")) == "live":
-			break
-		await physics_frame
+	await _wait_until(
+		func() -> bool:
+			return String(client.round_info().get("phase", "")) == "live" and player.is_alive(),
+		60.0
+	)
 	var died := await _wait_for_death(player, client)
 	_check(died, "round: the bot kills us")
 	if not died:
@@ -128,11 +129,9 @@ func _round_winning_kill(player: FpsPlayer, client: NetClient) -> void:
 		await physics_frame
 	var lead := (Time.get_ticks_msec() - death_at) / 1000.0
 	_check(
-		String(info.get("kind", "")) == "round",
-		"round: the round winning kill plays, not a respawn killcam: %s" % info
+		String(info.get("kind", "")) == "round", "round: the round winning kill plays: %s" % info
 	)
 	_check(lead < 1.6, "round: it starts after the short lead, %.2f s" % lead)
-	_check(not bool(info.get("skippable", true)), "round: it cannot be skipped")
 	var next_round := false
 	var capture := OS.get_environment("KILLCAM_CAPTURE")
 	for i in 15 * Engine.physics_ticks_per_second:
@@ -150,12 +149,12 @@ func _round_winning_kill(player: FpsPlayer, client: NetClient) -> void:
 
 
 ## The kill that ends the match plays for everyone as the final killcam:
-## after a short lead rather than the death delay, from 5 s before the kill,
+## after a short lead, from 5 s before the kill,
 ## slowed around it, not skippable, with the match HUD out of the way until
 ## it has played, and the results shown after it.
-func _final_killcam(main: Node, player: FpsPlayer, client: NetClient) -> void:
+func _final_killcam(main: Node, player: FpsPlayer, client: NetClient, hud: CanvasLayer) -> void:
 	var died := await _wait_for_death(player, client)
-	_check(died, "final: the bot's fourth kill")
+	_check(died, "final: the bot's second kill")
 	if not died:
 		return
 	var death_at := Time.get_ticks_msec()
@@ -164,20 +163,28 @@ func _final_killcam(main: Node, player: FpsPlayer, client: NetClient) -> void:
 			break
 		await physics_frame
 	var lead := (Time.get_ticks_msec() - death_at) / 1000.0
+	# The replay runs on game time, which falls behind the wall clock on a
+	# loaded machine.
+	var started := Engine.get_physics_frames()
 	var info := client.killcam_info()
 	_check(String(info.get("kind", "")) == "final", "final: the final killcam plays, %s" % info)
 	_check(lead > 0.7 and lead < 1.6, "final: it starts after a short lead, %.2f s" % lead)
-	_check(not bool(info.get("skippable", true)), "final: it cannot be skipped")
 	_check(String(client.match_info().get("phase", "")) == "ended", "final: the match is over")
+	var won: int = client.match_info().winner
+	_check(
+		won >= 0 and won != client.team_of(client.player_id()) and hud.call("_winner") == won,
+		"final: the overlay names the match's winner"
+	)
+	await _replayed_bodies(main, player, client)
 	Input.action_press("interact")
 	await _ticks(2)
 	Input.action_release("interact")
 	_check(client.in_killcam(), "final: the use key does not skip it")
-	var started := Time.get_ticks_msec()
+	var replay_guns := 0
 	# Replay speed over quarter-second windows: progress runs over 7 s.
 	var slowest := 10.0
 	var last_progress := 0.0
-	var window_at := started
+	var window_at := Time.get_ticks_msec()
 	var window_progress := float(client.killcam_info().get("progress", 0.0))
 	for i in 15 * Engine.physics_ticks_per_second:
 		if not client.in_killcam():
@@ -194,8 +201,10 @@ func _final_killcam(main: Node, player: FpsPlayer, client: NetClient) -> void:
 				slowest = minf(slowest, speed)
 			window_at = now
 			window_progress = last_progress
+		replay_guns = maxi(replay_guns, _replay_guns())
 		await physics_frame
-	var length := (Time.get_ticks_msec() - started) / 1000.0
+	_check(replay_guns > 0, "final: our body in the replay drops its gun")
+	var length := float(Engine.get_physics_frames() - started) / Engine.physics_ticks_per_second
 	_check(
 		length > 9.0 and length < 11.5,
 		"final: 7 s of replay, slowed around the kill, then held, took %.2f s" % length
@@ -203,134 +212,63 @@ func _final_killcam(main: Node, player: FpsPlayer, client: NetClient) -> void:
 	_check(slowest < 0.5, "final: it slows down around the kill, slowest %.2f" % slowest)
 	_check(last_progress >= 0.99, "final: it plays to the end")
 	_check(main.get_node_or_null("Killcam") == null, "final: the replay is taken away")
+	_check(_replay_guns() == 0, "final: the guns the replay dropped go with it")
+	var live := client.remote_player(int(info.get("killer", -1)))
+	_check(live != null and live.visible, "final: the live bot shows again")
+	_check(not player.in_killcam(), "final: our own view is back")
 	_check(
 		String(client.match_info().get("phase", "")) == "ended",
 		"final: the results are still up after it"
 	)
 
 
-## With the "Skip killcams" setting on, a death plays no killcam and the
-## respawn follows the death camera.
-func _skip_by_setting(player: FpsPlayer, client: NetClient) -> void:
-	# Autoloads are not names in a test script: reach the node.
-	var settings := root.get_node("Settings")
-	settings.set(&"skip_killcams", true)
+## A death that ends nothing: no killcam, and we respawn on the mode's delay
+## (3 s in the test mode).
+func _plain_death(player: FpsPlayer, client: NetClient) -> void:
 	var died := await _wait_for_death(player, client)
-	_check(died, "skip setting: the bot kills us")
-	if died:
-		var death_at := Time.get_ticks_msec()
-		var played := false
-		for i in 6 * Engine.physics_ticks_per_second:
-			played = played or client.in_killcam()
-			if player.is_alive():
-				break
-			await physics_frame
-		var wait := (Time.get_ticks_msec() - death_at) / 1000.0
-		_check(not played, "skip setting: no killcam plays")
-		_check(
-			player.is_alive() and wait < 3.5,
-			"skip setting: we respawn after the death camera, %.2f s" % wait
-		)
-	settings.set(&"skip_killcams", false)
-
-
-## Waits for the bot to kill us, then checks the killcam that follows.
-## With `skip`, presses the use key once it starts.
-func _watch_death(main: Node, player: FpsPlayer, client: NetClient, skip: bool) -> void:
-	var label := "second death" if skip else "first death"
-	var died := await _wait_for_death(player, client)
-	_check(died, "%s: the bot kills us" % label)
+	_check(died, "death: the bot kills us")
 	if not died:
 		return
-	var death_at := Time.get_ticks_msec()
-
-	var started_at := -1
-	for i in 5 * Engine.physics_ticks_per_second:
-		if client.in_killcam():
-			started_at = Time.get_ticks_msec()
-			break
-		await physics_frame
-	_check(started_at > 0, "%s: a killcam plays" % label)
-	if started_at < 0:
-		return
-	var delay := (started_at - death_at) / 1000.0
-	_check(
-		delay > 1.5 and delay < 3.0,
-		"%s: it starts after watching our death for about 2 s, took %.2f s" % [label, delay]
+	# Timed on the match clock, which the server's ticks run: on a loaded
+	# machine they fall behind the wall clock.
+	var died_at := float(client.match_info().seconds_left)
+	var seen := [false]
+	await _wait_until(
+		func() -> bool:
+			seen[0] = seen[0] or client.in_killcam()
+			return player.is_alive(),
+		20.0
 	)
+	var wait := died_at - float(client.match_info().seconds_left)
+	_check(not seen[0], "death: no killcam plays")
+	_check(
+		player.is_alive() and wait > 2.5 and wait < 3.8,
+		"death: we respawn on the mode's delay, %.2f s" % wait
+	)
+
+
+## The replay draws its own copies of the players, seen from the killer's eye,
+## while the live ones hide.
+func _replayed_bodies(main: Node, player: FpsPlayer, client: NetClient) -> void:
 	var info := client.killcam_info()
 	var killer := int(info.get("killer", -1))
-	_check(String(info.get("kind", "")) == "respawn", "%s: it is a respawn killcam" % label)
-	_check(killer >= 200, "%s: the bot is the killer, got %d" % [label, killer])
-	_check(String(info.get("weapon", "")) != "", "%s: the card names the weapon" % label)
-	_check(String(info.get("killer_name", "")) != "", "%s: the card names the killer" % label)
-	_check(bool(info.get("skippable", false)), "%s: it can be skipped" % label)
-	_check(player.in_killcam(), "%s: the player shows the killer's view" % label)
-
+	_check(killer >= 200, "final: the bot is the killer, got %d" % killer)
+	_check(String(info.get("weapon", "")) != "", "final: the card names the weapon")
+	_check(String(info.get("killer_name", "")) != "", "final: the card names the killer")
+	_check(player.in_killcam(), "final: the player shows the killer's view")
 	await _ticks(30)
 	var copy := main.get_node_or_null("Killcam/KillcamPlayer%d" % killer) as RemotePlayer
-	_check(copy != null, "%s: the replay draws its own copy of the killer" % label)
+	_check(copy != null, "final: the replay draws its own copy of the killer")
 	var live := client.remote_player(killer)
-	_check(live != null and not live.visible, "%s: the live bot hides under the replay" % label)
+	_check(live != null and not live.visible, "final: the live bot hides under the replay")
 	if copy != null:
 		var camera := player.get_node("Camera") as Camera3D
 		var eye := copy.feet() + Vector3.UP * copy.eye_height()
-		_check(
-			camera.global_position.distance_to(eye) < 0.2,
-			(
-				"%s: the camera is at the killer's eye, %.2f m away"
-				% [label, camera.global_position.distance_to(eye)]
-			)
-		)
-		_check(not copy.soldier().visible, "%s: the killer's own body hides" % label)
-	# KILLCAM_CAPTURE=dir saves what the killcam looks like (needs a GPU).
-	var capture := OS.get_environment("KILLCAM_CAPTURE")
-	if capture != "" and not skip:
-		for shot in 3:
-			await _ticks(40)
-			var image := root.get_viewport().get_texture().get_image()
-			image.save_png(capture.path_join("killcam_%d.png" % shot))
+		var off := camera.global_position.distance_to(eye)
+		_check(off < 0.2, "final: the camera is at the killer's eye, %.2f m away" % off)
+		_check(not copy.soldier().visible, "final: the killer's own body hides")
 	var me := main.get_node_or_null("Killcam/KillcamPlayer%d" % client.player_id())
-	_check(me != null, "%s: the replay draws us too" % label)
-
-	if skip:
-		Input.action_press("interact")
-		await _ticks(2)
-		Input.action_release("interact")
-		await _ticks(2)
-		_check(not client.in_killcam(), "%s: the use key skips it" % label)
-		var skipped_at := Time.get_ticks_msec()
-		for i in 5 * Engine.physics_ticks_per_second:
-			if player.is_alive():
-				break
-			await physics_frame
-		var wait := (Time.get_ticks_msec() - skipped_at) / 1000.0
-		_check(player.is_alive(), "%s: we respawn after skipping" % label)
-		_check(wait < 1.5, "%s: the respawn follows the skip at once, %.2f s" % [label, wait])
-	else:
-		var respawned_in_killcam := false
-		var replay_guns := 0
-		for i in 10 * Engine.physics_ticks_per_second:
-			if not client.in_killcam():
-				break
-			if player.is_alive():
-				respawned_in_killcam = true
-			replay_guns = maxi(replay_guns, _replay_guns())
-			await physics_frame
-		_check(replay_guns > 0, "%s: our body in the replay drops its gun" % label)
-		var length := (Time.get_ticks_msec() - started_at) / 1000.0
-		_check(not respawned_in_killcam, "%s: the server holds the respawn" % label)
-		_check(length > 4.0 and length < 5.5, "%s: it plays 4.5 s, played %.2f s" % [label, length])
-		for i in 3 * Engine.physics_ticks_per_second:
-			if player.is_alive():
-				break
-			await physics_frame
-		_check(player.is_alive(), "%s: we respawn once it is over" % label)
-	await _ticks(10)
-	_check(main.get_node_or_null("Killcam") == null, "%s: the replay is taken away" % label)
-	_check(_replay_guns() == 0, "%s: the guns the replay dropped go with it" % label)
-	_check(live != null and live.visible, "%s: the live bot shows again" % label)
-	_check(not player.in_killcam(), "%s: our own view is back" % label)
+	_check(me != null, "final: the replay draws us too")
 
 
 ## Guns lying that a killcam's replay dropped.
@@ -349,7 +287,10 @@ func _wait_for_death(player: FpsPlayer, client: NetClient) -> bool:
 	var ids := client.remote_ids()
 	var rate := Engine.physics_ticks_per_second
 	var died := false
-	for i in DEATH_WAIT * rate:
+	var until := Time.get_ticks_msec() + DEATH_WAIT * 1000
+	var i := -1
+	while Time.get_ticks_msec() < until:
+		i += 1
 		if not player.is_alive():
 			died = true
 			break
@@ -392,6 +333,16 @@ func _check(condition: bool, label: String) -> void:
 	print("%s %s" % ["PASS" if condition else "FAIL", label])
 	if not condition:
 		_failures.append(label)
+
+
+## Ends the test on the wall clock: a SceneTreeTimer runs slow on a machine
+## that cannot keep up its frames.
+func _watch_the_clock() -> void:
+	var until := Time.get_ticks_msec() + int(WHOLE_TEST * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await process_frame
+	_check(false, "the test finishes in %.0f s" % WHOLE_TEST)
+	_finish()
 
 
 func _finish() -> void:

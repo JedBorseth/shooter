@@ -61,6 +61,7 @@ var _built_holder := ""
 var _was_running := false
 var _warned_for := -1
 var _last_active := -1
+var _last_live := true
 var _last_holder := "neutral"
 var _pulse := 0.0
 ## Outline textures by zone index ([albedo, emission]); they depend only on
@@ -294,8 +295,14 @@ func _announce(info: Dictionary) -> void:
 			_say("HARDPOINT ONLINE", NEUTRAL)
 		_last_active = active
 		_last_holder = holder
+		_last_live = info.live
 		_warned_for = -1
 		return
+	if info.live != _last_live:
+		# The match's first zone goes live a while after the start.
+		if info.live and playing:
+			_say("HARDPOINT ONLINE", NEUTRAL)
+		_last_live = info.live
 	if holder != _last_holder:
 		if playing:
 			match holder:
@@ -311,7 +318,8 @@ func _announce(info: Dictionary) -> void:
 						_say("HARDPOINT LOST", TeamColours.enemy, PITCH_BAD)
 		_last_holder = holder
 	var left: float = info.seconds_to_move
-	if playing and left > 0.0 and left <= WARN_SECONDS and _warned_for != active:
+	var warn: bool = info.live and left > 0.0 and left <= WARN_SECONDS
+	if playing and warn and _warned_for != active:
 		_warned_for = active
 		_say("HARDPOINT MOVING IN %d" % int(ceil(left)), NEUTRAL)
 
@@ -349,10 +357,10 @@ func _draw_markers() -> void:
 	var holder: String = info.holder
 	var left: float = info.seconds_to_move
 	var marks: Array = []
-	if left > 0.0 and left <= WARN_SECONDS and zones.size() > 1:
+	if info.live and left > 0.0 and left <= WARN_SECONDS and zones.size() > 1:
 		marks.append(_mark(camera, zones[info.next], "NEXT", "neutral", 0.55))
 	if not _in_zone(zone):
-		var label := "CAPTURE"
+		var label := "CAPTURE" if info.live else "NEXT"
 		match holder:
 			"ally":
 				label = "DEFEND"
@@ -417,7 +425,9 @@ func _draw_strip() -> void:
 		var seconds := int(ceil(left))
 		clock = "%d:%02d" % [seconds / 60, seconds % 60]
 	var status := ""
-	if _in_zone(zone):
+	if not info.live:
+		status = "GOES LIVE"
+	elif _in_zone(zone):
 		match holder:
 			"ally":
 				status = "HOLDING"
@@ -435,7 +445,7 @@ func _draw_strip() -> void:
 				status = "CONTESTED"
 			_:
 				status = "UNCLAIMED"
-	var moving := left > 0.0 and left <= WARN_SECONDS
+	var moving: bool = info.live and left > 0.0 and left <= WARN_SECONDS
 	if moving and zones.size() > 1:
 		var next: Dictionary = zones[info.next]
 		status = "MOVING TO %s" % String(next.name).to_upper()

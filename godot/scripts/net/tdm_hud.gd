@@ -69,8 +69,10 @@ var _chat_team := false
 var _opened_for_lobby := false
 ## "hardpoint", "snd", "dom", or "tdm", as the server last said.
 var _mode := ""
-## The period last called out ("regulation", "second_half", or "overtime").
+## The period last called out ("regulation" or "second_half").
 var _period := "regulation"
+## The match phase last seen, to clear the feed when a match starts.
+var _phase := ""
 
 
 func _ready() -> void:
@@ -116,6 +118,11 @@ func _process(delta: float) -> void:
 	if info.mode != _mode:
 		_mode = info.mode
 		_refresh_board()
+	if phase != _phase:
+		# Nothing from the warm-up or the last match carries into this one.
+		if phase == "countdown" or phase == "playing":
+			_feed.clear()
+		_phase = phase
 	_hide_own_score()
 	var snd: bool = info.mode == "snd"
 	# The score block steps aside for the scoreboard and the results.
@@ -127,10 +134,6 @@ func _process(delta: float) -> void:
 	_update_team_bar(info)
 	_score.clock = _clock_text(phase, info.seconds_left)
 	_score.calm = false
-	if phase == "playing" and info.get("period", "") == "overtime":
-		# Hardpoint's overtime has no clock: it lasts while the team behind
-		# is on the hill.
-		_score.clock = "OVERTIME"
 	_check_period(phase, info)
 	if snd and phase == "playing":
 		# The round's clock, while it runs.
@@ -217,7 +220,10 @@ func _update_team_bar(info: Dictionary) -> void:
 		return
 	var ours := scores[my_team]
 	var theirs := scores[1 - my_team]
-	var limit := float(maxi(int(info.score_limit), 1))
+	# Without a limit (Domination) the bars compare the two scores.
+	var limit := float(info.score_limit)
+	if limit <= 0.0:
+		limit = float(maxi(maxi(ours, theirs), 1))
 	_score.rows = [
 		{"value": str(ours), "fill": ours / limit, "colour": TeamColours.ally, "ours": true},
 		{"value": str(theirs), "fill": theirs / limit, "colour": TeamColours.enemy},
@@ -341,11 +347,10 @@ func _team_colour(id: int) -> Color:
 	return TeamColours.of(client.team_of(id) == client.match_info().my_team)
 
 
-# --- Halftime and overtime -------------------------------------------------------
+# --- Halftime ------------------------------------------------------------------
 
 
-## Calls out a new period of play: halftime's side swap and overtime, with
-## what it means for us in this mode.
+## Calls out halftime's side swap.
 func _check_period(phase: String, info: Dictionary) -> void:
 	var period: String = info.get("period", "regulation")
 	if phase != "playing":
@@ -354,24 +359,8 @@ func _check_period(phase: String, info: Dictionary) -> void:
 	if period == _period:
 		return
 	_period = period
-	match period:
-		"second_half":
-			_show_callout("HALFTIME", "Switching sides", MenuStyle.TEXT)
-		"overtime":
-			_show_callout("OVERTIME", _overtime_detail(info), MenuStyle.TEXT)
-
-
-func _overtime_detail(info: Dictionary) -> String:
-	match info.mode:
-		"hardpoint":
-			var scores: PackedInt32Array = info.scores
-			var mine: int = info.my_team
-			if mine < 0 or mine >= scores.size():
-				return "Until the team behind leaves the zone"
-			if scores[mine] > scores[1 - mine]:
-				return "Clear the zone to win"
-			return "Stay in the zone"
-	return ""
+	if period == "second_half":
+		_show_callout("HALFTIME", "Switching sides", MenuStyle.TEXT)
 
 
 func _show_callout(text: String, sub: String, colour := Color.WHITE) -> void:

@@ -20,8 +20,8 @@
 //! have to defuse.
 //!
 //! Each round won is a point for the match ([`MatchState`](crate::tdm::MatchState)
-//! keeps the score); the first team to [`SndRules::rounds_to_win`] wins it. The
-//! teams swap sides once, at halftime.
+//! keeps the score); the first team to [`SndRules::rounds_to_win`] wins it,
+//! however close the other is. The teams swap sides after every round.
 //!
 //! The server runs this; clients only show what it sends
 //! (`net::protocol::GameEvent::Round`).
@@ -66,28 +66,16 @@ impl Default for SndRules {
         Self {
             rounds_to_win: 6,
             freeze: 5.0,
-            round_time: 105.0,
+            round_time: 90.0,
             round_end: 6.0,
-            // Call of Duty arms in 5 s; this project chose 4 s and a 7 s
-            // defuse (Call of Duty: 5 s, 7.5 s in competitive settings). The
-            // 45 s fuse is Call of Duty's in every era. See
-            // docs/search-and-destroy.md.
-            plant_time: 4.0,
-            defuse_time: 7.0,
+            // The league's times (docs/search-and-destroy.md).
+            plant_time: 5.0,
+            defuse_time: 7.5,
             fuse: 45.0,
             pickup_radius: 1.2,
             defuse_radius: 1.6,
             reach_height: 1.6,
         }
-    }
-}
-
-impl SndRules {
-    /// Rounds played before the teams swap sides: one short of the rounds to
-    /// win, so a 6-round match swaps after round 5 and both teams attack
-    /// five times before a decider.
-    pub fn halftime_after(&self) -> u32 {
-        self.rounds_to_win.saturating_sub(1).max(1)
     }
 }
 
@@ -119,9 +107,9 @@ pub enum RoundTransition {
     Live,
     /// The round is decided: score it for `winner`.
     Over { winner: Team, reason: RoundEnd },
-    /// The next round begins with its freeze: put everyone back at their
-    /// side. `swapped` when the teams just changed sides (halftime).
-    Next { swapped: bool },
+    /// The next round begins with its freeze and the teams on each other's
+    /// sides: put everyone back at theirs.
+    Next,
 }
 
 /// Players on one team, and how many of them are alive.
@@ -132,10 +120,11 @@ pub struct Headcount {
 }
 
 impl Headcount {
-    /// Everyone on the team is dead. A team with nobody on it is never wiped
-    /// out, so a round with one side empty runs to the clock.
-    pub fn wiped_out(self) -> bool {
-        self.players > 0 && self.alive == 0
+    /// Nobody on the team is alive, and it `fielded` someone this round. A
+    /// team that never had anyone is not wiped out, so a round against
+    /// nobody runs to the clock; one whose last player left is.
+    fn wiped_out(self, fielded: bool) -> bool {
+        (fielded || self.players > 0) && self.alive == 0
     }
 }
 
@@ -150,6 +139,8 @@ pub struct RoundState {
     pub attackers: Team,
     /// The charge is planted: `time_left` is its fuse.
     pub planted: bool,
+    /// The teams that had someone alive as the round went live.
+    pub fielded: [bool; TEAM_COUNT],
 }
 
 impl RoundState {
@@ -161,6 +152,7 @@ impl RoundState {
             time_left: rules.freeze,
             attackers: 0,
             planted: false,
+            fielded: [false; TEAM_COUNT],
         }
     }
 
@@ -205,6 +197,10 @@ impl RoundState {
         dt: f32,
         teams: [Headcount; TEAM_COUNT],
     ) -> Option<RoundTransition> {
+        let wiped_out = |team: Team| {
+            let i = usize::from(team);
+            teams[i].wiped_out(self.fielded[i])
+        };
         match self.phase {
             RoundPhase::Freeze => {
                 self.time_left -= dt;
@@ -212,6 +208,7 @@ impl RoundState {
                     return None;
                 }
                 self.phase = RoundPhase::Live;
+                self.fielded = teams.map(|t| t.alive > 0);
                 self.time_left = rules.round_time;
                 Some(RoundTransition::Live)
             }
@@ -220,10 +217,10 @@ impl RoundState {
                 // die in the same moment, the defenders take the round. Once
                 // the charge is planted, wiping out the attackers is not
                 // enough: it still has to be defused.
-                if !self.planted && teams[usize::from(self.attackers)].wiped_out() {
+                if !self.planted && wiped_out(self.attackers) {
                     return Some(self.end(rules, self.defenders(), RoundEnd::Eliminated));
                 }
-                if teams[usize::from(self.defenders())].wiped_out() {
+                if wiped_out(self.defenders()) {
                     return Some(self.end(rules, self.attackers, RoundEnd::Eliminated));
                 }
                 self.time_left -= dt;
@@ -241,15 +238,12 @@ impl RoundState {
                 if self.time_left > 0.0 {
                     return None;
                 }
-                let swapped = self.number == rules.halftime_after();
-                if swapped {
-                    self.attackers = self.defenders();
-                }
+                self.attackers = self.defenders();
                 self.number += 1;
                 self.phase = RoundPhase::Freeze;
                 self.time_left = rules.freeze;
                 self.planted = false;
-                Some(RoundTransition::Next { swapped })
+                Some(RoundTransition::Next)
             }
         }
     }
@@ -758,43 +752,82 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_team_is_never_wiped_out() {
+    fn a_team_nobody_ever_played_for_is_not_wiped_out() {
+        const ALONE: [Headcount; 2] = [
+            Headcount {
+                players: 2,
+                alive: 2,
+            },
+            Headcount {
+                players: 0,
+                alive: 0,
+            },
+        ];
         let mut state = RoundState::first(&rules());
-        run(&mut state, 1.05, FULL);
-        assert!(run(&mut state, 5.0, [team(2, 2), team(0, 0)]).is_empty());
+        run(&mut state, 1.05, ALONE);
+        assert!(run(&mut state, 5.0, ALONE).is_empty());
     }
 
     #[test]
-    fn rounds_follow_each_other_and_swap_sides_at_halftime() {
+    fn a_team_whose_last_player_disconnects_loses_the_round() {
+        // Two of three dead, and the last one leaves.
+        let mut state = RoundState::first(&rules());
+        run(&mut state, 1.05, FULL);
+        assert!(run(&mut state, 1.0, [team(3, 3), team(3, 1)]).is_empty());
+        let eliminated = |winner| {
+            Some(RoundTransition::Over {
+                winner,
+                reason: RoundEnd::Eliminated,
+            })
+        };
+        assert_eq!(
+            state.tick(&rules(), 0.1, [team(3, 3), team(2, 0)]),
+            eliminated(0)
+        );
+        // The whole team leaves at once.
+        let mut state = RoundState::first(&rules());
+        run(&mut state, 1.05, FULL);
+        assert_eq!(
+            state.tick(&rules(), 0.1, [team(0, 0), team(3, 3)]),
+            eliminated(1)
+        );
+    }
+
+    #[test]
+    fn sides_switch_every_round() {
         let rules = rules();
-        assert_eq!(rules.halftime_after(), 2);
         let mut state = RoundState::first(&rules);
-        assert_eq!(state.side_of(0), 0);
-        assert_eq!(state.side_of(1), 1);
-        let mut swaps = Vec::new();
-        for _ in 0..3 {
+        assert_eq!((state.side_of(0), state.side_of(1)), (0, 1));
+        let mut attackers = vec![state.attackers];
+        for _ in 0..4 {
             run(&mut state, 1.05, FULL);
             state.tick(&rules, 0.1, [team(3, 0), team(3, 3)]);
-            for transition in run(&mut state, 2.05, FULL) {
-                if let RoundTransition::Next { swapped } = transition {
-                    swaps.push((state.number, swapped));
-                }
-            }
+            let out = run(&mut state, 2.05, FULL);
+            assert_eq!(out, vec![RoundTransition::Next]);
+            attackers.push(state.attackers);
         }
-        assert_eq!(swaps, vec![(2, false), (3, true), (4, false)]);
-        assert_eq!(state.attackers, 1);
-        assert_eq!(state.side_of(1), 0);
+        assert_eq!(attackers, [0, 1, 0, 1, 0]);
+        assert_eq!(state.number, 5);
         assert_eq!(state.phase, RoundPhase::Freeze);
     }
 
     #[test]
-    fn halftime_is_never_round_zero() {
-        let rules = SndRules {
-            rounds_to_win: 1,
-            ..SndRules::default()
+    fn six_rounds_win_the_match_even_by_one() {
+        use crate::tdm::{MatchRules, MatchState, Mode, Phase, Transition};
+        let rules = MatchRules::for_mode(Mode::SearchAndDestroy);
+        assert_eq!(rules.score_limit, SndRules::default().rounds_to_win);
+        let mut state = MatchState {
+            phase: Phase::Playing,
+            scores: [5, 5],
+            ..MatchState::default()
         };
-        assert_eq!(rules.halftime_after(), 1);
+        assert_eq!(
+            state.add_points(&rules, 1, 1),
+            Some(Transition::Ended { winner: Some(1) })
+        );
+        assert_eq!(state.scores, [5, 6]);
     }
+
     #[test]
     fn a_planted_charge_turns_the_clock_into_its_fuse() {
         let rules = rules();
@@ -1112,7 +1145,7 @@ mod tests {
         );
         hold(&mut charge, &cx, 6.5, &[player(5, 1, 11.0, true)]);
         assert!(charge.planted().is_some(), "6.5 s again is still short");
-        hold(&mut charge, &cx, 0.5, &[player(5, 1, 11.0, true)]);
+        hold(&mut charge, &cx, 1.1, &[player(5, 1, 11.0, true)]);
         assert!(matches!(charge.state, ChargeState::Defused { .. }));
     }
 
@@ -1143,6 +1176,172 @@ mod tests {
         let before = charge;
         charge.detonate();
         assert_eq!(charge, before);
+    }
+
+    // --- The charge and the round clock together -----------------------------
+
+    /// One server tick of a live round: the charge first, then the clock and
+    /// the headcounts, so what finishes on a clock's last tick still counts.
+    fn step(
+        round: &mut RoundState,
+        charge: &mut Charge,
+        rules: &SndRules,
+        players: &[ChargePlayer],
+    ) -> Option<RoundTransition> {
+        let cx = ChargeContext {
+            attackers: round.attackers,
+            live: round.live(),
+            ..cx(rules)
+        };
+        let mut events = Vec::new();
+        charge.tick(&cx, TICK, players, &mut events);
+        for event in events {
+            match event {
+                ChargeEvent::Planted { .. } => round.plant(rules),
+                ChargeEvent::Defused { .. } => return round.defuse(rules),
+                _ => {}
+            }
+        }
+        let count = |t: Team| {
+            let team = players.iter().filter(|p| p.team == t);
+            Headcount {
+                players: team.clone().count() as u32,
+                alive: team.filter(|p| p.alive).count() as u32,
+            }
+        };
+        round.tick(rules, TICK, [count(0), count(1)])
+    }
+
+    /// A live round whose clock runs out on the `ticks`th tick from now (set
+    /// to half a tick before, so rounding cannot move it).
+    fn live_round(ticks: u32) -> RoundState {
+        RoundState {
+            phase: RoundPhase::Live,
+            time_left: (ticks as f32 - 0.5) * TICK,
+            fielded: [true; 2],
+            ..RoundState::first(&SndRules::default())
+        }
+    }
+
+    fn ticks(seconds: f32) -> u32 {
+        (seconds / TICK).round() as u32
+    }
+
+    #[test]
+    fn a_plant_that_finishes_as_the_round_expires_counts() {
+        let rules = SndRules::default();
+        let everyone = [player(1, 0, 10.0, true), player(5, 1, -10.0, false)];
+        // The plant's last tick is the clock's last tick.
+        let plant = ticks(rules.plant_time);
+        let mut round = live_round(plant);
+        let mut charge = carried_by(1, 10.0);
+        for i in 0..plant {
+            assert_eq!(
+                step(&mut round, &mut charge, &rules, &everyone),
+                None,
+                "{i}"
+            );
+        }
+        assert!(round.planted);
+        assert!((round.time_left - rules.fuse).abs() < 0.02);
+        // One tick less on the clock: time runs out on the plant.
+        let mut round = live_round(plant - 1);
+        let mut charge = carried_by(1, 10.0);
+        let over = (0..plant).find_map(|_| step(&mut round, &mut charge, &rules, &everyone));
+        assert_eq!(
+            over,
+            Some(RoundTransition::Over {
+                winner: 1,
+                reason: RoundEnd::Time
+            })
+        );
+        assert!(charge.planted().is_none());
+    }
+
+    #[test]
+    fn a_defuse_that_finishes_on_the_bombs_last_tick_wins() {
+        let rules = SndRules::default();
+        let everyone = [player(1, 0, -10.0, false), player(5, 1, 11.0, true)];
+        let defuse = ticks(rules.defuse_time);
+        for (left, reason, winner) in [
+            (defuse, RoundEnd::Defused, 1),
+            (defuse - 1, RoundEnd::Detonated, 0),
+        ] {
+            let mut round = live_round(left);
+            round.planted = true;
+            let mut charge = planted_at_a();
+            let over = (0..defuse).find_map(|_| step(&mut round, &mut charge, &rules, &everyone));
+            assert_eq!(over, Some(RoundTransition::Over { winner, reason }));
+        }
+    }
+
+    #[test]
+    fn the_last_attacker_dying_after_the_plant_leaves_the_bomb_to_defuse() {
+        let rules = SndRules::default();
+        let mut dead = player(1, 0, 10.0, false);
+        dead.alive = false;
+        let mut round = live_round(ticks(rules.fuse));
+        round.planted = true;
+        let mut charge = planted_at_a();
+        // Nobody defuses: it goes off for the dead team.
+        let idle = [dead, player(5, 1, -10.0, false)];
+        let over = (0..=ticks(rules.fuse))
+            .find_map(|_| step(&mut round, &mut charge, &rules, &idle))
+            .unwrap();
+        assert_eq!(
+            over,
+            RoundTransition::Over {
+                winner: 0,
+                reason: RoundEnd::Detonated
+            }
+        );
+        // The last defender dying with them loses the round at once.
+        let mut round = live_round(ticks(rules.fuse));
+        round.planted = true;
+        let mut both = [dead, player(5, 1, 11.0, true)];
+        let mut charge = planted_at_a();
+        assert_eq!(step(&mut round, &mut charge, &rules, &both), None);
+        both[1].alive = false;
+        assert_eq!(
+            step(&mut round, &mut charge, &rules, &both),
+            Some(RoundTransition::Over {
+                winner: 0,
+                reason: RoundEnd::Eliminated
+            })
+        );
+    }
+
+    #[test]
+    fn a_player_who_disconnects_mid_round_drops_the_bomb_or_the_defuse() {
+        let rules = SndRules::default();
+        let mut round = live_round(ticks(60.0));
+        let mut charge = carried_by(1, 10.0);
+        let carrier = player(1, 0, 10.0, true);
+        let mate = player(2, 0, 0.0, false);
+        let defender = player(5, 1, 11.0, true);
+        for _ in 0..120 {
+            step(&mut round, &mut charge, &rules, &[carrier, mate, defender]);
+        }
+        assert_eq!(charge.user(), Some(1));
+        // The carrier leaves a second into the plant: play goes on, and a
+        // teammate can fetch the bomb.
+        assert_eq!(
+            step(&mut round, &mut charge, &rules, &[mate, defender]),
+            None
+        );
+        assert!(matches!(charge.state, ChargeState::Dropped { .. }));
+        assert_eq!(charge.user(), None);
+        // A defuser who leaves stops the defuse, and the next starts over.
+        let mut charge = planted_at_a();
+        round.planted = true;
+        for _ in 0..600 {
+            step(&mut round, &mut charge, &rules, &[mate, defender]);
+        }
+        assert_eq!(charge.user(), Some(5));
+        let other = player(6, 1, 10.5, true);
+        step(&mut round, &mut charge, &rules, &[mate, other]);
+        assert_eq!(charge.user(), Some(6));
+        assert!(charge.using.is_some_and(|u| u.held <= TICK * 1.5));
     }
 
     #[test]

@@ -747,7 +747,6 @@ def sting(kind: str) -> np.ndarray:
         "time_warning": 1.1,
         "hardpoint_call": 0.7,
         "halftime": 1.9,
-        "overtime": 2.1,
     }[kind]
     n = int(seconds * RATE)
     t = np.arange(n) / RATE
@@ -806,16 +805,6 @@ def sting(kind: str) -> np.ndarray:
         at(brass(t, [73.4, 110.0, 146.8, 220.0], 0.2, 0.9, 2_600), 0.0, 0.38)
         at(drum_hit(t, 49, 0.5), 0.55, 0.85)
         at(modal(np.random.default_rng(5), n, [587, 880, 1_318], 0.6), 0.55, 0.1)
-    elif kind == "overtime":
-        # Overtime: a riser into a hard double hit and a tense brass cluster
-        # (a minor second on top), with the time warning's pulse under it.
-        at(riser(t, 0.6), 0.0, 0.35)
-        at(drum_hit(t, 55, 0.4), 0.6)
-        at(drum_hit(t, 55, 0.4), 0.78, 0.9)
-        at(brass(t, [73.4, 146.8, 220.0, 233.1], 0.15, 0.8, 3_000), 0.6, 0.38)
-        for k in range(3):
-            gate = np.clip(np.minimum(t / 0.004, (0.1 - t) / 0.01), 0, 1)
-            at(np.sin(2 * np.pi * 1_320 * t) * gate, 1.1 + 0.22 * k, 0.18)
     fade = int(0.08 * RATE)
     x[-fade:] *= np.linspace(1, 0, fade)
     stereo = np.stack([x, np.roll(x, int(0.0007 * RATE))], axis=1)
@@ -1008,10 +997,9 @@ def stings_and_world() -> None:
 
 
 def mode_stings() -> None:
-    """The halftime and overtime stings, in audio/ui/ (only these, so the
-    older stings are not rewritten)."""
-    for kind in ("halftime", "overtime"):
-        write_ogg(UI / f"{kind}.ogg", sting(kind))
+    """The halftime sting, in audio/ui/ (only this, so the older stings are
+    not rewritten)."""
+    write_ogg(UI / "halftime.ogg", sting("halftime"))
     print("  audio/ui: mode stings")
 
 
@@ -1029,7 +1017,7 @@ def main() -> None:
     sub.add_parser("bullets", help="bullet cracks, whizzes, ricochets, and layered impacts")
     sub.add_parser("player", help="hit and kill markers, health, and body sounds")
     sub.add_parser("stings", help="match stings and world one-shots")
-    sub.add_parser("mode-stings", help="halftime and overtime stings")
+    sub.add_parser("mode-stings", help="halftime sting")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")
     args = parser.parse_args()
     if args.command == "glass":

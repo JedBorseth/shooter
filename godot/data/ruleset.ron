@@ -1,0 +1,30 @@
+// What the ranked game does not offer. The server refuses a class that uses
+// anything named here, Create-a-Class hides it, and no default or bot class
+// may carry it (rust/sim/src/ruleset.rs). To allow an item again, delete its
+// line: its data, model, sounds and rules are all still in the game.
+//
+// Follows the Modern Warfare 4 CDL Competitive Settings V1.0 as reported by
+// https://neuralboost.gg/blog/modern-warfare-4-cdl-rules-maps-modes-and-banned-items
+// (2026-11-19, a secondary source). docs/create-a-class.md gives the reasons.
+(
+    // Weapon file names (godot/data/weapons).
+    weapons: [
+        "lsw6", // light machine gun
+        "dm7", // marksman rifle
+        "m870", // shotgun
+        "sg12", // shotgun
+        "rl4", // launcher
+    ],
+    attachments: [],
+    equipment: [
+        "flash",
+    ],
+    perks: [
+        "scavenger",
+        "cold_blooded",
+        "tactical_mask", // only acts on flashbangs
+    ],
+    wildcards: [
+        "overkill", // two primaries
+    ],
+)

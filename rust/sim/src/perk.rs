@@ -249,11 +249,16 @@ impl Perks {
         Perk::ALL.into_iter().filter(move |p| self.has(*p))
     }
 
-    /// One perk of each tier, each chosen by `pick(n)` (an index below `n`
-    /// after wrapping), as a bot's class takes.
+    /// One perk of each tier the ranked rules allow, each chosen by
+    /// `pick(n)` (an index below `n` after wrapping), as a bot's class takes.
     pub fn one_per_tier(mut pick: impl FnMut(usize) -> usize) -> Self {
         Tier::ALL.into_iter().fold(Self::NONE, |set, tier| {
-            let list: Vec<Perk> = Perk::of_tier(tier).collect();
+            let list: Vec<Perk> = Perk::of_tier(tier)
+                .filter(|perk| crate::ruleset::ranked().perk(*perk))
+                .collect();
+            if list.is_empty() {
+                return set;
+            }
             set.with(list[pick(list.len()) % list.len()])
         })
     }
@@ -432,6 +437,7 @@ mod tests {
             for tier in Tier::ALL {
                 assert_eq!(set.in_tier(tier), 1);
             }
+            assert!(set.iter().all(|p| crate::ruleset::ranked().perk(p)));
         }
     }
 

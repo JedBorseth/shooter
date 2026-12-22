@@ -21,7 +21,7 @@
 use glam::Vec3;
 
 use super::Site;
-use crate::rng;
+use crate::{fmath, rng};
 
 /// Metres around a site where a sighting of an enemy or a teammate's death
 /// counts as the site being held.
@@ -219,9 +219,85 @@ pub fn staging_point(site: &Site, from: Vec3) -> Vec3 {
     Vec3::new(at.x, floor, at.z)
 }
 
+/// How far from the planted charge attackers hold their spots, in metres:
+/// off it, so one grenade or push does not take them all, and close enough
+/// to stop a defuse.
+pub const GUARD_RING: (f32, f32) = (5.0, 10.0);
+
+/// Where attacker `id` holds after the plant: its own spot on the ring around
+/// the charge at `at`, the same one for the whole fuse.
+pub fn guard_point(at: Vec3, id: u8, round_seed: u32) -> Vec3 {
+    let roll = |k: u32| rng::unit(rng::hash(round_seed, u32::from(id)), k);
+    let (sin, cos) = fmath::sin_cos(roll(61) * std::f32::consts::TAU);
+    let reach = GUARD_RING.0 + roll(62) * (GUARD_RING.1 - GUARD_RING.0);
+    at + Vec3::new(cos * reach, 0.0, sin * reach)
+}
+
+/// Points on the ring round a charge planted at `at` to try as spots to hold
+/// it from: [`GUARD_TRIES`] of them, going round it twice, near and far.
+pub fn guard_ring(at: Vec3) -> Vec<Vec3> {
+    let turns = GUARD_TRIES / 2;
+    (0..GUARD_TRIES)
+        .map(|i| {
+            let angle = i as f32 / turns as f32 * std::f32::consts::TAU;
+            let (sin, cos) = fmath::sin_cos(angle);
+            let reach = if i < turns {
+                GUARD_RING.1
+            } else {
+                GUARD_RING.0 + 1.0
+            };
+            at + Vec3::new(cos * reach, 0.0, sin * reach)
+        })
+        .collect()
+}
+
+const GUARD_TRIES: usize = 24;
+
+/// Which of `count` guard spots, in order round the charge, the attackers'
+/// `index`th of `team` players holds: spread evenly round it, so they watch
+/// it from several sides, from a random start each round.
+pub fn guard_share(count: usize, index: usize, team: usize, round_seed: u32) -> usize {
+    let start = rng::hash(round_seed, 61) as usize % count.max(1);
+    (start + index * count / team.max(1)) % count.max(1)
+}
+
+/// A bot's pace across the map, in metres a second, for telling whether it
+/// can reach the charge in time (a little under the walking speed: paths
+/// bend, and it looks before it goes).
+pub const RETAKE_PACE: f32 = 4.0;
+
+/// Whether a defender `distance` metres from the planted charge still has
+/// time to defuse it with `fuse` seconds left. When nobody does, the round
+/// is lost and the defenders stay away from the blast.
+pub fn can_defuse(distance: f32, fuse: f32, defuse_time: f32) -> bool {
+    distance / RETAKE_PACE + defuse_time <= fuse
+}
+
+/// A defender this close to the planted charge, in metres, has arrived for the
+/// retake: they gather [`STAGING`] metres short of its site.
+pub const RETAKE_GATHER: f32 = 26.0;
+/// Seconds on top of the defuse the defenders leave themselves to clear the
+/// site: with less, whoever is there goes in.
+pub const RETAKE_SPARE: f32 = 12.0;
+
+/// Whether the defenders go in on the planted charge: together, once every
+/// one still alive (`distances` from it) has come up to it, or when `fuse`
+/// leaves no time to wait. One at a time they only feed the attackers.
+pub fn retake_now(distances: &[f32], fuse: f32, defuse_time: f32) -> bool {
+    fuse <= defuse_time + RETAKE_SPARE || distances.iter().all(|d| *d <= RETAKE_GATHER)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn defenders_retake_together_or_when_the_fuse_says_so() {
+        assert!(retake_now(&[8.0, 19.0], 40.0, 7.5));
+        assert!(!retake_now(&[8.0, 35.0], 40.0, 7.5), "wait for the other");
+        assert!(retake_now(&[8.0, 35.0], 19.0, 7.5), "no time to wait");
+        assert!(retake_now(&[12.0], 44.0, 7.5), "the last one alive");
+    }
 
     fn site(x: f32) -> Site {
         Site {
@@ -290,6 +366,44 @@ mod tests {
         // Two bots: nobody lurks.
         let roles = attack_roles(&[200, 201], Some(200), 3);
         assert!(roles.iter().all(|(_, r)| *r != AttackRole::Lurk));
+    }
+
+    #[test]
+    fn attackers_hold_a_ring_round_the_planted_charge() {
+        let at = Vec3::new(3.0, 1.0, -2.0);
+        let spots: Vec<Vec3> = (0..4).map(|id| guard_point(at, id, 9)).collect();
+        for spot in &spots {
+            let d = spot.distance(at);
+            assert!((GUARD_RING.0..=GUARD_RING.1 + 1e-3).contains(&d), "{d}");
+        }
+        assert!(spots[0].distance(spots[1]) > 0.5, "each has its own");
+        assert_eq!(guard_point(at, 2, 9), spots[2], "and keeps it");
+    }
+
+    #[test]
+    fn attackers_share_the_spots_round_the_charge() {
+        let at = Vec3::new(3.0, 1.0, -2.0);
+        for p in guard_ring(at) {
+            let d = p.distance(at);
+            assert!((GUARD_RING.0..=GUARD_RING.1 + 1e-3).contains(&d), "{d}");
+        }
+        let held: Vec<usize> = (0..4).map(|i| guard_share(12, i, 4, 9)).collect();
+        for (i, a) in held.iter().enumerate() {
+            assert!(*a < 12);
+            assert!(
+                held[i + 1..].iter().all(|b| a.abs_diff(*b) >= 3),
+                "{held:?}"
+            );
+        }
+        assert_eq!(guard_share(1, 3, 4, 9), 0);
+    }
+
+    #[test]
+    fn defenders_give_up_on_a_charge_they_cannot_reach_in_time() {
+        assert!(can_defuse(40.0, 45.0, 7.5));
+        assert!(can_defuse(0.0, 7.5, 7.5));
+        assert!(!can_defuse(0.0, 7.4, 7.5));
+        assert!(!can_defuse(40.0, 15.0, 7.5));
     }
 
     #[test]

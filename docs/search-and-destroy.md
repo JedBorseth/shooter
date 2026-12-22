@@ -1,26 +1,31 @@
 # Search and Destroy
 
-Rounds with one life each (`--mode snd`, `rust/sim/src/snd.rs`), played the
-classic Call of Duty way with no twists. The owner chose the plain mode and
-rejected a half-defuse checkpoint ([roadmap.md](roadmap.md) decisions). The
+Rounds with one life each (`--mode snd`, `rust/sim/src/snd.rs`), by the Call of
+Duty League's settings ([where they come from](modes.md#where-the-rules-come-from)).
+There is no half-defuse checkpoint: the owner rejected one
+([roadmap.md](roadmap.md) decisions). The
 match shell (lobby, countdown, results, scoring) is in [modes.md](modes.md).
 
 ## Rounds
 
-- First to 6 rounds (`--rounds N`). The teams swap sides after one round
-  short of the target, so in a 6-round match both attack five times before
-  a decider (`SndRules::halftime_after`). Team 0 attacks first.
+- First to 6 rounds (`--rounds N`), with no win by two: 6 to 5 wins. The teams
+  switch sides after every round. Team 0 attacks first.
 - Each round: a 5 s freeze at your side (look, aim, reload, change class;
-  no moving or firing), then 1:45 of play, then 6 s of result. There is no
+  no moving or firing), then 1:30 of play, then 6 s of result. There is no
   match clock.
-- Nobody respawns during a round, and a death plays no killcam. After 1.5 s
+- Nobody respawns during a round. After 1.5 s
   the dead watch a living teammate over the shoulder, and fire steps to the
   next one (`godot/scripts/net/snd_hud.gd`). Players who join after the
   freeze wait for the next round.
 - A round ends when a team is wiped out, when the clock runs out (the
   defenders win), when the charge goes off (the attackers win), or when it
   is defused (the defenders win). If both teams die in the same moment
-  before a plant, the defenders take it.
+  before a plant, the defenders take it. A team whose last player leaves is
+  wiped out.
+- A plant that finishes on the round's last tick counts: the fuse takes over
+  from the clock. A plant still under way when the clock runs out does not. A
+  defuse that finishes on the fuse's last tick wins the round.
+- With friendly fire on, a teammate's bullet can wipe out your own side.
 - A round won by wiping out the other team replays its last kill for
   everyone: ROUND WINNING KILL, or the final killcam when it wins the match
   ([killcam.md](killcam.md)).
@@ -32,9 +37,9 @@ match shell (lobby, countdown, results, scoring) is in [modes.md](modes.md).
 | Carrier | A random living attacker at the start of each round | Same (Call of Duty 4 onward) |
 | Dropped | Where its carrier dies, settled on the floor; a carrier who leaves drops it where they were | Same |
 | Picked up | Any living attacker who walks over it (1.2 m); defenders cannot | Same: touch to pick up, attackers only |
-| Plant | Hold interact for 4 s inside a site (`SndRules::plant_time`) | 5 s in Call of Duty 4, Black Ops 2 and 3, and WWII; this project chose 4 s |
+| Plant | Hold interact for 5 s inside a site (`SndRules::plant_time`). Enemies hear nothing | 5 s, silent, in the CDL settings |
 | Fuse | 45 s; it replaces the round clock (`RoundState::plant`) | 45 s in every era |
-| Defuse | Hold interact for 7 s within 1.6 m of the charge (`SndRules::defuse_time`) | 5 s stock, 7.5 s in competitive settings and Advanced Warfare |
+| Defuse | Hold interact for 7.5 s within 1.6 m of the charge (`SndRules::defuse_time`). Enemies hear nothing | 7.5 s, silent, in the CDL settings; 5 s stock |
 | Interrupted | Letting go, moving off, or dying starts a plant or defuse over from nothing | Same; Modern Warfare (2019) keeps half a defuse, which this project does not |
 | One at a time | A second defender holding interact waits until the first lets go | Same |
 | After the plant | Wiping out the attackers does not win: the defenders must defuse. Wiping out the defenders wins at once | Same |
@@ -102,7 +107,8 @@ objectives, as in Hardpoint):
   bots one lurks at the other site; the rest gather with the carrier and
   push into the target site to clear it as the carrier goes to plant. The
   nearest attacker bot fetches a dropped charge; after the plant they hold
-  spots round it.
+  spots 5 to 10 m from it, watching it, so a defuser is seen and shot at
+  (`snd::bots::guard_point`).
 - Switching sites: what the attackers' bots have seen in the last 4 seconds
   near each site (within 8 m), plus two for each attacker killed there in
   the last 20 seconds, is the site's threat. At 5 or more, with the other
@@ -113,7 +119,11 @@ objectives, as in Hardpoint):
   defenders' bots see one site clearly under attack (threat 2 or more, and
   more than the other), all but the first defender of the other site rotate
   to it; that one anchors. Once the charge is planted, the nearest runs to
-  defuse it and the rest clear round it.
+  defuse it and the rest clear round it. When nobody has time left to reach
+  the charge and defuse it (`snd::bots::can_defuse`), they back off to their
+  side, out of the blast.
+- Trades: a teammate killed within 18 m turns the bots near them on the
+  killer.
 - Hard bots bait: arriving to plant or defuse with an enemy seen in the
   last 5 seconds, heard, or on the minimap within 25 m, a Hard bot taps
   interact for 0.8 s, lets go, and watches where the enemy was for 1.6 s
@@ -179,7 +189,7 @@ down, and a close explosion, indoors or out by where the charge is: see
 - Pips for who is alive on each team at the top centre, with the round
   number and ATTACKING or DEFENDING under them.
 - The freeze banner (ROUND N, with ATTACK or DEFEND and the goal) and the
-  result (ROUND WON or ROUND LOST, with a halftime note before the swap).
+  result (ROUND WON or ROUND LOST).
 - A marker over each site (PLANT or DEFEND; once planted, DEFUSE or DEFEND
   on that site only), the attackers' PICK UP and ESCORT markers, a line
   under the crosshair saying what holding interact does where you stand, and

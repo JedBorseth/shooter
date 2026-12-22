@@ -40,5 +40,5 @@ pub const CHANNEL_UNRELIABLE: i32 = 0;
 /// ENet channel for the handshake and game events (sent reliable).
 pub const CHANNEL_RELIABLE: i32 = 1;
 pub const CHANNEL_COUNT: i32 = 2;
-/// Players per server: 6v6.
-pub const MAX_PLAYERS: usize = 12;
+/// Players per server, bots included: 4v4.
+pub const MAX_PLAYERS: usize = 8;

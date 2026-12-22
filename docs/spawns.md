@@ -77,7 +77,7 @@ each enemy flag as one enemy). In Hardpoint the live zone counts as two
 enemies at its centre. There is always a least bad point.
 
 In Search and Destroy nobody respawns mid-round. At Domination's halftime and
-Search and Destroy's side swap, the teams take each other's side.
+after every Search and Destroy round, the teams take each other's side.
 
 ## Maps
 

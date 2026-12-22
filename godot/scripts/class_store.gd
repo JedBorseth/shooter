@@ -9,6 +9,7 @@ extends RefCounted
 ## The server checks every class it is sent; this only keeps what the
 ## player made between sessions.
 
+const ClassRules := preload("res://scripts/net/class_rules.gd")
 const PATH := "user://classes.cfg"
 const HEADLESS_PATH := "user://headless_classes.cfg"
 const CUSTOM_SLOTS := 5
@@ -151,8 +152,11 @@ static func _load() -> void:
 		_selected = "default:0"
 
 
-## A saved class without the perks and wildcards the game no longer has, so
-## a class from an older build keeps the rest of its loadout.
+## A saved class without what the game no longer offers (ranked play's
+## restricted list, or items since cut), so a class from an older build keeps
+## the rest of its loadout: attachments, perks, and wildcards come off, and a
+## sidearm or tactical becomes the first one offered. A primary that is gone
+## stays, and the class fails its check.
 static func without_unknown(stored: Dictionary) -> Dictionary:
 	var out := stored.duplicate(true)
 	var items := NetClient.class_items()
@@ -161,7 +165,20 @@ static func without_unknown(stored: Dictionary) -> Dictionary:
 			continue
 		var known := (items[field] as Array).map(func(item: Dictionary) -> String: return item.key)
 		out[field] = Array(out[field]).filter(func(key: Variant) -> bool: return key in known)
+	var rules := ClassRules.new(items)
+	if out.has("secondary") and not _offers(items.secondaries, out.secondary):
+		out = rules.with_secondary(out, String(items.secondaries[0].key))
+	for slot: String in ["primary", "secondary"]:
+		var fitted := slot + "_attachments"
+		if out.has(slot) and out.has(fitted):
+			out[fitted] = rules.offered(String(out[slot]), Array(out[fitted]))
+	if out.has("tactical") and not _offers(items.tacticals, out.tactical):
+		out["tactical"] = String(items.tacticals[0].key)
 	return out
+
+
+static func _offers(list: Array, key: Variant) -> bool:
+	return list.any(func(item: Dictionary) -> bool: return item.key == String(key))
 
 
 static func _valid_id(id: String) -> bool:

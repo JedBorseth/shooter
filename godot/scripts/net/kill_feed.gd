@@ -40,6 +40,12 @@ func add(parts: Array, mine := false) -> void:
 		_lines.pop_front()
 
 
+## Drops every line (a new match).
+func clear() -> void:
+	_lines.clear()
+	queue_redraw()
+
+
 ## The text of each line on screen, oldest first (tests).
 func lines() -> PackedStringArray:
 	var out := PackedStringArray()
