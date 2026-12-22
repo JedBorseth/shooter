@@ -41,6 +41,7 @@ use shooter_sim::equipment::Kind;
 use shooter_sim::hardpoint::Holder;
 use shooter_sim::hitbox::HitboxPose;
 use shooter_sim::killcam::{self, Killcam, OwnRecorder, Tape};
+use shooter_sim::net::bits::DecodeError;
 use shooter_sim::net::conditioner::{LinkConditioner, LinkSettings};
 use shooter_sim::net::interpolation::{InterpolationBuffer, SnapshotClock};
 use shooter_sim::net::prediction::Reconciled;
@@ -233,6 +234,8 @@ struct Remote {
 struct Stats {
     snapshots: u32,
     decode_errors: u32,
+    /// Snapshots that came so late that the one they build on was gone.
+    late_snapshots: u32,
     bytes_in: u64,
     bytes_out: u64,
     window_start: f64,
@@ -1242,6 +1245,7 @@ impl NetClient {
         );
         d.set("snapshots", self.stats.snapshots);
         d.set("decode_errors", self.stats.decode_errors);
+        d.set("late_snapshots", self.stats.late_snapshots);
         d.set("kbps_in", self.stats.kbps_in);
         d.set("kbps_out", self.stats.kbps_out);
         d.set("bytes_in", self.stats.bytes_in as i64);
@@ -1282,6 +1286,12 @@ impl NetClient {
             })
         }) {
             Ok(message) => message,
+            // Overtaken on the way by so many newer snapshots that the one it
+            // builds on is gone: what it says is out of date anyway.
+            Err(DecodeError::UnknownBaseline(tick)) if self.newest.is_some_and(|n| tick < n) => {
+                self.stats.late_snapshots += 1;
+                return;
+            }
             Err(error) => {
                 self.stats.decode_errors += 1;
                 godot_warn!("net client: bad packet: {error}");

@@ -2455,7 +2455,7 @@ fn read_snapshot<'a>(
         None
     };
     let baseline = match base_tick {
-        Some(t) => lookup(t).ok_or(DecodeError::Invalid("unknown baseline"))?,
+        Some(t) => lookup(t).ok_or(DecodeError::UnknownBaseline(tick))?,
         None => Baseline::default(),
     };
     let own = if r.bool()? {
@@ -4114,7 +4114,7 @@ mod tests {
         });
         assert_eq!(
             ServerMessage::decode(&msg.encode(&[]), |_| None),
-            Err(DecodeError::Invalid("unknown baseline"))
+            Err(DecodeError::UnknownBaseline(10))
         );
     }
 

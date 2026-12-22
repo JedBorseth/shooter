@@ -130,6 +130,17 @@ one input a tick (`faked_stalls_gain_nothing_over_time`). After a 2 s server
 stall with 30 ms each way, jitter, and 2% loss, 252 waiting inputs drain in
 about a second with no correction (`server_stall_test`).
 
+A game frozen for more than a second gets everything it missed at once. The
+server, hearing no acknowledgement, went on building on the last one for 64
+snapshots and then sent full ones, so the newest always decodes and the game
+is back in step within about 0.3 s (`server_stall_test`). When jitter also
+shuffled the pile, an older snapshot may come after the one it builds on has
+been dropped. It is always out of date by then (the client can only drop a
+snapshot once it holds 64 newer ones, and the server never builds on one that
+far back), so the client drops it and counts it (`late_snapshots` in
+`NetClient.stats`). A newest snapshot that does not decode is still an error
+(`decode_errors`).
+
 ### Corrections
 
 `prediction::mismatch` names the part of the state that disagreed, and the F3
@@ -349,7 +360,7 @@ assistance subtle enough to look human. Both need data the server does not have,
 | --- | --- |
 | `cargo test` in `rust/` | The protocol (round trips, and garbage that must never panic), delta coding, prediction, interpolation, lag compensation, sub-tick checks, the input queue, and the integrity heuristics |
 | `godot/tests/net_test.gd` | A server process with a bot, joined through 40 ms of latency, 15 ms of jitter, and 5% loss: the client joins, plays Team Deathmatch, interpolates the bot, kills it through lag compensation, and predicts its own movement without corrections |
-| `godot/tests/server_stall_test.gd` | The server frozen for 0.2, 0.6, and 2 s, and then the client: the inputs waiting drain within two seconds and nothing pulls the player back |
+| `godot/tests/server_stall_test.gd` | The server frozen for 0.2, 0.6, and 2 s, and then the client: the inputs waiting drain within two seconds and nothing pulls the player back. A client frozen for 3 s is back in step at once and decodes every snapshot that is news |
 | `godot/tests/subtick_test.gd` | A click between ticks fires from the view at the click; held fire and flicks that the tick never passed through do not |
 | `godot/tests/hitbox_fit_test.gd` | Hit zones stay on the animated body in every state |
 | `godot/tests/integrity_test.gd` | Hard bots raise no flag; a flooding client and a garbage client are disconnected |
