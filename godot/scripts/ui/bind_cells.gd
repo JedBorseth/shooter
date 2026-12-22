@@ -29,12 +29,12 @@ static func columns() -> Control:
 	var pad_x := OptionRow.VALUE_X + OptionRow.BIND_W
 	for column: Array in [
 		["Action", OptionRow.LABEL_X, 200.0, HORIZONTAL_ALIGNMENT_LEFT],
-		["Keyboard / Mouse", OptionRow.VALUE_X, OptionRow.BIND_W, HORIZONTAL_ALIGNMENT_CENTER],
+		["Keyboard / Mouse", OptionRow.VALUE_X, OptionRow.BIND_W, HORIZONTAL_ALIGNMENT_LEFT],
 		["Controller", pad_x, OptionRow.WIDTH - pad_x - 8.0, HORIZONTAL_ALIGNMENT_CENTER],
 	]:
 		var label := Label.new()
 		label.text = String(column[0]).to_upper()
-		label.theme_type_variation = &"SectionHeader"
+		label.theme_type_variation = &"FaintLabel"
 		label.horizontal_alignment = column[3]
 		label.position = Vector2(column[1], 0)
 		label.size = Vector2(column[2], 24)

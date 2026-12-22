@@ -3,15 +3,11 @@ extends CanvasLayer
 ## and freezes offline/local matches. Remote multiplayer keeps running.
 ## Settings apply live through the `Settings` autoload and save when the menu closes.
 ##
-## Drawn as Black Ops 3's in-match menu and PC options are, in our own art
-## (docs/art-direction.md, "Menus and HUD"): the game blurred and dimmed
-## behind a `ScreenFrame` header and footer band. The pause page is a list of
-## caps items whose focus is a solid orange plate, beside a card for the
-## match. The options page has a strip of caps tabs (the open one orange,
-## with the previous and next tab keys on blank tabs at its ends), a 620 px
-## column of setting rows (`option_row.gd`), and a pane that names and
-## explains the focused setting. Footer prompts are key caps; Reset to
-## Default asks first in a confirm band (`confirm_band.gd`).
+## The pause page is four buttons: Resume, Settings, Leave, and Quit to
+## Desktop, the last two asking first (`confirm_box.gd`). The settings page is
+## a strip of tabs, a column of rows (`option_row.gd`), and a pane that names
+## and explains the focused setting; the title screen opens it directly
+## (`title_menu`).
 
 signal closed
 
@@ -22,8 +18,6 @@ const OptionRow := preload("res://scripts/ui/option_row.gd")
 const OptionText := preload("res://scripts/ui/option_text.gd")
 const BindCells := preload("res://scripts/ui/bind_cells.gd")
 const ControllerLayouts := preload("res://scripts/controller_layouts.gd")
-const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
-const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const PadMap := preload("res://scripts/ui/pad_map.gd")
 const MenuSounds := preload("res://scripts/ui/menu_sounds.gd")
 
@@ -32,7 +26,7 @@ const TAB_NAMES: Array[String] = ["Controls", "Keybinds", "Graphics", "Audio", "
 ## The bindings tab's name while a controller plays: it shows the layouts.
 const PAD_TAB_NAME := "Button layout"
 const BINDINGS_TAB := 1
-const RESET_QUESTION := "Reset every setting and key binding to its default?"
+const RESET_QUESTION := "Every setting and key binding goes back to its default."
 
 ## The player that settings (look speed, input device, FOV) are pushed onto.
 ## Left empty, the map's own `Player` node beside the menu is used, so a map
@@ -83,10 +77,15 @@ var _scale_option: OptionButton
 var _collect: Array[OptionRow] = []
 var _sounds := MenuSounds.new()
 var _owns_pause := false
+var _footer: HBoxContainer
+var _select_prompt: Control
+var _reset_prompt: Control
+var _back_button: Button
+var _build: Label
 
 @onready var _root: Control = %Root
 @onready var _frame: ScreenFrame = %Frame
-@onready var _card: Control = %Card
+@onready var _match: Label = %Match
 @onready var _confirm: Control = %Confirm
 @onready var _info_title: Label = %InfoTitle
 @onready var _info_text: Label = %InfoText
@@ -95,9 +94,6 @@ var _owns_pause := false
 @onready var _settings_page: Control = %SettingsPage
 @onready var _sections: VBoxContainer = %Sections
 @onready var _scroll: ScrollContainer = %Scroll
-@onready var _hint: Label = %Hint
-@onready var _build: Label = %Build
-@onready var _back_button: Button = %BackButton
 @onready var _resume_button: Button = %ResumeButton
 @onready var _settings_button: Button = %SettingsButton
 
@@ -105,50 +101,35 @@ var _owns_pause := false
 func _ready() -> void:
 	_player = _find_player()
 	_build_settings()
-	var footer_keys := FooterKeys.new()
-	footer_keys.name = "FooterKeys"
-	add_child(footer_keys)
-	footer_keys.bind($Root/Footer/SelectGroup/SelectKey, &"ui_accept")
-	footer_keys.bind($Root/Footer/BackKey, &"ui_cancel")
-	footer_keys.bind(%ResetKey, &"ui_menu_reset")
-	footer_keys.bind($Root/SettingsPage/TabRow/PrevTab/Cap/PrevKey, &"ui_tab_prev")
-	footer_keys.bind($Root/SettingsPage/TabRow/NextTab/Cap/NextKey, &"ui_tab_next")
-	footer_keys.bind($Root/Confirm/BackPrompt/ConfirmKey, &"ui_cancel")
+	_build_footer()
 	_sounds.name = "Sounds"
 	add_child(_sounds)
 	_sounds.attach(_root, _sliders.values())
 
 	_resume_button.pressed.connect(close)
 	_settings_button.pressed.connect(_show_settings)
-	%LeaveButton.pressed.connect(_leave)
-	%QuitButton.pressed.connect(_quit)
-	%ResetButton.pressed.connect(Settings.reset_to_defaults)
-	%ResetPrompt.pressed.connect(_ask_reset)
+	%LeaveButton.pressed.connect(_ask_leave)
+	%QuitButton.pressed.connect(_ask_quit)
 	%PrevTab.pressed.connect(_step_tab.bind(-1))
 	%NextTab.pressed.connect(_step_tab.bind(1))
-	_back_button.pressed.connect(_back)
-	for entry: Array in [
-		[_resume_button, "Back to the match."],
-		[_settings_button, "Controls, key bindings, graphics, audio, and the HUD."],
-		[%LeaveButton, ""],
-		[%QuitButton, "Close the game."],
-	]:
-		(entry[0] as Button).focus_entered.connect(_note_route.bind(entry[0], entry[1]))
-		(entry[0] as Button).focus_exited.connect(func() -> void: %Pointer.hide())
-	%Pointer.draw.connect(
-		func() -> void:
-			HudShapes.pointer(%Pointer, Vector2(6, 6), 10.0, Vector2.RIGHT, UiTheme.ACCENT)
-	)
-	# Black Ops menus have one cursor: the mouse over an item focuses it.
-	for button: Button in [
-		_resume_button, _settings_button, %LeaveButton, %QuitButton, %NoButton, %ResetButton
-	]:
-		button.mouse_entered.connect(_hover_focus.bind(button))
 	Input.joy_connection_changed.connect(_controller_changed)
 	Settings.changed.connect(_on_settings_changed)
 
 	_root.hide()
 	_on_settings_changed()
+
+
+func _build_footer() -> void:
+	_footer = FooterKeys.footer($Root/Stage)
+	_select_prompt = _footer.prompt(&"ui_accept", "Select").get_parent()
+	_back_button = _footer.prompt(&"ui_cancel", "Back")
+	_back_button.pressed.connect(_back)
+	var reset: Button = _footer.prompt(&"ui_menu_reset", "Reset to default")
+	reset.pressed.connect(_ask_reset)
+	_reset_prompt = reset.get_parent()
+	_build = _footer.note("")
+	_footer.bind(%PrevKey, &"ui_tab_prev")
+	_footer.bind(%NextKey, &"ui_tab_next")
 
 
 func _input(event: InputEvent) -> void:
@@ -239,6 +220,8 @@ func _process(delta: float) -> void:
 	# Keep the cursor free while open, even if something else tries to capture it.
 	if is_open() and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if is_open() and _main_page.visible:
+		_match.text = _match_text()
 
 
 func is_open() -> bool:
@@ -250,9 +233,7 @@ func open() -> void:
 		return
 	_sync_controls()
 	_show_main()
-	%LeaveButton.text = (
-		"LEAVE SERVER" if _match_runs_on() else "LEAVE GAME" if Net.is_online() else "MAIN MENU"
-	)
+	%LeaveButton.text = "LEAVE MATCH" if Net.is_online() else "MAIN MENU"
 	_build.text = build_text()
 	_root.show()
 	_focus(_resume_button)
@@ -274,10 +255,10 @@ func open_options() -> void:
 
 ## This game's build, and the server's when we are on one.
 func build_text() -> String:
-	var text := "BUILD %s" % GameBuild.label()
+	var text := "Build %s" % GameBuild.label()
 	var client := Net.client()
 	if client != null and not client.server_build().is_empty():
-		text += "   •   SERVER %s" % client.server_build()
+		text += "  ·  Server %s" % client.server_build()
 	return text
 
 
@@ -338,10 +319,9 @@ func _show_main() -> void:
 	var from_settings := _settings_page.visible
 	_settings_page.hide()
 	_main_page.show()
-	_frame.title = "MENU" if _match_runs_on() else "PAUSED"
-	_frame.context = "ONLINE  ·  THE MATCH KEEPS RUNNING" if _match_runs_on() else ""
+	_frame.title = "Menu" if _match_runs_on() else "Paused"
 	_show_footer()
-	_card.call(&"refresh")
+	_match.text = _match_text()
 	Settings.flush()
 	if from_settings:
 		_focus(_settings_button)
@@ -350,8 +330,7 @@ func _show_main() -> void:
 func _show_settings() -> void:
 	_main_page.hide()
 	_settings_page.show()
-	_frame.title = "OPTIONS"
-	_frame.context = "MAIN MENU" if title_menu else _pause_context()
+	_frame.title = "Settings"
 	_show_footer()
 	_scroll.scroll_vertical = 0
 	_describe(_tab_name(_tabs.current_tab), _tab_intro(_tabs.current_tab), "")
@@ -364,14 +343,23 @@ func _show_settings() -> void:
 func _show_footer() -> void:
 	var options := _settings_page.visible
 	var waiting := not _capturing.is_empty()
-	%SelectGroup.visible = not waiting
-	%ResetGroup.visible = options and not waiting
+	_select_prompt.visible = not waiting
+	_reset_prompt.visible = options and not waiting
 	_back_button.text = "Cancel" if waiting else "Back" if options else "Resume"
-	_hint.text = "Changes apply right away" if options and not waiting else ""
 
 
-func _pause_context() -> String:
-	return "MENU  ·  THE MATCH KEEPS RUNNING" if _match_runs_on() else "PAUSED"
+## The match over the pause list: its mode and the score, ours first.
+func _match_text() -> String:
+	var client := Net.client() if Net.is_online() else null
+	if client == null or not client.is_joined():
+		return ""
+	var info := client.match_info()
+	var text := String(info.get("mode_name", "")).to_upper()
+	var scores: PackedInt32Array = info.get("scores", PackedInt32Array())
+	var team: int = info.get("my_team", -1)
+	if team >= 0 and scores.size() == 2:
+		text += "   %d – %d" % [scores[team], scores[1 - team]]
+	return text
 
 
 ## Online matches on someone else's server do not pause.
@@ -383,40 +371,35 @@ func _match_runs_on() -> bool:
 func _describe(title: String, text: String, default: String) -> void:
 	_info_title.text = title
 	_info_text.text = text
-	_info_default.text = "DEFAULT  %s" % default.to_upper()
+	_info_default.text = "Default: %s" % default
 	_info_default.visible = default != ""
 
 
 func _ask_reset() -> void:
 	if _settings_page.visible and not _confirm.visible:
 		_cancel_capture()
-		_confirm.call(&"ask", "Reset options", RESET_QUESTION)
+		_confirm.call(&"ask", "Reset settings", RESET_QUESTION, Settings.reset_to_defaults)
 
 
-## The line under the pause list: what the focused item does.
-func _note_route(button: Button, note: String) -> void:
-	if button == %LeaveButton:
-		note = (
-			"Leave this server and go back to Join Server."
+## Leaving a match asks first; the offline range has nothing to lose.
+func _ask_leave() -> void:
+	if not Net.is_online():
+		_leave()
+		return
+	_confirm.call(
+		&"ask",
+		"Leave match",
+		(
+			"The match goes on without you."
 			if _match_runs_on()
-			else (
-				"End the match and go back to the main menu."
-				if Net.is_online()
-				else "Leave the testing area for the main menu."
-			)
-		)
-	%RouteNote.text = note
-	# As on the title screen: the new plate flashes brighter for a moment, and
-	# a small orange pointer marks it.
-	button.self_modulate = Color(1.6, 1.6, 1.6)
-	create_tween().tween_property(button, ^"self_modulate", Color.WHITE, 0.1)
-	_place_pointer.call_deferred(button)
+			else "The match ends and its score is lost."
+		),
+		_leave
+	)
 
 
-func _place_pointer(button: Button) -> void:
-	if button.has_focus() and button.is_visible_in_tree():
-		%Pointer.position = Vector2(44.0, button.get_global_rect().get_center().y - 6.0)
-		%Pointer.show()
+func _ask_quit() -> void:
+	_confirm.call(&"ask", "Quit to desktop", "The game closes.", _quit)
 
 
 ## Online: back to the Join screen. Offline: back to the title screen.
@@ -586,22 +569,18 @@ func _scale_name(scale: float) -> String:
 func _add_heading(section: VBoxContainer, title: String, lockable := true) -> Label:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
-	row.custom_minimum_size.y = 34 if section.get_child_count() == 0 else 64
+	row.custom_minimum_size.y = 28 if section.get_child_count() == 0 else 60
 	var heading := Label.new()
-	heading.text = title
+	heading.text = title.to_upper()
 	heading.theme_type_variation = &"OptionHeading"
 	heading.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(heading)
 	var tag := Label.new()
 	tag.theme_type_variation = &"OptionLock"
-	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tag.size_flags_vertical = Control.SIZE_SHRINK_END
 	tag.visible = false
 	if lockable:
-		var holder := VBoxContainer.new()
-		holder.size_flags_vertical = Control.SIZE_SHRINK_END
-		holder.custom_minimum_size.y = 24
-		holder.add_child(tag)
-		row.add_child(holder)
+		row.add_child(tag)
 	section.add_child(row)
 	return tag
 
@@ -620,7 +599,7 @@ func _add_note(section: VBoxContainer) -> Label:
 
 func _add_section(title: String) -> VBoxContainer:
 	var section := VBoxContainer.new()
-	section.add_theme_constant_override(&"separation", 5)
+	section.add_theme_constant_override(&"separation", 4)
 	section.name = title
 	_sections.add_child(section)
 	_tab_sections.append(section)
@@ -682,7 +661,7 @@ func _controller_changed(_device: int, connected: bool) -> void:
 	):
 		return
 	open()
-	_frame.context = "CONTROLLER DISCONNECTED"
+	_frame.title = "Controller disconnected"
 
 
 func _show_controller_status() -> void:

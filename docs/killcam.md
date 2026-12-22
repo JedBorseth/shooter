@@ -41,7 +41,7 @@ the round's result or the match's results up until it has played.
 
 A respawn killcam can be skipped with interact (F) or the reload button
 (X / Square), as Call of Duty's "Press [Use] to skip". The **Skip killcams**
-setting (Options, General) skips every one after the death camera. Ending
+setting (Settings, General) skips every one after the death camera. Ending
 killcams cannot be skipped.
 
 The server holds the victim's respawn until the killcam ends or is skipped

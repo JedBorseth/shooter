@@ -8,10 +8,9 @@ extends Control
 ## can still be joined on the arena with "Join anyway".
 ## Opened from the title screen, which frees it on `back_requested`.
 ##
-## Laid out in the Black Ops 3 menu frame: header, the address field with
-## Connect, a status line that turns into a red-edged plate on an error, the
-## recent servers as rows, a description on the right, and key prompts in
-## the footer band. While a server's map loads, the loading screen covers it.
+## One column: the address with Connect beside it, a line saying what is
+## happening (red-edged when it failed), and the recent servers under it.
+## While a server's map loads, the loading screen covers it.
 
 signal back_requested
 
@@ -38,6 +37,7 @@ var _join_target := ""
 var _join_name := ""
 var _join_map_path := ""
 var _loading_screen: Control
+var _back_prompt: Button
 
 @onready var _status: Label = %Status
 @onready var _address: LineEdit = %Address
@@ -53,24 +53,13 @@ func _ready() -> void:
 	add_child(_query)
 	_query.finished.connect(_on_answer)
 
-	_connect.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	%Build.text = "Build %s" % GameBuild.label()
-	var footer_keys := FooterKeys.new()
-	footer_keys.name = "FooterKeys"
-	add_child(footer_keys)
-	footer_keys.bind($Margin/Layout/Footer/ConnectKey, &"ui_accept")
-	footer_keys.bind($Margin/Layout/Footer/BackKey, &"ui_cancel")
-	# Push in: fade up while sliding in from the right.
-	modulate.a = 0.0
-	position.x = 24.0
-	var tween := create_tween().set_parallel().set_ease(Tween.EASE_OUT)
-	tween.set_trans(Tween.TRANS_CUBIC)
-	tween.tween_property(self, "modulate:a", 1.0, 0.2)
-	tween.tween_property(self, "position:x", 0.0, 0.2)
-
-	%Back.pressed.connect(_back)
+	var footer := FooterKeys.footer($Stage)
+	footer.prompt(&"ui_accept", "Connect").pressed.connect(_on_connect)
+	_back_prompt = footer.prompt(&"ui_cancel", "Back")
+	_back_prompt.pressed.connect(_back)
 	_connect.pressed.connect(_on_connect)
 	_address.text_submitted.connect(func(_text: String) -> void: _on_connect())
+	_address.gui_input.connect(_on_address_input)
 	_address.text_changed.connect(
 		func(_text: String) -> void:
 			_silent = ""
@@ -93,6 +82,14 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _loading and not event.is_echo() and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
+		_back()
+
+
+## A text field keeps the first Esc for itself, to stop typing; here it goes
+## back like everywhere else.
+func _on_address_input(event: InputEvent) -> void:
+	if not _loading and not event.is_echo() and event.is_action_pressed(&"ui_cancel"):
+		_address.accept_event()
 		_back()
 
 
@@ -190,7 +187,7 @@ func _update_status() -> void:
 		_status.add_theme_color_override("font_color", UiTheme.TEXT)
 		_status.text = _error
 	else:
-		_status.text = "Enter a server's address, or pick a recent one."
+		_status.text = ""
 
 
 ## The recent addresses as rows: the address joins, Forget drops it.
@@ -205,10 +202,9 @@ func _show_recent() -> void:
 		var join := Button.new()
 		join.name = "Join"
 		join.text = address
-		join.custom_minimum_size = Vector2(0, 40)
+		join.custom_minimum_size = Vector2(0, 52)
 		join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		join.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		join.theme_type_variation = &"ServerRow"
 		join.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		join.pressed.connect(
 			func() -> void:
@@ -219,8 +215,7 @@ func _show_recent() -> void:
 		var forget := Button.new()
 		forget.name = "Forget"
 		forget.text = "FORGET"
-		forget.custom_minimum_size = Vector2(120, 40)
-		forget.theme_type_variation = &"QuietButton"
+		forget.custom_minimum_size = Vector2(170, 52)
 		forget.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		forget.pressed.connect(_forget.bind(address))
 		row.add_child(join)
@@ -311,7 +306,7 @@ func _join_failed(reason: String) -> void:
 
 func _set_controls_disabled(disabled: bool) -> void:
 	_connect.disabled = disabled
-	(%Back as Button).disabled = disabled
+	_back_prompt.disabled = disabled
 	_address.editable = not disabled
 	for button in _recent_list.find_children("*", "Button", true, false):
 		(button as Button).disabled = disabled

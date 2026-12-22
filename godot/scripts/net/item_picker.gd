@@ -1,27 +1,23 @@
 extends Control
-## The items for one Create-a-Class slot, as Black Ops 3's item select shows
-## them: the slot's name in small caps, a grid of cards (`loadout_tile.gd`:
-## the item's art, its name, a yellow tick on the chosen ones), and under it
-## the focused item's detail: its name in caps on a light label plate, what it
-## does, why it is greyed out, and for a weapon its stat bars, with the difference
-## from the equipped weapon in green or red. `class_menu.gd` fills it with
-## `show_entries`.
+## The items for one slot of the class editor: the slot's name, a grid of cards
+## (`loadout_tile.gd`: the item's art, its name, a tick on the chosen ones),
+## and under it the focused item: its name, what it does, why it is greyed out,
+## and for a weapon its stat bars, with the difference from the equipped weapon
+## in green or red. `class_menu.gd` fills it with `show_entries`.
 
 signal picked(index: int)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const LoadoutTile := preload("res://scripts/net/loadout_tile.gd")
+const WeaponStats := preload("res://scripts/net/weapon_stats.gd")
 
-const WIDTH := 760.0
-const CARD := Vector2(200, 96)
-const GAP := 4.0
 const COLUMNS := 5
-const BAR_W := 220.0
-const BAR_BASE := Color("3a3e44")
-const BETTER := Color("6cc070")
-const WORSE := Color("e83a2c")
+const GAP := 8.0
+const WIDTH := 976.0
+const CARD := Vector2((WIDTH - GAP * (COLUMNS - 1)) / COLUMNS, 108)
+## The first row of cards, level with the loadout's first row.
+const TOP := 24.0
 
 var _heading := ""
 var _entries: Array = []
@@ -52,7 +48,7 @@ func show_entries(heading: String, entries: Array) -> void:
 		var card: Button = LoadoutTile.new()
 		card.kind = LoadoutTile.Kind.CARD
 		card.position = Vector2(
-			(i % COLUMNS) * (CARD.x + GAP), 30.0 + (i / COLUMNS) * (CARD.y + GAP)
+			(i % COLUMNS) * (CARD.x + GAP), TOP + (i / COLUMNS) * (CARD.y + GAP)
 		)
 		card.size = CARD
 		card.custom_minimum_size = CARD
@@ -74,7 +70,7 @@ func show_entries(heading: String, entries: Array) -> void:
 		add_child(card)
 		_cards.append(card)
 	var rows := ceili(entries.size() / float(COLUMNS))
-	_detail_top = 30.0 + rows * (CARD.y + GAP) + 24.0
+	_detail_top = TOP + rows * (CARD.y + GAP) + 44.0
 	var first := entries.find_custom(
 		func(e: Dictionary) -> bool: return bool(e.get("chosen", false))
 	)
@@ -103,43 +99,27 @@ func _show(index: int) -> void:
 
 
 func _draw() -> void:
-	Paint.text(self, Paint.LABEL, _heading.to_upper(), Vector2(0, 22), 14, UiTheme.TEXT_DIM, 1.2)
+	Paint.text(self, Paint.LABEL, _heading.to_upper(), Vector2(0, TOP - 7.0), 16, UiTheme.TEXT_DIM)
 	if _shown < 0 or _shown >= _entries.size():
 		return
 	var entry: Dictionary = _entries[_shown]
 	var y := _detail_top
-	var name := String(entry.get("title", entry.text)).to_upper()
-	MatchPaint.label_plate(self, Vector2(0, y), name, 36.0, Paint.LABEL)
-	y += 48.0
-	var summary := String(entry.get("summary", ""))
-	if summary != "":
-		y = _paragraph(summary, y + 20.0, 480.0, UiTheme.TEXT)
-	var reason := String(entry.get("reason", ""))
-	if reason != "":
-		y = _paragraph(reason, y + 6.0, 480.0, UiTheme.TEXT_DIM)
+	Paint.text(
+		self,
+		Paint.DISPLAY,
+		String(entry.get("title", entry.text)).to_upper(),
+		Vector2(0, y),
+		36,
+		UiTheme.TEXT
+	)
+	y += 32.0
+	for line: Array in [["summary", UiTheme.TEXT], ["reason", UiTheme.TEXT_DIM]]:
+		var words := String(entry.get(line[0], ""))
+		if words != "":
+			y = Paint.paragraph(self, words, Vector2(0, y), 620.0, line[1])
 	var stats: Array = entry.get("stats", [])
 	if not stats.is_empty():
-		var base := _chosen_stats()
-		y += 16.0
-		for i in stats.size():
-			var stat: Array = stats[i]
-			Paint.text(
-				self, Paint.LABEL, String(stat[0]), Vector2(0, y + 11.0), 14, UiTheme.TEXT_DIM, 1.2
-			)
-			var bar := Rect2(110, y + 2.0, BAR_W, 6.0)
-			draw_rect(bar, BAR_BASE)
-			var value := float(stat[1])
-			var was := float(base[i][1]) if i < base.size() else value
-			draw_rect(Rect2(bar.position, Vector2(BAR_W * minf(value, was), 6.0)), UiTheme.TEXT)
-			if not is_equal_approx(value, was):
-				# The change from the equipped weapon: green gained, red lost.
-				var lo := BAR_W * minf(value, was)
-				var hi := BAR_W * maxf(value, was)
-				draw_rect(
-					Rect2(bar.position + Vector2(lo, 0), Vector2(hi - lo, 6.0)),
-					BETTER if value > was else WORSE
-				)
-			y += 22.0
+		WeaponStats.draw(self, Vector2(0, y + 6.0), 300.0, stats, _chosen_stats())
 
 
 ## The chosen entry's stat bars (the equipped weapon), or [].
@@ -148,20 +128,3 @@ func _chosen_stats() -> Array:
 		if bool(entry.get("chosen", false)):
 			return entry.get("stats", [])
 	return []
-
-
-## Wraps `text` to `width`, drawing lines from `y`; returns the y after.
-func _paragraph(text: String, y: float, width: float, colour: Color) -> float:
-	var line := ""
-	for word in text.split(" "):
-		var next := word if line == "" else line + " " + word
-		if Paint.text_width(Paint.BODY, next, 17) > width and line != "":
-			Paint.text(self, Paint.BODY, line, Vector2(0, y), 17, colour)
-			y += 24.0
-			line = word
-		else:
-			line = next
-	if line != "":
-		Paint.text(self, Paint.BODY, line, Vector2(0, y), 17, colour)
-		y += 24.0
-	return y

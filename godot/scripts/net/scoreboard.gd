@@ -147,7 +147,7 @@ func _draw() -> void:
 		y += block_h + 6.0
 	if _me_rect.has_area():
 		# Your row: yellow rules ("you"; orange is only ever focus).
-		Shapes.focus_rules(self, _me_rect, _a(Color(UiTheme.READY, 0.9)), 2.0)
+		Shapes.row_rules(self, _me_rect, _a(Color(UiTheme.READY, 0.9)))
 	if _goal_below != "":
 		# On a dark tab under the board's right end, so it reads on any scene.
 		var goal_w := Paint.text_width(Paint.LABEL, _goal_below, 14, 2.5) + 28.0

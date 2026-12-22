@@ -33,7 +33,7 @@ extends Node
 ##
 ## From the menus: the Join screen calls `join`, and leaving a server or
 ## losing the connection calls `leave`, which returns to the Join screen.
-## The title screen's lobby calls `start_local_match`, which runs a dedicated
+## The title screen calls `start_local_match`, which runs a dedicated
 ## server in a background process and joins it; leaving stops that server.
 
 const SERVER_SCENE := "res://scenes/server.tscn"
@@ -69,16 +69,11 @@ const EMPTY_SECONDS := 5
 const FIRST_JOIN_SECONDS := 180
 const OFFLINE_ONLY_NODES := ["Targets", "Sentry"]
 
-## Set by `leave`: the title screen opens the Join screen and shows
-## `join_message` (why we left), then clears both.
+## Set by `leave` after a server that is not our own: the title screen opens
+## the Join screen, then clears it. `join_message` (why we left, or "") shows
+## there, or on the title screen after a local match.
 var return_to_join := false
 var join_message := ""
-## Set by `leave` after a local match: the title screen opens on its Local
-## Match lobby, as Black Ops returns to its lobby, then clears it.
-var return_to_lobby := false
-## The title screen's lobby: its "mode" and each mode's rule choices
-## ("picks"), kept here so they outlive the title scene while a match runs.
-var lobby := {}
 
 var _client: NetClient
 ## Process id of the server `start_local_match` started, or -1.
@@ -252,7 +247,6 @@ func leave(message := "") -> void:
 	var local := _local_server_pid > 0
 	stop_local_server()
 	return_to_join = not local
-	return_to_lobby = local
 	join_message = message
 	Settings.flush()
 	get_tree().change_scene_to_file(TITLE_SCENE)

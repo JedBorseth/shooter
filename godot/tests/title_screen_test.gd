@@ -1,9 +1,11 @@
 extends SceneTree
-## The title screen's pages, the three modes and their setup, and that the menu
-## loads no gameplay.
+## The title screen: one page with the three modes, bot difficulty, and four
+## buttons; it remembers the last mode and difficulty; the pages it opens come
+## back to it; and the menu loads no gameplay.
 ## godot --headless --path godot --script res://tests/title_screen_test.gd
 
 const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
+const MatchOptions := preload("res://scripts/match_options.gd")
 
 var _failures := 0
 
@@ -18,210 +20,64 @@ func _run() -> void:
 		Geometry2D.triangulate_polygon(narrow).size() == 6,
 		"the match banner can draw the narrow diamond at the start of its reveal"
 	)
+	var settings := root.get_node("Settings")
+	settings.set("last_mode", "hardpoint")
+	settings.set("bot_skill", 1)
 	var launch_scene: String = ProjectSettings.get_setting("application/run/main_scene")
 	_check(launch_scene == "res://scenes/title_screen.tscn", "launch scene is the title screen")
 	var error := change_scene_to_file(launch_scene)
 	_check(error == OK, "title screen loads")
 	await process_frame
 	await process_frame
-	var title := current_scene
-	if title == null:
+	if current_scene == null:
 		_finish()
 		return
-	var build_label := (title.get_node("Margin/Layout/Footer/Build") as Label).text
+	_check_page(current_scene)
+	_check_idle(current_scene)
+	await _check_children(current_scene)
+	_check_options()
+	await _check_memory(settings)
+	_finish()
+
+
+func _check_page(title: Node) -> void:
+	var stage := title.get_node("Stage")
+	var build_label := (stage.get_node("Footer/Note") as Label).text
 	_check(
 		not GameBuild.build().is_empty() and GameBuild.build() in build_label,
 		"the title screen shows the build, got %s" % build_label
 	)
-	var menu := title.get_node("Margin/Layout/Menu")
-	var shown := func() -> Array:
-		return menu.get_children().filter(
-			func(node: Node) -> bool: return node is Button and node.visible
-		)
+	var cards: Dictionary = title.get("cards")
 	_check(
-		(
-			(shown.call() as Array).map(func(b: Button) -> String: return b.name)
-			== ["LocalMatch", "JoinServer", "Options", "Quit"]
-		),
-		"the Multiplayer page lists Local Match, Join Server, Options, and Quit"
+		cards.keys() == ["hardpoint", "snd", "dom"],
+		"the three modes are cards: %s" % [cards.keys()]
 	)
+	for mode: String in cards:
+		_check(cards[mode].get("picture") != null, "the %s card has its picture" % mode)
+	_check(cards["hardpoint"].has_focus(), "Hardpoint has focus on a first launch")
+	var skills: Array = title.get("skills")
 	_check(
-		(
-			menu.get_children().filter(func(node: Node) -> bool: return node is Button).size()
-			== 4 + 3 + 3
-		),
-		"the menu holds no other item: four on the first page, three in the lobby, three modes"
+		skills.map(func(b: Button) -> String: return b.text) == ["EASY", "NORMAL", "HARD"],
+		"bots play Easy, Normal, or Hard"
 	)
+	_check(skills[1].button_pressed, "Normal is chosen on a first launch")
+	var links: Dictionary = title.get("links")
 	_check(
-		(title.get_node("%Quit") as Control).get_global_rect().end.y <= 900.0,
-		"every menu button fits on a 900 px screen"
+		links.keys() == ["join", "classes", "settings", "quit"],
+		"then Join Server, Classes, Settings, and Quit"
 	)
-	_check(
-		(menu.get_node("LocalMatch") as Button).has_focus(),
-		"Local Match has keyboard focus at launch"
+	var buttons := stage.find_children("*", "Button", true, false).filter(
+		func(b: Button) -> bool: return b.focus_mode != Control.FOCUS_NONE
 	)
-	_check(
-		String(title.get_node("Margin/Layout/MapCard").get("_header")).ends_with("OBJECTIVE"),
-		"the map card names the lobby mode's kind"
-	)
-	_check(
-		(
-			title.get_node("Margin/Layout/Status").text
-			== "Play any mode against bots on this machine."
-		),
-		"the status describes the focused route"
-	)
-	_check(not (menu.get_node("JoinServer") as Button).disabled, "Join Server is available")
-	var options_button := title.get_node("%Options") as Button
-	_check(not options_button.disabled, "Options is available on the main menu")
-	options_button.pressed.emit()
-	await process_frame
-	var options_menu: CanvasLayer = title.get_node_or_null("PauseMenu")
-	_check(
-		options_menu != null and options_menu.is_open(),
-		"Options opens directly from the title screen"
-	)
-	_check(not paused, "title options never pause the scene tree")
-	if options_menu != null:
-		_check(
-			options_menu.get_node("%SettingsPage").visible, "title options goes straight to tabs"
-		)
-		_check(not options_menu.get_node("%MainPage").visible, "title options has no pause actions")
-		options_menu.get_node("%BackButton").pressed.emit()
-		await process_frame
-		_check(options_button.has_focus(), "Back returns focus to Options")
-		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Back keeps the menu cursor free")
-	# Local Match opens the lobby: Start Game, Game Mode, Setup Game.
-	(menu.get_node("LocalMatch") as Button).pressed.emit()
-	await process_frame
-	_check(
-		(
-			(shown.call() as Array).map(func(b: Button) -> String: return b.name)
-			== ["StartGame", "GameMode", "SetupGame"]
-		),
-		"Local Match opens the lobby"
-	)
-	_check((menu.get_node("StartGame") as Button).has_focus(), "the lobby focuses Start Game")
-	_check(title.get_node("Frame").get("title") == "Local Match", "the header names the lobby")
-	_check(
-		title.get_node("Margin/Layout/Footer/BackPrompt").visible, "the lobby's footer offers Back"
-	)
-	_check(
-		title.get_node("Margin/Layout/Status").text == "6v6  ·  Normal Bots",
-		"Start Game describes the lobby's match"
-	)
-	(menu.get_node("GameMode") as Button).pressed.emit()
-	await process_frame
-	var routes: Array = shown.call()
-	_check(
-		(
-			routes.map(func(b: Button) -> String: return b.name)
-			== ["Hardpoint", "SearchAndDestroy", "Domination"]
-		),
-		"Game Mode lists the three modes"
-	)
-	var hardpoint := menu.get_node("Hardpoint") as Button
-	_check(hardpoint.has_focus(), "the mode list focuses the lobby's mode")
-	_check(
-		hardpoint.theme_type_variation == &"FrontMenuItemCurrent",
-		"the lobby's mode wears the plate"
-	)
-	_cancel()
-	await process_frame
-	_check(
-		(menu.get_node("GameMode") as Button).has_focus(),
-		"Back leaves the mode list for the lobby, on Game Mode"
-	)
-	_cancel()
-	await process_frame
-	_check(
-		(menu.get_node("LocalMatch") as Button).has_focus(),
-		"Back leaves the lobby for the Multiplayer page, on Local Match"
-	)
-	_cancel()
-	await process_frame
-	_check(
-		(menu.get_node("LocalMatch") as Button).has_focus(), "Back on the Multiplayer page stays"
-	)
-	var setup_game := menu.get_node("SetupGame") as Button
-	var setup := await _setup_for(menu, hardpoint)
-	_check(setup != null, "Hardpoint opens its setup")
-	_check(title.get_node("Margin").visible, "the setup is a card beside the menu")
-	_check(
-		setup_game.theme_type_variation == &"FrontMenuItemCurrent",
-		"Setup Game wears the plate while its panel is open"
-	)
-	if setup != null:
-		var options: Dictionary = setup.options()
-		_check(
-			(
-				options
-				== {"mode": "hardpoint", "map": "breakwater", "bots": 11, "bot_skill": "normal"}
-			),
-			"the default local match is Hardpoint on Breakwater with normal bots, got %s" % options
-		)
-		_check(
-			(
-				(setup.get("_map_title") as Label).text == "Breakwater"
-				and (setup.get("_picture") as TextureRect).texture != null
-			),
-			"the card shows Breakwater and its picture"
-		)
-		var skill := setup.find_child("BotSkill", true, false)
-		_check(skill.call("item_count") == 3, "bots play Easy, Normal, or Hard")
-		skill.call("choose", 2)
-		_check(setup.options()["bot_skill"] == "hard", "the bot skill changes")
-		setup.back_requested.emit()
-		await process_frame
-		_check(title.get_node_or_null("TdmSetup") == null, "Back closes the setup")
-		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
-		_check(
-			setup_game.theme_type_variation == &"FrontMenuItem",
-			"closing the setup clears the plate"
-		)
-		(menu.get_node("StartGame") as Button).grab_focus()
-		await process_frame
-		_check(
-			title.get_node("Margin/Layout/Status").text == "6v6  ·  Hard Bots",
-			"the lobby keeps the skill chosen in its setup"
-		)
-		var card := title.get_node("Margin/Layout/MapCard")
-		_check(
-			(
-				String(card.get("_title")) == "Breakwater"
-				and String(card.get("_subtitle")) == "Hardpoint"
-			),
-			"the lobby's card shows the map and the mode"
-		)
-		setup_game.pressed.emit()
-		await process_frame
-		skill = title.get_node("TdmSetup").find_child("BotSkill", true, false)
-		_check(
-			skill.get("selected") == 2 and skill.get("default_index") == 1,
-			"reopened, the setup keeps the choice and its starred default"
-		)
-	title.call("_open_setup", "dom")
-	await process_frame
-	var cards := title.get_children().filter(
-		func(node: Node) -> bool: return node.name == "TdmSetup"
-	)
-	_check(
-		cards.size() == 1 and cards[0].get("mode") == "dom",
-		"opening another mode's setup replaces the open card"
-	)
-	cards[0].back_requested.emit()
-	await process_frame
-	for entry: Array in [["SearchAndDestroy", "snd"], ["Domination", "dom"]]:
-		setup = await _setup_for(menu, menu.get_node(entry[0]) as Button)
-		_check(setup != null, "%s opens its setup" % entry[0])
-		if setup == null:
-			continue
-		_check(setup.options()["mode"] == entry[1], "and starts %s" % entry[1])
-		setup.back_requested.emit()
-		await process_frame
-		_check(setup_game.has_focus(), "Back returns focus to Setup Game")
-	for i in 5:
-		await process_frame
+	_check(buttons.size() == 3 + 3 + 4, "the page holds no other item, got %d" % buttons.size())
+	var last := 0.0
+	for button: Button in buttons:
+		last = maxf(last, button.get_global_rect().end.y)
+	_check(last <= 900.0, "every button fits on a 900 px screen")
+
+
+## The menu loads no gameplay and does no work while idle.
+func _check_idle(title: Node) -> void:
 	for path: String in [
 		"res://scenes/main.tscn",
 		"res://scenes/player.tscn",
@@ -236,43 +92,61 @@ func _run() -> void:
 		"menu contains no 3D gameplay nodes"
 	)
 	_check(not title.is_processing(), "the menu does no work while idle")
-	# Leaving a local match returns to the lobby, with its mode and rules.
-	var net := root.get_node("Net")
-	net.set("lobby", {"mode": "dom", "picks": {"dom": {"bot_skill": 0}}})
-	net.set("return_to_lobby", true)
+
+
+## Settings, Classes, and Join Server each open in one press, cover the page,
+## and give focus back on Back, with one press of Escape.
+func _check_children(title: Node) -> void:
+	for page: Array in [["settings", "PauseMenu"], ["classes", "Classes"], ["join", "JoinServer"]]:
+		var link: Button = title.get("links")[page[0]]
+		link.pressed.emit()
+		await process_frame
+		await process_frame
+		var child := title.get_node_or_null(page[1])
+		_check(child != null, "%s opens in one press" % link.text)
+		_check(not title.get_node("Stage").visible, "and covers the title page")
+		_check(not paused, "without pausing the scene tree")
+		if child == null:
+			continue
+		if page[0] == "settings":
+			_check(child.get_node("%SettingsPage").visible, "Settings goes straight to its tabs")
+			_check(not child.get_node("%MainPage").visible, "with no pause actions")
+		_cancel()
+		await process_frame
+		await process_frame
+		_check(title.get_node_or_null(page[1]) == null, "one Back closes %s" % link.text)
+		_check(title.get_node("Stage").visible, "and shows the title page")
+		_check(link.has_focus(), "with focus back on %s" % link.text)
+		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "and the cursor still free")
+
+
+## What a card starts: ranked 4v4 on Breakwater.
+func _check_options() -> void:
+	var expected := {"mode": "snd", "map": "breakwater", "bots": 7, "bot_skill": "hard"}
+	var options := MatchOptions.options("snd", 2)
+	_check(options == expected, "a card starts 4v4 with the chosen bots, got %s" % options)
+
+
+## The last mode and difficulty come back on the next launch.
+func _check_memory(settings: Node) -> void:
+	settings.set("last_mode", "dom")
+	(current_scene.get("skills")[2] as Button).pressed.emit()
+	_check(settings.get("bot_skill") == 2, "picking Hard is remembered")
 	change_scene_to_file("res://scenes/title_screen.tscn")
 	await process_frame
 	await process_frame
-	var back := current_scene
-	_check(
-		(back.get_node("Margin/Layout/Menu/StartGame") as Button).has_focus(),
-		"a local match's end returns to the lobby on Start Game"
-	)
-	_check(not net.get("return_to_lobby"), "the title screen clears the return flag")
-	_check(
-		(back.get_node("Margin/Layout/Status") as Label).text == "6v6  ·  Easy Bots",
-		"the lobby keeps its mode and rules through a match"
-	)
-	_finish()
-
-
-## Opens `mode_button`'s setup the way a player does: Local Match if on the
-## Multiplayer page, Game Mode, the mode (back to the lobby), Setup Game.
-func _setup_for(menu: Node, mode_button: Button) -> Node:
-	if not (menu.get_node("GameMode") as Button).visible:
-		(menu.get_node("LocalMatch") as Button).pressed.emit()
-		await process_frame
-	(menu.get_node("GameMode") as Button).pressed.emit()
+	_check(current_scene.get("cards")["dom"].has_focus(), "the last mode played has focus")
+	_check(current_scene.get("skills")[2].button_pressed, "the last difficulty is chosen")
+	settings.set("last_mode", "a mode that is gone")
+	change_scene_to_file("res://scenes/title_screen.tscn")
 	await process_frame
-	mode_button.pressed.emit()
 	await process_frame
 	_check(
-		(menu.get_node("StartGame") as Button).has_focus(),
-		"choosing %s returns to the lobby on Start Game" % mode_button.text
+		current_scene.get("cards")["hardpoint"].has_focus(),
+		"an unknown mode falls back to Hardpoint"
 	)
-	(menu.get_node("SetupGame") as Button).pressed.emit()
-	await process_frame
-	return current_scene.get_node_or_null("TdmSetup")
+	settings.set("last_mode", "hardpoint")
+	settings.call("set_setting", &"bot_skill", 1)
 
 
 ## Presses and releases Back (Escape, or B on a pad).

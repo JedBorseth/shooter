@@ -19,14 +19,6 @@ gain = 3.0
 attack_us = 2000.0
 release_ms = 120.0
 
-[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_duck"]
-resource_name = "GunfireDuck"
-threshold = -30.0
-ratio = 6.0
-attack_us = 4000.0
-release_ms = 600.0
-sidechain = &"Weapons"
-
 [sub_resource type="AudioEffectHighPassFilter" id="AudioEffectHighPassFilter_team"]
 resource_name = "TeamLight"
 cutoff_hz = 250.0
@@ -36,6 +28,14 @@ db = 1
 resource_name = "TeamSoft"
 cutoff_hz = 2500.0
 gain = 0.7
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_duck"]
+resource_name = "GunfireDuck"
+threshold = -30.0
+ratio = 6.0
+attack_us = 4000.0
+release_ms = 600.0
+sidechain = &"Weapons"
 
 [resource]
 bus/0/effect/0/effect = SubResource("AudioEffectCompressor_mix")

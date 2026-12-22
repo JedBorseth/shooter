@@ -13,14 +13,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	root.get_node("Settings").set("last_mode", "hardpoint")
 	change_scene_to_file("res://scenes/title_screen.tscn")
 	await _frames(3)
 	_title = current_scene as Control
-	_check(_focused() == _route("LocalMatch"), "the title screen starts on Local Match")
+	_check(_focused() == _card("hardpoint"), "the title screen starts on the last mode")
 	await _title_navigation()
 	await _lost_focus()
-	await _match_setup()
 	await _options()
+	await _classes()
 	await _join_server()
 	await _pause_menu()
 	await _captured_mouse()
@@ -28,54 +29,73 @@ func _run() -> void:
 
 
 func _title_navigation() -> void:
-	await _press(JOY_BUTTON_DPAD_DOWN)
-	_check(_focused() == _route("JoinServer"), "D-pad down moves to the next route")
-	await _press(JOY_BUTTON_DPAD_UP)
-	_check(_focused() == _route("LocalMatch"), "D-pad up moves back")
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	_check(_focused() == _card("snd"), "D-pad right moves to the next mode")
+	await _press(JOY_BUTTON_DPAD_LEFT)
+	_check(_focused() == _card("hardpoint"), "D-pad left moves back")
+	await _press(JOY_BUTTON_DPAD_LEFT)
+	_check(_focused() == _card("hardpoint"), "and stops at the end of the row")
 	await _tilt(0.8)
 	await _tilt(1.0)
-	_check(_focused() == _route("JoinServer"), "a stick tilt moves once, however far it goes")
+	_check(_focused() == _skill(0), "a stick tilt moves once, however far it goes")
 	await _tilt(0.0)
 	await _tilt(-1.0)
 	await _tilt(0.0)
-	_check(_focused() == _route("LocalMatch"), "the stick moves up too")
+	_check(_focused() == _card("hardpoint"), "the stick moves up too")
+	# Every control on the page can be reached: along the strip under the cards.
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	var order: Array[Control] = [_skill(1), _skill(2)]
+	for link: String in ["join", "classes", "settings", "quit"]:
+		order.append(_link(link))
+	for control in order:
+		await _press(JOY_BUTTON_DPAD_RIGHT)
+		_check(_focused() == control, "right along the strip reaches %s" % control.name)
+	var settings := root.get_node("Settings")
+	var skill: int = settings.get("bot_skill")
+	_skill(2).grab_focus()
+	await _press(JOY_BUTTON_A)
+	_check(settings.get("bot_skill") == 2, "A on Hard sets the bots to Hard")
+	_skill(skill).grab_focus()
+	await _press(JOY_BUTTON_A)
+	_check(settings.get("bot_skill") == skill, "and back")
 	# Held, a direction repeats like a held key.
+	_skill(0).grab_focus()
 	var reached := []
 	var follow := func(control: Control) -> void: reached.append(control)
 	root.gui_focus_changed.connect(follow)
-	_pad(JOY_BUTTON_DPAD_DOWN, true)
+	_pad(JOY_BUTTON_DPAD_RIGHT, true)
 	await create_timer(0.7).timeout
-	_pad(JOY_BUTTON_DPAD_DOWN, false)
+	_pad(JOY_BUTTON_DPAD_RIGHT, false)
 	await _frames(2)
 	root.gui_focus_changed.disconnect(follow)
-	_check(reached.size() >= 3, "holding D-pad down repeats (%d steps in 0.7 s)" % reached.size())
+	_check(reached.size() >= 3, "holding the D-pad repeats (%d steps in 0.7 s)" % reached.size())
 	var after_release := _focused()
 	await create_timer(0.3).timeout
 	_check(_focused() == after_release, "the repeat stops on release")
-	_route("LocalMatch").grab_focus()
+	_card("hardpoint").grab_focus()
 
 
 ## A click (or a freed button) can leave nothing focused; the next press finds
 ## focus again without acting on it.
 func _lost_focus() -> void:
-	_route("LocalMatch").grab_focus()
+	_link("join").grab_focus()
 	root.gui_release_focus()
 	await _press(JOY_BUTTON_DPAD_DOWN)
-	_check(_focused() == _route("LocalMatch"), "with no focus, the D-pad refocuses where it was")
+	_check(_focused() == _link("join"), "with no focus, the D-pad refocuses where it was")
 	root.gui_release_focus()
 	await _press(JOY_BUTTON_A)
-	_check(_focused() == _route("LocalMatch"), "with no focus, A refocuses")
-	_check(_route("LocalMatch").visible, "that A press opens nothing")
-	_route("JoinServer").grab_focus()
-	_route("JoinServer").hide()
+	_check(_focused() == _link("join"), "with no focus, A refocuses")
+	_check(_title.get_node_or_null("JoinServer") == null, "that A press opens nothing")
+	_link("classes").grab_focus()
+	_link("classes").hide()
 	await _frames(1)
 	await _press(JOY_BUTTON_DPAD_DOWN)
 	var near := _focused()
 	_check(
-		near in [_route("LocalMatch"), _route("Options")],
+		near in [_link("join"), _link("settings")],
 		"when that control is gone, the nearest one takes focus (got %s)" % _name(near)
 	)
-	_route("JoinServer").show()
+	_link("classes").show()
 	# A row rebuilt under focus: focus moves to its replacement without a press.
 	var row := HBoxContainer.new()
 	row.position = Vector2(900, 400)
@@ -97,56 +117,11 @@ func _lost_focus() -> void:
 	await _frames(3)
 	_check(_name(_focused()) == "New1", "a freed control hands focus to its replacement")
 	row.queue_free()
-	_route("LocalMatch").grab_focus()
-
-
-## Local Match, the mode list, and the setup, by pad: A pushes a page, B pops it.
-func _match_setup() -> void:
-	await _press(JOY_BUTTON_A)
-	_check(_focused() == _route("StartGame"), "A on Local Match opens the lobby on Start Game")
-	await _press(JOY_BUTTON_DPAD_DOWN)
-	_check(_focused() == _route("GameMode"), "down reaches Game Mode")
-	await _press(JOY_BUTTON_A)
-	_check(_focused() == _route("Hardpoint"), "A lists the modes, on the lobby's mode")
-	await _press(JOY_BUTTON_DPAD_DOWN)
-	await _press(JOY_BUTTON_A)
-	_check(
-		_focused() == _route("StartGame"), "A picks Search and Destroy and returns to Start Game"
-	)
-	await _press(JOY_BUTTON_DPAD_DOWN)
-	await _press(JOY_BUTTON_A)
-	await _press(JOY_BUTTON_B)
-	_check(_focused() == _route("GameMode"), "B leaves the mode list for the lobby")
-	await _press(JOY_BUTTON_DPAD_DOWN)
-	_check(_focused() == _route("SetupGame"), "down reaches Setup Game")
-	await _press(JOY_BUTTON_A)
-	var setup := _title.get_node_or_null("TdmSetup")
-	_check(setup != null and setup.get("mode") == "snd", "A opens the lobby mode's setup")
-	if setup == null:
-		return
-	await _frames(1)
-	_check(_name(_focused()) == "Start", "the setup starts on START MATCH")
-	await _press(JOY_BUTTON_DPAD_UP)
-	_check(_name(_focused()) == "BotSkill", "up reaches the bot skill")
-	var skill := _focused()
-	var before: int = skill.get("selected")
-	await _press(JOY_BUTTON_DPAD_RIGHT)
-	_check(skill.get("selected") == before + 1, "right steps the value on")
-	await _press(JOY_BUTTON_DPAD_LEFT)
-	_check(skill.get("selected") == before, "left steps it back")
-	await _press(JOY_BUTTON_A)
-	_check(skill.get("selected") == before + 1, "A steps it on too")
-	_check(_focused() == skill, "stepping keeps focus on the row")
-	await _press(JOY_BUTTON_B)
-	await _frames(1)
-	_check(_title.get_node_or_null("TdmSetup") == null, "B closes the setup")
-	_check(_focused() == _route("SetupGame"), "focus returns to Setup Game")
-	await _press(JOY_BUTTON_B)
-	_check(_focused() == _route("LocalMatch"), "B leaves the lobby for Local Match")
+	_card("hardpoint").grab_focus()
 
 
 func _options() -> void:
-	var options := _title.get_node("%Options") as Button
+	var options := _link("settings")
 	options.grab_focus()
 	await _press(JOY_BUTTON_A)
 	var menu := _title.get_node_or_null("PauseMenu")
@@ -154,11 +129,11 @@ func _options() -> void:
 		for child in _title.get_children():
 			if child is CanvasLayer:
 				menu = child
-	_check(menu != null and menu.is_open(), "A opens Options")
+	_check(menu != null and menu.is_open(), "A opens Settings")
 	if menu == null:
 		return
 	var tabs := menu.find_child("OptionsTabs", true, false) as TabBar
-	_check(_focused() == tabs, "Options starts on the tabs")
+	_check(_focused() == tabs, "Settings starts on the tabs")
 	await _press(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(tabs.current_tab == 1, "RB opens the next tab")
 	await _press(JOY_BUTTON_LEFT_SHOULDER)
@@ -193,15 +168,34 @@ func _options() -> void:
 		await _press(JOY_BUTTON_A)
 	await _press(JOY_BUTTON_B)
 	await _frames(1)
-	_check(not is_instance_valid(menu) or not menu.is_open(), "B closes Options")
-	_check(_focused() == options, "focus returns to Options")
+	_check(not is_instance_valid(menu) or not menu.is_open(), "B closes Settings")
+	_check(_focused() == options, "focus returns to Settings")
+
+
+## Classes from the title: the pad moves through it, and B leaves.
+func _classes() -> void:
+	_link("classes").grab_focus()
+	await _press(JOY_BUTTON_A)
+	await _frames(3)
+	var classes := _title.get_node_or_null("Classes")
+	_check(classes != null, "A opens Classes")
+	if classes == null:
+		return
+	_check(_focused() != null and classes.is_ancestor_of(_focused()), "focus starts inside Classes")
+	var start := _focused()
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() != start and classes.is_ancestor_of(_focused()), "down moves along the list")
+	await _press(JOY_BUTTON_B)
+	await _frames(2)
+	_check(_title.get_node_or_null("Classes") == null, "B leaves Classes")
+	_check(_focused() == _link("classes"), "focus returns to Classes")
 
 
 func _join_server() -> void:
 	var storage := "user://controller_test_servers.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(storage))
 	load("res://scripts/join_server.gd").storage_path = storage
-	_route("JoinServer").grab_focus()
+	_link("join").grab_focus()
 	await _press(JOY_BUTTON_A)
 	await _frames(2)
 	var join := _title.get_node_or_null("JoinServer")
@@ -214,7 +208,7 @@ func _join_server() -> void:
 	await _press(JOY_BUTTON_B)
 	await _frames(2)
 	_check(_title.get_node_or_null("JoinServer") == null, "B leaves Join Server")
-	_check(_focused() == _route("JoinServer"), "focus returns to Join Server")
+	_check(_focused() == _link("join"), "focus returns to Join Server")
 
 
 ## The in-match pause menu, on its own: Menu opens it, B backs out of Settings
@@ -252,8 +246,16 @@ func _captured_mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _route(route: String) -> Button:
-	return _title.get_node("Margin/Layout/Menu/" + route) as Button
+func _card(mode: String) -> Button:
+	return _title.get("cards")[mode] as Button
+
+
+func _skill(index: int) -> Button:
+	return _title.get("skills")[index] as Button
+
+
+func _link(link: String) -> Button:
+	return _title.get("links")[link] as Button
 
 
 func _focused() -> Control:

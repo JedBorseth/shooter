@@ -57,6 +57,9 @@ func _run() -> void:
 	menu.open()
 	(menu.get_node("%LeaveButton") as Button).pressed.emit()
 	await process_frame
+	_check(net.is_online(), "Leave Match asks before it leaves")
+	(menu.get_node("%Confirm").get("yes_button") as Button).pressed.emit()
+	await process_frame
 	await process_frame
 	_check(
 		not paused and not net.is_online() and not net.is_local_match(),

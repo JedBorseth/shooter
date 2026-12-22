@@ -1,7 +1,7 @@
 extends SceneTree
-## Captures every UI screen for design review: the title screen, the match
-## setup, Join Server, the pause and settings menu, the
-## testing-arena HUD states, and a local Team Deathmatch match (connecting,
+## Captures every UI screen for design review: the title screen,
+## Join Server, the pause and settings menu, the testing-arena HUD
+## states, and a local Team Deathmatch match (connecting,
 ## the lobby's class menu and editor, countdown, in-match HUD, scoreboard,
 ## kill feed, results).
 ## Needs a GPU and a display (or Xvfb). CAPTURE_PHASE picks one group
@@ -48,17 +48,12 @@ func _menus() -> void:
 	var title := await _open("res://scenes/title_screen.tscn")
 	await _frames(30)
 	await _shot("menu_01_title")
-	title.call("_open_setup", "hardpoint")
-	await _frames(10)
-	await _shot("menu_02_setup")
-	title.get_node("TdmSetup").emit_signal("back_requested")
-	await _frames(5)
-	title.call("_open_options")
+	title.call("open_settings")
 	await _frames(10)
 	await _shot("menu_02b_options")
 	title.get_node("PauseMenu").call("close")
 	await _frames(5)
-	title.call("_open_join")
+	title.call("open_join")
 	await _seconds(1.0)
 	await _shot("menu_03_join_server")
 	var join := title.get_node("JoinServer")
@@ -199,7 +194,9 @@ func _tdm() -> void:
 		net.call("stop_local_server")
 		return
 	await _seconds(2.0)
-	await _shot("tdm_02_lobby_classes")
+	hud.call("_set_menu_open", true)
+	await _frames(10)
+	await _shot("tdm_02_classes")
 	var client := hud.get("client") as NetClient
 	var classes: Node = hud.get("_class_menu")
 	classes.call("_open_editor", "custom:0")
@@ -207,9 +204,6 @@ func _tdm() -> void:
 	await _shot("tdm_03_class_editor")
 	classes.call("close_editor")
 	hud.call("_set_menu_open", false)
-	await _frames(10)
-	await _shot("tdm_04_lobby_hud")
-	hud.call("_toggle_ready")
 	for i in 600:
 		await process_frame
 		if String(client.match_info().phase) == "countdown":

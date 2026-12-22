@@ -24,8 +24,8 @@ a test of movement, weapons, or netcode runs on it. No menu offers it.
 Servers take `--score-limit N` (0 keeps the mode's), `--time-limit MINUTES`,
 and `--rounds N` (Search and Destroy), all parsed in
 `godot/scripts/net/bootstrap.gd`. The title screen starts each mode with its
-own limits; its setup (`godot/scripts/tdm_setup.gd`) asks only for a name and
-how well the bots play. Search and Destroy needs a map with charge sites
+own limits; it asks only how well the bots play
+(`godot/scripts/match_options.gd`). Search and Destroy needs a map with charge sites
 (Breakwater).
 
 A server accepts up to 12 players (bots are not connections). A new player joins the
@@ -41,7 +41,8 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
 1. **Lobby.** Players join, pick a class, and can run and shoot, but nothing
    scores. The clock reads WARM-UP. The class menu (L, or D-pad up) opens on
    joining and holds the Ready button; the match counts down once every
-   human is ready. `--auto-start` skips the ready-up.
+   human is ready. `--auto-start` skips the ready-up, and a match started
+   from the title screen readies its one player at once.
 2. **Countdown.** 5 s. The banner reads MATCH STARTS IN N with the mode and
    its limit ("Hardpoint", "first to 250 points").
 3. **Playing.** Scores and clocks count. The first to the limit

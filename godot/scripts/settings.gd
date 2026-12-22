@@ -196,6 +196,8 @@ const DEFAULTS := {
 	&"team_colours": 0,
 	&"hud_scale": 1.0,
 	&"hud_opacity": 1.0,
+	&"last_mode": "hardpoint",
+	&"bot_skill": 1,
 }
 
 ## Config file section for each setting.
@@ -243,7 +245,11 @@ const SECTIONS := {
 	],
 	"multiplayer": [&"player_name", &"skip_killcams", &"minimap_rotates"],
 	"interface": [&"team_colours", &"hud_scale", &"hud_opacity"],
+	"last_match": [&"last_mode", &"bot_skill"],
 }
+## What the title screen remembers rather than the player sets: resetting the
+## settings leaves these alone.
+const REMEMBERED: Array[StringName] = [&"last_mode", &"bot_skill"]
 
 ## Allowed values of each int setting.
 const INT_OPTIONS := {
@@ -255,6 +261,7 @@ const INT_OPTIONS := {
 	&"button_prompts": [0, 1, 2],
 	&"stick_response": [0, 1, 2],
 	&"team_colours": [0, 1, 2, 3],
+	&"bot_skill": [0, 1, 2],
 }
 
 ## Look speed saved by builds before it became a level, as a multiplier.
@@ -376,6 +383,11 @@ var team_colours: int = DEFAULTS[&"team_colours"]
 ## opacity. The crosshair, hit markers, and damage indicators keep theirs.
 var hud_scale: float = DEFAULTS[&"hud_scale"]
 var hud_opacity: float = DEFAULTS[&"hud_opacity"]
+
+## The mode the last local match was, and how well its bots played (an index
+## into `MatchOptions.BOT_SKILLS`), for the title screen to offer again.
+var last_mode: String = DEFAULTS[&"last_mode"]
+var bot_skill: int = DEFAULTS[&"bot_skill"]
 
 ## Keyboard and mouse bindings changed from the defaults: action to a
 ## serialized event (see `_event_to_value`).
@@ -703,7 +715,8 @@ func set_setting(key: StringName, value: Variant) -> void:
 
 func reset_to_defaults() -> void:
 	for key: StringName in DEFAULTS:
-		set(key, DEFAULTS[key])
+		if key not in REMEMBERED:
+			set(key, DEFAULTS[key])
 	key_bindings.clear()
 	apply_all()
 	_mark_dirty()

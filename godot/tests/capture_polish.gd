@@ -257,7 +257,6 @@ func _class_editing() -> void:
 	ClassStore.reload()
 	Input.warp_mouse(Vector2.ZERO)
 	var menu: Control = load("res://scripts/net/match_menu.gd").new()
-	menu.set("mode_name", "Team Deathmatch")
 	_layer.add_child(menu)
 	await _frames(8)
 	var classes: Control = menu.get("class_menu")

@@ -1,26 +1,20 @@
 extends Button
-## One drawn button of Create-a-Class, in Black Ops 3's grammar and our own
-## art (`class_menu.gd` builds them):
+## One drawn button of the class screen (`class_menu.gd` builds them):
 ##
-## - `ROW`: a class in the list: a dark plate with the name in mixed case;
-##   focused, a solid orange plate with a soft glow and a small pointer to its
-##   left; the class in use carries a yellow tick;
-## - `WEAPON`: the big primary or secondary tile: the weapon's silhouette, its
-##   name bottom left;
+## - `ROW`: a class in the list, with a white tick on the one in use;
+## - `WEAPON`: the big primary or secondary tile: the weapon's silhouette with
+##   its name bottom left;
 ## - `SLOT`: a small square tile: an attachment, a perk's icon, a grenade, or
 ##   a faint plus when empty; a slot that needs a wildcard is darker, with a
 ##   small grey lock;
-## - `WILDCARD`: a wildcard as a parallelogram leaning right;
+## - `WILDCARD`: a wildcard's name on a wide tile;
 ## - `CARD`: an item in the item picker: its art, its name bottom left, a
-##   yellow tick when equipped (yellow marks what is yours), and, greyed
-##   out, why it cannot be taken in a band along its top.
+##   white tick when chosen, and, greyed out, why it cannot be taken.
 ##
-## Tiles focus with orange rules along their top and bottom edges and a
-## lighter fill. The slot being edited while focus is in the item list stays
-## undimmed while the rest of the grid dims, lifted, inside a 2 px light grey
-## frame (round the slant on a wildcard): marked, but plainly not a second
-## focus, since orange is focus alone. The button keeps its `text`
-## (what it is, as tests and screen readers see it) but draws its own face.
+## All of them take the focus box every control has. The slot being edited
+## while focus is in the item list keeps a grey frame: marked, but plainly not
+## a second focus. The button keeps its `text` (what it is, as tests and
+## screen readers see it) but draws its own face.
 
 enum Kind { ROW, WEAPON, SLOT, WILDCARD, CARD }
 
@@ -28,17 +22,12 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 
-const BORDER := Color("3a3e44")
-const SLOT_FILL := Color("24282c")
-const NAME_PLATE := Color("0e1216")
 ## Line icons for the grenades, by key.
 const GRENADE_ICONS := {
 	"frag": preload("res://assets/ui/loadout/frag.svg"),
 	"flash": preload("res://assets/ui/loadout/flash.svg"),
 	"smoke": preload("res://assets/ui/loadout/smoke.svg"),
 }
-## How far a wildcard's parallelogram leans.
-const SLANT := 12.0
 ## The frame round the slot being edited while focus is in the items.
 const EDITING_FRAME := Color("a0a2a8")
 
@@ -73,8 +62,6 @@ var editing := false:
 			editing = value
 			queue_redraw()
 
-var _lit := 0.0
-
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
@@ -105,18 +92,6 @@ func _ready() -> void:
 	mouse_entered.connect(_take_focus)
 
 
-func _process(delta: float) -> void:
-	# A quick flash as focus arrives, settling.
-	var target := 1.0 if _focused() else 0.0
-	if not is_equal_approx(_lit, target):
-		_lit = move_toward(_lit, target, delta / 0.1)
-		queue_redraw()
-
-
-func _focused() -> bool:
-	return has_focus()
-
-
 ## The slot being edited, shown while focus is elsewhere (in its items).
 func _edited() -> bool:
 	return editing and not has_focus()
@@ -135,48 +110,33 @@ func _draw() -> void:
 			_draw_wildcard()
 		_:
 			_draw_tile()
+	if has_focus():
+		Shapes.focus_box(self, Rect2(Vector2.ZERO, size))
+	elif editing:
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-1.0), EDITING_FRAME, false, 2.0)
 
 
 func _draw_row() -> void:
-	var rect := Rect2(Vector2.ZERO, size)
-	var focused := _focused()
-	if focused:
-		# The glow: many thin, widening, fading copies of the plate, so it
-		# ramps smoothly.
-		for i in 10:
-			draw_rect(rect.grow(1.0 + i * 1.2), Color(UiTheme.ACCENT, 0.045 * _lit))
-		draw_rect(rect, UiTheme.ACCENT)
-		draw_rect(Rect2(0, 0, size.x, 1), Color(UiTheme.ACCENT_HOT, 0.9))
-		Shapes.pointer(self, Vector2(-12, size.y / 2.0), 8.0, Vector2.RIGHT, UiTheme.ACCENT)
-	else:
-		draw_rect(rect, Color(UiTheme.BG, 0.88 * (0.6 if disabled else 1.0)))
-		draw_rect(rect.grow(-0.5), UiTheme.LINE, false, 1.0)
-	var ink := UiTheme.ACCENT_INK if focused else UiTheme.TEXT
-	# A disabled row fades, but not under focus, where it must read on orange.
-	if disabled and not focused:
-		ink = UiTheme.TEXT_FAINT
-	var baseline := size.y / 2.0 + 7.0
-	Paint.text(self, Paint.LABEL_LIGHT, title, Vector2(14, baseline), 20, ink, 0.0, false)
+	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.PLATE_CHOSEN if chosen else UiTheme.PLATE)
+	Paint.text(
+		self,
+		Paint.LABEL,
+		_fitted(title, 23, size.x - 56.0),
+		Vector2(16, size.y / 2.0 + 8.0),
+		23,
+		UiTheme.TEXT if chosen or has_focus() else UiTheme.TEXT_VALUE,
+		0.0,
+		false
+	)
 	if chosen:
-		_tick(
-			Vector2(size.x - 24.0, size.y / 2.0 - 7.0),
-			14.0,
-			UiTheme.READY if not focused else UiTheme.ACCENT_INK
-		)
+		_tick(Vector2(size.x - 32.0, size.y / 2.0 - 7.0), 16.0, UiTheme.TEXT)
 
 
 func _draw_tile() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
-	var alpha := 0.5 if disabled else 1.0
-	var fill := Color(UiTheme.TILE, 0.88)
-	if closed or blocked:
-		fill = Color(SLOT_FILL, 0.45)
-	elif kind == Kind.WEAPON or kind == Kind.CARD:
-		fill = Color(0.16, 0.19, 0.22, 0.92)
-	fill = fill.lightened(0.08 * maxf(_lit, 1.0 if _edited() else 0.0))
-	# A greyed-out item keeps a solid fill so the scene never shows through.
-	draw_rect(rect, fill)
-	draw_rect(rect.grow(-0.5), Color(BORDER, alpha), false, 1.0)
+	var alpha := 0.45 if disabled else 1.0
+	var spare := closed or blocked
+	draw_rect(rect, Color(UiTheme.TILE, 0.45) if spare else Color(UiTheme.TILE, 0.96))
 	if blocked:
 		return
 	if closed:
@@ -188,41 +148,27 @@ func _draw_tile() -> void:
 	else:
 		_draw_art(rect, alpha)
 	if count > 1 and kind != Kind.CARD:
-		Paint.text_right(self, Paint.LABEL, "×%d" % count, Vector2(size.x - 6.0, 18.0), 15, ink)
+		Paint.text_right(self, Paint.LABEL, "×%d" % count, Vector2(size.x - 6.0, 20.0), 17, ink)
 	if title != "":
-		var name_size := 20 if kind == Kind.WEAPON else (17 if kind == Kind.CARD else 14)
-		var pad := 6.0 if kind == Kind.SLOT else 7.0
+		var name_size: int = {Kind.WEAPON: 24, Kind.CARD: 20}.get(kind, 16)
+		var pad := 6.0 if kind == Kind.SLOT else 10.0
 		var name := _fitted(title, name_size, size.x - pad * 2.0)
-		# The name sits on a dark plate hugging it, bottom left.
-		var w := Paint.text_width(Paint.LABEL, name, name_size) + pad * 2.0
-		var plate_h := name_size + (8.0 if kind == Kind.SLOT else 12.0)
-		draw_rect(
-			Rect2(0, size.y - plate_h, minf(w, size.x), plate_h), Color(NAME_PLATE, 0.85 * alpha)
-		)
-		var bottom := size.y - (6.0 if kind == Kind.SLOT else 9.0)
+		var bottom := size.y - (7.0 if kind == Kind.SLOT else 10.0)
 		Paint.text(self, Paint.LABEL, name, Vector2(pad, bottom), name_size, ink)
-	if caption != "":
-		Paint.text(
-			self, Paint.LABEL, caption, Vector2(7, 16), 12, Color(UiTheme.TEXT_DIM, alpha), 1.5
-		)
 	if chosen and kind == Kind.CARD:
-		var box := Rect2(size.x - 24.0, 5.0, 18.0, 18.0)
-		draw_rect(box, UiTheme.READY)
-		_tick(box.position + Vector2(3, 4), 12.0, UiTheme.READY_INK)
+		_tick(Vector2(size.x - 28.0, 10.0), 18.0, UiTheme.TEXT)
 	if note != "":
-		Paint.text_right(
-			self,
-			Paint.LABEL,
-			note.to_upper(),
-			Vector2(size.x - 8.0, 18.0),
-			13,
-			UiTheme.TEXT_DIM,
-			1.2
+		(
+			Paint
+			. text_right(
+				self,
+				Paint.LABEL,
+				note.to_upper(),
+				Vector2(size.x - 9.0, 21.0),
+				16,
+				UiTheme.TEXT_DIM,
+			)
 		)
-	if _lit > 0.0:
-		Shapes.focus_rules(self, rect, Color(UiTheme.ACCENT, _lit), 3.0)
-	if _edited():
-		draw_rect(rect.grow(-1.0), EDITING_FRAME, false, 2.0)
 
 
 ## An empty slot's mark: a faint plus; on a picker card ("None"), a dash.
@@ -279,65 +225,18 @@ func _draw_art(rect: Rect2, alpha: float) -> void:
 
 
 func _draw_wildcard() -> void:
-	var fill := Color(0.16, 0.19, 0.22, 0.92) if not empty else Color(UiTheme.TILE, 0.7)
-	fill = fill.lightened(0.08 * maxf(_lit, 1.0 if _edited() else 0.0))
-	var points := PackedVector2Array(
-		[
-			Vector2(SLANT, 0),
-			Vector2(size.x, 0),
-			Vector2(size.x - SLANT, size.y),
-			Vector2(0, size.y),
-		]
-	)
-	draw_colored_polygon(points, fill)
-	points.append(points[0])
-	draw_polyline(points, BORDER, 1.0, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(UiTheme.TILE, 0.96))
 	if empty:
 		_draw_empty(Rect2(Vector2.ZERO, size), 1.0)
-	else:
-		Paint.text_centred(
-			self,
-			Paint.LABEL,
-			_fitted(title, 15, size.x - SLANT * 2.0 - 8.0),
-			Vector2(size.x / 2.0, size.y / 2.0 + 6.0),
-			15,
-			UiTheme.TEXT
-		)
-	if _lit > 0.0:
-		var lit := Color(UiTheme.ACCENT, _lit)
-		draw_colored_polygon(
-			PackedVector2Array(
-				[
-					Vector2(SLANT, 0),
-					Vector2(size.x, 0),
-					Vector2(size.x - SLANT * 3.0 / size.y, 3),
-					Vector2(SLANT - SLANT * 3.0 / size.y, 3),
-				]
-			),
-			lit
-		)
-		draw_colored_polygon(
-			PackedVector2Array(
-				[
-					Vector2(SLANT * 3.0 / size.y, size.y - 3.0),
-					Vector2(size.x - SLANT + SLANT * 3.0 / size.y, size.y - 3.0),
-					Vector2(size.x - SLANT, size.y),
-					Vector2(0, size.y),
-				]
-			),
-			lit
-		)
-	if _edited():
-		var frame := PackedVector2Array(
-			[
-				Vector2(SLANT + 1, 1),
-				Vector2(size.x - 1, 1),
-				Vector2(size.x - SLANT - 1, size.y - 1),
-				Vector2(1, size.y - 1),
-				Vector2(SLANT + 1, 1),
-			]
-		)
-		draw_polyline(frame, EDITING_FRAME, 2.0, true)
+		return
+	Paint.text_centred(
+		self,
+		Paint.LABEL,
+		_fitted(title, 18, size.x - 12.0),
+		Vector2(size.x / 2.0, size.y / 2.0 + 6.0),
+		18,
+		UiTheme.TEXT
+	)
 
 
 ## The line icon for `grenade` ("frag", "flash", "smoke"), or null.

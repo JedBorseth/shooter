@@ -56,14 +56,14 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var title := current_scene
-	(title.get_node("Margin/Layout/Menu/JoinServer") as Button).pressed.emit()
+	(title.get("links")["join"] as Button).pressed.emit()
 	await process_frame
 	var join: Control = title.get_node_or_null("JoinServer")
 	_check(join != null, "Join Server opens from the title screen")
 	if join == null:
 		_finish()
 		return
-	_check(not (title.get_node("Margin") as Control).visible, "the title menu hides")
+	_check(not (title.get("_stage") as Control).visible, "the title menu hides")
 	var address := join.get_node("%Address") as LineEdit
 	var connect := join.get_node("%Connect") as Button
 	var status := join.get_node("%Status") as Label
@@ -126,8 +126,11 @@ func _run() -> void:
 	var pause := current_scene.get_node("PauseMenu")
 	pause.open()
 	var leave := pause.get_node("%LeaveButton") as Button
-	_check(leave.text == "LEAVE SERVER", "the pause menu offers Leave server")
+	_check(leave.text == "LEAVE MATCH", "the pause menu offers Leave Match")
 	leave.pressed.emit()
+	await process_frame
+	_check(root.get_node("Net").is_online(), "Leave Match asks before it leaves")
+	(pause.get_node("%Confirm").get("yes_button") as Button).pressed.emit()
 	for i in 120:
 		if current_scene != null and current_scene.scene_file_path.ends_with("title_screen.tscn"):
 			break

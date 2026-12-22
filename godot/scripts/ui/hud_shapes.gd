@@ -2,8 +2,8 @@ extends RefCounted
 ## The shapes that give the menus and HUD their Black Ops 2 and 3 feel, drawn
 ## in our own forms: hexagon objective markers and badges, long banners with
 ## pointed ends and gapped leader lines, big words with a cyan and red colour
-## split at their edges, the orange focus rules, the header bracket, and the
-## thin cross on an empty slot. `hud_paint.gd` has text, key caps, plates, and
+## split at their edges, the orange focus box, and the thin cross on an empty
+## slot. `hud_paint.gd` has text, key caps, plates, and
 ## bars.
 ##
 ## Load it with `preload`; everything here is static.
@@ -176,11 +176,21 @@ static func split_text_centred(
 	return width
 
 
-## The focus mark on a tile or row drawn by hand: orange rules along its top
-## and bottom edges, full width.
-static func focus_rules(
-	item: CanvasItem, rect: Rect2, colour := UiTheme.ACCENT, width := 3.0
-) -> void:
+## The focus mark on a tile or row drawn by hand: the 2 px orange outline and
+## light orange fill every focused control has (`UiTheme.focus_ring`).
+static func focus_box(item: CanvasItem, rect: Rect2, alpha := 1.0) -> void:
+	item.draw_rect(rect, Color(UiTheme.ACCENT, UiTheme.FOCUS_FILL * alpha))
+	item.draw_rect(
+		rect.grow(-UiTheme.FOCUS_WIDTH / 2.0),
+		Color(UiTheme.ACCENT, alpha),
+		false,
+		UiTheme.FOCUS_WIDTH
+	)
+
+
+## Two thin rules along the top and bottom of a row: your own line on the
+## scoreboard.
+static func row_rules(item: CanvasItem, rect: Rect2, colour: Color, width := 2.0) -> void:
 	item.draw_rect(Rect2(rect.position, Vector2(rect.size.x, width)), colour)
 	item.draw_rect(Rect2(rect.position.x, rect.end.y - width, rect.size.x, width), colour)
 
@@ -194,17 +204,6 @@ static func bracket_plate(
 	item.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1)), HudPaint.EDGE)
 	var x := rect.end.x - 1.0 if outer_right else rect.position.x
 	item.draw_rect(Rect2(x, rect.position.y, 1, rect.size.y), HudPaint.EDGE)
-
-
-## The vertical bracket left of a screen title: a dark metal bar with a light
-## bar beside it, and two small ticks.
-static func title_bracket(item: CanvasItem, rect: Rect2) -> void:
-	item.draw_rect(Rect2(rect.position, Vector2(6, rect.size.y)), Color("2a2f36"))
-	item.draw_rect(
-		Rect2(rect.position + Vector2(8, 4), Vector2(2, rect.size.y - 8)), UiTheme.TEXT_DIM
-	)
-	for y: float in [rect.position.y - 10.0, rect.end.y + 6.0]:
-		item.draw_rect(Rect2(rect.position.x, y, 6, 2), UiTheme.LINE_HI)
 
 
 ## A thin cross from corner to corner: an empty slot.

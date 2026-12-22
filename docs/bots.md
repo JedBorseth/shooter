@@ -33,7 +33,7 @@ for rules and numbers only; nothing is copied.
 
 | How | What |
 | --- | --- |
-| Local match setup | **Bot Skill**, one difficulty for both teams. Bots fill the empty places. |
+| Title screen | **Bot difficulty**, one for both teams, remembered for next time. Bots fill the empty places. |
 | `--bots N --bot-skill easy\|normal\|hard` | A dedicated server with N bots (at most 50). Each player who joins takes a bot's place, and a bot comes back when a player leaves; teams stay even. |
 
 Bots are named "Bot 1", "Bot 2", and so on. Without `--bot-skill` the bots

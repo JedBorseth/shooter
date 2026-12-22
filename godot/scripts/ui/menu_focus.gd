@@ -11,7 +11,10 @@ extends Node
 ## - Godot moves once per D-pad press or stick tilt, however long it is held.
 ##   Here a held direction repeats, like a held arrow key.
 ##
-## Both apply only while the cursor is free (a menu is open). In play the mouse
+## It also keeps one highlight on screen for the mouse: pointing at a button
+## focuses it, so there is never a hovered button beside a focused one.
+##
+## All of it applies only while the cursor is free (a menu is open). In play the mouse
 ## is captured, and A and B jump and crouch.
 
 const DIRECTIONS: Array[StringName] = [&"ui_up", &"ui_down", &"ui_left", &"ui_right"]
@@ -37,6 +40,9 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not _menu_open():
 		_held = &""
+		return
+	if event is InputEventMouseMotion:
+		_follow_mouse(event)
 		return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		_track_held(event)
@@ -98,6 +104,19 @@ func refocus() -> bool:
 
 func _menu_open() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+
+
+## Focuses the button under the pointer, unless a button is held (a drag) or
+## a text field is being typed in.
+func _follow_mouse(event: InputEventMouseMotion) -> void:
+	if event.button_mask != 0:
+		return
+	var button := get_viewport().gui_get_hovered_control() as BaseButton
+	if button == null or button.has_focus() or not _can_focus(button):
+		return
+	var focused := get_viewport().gui_get_focus_owner() as LineEdit
+	if focused == null or not focused.is_editing():
+		button.grab_focus()
 
 
 func _track_held(event: InputEvent) -> void:

@@ -1,28 +1,27 @@
 extends VBoxContainer
-## Create-a-Class, inside the match menu (L, or D-pad up), laid out as Black
-## Ops 3's class screen under our own title, CREATE A CLASS (our own art;
+## The class screen's contents, inside `match_menu.gd` (our own art;
 ## `docs/create-a-class.md` has the rules):
 ##
 ## - the class list on the left: the five custom classes, then the defaults,
-##   each a dark plate, the focused one a solid orange plate with a pointer
-##   and the one in use ticked in yellow;
+##   with a tick on the one in use;
 ## - the focused class's loadout in the middle as tiles (`loadout_grid.gd`);
-## - its primary weapon large on the right, named on a light label plate,
-##   with an Edit class button for a custom class;
+## - its primary weapon large on the right with its stat bars, and an Edit
+##   button for a custom class;
 ## - the ten points of Pick 10 top right as pips, with "N / 10".
 ##
 ## Choosing a class equips it from the next spawn. Editing a custom class
-## keeps the grid on the left and puts the focused slot's items beside it
+## keeps the loadout on the left and puts the focused slot's items beside it
 ## (`item_picker.gd`); the class name is the title, typed in place. An item
 ## that would break a rule (over ten points, a third attachment without its
 ## wildcard, two optics) is greyed out: the menu asks `NetClient.check_class`
 ## about the class the item would make, the same rules the server checks.
 
 signal class_equipped(id: String)
+## The list or the editor opened, or the class name being typed changed.
+signal view_changed
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const LoadoutTile := preload("res://scripts/net/loadout_tile.gd")
 const LoadoutGrid := preload("res://scripts/net/loadout_grid.gd")
 const ItemPicker := preload("res://scripts/net/item_picker.gd")
@@ -32,15 +31,26 @@ const ClassRules := preload("res://scripts/net/class_rules.gd")
 const PERK_ICON := "res://assets/ui/perks/%s.svg"
 ## Line icons for attachments and wildcards, by key.
 const LOADOUT_ICON := "res://assets/ui/loadout/%s.svg"
-## The hero silhouette, a little below white so the title stays brightest.
-const HERO_TINT := Color("c8ccd2")
-## The detail beside the list: its width, and where Edit Class sits in it.
-const HERO_W := 380.0
-const HERO_NOTE_Y := 574.0
+## Where things sit on the 1600 px column: every part starts at TOP, and the
+## loadout moves to the left margin while editing.
+const TOP := 118.0
+const LEFT := ScreenFrame.MARGIN_X
+const RIGHT := ScreenFrame.WIDTH - ScreenFrame.MARGIN_X
+const LIST_W := 260.0
+const ROW_H := 46.0
+const GRID_X := 364.0
+const HERO_X := 864.0
+## The weapon's width, and what is left of it beside the lobby's teams.
+const HERO_W := RIGHT - HERO_X
+const HERO_W_LOBBY := 330.0
+const PICKER_X := RIGHT - ItemPicker.WIDTH
+## Where Edit sits, level with the wildcards.
+const EDIT_Y := TOP + 654.0
+const ACTION := Vector2(190, 48)
 ## Seconds to dim or light a region as focus moves between grid and items.
 const DIM_SECONDS := 0.12
 ## How bright the side without focus stays.
-const DIM := 0.7
+const DIM := 0.8
 ## Every slot the editor's picker shows, in the grid's order.
 const SLOTS := [
 	"primary",
@@ -96,10 +106,17 @@ const WEAPON_ROLES := {
 }
 
 var client: NetClient
+## The lobby's teams stand on the right: the weapon keeps to a narrow column.
+var beside_teams := false:
+	set(value):
+		if beside_teams != value:
+			beside_teams = value
+			if _hero != null:
+				_hero.queue_redraw()
 
 var _items := {}
 var _rules: ClassRules
-## The 1600x900 design area everything is placed in, centred on the screen.
+## The 1600 px column everything is placed in, centred on the screen.
 var _stage: Control
 var _list_column: VBoxContainer
 var _class_list: VBoxContainer
@@ -118,7 +135,6 @@ var _editing := -1
 var _draft := {}
 var _name_edit: LineEdit
 var _edit_status: Label
-var _edit_actions: HBoxContainer
 ## The slot the picker shows, and its entries, each with its "change".
 var _slot := ""
 var _slot_entries: Array = []
@@ -138,20 +154,14 @@ func _ready() -> void:
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
-	_stage = Control.new()
-	_stage.set_anchors_preset(Control.PRESET_CENTER)
-	_stage.offset_left = -MatchPaint.DESIGN.x / 2.0
-	_stage.offset_right = MatchPaint.DESIGN.x / 2.0
-	_stage.offset_top = -MatchPaint.DESIGN.y / 2.0
-	_stage.offset_bottom = MatchPaint.DESIGN.y / 2.0
-	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage = ScreenFrame.stage()
 	holder.add_child(_stage)
 	_build_list()
 	_build_editor()
 	show_list()
 
 
-## The region focus is not in dims to 60%, so the eye follows focus between
+## The region focus is not in dims a little, so the eye follows focus between
 ## the loadout (and class list) and the items.
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not _picker.visible:
@@ -213,10 +223,17 @@ func show_list() -> void:
 	_picker.visible = false
 	_name_edit.visible = false
 	_edit_status.visible = false
-	_edit_actions.visible = false
-	_grid.position = Vector2(344, 136)
+	_grid.position = Vector2(GRID_X, TOP)
 	_rebuild_list()
 	_show_detail(ClassStore.selected_id())
+	view_changed.emit()
+
+
+## The menu put away with the editor open (the class key, or the match
+## ending) keeps the changes too.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _editing >= 0 and not is_visible_in_tree():
+		_save_draft()
 
 
 ## Whether the editor is open: Back closes it before the menu.
@@ -224,20 +241,10 @@ func editing() -> bool:
 	return _editing >= 0
 
 
-## The class name being edited, for the header ("" outside the editor).
-func editing_name() -> String:
-	return _name_edit.text if _editing >= 0 else ""
-
-
-## Whether the right side shows items (the lobby's team list steps aside).
 ## The header title while editing: the name in caps, or a blank while the
 ## name field (which shows it as typed) has focus.
 func title_text() -> String:
 	return " " if _name_edit.has_focus() else _name_edit.text
-
-
-func picker_open() -> bool:
-	return _picker.visible
 
 
 func focus_first() -> void:
@@ -251,33 +258,31 @@ func focus_first() -> void:
 
 func _build_list() -> void:
 	_list_column = VBoxContainer.new()
-	_list_column.add_theme_constant_override("separation", 6)
-	_list_column.custom_minimum_size = Vector2(240, 0)
-	_place(_list_column, Vector2(64, 135))
+	_list_column.custom_minimum_size = Vector2(LIST_W, 0)
+	_place(_list_column, Vector2(LEFT, TOP - 4.0))
 	_class_list = VBoxContainer.new()
 	_class_list.add_theme_constant_override("separation", 6)
 	_list_column.add_child(_class_list)
 
 	_grid = LoadoutGrid.new()
-	_place(_grid, Vector2(344, 136))
+	_place(_grid, Vector2(GRID_X, TOP))
 	_grid.slot_focused.connect(_on_slot_focused)
 	_grid.slot_pressed.connect(_on_slot_pressed)
 
 	_hero = Control.new()
 	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero.draw.connect(_draw_hero)
-	_place(_hero, Vector2(800, 136), Vector2(380, 600))
+	_place(_hero, Vector2(HERO_X, TOP), Vector2(HERO_W, 700))
 	_edit_button = Button.new()
+	_edit_button.name = "Edit"
 	_edit_button.text = "EDIT CLASS"
-	_edit_button.theme_type_variation = &"FrontAction"
-	_edit_button.custom_minimum_size = Vector2(240, 44)
 	_edit_button.pressed.connect(func() -> void: _open_editor(_shown_id))
-	_place(_edit_button, Vector2(800, 136.0 + HERO_NOTE_Y - 22.0), Vector2(240, 44))
+	_place(_edit_button, Vector2(HERO_X, EDIT_Y), ACTION)
 
 	_pips = Control.new()
 	_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pips.draw.connect(_draw_pips)
-	_place(_pips, Vector2(1150, 34), Vector2(400, 64))
+	_place(_pips, Vector2(RIGHT - 400.0, 34), Vector2(400, 60))
 
 
 func _rebuild_list() -> void:
@@ -294,7 +299,7 @@ func _rebuild_list() -> void:
 		elif not custom and not default_seen:
 			default_seen = true
 			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(0, 8)
+			gap.custom_minimum_size = Vector2(0, 10)
 			_class_list.add_child(gap)
 			_class_list.add_child(_section_label("DEFAULT CLASSES"))
 		var row: Button = LoadoutTile.new()
@@ -302,7 +307,7 @@ func _rebuild_list() -> void:
 		row.title = String(entry.name)
 		row.text = row.title
 		row.chosen = id == ClassStore.selected_id()
-		row.custom_minimum_size = Vector2(240, 34)
+		row.custom_minimum_size = Vector2(LIST_W, ROW_H)
 		row.pressed.connect(_equip.bind(id))
 		row.mouse_entered.connect(_show_detail.bind(id))
 		row.focus_entered.connect(_show_detail.bind(id))
@@ -335,108 +340,42 @@ func _show_detail(id: String) -> void:
 	_pips.queue_redraw()
 
 
-## The shown class's primary, large, named on a label plate, with its role
-## and attachments; or why it cannot be edited.
+## The shown class's primary, large, with its role, attachments, and stat
+## bars; and why a default class cannot be edited.
 func _draw_hero() -> void:
+	var width := HERO_W_LOBBY if beside_teams else HERO_W
 	var key := String(_shown.get("primary", ""))
-	var y := 0.0
-	Paint.text(
-		_hero,
-		Paint.LABEL,
-		String(_shown.get("name", "")).to_upper(),
-		Vector2(0, 14),
-		16,
-		UiTheme.TEXT_DIM,
-		1.5
-	)
-	if _shown_id == ClassStore.selected_id():
-		var tag := "EQUIPPED"
-		var x := (
-			Paint.text_width(Paint.LABEL, String(_shown.get("name", "")).to_upper(), 16, 1.5) + 14.0
-		)
-		var w := Paint.text_width(Paint.LABEL, tag, 13, 1.5) + 12.0
-		_hero.draw_rect(Rect2(x, 0, w, 19), UiTheme.READY)
-		Paint.text(_hero, Paint.LABEL, tag, Vector2(x + 6.0, 14), 13, UiTheme.READY_INK, 1.5, false)
-	y = 34.0
+	var y := LoadoutGrid.ROWS[0] as float
 	var icon := Paint.weapon_icon(key) if key != "" else null
 	if icon != null:
-		var box := Vector2(380, 150)
+		var box := Vector2(minf(width, 560.0), 210)
 		var scale := minf(box.x / icon.get_width(), box.y / icon.get_height())
 		var drawn := Vector2(icon.get_width(), icon.get_height()) * scale
 		_hero.draw_texture_rect(
-			icon,
-			Rect2(Vector2((box.x - drawn.x) / 2.0, y + (box.y - drawn.y) / 2.0), drawn),
-			false,
-			Color(HERO_TINT, 0.9)
+			icon, Rect2(Vector2(0, y + (box.y - drawn.y) / 2.0), drawn), false, UiTheme.TEXT
 		)
-	y += 170.0
-	Paint.text(_hero, Paint.LABEL, "PRIMARY", Vector2(0, y), 14, UiTheme.TEXT_DIM, 1.2)
-	MatchPaint.label_plate(
-		_hero,
-		Vector2(0, y + 10.0),
-		(_rules.weapon_name(key) if key != "" else "None").to_upper(),
-		40.0,
-		Paint.LABEL
-	)
-	y += 82.0
-	var role := String(WEAPON_ROLES.get(key, ""))
-	for line in _wrapped(role, Paint.BODY, 17, HERO_W):
-		Paint.text(_hero, Paint.BODY, line, Vector2(0, y), 17, UiTheme.TEXT)
-		y += 24.0
-	y += 4.0
+	y += 262.0
+	var name := _rules.weapon_name(key) if key != "" else "No primary"
+	Paint.text(_hero, Paint.DISPLAY, name.to_upper(), Vector2(0, y), 44, UiTheme.TEXT)
+	y += 34.0
 	var fitted := _rules.attachment_names(key, _shown.get("primary_attachments", []))
 	if fitted != "":
-		Paint.text(_hero, Paint.LABEL_LIGHT, fitted, Vector2(0, y), 19, UiTheme.TEXT_DIM)
-		y += 28.0
-	# The primary's stat bars, as the editor shows them, under its name.
-	var stats := WeaponStats.bars(key) if key != "" else []
-	y += 6.0
-	for stat: Array in stats:
-		Paint.text(
-			_hero, Paint.LABEL, String(stat[0]), Vector2(0, y + 11.0), 14, UiTheme.TEXT_DIM, 1.2
-		)
-		var bar := Rect2(110, y + 2.0, 220, 6.0)
-		_hero.draw_rect(bar, Color("3a3e44"))
-		_hero.draw_rect(
-			Rect2(bar.position, Vector2(bar.size.x * float(stat[1]), 6.0)), UiTheme.TEXT
-		)
-		y += 22.0
-	var secondary := String(_shown.get("secondary", ""))
-	if secondary != "":
-		y += 22.0
-		Paint.text(_hero, Paint.LABEL, "SECONDARY", Vector2(0, y), 14, UiTheme.TEXT_DIM, 1.2)
+		Paint.text(_hero, Paint.LABEL_LIGHT, fitted, Vector2(0, y), 21, UiTheme.TEXT_DIM)
+	y += 32.0
+	y = Paint.paragraph(
+		_hero, String(WEAPON_ROLES.get(key, "")), Vector2(0, y), width, UiTheme.TEXT
+	)
+	if key != "":
+		WeaponStats.draw(_hero, Vector2(0, y), minf(width - 104.0, 300.0), WeaponStats.bars(key))
+	if not _shown_id.begins_with("custom"):
 		Paint.text(
 			_hero,
 			Paint.LABEL_LIGHT,
-			_rules.weapon_name(secondary),
-			Vector2(110, y + 1.0),
+			"Default classes cannot be changed.",
+			Vector2(0, EDIT_Y - TOP + 31.0),
 			19,
-			UiTheme.TEXT
+			UiTheme.TEXT_DIM
 		)
-		y += 30.0
-	var note := ""
-	if not _shown_id.begins_with("custom"):
-		note = "Default classes cannot be changed."
-	y += 18.0
-	for line in _wrapped(note, Paint.BODY, 16, HERO_W):
-		Paint.text(_hero, Paint.BODY, line, Vector2(0, y), 16, UiTheme.TEXT_DIM)
-		y += 22.0
-
-
-## `text` broken into lines no wider than `width` at `font_size`.
-static func _wrapped(text: String, font: Font, font_size: int, width: float) -> PackedStringArray:
-	var lines := PackedStringArray()
-	var line := ""
-	for word in text.split(" ", false):
-		var next := word if line == "" else line + " " + word
-		if Paint.text_width(font, next, font_size) > width and line != "":
-			lines.append(line)
-			line = word
-		else:
-			line = next
-	if line != "":
-		lines.append(line)
-	return lines
 
 
 ## Pick 10's points, top right: ten pips (spent ones solid) and "N / 10",
@@ -444,22 +383,18 @@ static func _wrapped(text: String, font: Font, font_size: int, width: float) -> 
 func _draw_pips() -> void:
 	var entry := _draft if _editing >= 0 else _shown
 	var spent := int(NetClient.check_class(entry).cost) if not entry.is_empty() else 0
-	var right := 1536.0 - _pips.position.x
+	var right := _pips.size.x
 	var of_ten := " / 10"
-	var x := right - Paint.text_width(Paint.DISPLAY, of_ten, 32)
-	Paint.text(_pips, Paint.DISPLAY, of_ten, Vector2(x, 44), 32, UiTheme.TEXT_DIM)
-	x -= Paint.text_width(Paint.DISPLAY, str(spent), 32)
-	Paint.text(_pips, Paint.DISPLAY, str(spent), Vector2(x, 44), 32, UiTheme.TEXT)
-	# Two groups of five, our own take on the points counter.
-	var left := x - 26.0 - 10 * 15.0 + 6.0 - 8.0
+	var x := right - Paint.text_width(Paint.DISPLAY, of_ten, 40)
+	Paint.text(_pips, Paint.DISPLAY, of_ten, Vector2(x, 48), 40, UiTheme.TEXT_DIM)
+	x -= Paint.text_width(Paint.DISPLAY, str(spent), 40)
+	Paint.text(_pips, Paint.DISPLAY, str(spent), Vector2(x, 48), 40, UiTheme.TEXT)
+	# Two groups of five.
+	var left := x - 24.0 - 10 * 16.0 - 8.0
 	for i in 10:
-		var rect := Rect2(left + i * 15.0 + (8.0 if i >= 5 else 0.0), 18, 9, 26)
-		if i < spent:
-			_pips.draw_rect(rect, Color(UiTheme.TEXT, 0.95))
-		else:
-			_pips.draw_rect(rect, Color(1, 1, 1, 0.12))
-			_pips.draw_rect(rect.grow(-0.5), UiTheme.TEXT_DIM, false, 1.0)
-	Paint.text(_pips, Paint.LABEL, "POINTS", Vector2(left, 12), 13, UiTheme.TEXT_DIM, 2.0)
+		var rect := Rect2(left + i * 16.0 + (8.0 if i >= 5 else 0.0), 21, 10, 27)
+		_pips.draw_rect(rect, UiTheme.TEXT if i < spent else Color(1, 1, 1, 0.16))
+	Paint.text_right(_pips, Paint.LABEL, "POINTS", Vector2(left - 14.0, 42), 18, UiTheme.TEXT_DIM)
 
 
 # --- Editor ----------------------------------------------------------------------
@@ -467,52 +402,40 @@ func _draw_pips() -> void:
 
 func _build_editor() -> void:
 	_picker = ItemPicker.new()
-	_picker.size = Vector2(1040, 680)
-	_place(_picker, Vector2(520, 128))
+	_picker.size = Vector2(ItemPicker.WIDTH, 700)
+	_place(_picker, Vector2(PICKER_X, TOP))
 	_picker.picked.connect(_on_picked)
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = ClassStore.NAME_CHARS
 	_name_edit.placeholder_text = "Class name"
 	# Unfocused, the frame draws the name as the title, in caps; focused for
-	# typing, the field shows it as typed over an orange underline.
-	_name_edit.add_theme_font_override("font", UiTheme.tracked(UiTheme.DISPLAY, 1))
-	_name_edit.add_theme_font_size_override("font_size", 46)
+	# typing, the field shows it as typed inside the focus box.
+	_name_edit.add_theme_font_override("font", UiTheme.font(UiTheme.DISPLAY))
+	_name_edit.add_theme_font_size_override("font_size", ScreenFrame.TITLE_SIZE)
 	_name_edit.add_theme_color_override("font_color", Color.TRANSPARENT)
-	_name_edit.add_theme_color_override("caret_color", UiTheme.ACCENT)
+	_name_edit.add_theme_color_override("caret_color", UiTheme.TEXT)
 	var line := StyleBoxEmpty.new()
 	line.content_margin_left = 0
 	_name_edit.add_theme_stylebox_override("normal", line)
-	var lit := StyleBoxFlat.new()
-	lit.bg_color = Color(0, 0, 0, 0.55)
-	lit.border_color = UiTheme.ACCENT
-	lit.border_width_bottom = 2
-	lit.content_margin_left = 0
+	var lit := UiTheme.focus_ring()
+	lit.bg_color = UiTheme.PLATE_STRONG
+	lit.expand_margin_left = 10.0
 	_name_edit.add_theme_stylebox_override("focus", lit)
-	_name_edit.focus_entered.connect(
-		func() -> void: _name_edit.add_theme_color_override("font_color", UiTheme.TEXT)
-	)
-	_name_edit.focus_exited.connect(
-		func() -> void: _name_edit.add_theme_color_override("font_color", Color.TRANSPARENT)
-	)
-	_place(_name_edit, Vector2(62, 44), Vector2(560, 60))
+	_name_edit.focus_entered.connect(_show_typed.bind(true))
+	_name_edit.focus_exited.connect(_show_typed.bind(false))
+	_name_edit.size = Vector2(560, 64)
+	_place(_name_edit, Vector2(LEFT - 2.0, ScreenFrame.TITLE_Y - 53.0))
 	_edit_status = Label.new()
 	_edit_status.add_theme_font_override("font", UiTheme.font(UiTheme.LABEL_LIGHT))
-	_edit_status.add_theme_font_size_override("font_size", 18)
+	_edit_status.add_theme_font_size_override("font_size", 20)
 	_edit_status.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	_place(_edit_status, Vector2(520, 796), Vector2(640, 28))
-	# Quiet until focused, as DONE on the game settings: only focus is orange.
-	_edit_actions = HBoxContainer.new()
-	_edit_actions.add_theme_constant_override("separation", 10)
-	_edit_actions.alignment = BoxContainer.ALIGNMENT_END
-	_place(_edit_actions, Vector2(1172, 788), Vector2(364, 44))
-	for action: Array in [["Cancel", show_list, 130.0], ["Save class", _save_draft, 200.0]]:
-		var button := Button.new()
-		button.text = String(action[0]).to_upper()
-		button.theme_type_variation = &"FrontAction"
-		button.custom_minimum_size = Vector2(float(action[2]), 44)
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.pressed.connect(action[1])
-		_edit_actions.add_child(button)
+	_place(_edit_status, Vector2(PICKER_X, EDIT_Y + 9.0), Vector2(560, 30))
+
+
+## Shows the name in the field while it is typed, and in the title otherwise.
+func _show_typed(typing: bool) -> void:
+	_name_edit.add_theme_color_override("font_color", UiTheme.TEXT if typing else Color.TRANSPARENT)
+	view_changed.emit()
 
 
 func _open_editor(id: String) -> void:
@@ -526,16 +449,17 @@ func _open_editor(id: String) -> void:
 	_edit_button.visible = false
 	_name_edit.visible = true
 	_edit_status.visible = true
-	_edit_actions.visible = true
-	_grid.position = Vector2(64, 136)
+	_grid.position = Vector2(LEFT, TOP)
 	_slot = "primary"
 	_rebuild_editor()
 	var tile: Button = _grid.tile("primary")
 	if tile != null:
 		_focus_later(tile)
+	view_changed.emit()
 
 
-## Back: from the items to the grid, then out of the editor without saving.
+## Back: from the items to the grid, then out of the editor. Every change is
+## kept, as in Call of Duty: there is nothing to confirm.
 func close_editor() -> void:
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if _editing >= 0 and focused != null and _picker.is_ancestor_of(focused):
@@ -543,14 +467,16 @@ func close_editor() -> void:
 		if tile != null:
 			_focus_later(tile)
 			return
-	show_list()
-	focus_first()
+	_save_draft()
 
 
 func _save_draft() -> void:
 	var check := NetClient.check_class(_draft)
 	if String(check.error) != "":
-		_edit_status.text = String(check.error)
+		# The items that would break a rule are greyed out, so a player cannot
+		# get here; the class stays as it was saved.
+		show_list()
+		focus_first()
 		return
 	_draft["name"] = _name_edit.text
 	ClassStore.set_custom(_editing, _draft)
@@ -608,7 +534,6 @@ func _show_picker() -> void:
 		"wildcards": "Wildcards",
 	}
 	_picker.show_entries(String(heading.get(_slot, _slot)), _slot_entries)
-	_picker.position = Vector2(520, 128)
 
 
 func _on_picked(index: int) -> void:
@@ -823,7 +748,6 @@ func _clear(parent: Node) -> void:
 func _section_label(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiTheme.tracked(UiTheme.LABEL, 1))
-	label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	label.add_theme_font_size_override("font_size", 14)
+	label.theme_type_variation = &"SectionHeader"
+	label.add_theme_font_size_override("font_size", 16)
 	return label

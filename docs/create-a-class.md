@@ -161,40 +161,33 @@ secondary but the RL-4 (`class::bot_class`).
 
 ## The class menu
 
-The match menu (L, or D-pad up; `godot/scripts/net/match_menu.gd`) fills the
-screen in Black Ops 3's frame: the game blurred and darkened behind it, as
-behind the pause menu, a header with the mode as its context and CREATE A CLASS
-as its title (our own plain words, as the editor's context already reads,
-rather than Black Ops 3's "Choose class"), ten pips and "9 / 10" for the
-points top right, and the black footer band with key-cap prompts (`[L] Close`,
-`[ENTER] Equip`). The class list sits on the left (`godot/scripts/net/class_menu.gd`): five custom
-classes, then the defaults, as in Black Ops 2. Choosing one equips it from the next spawn (a yellow tick
-and an EQUIPPED tag mark it); focusing one shows its loadout in the middle
-(`loadout_grid.gd`) and its primary large on the right. The death screen's
-hint opens the same menu. In the lobby the two teams sit on the
-right with Switch Team, and Ready below (`lobby_teams.gd`). Every ready
-player carries a yellow READY tag, bots included (they are always ready), a
-player still choosing an outlined NOT READY tag, and
-the count above Ready counts the same way ("11 / 12 ready"), so the match
-starts when it is full. While the item list has focus, the slot being edited
-stays at full brightness while the rest of the grid dims, lifted, inside a
-2 px light grey frame (round the slant on a wildcard): marked, but not a
-second focus, since orange means focus alone.
+**Classes** on the title screen and the class key in a match (L, or D-pad up)
+open the same screen (`godot/scripts/net/match_menu.gd`): CLASSES as its title,
+ten pips and "9 / 10" for the points top right, and key prompts in the footer.
+Esc or B goes back a step; the class key closes it from the keyboard. The class
+list sits on the left (`godot/scripts/net/class_menu.gd`): five custom classes,
+then the defaults, as in Black Ops 2. Choosing one equips it from the next spawn
+(a white tick marks it); focusing one shows its loadout in the middle
+(`loadout_grid.gd`) and its primary large on the right, with Edit Class under it
+for a custom one. The death screen's hint opens the same menu. In a server's
+lobby the two teams sit on the right with Switch Team, and Ready below
+(`lobby_teams.gd`). While the item list has focus, the slot being edited stays
+at full brightness inside a light frame while the rest of the grid dims a
+little: marked, but not a second focus, since orange means focus alone.
 
-A custom class opens in the editor. The header title becomes the class's
-name in caps; selecting it types a new name (up to 20 characters). The
-loadout is Black Ops 3's Pick 10 grid in our own tiles (`loadout_tile.gd`):
-the primary and secondary as big tiles with their optic and attachment slots
-beside them, then lethal, tactical, and the three perk tiers, each with a
-second slot under it, and the three wildcards as parallelograms. An empty slot
-shows a faint plus; one that needs a wildcard is darker with a grey lock; one
-the weapon has no use for is darker and blank. Focusing a slot shows its items
-beside the grid (`item_picker.gd`): cards with their art (weapon silhouettes,
-and white line icons drawn for this game in `godot/assets/ui/perks/` and
-`godot/assets/ui/loadout/`), a yellow tick on the chosen ones, and under them
-the focused item's name on a light plate, what it does, and for a weapon its
-stat bars (`weapon_stats.gd`), with the change from the equipped weapon in
-green or red. A card that would break a rule is greyed out with a short note
+A custom class opens in the editor. The title becomes the class's name in caps;
+selecting it types a new name (up to 20 characters). The loadout is Black Ops
+3's Pick 10 grid in our own tiles (`loadout_tile.gd`): the primary and secondary
+as big tiles with their optic and attachment slots beside them, then lethal,
+tactical, and the three perk tiers, each with a second slot under it, and the
+three wildcards. An empty slot shows a faint plus; one that needs a wildcard is
+darker with a lock; one the weapon has no use for is darker and blank. Focusing
+a slot shows its items beside the grid (`item_picker.gd`): cards with their art
+(weapon silhouettes, and white line icons drawn for this game in
+`godot/assets/ui/perks/` and `godot/assets/ui/loadout/`), a tick on the chosen
+ones, and under them the focused item's name, what it does, and for a weapon its
+stat bars (`weapon_stats.gd`), with the change from the equipped weapon in green
+or red. Back keeps every change, as Call of Duty does: there is no Save. A card that would break a rule is greyed out with a short note
 ("SLOTS FULL", "NEEDS 1 POINT", "NEEDS WILDCARD") and the rule as a sentence
 below: the menu asks `NetClient.check_class` about the class the card would
 make, which runs the server's own rules. Orange marks only focus; the side focus
