@@ -5,12 +5,46 @@
 //! load per scope. Rust systems time themselves with [`scope`]; GDScript wraps
 //! a block in `CpuProfile.begin(&"name")` and `CpuProfile.end()`. Everything
 //! runs on Godot's main thread, so the table is thread-local.
+//!
+//! Times are the thread's own CPU time on Linux ([`cpu_us`]), so what other
+//! programs do to a busy machine stays out of them.
 
 use std::cell::RefCell;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use godot::prelude::*;
+
+/// CPU time this thread has used, in microseconds: time spent waiting (for a
+/// disk, the graphics driver, or a turn on the processor) is not in it. Off
+/// Linux it is the time since the first call.
+#[allow(unsafe_code)] // One libc call; the standard library has no such clock.
+pub fn cpu_us() -> f64 {
+    #[cfg(target_os = "linux")]
+    {
+        #[repr(C)]
+        struct Timespec {
+            seconds: std::ffi::c_long,
+            nanoseconds: std::ffi::c_long,
+        }
+        unsafe extern "C" {
+            fn clock_gettime(clock: std::ffi::c_int, time: *mut Timespec) -> std::ffi::c_int;
+        }
+        /// `CLOCK_THREAD_CPUTIME_ID` in `<linux/time.h>`.
+        const THREAD_CPU_TIME: std::ffi::c_int = 3;
+        let mut time = Timespec {
+            seconds: 0,
+            nanoseconds: 0,
+        };
+        // SAFETY: `time` is a `struct timespec`, which the call fills in.
+        if unsafe { clock_gettime(THREAD_CPU_TIME, &mut time) } == 0 {
+            return time.seconds as f64 * 1e6 + time.nanoseconds as f64 / 1e3;
+        }
+    }
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    START.elapsed().as_secs_f64() * 1e6
+}
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -38,7 +72,7 @@ struct Table {
     /// Frames closed so far: a system first seen later starts with zeros.
     frame_count: usize,
     /// Open GDScript scopes: entry index and start time.
-    stack: Vec<(usize, Instant)>,
+    stack: Vec<(usize, f64)>,
 }
 
 impl Table {
@@ -81,15 +115,15 @@ pub fn set_enabled(on: bool) {
 /// Times until dropped, under `name` (a system, such as "server/bots").
 #[must_use]
 pub fn scope(name: &'static str) -> Scope {
-    Scope(enabled().then(|| (name, Instant::now())))
+    Scope(enabled().then(|| (name, cpu_us())))
 }
 
-pub struct Scope(Option<(&'static str, Instant)>);
+pub struct Scope(Option<(&'static str, f64)>);
 
 impl Drop for Scope {
     fn drop(&mut self) {
         if let Some((name, start)) = self.0 {
-            let us = start.elapsed().as_secs_f64() * 1e6;
+            let us = cpu_us() - start;
             TABLE.with_borrow_mut(|t| {
                 let i = t.index(name);
                 t.add(i, us);
@@ -142,6 +176,20 @@ pub fn report() -> VarDictionary {
     out
 }
 
+/// Each system's time in the last frame closed, in ms (those over 0.05 ms),
+/// so a benchmark can say what a long frame was made of.
+pub fn last_frame() -> VarDictionary {
+    let mut out = VarDictionary::new();
+    TABLE.with_borrow(|t| {
+        for e in &t.entries {
+            if let Some(ms) = e.frames.last().filter(|ms| **ms > 0.05) {
+                out.set(e.name.as_str(), *ms);
+            }
+        }
+    });
+    out
+}
+
 pub fn reset() {
     TABLE.with_borrow_mut(|t| {
         t.entries.clear();
@@ -173,7 +221,7 @@ impl CpuProfile {
         if !enabled() {
             return;
         }
-        let start = Instant::now();
+        let start = cpu_us();
         TABLE.with_borrow_mut(|t| {
             let i = t.index(&name.to_string());
             t.stack.push((i, start));
@@ -185,10 +233,10 @@ impl CpuProfile {
         if !enabled() {
             return;
         }
-        let now = Instant::now();
+        let now = cpu_us();
         TABLE.with_borrow_mut(|t| {
             if let Some((i, start)) = t.stack.pop() {
-                t.add(i, (now - start).as_secs_f64() * 1e6);
+                t.add(i, now - start);
             }
         });
     }
@@ -205,6 +253,18 @@ impl CpuProfile {
     #[func]
     fn report() -> VarDictionary {
         report()
+    }
+
+    /// Each system's time in the last frame closed (see [`last_frame`]).
+    #[func]
+    fn last_frame() -> VarDictionary {
+        last_frame()
+    }
+
+    /// CPU time the main thread has used, in microseconds (see [`cpu_us`]).
+    #[func]
+    fn cpu_usec() -> f64 {
+        cpu_us()
     }
 
     #[func]

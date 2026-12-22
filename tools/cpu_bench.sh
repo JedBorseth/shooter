@@ -17,9 +17,27 @@ while [[ $# -gt 0 ]]; do
 	*) args+=("$1"); shift ;;
 	esac
 done
+# Settings, logs, and shader caches start empty and in memory: every run meets
+# the same cold caches (a player's first match), and a slow disk cannot hold up
+# the engine's log on the main thread.
+# CPU_BENCH_DATA names a folder to use, and keep, instead: run twice with it
+# for a later match's warm caches.
+if [[ -n "${CPU_BENCH_DATA:-}" ]]; then
+	mkdir -p "$CPU_BENCH_DATA"
+	export XDG_DATA_HOME="$CPU_BENCH_DATA" __GL_SHADER_DISK_CACHE_PATH="$CPU_BENCH_DATA"
+elif [[ -d /dev/shm ]]; then
+	data="$(mktemp -d /dev/shm/cpu-bench.XXXXXX)"
+	trap 'rm -rf "$data"' EXIT
+	export XDG_DATA_HOME="$data" __GL_SHADER_DISK_CACHE_PATH="$data"
+fi
 cmd=(godot --path "$repo/godot" --resolution 1920x1080 --audio-driver Dummy
 	--script res://tests/cpu_bench.gd -- "${args[@]}")
 if [[ -z "${DISPLAY:-}" ]]; then
 	cmd=(xvfb-run -a -s "-screen 0 1920x1080x24" "${cmd[@]}")
 fi
-"${cmd[@]}" 2>&1 | grep -v -e '^\s*at: ' -e '^WARNING' -e '^ERROR: .*leaked' -e 'RID'
+# A client that crashes cannot stop the server it started, and that server
+# would hold this pipe open for the rest of its match, so stop it here.
+{
+	"${cmd[@]}" 2>&1 || echo "cpu bench: the client exited with $?"
+	pkill -f -- "--path $repo/godot/? -- --server --port [0-9]+ --query-port -1" || true
+} | grep --line-buffered -v -e '^\s*at: ' -e '^WARNING' -e '^ERROR: .*leaked' -e 'RID'

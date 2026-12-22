@@ -124,7 +124,7 @@ The viewpoints are in `MAPS` in `benchmark.gd`. Change them only together with t
 
 ### Measure steadily
 
-GPU time comes from the renderer's own timestamps, so it scales with the card's clock, and the driver drops the clock whenever the card idles between frames: on Low, and whenever other programs slow the frame rate. Within one run on the reference card the clock wandered from 999 to 1923 MHz. `tools/steady.sh <command>` fixes both causes. It starts a headless X server on the NVIDIA driver, sets the driver's "prefer maximum performance" mode through it (GeForce cards of this age cannot lock their clock with `nvidia-smi -lgc`), and runs the command on that display at a raised CPU priority. Frames are then presented on the GPU instead of being copied through Xvfb, so the card boosts as it would for a player, and repeated runs agree to about 0.03 ms per view. It needs passwordless sudo, Xorg with the NVIDIA driver, and `nvidia-settings`; without them it runs the command unchanged and says so. `STEADY_GPU_BUS` picks the card's PCI bus id.
+GPU time comes from the renderer's own timestamps, so it scales with the card's clock, and the driver drops the clock whenever the card idles between frames: on Low, and whenever other programs slow the frame rate. Within one run on the reference card the clock wandered from 999 to 1923 MHz. `tools/steady.sh <command>` fixes both causes. It starts a headless X server on the NVIDIA driver, sets the driver's "prefer maximum performance" mode through it (GeForce cards of this age cannot lock their clock with `nvidia-smi -lgc`), and runs the command on that display at a raised CPU priority, in a systemd slice of its own (a priority only ranks processes inside one slice, so on a busy machine the command would otherwise share its login's part of the CPU). Frames are then presented on the GPU instead of being copied through Xvfb, so the card boosts as it would for a player, and repeated runs agree to about 0.03 ms per view. It needs passwordless sudo, Xorg with the NVIDIA driver, and `nvidia-settings`; without them it runs the command unchanged and says so. `STEADY_GPU_BUS` picks the card's PCI bus id.
 
 On a machine shared with other GPU work, hold a lock around it, since another program rendering at the same time inflates GPU time:
 
@@ -170,21 +170,32 @@ The benchmark's viewpoints never fire. `godot/tests/combat_fx.gd` with `FX_BENCH
 
 ## CPU time per system
 
-The GPU benchmark holds still; a match's CPU cost comes from what moves. `tools/cpu_bench.sh` (or `just cpu-bench`) starts a dedicated server with bots in a background process, joins it at 1920×1080 on Medium, plays standing at the spawn, and prints each system's CPU time per frame on the client and per tick on the server:
+The GPU benchmark holds still; a match's CPU cost comes from what moves. `tools/cpu_bench.sh` (or `just cpu-bench`) starts a dedicated server with bots in a background process, joins it at 1920×1080 on Medium, and prints each system's CPU time per frame on the client and per tick on the server. It stands at the spawn, or fights (`--play 1`, `bench_autoplay.gd`: it runs at the nearest enemy, shoots, throws grenades, switches weapons, and reloads), which is what makes a match hitch:
 
 ```sh
-tools/cpu_bench.sh --map breakwater --bots 11 --seconds 20 --out cpu.json   # a 6v6 with this client
+tools/steady.sh tools/cpu_bench.sh --mode hardpoint --bots 7 --play 1 --seconds 60 --out cpu.json   # a 4v4 with this client
 ```
 
-Options: `--map`, `--mode` (default `tdm`), `--bots` (default 11), `--seconds` measured (default 20), `--warmup` (default 5), `--out`.
+Options: `--map`, `--mode` (default `tdm`), `--bots` (default 11), `--seconds` measured (default 20), `--warmup` (default 5; unused with `--play 1`, which measures from the moment the match starts), `--play`, `--preset` (0 Low, 1 Medium, 2 High; default 1), `--out`.
 
 - Rust systems time themselves with `crate::profile::scope("name")` (`rust/game/src/profile.rs`), and GDScript wraps a block in `CpuProfile.begin(&"name")` and `CpuProfile.end()`. Profiling is off unless the bench or `SHOOTER_CPU_PROFILE` turns it on, so a scope costs one atomic load in play. Names under `body/` and `bots/` run inside others.
 - The client's totals are timed from the scene tree's own signals: the process step from `process_frame` to the renderer's `frame_pre_draw` (every `_process`, animation trees, deferred calls), and the physics step from `physics_frame` to `process_frame`. Godot's `TIME_PROCESS` monitor is not used: it includes drawing and waiting on the display.
+- Every client time is the main thread's own CPU time (`CpuProfile.cpu_usec`, Linux's per-thread clock), so other programs, a slow disk, and the graphics driver's waits are not in it. The one exception is frame pacing (below), which also gives wall time: what a player sees.
+- Each run starts with empty settings, logs, and shader caches in memory, as a player's first match does. `CPU_BENCH_DATA=<folder>` keeps them there instead: run twice with it for a later match.
+- HUD pieces are timed one by one as they redraw, with how often each did.
 - The process step is also split by subtree: a marker node before each child of the root, the map, and the map's canvas layers times what each subtree cost, since Godot processes nodes of one priority in tree order. What runs after every node (deferred calls, skeleton updates) is its own row.
 - The dedicated server writes the same report every two seconds to the file `SHOOTER_CPU_PROFILE` names, so a server alone can be profiled: `SHOOTER_CPU_PROFILE=server.json godot --headless --path godot -- --server --map breakwater --bots 12 --bot-skill normal --auto-start`.
 - Each row gives the mean, the median and 95th percentile over frames (or ticks), calls per frame, and the longest call. Read the medians on a shared machine: one stalled frame moves a mean.
 
-Measure the build players run. The dev build (opt-level 1) is two to three times slower in Rust than the `ci` profile: build `cargo build --profile ci` and swap `target/ci/libshooter_game.so` in for `target/debug/libshooter_game.so` for the run. Measured with the `ci` profile on a 20-thread desktop CPU shared with other work, Team Deathmatch on Slamcity (a map since cut), 11 bots and this client:
+### Hitches
+
+`tools/cpu_bench.sh` ends with frame pacing (`bench_hitches.gd`): the median, 95th, 99th, and 99.9th percentile, and worst frame, in wall time and in CPU time, and the longest hitches with what was in each: the slowest systems, subtrees, shader compiles, memory, and what had just happened ("first kill", "switch to m1911"). A hitch is a frame at least twice the median of the 60 frames on each side of it and 4 ms longer.
+
+Compare CPU time between builds, alternating runs of the two. Wall time belongs to whatever else the machine is doing: a disk that stalls or a busy processor shows up as the game's hitch. Two 60-second runs of one build on a busy machine agreed to 3% on the median frame's CPU time and on the HUD's drawing, but the tail is a handful of frames and moves far more (99th percentile 56 ms in one, 143 in the other), so only a large change in it, seen in every run, means anything.
+
+### What a match costs
+
+Measure the build players run. The dev build (opt-level 1) is two to three times slower in Rust than the `ci` profile: build `cargo build --profile ci` and swap `target/ci/libshooter_game.so` in for `target/debug/libshooter_game.so` for the run. Measured in wall time, before the client's numbers became CPU time, with the `ci` profile on a 20-thread desktop CPU shared with other work, Team Deathmatch on Slamcity (a map since cut), 11 bots and this client:
 
 | Where | Median per frame or tick | Notes |
 | --- | ---: | --- |
