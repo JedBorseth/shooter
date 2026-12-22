@@ -32,6 +32,8 @@ uniform float ground_fade = 0.15;
 /// toward the camera, as a share of the ring's radius.
 uniform float half_width = 4.0;
 uniform float bow_share = 0.45;
+/// How much of the band's length its ends thin out over.
+uniform float end_fade = 0.16;
 /// The ground the blast went off on (world height), per explosion.
 instance uniform float ground_y = -1000.0;
 
@@ -40,6 +42,7 @@ varying float fade;
 varying vec3 sun_cell;
 varying vec4 cells;
 varying float blend;
+varying float along;
 
 void vertex() {
 	float width = length(MODEL_MATRIX[0].xyz);
@@ -69,10 +72,13 @@ void vertex() {
 	// Bowed toward the camera like the ring's near half (the quad mesh is
 	// subdivided across), so seen from above its middle sits lower on
 	// screen than its ends, as a ring on the ground does; never brought
-	// more than a third of the way to the eye.
+	// more than a third of the way to the eye. The bow starts gently at each
+	// end: a half circle there comes at the camera so steeply that its near
+	// part covers the ring's own end, which then ends in a straight cut.
 	float across = clamp(VERTEX.x / half_width, -1.0, 1.0);
 	float distance_to_eye = length((CAMERA_POSITION_WORLD - base).xz);
-	float bow = min(sqrt(1.0 - across * across) * half_width * wide * width * bow_share,
+	float round_off = 1.0 - across * across;
+	float bow = round_off * round_off * min(half_width * wide * width * bow_share,
 		max(distance_to_eye * 0.35 - 0.5, 0.0));
 	vec3 world = base + side * local.x * width + up * local.y * width + to_camera * bow;
 	world_y = world.y;
@@ -81,6 +87,7 @@ void vertex() {
 	cells.xy = vec2(mod(first, 4.0), floor(first / 4.0)) * 0.25;
 	cells.zw = vec2(mod(next, 4.0), floor(next / 4.0)) * 0.25;
 	UV = uv * 0.25;
+	along = uv.x;
 	vec3 sun = normalize(sun_direction);
 	sun_cell = normalize(vec3(dot(sun, side), dot(sun, up), dot(sun, to_camera)));
 	fade = clamp((1.0 - life) / 0.2, 0.0, 1.0);
@@ -94,5 +101,9 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float ground = clamp((world_y - ground_y) / ground_fade, 0.0, 1.0);
-	ALPHA = a.a * opacity * COLOR.a * fade * ground;
+	// The ends thin out raggedly, the thick lobes last: the late frames reach
+	// the sides of their cells.
+	float end = (0.5 - abs(along - 0.5)) / end_fade;
+	float ends = smoothstep(0.0, 1.0, end + (a.a - 0.6) * 0.8);
+	ALPHA = a.a * opacity * COLOR.a * fade * ground * clamp(ends * min(end * 4.0, 1.0), 0.0, 1.0);
 }
