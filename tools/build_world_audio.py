@@ -2,14 +2,10 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1"]
 # ///
-"""Builds the glass impacts, bullet sounds, player feedback, and ambience.
+"""Builds the bullet cracks, player feedback, and ambience.
 
 Footsteps, the kit and cloth under them, being hit, and rounds into a body
 are built from real recordings by tools/build_steps_and_hits.py.
-
-``glass`` writes ``impacts/glass_1..3`` from Kenney's ``impactGlass_light``
-(Impact Sounds, CC0), mono, trimmed, and matched to the concrete impacts'
-loudness.
 
 ``ambience`` synthesises the loops in godot/assets/audio/ambience/ (seeded, so
 a rebuild writes the same files). Each is built in the frequency domain or
@@ -20,7 +16,6 @@ from events placed modulo the loop length, so it repeats without a seam:
 - ``hum``: an air conditioner (fan blade tone, airflow, compressor), mono.
 - ``buzz``: a lamp or transformer's 120 Hz buzz with a faint crackle, mono.
 
-    uv run tools/build_world_audio.py glass --kenney "<path>/Impact Sounds"
     uv run tools/build_world_audio.py ambience
     uv run tools/build_world_audio.py bullets
     uv run tools/build_world_audio.py player
@@ -29,16 +24,13 @@ from events placed modulo the loop length, so it repeats without a seam:
     uv run tools/build_world_audio.py charge
 
 ``bullets`` synthesizes, seeded, the supersonic cracks (an N-wave shock and its
-reflections), glass impact takes 4-8 over the recorded takes 1-3, and the grass,
-tile, gravel, and carpet impacts over a recorded hit (debris grains, a ring for
-tile, a short reflection tail). Whizzes, ricochets, and the other impacts are
-recordings (``tools/sound_design``).
+reflections). Whizzes, ricochets, and impacts are recordings
+(``tools/sound_design``).
 
-``player`` synthesizes the feedback and body sounds, seeded: hit, headshot,
-and kill markers (a dry tick, a struck-helmet ring, a thump and short ding),
-a heartbeat, and a death fall. The jump,
-landing, mantle, vault, and sprint-out are real recordings
-(tools/build_movement_audio.py).
+``player`` synthesizes the feedback sounds, seeded: hit, headshot, and kill
+markers (a dry tick, a struck-helmet ring, a thump and short ding). The body's
+own sounds are real recordings (tools/build_movement_audio.py,
+``tools/sound_design``).
 
 ``stings`` synthesizes the match stings (start, win, loss, draw, round start,
 round win and loss, the time warning, the hardpoint call: drums, a riser, and
@@ -51,8 +43,6 @@ fuse runs down) and the planted sting (a defuse ends the round, so the round's
 sting covers it). It writes only those files. The explosion is recorded
 (``tools/sound_design/charge.scd``).
 
-Download Kenney's Impact Sounds from https://kenney.nl/assets/impact-sounds
-(the site hands out a signed link per download) and pass the extracted folder.
 Then run
 ``godot --headless --path godot --import`` to import the new files.
 """
@@ -60,8 +50,6 @@ Then run
 from __future__ import annotations
 
 import argparse
-import hashlib
-import io
 from pathlib import Path
 
 import numpy as np
@@ -70,67 +58,8 @@ from scipy import signal
 
 REPO = Path(__file__).resolve().parent.parent
 AUDIO = REPO / "godot/assets/audio"
-IMPACTS = AUDIO / "impacts"
 AMBIENCE = AUDIO / "ambience"
-STEP_RATE = 44_100
 RATE = 48_000
-
-
-# --- Glass ------------------------------------------------------------------
-
-
-def read_mono(data: bytes | Path) -> np.ndarray:
-    x, rate = sf.read(io.BytesIO(data) if isinstance(data, bytes) else data)
-    if x.ndim > 1:
-        x = x.mean(axis=1)
-    if rate != STEP_RATE:
-        x = signal.resample_poly(x, STEP_RATE, rate)
-    return x
-
-
-def rms_db(x: np.ndarray) -> float:
-    """Loudness of the loud part of a step: RMS over its top 25% of 5 ms frames."""
-    frame = int(0.005 * STEP_RATE)
-    frames = x[: len(x) // frame * frame].reshape(-1, frame)
-    energy = np.sort((frames**2).mean(axis=1))[::-1]
-    top = energy[: max(1, len(energy) // 4)]
-    return 10 * np.log10(top.mean() + 1e-12)
-
-
-def trim(x: np.ndarray, max_seconds: float) -> np.ndarray:
-    """Starts at the first sound (30 dB under the peak) and fades out."""
-    level = np.abs(x)
-    start = int(np.argmax(level > level.max() * 10 ** (-30 / 20)))
-    x = x[max(start - int(0.002 * STEP_RATE), 0) :][: int(max_seconds * STEP_RATE)].copy()
-    fade = min(len(x) // 3, int(0.05 * STEP_RATE))
-    x[-fade:] *= np.linspace(1.0, 0.0, fade) ** 2
-    return x
-
-
-def match(x: np.ndarray, target_db: float) -> np.ndarray:
-    x = x * 10 ** ((target_db - rms_db(x)) / 20)
-    peak = np.abs(x).max()
-    # Never clip: a step this loud is a step that was too quiet to begin with.
-    return x / peak * 0.97 if peak > 0.97 else x
-
-
-def write_step(path: Path, x: np.ndarray) -> None:
-    sf.write(path, x.astype(np.float32), STEP_RATE, format="OGG", subtype="VORBIS")
-    print(f"  {path.relative_to(REPO)}")
-
-
-def glass(kenney: Path) -> None:
-    audio = kenney / "Audio" if (kenney / "Audio").is_dir() else kenney
-    seen, takes = set(), []
-    for path in sorted(audio.glob("impactGlass_light_*.ogg")):
-        digest = hashlib.sha1(path.read_bytes()).hexdigest()
-        if digest not in seen:
-            seen.add(digest)
-            takes.append(read_mono(path))
-    assert takes, f"no impactGlass_light_*.ogg in {audio}"
-    impact_target = np.mean([rms_db(read_mono(p)) for p in sorted(IMPACTS.glob("concrete_*.ogg"))])
-    for i, x in enumerate(takes[:3]):
-        write_step(IMPACTS / f"glass_{i + 1}.ogg", match(trim(x, 0.4), impact_target))
 
 
 # --- Ambience ---------------------------------------------------------------
@@ -290,7 +219,7 @@ def ambience() -> None:
         write_loop(name, build(np.random.default_rng(seed), seconds))
 
 
-# --- Bullets: cracks and layered impacts --------------------------------------
+# --- Bullets: cracks ----------------------------------------------------------
 
 BULLETS = AUDIO / "bullets"
 
@@ -352,44 +281,6 @@ def crack(rng: np.random.Generator) -> np.ndarray:
     return normalized(out, 0.95)
 
 
-def grains(
-    rng: np.random.Generator,
-    n: int,
-    count: int,
-    spread: float,
-    lo: float,
-    hi: float,
-    tau: float,
-) -> np.ndarray:
-    """Debris falling: short filtered bursts at Poisson-spaced times."""
-    out = np.zeros(n)
-    at = 0.0
-    for _ in range(count):
-        at += rng.exponential(spread / count)
-        a = int(at * RATE)
-        if a >= n:
-            break
-        length = n - a
-        burst = bandpass(rng.standard_normal(length), lo, hi) * env_decay(length, tau * rng.uniform(0.6, 1.4))
-        out[a:] += burst * rng.uniform(0.3, 1.0) * np.exp(-at / (spread * 0.8))
-    return out
-
-
-def room_tail(
-    x: np.ndarray,
-    rng: np.random.Generator,
-    seconds: float,
-    gain_db: float,
-    cutoff: float,
-) -> np.ndarray:
-    """A short reflection tail: the hit through decaying noise."""
-    n = len(x)
-    ir = rng.standard_normal(int(seconds * RATE)) * env_decay(int(seconds * RATE), seconds / 5)
-    ir = highpass(lowpass(ir, cutoff), 250)
-    wet = signal.fftconvolve(x, ir)[:n]
-    return normalized(wet, np.abs(x).max() * 10 ** (gain_db / 20))
-
-
 def modal(rng: np.random.Generator, n: int, freqs: list[float], tau: float) -> np.ndarray:
     t = np.arange(n) / RATE
     out = np.zeros(n)
@@ -402,79 +293,14 @@ def modal(rng: np.random.Generator, n: int, freqs: list[float], tau: float) -> n
     return out
 
 
-def read48(path: Path) -> np.ndarray:
-    x, rate = sf.read(path)
-    if x.ndim > 1:
-        x = x.mean(axis=1)
-    if rate != RATE:
-        x = signal.resample_poly(x, RATE, rate)
-    return x
-
-
-# Each surface's impact takes: (base Kenney takes it starts from, or None for
-# fully synthetic, and how it is layered). Takes 1-3 of the old sets are kept
-# as recorded; this writes takes 4-8 from them, so a rebuild reads only the
-# originals and writes the same files.
-IMPACT_TAKES = 8
-
-
-def impact_layers(surface: str, base: np.ndarray | None, rng: np.random.Generator) -> np.ndarray:
-    n = int(0.6 * RATE)
-    hit = np.zeros(n)
-    if base is not None:
-        b = pitched_48(base, rng.uniform(0.9, 1.1))[:n]
-        hit[: len(b)] += normalized(b, 1.0)
-    if surface == "tile":
-        hit += 0.5 * normalized(modal(rng, n, [2_600, 3_900, 5_300], 0.03), 1)
-        hit += 0.5 * normalized(grains(rng, n, 10, 0.06, 2_500, 10_000, 0.003), 1)
-        hit += room_tail(hit, rng, 0.35, -18, 6_000)
-    elif surface == "grass":
-        hit = lowpass(hit, 3_500)
-        hit += 0.6 * normalized(lowpass(rng.standard_normal(n), 900) * env_decay(n, 0.025), 1)
-        hit += 0.4 * normalized(grains(rng, n, 20, 0.15, 1_500, 6_000, 0.01), 1)
-    elif surface == "gravel":
-        hit += 0.8 * normalized(grains(rng, n, 30, 0.2, 1_500, 8_000, 0.005), 1)
-    elif surface == "carpet":
-        hit = lowpass(hit, 2_000)
-        hit += 0.5 * normalized(lowpass(rng.standard_normal(n), 600) * env_decay(n, 0.02), 1)
-    elif surface == "glass":
-        hit += 0.8 * normalized(grains(rng, n, 35, 0.35, 3_000, 12_000, 0.006), 1)
-        hit += 0.3 * normalized(modal(rng, n, [3_100, 4_700, 6_900], 0.05), 1)
-    # Trim to where it has died away.
-    level = np.abs(hit)
-    alive = np.flatnonzero(level > level.max() * 10 ** (-50 / 20))
-    end = min(n, (alive[-1] if len(alive) else n) + int(0.02 * RATE))
-    hit = hit[:end]
-    fade = min(int(0.03 * RATE), len(hit) // 3)
-    hit[-fade:] *= np.linspace(1, 0, fade)
-    return hit
-
-
-def pitched_48(x: np.ndarray, ratio: float) -> np.ndarray:
-    up, down = int(round(1000 / ratio)), 1000
-    return signal.resample_poly(x, up, down)
-
-
-# Which recorded set a new surface starts from.
-IMPACT_BASE = {
-    "tile": "concrete",
-    "grass": "dirt",
-    "gravel": "dirt",
-    "carpet": "dirt",
-    "glass": "glass",
-}
-
-
 def write_ogg(path: Path, x: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(path, np.clip(x, -1, 1).astype(np.float32), RATE, format="OGG", subtype="VORBIS")
 
 
 def bullets() -> None:
-    """Cracks in audio/bullets/, and in audio/impacts/
-    glass takes 4-8 and the grass, tile, gravel, and carpet sets. Concrete,
-    metal, dirt, and wood, and whizzes and ricochets, are recordings
-    (build_sound_design.py)."""
+    """Cracks in audio/bullets/. Whizzes, ricochets, and every impact are
+    recordings (build_sound_design.py)."""
     BULLETS.mkdir(parents=True, exist_ok=True)
     for i in range(1, 7):
         rng = np.random.default_rng(7_000 + i)
@@ -486,16 +312,6 @@ def bullets() -> None:
             subtype="PCM_16",
         )
     print(f"  {BULLETS.relative_to(REPO)}: 6 cracks")
-    for surface, base_key in IMPACT_BASE.items():
-        bases = [read48(IMPACTS / f"{base_key}_{k}.ogg") for k in (1, 2, 3)] if base_key else []
-        # Sets that are new start their numbering at 1; the old ones keep 1-3.
-        first = 4 if base_key == surface else 1
-        for i in range(first, IMPACT_TAKES + 1):
-            rng = np.random.default_rng(sum(map(ord, surface)) * 31 + i)
-            base = bases[i % len(bases)] if bases else None
-            x = impact_layers(surface, base, rng)
-            write_ogg(IMPACTS / f"{surface}_{i}.ogg", normalized(x, 0.8))
-        print(f"  impacts/{surface}: takes {first}-{IMPACT_TAKES}")
 
 
 # --- Feedback: hits and kills --------------------------
@@ -818,23 +634,14 @@ def mode_stings() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    steps = sub.add_parser("glass", help="glass impacts from Kenney's Impact Sounds")
-    steps.add_argument(
-        "--kenney",
-        type=Path,
-        required=True,
-        help="extracted Kenney Impact Sounds folder",
-    )
     sub.add_parser("ambience")
-    sub.add_parser("bullets", help="bullet cracks and layered impacts")
+    sub.add_parser("bullets", help="supersonic bullet cracks")
     sub.add_parser("player", help="hit, headshot, and kill markers")
     sub.add_parser("stings", help="match stings and world one-shots")
     sub.add_parser("mode-stings", help="halftime sting")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")
     args = parser.parse_args()
-    if args.command == "glass":
-        glass(args.kenney)
-    elif args.command == "bullets":
+    if args.command == "bullets":
         bullets()
     elif args.command == "player":
         player()

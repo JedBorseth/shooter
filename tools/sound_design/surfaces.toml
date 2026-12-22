@@ -1,0 +1,162 @@
+# What surfaces.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.smash]
+id = 554367
+user = "Nox_Sound"
+title = "Foley_Impact_Smash_Tiles_Stereo.wav"
+file = "554367_9250976"
+sha256 = "224a9d24117604ecb717fe0059fefb36ca2acad06a96435304ab47623d0b6b6d"
+
+[sources.breaking]
+id = 383720
+user = "deleted_user_7146007"
+title = "Breaking Ceramic Tile"
+file = "383720_7146007"
+sha256 = "294517ea10eb9f21932f91eebd8c64f65a1bb504834922d1fef0b8cb02ced76c"
+
+[sources.cup]
+id = 524999
+user = "geraldfiebig"
+title = "ceramic cup shatters on tile floor"
+file = "524999_4438201"
+sha256 = "2fa3f2803f7c1ad2394a465637fb8e728cdd3e4b2369d1d3ce656684773ae6f4"
+
+[sources.shards]
+id = 734611
+user = "Vrymaa"
+title = "Debris - Removing clay, jars and tiles"
+file = "734611_13973196"
+sha256 = "a8042e90b3c3fee6a03b23f014fbc914815adfcd07c83244612b40b6f2d6c519"
+
+[sources.bottle]
+id = 422240
+user = "awholenewlife1"
+title = "Glass bottle smashing"
+file = "422240_6016255"
+sha256 = "2fbf2e43838582cb0d8e9b610fc3c7e1ca1160b6ba527c17252f2cd74e6608b1"
+
+[sources.jar]
+id = 803540
+user = "harrisonlace"
+title = "GLASBrk_Hammer Smash Mason Jar"
+file = "803540_9839964"
+sha256 = "b0cf3ecb64d4c7ce9f0bf1443a0cbce3d611763991b660f31db48bc1705f8ed3"
+
+[sources.pieces]
+id = 483590
+user = "Tim_Verberne"
+title = "Bottles Breaking.wav"
+file = "483590_4838691"
+sha256 = "56ce315b922eaaef405d027c86e7086bfc0e84920c72afc113c4c23bdcb41958"
+
+[sources.bag]
+id = 392008
+user = "burbujafilms"
+title = "HEAVY BAG DROP DIRT.wav"
+file = "392008_917043"
+sha256 = "8b339cbe003f0d23a825ac5ce5ddf2aafed11df4b0a5070842c153937d5a8b9d"
+
+[sources.stalks]
+id = 400640
+user = "LampEight"
+title = "Bush weed grass cut rip tear"
+file = "400640_706234"
+sha256 = "25569ef8d8a0924f13399a7dac19c3b88aaedc0ae651b4a9c78d25b688c23348"
+
+[sources.shovel]
+id = 675977
+user = "craigsmith"
+title = "S04-30 Digging with shovel; poking ground.wav"
+file = "675977_2524442"
+sha256 = "ef7e487140b1bbb0aa5c0da86e5f67307def2e3ad8b33ca7f6f0f97a9b57268b"
+
+[sources.stones]
+id = 669451
+user = "EricsSoundschmiede"
+title = "SFX_stone_pebble_gravel.wav"
+file = "669451_1106446"
+sha256 = "0077c9127229cce7737e4f07e3102e6f8e24241d0c10fc5eb11b2c2a89f525f8"
+
+[sources.pebbles]
+id = 734669
+user = "Vrymaa"
+title = "Stone - Throwing pebbles"
+file = "734669_13973196"
+sha256 = "4ee12dc7729816dd9830f98da4b52acb9f3784e31236151434ce044d77f6a547"
+
+[sources.spray]
+id = 543706
+user = "200221-WeanBekker"
+title = "Tossing Gravel.wav"
+file = "543706_11072224"
+sha256 = "0fed7b67e43923f0651816c9ccf5b67278a70994f343883cfd7ac4f2336b96ce"
+
+[sources.chips]
+id = 179341
+user = "lolamadeus"
+title = "Gravel Impacts and Falls.wav"
+file = "179341_544580"
+sha256 = "ab12f78a09983cad95d242c474fec3734ad5106bd9ddb1a1836edb66afc2ca0f"
+
+[sources.sandbags]
+id = 543699
+user = "200221-WeanBekker"
+title = "Heavy sand impacts.wav"
+file = "543699_11072224"
+sha256 = "6ab33ae95d9e160e508590c464963f82306dab1eac58ea4cde934cb13bf40c95"
+
+[sources.rug]
+id = 565701
+user = "ralph.whitehead"
+title = "Beating Carpet Rug Cleaning Hard Pack.wav"
+file = "565701_1971023"
+sha256 = "dd5ec7b8bb03042687dc6487232e358c5767595f5857319ffc4583f893b34b8f"
+
+[sources.cloth]
+id = 333516
+user = "oscaraudiogeek"
+title = "Hand Slap on Sweater"
+file = "333516_5117035"
+sha256 = "030be4c386bcffa1959e7d981caf0252baf06c795b8d5b500d7cfe2bdf0928d8"
+
+[sources.mallet]
+id = 342888
+user = "oscaraudiogeek"
+title = "Metal Mallet hits cement ground, muffled ring"
+file = "342888_5117035"
+sha256 = "a5808e910abc62255e9285a82ce296017ae6e3863f4961f2bdcec523c1de80e6"
+[sets.hit_tile]
+path = "impacts/tile"
+lufs = -23.0
+longest = 0.5
+fade = 0.1
+play_db = -8.0
+
+[sets.hit_glass]
+path = "impacts/glass"
+lufs = -22.0
+longest = 0.5
+fade = 0.12
+play_db = -8.0
+
+[sets.hit_grass]
+path = "impacts/grass"
+lufs = -23.0
+longest = 0.35
+fade = 0.1
+play_db = -8.0
+
+[sets.hit_gravel]
+path = "impacts/gravel"
+lufs = -21.5
+longest = 0.45
+fade = 0.1
+play_db = -8.0
+
+[sets.hit_carpet]
+path = "impacts/carpet"
+lufs = -26.0
+longest = 0.25
+fade = 0.08
+play_db = -8.0
