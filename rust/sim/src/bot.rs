@@ -360,6 +360,8 @@ pub fn flee_point(feet: Vec3, grenade: Vec3, seed: u32) -> Vec3 {
 const LINE_OF_FIRE: (f32, f32) = (0.55, 0.015);
 /// A teammate this far past the target still stops the shot, in metres.
 const PAST_TARGET: f32 = 3.0;
+/// How far behind the eye a teammate's body can still catch the shot, in metres.
+const OVERLAP: f32 = 0.35;
 /// Height of the body a line of fire is checked against, in metres.
 const BODY_HEIGHT: f32 = 1.9;
 
@@ -371,7 +373,9 @@ pub fn line_of_fire_clear(eye: Vec3, view: Vec2, range: f32, teammates: &[Vec3])
     teammates.iter().all(|feet| {
         let body = *feet + Vec3::Y * (BODY_HEIGHT * 0.5);
         let reach = (body - eye).dot(along);
-        if reach < 0.0 || reach > range + PAST_TARGET {
+        // One a step behind still counts: teammates can overlap, and the shot
+        // starts inside them.
+        if reach < -OVERLAP || reach > range + PAST_TARGET {
             return true;
         }
         let off = eye + along * reach - body;
@@ -380,17 +384,56 @@ pub fn line_of_fire_clear(eye: Vec3, view: Vec2, range: f32, teammates: &[Vec3])
     })
 }
 
-/// Whether a frag going off at `at` spares every teammate (their feet): none
-/// within its blast. The thrower is the caller's business.
-pub fn blast_spares(at: Vec3, teammates: &[Vec3]) -> bool {
-    teammates
-        .iter()
-        .all(|feet| at.distance(*feet + Vec3::Y) > equipment::FRAG_RADIUS)
+/// Teammates closer than this step apart, in metres.
+pub const ELBOW_ROOM: f32 = 1.0;
+
+/// The way (horizontal, at most 1 long) a bot standing at `feet` steps to give
+/// the teammates within [`ELBOW_ROOM`] of it room, zero with none that close.
+/// Players do not stop each other, so bots with one place to go end up
+/// standing in one another. `side` (-1 or 1) parts two in the same spot.
+pub fn make_room(feet: Vec3, side: f32, teammates: &[Vec3]) -> Vec3 {
+    let mut push = Vec3::ZERO;
+    for mate in teammates {
+        let off = feet - *mate;
+        let flat = Vec3::new(off.x, 0.0, off.z);
+        let distance = flat.length();
+        if distance >= ELBOW_ROOM || off.y.abs() > BODY_HEIGHT {
+            continue;
+        }
+        let away = if distance > 0.05 {
+            flat / distance
+        } else {
+            Vec3::X * side
+        };
+        push += away * (1.0 - distance / ELBOW_ROOM);
+    }
+    push.clamp_length_max(1.0)
+}
+
+/// How long a teammate is taken to keep running the way they are going when a
+/// bot judges whether its frag would catch them, in seconds: longer than that
+/// and they have turned or seen it.
+const MATE_AHEAD: f32 = 1.5;
+
+/// Whether a frag going off at `at` in `seconds` spares every teammate (their
+/// feet and velocity): none within its blast now, nor anywhere on the way
+/// they are running by then. The thrower is the caller's business.
+pub fn blast_spares(at: Vec3, seconds: f32, teammates: &[(Vec3, Vec3)]) -> bool {
+    teammates.iter().all(|(feet, velocity)| {
+        let from = *feet + Vec3::Y;
+        let way = Vec3::new(velocity.x, 0.0, velocity.z) * seconds.min(MATE_AHEAD);
+        let along = if way.length_squared() > 1e-4 {
+            ((at - from).dot(way) / way.length_squared()).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        at.distance(from + way * along) > equipment::FRAG_RADIUS
+    })
 }
 
 /// Chance a bot in arm's reach of an enemy goes for the knife rather than
 /// the trigger, decided once a fight.
-pub const KNIFE_CHANCE: f32 = 0.35;
+pub const KNIFE_CHANCE: f32 = 0.2;
 
 /// Whether a bot `reach` metres from its target knifes it. Ranked fights are
 /// gunfights: only in arm's reach and only some of the time (`roll`, uniform),
@@ -568,9 +611,29 @@ mod tests {
     #[test]
     fn a_frag_near_a_teammate_is_not_thrown() {
         let at = Vec3::new(10.0, 0.0, 0.0);
-        assert!(!blast_spares(at, &[Vec3::new(14.0, 0.0, 0.0)]));
-        assert!(blast_spares(at, &[Vec3::new(20.0, 0.0, 0.0)]));
-        assert!(blast_spares(at, &[]));
+        let still = |x: f32| [(Vec3::new(x, 0.0, 0.0), Vec3::ZERO)];
+        assert!(!blast_spares(at, 3.0, &still(14.0)));
+        assert!(blast_spares(at, 3.0, &still(20.0)));
+        assert!(blast_spares(at, 3.0, &[]));
+        // Clear of it now, but running into it; and running away.
+        let running = |x: f32| [(Vec3::new(20.0, 0.0, 0.0), Vec3::new(x, 0.0, 0.0))];
+        assert!(!blast_spares(at, 3.0, &running(-5.0)));
+        assert!(blast_spares(at, 0.1, &running(-5.0)));
+        assert!(blast_spares(at, 3.0, &running(5.0)));
+    }
+
+    #[test]
+    fn bots_make_room_for_each_other() {
+        let feet = Vec3::new(3.0, 0.0, 3.0);
+        assert_eq!(make_room(feet, 1.0, &[]), Vec3::ZERO);
+        assert_eq!(make_room(feet, 1.0, &[feet + Vec3::X * 1.2]), Vec3::ZERO);
+        // Another floor.
+        assert_eq!(make_room(feet, 1.0, &[feet + Vec3::Y * 3.5]), Vec3::ZERO);
+        let close = make_room(feet, 1.0, &[feet + Vec3::X * 0.3]);
+        assert!(close.x < -0.5 && close.z.abs() < 1e-6, "{close}");
+        // In the same spot they part to either side.
+        assert!(make_room(feet, 1.0, &[feet]).x > 0.9);
+        assert!(make_room(feet, -1.0, &[feet]).x < -0.9);
     }
 
     #[test]

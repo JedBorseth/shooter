@@ -52,6 +52,9 @@ use crate::target::WORLD_LAYER;
 
 /// Bots look for enemies every this many ticks (spread over the bots).
 const PERCEPTION_INTERVAL: Tick = 6;
+/// A line of fire counts a teammate up to 3 m past the target; a knife stops
+/// in the target, so this much less, in metres.
+const KNIFE_PAST: f32 = 2.0;
 /// Farthest a bot notices an enemy, in metres.
 const SIGHT_RANGE: f32 = 90.0;
 /// Enemies this close are noticed whichever way the bot faces (footsteps).
@@ -624,6 +627,7 @@ pub struct BotPlayer {
     pub team: Team,
     pub alive: bool,
     pub feet: Vector3,
+    pub velocity: Vec3,
     /// The crouch blend (`MoveState::crouch`), which sets the eye height.
     pub crouch: f32,
     /// The lane a bot is following (`BotWorld::lanes`), if any. Humans have
@@ -668,6 +672,9 @@ pub struct BotWorld<'a> {
     /// From when each team's bots may throw smoke again
     /// ([`TEAM_SMOKE_GAP`]).
     pub smoke_from: &'a mut [Tick; TEAM_COUNT],
+    /// The frags bots are throwing or have thrown, for their teammates to
+    /// keep clear of.
+    pub frags_out: &'a mut Vec<FragOut>,
     /// Every smoke cloud.
     pub smokes: &'a [BotSmoke],
     /// Throw checks left this tick ([`THROW_CHECKS_PER_TICK`]), shared by
@@ -705,7 +712,34 @@ pub struct BotSmoke {
     pub age: f32,
 }
 
+/// A frag a bot is throwing: where it means it to go off, and by when. Its
+/// team's bots know at once, as a called "frag out": a cooked one goes off as
+/// it lands, too late to run from.
+#[derive(Clone, Copy)]
+pub struct FragOut {
+    pub team: Team,
+    pub by: u8,
+    pub at: Vector3,
+    pub until: Tick,
+}
+
+/// Seconds a called frag stays called past its fuse: the turn to the throw,
+/// and the wind-up.
+const FRAG_OUT_SPARE: f32 = 0.8;
+/// How far outside a teammate's coming blast bots stop, in metres.
+const FRAG_OUT_EDGE: f32 = 2.5;
+
 impl BotWorld<'_> {
+    /// The frags `me`'s teammates have out on its floor, and how far off each
+    /// goes off.
+    fn mates_frags(&self, me: &BotPlayer) -> impl Iterator<Item = (Vector3, f32)> {
+        let (team, id, feet, tick) = (me.team, me.id, me.feet, self.tick);
+        self.frags_out
+            .iter()
+            .filter(move |f| f.team == team && f.by != id && tick < f.until)
+            .map(move |f| (f.at, f.at.distance_to(feet)))
+    }
+
     /// Whether a bot of `team` may throw smoke now: one cloud a team at a
     /// time.
     fn may_smoke(&self, team: Team) -> bool {
@@ -1170,6 +1204,7 @@ impl BotBrain {
             }
         }
         self.flee(me, world, &skill, &mut want);
+        self.mind_teammates(me, world, &mut want);
         self.keep_throwing(state, look_before, tick, &skill, &mut want);
         self.unstick(me, world, &mut want);
         self.press(want, state)
@@ -1295,10 +1330,24 @@ impl BotBrain {
                     target + Vector3::UP * 1.5,
                 ),
             };
-            // And no teammate near it: their own frag would kill them.
-            let mates = teammate_feet(world.players, me);
-            if lands && (kind != Kind::Frag || bot::blast_spares(to_sim(blast), &mates)) {
+            // And no teammate near it, or running there: their own frag would
+            // kill them.
+            let mates: Vec<(Vec3, Vec3)> = teammates(world.players, me)
+                .map(|p| (to_sim(p.feet), p.velocity))
+                .collect();
+            if lands && (kind != Kind::Frag || bot::blast_spares(to_sim(blast), plan.fuse, &mates))
+            {
                 self.start_throw(kind, plan, tick);
+                if kind == Kind::Frag {
+                    let left = plan.hold + plan.fuse + FRAG_OUT_SPARE;
+                    world.frags_out.retain(|f| tick < f.until);
+                    world.frags_out.push(FragOut {
+                        team: me.team,
+                        by: me.id,
+                        at: blast,
+                        until: tick + (left * TICK_RATE as f32) as Tick,
+                    });
+                }
                 return;
             }
         }
@@ -1497,6 +1546,14 @@ impl BotBrain {
                 nearest = Some((g.position, distance));
             }
         }
+        // A teammate's, on its way to where the bot is.
+        if nearest.is_none() {
+            nearest = world
+                .mates_frags(me)
+                .filter(|(_, d)| *d <= equipment::FRAG_RADIUS)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .filter(|(at, _)| grenades::blast_reaches(world.space, *at, me.feet));
+        }
         let run_to = |world: &mut BotWorld, at: Vector3, seed: u32| {
             let away = bot::flee_point(to_sim(me.feet), to_sim(at), seed);
             world.navigation.closest_point(to_godot(away))
@@ -1541,6 +1598,26 @@ impl BotBrain {
         want.aim = false;
         want.melee = false;
         want.lunge = None;
+    }
+
+    /// Keeps out of a teammate's coming blast, stopping short of it, and steps
+    /// apart from teammates it stands in ([`bot::make_room`]).
+    fn mind_teammates(&self, me: &BotPlayer, world: &BotWorld, want: &mut Want) {
+        let (forward, right) = shooter_sim::movement::basis_from_yaw(self.look.x);
+        let going = forward * want.wish.y + right * want.wish.x;
+        let into = world.mates_frags(me).any(|(at, d)| {
+            d < equipment::FRAG_RADIUS + FRAG_OUT_EDGE && to_sim(at - me.feet).dot(going) > 0.0
+        });
+        if into && self.danger.is_none() {
+            want.wish = Vec2::ZERO;
+            want.sprint = false;
+        }
+        let side = if me.id.is_multiple_of(2) { 1.0 } else { -1.0 };
+        let room = bot::make_room(to_sim(me.feet), side, &teammate_feet(world.players, me));
+        if room != Vec3::ZERO {
+            let step = bot::wish_toward(self.look.x, room) * room.length();
+            want.wish = (want.wish + step).clamp_length_max(1.0);
+        }
     }
 
     /// Blinded: the view sweeps around where the target was (or wherever it
@@ -1704,8 +1781,9 @@ impl BotBrain {
         let prone = state.state.movement.stance == Stance::Prone;
         (want.wish, want.aim) = bot::fight_step(self.strafe, distance, def.pellets > 1, prone);
 
-        // In arm's reach, or with nothing left in the gun, facing them: knife
-        // (`bot::knifes`), lunging in as players do.
+        // In arm's reach, or with nothing left in the gun, facing them, and no
+        // teammate in the blade's way: knife (`bot::knifes`), lunging in as
+        // players do.
         let reach = horizontal_distance(state_feet(state), target.feet);
         let facing = bot::view_gap(self.look, bearing) <= 25f32.to_radians();
         if self.skill != Skill::Easy
@@ -1713,6 +1791,12 @@ impl BotBrain {
             && facing
             && bot::knifes(reach, weapon.magazine, engagement.roll)
             && state.state.combat.can_melee()
+            && bot::line_of_fire_clear(
+                to_sim(eye),
+                self.look,
+                (reach - KNIFE_PAST).max(0.0),
+                &teammate_feet(world.players, me),
+            )
         {
             want.melee = true;
             want.lunge = Some(melee::lunge_offset(state.position, to_sim(target.feet)));
@@ -1954,6 +2038,9 @@ impl BotBrain {
                 if objective.kind == ObjectiveKind::Hold
                     && horizontal_distance(objective.goal, me.feet) < HOLD_RADIUS
                 {
+                    // Arrived: nowhere to go until the spot changes.
+                    self.goal = None;
+                    self.path.clear();
                     self.guard(me, state, world, skill, Some(objective), want);
                     return;
                 }
@@ -2532,13 +2619,19 @@ impl BotBrain {
     }
 }
 
-/// Where the living teammates of `me` stand.
-fn teammate_feet(players: &[BotPlayer], me: &BotPlayer) -> Vec<Vec3> {
+/// The living teammates of `me`.
+fn teammates<'a>(
+    players: &'a [BotPlayer],
+    me: &'a BotPlayer,
+) -> impl Iterator<Item = &'a BotPlayer> {
     players
         .iter()
         .filter(|p| p.alive && p.team == me.team && p.id != me.id)
-        .map(|p| to_sim(p.feet))
-        .collect()
+}
+
+/// Where the living teammates of `me` stand.
+fn teammate_feet(players: &[BotPlayer], me: &BotPlayer) -> Vec<Vec3> {
+    teammates(players, me).map(|p| to_sim(p.feet)).collect()
 }
 
 /// The rounds in the gun in a bot's hands and in its other gun, if it

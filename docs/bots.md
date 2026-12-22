@@ -107,15 +107,22 @@ aims round corners, knifes, or throws smoke.
   down sights past 12 m (not with a shotgun), and sometimes crouches against
   targets past 18 m.
 - **Knife**: above Easy, a bot in arm's reach of an enemy goes for the knife in
-  about one fight in three, and lunges with an empty magazine
+  about one fight in five, and lunges with an empty magazine
   (`bot::knifes`). The rest of the time it shoots.
 - **Empty gun** (`bot::empty_gun`): within 15 m it draws the other gun rather
   than reload, farther off it reloads, and with no rounds left at all it runs
   in with the knife. Out of a fight it goes back to its primary
   (`bot::changes_gun`).
-- **Friendly fire**: a bot holds its fire while a teammate stands in the line
-  to its target (`bot::line_of_fire_clear`), throws no frag that would catch
-  one (`bot::blast_spares`), and does not shoot back at a teammate who hit it.
+- **Friendly fire**: a bot holds its fire, and its knife, while a teammate
+  stands in the line to its target or in the bot itself
+  (`bot::line_of_fire_clear`), and does not shoot back at a teammate who hit
+  it. It throws no frag that would catch a teammate where they stand or where
+  they are running (`bot::blast_spares`). It calls the frag to its team as it
+  pulls the pin (`FragOut`): they leave the blast, or stop short of it. A
+  cooked frag goes off as it lands, too late to run from. On the bench this
+  took six hard matches from 29 teamkills to 10.
+- **Room**: players do not stop each other, so bots within 1 m of a teammate
+  step apart (`bot::make_room`).
 - **Trades**: a teammate killed within 18 m turns a bot on the killer: it
   looks and heads to where the shot came from
   (`BotBrain::on_teammate_killed`).
