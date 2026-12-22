@@ -1340,6 +1340,7 @@ impl NetServer {
         let weapon = state.combat.weapon();
         d.set("weapon", &GString::from(weapon.id.def().key.as_str()));
         d.set("magazine", i64::from(weapon.magazine));
+        d.set("capacity", i64::from(weapon.id.def().magazine));
         d.set("reserve", i64::from(weapon.reserve));
         d.set(
             "action",
@@ -1788,12 +1789,14 @@ impl NetServer {
     /// from the next spawn on.
     fn apply_class(&mut self, index: usize, class: Class) {
         self.clients[index].class = class;
-        let freeze = self.round.is_some_and(|r| r.phase == RoundPhase::Freeze);
+        let freeze = self.match_state.phase == Phase::Countdown
+            || self.round.is_some_and(|r| r.phase == RoundPhase::Freeze);
         if let Some(id) = self.clients[index].player
             && let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == id)
         {
             avatar.class = class;
-            // During a round's freeze a new class applies at once.
+            // During a countdown or a round's freeze a new class applies at
+            // once.
             if freeze && avatar.predicted.state.alive() {
                 let movement = avatar.predicted.state.movement;
                 avatar.predicted.state = PlayerState::new(loadout_for(&class));
@@ -1942,17 +1945,34 @@ impl NetServer {
             .collect()
     }
 
-    /// Whether the dead come back on their own: always, except while a
-    /// Search and Destroy match is being played or shows its results.
+    /// Whether the dead come back on their own: always, except once a match is
+    /// over, and while a Search and Destroy match is being played.
     fn respawns(&self) -> bool {
-        // Search and Destroy: the dead come back when the next round starts.
-        !matches!(self.game, Mode::SearchAndDestroy)
-            || matches!(self.match_state.phase, Phase::Lobby | Phase::Countdown)
+        match self.match_state.phase {
+            Phase::Lobby | Phase::Countdown => true,
+            // Search and Destroy: the dead come back when the next round
+            // starts.
+            Phase::Playing => !matches!(self.game, Mode::SearchAndDestroy),
+            Phase::Ended { .. } => false,
+        }
     }
 
-    /// Whether players are held still (a round's freeze).
+    /// Whether players are held still: a match's countdown and results, and a
+    /// round's freeze.
     fn frozen(&self) -> bool {
-        self.round.is_some_and(|r| !r.can_move())
+        self.match_state.held() || self.round.is_some_and(|r| !r.can_move())
+    }
+
+    /// Puts the objectives and everyone's score back to nothing, and everyone
+    /// at their side's start spawns.
+    fn reset_match(&mut self) {
+        self.hardpoint = HardpointState::new(&self.hardpoint_rules);
+        self.dom = DominationState::new(self.dom_points.len());
+        for avatar in &mut self.avatars {
+            avatar.score = ScoreState::default();
+            avatar.hill = HillTime::default();
+        }
+        self.respawn_all_at_start();
     }
 
     /// Brings everyone back at their side's start spawns, in join order, at
@@ -2321,6 +2341,8 @@ impl NetServer {
         let mut objectives = self.bot_objectives();
         self.scavenger_objectives(&mut objectives);
         let frozen = self.frozen();
+        // Bots stop with the match: they stand as it ended.
+        let over = matches!(self.match_state.phase, Phase::Ended { .. });
         // Planting and defusing hold the player still with the weapon away.
         let charge = self.charge;
         let charge_cx = ChargeContext {
@@ -2339,6 +2361,12 @@ impl NetServer {
         for avatar in &mut self.avatars {
             let inputs: Vec<(PlayerInput, Option<f64>, Link)> = if avatar.bot {
                 let input = match (&mut avatar.brain, &mut self.navigation, &mut space) {
+                    _ if over => PlayerInput {
+                        yaw: avatar.yaw,
+                        pitch: avatar.pitch,
+                        ..Default::default()
+                    }
+                    .quantized(),
                     (Some(brain), Some(navigation), Some(space)) => {
                         let me = players
                             .iter()
@@ -3926,13 +3954,7 @@ impl NetServer {
                     self.broadcast_event(&sites);
                 }
                 // Everyone starts fresh on their own side, in join order.
-                self.hardpoint = HardpointState::new(&self.hardpoint_rules);
-                self.dom = DominationState::new(self.dom_points.len());
-                for avatar in &mut self.avatars {
-                    avatar.score = ScoreState::default();
-                    avatar.hill = HillTime::default();
-                }
-                self.respawn_all_at_start();
+                self.reset_match();
                 self.new_charge();
                 self.broadcast_round();
                 let ids: Vec<u8> = self.avatars.iter().map(|a| a.id).collect();
@@ -3972,14 +3994,13 @@ impl NetServer {
                     self.play_ending_killcam(killcam::Kind::Final);
                 }
             }
-            Transition::NextCountdown => {
+            // Nothing of the last match, or of the warm-up, shows behind the
+            // countdown.
+            Transition::CountingDown => {
                 self.round = None;
                 self.charge = None;
-                // The scoreboard goes back to nothing with the score.
-                for avatar in &mut self.avatars {
-                    avatar.score = ScoreState::default();
-                    avatar.hill = HillTime::default();
-                }
+                self.last_kill = None;
+                self.reset_match();
             }
         }
         self.broadcast_match();
