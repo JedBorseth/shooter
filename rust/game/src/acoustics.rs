@@ -858,9 +858,15 @@ impl AudioEnvironment {
             let playing = source.player.is_playing();
             if !playing {
                 if source.playing {
-                    // Restore it, so the next play starts as authored.
-                    source.player.set_bus(&source.bus);
-                    source.player.set_volume_db(source.volume_db);
+                    // Restore it, so the next play starts as authored, but keep
+                    // a bus or volume the game has set since (a player who
+                    // changed teams as their step ended).
+                    if source.player.get_bus() == source.applied_bus {
+                        source.player.set_bus(&source.bus);
+                    }
+                    if source.player.get_volume_db() == source.applied_db {
+                        source.player.set_volume_db(source.volume_db);
+                    }
                     source.occlusion = 0.0;
                     source.next_check = -1.0;
                     source.behind = false;
@@ -1067,10 +1073,19 @@ fn shelf_gain(db: f32) -> f32 {
 /// bus's volume setting and effects still apply.
 fn filtered_bus(bus: &StringName, filter: Filter) -> StringName {
     let name = StringName::from(format!("{bus}{}", filter.suffix()).as_str());
-    let mut server = AudioServer::singleton();
-    if server.get_bus_index(&name) >= 0 {
-        return name;
+    if AudioServer::singleton().get_bus_index(&name) < 0 {
+        crate::audio::with_mixer_held(|server| add_filtered_bus(server, &name, bus, filter));
     }
+    name
+}
+
+/// Adds `bus`'s filtered copy, called `name`.
+fn add_filtered_bus(
+    server: &mut Gd<AudioServer>,
+    name: &StringName,
+    bus: &StringName,
+    filter: Filter,
+) {
     let index = server.get_bus_count();
     server.add_bus();
     server.set_bus_name(index, &name.to_string());
@@ -1108,7 +1123,6 @@ fn filtered_bus(bus: &StringName, filter: Filter) -> StringName {
         effect.set_gain(shelf_gain(BEHIND_SHELF_DB));
         server.add_bus_effect(index, &effect);
     }
-    name
 }
 
 /// The smallest reverb zone around `point`, if any: the room it is in.

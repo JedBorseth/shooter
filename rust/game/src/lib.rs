@@ -56,9 +56,13 @@ mod entry {
 
         fn on_main_loop_frame() {
             crate::weapon_data::poll();
+            crate::audio::fence_mixer();
         }
 
         fn on_stage_deinit(stage: InitStage) {
+            if stage == InitStage::MainLoop {
+                crate::audio::stop_mixer_fence();
+            }
             if matches!(stage, InitStage::MainLoop | InitStage::Scene) {
                 crate::viewmodel::clear_cache();
                 crate::sights::clear_cache();

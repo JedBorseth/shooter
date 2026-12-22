@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless test of the sound engine with the real player: footsteps on tagged
 ## and untagged (material-named) floors, another player's footsteps, gunfire,
 ## and reload by gait and distance, the rear cue for a sound behind the
-## listener, and the ambience beds cross-fading between outdoors and a room.
+## listener, the ambience beds cross-fading between outdoors and a room, and the
+## wait for the mixer that keeps the engine from freeing what it still reads.
 ## Run from the repo root: godot --headless --path godot --script res://tests/sound_engine_test.gd
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
@@ -50,6 +51,7 @@ func _run() -> void:
 	await _check_surfaces(player)
 	await _check_remote(level, player, env)
 	await _check_information(level, player, env)
+	await _check_mixer_wait()
 	_finish()
 
 
@@ -168,11 +170,18 @@ func _check_remote(level: Node3D, player: FpsPlayer, env: AudioEnvironment) -> v
 	)
 
 	# A reload is heard up close: the magazine comes out a fifth of the way in.
+	# The kit's sounds take three voices in turn, so any of them may play it, and
+	# none may still be ringing from the sprint above.
+	var gear := _voices(remote, "Gear")
+	for voice in gear:
+		voice.stop()
+	var handled := remote.handling_heard()
 	var reload_heard := false
 	for i in 60:
 		remote.apply_test_sample(Vector3(0, 0, 25), 0, false, true, 2, true, STEP)
 		await process_frame
-		reload_heard = reload_heard or (remote.get_node("Gear") as AudioStreamPlayer3D).playing
+		reload_heard = reload_heard or gear.any(_is_playing)
+	_check(remote.handling_heard() - handled == 1, "a reload 5 m away makes one sound so far")
 	_check(reload_heard, "a reload 5 m away is heard")
 	remote.queue_free()
 
@@ -216,19 +225,94 @@ func _check_information(level: Node3D, player: FpsPlayer, env: AudioEnvironment)
 		await process_frame
 	_check(remote.handling_heard() - hands >= 2, "a reload with borrowed sounds is heard")
 
-	var steps := remote.get_node("Steps") as AudioStreamPlayer3D
-	await _move(remote, Vector3(-4, 0, 22), Vector3(1, 0, 0), 7.4, 0, true, 60)
-	_check(String(steps.bus).begins_with("Footsteps"), "an enemy's steps on Footsteps")
-	_check(not String(steps.bus).begins_with("FootstepsTeam"), "and not on the team's bus")
+	# Steps take two voices in turn: look at every one that plays.
+	var enemy := await _step_levels(remote)
+	var buses := enemy.keys()
+	_check(
+		(
+			buses.size() > 0
+			and buses.all(func(bus: String) -> bool: return bus.begins_with("Footsteps"))
+		),
+		"an enemy's steps on Footsteps"
+	)
+	_check(
+		not buses.any(func(bus: String) -> bool: return bus.begins_with("FootstepsTeam")),
+		"and not on the team's bus"
+	)
 	_check(env.step_focus() > 0.3, "an enemy's steps ask for room (%.2f)" % env.step_focus())
-	var enemy_db := steps.volume_db
 	await _sixtieths(90)
 	remote.set_friendly(true)
-	await _move(remote, Vector3(-4, 0, 22), Vector3(1, 0, 0), 7.4, 0, true, 60)
-	_check(String(steps.bus).begins_with("FootstepsTeam"), "a teammate's on their own bus")
-	_check(enemy_db - steps.volume_db > 5.0, "and quieter")
+	var team := await _step_levels(remote)
+	buses = team.keys()
+	_check(
+		(
+			buses.size() > 0
+			and buses.all(func(bus: String) -> bool: return bus.begins_with("FootstepsTeam"))
+		),
+		"a teammate's on their own bus"
+	)
+	var enemy_db: float = enemy.values().max() if enemy else -INF
+	var team_db: float = team.values().max() if team else INF
+	_check(enemy_db - team_db > 5.0, "and quieter")
 	_check(env.step_focus() < 0.1, "a teammate's steps ask for none (%.2f)" % env.step_focus())
 	remote.queue_free()
+
+
+## A mix never spans a whole frame: the engine frees a sound's old bus and
+## volumes at the end of the frame after it replaces them, whether or not the
+## mixer is done reading them (`MixerFence`). A thread holds the lock every
+## driver mixes under, for as long as a mixer the system will not run.
+func _check_mixer_wait() -> void:
+	var held := Semaphore.new()
+	var mixing := [true]
+	var thread := Thread.new()
+	thread.start(
+		func() -> void:
+			AudioServer.lock()
+			held.post()
+			OS.delay_msec(300)
+			mixing[0] = false
+			AudioServer.unlock()
+	)
+	held.wait()
+	var frames := 0
+	while mixing[0]:
+		await process_frame
+		frames += 1
+	thread.wait_to_finish()
+	# The frame the lock is taken in ends, and the next one waits before the
+	# engine's cleanup.
+	_check(frames <= 2, "frames wait for the mixer: %d passed while it was held" % frames)
+
+
+## `remote` sprints past, 8 m away: the buses its steps play on, each with their
+## loudest level there.
+func _step_levels(remote: RemotePlayer) -> Dictionary:
+	var voices := _voices(remote, "Steps")
+	for voice in voices:
+		voice.stop()
+	var levels := {}
+	var from := Vector3(-4, 0, 22)
+	for i in 60:
+		await _move_to(remote, from + Vector3(7.4 * STEP * i, 0, 0), 0, true)
+		for voice in voices:
+			if voice.playing:
+				var bus := String(voice.bus)
+				levels[bus] = maxf(levels.get(bus, -INF), voice.volume_db)
+	return levels
+
+
+## The players that take turns for `remote`'s sounds called `called`: "Gear",
+## "Gear2", "Gear3".
+func _voices(remote: RemotePlayer, called: String) -> Array[AudioStreamPlayer3D]:
+	var voices: Array[AudioStreamPlayer3D] = []
+	for node in remote.find_children(called + "*", "AudioStreamPlayer3D", true, false):
+		voices.append(node as AudioStreamPlayer3D)
+	return voices
+
+
+func _is_playing(player: AudioStreamPlayer3D) -> bool:
+	return player.playing
 
 
 ## One shot of `weapon` at `at`, played out: its level, and whether it played.
@@ -272,9 +356,13 @@ func _move(
 	remote.apply_test_sample(from, stance, sprinting, true, 0, false, STEP)
 	await process_frame
 	for i in frames:
-		var feet := from + direction * speed * STEP * (i + 1)
-		remote.apply_test_sample(feet, stance, sprinting, true, 0, false, STEP)
-		await process_frame
+		await _move_to(remote, from + direction * speed * STEP * (i + 1), stance, sprinting)
+
+
+## One snapshot of `remote` on the ground at `feet`, and a frame.
+func _move_to(remote: RemotePlayer, feet: Vector3, stance: int, sprinting: bool) -> void:
+	remote.apply_test_sample(feet, stance, sprinting, true, 0, false, STEP)
+	await process_frame
 
 
 func _outdoor_cutoff() -> float:

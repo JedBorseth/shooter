@@ -1,9 +1,11 @@
 //! Small helpers for building sound variations from numbered files.
 
 use godot::classes::audio_stream_player_3d::AttenuationModel;
+use std::cell::RefCell;
+
 use godot::classes::{
-    AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer, Node, Node3D,
-    ResourceLoader,
+    AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer,
+    Engine, GDScript, Node, Node3D, ResourceLoader,
 };
 use godot::prelude::*;
 
@@ -20,6 +22,61 @@ pub const TAIL_VOICES: i32 = 8;
 
 /// Voices for the close layer of a four-space gun (its first ~50 ms).
 pub const CLOSE_VOICES: i32 = 6;
+
+/// The script that waits for the mixer on a thread of its own. It is GDScript
+/// because this library only calls the engine from the main thread.
+const FENCE_SCRIPT: &str = "res://scripts/mixer_fence.gd";
+
+thread_local! {
+    static FENCE: RefCell<Option<Gd<RefCounted>>> = const { RefCell::new(None) };
+}
+
+/// Keeps the engine from freeing what the audio mixer is still reading
+/// (`godot/scripts/mixer_fence.gd` says why and how). Called once a frame, just
+/// before the engine's cleanup.
+pub fn fence_mixer() {
+    if Engine::singleton().is_editor_hint() {
+        return;
+    }
+    let fence = FENCE.with_borrow_mut(|fence| {
+        if fence.is_none() {
+            *fence = try_load::<GDScript>(FENCE_SCRIPT)
+                .ok()
+                .and_then(|mut script| script.try_instantiate(&[]).ok())
+                .and_then(|made| made.try_to().ok());
+        }
+        fence.clone()
+    });
+    match fence {
+        Some(mut fence) => {
+            fence.call("frame", &[]);
+        }
+        // Without the script, wait here: dearer, and as safe.
+        None => with_mixer_held(|_| ()),
+    }
+}
+
+/// Ends the fence's thread, before the audio server goes.
+pub fn stop_mixer_fence() {
+    if let Some(mut fence) = FENCE.take() {
+        fence.call("stop", &[]);
+    }
+}
+
+/// Runs `change` with the mixer kept out: for adding a bus, which the engine
+/// does without its own lock while the mixer walks the list of buses.
+pub fn with_mixer_held<R>(change: impl FnOnce(&mut Gd<AudioServer>) -> R) -> R {
+    /// Lets the mixer go again, even if `change` panics.
+    struct Held(Gd<AudioServer>);
+    impl Drop for Held {
+        fn drop(&mut self) {
+            self.0.unlock();
+        }
+    }
+    let mut held = Held(AudioServer::singleton());
+    held.0.lock();
+    change(&mut held.0)
+}
 
 /// The next voice of a pool: a free one, or else the one whose turn it is (the
 /// oldest, since voices are handed out in turn).

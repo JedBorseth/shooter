@@ -445,17 +445,18 @@ fn fade_db(level_db: f32, amount: f32) -> f32 {
 /// The outdoor bed's bus with its low-pass, made once. It sends into the
 /// Ambience bus, so the ambience volume and the gunfire ducking apply.
 fn ensure_outdoor_bus() {
-    let mut server = AudioServer::singleton();
-    if server.get_bus_index(OUTDOOR_BUS) >= 0 {
+    if AudioServer::singleton().get_bus_index(OUTDOOR_BUS) >= 0 {
         return;
     }
-    let index = server.get_bus_count();
-    server.add_bus();
-    server.set_bus_name(index, OUTDOOR_BUS);
-    server.set_bus_send(index, BUS);
-    let mut filter = AudioEffectLowPassFilter::new_gd();
-    filter.set_cutoff(OPEN_CUTOFF_HZ);
-    server.add_bus_effect(index, &filter);
+    crate::audio::with_mixer_held(|server| {
+        let index = server.get_bus_count();
+        server.add_bus();
+        server.set_bus_name(index, OUTDOOR_BUS);
+        server.set_bus_send(index, BUS);
+        let mut filter = AudioEffectLowPassFilter::new_gd();
+        filter.set_cutoff(OPEN_CUTOFF_HZ);
+        server.add_bus_effect(index, &filter);
+    });
 }
 
 fn set_outdoor_cutoff(cutoff: f32) {
