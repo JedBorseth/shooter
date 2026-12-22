@@ -394,10 +394,12 @@ overall loudness, level with concrete.
 
 `tools/build_sound_design.py` builds the sounds that need several recordings
 shaped into one: the frag from pin to blast, boots on steel, the weapon going
-down as you sprint, and your breath, winded or hurt. The designs are SuperCollider code in `tools/sound_design/`:
-`close.scd` says what each sound is made of, and `engine.scd` renders it
-offline. A design only cuts, filters, layers, compresses, and convolves real CC0
-recordings; nothing is synthesized.
+down as you sprint, and your breath, winded or hurt. The designs are
+SuperCollider code in `tools/sound_design/`: `<name>.scd` says what each sound is
+made of, `<name>.toml` which recordings it cuts from and how its takes are
+finished, and `engine.scd` renders it offline. A design only cuts, filters,
+layers, compresses, and convolves real CC0 recordings; nothing is synthesized.
+Each stands alone, so one can be reverted without the others.
 
     uv run tools/build_sound_design.py build [--only metal,pin]
     uv run tools/build_sound_design.py report [--old DIR]

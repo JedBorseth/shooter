@@ -1,0 +1,319 @@
+# What close.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.grenade]
+id = 876008
+user = "loganzsound"
+title = "Grenade with Pin Handling"
+file = "876008_16682330"
+sha256 = "d665008205d8530c1fde8c3d98a670c940d4451a24fd1ae44bdb2245747db61d"
+
+[sources.ringpull]
+id = 259553
+user = "nicktermer"
+title = "small metal object fall"
+file = "259553_2316086"
+sha256 = "0e1e71def5e23a5bd9f551b6bb9ec8801e6d551267b666be242dfbc1b8746a4a"
+
+[sources.coin]
+id = 739218
+user = "Sadiquecat"
+title = "WD-40 less than half Full - Coin fall and bouncing in bottom 3"
+file = "739218_5287430"
+sha256 = "57cb3ff1662e530a738782a752d813824ffb214108305dcf8b01a339fffd6b8a"
+
+[sources.spoon]
+id = 608680
+user = "eben-frostey"
+title = "Dropping a Metal Spoon"
+file = "608680_8905624"
+sha256 = "3666ed9097b8a1bab6a76efb13ed955c50bec294ce9903f790b3c1c807dde042"
+
+[sources.tools]
+id = 238650
+user = "Manwe"
+title = "Manwe-metal_tools_on_concrete.wav"
+file = "238650_373888"
+sha256 = "7ddf19ebbdfbba7d03470d968b76d19f140040aa7dc12e84018ca0268dc7383e"
+
+[sources.toolbox]
+id = 556648
+user = "Nox_Sound"
+title = "Foley_Object_Toolbox_Metal_Drop_Mono.wav"
+file = "556648_9250976"
+sha256 = "0a069fa8a5956eca3e1d23f33c78d979cc503f2c5b8a4691537b3ff9dae94fbb"
+
+[sources.droppedMetal]
+id = 383458
+user = "deleted_user_7146007"
+title = "Dropping Metal on Concrete"
+file = "383458_7146007"
+sha256 = "8bf763e4ab3bcdc08655e821fe5c41e305a94b5237a7b643d5c9a5b6c0bff652"
+
+[sources.tnt]
+id = 165808
+user = "sidohzen"
+title = "Explosion with debris - authentic. 4kg TNT"
+file = "165808_2872744"
+sha256 = "c4431423efb881e9388419741f29839db3de0b31441d19eb13d58dddc689ee5b"
+
+[sources.boom]
+id = 251759
+user = "misosound"
+title = "BOOMING PUNCHY EXPLOSION - close, big SCHOEPS MK41.wav"
+file = "251759_960618"
+sha256 = "2229ae9607d324b2772bf44fc97770f7c9cc8d18db2cdb4c9132e39a40ea2d5f"
+
+[sources.debrisBlast]
+id = 560510
+user = "Nox_Sound"
+title = "Explosion_Debris_Short_Stereo.wav"
+file = "560510_9250976"
+sha256 = "92686420e5d32a0373972fe33e7b08062544c5075bae621f647bc9071a556ad7"
+
+[sources.rubble]
+id = 132929
+user = "deleted_user_1887925"
+title = "Explosion and Rubble/Debris"
+file = "132929_1887925"
+sha256 = "292fa57a64b3fed631c2acaf7d68ae2aedee003971bf628ac27989d6926194b6"
+
+[sources.stairs]
+id = 451864
+user = "kyles"
+title = "footsteps shoes metal stairs up down resonate.flac"
+file = "451864_612689"
+sha256 = "e478eed1beb5b0d2d7fe99c880f9d02b559dd92a11e78a48b18b1c62d4d477e9"
+
+[sources.plate]
+id = 834029
+user = "IENBA"
+title = "Footsteps On Metal"
+file = "834029_9616576"
+sha256 = "8d994d6e9f7af132e6b6d772e1232b4a13bd9ad3a8ecdc8ea51772c8b282f6ed"
+
+[sources.runner]
+id = 554907
+user = "Nox_Sound"
+title = "Male_Breath_Fast_Loop_Stereo.wav"
+file = "554907_9250976"
+sha256 = "cdd17a4317a5ba265325cc2a01784b380e18b3328c17cf2f265dd6b57bc423c5"
+
+[sources.gasp]
+id = 163383
+user = "Under7dude"
+title = "Heavy Breathing"
+file = "163383_2943714"
+sha256 = "58a22d1013cf25c52bcc68e62a5e2f9d7b8c15b8aa7460a7dc3a1e4986e0ea82"
+
+[sources.nylon]
+id = 658410
+user = "IENBA"
+title = "Nylon Jacket or Raincoat"
+file = "658410_9616576"
+sha256 = "e020d697f0491f7f29fc242b188ca590d9e593749a9c9d983f4d410cc492b6c0"
+
+[sources.rattle]
+id = 719241
+user = "serøutōnin--deprivəd"
+title = "A rifle being moved around and rattled constantly"
+file = "719241_7157894"
+sha256 = "12f09d93f09b00e2c58519e6489e06c0b6bdc1f1f72d2190cff40467bd6037b5"
+
+[sources.hardware]
+id = 393732
+user = "jackthemurray"
+title = "AR15 M4 Gun Hardware Magazine Movement Sounds"
+file = "393732_5618682"
+sha256 = "ed97e7f463b2d91c20ecaaf674d13554ac6e6966c6eac1c8134679d3105eb8a1"
+
+[sources.deck1]
+id = 778399
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_01"
+file = "778399_8927049"
+sha256 = "42f99898de941da4bc13b72810cac17a3f134bdfbf04d846e7514bec63ed089d"
+
+[sources.deck3]
+id = 778401
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_03"
+file = "778401_8927049"
+sha256 = "c17c1882170a25c8917770cd1d66d01141ea76a9c4053380ffa4070c216be7bf"
+
+[sources.deck4]
+id = 778402
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_04"
+file = "778402_8927049"
+sha256 = "385afec36eeed5c425be9d72369784153fa40d22515289f287cbf8dcd7067607"
+
+[sources.deck6]
+id = 778404
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_06"
+file = "778404_8927049"
+sha256 = "b7cf690642784a9782df22fb80cab6a2ef75abb81cf934491f0352d9028e7162"
+
+[sources.deck8]
+id = 778406
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_08"
+file = "778406_8927049"
+sha256 = "7d99c8013a72ccb799f7493612d083c7c66df6b9da7c72212853861763f0db97"
+
+[sources.deck10]
+id = 778408
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_10"
+file = "778408_8927049"
+sha256 = "47fd5ad14e56c7bbc98b206878bc55f86e11ab10a5455721a54f36c8e8b0d711"
+
+[sources.deck12]
+id = 778410
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_12"
+file = "778410_8927049"
+sha256 = "f525723679f759cb8d8302cd9cc41cbbdf6e9790c6296fcffd886d9971613d40"
+
+[sources.deck14]
+id = 778412
+user = "BlondPanda"
+title = "Boots_On_Hollow_Metal_Deep_14"
+file = "778412_8927049"
+sha256 = "7965a183c26bbe14433459c7604cf6bba2c7ab29e54b63fc26460424d1dad7d6"
+
+[sources.heel2]
+id = 778500
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_02"
+file = "778500_8927049"
+sha256 = "e87bb2dc7d1d347994b9fc50a3569c9434ed0102c273b863d909d4193b142686"
+
+[sources.heel5]
+id = 778475
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_05"
+file = "778475_8927049"
+sha256 = "d7336b2099de66c676894a0fe9b0f01a0370d7f91f7b969e4eaea0c7fe75bf5f"
+
+[sources.heel7]
+id = 778477
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_07"
+file = "778477_8927049"
+sha256 = "605ad04d195cb1d3848999b63f183ed7c02698d856face2b5a45cf185cf8d978"
+
+[sources.heel9]
+id = 778479
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_09"
+file = "778479_8927049"
+sha256 = "0333a4bd7601cca1b35a56a84adc2e1e1a60adf3aeda8e216512a97b527874f5"
+
+[sources.heel12]
+id = 778482
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_12"
+file = "778482_8927049"
+sha256 = "6bb365c47974c9c6a6023cdc09fd3acfeaa60d6572419c945a86303f62e39e37"
+
+[sources.heel15]
+id = 778495
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_17"
+file = "778495_8927049"
+sha256 = "1bea737f43198c5744a8fa6fb00a9c3c4de12575a2d498f5b4d9672a4e30f245"
+
+[sources.heel18]
+id = 778498
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_20"
+file = "778498_8927049"
+sha256 = "58b1bbdbce7ab4e56b5ef9c68318d3c6bc5601cec8e14e0c835dacc5875d104f"
+
+[sources.heel21]
+id = 778501
+user = "BlondPanda"
+title = "Cloth_And_Shoes_On_Concrete_21"
+file = "778501_8927049"
+sha256 = "669c344296fa5cc97de97c6262ee6011a3c7d3037bae3fc6dbab2f12db37a27d"
+
+[sets.pin]
+path = "foley/pin"
+lufs = -29.0
+longest = 0.36
+
+[sets.spoon]
+path = "foley/spoon"
+lufs = -24.0
+longest = 0.45
+
+[sets.bounce]
+path = "equipment/bounce"
+lufs = -21.0
+longest = 0.3
+
+[sets.frag_close]
+path = "equipment/frag_close"
+lufs = -15.0
+longest = 2.6
+fade = 0.5
+play_db = 0.0
+gap = 1.6
+was = "ambience/explosion_far"
+
+[sets.frag_indoor]
+path = "equipment/frag_indoor"
+lufs = -15.0
+longest = 2.6
+fade = 0.5
+play_db = 0.0
+gap = 1.6
+was = "ambience/explosion_far"
+
+[sets.metal]
+path = "footsteps/metal"
+lufs = -24.0
+longest = 0.5
+fade = 0.06
+gap = 0.31
+
+[sets.breath_in]
+path = "player/breath_in"
+lufs = -16.8
+longest = 0.5
+fade = 0.08
+play_db = -23.0
+gap = 0.42
+
+[sets.breath_out]
+path = "player/breath_out"
+lufs = -16.0
+longest = 0.5
+fade = 0.08
+play_db = -23.0
+gap = 0.42
+
+[sets.breath_hurt_in]
+path = "player/breath_hurt_in"
+lufs = -16.8
+longest = 0.5
+fade = 0.08
+play_db = -20.0
+gap = 0.9
+
+[sets.breath_hurt_out]
+path = "player/breath_hurt_out"
+lufs = -16.0
+longest = 0.5
+fade = 0.08
+play_db = -20.0
+gap = 0.9
+
+[sets.sprint_in]
+path = "foley/sprint_in"
+lufs = -22.0
+longest = 0.5
+fade = 0.06
+gap = 0.8
