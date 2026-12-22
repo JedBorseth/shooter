@@ -393,13 +393,18 @@ the predicted weapon state (`Action::Throwing`).
   It hides the same thing from everyone:
   - What blocks sight is how much smoke lies on the line between two points
     (`equipment::smoke_depth`), which is the same from either end. A player
-    inside the cloud sees out exactly as well as others see in: at arm's
-    length players make each other out, and three metres from the middle
-    nobody sees in or out. Under a tenth of the light getting through counts
-    as hidden (`equipment::smoke_blocks`).
+    inside the cloud sees out exactly as well as others see in: in the thick
+    of it players make each other out at half a metre, and three metres from
+    the middle nobody sees in or out. Under a tenth of the light getting
+    through counts as hidden (`equipment::smoke_blocks`).
   - The picture draws that same sum for every pixel, on every graphics preset
-    (`shaders/smoke_core.gdshader`). Bots' sight and aim assist use it too, so
-    neither works through a cloud a player cannot see through.
+    (`shaders/smoke_core.gdshader`). Where it counts as hidden, not one pixel
+    gets through, whatever a monitor's contrast is set to; where it does not,
+    what is behind fades smoothly. `smoke_rule_test` runs the shaders' rule
+    against the simulation's and holds both. Bots' sight and aim assist use it too, so
+    neither works through a cloud a player cannot see through. How the smoke
+    looks (its billows and light) is drawn apart from that sum and cannot
+    change it.
   - The cloud is a function of its age, and the age is the server's: every
     snapshot lists each cloud still hanging, with its age. A player who was
     looking away when it popped, or who joined late, sees the cloud everyone

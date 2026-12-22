@@ -29,6 +29,7 @@ mod player_sounds;
 mod profile;
 mod sentry;
 mod sights;
+mod smoke_light;
 mod spring;
 mod surfaces;
 mod target;

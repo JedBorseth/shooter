@@ -69,6 +69,10 @@ class Set:
     single: bool = False
     # ".wav" for the sounds the game keeps uncompressed.
     suffix: str = ".ogg"
+    # A loop: how long its end is blended into its start (seconds).
+    loop: float = 0.0
+    # A stereo sound's opening fade (seconds).
+    rise: float = 0.002
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,8 @@ class Design:
     # The Free Firearm Library's raw tracks it cuts from, and which of a
     # track's two microphones: `[tracks.x]`, `name = "D_25"`, `mic = 0`.
     tracks: dict[str, dict]
+    # The recordings it uses in stereo (`stereo = true`).
+    stereo: frozenset[str]
 
 
 def preview_url(sid: int, file: str) -> str:
@@ -100,7 +106,8 @@ def designs() -> list[Design]:
             for key, s in told["sources"].items()
         }
         sets = {k: Set(**v) for k, v in told["sets"].items()}
-        found.append(Design(path.stem, sources, sets, told.get("tracks", {})))
+        stereo = frozenset(k for k, s in told["sources"].items() if s.get("stereo"))
+        found.append(Design(path.stem, sources, sets, told.get("tracks", {}), stereo))
     names = [n for d in found for n in d.sets]
     if twice := {n for n in names if names.count(n) > 1}:
         raise SystemExit(f"set in two designs: {', '.join(sorted(twice))}")
@@ -116,7 +123,10 @@ def prepare(design: Design, folder: Path) -> None:
     the one measured space: a brick chamber the size of Breakwater's rooms
     (`recorded_audio.ROOM_IR`), scaled to unit energy."""
     for key in design.sources:
-        x = ra.fetch(key, design.sources, CACHE, None).mean(axis=1)
+        x = ra.fetch(key, design.sources, CACHE, None)
+        # `~bed` layers stereo recordings; everything else works in mono.
+        if key not in design.stereo:
+            x = x.mean(axis=1)
         sf.write(folder / f"{key}.wav", x.astype(np.float32), RATE, subtype="FLOAT")
     raw = weapons.fetch_raw(RAW_CACHE, {t["name"] for t in design.tracks.values()})
     for key, track in design.tracks.items():
@@ -139,7 +149,14 @@ def render(design: str, sources: Path, out: Path) -> None:
 
 def finish(x: np.ndarray, how: Set) -> np.ndarray:
     """Trims to 2 ms before the first sound, ends it where it has died away or
-    at the set's longest, fades the ends, and sets its loudness."""
+    at the set's longest, fades the ends, and sets its loudness. A loop is only
+    joined up and set to its loudness, and a stereo sound keeps its own ends."""
+    if how.loop > 0:
+        return ra.at_lufs(ra.looped(x - x.mean(axis=0), how.loop), how.lufs)
+    if x.ndim == 2:
+        x = x[: int(how.longest * RATE)]
+        sides = [ra.faded(side, how.rise, how.fade) for side in (x - x.mean(axis=0)).T]
+        return ra.at_lufs(np.stack(sides, axis=1), how.lufs)
     level = np.abs(x)
     start = max(0, int(np.argmax(level > level.max() * 0.02)) - int(0.002 * RATE))
     x = x[start : start + int(how.longest * RATE)]
@@ -185,9 +202,26 @@ def likeness(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.abs(c).max() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12))
 
 
-def check(name: str, takes: list[np.ndarray]) -> list[str]:
+def stir(x: np.ndarray) -> float:
+    """How far (dB) a loop's busiest 20 ms rises over the second around it, in
+    the footstep band, its joint included: what makes it more than background."""
+    y = signal.sosfilt(signal.butter(4, STEP_BAND, "band", fs=RATE, output="sos"), np.tile(x, 2))
+    n = int(0.02 * RATE)
+    level = 20 * np.log10(np.sqrt((y[: len(y) // n * n].reshape(-1, n) ** 2).mean(axis=1)) + 1e-9)
+    return float((level - signal.medfilt(level, 51))[50:].max())
+
+
+#: The most a loop may stir (dB) before it could pass for a step or a cue.
+CALM = 6.0
+
+
+def check(name: str, takes: list[np.ndarray], loop: bool = False) -> list[str]:
     """What is wrong with a set: clipping, clicks at either end, DC, loudness
-    that jumps from take to take, or takes that repeat each other."""
+    that jumps from take to take, or takes that repeat each other. A loop has no
+    ends, but it may not stir (`stir`)."""
+    if loop:
+        moved = max(stir(x) for x in takes)
+        return [f"{name} stirs by {moved:.1f} dB"] if moved > CALM else []
     wrong = []
     stats = [measure(x) for x in takes]
     for i, m in enumerate(stats, 1):
@@ -244,7 +278,7 @@ def build(only: list[str]) -> None:
                 raw.sort(key=lambda p: int(p.stem.rsplit("_", 1)[1]))
                 for i, p in enumerate(raw, 1):
                     save(how, i, finish(sf.read(p)[0], how))
-                wrong += check(name, load(AUDIO, how.path))
+                wrong += check(name, load(AUDIO, how.path), how.loop > 0)
                 print(f"  {how.path}: {len(raw)} takes")
     if wrong:
         raise SystemExit("not clean:\n  " + "\n  ".join(wrong))
@@ -273,7 +307,7 @@ def report(old: Path | None) -> None:
             row(f"{name} (before)", before)
         takes = load(AUDIO, how.path)
         row(name, takes)
-        for line in check(name, takes):
+        for line in check(name, takes, how.loop > 0):
             print("  WRONG:", line)
 
 

@@ -2,21 +2,14 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1"]
 # ///
-"""Builds player feedback and ambience.
+"""Builds player feedback and match stings.
 
 Footsteps, the kit and cloth under them, being hit, and rounds into a body
 are built from real recordings by tools/build_steps_and_hits.py.
 
-``ambience`` synthesises the loops in godot/assets/audio/ambience/ (seeded, so
-a rebuild writes the same files). Each is built in the frequency domain or
-from events placed modulo the loop length, so it repeats without a seam:
+The map's background, its gusts and creaks are recordings
+(``tools/sound_design/beds.scd`` and ``weather.scd``).
 
-- ``day``: wind in two bands under sparse, distant bird phrases (stereo).
-- ``interior``: quiet room tone with a trace of mains hum.
-- ``hum``: an air conditioner (fan blade tone, airflow, compressor), mono.
-- ``buzz``: a lamp or transformer's 120 Hz buzz with a faint crackle, mono.
-
-    uv run tools/build_world_audio.py ambience
     uv run tools/build_world_audio.py player
     uv run tools/build_world_audio.py stings
     uv run tools/build_world_audio.py mode-stings
@@ -29,8 +22,8 @@ own sounds are real recordings (tools/build_movement_audio.py,
 
 ``stings`` synthesizes the match stings (start, win, loss, draw, round start,
 round win and loss, the time warning, the hardpoint call: drums, a riser, and
-brass-like chords that open as they swell) and the world's one-shots (wind
-gusts, loose metal rattling, distant explosions).
+brass-like chords that open as they swell) and the grenade's
+distant blast (``ambience/explosion_far``).
 
 ``charge`` synthesizes the sounds of Search and Destroy's charge before it goes
 off: its beep (one short electronic chirp; the client repeats it faster as the
@@ -57,165 +50,7 @@ AMBIENCE = AUDIO / "ambience"
 RATE = 48_000
 
 
-# --- Ambience ---------------------------------------------------------------
-
-
-def shaped_noise(rng: np.random.Generator, n: int, shape) -> np.ndarray:
-    """Noise of exactly `n` samples whose spectrum is `shape(frequency)`. It is
-    periodic in `n`, so it loops without a seam."""
-    freqs = np.fft.rfftfreq(n, 1 / RATE)
-    spectrum = rng.normal(size=len(freqs)) + 1j * rng.normal(size=len(freqs))
-    spectrum *= shape(np.maximum(freqs, 1.0))
-    spectrum[0] = 0
-    x = np.fft.irfft(spectrum, n)
-    return x / np.sqrt((x**2).mean())
-
-
-def band(lo: float, hi: float, tilt: float = 1.0):
-    """A spectral shape: 1/f^tilt between soft corners at `lo` and `hi`."""
-
-    def shape(f: np.ndarray) -> np.ndarray:
-        return f ** (-tilt / 2) / np.sqrt(1 + (lo / f) ** 4) / np.sqrt(1 + (f / hi) ** 4)
-
-    return shape
-
-
-def lfo(rng: np.random.Generator, n: int, cycles: list[int], depth: float) -> np.ndarray:
-    """A slow, loop-periodic swell between 1 - depth and 1."""
-    t = np.arange(n) / n
-    x = sum(np.sin(2 * np.pi * c * t + rng.uniform(0, 2 * np.pi)) / c**0.5 for c in cycles)
-    x = (x - x.min()) / (x.max() - x.min())
-    return 1 - depth + depth * x
-
-
-def place(out: np.ndarray, event: np.ndarray, at: int, pan: float = 0.0) -> None:
-    """Adds `event` at sample `at`, wrapping past the end. Stereo `out` pans it
-    (-1 left, 1 right) with equal power."""
-    idx = (at + np.arange(len(event))) % len(out)
-    if out.ndim == 1:
-        np.add.at(out, idx, event)
-        return
-    angle = (pan + 1) * np.pi / 4
-    np.add.at(out[:, 0], idx, event * np.cos(angle))
-    np.add.at(out[:, 1], idx, event * np.sin(angle))
-
-
-def distant(x: np.ndarray, rng: np.random.Generator, cutoff: float, tail: float) -> np.ndarray:
-    """Far away: highs rolled off and a short diffuse tail."""
-    x = signal.sosfilt(signal.butter(2, cutoff, "low", fs=RATE, output="sos"), x)
-    t = np.arange(int(tail * RATE)) / RATE
-    ir = rng.normal(size=len(t)) * np.exp(-t / (tail / 5))
-    ir[0] = 6.0
-    return signal.fftconvolve(x, ir / np.abs(ir).sum() * 3)[: len(x) + len(t)]
-
-
-def wind(rng: np.random.Generator, n: int, level: float) -> np.ndarray:
-    gusts = lfo(rng, n, [1, 2, 3, 5], 0.7)
-    out = np.zeros((n, 2))
-    for ch in range(2):
-        low = shaped_noise(rng, n, band(60, 700, 1.4))
-        high = shaped_noise(rng, n, band(400, 2_400, 1.0))
-        out[:, ch] = low * gusts + 0.35 * high * gusts**3
-    return out * level
-
-
-def bird_phrase(rng: np.random.Generator) -> np.ndarray:
-    """A few chirps: fast pitch sweeps with a touch of second harmonic."""
-    species = rng.integers(3)
-    count = int(rng.integers(2, 6))
-    base = rng.uniform(2_600, 4_200)
-    parts = []
-    for _ in range(count):
-        length = rng.uniform(0.04, 0.11) if species != 2 else rng.uniform(0.15, 0.25)
-        t = np.arange(int(length * RATE)) / RATE
-        u = t / length
-        if species == 0:  # down-sweeping chip
-            f = base * (1.35 - 0.5 * u)
-        elif species == 1:  # up-down whistle
-            f = base * (0.9 + 0.35 * np.sin(np.pi * u))
-        else:  # warbling trill
-            f = base * 0.8 * (1 + 0.06 * np.sin(2 * np.pi * 28 * t))
-        phase = 2 * np.pi * np.cumsum(f) / RATE
-        env = np.sin(np.pi * u) ** 2
-        parts.append((np.sin(phase) + 0.15 * np.sin(2 * phase)) * env)
-        parts.append(np.zeros(int(rng.uniform(0.05, 0.14) * RATE)))
-    return np.concatenate(parts)
-
-
-def day(rng: np.random.Generator, seconds: float) -> np.ndarray:
-    n = int(seconds * RATE)
-    out = wind(rng, n, 0.035)
-    for _ in range(9):
-        phrase = distant(bird_phrase(rng), rng, 7_000, 0.35) * rng.uniform(0.03, 0.06)
-        place(out, phrase, int(rng.integers(n)), rng.uniform(-0.9, 0.9))
-    return out
-
-
-def interior(rng: np.random.Generator, seconds: float) -> np.ndarray:
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    out = np.zeros((n, 2))
-    # Mains hum: 60 Hz harmonics, whole cycles over the loop.
-    hum = sum(g * np.sin(2 * np.pi * f * t) for f, g in ((60, 0.6), (120, 1.0), (180, 0.3), (240, 0.15)))
-    for ch in range(2):
-        out[:, ch] = shaped_noise(rng, n, band(80, 1_600, 1.3)) * 0.02 + hum * 0.0025
-    return out
-
-
-def hum(rng: np.random.Generator, seconds: float) -> np.ndarray:
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    # Blade pass at a whole number of cycles per loop.
-    blade = round(46.5 * seconds) / seconds
-    wobble = 1 + 0.15 * np.sin(2 * np.pi * round(0.6 * seconds) / seconds * t)
-    tone = sum(np.sin(2 * np.pi * blade * k * t + rng.uniform(0, 6)) / k**1.2 for k in range(1, 8))
-    air = shaped_noise(rng, n, band(120, 1_400, 1.2))
-    whoosh = 1 + 0.35 * np.sin(2 * np.pi * blade * t) ** 2
-    compressor = shaped_noise(rng, n, band(40, 160, 1.0))
-    x = 0.7 * tone * wobble + 0.4 * air * whoosh + 0.45 * compressor
-    return x / np.sqrt((x**2).mean()) * 0.1
-
-
-def buzz(rng: np.random.Generator, seconds: float) -> np.ndarray:
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    x = np.tanh(3.0 * np.sin(2 * np.pi * 120 * t)) + 0.4 * np.sin(2 * np.pi * 60 * t)
-    x = signal.sosfilt(signal.butter(2, [90, 4_000], "band", fs=RATE, output="sos"), np.tile(x, 2))[n:]
-    crackle = np.zeros(n)
-    for _ in range(int(seconds * 0.7)):
-        at = int(rng.integers(n))
-        length = int(rng.uniform(0.003, 0.02) * RATE)
-        place(crackle, rng.normal(size=length) * np.hanning(length), at)
-    swell = lfo(rng, n, [1, 2, 5], 0.3)
-    x = x * swell + 0.25 * crackle
-    return x / np.sqrt((x**2).mean()) * 0.08
-
-
-def write_loop(name: str, x: np.ndarray) -> None:
-    peak = np.abs(x).max()
-    if peak > 0.9:
-        x = x / peak * 0.9
-    path = AMBIENCE / f"{name}.ogg"
-    sf.write(path, x.astype(np.float32), RATE, format="OGG", subtype="VORBIS")
-    level = 20 * np.log10(np.sqrt((x**2).mean()) + 1e-12)
-    print(f"  {path.relative_to(REPO)}: {len(x) / RATE:.0f} s, {level:.1f} dBFS RMS")
-
-
-def ambience() -> None:
-    AMBIENCE.mkdir(parents=True, exist_ok=True)
-    # Each loop keeps its own seed, so a rebuild writes the same files.
-    builds = (
-        ("day", day, 32.0, 1000),
-        ("interior", interior, 12.0, 1003),
-        ("hum", hum, 8.0, 1004),
-        ("buzz", buzz, 6.0, 1005),
-    )
-    for name, build, seconds, seed in builds:
-        write_loop(name, build(np.random.default_rng(seed), seconds))
-
-
 # --- Shaping ------------------------------------------------------------------
-
 
 
 def env_decay(n: int, tau: float, rate: int = RATE) -> np.ndarray:
@@ -443,42 +278,6 @@ def sting(kind: str) -> np.ndarray:
     return normalized(stereo, 0.8)
 
 
-def gust(rng: np.random.Generator) -> np.ndarray:
-    """A wind gust: a few seconds of rising and falling wind, whistling a
-    little at its peak, moving across the field of view."""
-    seconds = rng.uniform(3.0, 5.5)
-    n = int(seconds * RATE)
-    t = np.linspace(0, 1, n)
-    shape = np.sin(np.pi * t ** rng.uniform(0.6, 1.0)) ** 2
-    out = np.zeros((n, 2))
-    whistle_hz = rng.uniform(500, 900)
-    for ch in range(2):
-        low = shaped_noise(rng, n, band(60, 900, 1.3))
-        high = shaped_noise(rng, n, band(500, 3_000, 1.0))
-        whistle = bandpass(rng.standard_normal(n), whistle_hz * 0.95, whistle_hz * 1.05)
-        out[:, ch] = low * shape + 0.4 * high * shape**2 + 0.25 * normalized(whistle, 1) * shape**3
-    pan = np.linspace(rng.uniform(-0.6, 0), rng.uniform(0, 0.6), n)
-    out[:, 0] *= 1 - pan
-    out[:, 1] *= 1 + pan
-    return normalized(out, 0.6)
-
-
-def debris(rng: np.random.Generator) -> np.ndarray:
-    """Something loose in the wind: a tin rattling or a sheet of metal
-    knocking, a few hits."""
-    n = int(rng.uniform(0.8, 1.6) * RATE)
-    out = np.zeros(n)
-    at_s = 0.0
-    freqs = [rng.uniform(600, 1_200), rng.uniform(1_800, 2_600), rng.uniform(3_000, 4_500)]
-    while at_s < n / RATE - 0.1:
-        a = int(at_s * RATE)
-        out[a:] += rng.uniform(0.3, 1.0) * modal(rng, n - a, freqs, rng.uniform(0.04, 0.12))
-        at_s += rng.exponential(0.18)
-    fade = int(0.1 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.6)
-
-
 def explosion_far(rng: np.random.Generator) -> np.ndarray:
     """A distant explosion: a low thump and a long rolling rumble, the highs
     gone with distance, with an echo off far terrain."""
@@ -545,7 +344,7 @@ def charge_audio() -> None:
 
 
 def stings_and_world() -> None:
-    """Match stings in audio/ui/ and world one-shots in audio/ambience/."""
+    """Match stings in audio/ui/ and the distant blast in audio/ambience/."""
     for kind in (
         "match_start",
         "win",
@@ -559,7 +358,7 @@ def stings_and_world() -> None:
     ):
         write_ogg(UI / f"{kind}.ogg", sting(kind))
     print("  audio/ui: match stings")
-    for name, make, takes in (("gust", gust, 4), ("debris", debris, 4), ("explosion_far", explosion_far, 3)):
+    for name, make, takes in (("explosion_far", explosion_far, 3),):
         for i in range(1, takes + 1):
             write_ogg(AMBIENCE / f"{name}_{i}.ogg", make(np.random.default_rng(sum(map(ord, name)) * 17 + i)))
         print(f"  audio/ambience/{name}: {takes}")
@@ -575,9 +374,8 @@ def mode_stings() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("ambience")
     sub.add_parser("player", help="hit, headshot, and kill markers")
-    sub.add_parser("stings", help="match stings and world one-shots")
+    sub.add_parser("stings", help="match stings and the distant blast")
     sub.add_parser("mode-stings", help="halftime sting")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")
     args = parser.parse_args()
@@ -587,10 +385,8 @@ def main() -> None:
         stings_and_world()
     elif args.command == "mode-stings":
         mode_stings()
-    elif args.command == "charge":
-        charge_audio()
     else:
-        ambience()
+        charge_audio()
 
 
 if __name__ == "__main__":

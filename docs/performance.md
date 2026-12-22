@@ -33,7 +33,7 @@ Breakwater is a little over the Medium gate because of Medium's own full-screen 
 
 Medium has no ambient occlusion. It cost 0.9 to 1.4 ms, nearly all of it the normal and roughness prepass it makes every opaque surface render (its cheapest quality saves nothing), for a slightly darker line in corners that the baked lightmap and the contact shadows already darken. In captures of Breakwater's viewpoints with and without it, the difference is hard to find. FXAA would have brought the map under 6.5 ms as well, but it leaves broken, dotted edges on railings and on the thin gaps between distant blocks, which crawl as the player moves, so SMAA stays. So does glow, which carries the muzzle flashes, lamps, and sun. Turning the depth prepass off, which nothing else on Medium needs, makes it 3 to 4 ms slower.
 
-Occlusion culling is off on every preset. Testing every mesh against the occluders each frame cost the main thread 0.3 to 1.4 ms and hid 20 to 70 draw calls, worth 0.06 to 0.19 ms of GPU time: the map is one open yard, and its meshes are large. The occluders stay in `breakwater.tscn` (and in the tool that builds it), so `rendering/occlusion_culling/use_occlusion_culling` in the project settings turns it back on for a map with more to hide.
+Occlusion culling is off on every preset. Testing every mesh against the occluders each frame cost the main thread 0.3 to 1.4 ms and hid 20 to 70 draw calls, worth 0.06 to 0.19 ms of GPU time: the map is one open yard, and its meshes are large. The occluders stay in `breakwater.tscn` (and in the tool that builds it), so `rendering/occlusion_culling/use_occlusion_culling` in the project settings turns it back on for a map with more to hide. Turning it off did not cause long frames: over eight alternating two-minute Hardpoint matches each way (2026-12-22, a shared and busy machine), the median was 12 processor hitches a minute with it off and 20 with it on (105 and 121 by wall time), and the longest draw took 11 to 16 ms either way. The spread between runs (4 to 68) followed the machine's other load, not the setting.
 
 ### Rules for a pull request that changes visuals
 
@@ -100,7 +100,15 @@ Measured on the reference card with the tools below. "The city map" is Slamcity,
 - Big transparent puffs are the expensive part of a fight. The blood mist is three lit quads per hit; at five it cost about 0.25 ms on Medium in the firefight.
 - Transparent particles cost a lot up close: one steam vent filling the view cost 0.15 to 0.5 ms on Medium. Use few, small particles, and no proximity fade. A map's smoke plumes, steam, and spray mist are in the `graphics_ambient_puffs` group, and Low emits half of them, as Call of Duty's low particle quality does (the city map's plume cost 0.32 ms of Low's 4 ms).
 - Big lit smoke costs through its lighting. Lit per pixel, the city map's plume (44 puffs of 9 to 13 m) cost 0.8 ms at the worst view. A camera-facing puff has one normal across the quad, so `smoke.gdshader` lights per vertex without shadow lookups: 0.34 ms less, with no visible change.
-- Smoke grenade clouds are not in the budget table: they block sight, so every preset draws every cloud (`protocol::MAX_SMOKES`). On the GTX 1060 at 1080p, a full cloud 6 m ahead adds 1.7 ms on Low, 3.1 ms on Medium and 4.2 ms on High (`combat_fx.gd` with `FX_BENCH=1`, 2026-12-21), up from 1.1, 2.0 and 3.8 ms when the cloud was particles that did not hide the same on every preset. Most of it is the billows' overdraw, so those on the far side are not drawn; the core that blocks sight costs about 1.3 ms on Medium.
+- Smoke grenade clouds are not in the budget table: they block sight, so every preset draws every cloud (`protocol::MAX_SMOKES`). What one, two and three clouds add on the GTX 1060 at 1080p, at a steady clock (2026-12-22; in brackets, the flipbook billows they replaced):
+
+  | Preset | 6 m from the first | Inside the first |
+  | --- | --- | --- |
+  | Low | 0.6, 0.9, 1.1 ms (1.1, 1.6, 1.7) | -0.7, 0.3, 1.1 ms (0.6, 1.4, 3.4) |
+  | Medium | 0.8, 1.4, 1.7 ms (1.7, 2.5, 2.8) | -1.2, 0.4, 1.8 ms (1.0, 2.2, 5.7) |
+  | High | 0.8, 1.5, 1.7 ms (1.8, 2.7, 3.2) | -1.1, 0.8, 2.4 ms (1.4, 2.5, 7.0) |
+
+  A cloud is one sphere drawn twice: a pass that writes depth where the smoke blocks sight (0.1 to 0.3 ms with clouds ahead), then the smoke, a short march through a volume. Nothing behind the first is shaded, so a cloud round the camera makes the frame cheaper. Its light is worked out once, when it pops: lit by the engine for every pixel, a cloud round the camera cost 2 ms more.
 - A heat haze over hot barrels needs a copy of the screen and cost 0.4 ms on High in the firefight; it is left out.
 
 ## Run the benchmark

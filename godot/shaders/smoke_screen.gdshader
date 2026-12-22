@@ -1,5 +1,6 @@
-// A billow of a smoke grenade's cloud (or a flashbang's puff, or an
-// explosion's dust): a camera-facing particle that plays one of two billowing
+// A billow of smoke or dust (a flashbang's puff, an explosion's column and
+// ring; a smoke grenade's cloud has its own shader, `smoke_core.gdshader`): a
+// camera-facing particle that plays one of two billowing
 // loops of a ball of thick smoke rendered in Blender
 // (`assets/textures/effects/smoke_cloud_{a,b}.png`, `tools/build_flipbooks.py`:
 // two rows of eight 512-pixel cells per loop, each loop seamless), cross-fading
@@ -18,7 +19,7 @@
 // as High gives gun smoke, is left out: it needs a copy of the depth buffer
 // that frames with nobody firing do not otherwise make.)
 //
-// A whole cloud (the smoke grenade's) can also be shaded as one body: with
+// A whole puff can also be shaded as one body: with
 // `rounding` above 0, each billow's corners take normals pointing out from
 // the cloud's `centre`, so the sun lights the side of the bank facing it and
 // its far side and underside fall into shade, instead of every billow facing
@@ -50,24 +51,6 @@ render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, vertex
 #if SOFT_EDGE
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 const float SOFT_DEPTH = 1.2;
-#endif
-
-// 1 draws a billow only where a smoke grenade's core already hides what is
-// behind it (`smoke_core.gdshader`), so the billows never block sight the core
-// does not: seen through one side of a cloud but not the other, they would.
-// Each corner of the (subdivided) quad is slid along its line of sight to
-// where that line has gone a quarter of the radius into the cloud: the depth
-// test then hides the billow behind a player standing in front of that, and a
-// player deeper in, whom the core hides, never cuts their outline out of it.
-// Reading the scene's depth per pixel instead cost about 1.5 ms more on
-// Medium with the cloud filling the view. A copy with the line rewritten
-// (`billows.gd`), for the smoke grenade only; keep the line's form.
-#define SMOKE_CORE 0
-#if SMOKE_CORE
-/// The core's radius now (metres).
-instance uniform float radius = 5.0;
-const float COVER_DEPTH = 0.75;
-varying float core_miss;
 #endif
 
 uniform sampler2D flipbook : source_color, filter_linear_mipmap, repeat_disable;
@@ -155,15 +138,6 @@ void vertex() {
 		normal = normalize(mix(facing, normalize(out_dir + facing * 0.001), rounding));
 	}
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
-#if SMOKE_CORE
-	vec3 middle = (VIEW_MATRIX * vec4(centre, 1.0)).xyz;
-	vec3 ray = normalize(VERTEX);
-	float mid = dot(middle, ray);
-	float miss = length(ray * mid - middle);
-	float inner = radius * COVER_DEPTH;
-	VERTEX = ray * max(mid - sqrt(max(inner * inner - miss * miss, 0.0)), 0.2);
-	core_miss = miss / radius;
-#endif
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	// The quad's X runs along (cos a, -sin a) on screen, its Y along
 	// (sin a, cos a).
@@ -232,10 +206,6 @@ void fragment() {
 	float raw = texture(depth_tex, SCREEN_UV).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	ALPHA *= clamp((VERTEX.z - behind.z / behind.w) / SOFT_DEPTH, 0.0, 1.0);
-#endif
-#if SMOKE_CORE
-	// Out where the core thins, the billows are gone before it is.
-	ALPHA *= 1.0 - smoothstep(0.78, 0.96, core_miss);
 #endif
 }
 
