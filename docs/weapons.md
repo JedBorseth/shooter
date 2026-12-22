@@ -396,15 +396,21 @@ the predicted weapon state (`Action::Throwing`).
     inside the cloud sees out exactly as well as others see in: in the thick
     of it players make each other out at half a metre, and three metres from
     the middle nobody sees in or out. Under a tenth of the light getting
-    through counts as hidden (`equipment::smoke_blocks`).
+    through counts as hidden. Every cloud on the line counts together, so two
+    thin ones in a row hide what neither would alone
+    (`equipment::smoke_hides`).
   - The picture draws that same sum for every pixel, on every graphics preset
     (`shaders/smoke_core.gdshader`). Where it counts as hidden, not one pixel
     gets through, whatever a monitor's contrast is set to; where it does not,
     what is behind fades smoothly. `smoke_rule_test` runs the shaders' rule
-    against the simulation's and holds both. Bots' sight and aim assist use it too, so
-    neither works through a cloud a player cannot see through. How the smoke
-    looks (its billows and light) is drawn apart from that sum and cannot
-    change it.
+    against the simulation's and holds both. How the smoke looks (its billows
+    and light) is drawn apart from that sum and cannot change it.
+  - Everything that asks whether one player can see another asks
+    `smoke_hides`: bots' sight, aim assist, and the enemy's red name and
+    crosshair (`godot/tests/smoke_sight_test.gd`). Through several thin
+    clouds a person may still make out a little more than these do. The minimap's red dots come from shots, not sight, so smoke does
+    not stop them. Spawns ignore smoke: it is gone in seconds, and the enemy
+    behind it is not.
   - The cloud is a function of its age, and the age is the server's: every
     snapshot lists each cloud still hanging, with its age. A player who was
     looking away when it popped, or who joined late, sees the cloud everyone

@@ -27,7 +27,7 @@
 //! whoever it can see, more the closer they are and the more they face it
 //! ([`flash_amount`]); it hurts no one. A smoke grenade pops into a cloud
 //! that grows to [`SMOKE_RADIUS`], hangs for [`SMOKE_SECONDS`], and blocks
-//! sight through it ([`smoke_blocks`]).
+//! sight through it ([`smoke_hides`]).
 
 use glam::Vec3;
 
@@ -243,10 +243,40 @@ pub fn smoke_depth(center: Vec3, age: f32, from: Vec3, to: Vec3) -> f32 {
     smoke_density(age) * (gathered(end) - gathered(start))
 }
 
-/// Whether a smoke cloud at `center`, `age` seconds old, blocks the line
-/// from `from` to `to`: less than a tenth of the light gets through.
+/// A smoke cloud hanging: its middle, and seconds since it popped.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SmokeCloud {
+    pub center: Vec3,
+    pub age: f32,
+}
+
+impl SmokeCloud {
+    /// The cloud of a grenade that popped at `at`, `age` seconds ago.
+    pub fn popped(at: Vec3, age: f32) -> Self {
+        Self {
+            center: at + Vec3::Y * SMOKE_HEIGHT,
+            age,
+        }
+    }
+}
+
+/// Whether smoke hides `from` and `to` from each other: less than a tenth of
+/// the light gets through every cloud on the line together, so two thin ones
+/// in a row hide what neither would alone. The one question for everything
+/// that asks whether one player can see another: bots' eyes, aim assist, and
+/// an enemy's name under the crosshair. The picture draws each cloud from the
+/// same depths, so where this hides nothing a person still sees something.
+pub fn smoke_hides(clouds: impl IntoIterator<Item = SmokeCloud>, from: Vec3, to: Vec3) -> bool {
+    let depth: f32 = clouds
+        .into_iter()
+        .map(|cloud| smoke_depth(cloud.center, cloud.age, from, to))
+        .sum();
+    depth >= SMOKE_OPAQUE
+}
+
+/// [`smoke_hides`] for one cloud at `center`, `age` seconds old.
 pub fn smoke_blocks(center: Vec3, age: f32, from: Vec3, to: Vec3) -> bool {
-    smoke_depth(center, age, from, to) >= SMOKE_OPAQUE
+    smoke_hides([SmokeCloud { center, age }], from, to)
 }
 
 /// Seconds from the pin to the blast. Modern Call of Duty frags run about
@@ -961,6 +991,28 @@ mod tests {
         assert!(!smoke_blocks(c, 8.0, spots[2], spots[4]));
         // It clears before it goes, not all at once.
         assert!(!smoke_blocks(c, SMOKE_SECONDS - 0.1, spots[4], spots[5]));
+    }
+
+    #[test]
+    fn thin_clouds_in_a_row_hide_together() {
+        let (from, to) = (Vec3::new(-20.0, 1.6, 0.0), Vec3::new(20.0, 1.6, 0.0));
+        // Each lets the line through near its rim.
+        let rim = |x: f32, side: f32| SmokeCloud {
+            center: Vec3::new(x, 1.6, side * SMOKE_RADIUS * 0.96),
+            age: 8.0,
+        };
+        let clouds = [rim(-8.0, 1.0), rim(0.0, -1.0), rim(8.0, 1.0)];
+        for cloud in clouds {
+            assert!(!smoke_hides([cloud], from, to));
+            assert!(!smoke_blocks(cloud.center, cloud.age, from, to));
+        }
+        assert!(smoke_hides(clouds, from, to));
+        assert!(smoke_hides(clouds, to, from));
+        // More smoke never opens a line, and none hides nothing.
+        let thick = SmokeCloud::popped(Vec3::ZERO, 8.0);
+        assert!(smoke_hides([thick], from, to));
+        assert!(smoke_hides([thick, clouds[0]], from, to));
+        assert!(!smoke_hides([], from, to));
     }
 
     #[test]
