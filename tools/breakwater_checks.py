@@ -4,6 +4,7 @@ scene is written (tools/build_breakwater.py) and in CI
 
 - collision is the same on both halves, turned half round the centre;
 - no line runs clear at eye height from one team's spawn yard into the other's;
+- a team's four start spawns are a line abreast, each with an open way ahead;
 - no spawn point is in sight of the enemy's spawns, upper floor, roof deck, or
   half of the rack's deck;
 - nothing at eye height on the ground runs clear for more than 55 m, nor for
@@ -259,6 +260,29 @@ def check_spawn_areas():
                 raise SystemExit(f"the {area} spawn at ({x:g}, {z:g}) faces something within 6 m")
 
 
+def check_start_spawns(team_size=4, apart=2.0, way=12.0, view=40.0):
+    """A team starts in a line, not in a file: its first `team_size` points are
+    at least `apart` metres from each other, none has a teammate in front of
+    it (within `view` degrees of the way it faces), and each faces a way a
+    player's width wide that is open for `way` metres."""
+    marks = L.spawn_marks()[:team_size]
+    for i, (_, x, z, yaw) in enumerate(marks):
+        dx, dz = -math.sin(yaw), -math.cos(yaw)
+        for j, (_, ox, oz, _) in enumerate(marks):
+            if i == j:
+                continue
+            gap = math.dist((x, z), (ox, oz))
+            if gap < apart:
+                raise SystemExit(f"start spawns {i} and {j} are {gap:.1f} m apart")
+            if ((ox - x) * dx + (oz - z) * dz) / gap > math.cos(math.radians(view)):
+                raise SystemExit(f"start spawn {i} looks at the back of {j}")
+        for side in (-0.4, 0.0, 0.4):
+            px, pz = x - dz * side, z + dx * side
+            for y in (0.5, 1.2):
+                if not clear((px, L.STREET + y, pz), (px + dx * way, L.STREET + y, pz + dz * way)):
+                    raise SystemExit(f"start spawn {i} faces something within {way:g} m")
+
+
 def check_home_perches(minimum=10):
     """If the enemy takes our own high ground, at least `minimum` of our spawn
     points must still be out of their sight."""
@@ -349,6 +373,7 @@ def run_all():
     check_perch_duels()
     check_hardpoint_hops()
     check_spawn_areas()
+    check_start_spawns()
     check_one_push_flips_one_area()
     check_competitive()
     return check_home_perches(), check_incursions()

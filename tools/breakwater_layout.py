@@ -2102,10 +2102,12 @@ def build():
 # worth having: the truck gate in the middle, the quay corner to the north,
 # and the tank farm's corner to the south. Each point is (x, z, heading): the
 # heading a player faces, in degrees from east toward south, down an open way
-# out (check_spawn_areas). The first of the gate's are the start positions.
+# out (check_spawn_areas). The gate's first four are a team's start positions:
+# a line abreast, each man with his own way out past the pickup
+# (check_start_spawns).
 SPAWN_AREAS = {
-    "gate": [(-37.0, 2.4, 0), (-37.0, -2.2, 30), (-35.0, 2.0, 15), (-35.1, -2.6, 45), (-36.0, 3.9, 0),
-             (-39.4, -2.6, 15), (-36.6, -4.6, 45)],
+    "gate": [(-37.0, 1.8, -10), (-37.0, -1.8, 35), (-37.0, 4.2, 5), (-37.0, -4.0, 40),
+             (-35.0, 2.0, -10), (-39.4, -2.6, 30), (-35.1, -2.9, 45)],
     "quay": [(-38.1, -29.2, 0), (-36.4, -29.4, 0), (-36.4, -30.9, 0), (-39.6, -30.6, 0), (-39.6, -29.0, 0),
              (-34.4, -29.4, 0), (-35.1, -33.0, 60)],
     "tank farm": [(-38.1, 24.9, 90), (-39.6, 24.3, 90), (-39.6, 26.4, -60), (-38.1, 27.9, -75), (-39.6, 29.4, 45),

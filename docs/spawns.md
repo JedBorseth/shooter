@@ -13,6 +13,13 @@ comes back at their side's start points in join order, spread over the
 points marked for their team (`start_spawn`). The start also clears
 grenades, smokes, Scavenger packs, and the record of recent deaths.
 
+A team's first four points are a line abreast, at least 2 m apart, so nobody
+starts looking at a teammate's back. Each faces a way out a player's width
+wide and open for at least 12 m (`check_start_spawns` in
+`tools/breakwater_checks.py`). No source gives Call of Duty's spacing; its
+Search and Destroy teams start side by side facing out, and the numbers are
+this project's.
+
 ## Respawns
 
 In Hardpoint and Domination a team respawns in one **area** of the map at a
@@ -104,5 +111,5 @@ Starts use the team's own points in order, so the main area comes first.
 - `godot/tests/map_routes_test.gd`: a player walks out of every point.
 - `tools/test_breakwater_layout.py`: no hill sees a spawn area it uses, each is
   3.4 to 8.5 s from its hill, every area is used, every point faces at least
-  6 m of open way, one enemy denies at most one area, and the spawns are out of
+  6 m of open way, a team starts in a line, one enemy denies at most one area, and the spawns are out of
   sight of the enemy's own spawns and high ground.
