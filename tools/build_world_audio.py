@@ -307,7 +307,8 @@ def charge_beep() -> np.ndarray:
 
 def charge_sting(kind: str) -> np.ndarray:
     """Planted: two low drum hits under a tense, unresolved brass cluster
-    with the charge's beep on top."""
+    with the charge's beep on top. The beep is the part a firefight does not
+    cover, so its level decides how clearly the sting is heard."""
     seconds = {"charge_planted": 2.2}[kind]
     n = int(seconds * RATE)
     t = np.arange(n) / RATE
@@ -325,8 +326,8 @@ def charge_sting(kind: str) -> np.ndarray:
         beep = np.zeros(n)
         b = charge_beep()
         beep[: len(b)] = b
-        at(beep, 0.05, 0.25)
-        at(beep, 0.37, 0.25)
+        at(beep, 0.05, 0.55)
+        at(beep, 0.37, 0.55)
     fade = int(0.08 * RATE)
     x[-fade:] *= np.linspace(1, 0, fade)
     stereo = np.stack([x, np.roll(x, int(0.0007 * RATE))], axis=1)
