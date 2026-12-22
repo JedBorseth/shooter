@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "godot" / "assets" / "characters"
@@ -584,6 +584,7 @@ KITS = {
         "meshes": {"Body": None},
         # The combat shirt's knit body is the mask's darker, greyer cloth; in
         # the sleeves' tan it read as a bare waist between carrier and belt.
+        "tucked": True,
         "recolour": [("uniform", "mask", knit_torso)],
     },
     # The first-person arms: modelled gloves and cloth-simulated sleeves with
@@ -709,6 +710,40 @@ def recoloured(parts: list[dict], rules: list[tuple]) -> tuple[list[dict], list[
     return parts, painted
 
 
+def tucked(parts: list[dict]) -> tuple[list[dict], list[tuple]]:
+    """Two places where the soldier's cloth meets itself. The foot of the face
+    mask turns with the neck, like the scarf round it, so nothing opens as the
+    head turns. Between the thighs, where the trousers fold through
+    themselves, the cloth is shaded as one taut seat: its folded faces point
+    sideways and caught the rim light as a pale patch. Returns the parts and
+    the seat's UV triangles with how far each one is flattened."""
+    out, seat = [], []
+    for part in parts:
+        p = part["positions"]
+        if part["role"] == "mask":
+            weights = part["weights"].copy()
+            head, neck = (part["bones"].index(f"DEF-{b}") for b in ("head", "neck"))
+            moved = weights[:, head] * np.clip((1.62 - p[:, 1]) / 0.03, 0.0, 1.0)
+            weights[:, head] -= moved
+            weights[:, neck] += moved
+            part = {**part, "weights": weights}
+        elif part["role"] == "pants":
+            k = np.exp(-((p[:, 0] / 0.05) ** 4 + ((p[:, 1] - 0.875) / 0.065) ** 4))[:, None]
+            taut = np.column_stack([p[:, 0] * 4.0, np.full(len(p), -0.6), np.clip(p[:, 2] / 0.03, -1.0, 1.0)])
+            taut /= np.linalg.norm(taut, axis=1, keepdims=True)
+            normals = part["normals"] * (1 - k) + taut * k
+            normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-6)
+            tangents = part["tangents"].copy()
+            t = tangents[:, :3] - normals * (tangents[:, :3] * normals).sum(axis=1, keepdims=True)
+            tangents[:, :3] = t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6)
+            part = {**part, "normals": normals.astype(np.float32), "tangents": tangents.astype(np.float32)}
+            tri = part["indices"].reshape(-1, 3)
+            depth = k[tri, 0].mean(axis=1)
+            seat += [(part["uvs"][tri[i]], float(depth[i])) for i in np.nonzero(depth > 0.05)[0]]
+        out.append(part)
+    return out, seat
+
+
 def skin_texel_scale(parts: list[dict]) -> float | None:
     """Metres of skin per atlas unit, for `SKIN_DETAIL_SCALE` in
     rust/game/src/character/palette.rs (tiles of the 5 cm skin detail per
@@ -741,11 +776,12 @@ def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: P
     w.save(path)
 
 
-def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None, painted: list[tuple] = ()) -> None:
+def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None, painted: list[tuple] = (), seat: list[tuple] = ()) -> None:
     """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM.
     `tones` scales a role's detail, for cloth that must read darker than its
     palette colour. `painted` triangles take their new role (`recoloured`),
-    centred on their own middle tone."""
+    centred on their own middle tone. `seat` triangles (`tucked`) lose their
+    relief and lie in shade."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
@@ -769,10 +805,23 @@ def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = No
         mask = np.asarray(canvas) > 0
         detail = lum[mask] / max(float(np.median(lum[mask])), 1e-4) * 0.5 * (tones or {}).get(role, 1.0)
         linear[mask] = np.clip(detail, 0.0, 1.0)[:, None]
+    shade = np.zeros(lum.shape, dtype=np.float32)
+    if seat:
+        canvas = Image.new("L", lum.shape[::-1])
+        draw = ImageDraw.Draw(canvas)
+        for uv, k in seat:
+            draw.polygon([(float(u) * lum.shape[1], float(v) * lum.shape[0]) for u, v in uv], fill=int(k * 255), outline=int(k * 255))
+        shade = np.asarray(canvas.filter(ImageFilter.GaussianBlur(3)), dtype=np.float32) / 255.0
+        linear *= 1.0 - 0.35 * shade[:, :, None]
     out_dir.mkdir(parents=True, exist_ok=True)
     save_rgb(linear_to_srgb(linear), out_dir / f"{name}_albedo.png")
-    shutil.copy(work / "normal.png", out_dir / f"{name}_normal.png")
-    ao = np.asarray(Image.open(work / "ao.png").convert("L"), dtype=np.float32) / 255.0
+    if seat:
+        normal = np.asarray(Image.open(work / "normal.png").convert("RGB"), dtype=np.float32) / 255.0
+        flat = np.array([0.5, 0.5, 1.0], np.float32)
+        save_rgb(normal + (flat - normal) * shade[:, :, None], out_dir / f"{name}_normal.png")
+    else:
+        shutil.copy(work / "normal.png", out_dir / f"{name}_normal.png")
+    ao = np.asarray(Image.open(work / "ao.png").convert("L"), dtype=np.float32) / 255.0 * (1.0 - 0.3 * shade)
     rough = np.asarray(Image.open(work / "rough.png").convert("L"), dtype=np.float32) / 255.0
     metal = np.asarray(Image.open(work / "metal.png").convert("L"), dtype=np.float32) / 255.0
     save_rgb(np.dstack([ao, rough, metal]), out_dir / f"{name}_orm.png")
@@ -836,19 +885,22 @@ def main() -> None:
         if not args.reuse:
             work = bake_kit(name, kit, args.cache, args.ual1, assets)
         rules = kit.get("recolour", [])
-        parts, painted = recoloured(load_parts(work), rules)
+        tuck = tucked if kit.get("tucked") else lambda loaded: (loaded, [])
+        loaded, seat = tuck(load_parts(work))
+        parts, painted = recoloured(loaded, rules)
         out_dir = OUT / name
         meshes = {}
         for mesh_name, select in kit["meshes"].items():
             meshes[mesh_name] = parts if select is None else select(parts)
         if kit.get("far_ratio"):
             # Past 15 m a face's shape does not show: no blend shapes there.
-            meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in recoloured(load_parts(work, "mesh_far.npz"), rules)[0]]
+            far = recoloured(tuck(load_parts(work, "mesh_far.npz"))[0], rules)[0]
+            meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in far]
         write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb")
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
-        write_textures(name, work, out_dir, kit.get("tones"), painted)
+        write_textures(name, work, out_dir, kit.get("tones"), painted, seat)
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")
         build_animations(Gltf(args.ual2), UAL2_ANIMATIONS, OUT / "animations" / "ual2.glb")

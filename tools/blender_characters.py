@@ -619,6 +619,27 @@ def waist_on_hips(obj, start: float, full: float):
     log(f"{obj.name}: waist on the hips above {start:.2f} m")
 
 
+def hem_on_hips(obj, full: float, end: float):
+    """A tucked-in shirt's hem stays in the trousers: below `full` it follows
+    the pelvis alone, as the belt does, and by `end` up its own bones, but
+    never a thigh (a stride pulled the hem up out of the belt)."""
+    for side in "LR":
+        fold_weights(obj, f"DEF-thigh.{side}", "DEF-hips")
+    hips = obj.vertex_groups["DEF-hips"]
+    for v in obj.data.vertices:
+        z = (obj.matrix_world @ v.co).z
+        k = min(max((end - z) / (end - full), 0.0), 1.0)
+        if k <= 0.0:
+            continue
+        moved = 0.0
+        for g in [(g.group, g.weight) for g in v.groups]:
+            if g[0] != hips.index:
+                moved += g[1] * k
+                obj.vertex_groups[g[0]].add([v.index], g[1] * (1 - k), "REPLACE")
+        hips.add([v.index], moved, "ADD")
+    log(f"{obj.name}: hem on the hips below {full:.2f} m")
+
+
 def blades_on_shoulders(obj, frames: dict, reach: float, to_collar: float):
     """Moves the upper arms' weights off the back of the shoulders: medial to
     each shoulder joint (fully by `reach` in from it), behind the body's
@@ -1518,6 +1539,7 @@ def operator_kit(human, clothes, ual) -> list:
     worn = {o["role"]: o for o in clothes if o["role"] in ("uniform", "pants")}
     # The collar turns with the neck, never with the head.
     fold_weights(worn["uniform"], "DEF-head", "DEF-neck")
+    hem_on_hips(worn["uniform"], 1.065, 1.15)
     dressed = gear.Body(list(worn.values()))
     legs = gear.Body([worn["pants"]])
     out = operator.helmet() + operator.headset() + operator.goggles() + operator.face_mask(human) + operator.scarf(dressed, human)

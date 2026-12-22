@@ -290,7 +290,7 @@ def fold_relief(obj, co: np.ndarray, steps: int = 60) -> np.ndarray:
 def relaxed(base, rest: np.ndarray, extra: np.ndarray | None = None) -> np.ndarray:
     """The cloth with the places where it is crumpled into itself, at the
     crotch and behind the armpits, smoothed out: left alone they shade as a
-    patch of bright splinters. `extra` marks further places (0 to 1)."""
+    patch of bright splinters. `extra` marks places (0 to 1) to pull taut."""
     o = hl.duplicate(base, "relaxed")
     hl.set_coords(o, rest)
     n = hl.vertex_normals(o)
@@ -304,10 +304,11 @@ def relaxed(base, rest: np.ndarray, extra: np.ndarray | None = None) -> np.ndarr
         np.maximum.at(near, a, bad[b] * 0.85)
         np.maximum.at(near, b, bad[a] * 0.85)
         bad = near
-    if extra is not None:
-        bad = np.maximum(bad, extra)
     hl.set_coords(o, rest)
     hl.taubin_smooth(o, 40, mask=bad)
+    if extra is not None:
+        # These are pulled taut, which plain smoothing does.
+        hl.taubin_smooth(o, 30, mu=0.0, mask=extra)
     out = hl.coords(o)
     bpy.data.objects.remove(o)
     log(f"{base.name}: {np.mean(bad > 0.3) * 100:.1f}% of the cloth relaxed")
