@@ -13,6 +13,7 @@ const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Glyphs := preload("res://scripts/ui/glyphs.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 ## Seconds the "Killed" plate holds after a kill.
 const KILLED_SECONDS := 2.0
 const DeathCard := preload("res://scripts/net/death_card.gd")
@@ -52,6 +53,7 @@ var _victim_colour := TeamColours.enemy
 var _victim_left := 0.0
 ## The top of the controls legend's band, as last drawn.
 var _legend_top := INF
+var _redraw := Redraw.new()
 
 
 ## Names the player we just killed on the "Killed" plate.
@@ -65,7 +67,16 @@ func _process(delta: float) -> void:
 	_dead_for = _dead_for + delta if dead else 0.0
 	_time += delta
 	_victim_left = maxf(_victim_left - delta, 0.0)
-	queue_redraw()
+	var shown := [warning, prompt]
+	if not warning.is_empty() and not warning.get("steady", false):
+		shown.append(_time)
+	if dead:
+		shown.append(_dead_for)
+	elif _victim_left > 0.0:
+		shown.append([_victim, _victim_colour, _victim_left])
+	if legend_alpha > 0.01:
+		shown.append([legend, legend_alpha])
+	_redraw.when_changed(self, shown)
 
 
 func _draw() -> void:

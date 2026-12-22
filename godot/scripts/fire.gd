@@ -44,6 +44,13 @@ func stop() -> void:
 	_left = minf(_left, 0.0)
 
 
+## Puts it away at once (`CombatEffects.clear`).
+func clear() -> void:
+	_light.visible = false
+	set_process(false)
+	visible = false
+
+
 ## Whether it is still burning or dying down.
 func burning() -> bool:
 	return is_processing()

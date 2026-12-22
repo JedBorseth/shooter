@@ -31,6 +31,8 @@ var _alive := true
 var _watch := 0.0
 ## Each entry: {"from": Vector3, "left": float}.
 var _indicators: Array[Dictionary] = []
+## Whether the last draw had an indicator to show.
+var _drawn := false
 
 @onready var _vignette: ColorRect = $Vignette
 
@@ -70,7 +72,9 @@ func _process(delta: float) -> void:
 	_alive = alive
 	# A full-screen blend costs about 0.13 ms even when it changes nothing.
 	_vignette.visible = intensity > 0.002 or hit > 0.002
-	queue_redraw()
+	if _drawn or not _indicators.is_empty():
+		queue_redraw()
+	_drawn = not _indicators.is_empty()
 
 
 ## Whether the dead player watches through a camera other than their own.

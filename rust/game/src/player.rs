@@ -133,8 +133,6 @@ const DEATH_CAMERA_WATCH: f32 = 1.1;
 const DEATH_CAMERA_KEEP_BODY: f32 = 0.2;
 /// Our body shows once the camera is this far from the eyes (metres).
 const DEATH_CAMERA_CLEAR: f32 = 0.45;
-/// The body our own death leaves.
-const OWN_BODY_SCENE: &str = "res://scenes/characters/soldier.tscn";
 
 /// Actions whose presses are remembered until the next physics tick, so a tap
 /// shorter than one tick (or a mouse-wheel step) is never lost.
@@ -2802,18 +2800,13 @@ impl FpsPlayer {
         if !crate::character::rig::visuals_enabled() || !self.base().is_inside_tree() {
             return;
         }
-        let Some(mut rig) = try_load::<PackedScene>(OWN_BODY_SCENE)
-            .ok()
-            .and_then(|scene| scene.try_instantiate_as::<SoldierRig>())
-        else {
-            godot_error!("FpsPlayer: cannot make our body from {OWN_BODY_SCENE}");
+        let tree = self.base().get_tree();
+        let mut yard = CorpseYard::of(&tree);
+        // Hidden until the camera has pulled out of its head.
+        let Some(mut rig) = yard.bind_mut().take_body() else {
             return;
         };
         rig.set_name("OwnBody");
-        // Hidden until the camera has pulled out of its head.
-        rig.set_visible(false);
-        let tree = self.base().get_tree();
-        let mut yard = CorpseYard::of(&tree);
         yard.add_child(&rig);
         rig.set_global_position(self.current_position);
         rig.bind_mut().set_team_index(0);

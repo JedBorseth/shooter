@@ -181,7 +181,7 @@ const DEFAULTS := {
 	&"graphics_quality": GraphicsQuality.Preset.MEDIUM,
 	&"render_scale": 1.0,
 	&"motion_blur": false,
-	&"lens_effects": true,
+	&"lens_effects": false,
 	&"master_volume": 1.0,
 	&"weapons_volume": 0.8,
 	&"effects_volume": 0.8,
@@ -395,6 +395,8 @@ var _save_timer := Timer.new()
 ## The full-screen lens pass; none on a dedicated server.
 var _lens: Lens
 var _captions: Captions
+## Key labels by physical key (`_printed_key`).
+var _printed_keys: Dictionary[Key, Key] = {}
 
 
 func _init() -> void:
@@ -570,12 +572,27 @@ func event_label(event: InputEvent) -> String:
 		var key := event as InputEventKey
 		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
 		if not _headless() and key.physical_keycode != KEY_NONE:
-			var label := DisplayServer.keyboard_get_label_from_physical(key.physical_keycode)
+			var label := _printed_key(key.physical_keycode)
 			if label != KEY_NONE:
 				code = label
 		var name := OS.get_keycode_string(code)
 		return KEY_SHORT_NAMES.get(name, name)
 	return "?"
+
+
+## What the player's keyboard layout prints on a physical key. Prompts ask every
+## frame, and on X11 each question is a round trip to the display server (tens
+## of milliseconds in a bad frame), so answers are kept until the window is
+## focused again: a player changes layout outside the game.
+func _printed_key(physical: Key) -> Key:
+	if not _printed_keys.has(physical):
+		_printed_keys[physical] = DisplayServer.keyboard_get_label_from_physical(physical)
+	return _printed_keys[physical]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_printed_keys.clear()
 
 
 ## The keyboard or mouse event bound to `action`, or null, even while the

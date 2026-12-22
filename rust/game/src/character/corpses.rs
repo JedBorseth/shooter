@@ -4,24 +4,44 @@
 //!
 //! One yard per scene, made on first use. It steps each corpse's ragdoll
 //! until it freezes, and after a corpse's time (or once more than
-//! [`MAX_CORPSES`] lie around) sinks it into the ground and frees it. Dropped
-//! guns are rigid bodies on the ragdoll layer, freed after
+//! [`MAX_CORPSES`] lie around) sinks it into the ground and puts it away.
+//! Dropped guns are rigid bodies on the ragdoll layer, put away after
 //! [`WEAPON_SECONDS`], at most [`MAX_WEAPONS`] at once.
+//!
+//! A soldier's body and a gun each take several milliseconds to build, so the
+//! yard also keeps them for the next time ([`CorpseYard::take_body`],
+//! [`CorpseYard::take_weapon`]): a body that has sunk away and a gun that
+//! was put away or lay its time are hidden here and handed out again,
+//! instead of being freed and built anew in the middle of a fight. The match
+//! warm-up fills the shelves behind the loading screen
+//! ([`CorpseYard::prepare`]).
 //!
 //! Only clients draw characters, so a dedicated server never makes one.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
+use godot::classes::node::ProcessMode;
 use godot::classes::rigid_body_3d::CenterOfMassMode;
 use godot::classes::{
-    BoxShape3D, CollisionShape3D, INode3D, MeshInstance3D, Node3D, PhysicsMaterial, RigidBody3D,
-    SceneTree,
+    BoxShape3D, CollisionShape3D, INode3D, MeshInstance3D, Node3D, PackedScene, PhysicsMaterial,
+    RigidBody3D, SceneTree,
 };
 use godot::prelude::*;
 
 use super::ragdoll::RAGDOLL_LAYER;
 use super::rig::SoldierRig;
+use crate::viewmodel::{self, WeaponView};
+use shooter_sim::weapon::WeaponId;
+
+/// The body every player wears.
+const SOLDIER_SCENE: &str = "res://scenes/characters/soldier.tscn";
+/// Bodies and guns kept for reuse. A body lies [`SOLDIER_SECONDS`], so a
+/// match that kills faster than these come back builds a new one.
+const MAX_SPARE_BODIES: usize = 12;
+const MAX_SPARE_WEAPONS: usize = 32;
+/// Guns of each kind built ahead of a match ([`CorpseYard::prepare`]).
+const SPARES_PER_WEAPON: usize = 2;
 
 /// Bodies lying at once; the oldest sinks to make room.
 pub const MAX_CORPSES: usize = 10;
@@ -93,6 +113,8 @@ struct Corpse {
 
 struct Dropped {
     body: Gd<RigidBody3D>,
+    /// The gun on it, to keep once it has lain its time.
+    gun: Option<(WeaponId, Gd<WeaponView>)>,
     age: f32,
     /// Dropped in a killcam's replay.
     replay: bool,
@@ -104,6 +126,9 @@ pub struct CorpseYard {
     base: Base<Node3D>,
     corpses: VecDeque<Corpse>,
     weapons: VecDeque<Dropped>,
+    /// Hidden and waiting to be used again.
+    spare_bodies: Vec<Gd<SoldierRig>>,
+    spare_weapons: VecDeque<(WeaponId, Gd<WeaponView>)>,
 }
 
 #[godot_api]
@@ -112,6 +137,7 @@ impl INode3D for CorpseYard {
         let _profile = crate::profile::scope("corpses");
         let dt = delta as f32;
         self.corpses.retain(|c| c.rig.is_instance_valid());
+        let mut sunk = Vec::new();
         // Make room: the oldest bodies sink first.
         let lying = self.corpses.iter().filter(|c| c.sinking.is_none()).count();
         let mut excess = lying.saturating_sub(MAX_CORPSES);
@@ -140,32 +166,36 @@ impl INode3D for CorpseYard {
                     let position = corpse.rig.get_global_position() + Vector3::DOWN * step;
                     corpse.rig.set_global_position(position);
                     if *t >= SINK_SECONDS {
-                        corpse.rig.queue_free();
+                        sunk.push(corpse.rig.clone());
                     }
                 }
             }
         }
         self.corpses
             .retain(|c| c.sinking.is_none_or(|t| t < SINK_SECONDS));
+        for rig in sunk {
+            self.shelve_body(rig);
+        }
 
         for drop in DROPS.with_borrow_mut(std::mem::take) {
             if drop.view.is_instance_valid() {
-                self.take_weapon(drop);
+                self.lay_weapon(drop);
             }
         }
         self.weapons.retain(|w| w.body.is_instance_valid());
-        while self.weapons.len() > MAX_WEAPONS {
-            if let Some(mut old) = self.weapons.pop_front() {
-                old.body.queue_free();
-            }
-        }
         for dropped in self.weapons.iter_mut() {
             dropped.age += dt;
-            if dropped.age >= WEAPON_SECONDS {
-                dropped.body.queue_free();
+        }
+        while self.weapons.len() > MAX_WEAPONS
+            || self
+                .weapons
+                .front()
+                .is_some_and(|w| w.age >= WEAPON_SECONDS)
+        {
+            if let Some(old) = self.weapons.pop_front() {
+                self.clear_dropped(old);
             }
         }
-        self.weapons.retain(|w| w.age < WEAPON_SECONDS);
     }
 }
 
@@ -194,6 +224,52 @@ impl CorpseYard {
     #[func]
     pub fn corpses(&self) -> Array<Gd<SoldierRig>> {
         self.corpses.iter().map(|c| c.rig.clone()).collect()
+    }
+
+    /// Builds soldiers' bodies and guns of each kind ahead of the match, so
+    /// the first deaths and switches find them ready. One call builds one
+    /// thing and returns whether there is more to build, so the loading
+    /// screen keeps drawing.
+    #[func]
+    fn prepare(&mut self) -> bool {
+        if self.spare_bodies.len() < MAX_SPARE_BODIES {
+            let Some(rig) = build_body() else {
+                return false;
+            };
+            self.base_mut().add_child(&rig);
+            self.shelve_body(rig);
+            return true;
+        }
+        let next = WeaponId::all()
+            .filter(|id| viewmodel::base_weapon(*id) == *id)
+            .find(|id| {
+                let have = self.spare_weapons.iter().filter(|(w, _)| w == id);
+                have.count() < SPARES_PER_WEAPON
+            });
+        if let Some(id) = next
+            && self.spare_weapons.len() < MAX_SPARE_WEAPONS
+            && let Some(view) = viewmodel::instantiate_world_weapon(id)
+        {
+            self.base_mut().add_child(&view);
+            self.shelve_weapon(id, view);
+            return true;
+        }
+        false
+    }
+
+    /// The bodies and guns waiting to be used again, hidden (the warm-up
+    /// draws them once; tests).
+    #[func]
+    fn spare_nodes(&self) -> Array<Gd<Node3D>> {
+        let bodies = self.spare_bodies.iter().map(|b| b.clone().upcast());
+        let guns = self.spare_weapons.iter().map(|(_, w)| w.clone().upcast());
+        bodies.chain(guns).collect()
+    }
+
+    /// The scene's yard, made on first use (scripts).
+    #[func]
+    fn in_scene(tree: Gd<SceneTree>) -> Gd<CorpseYard> {
+        Self::of(&tree)
     }
 
     /// Ragdolls moving now, across the scene (tests).
@@ -246,7 +322,93 @@ impl CorpseYard {
         rig.queue_free();
     }
 
-    fn take_weapon(&mut self, drop: Drop) {
+    /// A soldier's body, hidden, with no parent: one that has lain its time
+    /// if there is one, else a new one. It comes alive on its next update.
+    pub fn take_body(&mut self) -> Option<Gd<SoldierRig>> {
+        while let Some(mut rig) = self.spare_bodies.pop() {
+            if rig.is_instance_valid() {
+                self.base_mut().remove_child(&rig);
+                rig.set_process_mode(ProcessMode::INHERIT);
+                rig.set_transform(Transform3D::IDENTITY);
+                return Some(rig);
+            }
+        }
+        let mut rig = build_body()?;
+        rig.set_visible(false);
+        Some(rig)
+    }
+
+    /// Hides a body and keeps it for [`Self::take_body`].
+    fn shelve_body(&mut self, mut rig: Gd<SoldierRig>) {
+        if self.spare_bodies.len() >= MAX_SPARE_BODIES || !is_soldier(&rig) {
+            rig.queue_free();
+            return;
+        }
+        rig.bind_mut().put_away();
+        rig.set_visible(false);
+        rig.set_process_mode(ProcessMode::DISABLED);
+        rig.set_name("SpareBody");
+        self.spare_bodies.push(rig);
+    }
+
+    /// A third-person `id`, shown, with no parent: a spare if there is one,
+    /// else a new one. Spares are kept as the plain weapon and refitted with
+    /// this variant's attachments.
+    pub fn take_weapon(&mut self, id: WeaponId) -> Option<Gd<WeaponView>> {
+        self.spare_weapons.retain(|(_, w)| w.is_instance_valid());
+        let base = viewmodel::base_weapon(id);
+        if let Some(index) = self
+            .spare_weapons
+            .iter()
+            .position(|(have, _)| *have == base)
+            && let Some((_, mut view)) = self.spare_weapons.remove(index)
+        {
+            view.bind_mut().refit_world(id);
+            self.base_mut().remove_child(&view);
+            view.set_process_mode(ProcessMode::INHERIT);
+            view.set_transform(Transform3D::IDENTITY);
+            view.set_visible(true);
+            return Some(view);
+        }
+        viewmodel::instantiate_world_weapon(id)
+    }
+
+    /// Hides a third-person `id` and keeps it for [`Self::take_weapon`]; past
+    /// [`MAX_SPARE_WEAPONS`] the one unused the longest goes.
+    pub fn shelve_weapon(&mut self, id: WeaponId, mut view: Gd<WeaponView>) {
+        view.bind_mut().put_away();
+        view.set_visible(false);
+        view.set_process_mode(ProcessMode::DISABLED);
+        let yard = self.to_gd();
+        if view
+            .get_parent()
+            .is_some_and(|p| p != yard.clone().upcast())
+        {
+            view.reparent_ex(&yard).keep_global_transform(false).done();
+        } else if view.get_parent().is_none() {
+            self.base_mut().add_child(&view);
+        }
+        view.set_name("SpareWeapon");
+        self.spare_weapons
+            .push_back((viewmodel::base_weapon(id), view));
+        while self.spare_weapons.len() > MAX_SPARE_WEAPONS {
+            if let Some((_, mut old)) = self.spare_weapons.pop_front() {
+                old.queue_free();
+            }
+        }
+    }
+
+    /// Takes a gun that lay its time off the ground, keeping its model.
+    fn clear_dropped(&mut self, mut dropped: Dropped) {
+        if let Some((id, view)) = dropped.gun.take()
+            && view.is_instance_valid()
+        {
+            self.shelve_weapon(id, view);
+        }
+        dropped.body.queue_free();
+    }
+
+    fn lay_weapon(&mut self, drop: Drop) {
         let Drop {
             mut view,
             velocity,
@@ -282,8 +444,13 @@ impl CorpseYard {
         }
         body.set_linear_velocity(velocity);
         body.set_angular_velocity(spin);
+        let gun = view
+            .try_cast::<WeaponView>()
+            .ok()
+            .and_then(|view| view.bind().world_id().map(|id| (id, view.clone())));
         self.weapons.push_back(Dropped {
             body,
+            gun,
             age: 0.0,
             replay,
         });
@@ -307,6 +474,22 @@ impl CorpseYard {
             !dropped.replay
         });
     }
+}
+
+fn build_body() -> Option<Gd<SoldierRig>> {
+    let rig = try_load::<PackedScene>(SOLDIER_SCENE)
+        .ok()
+        .and_then(|scene| scene.try_instantiate_as::<SoldierRig>());
+    if rig.is_none() {
+        godot_error!("CorpseYard: cannot make a body from {SOLDIER_SCENE}");
+    }
+    rig
+}
+
+/// Whether a body is the one every player wears (a target dummy's is not),
+/// so any player can wear it next.
+fn is_soldier(rig: &Gd<SoldierRig>) -> bool {
+    rig.get_scene_file_path() == SOLDIER_SCENE
 }
 
 /// The bounds of a node's shown meshes, in its own space.

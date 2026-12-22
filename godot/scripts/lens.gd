@@ -93,10 +93,11 @@ func _init() -> void:
 	add_child(_rect)
 
 
-## Picks what the lens draws for a graphics preset, and turns the vignette and
-## grain on or off. Sharpening follows the preset alone.
+## Picks what the lens draws for a graphics preset, and turns the vignette,
+## grain, sun flare, and dirt on or off. Sharpening follows the preset alone.
 func configure(preset: int, effects: bool) -> void:
 	_effects = effects
+	LensDirt.show(effects)
 	_mode = MODES[clampi(preset, 0, MODES.size() - 1)]
 	_use_shader(false)
 

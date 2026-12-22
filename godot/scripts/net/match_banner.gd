@@ -25,6 +25,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 
 ## The word on VICTORY's green plate: white, a little green.
 const VICTORY_WORD := Color("ecf8c0")
@@ -71,6 +72,7 @@ var _strip_age := 0.0
 ## The foot of the title and the call at the top (design units; 0 with
 ## neither), for the medals and markers that keep clear of them.
 var _foot := 0.0
+var _redraw := Redraw.new()
 
 
 func _enter_tree() -> void:
@@ -97,7 +99,22 @@ func _process(delta: float) -> void:
 		_callout_age = 0.0
 	_callout_age += delta
 	_strip_age = _strip_age + delta if not strip.is_empty() else 0.0
-	queue_redraw()
+	# Most of a match nothing is up here: the key is then the same every frame.
+	var shown := []
+	if countdown > 0.0:
+		shown.append([countdown, countdown_mode, countdown_objective])
+	if title != "":
+		shown.append([title, detail, colour, plate, footnote, banner_y, minf(_title_age, 2.0)])
+	if callout != "":
+		shown.append([callout, callout_detail, callout_colour, callout_alpha, banner_y])
+		shown.append(minf(_callout_age, 2.0))
+	if not strip.is_empty():
+		shown.append([strip, minf(_strip_age, 2.0)])
+	if hint != "":
+		shown.append([hint, hint_colour])
+	if not shown.is_empty():
+		shown.append(_under_board())
+	_redraw.when_changed(self, shown)
 
 
 func _draw() -> void:

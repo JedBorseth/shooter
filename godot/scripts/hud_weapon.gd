@@ -12,6 +12,7 @@ extends Control
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 
 ## Room kept on the right for the health ring.
 const RING_SPACE := 146.0
@@ -25,6 +26,7 @@ var player: FpsPlayer
 ## Brightens briefly when the weapon changes, so the swap reads.
 var _flash := 0.0
 var _key := ""
+var _redraw := Redraw.new()
 
 
 func _process(delta: float) -> void:
@@ -35,7 +37,11 @@ func _process(delta: float) -> void:
 		_key = key
 		_flash = 1.0
 	_flash = maxf(_flash - delta * 2.5, 0.0)
-	queue_redraw()
+	var ammo := [player.magazine(), player.reserve(), player.low_ammo_threshold()]
+	var kit := [player.lethals(), player.tacticals(), player.tactical_key()]
+	_redraw.when_changed(
+		self, [key, player.weapon_name(), _flash, ammo, kit, player.is_reloading()]
+	)
 
 
 func _draw() -> void:

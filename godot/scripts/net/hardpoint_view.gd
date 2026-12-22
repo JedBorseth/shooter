@@ -28,6 +28,7 @@ const WALL_HEIGHT := 1.4
 const CALL_SECONDS := 2.6
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const MatchBanner := preload("res://scripts/net/match_banner.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
 ## How each call's chirp is pitched, so the news is heard without looking up:
 ## high for ours, low for theirs or lost, twice for contested, and plain for
@@ -59,6 +60,9 @@ var player: FpsPlayer
 var _built_zone := -1
 var _built_holder := ""
 var _was_running := false
+## This frame's state (`_info`), for the marker and the strip.
+var _now := {}
+var _strip_redraw := Redraw.new()
 var _warned_for := -1
 var _last_active := -1
 var _last_holder := "neutral"
@@ -66,6 +70,7 @@ var _pulse := 0.0
 ## Outline textures by zone index ([albedo, emission]); they depend only on
 ## the zone's size.
 var _outlines := {}
+var _held_outlines: Array[Decal] = []
 
 var _walls: MeshInstance3D
 var _wall_material: ShaderMaterial
@@ -128,15 +133,21 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var info := _info()
+	_now = info
 	var running := not info.is_empty()
 	if running != _was_running:
 		_was_running = running
 		_set_visible(running)
+		if running:
+			_prepare_outlines(info.zones)
 		if not running:
 			_built_zone = -1
 			_built_holder = ""
 			_last_active = -1
 			_outlines.clear()
+			for held in _held_outlines:
+				held.queue_free()
+			_held_outlines.clear()
 	if not running:
 		return
 	var zones: Array = info.zones
@@ -154,7 +165,9 @@ func _process(delta: float) -> void:
 	if _call_left <= 0.0:
 		_call.callout = ""
 	_marker.queue_redraw()
-	_strip.queue_redraw()
+	var strip := [active, holder, _hud_colour(holder), _in_zone(zones[active]), info.next]
+	strip.append_array([ceili(float(info.seconds_to_move)), Marks.rows_shown(_strip)])
+	_strip_redraw.when_changed(_strip, strip)
 
 
 ## The client's Hardpoint state, or empty when not playing Hardpoint.
@@ -205,11 +218,23 @@ func _build_zone(index: int, zone: Dictionary) -> void:
 	var height := minf(size.y, 3.0) + 0.6
 	_decal.position = Vector3(center.x, floor_y - 0.4 + height / 2.0, center.z)
 	_decal.size = Vector3(size.x, height, size.z)
-	if not _outlines.has(index):
-		_outlines[index] = _outline_textures(size)
 	_decal.texture_albedo = _outlines[index][0]
 	_decal.texture_emission = _outlines[index][1]
 	_decal.albedo_mix = 0.8
+
+
+## Every zone's outline, made as the match starts and held by a hidden decal
+## each: the renderer packs its decal atlas again whenever a texture joins
+## it, which would fall on the moment the zone moves.
+func _prepare_outlines(zones: Array) -> void:
+	for index in zones.size():
+		_outlines[index] = _outline_textures(zones[index].size)
+		var held := Decal.new()
+		held.visible = false
+		held.texture_albedo = _outlines[index][0]
+		held.texture_emission = _outlines[index][1]
+		add_child(held)
+		_held_outlines.append(held)
 
 
 func _tint(holder: String) -> void:
@@ -255,7 +280,9 @@ func _wall_mesh(center: Vector3, size: Vector3, floor_y: float) -> ArrayMesh:
 ## side, with a faint fill so the floor reads as inside: an albedo texture,
 ## and an emission texture that lights only the border (decal emission
 ## ignores the albedo's alpha, so it is black where the border is not).
-func _outline_textures(size: Vector3) -> Array[ImageTexture]:
+## Drawn as nested rectangles, a pixel in at a time: filling it pixel by pixel
+## held up the frame the zone moved in.
+static func _outline_textures(size: Vector3) -> Array[ImageTexture]:
 	var pixels_per_metre := 12.0
 	var width := clampi(int(size.x * pixels_per_metre), 16, 512)
 	var height := clampi(int(size.z * pixels_per_metre), 16, 512)
@@ -263,22 +290,22 @@ func _outline_textures(size: Vector3) -> Array[ImageTexture]:
 	var emission := Image.create(width, height, false, Image.FORMAT_RGBA8)
 	var border := 0.22
 	var glow := 0.5
-	for y in height:
-		for x in width:
-			var from_x := minf(x, width - 1 - x) / (width / size.x)
-			var from_z := minf(y, height - 1 - y) / (height / size.z)
-			var edge := minf(from_x, from_z)
-			var alpha := 0.06
-			var light := 0.0
-			if edge < border:
-				alpha = 0.95
-				light = 1.0
-			elif edge < border + glow:
-				var t := (edge - border) / glow
-				alpha = lerpf(0.35, 0.06, t)
-				light = lerpf(0.3, 0.0, t)
-			albedo.set_pixel(x, y, Color(1, 1, 1, alpha))
-			emission.set_pixel(x, y, Color(light, light, light, 1.0))
+	for inset in range(0, (mini(width, height) + 1) / 2):
+		var edge := inset / pixels_per_metre
+		var alpha := 0.06
+		var light := 0.0
+		if edge < border:
+			alpha = 0.95
+			light = 1.0
+		elif edge < border + glow:
+			var t := (edge - border) / glow
+			alpha = lerpf(0.35, 0.06, t)
+			light = lerpf(0.3, 0.0, t)
+		var inside := Rect2i(0, 0, width, height).grow(-inset)
+		albedo.fill_rect(inside, Color(1, 1, 1, alpha))
+		emission.fill_rect(inside, Color(light, light, light, 1.0))
+		if edge >= border + glow:
+			break
 	return [ImageTexture.create_from_image(albedo), ImageTexture.create_from_image(emission)]
 
 
@@ -338,7 +365,7 @@ func _in_zone(zone: Dictionary) -> bool:
 
 
 func _draw_markers() -> void:
-	var info := _info()
+	var info := _now
 	if info.is_empty():
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -400,7 +427,7 @@ func _mark(
 ## until it moves (yellow in the last seconds), and what is happening to it,
 ## on a dark plate that hugs them.
 func _draw_strip() -> void:
-	var info := _info()
+	var info := _now
 	if info.is_empty():
 		return
 	var zones: Array = info.zones

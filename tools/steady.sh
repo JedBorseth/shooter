@@ -34,6 +34,31 @@ if ! command -v nvidia-smi >/dev/null || ! command -v nvidia-settings >/dev/null
 	echo "steady: needs nvidia-smi, nvidia-settings, Xorg, and passwordless sudo; running unpinned" >&2
 	exec "$@"
 fi
+# sudo resets the environment. `keep_env <root command...> -- <command...>` runs
+# the command as us again with the caller's: in a private file, since every user
+# of the machine can read a command line.
+# shellcheck disable=SC2016 # expanded by the inner shell
+restore='while IFS= read -r -d "" var; do export "$var" 2>/dev/null; done <"$1"
+	rm -f "$1"; shift; exec "$@"'
+keep_env() {
+	local root=() vars
+	while [[ "$1" != -- ]]; do
+		root+=("$1")
+		shift
+	done
+	shift
+	vars="$(mktemp)"
+	env -0 >"$vars"
+	sudo -n "${root[@]}" runuser -u "$(id -un)" -- bash -c "$restore" steady "$vars" "$@"
+}
+# Under systemd each login or service gets its own share of the CPU, and `nice`
+# only ranks processes within one. Run in a slice of our own, beside all users'
+# work rather than inside it: on a busy machine that is a fair half of it.
+if [[ -z "${STEADY_SCOPE:-}" && -d /run/systemd/system ]]; then
+	export STEADY_SCOPE=1
+	keep_env systemd-run --scope --quiet --collect --slice=steady.slice -- "$0" "$@"
+	exit
+fi
 bus="${STEADY_GPU_BUS:-}"
 if [[ -z "$bus" ]]; then
 	# 00000000:01:00.0 -> PCI:1:0:0 (decimal fields).
@@ -70,6 +95,7 @@ while [[ -e "/tmp/.X11-unix/X$display" || -e "/tmp/.X$display-lock" ]]; do
 done
 # shellcheck disable=SC2024 # the logs are ours to write, not root's
 sudo -n Xorg ":$display" -config "$work/xorg.conf" -noreset -nolisten tcp \
+	-sharevts -novtswitch \
 	-logfile "$work/xorg.log" >"$work/xorg.out" 2>&1 &
 xorg=$!
 cleanup() {
@@ -96,6 +122,4 @@ echo "steady: card held in its performance state on display :$display" >&2
 # use DISPLAY when it is set; commands that call xvfb-run themselves still get
 # Xvfb, and only the held performance state.
 export DISPLAY=":$display" STEADY_DISPLAY=":$display"
-# sudo resets the environment: hand the caller's back to the command.
-mapfile -d '' vars < <(env -0)
-sudo -n nice -n -15 runuser -u "$(id -un)" -- env "${vars[@]}" "$@"
+keep_env nice -n -15 -- "$@"

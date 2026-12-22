@@ -96,7 +96,7 @@ const DESCRIPTIONS := {
 	&"render_scale":
 	"Draws the 3D world at a lower resolution and scales it up. The HUD stays sharp.",
 	&"motion_blur": "Blurs fast camera turns.",
-	&"lens_effects": "Darkens the corners of the picture and adds a little film grain.",
+	&"lens_effects": "Dark corners, film grain, sun flare, and dirt on the lens.",
 	&"master_volume": "Every sound in the game.",
 	&"weapons_volume": "Gunfire, reloads, and weapon handling.",
 	&"effects_volume": "Impacts, explosions, and other effects.",

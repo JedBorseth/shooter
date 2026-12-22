@@ -649,6 +649,7 @@ impl INode3D for CombatEffects {
         self.splat_textures = (0..4)
             .filter_map(|i| load_maps(&format!("blood_splat_{i}")))
             .collect();
+        self.keep_decal_atlas();
     }
 
     fn process(&mut self, delta: f64) {
@@ -1219,6 +1220,39 @@ impl CombatEffects {
         self.impacts.iter().filter(|i| i.node.is_visible()).count() as i64
     }
 
+    /// Puts every effect away and takes every mark off the walls, keeping
+    /// the pools: after the match warm-up (`scripts/net/match_warmup.gd`) has
+    /// filled them by playing each effect once behind the loading screen.
+    #[func]
+    fn clear(&mut self) {
+        for impact in &mut self.impacts {
+            impact.age = IMPACT_LIFETIME;
+            impact.node.set_visible(false);
+        }
+        for explosion in &mut self.explosions {
+            explosion.age = EXPLOSION_LIFETIME;
+            explosion.node.set_visible(false);
+        }
+        for pool in [&mut self.fires, &mut self.smokes, &mut self.flashes] {
+            for node in pool {
+                node.call("clear", &[]);
+            }
+        }
+        for case in &mut self.cases {
+            case.node.set_visible(false);
+        }
+        for tracer in &mut self.tracers {
+            tracer.node.set_visible(false);
+            if let Some(head) = &mut tracer.head {
+                head.set_visible(false);
+            }
+        }
+        for marks in [&mut self.holes, &mut self.splats, &mut self.scorches] {
+            marks.trim(0);
+        }
+        self.bled = None;
+    }
+
     /// The pools' current bounds, from the graphics preset (tests).
     #[func]
     fn budget(&self) -> VarDictionary {
@@ -1237,6 +1271,40 @@ impl CombatEffects {
 }
 
 impl CombatEffects {
+    /// Holds every mark's textures in the renderer's decal atlas, with one
+    /// hidden decal per set. The atlas is packed and drawn again whenever a
+    /// texture joins or leaves it, so without these the first hole in each
+    /// kind of wall, the first blood, and the first scorch each cost a frame.
+    fn keep_decal_atlas(&mut self) {
+        let mut sets: Vec<Vec<(DecalTexture, Gd<Texture2D>)>> = Vec::new();
+        for [albedo, normal, orm] in self
+            .hole_textures
+            .iter()
+            .flatten()
+            .chain(&self.splat_textures)
+        {
+            sets.push(vec![
+                (DecalTexture::ALBEDO, albedo.clone()),
+                (DecalTexture::NORMAL, normal.clone()),
+                (DecalTexture::ORM, orm.clone()),
+            ]);
+        }
+        if let Some([albedo, orm]) = &self.scorch_textures {
+            sets.push(vec![
+                (DecalTexture::ALBEDO, albedo.clone()),
+                (DecalTexture::ORM, orm.clone()),
+            ]);
+        }
+        for set in sets {
+            let mut decal = Decal::new_alloc();
+            decal.set_visible(false);
+            for (slot, texture) in &set {
+                decal.set_texture(*slot, texture);
+            }
+            self.base_mut().add_child(&decal);
+        }
+    }
+
     /// Flies, bounces, and settles every case in the world: one ray a frame
     /// for each case still moving, none for those lying still.
     fn update_cases(&mut self, delta: f32) {

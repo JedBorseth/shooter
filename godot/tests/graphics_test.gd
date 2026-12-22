@@ -311,7 +311,8 @@ func _check_vitality() -> void:
 
 
 func _check_lens(settings: Node) -> void:
-	_check(settings.lens_effects, "lens effects are on by default")
+	_check(not settings.lens_effects, "lens effects are off by default")
+	_check(not settings.motion_blur, "and so is motion blur")
 	var lens := Lens.new()
 	root.add_child(lens)
 	var material: ShaderMaterial = lens.get_child(0).material
@@ -349,6 +350,11 @@ func _check_lens(settings: Node) -> void:
 			and material.get_shader_parameter(&"sharpen") > 0.0
 		),
 		"turning lens effects off removes the vignette and grain and keeps sharpening"
+	)
+	var glass := LensDirt.texture().get_image()
+	_check(
+		glass.get_data() == LensDirt.clean().get_data(),
+		"and cleans the glass the bloom shines through"
 	)
 	lens.suppress(0.8)
 	lens._process(0.1)

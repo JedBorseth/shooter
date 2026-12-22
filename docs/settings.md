@@ -141,7 +141,7 @@ and [weapons.md](weapons.md).
 | Graphics preset | Low, Medium, High (Medium) | Shadows, lighting, and effects in one choice; picking one also sets the render scale (77% on Low, native above) | Quality Presets |
 | Render scale | 50, 59, 67, 77, 85%, Native | Draws the 3D world at that share of the window and upscales it (FSR 1 on Low, FSR 2 above); the HUD stays sharp | Render Resolution and upscaling |
 | Motion blur | off | Blurs fast camera turns | World and Weapon Motion Blur |
-| Lens effects | on | Vignette and a little film grain | Film Grain |
+| Lens effects | off | Vignette, a little film grain, sun flare, and dirt on the lens | Film Grain |
 
 What each preset changes, and the frame budget it is held to, is in
 [performance.md](performance.md) (`godot/scripts/graphics.gd`).
