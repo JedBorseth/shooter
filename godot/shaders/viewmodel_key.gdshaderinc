@@ -30,6 +30,14 @@ const float VIEWMODEL_KEY_OCCLUSION = 0.6;
 // the key: a black rifle in shade reads by the sheen of the sky on it, as a
 // Call of Duty viewmodel does, not by its diffuse colour.
 const float VIEWMODEL_SHEEN = 0.7;
+// How much of the sky's hue its reflections on the weapon keep. In full, an
+// open blue sky turned every black finish into blue plastic; a Call of Duty
+// rifle stays black or warm grey under any sky.
+const float VIEWMODEL_SKY_HUE = 0.25;
+
+vec3 viewmodel_neutral(vec3 light) {
+	return mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, VIEWMODEL_SKY_HUE);
+}
 
 // The key's light on a surface: a shadowless Lambert diffuse (wrapped for the
 // sky), a normalised Blinn-Phong lobe, and a Fresnel sheen of the sky over
@@ -56,7 +64,8 @@ vec3 viewmodel_key_light(
 	vec3 edge = max(vec3(gloss), f0);
 	vec3 fresnel = f0 + (edge - f0) * pow(1.0 - nv, 5.0);
 	vec3 sheen = fresnel * skyward * (0.3 + 0.7 * gloss * gloss) * VIEWMODEL_SHEEN;
-	return (lit + sheen) * occ * viewmodel_key_color.rgb * viewmodel_key.w;
+	vec3 light = lit * viewmodel_key_color.rgb + sheen * viewmodel_neutral(viewmodel_key_color.rgb);
+	return light * occ * viewmodel_key.w;
 }
 
 // The tangent-space normal map's normal in view space, as the renderer builds
@@ -130,9 +139,7 @@ vec3 viewmodel_studio_light(
 	// Crevices (the occlusion map) hide the lights more than they hide the
 	// sky's diffuse light: holes and slots stay dark inside.
 	float hidden = occlusion * occlusion * occlusion;
-	// A near-neutral tint: the sky's blue on black metal reads as chrome.
-	vec3 tint = mix(vec3(dot(viewmodel_studio.rgb, vec3(0.2126, 0.7152, 0.0722))), viewmodel_studio.rgb, 0.4);
-	vec3 e = viewmodel_env_brdf(f0, roughness, nv) * lights * hidden * tint;
+	vec3 e = viewmodel_env_brdf(f0, roughness, nv) * lights * hidden * viewmodel_neutral(viewmodel_studio.rgb);
 	// A soft shoulder over VIEWMODEL_STUDIO_KNEE: a long, smooth worn edge
 	// (the M4 receiver's top chamfer) mirrors the kicker along its whole
 	// length at two to three times white, a blown streak down the gun under

@@ -99,6 +99,10 @@ ROLES = [
 ]
 # Roles whose albedo is shading detail only; the game colours them per team.
 TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent"}
+# The baked luminance that takes the palette's own colour, for tinted roles
+# whose median is not it: half a glove is black rubber and leather, and its
+# median would land between them and the cloth (PANELS in blender_hilo.py).
+MIDTONES = {"gloves": 0.47}
 
 MH = "https://files.makehumancommunity.org/asset_packs"
 # name: (url, sha256). Every MakeHuman pack here is CC0 (its packs/*.json
@@ -650,6 +654,9 @@ KITS = {
         },
         # The gloves fill the screen; they get most of the atlas.
         "density": {"gloves": 4.0},
+        # A bare sleeve a hand's width from the eye, lit by the weapon's own
+        # key, glared at the uniform's full colour.
+        "tones": {"uniform": 0.5},
         "size": 2048,
         "meshes": {"ArmsFP": None},
     },
@@ -738,8 +745,10 @@ def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: P
     w.save(path)
 
 
-def write_textures(name: str, work: Path, out_dir: Path) -> None:
-    """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM."""
+def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None) -> None:
+    """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM.
+    `tones` scales a role's detail, for cloth that must read darker than its
+    palette colour."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
@@ -751,8 +760,8 @@ def write_textures(name: str, work: Path, out_dir: Path) -> None:
         mask = roles == i
         if not mask.any():
             continue
-        mean = float(np.median(lum[mask]))
-        detail = np.clip(lum[mask] / max(mean, 1e-4) * 0.5, 0.0, 1.0)
+        mean = MIDTONES.get(role) or float(np.median(lum[mask]))
+        detail = np.clip(lum[mask] / max(mean, 1e-4) * 0.5 * (tones or {}).get(role, 1.0), 0.0, 1.0)
         linear[mask] = detail[:, None]
     out_dir.mkdir(parents=True, exist_ok=True)
     save_rgb(linear_to_srgb(linear), out_dir / f"{name}_albedo.png")
@@ -832,7 +841,7 @@ def main() -> None:
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
-        write_textures(name, work, out_dir)
+        write_textures(name, work, out_dir, kit.get("tones"))
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")
         build_animations(Gltf(args.ual2), UAL2_ANIMATIONS, OUT / "animations" / "ual2.glb")
