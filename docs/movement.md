@@ -28,10 +28,23 @@ Numbers are approximate; the aim is the feel, not a copy.
 | Rest to 95% walk | 0.23 s (accel 8, friction 6) | about 0.2 to 0.25 s |
 | Walk to a stop | 0.28 s (stop speed 2.5) | about 0.25 to 0.3 s |
 | Strafe, backpedal | 0.77 x (3.6 m/s), 0.7 x | 3.60 m/s to the side with MW4's M4; classic IW 0.8, 0.7 |
+| A strafe: rest to 90%, one way to 90% of the other | 0.23 s, 0.29 to 0.31 s, the same aimed as from the hip | no figure found; see below |
 | Sprint | 6.2 m/s x the weapon's `move_scale` | 6.18 m/s with MW4's M4 |
 | Walk to sprint | about 0.22 s (`sprint_in_time` 0.25 s) | about 0.2 to 0.3 s |
 | Sprint to walk | the weapon's `sprint_out_time` (0.10 s pistols and the CQ-10 to 0.38 s LSW-6 and RL-4) | heavier guns are slower out |
 | 45-degree diagonal sprint | 0.88 x sprint, turned mostly forward | no full speed on diagonals |
+
+Aiming makes a player slower, not slower to react. Until 2026-12-22 an aimed
+strafe took 0.32 s (M4A1) to 0.41 s (CQ-10) to reach 90% of its speed and up to
+0.48 s to turn round, against 0.23 and 0.31 s from the hip: friction below the
+stop speed took most of the acceleration of anyone whose top speed was near it
+(`low_speed_friction`). We found no published acceleration or strafe-reversal
+times for a recent Call of Duty, only speeds, so the hip strafe, which matches
+the 0.2 to 0.25 s above, sets the time for both. Letting go still stops an aimed
+player in 0.11 to 0.14 s. A strafer stays readable, because the top speeds did
+not change: turning round every 0.3 s moves an aimed player 0.28 m (M4A1) to
+0.35 m (CQ-10) from side to side, less than a body's width, so fire held on the
+chest keeps landing.
 
 Sprint and crouch are toggles (Settings can make either a hold, or aiming a
 toggle; [settings.md](settings.md)): a press starts a sprint, and it lasts until the
