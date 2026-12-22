@@ -24,8 +24,7 @@
 
 use godot::classes::{AudioStreamRandomizer, Node3D, PackedScene, ResourceLoader};
 use godot::prelude::*;
-use shooter_sim::Vec3;
-use shooter_sim::equipment::{self, Kind};
+use shooter_sim::equipment::{self, Kind, SmokeCloud};
 
 use crate::audio::{self, Voices3D};
 use crate::convert::to_sim;
@@ -337,22 +336,19 @@ impl GrenadeShow {
         });
     }
 
-    /// Whether smoke hides `to` from `from`, by the rule the clouds are drawn
-    /// and bots see by.
+    /// Whether smoke hides `to` from `from`, by the rule for everyone
+    /// ([`equipment::smoke_hides`]) over the clouds as they are drawn.
     pub fn smoke_between(&self, from: Vector3, to: Vector3) -> bool {
-        let (from, to) = (to_sim(from), to_sim(to));
-        let depth: f32 = self
+        let clouds = self
             .clouds
             .iter()
             .filter(|cloud| cloud.node.is_instance_valid())
             .map(|cloud| {
                 let mut node = cloud.node.clone();
                 let age: f32 = node.call("age", &[]).try_to().unwrap_or(f32::MAX);
-                let center = to_sim(node.get_global_position()) + Vec3::Y * equipment::SMOKE_HEIGHT;
-                equipment::smoke_depth(center, age, from, to)
-            })
-            .sum();
-        depth >= equipment::SMOKE_OPAQUE
+                SmokeCloud::popped(to_sim(node.get_global_position()), age)
+            });
+        equipment::smoke_hides(clouds, to_sim(from), to_sim(to))
     }
 
     /// Instances `kind`'s blast at `at`, `age` seconds into it (only smoke

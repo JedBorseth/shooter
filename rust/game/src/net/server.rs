@@ -61,7 +61,7 @@ use shooter_sim::bot::Skill;
 use shooter_sim::chat::{self, ChatLimiter};
 use shooter_sim::class::{self, Class};
 use shooter_sim::domination::{self, BotGoal, DominationRules, DominationState, FlagPoint};
-use shooter_sim::equipment;
+use shooter_sim::equipment::{self, SmokeCloud};
 use shooter_sim::hardpoint::{
     self, HardpointRules, HardpointState, HillGoal, HillTime, Holder, Zone,
 };
@@ -101,8 +101,8 @@ use shooter_sim::weapon::{self, CombatEvent, CombatState, WeaponId};
 use shooter_sim::{Vec2, Vec3, rng};
 
 use super::bots::{
-    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotSmoke, BotWorld, FragOut,
-    ObjectiveKind, RadarDot, THROW_CHECKS_PER_TICK, bake_area,
+    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotWorld, FragOut, ObjectiveKind,
+    RadarDot, THROW_CHECKS_PER_TICK, bake_area,
 };
 use super::match_log::{MatchLog, RoundLog};
 use super::query::QueryResponder;
@@ -2394,12 +2394,12 @@ impl NetServer {
         let smoke_ticks = (equipment::SMOKE_SECONDS * TICK_RATE as f32) as Tick;
         self.smokes
             .retain(|smoke| tick.saturating_sub(smoke.popped) < smoke_ticks);
-        let smokes: Vec<BotSmoke> = self
+        let smokes: Vec<SmokeCloud> = self
             .smokes
             .iter()
-            .map(|smoke| BotSmoke {
-                center: smoke.at + Vec3::Y * equipment::SMOKE_HEIGHT,
-                age: tick.saturating_sub(smoke.popped) as f32 * TICK_DT,
+            .map(|smoke| {
+                let age = tick.saturating_sub(smoke.popped) as f32 * TICK_DT;
+                SmokeCloud::popped(smoke.at, age)
             })
             .collect();
         let bot_grenades: Vec<BotGrenade> = self

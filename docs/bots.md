@@ -77,7 +77,8 @@ aims round corners, knifes, or throws smoke.
 ## Awareness
 
 - **Sight**: an enemy within 90 m, inside the field of view, with a clear
-  line from the bot's eye. Smoke blocks it; glass (colliders tagged
+  line from the bot's eye. Smoke blocks it, several clouds counted together
+  ([weapons.md](weapons.md)); glass (colliders tagged
   `surface = "glass"`) does not, up to three panes, and is no cover.
   Perception runs every 6 ticks, spread over the bots. The current target
   wins near ties, so bots do not flick between targets.

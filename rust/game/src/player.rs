@@ -3422,6 +3422,11 @@ impl FpsPlayer {
         self.grenade_show.sync_clouds(&mut parent, &hanging);
     }
 
+    /// Whether smoke hides `to` from `from` on this screen.
+    pub(crate) fn smoke_between(&self, from: Vector3, to: Vector3) -> bool {
+        self.grenade_show.smoke_between(from, to)
+    }
+
     /// Online: a grenade went off.
     pub(crate) fn on_server_blast(&mut self, owner: Option<u8>, shot: u32, kind: Kind, at: Vec3) {
         if owner.is_some() && owner == self.net_id {

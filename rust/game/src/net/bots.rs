@@ -33,7 +33,7 @@
 use godot::classes::{ClassDb, Engine, Node, Node3D, Object, PhysicsDirectSpaceState3D, Resource};
 use godot::prelude::*;
 use shooter_sim::bot::{self, EmptyGun, Engagement, Skill, SkillParams};
-use shooter_sim::equipment::{self, Collide, Grenade, Kind};
+use shooter_sim::equipment::{self, Collide, Grenade, Kind, SmokeCloud};
 use shooter_sim::fmath;
 use shooter_sim::look;
 use shooter_sim::melee;
@@ -746,7 +746,7 @@ pub struct BotWorld<'a> {
     /// keep clear of.
     pub frags_out: &'a mut Vec<FragOut>,
     /// Every smoke cloud.
-    pub smokes: &'a [BotSmoke],
+    pub smokes: &'a [SmokeCloud],
     /// Throw checks left this tick ([`THROW_CHECKS_PER_TICK`]), shared by
     /// every bot.
     pub throw_checks: &'a mut u32,
@@ -773,13 +773,6 @@ enum FakeUse {
 pub struct BotGrenade {
     pub kind: Kind,
     pub position: Vector3,
-}
-
-/// A smoke cloud, as bots know it: its centre and seconds since it popped.
-#[derive(Clone, Copy, Debug)]
-pub struct BotSmoke {
-    pub center: Vec3,
-    pub age: f32,
 }
 
 /// A frag a bot is throwing: where it means it to go off, and by when. Its
@@ -816,12 +809,10 @@ impl BotWorld<'_> {
         self.tick >= self.smoke_from[usize::from(team.min(1))]
     }
 
-    /// Whether smoke hides `to` from `from`.
+    /// Whether smoke hides `to` from `from`, by the rule for everyone.
     fn smoke_between(&self, from: Vector3, to: Vector3) -> bool {
         let (from, to) = (to_sim(from), to_sim(to));
-        self.smokes
-            .iter()
-            .any(|s| equipment::smoke_blocks(s.center, s.age, from, to))
+        equipment::smoke_hides(self.smokes.iter().copied(), from, to)
     }
 }
 
