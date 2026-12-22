@@ -500,6 +500,11 @@ const PLUME_LENGTH: f32 = 1.6;
 const PLUME_LENGTH_WORLD: f32 = 2.5;
 const PLUME_ASPECT: f32 = 0.5;
 
+/// How far in front of other see-through things the first-person flash and
+/// plume are drawn (metres): over a smoke cloud with the player deep inside
+/// it, which draws in front of everything within it.
+const VIEW_FLASH_AHEAD: f32 = 20.0;
+
 /// The flash atlas frame for shot `count`: scrambled, so consecutive shots
 /// rarely repeat a frame (the shader takes it modulo 4).
 fn flash_seed(count: u32) -> f32 {
@@ -928,6 +933,7 @@ impl INode3D for WeaponView {
         }
         self.flash.set_visible(false);
         self.flash_light.set_visible(false);
+        self.flash.set_sorting_offset(VIEW_FLASH_AHEAD);
         self.show_world_parts(false);
         self.build_muzzle_effects(true);
         if let Some(pending) = self.pending_attachments.take() {
@@ -1903,6 +1909,9 @@ impl WeaponView {
             for roll in [0.0, PI * 0.5] {
                 let mut plume = MeshInstance3D::new_alloc();
                 plume.set_mesh(&quad);
+                if viewmodel {
+                    plume.set_sorting_offset(VIEW_FLASH_AHEAD);
+                }
                 plume.set_cast_shadows_setting(
                     godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
                 );

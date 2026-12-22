@@ -512,7 +512,7 @@ def srgb(x: np.ndarray) -> np.ndarray:
 
 
 def save_png(path: Path, rgba: np.ndarray) -> None:
-    """An 8-bit RGBA PNG written as is (not through Blender's images, which
+    """An 8-bit RGBA PNG (grey for one channel) written as is (not through Blender's images, which
     clear the colour of fully transparent pixels: the b atlas's colour must
     survive where its glow channel is zero)."""
     h, w = rgba.shape[:2]
@@ -522,7 +522,7 @@ def save_png(path: Path, rgba: np.ndarray) -> None:
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
 
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if rgba.shape[-1] == 4 else 0, 0, 0, 0))
     png += chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
     path.write_bytes(png)
 
