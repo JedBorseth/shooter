@@ -5,7 +5,11 @@ extends Node3D
 ## hurts no one; what it does to eyes and ears is the player's (`FpsPlayer`,
 ## `flash_overlay.gd`). Plays once and frees itself.
 
-const BANG := "res://assets/audio/ambience/explosion_far_2.ogg"
+const BANGS: Array[AudioStream] = [
+	preload("res://assets/audio/equipment/flash_bang_1.ogg"),
+	preload("res://assets/audio/equipment/flash_bang_2.ogg"),
+	preload("res://assets/audio/equipment/flash_bang_3.ogg"),
+]
 
 
 func _ready() -> void:
@@ -13,9 +17,8 @@ func _ready() -> void:
 	if effects != null:
 		effects.flash_pop(global_position)
 	var bang := AudioStreamPlayer3D.new()
-	bang.stream = load(BANG)
+	bang.stream = BANGS.pick_random()
 	bang.bus = &"Effects"
-	bang.pitch_scale = 1.7
 	bang.volume_db = 8.0
 	bang.unit_size = 18.0
 	bang.max_db = 6.0

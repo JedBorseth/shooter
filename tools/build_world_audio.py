@@ -22,8 +22,7 @@ own sounds are real recordings (tools/build_movement_audio.py,
 
 ``stings`` synthesizes the match stings (start, win, loss, draw, round start,
 round win and loss, the time warning, the hardpoint call: drums, a riser, and
-brass-like chords that open as they swell) and the grenade's
-distant blast (``ambience/explosion_far``).
+brass-like chords that open as they swell).
 
 ``charge`` synthesizes the sounds of Search and Destroy's charge before it goes
 off: its beep (one short electronic chirp; the client repeats it faster as the
@@ -46,7 +45,6 @@ from scipy import signal
 
 REPO = Path(__file__).resolve().parent.parent
 AUDIO = REPO / "godot/assets/audio"
-AMBIENCE = AUDIO / "ambience"
 RATE = 48_000
 
 
@@ -167,7 +165,7 @@ def player() -> None:
         print(f"  {UI.relative_to(REPO)}/{name}: {takes}")
 
 
-# --- Match stings and world one-shots ----------------------------------------
+# --- Match stings ------------------------------------------------------------
 
 
 def brass(t: np.ndarray, freqs: list[float], attack: float, release: float, bright: float) -> np.ndarray:
@@ -278,22 +276,6 @@ def sting(kind: str) -> np.ndarray:
     return normalized(stereo, 0.8)
 
 
-def explosion_far(rng: np.random.Generator) -> np.ndarray:
-    """A distant explosion: a low thump and a long rolling rumble, the highs
-    gone with distance, with an echo off far terrain."""
-    n = int(rng.uniform(3.0, 4.5) * RATE)
-    t = np.arange(n) / RATE
-    thump = sine_sweep(n, 70, 32, 0.15) * env_decay(n, 0.35)
-    rumble = lowpass(rng.standard_normal(n), 300) * np.exp(-t / rng.uniform(0.8, 1.3)) * (1 - np.exp(-t / 0.05))
-    x = normalized(thump, 1) + 1.2 * normalized(rumble, 1)
-    x = lowpass(x, 450, order=4)
-    echo = int(rng.uniform(0.6, 1.2) * RATE)
-    x[echo:] += 0.35 * lowpass(x[: n - echo], 200)
-    fade = int(0.3 * RATE)
-    x[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(x, 0.8)
-
-
 def charge_beep() -> np.ndarray:
     """The planted charge's beep: a short square-ish chirp at 2.6 kHz with a
     click on its front, like a cheap timer's piezo, dry and mono."""
@@ -344,8 +326,8 @@ def charge_audio() -> None:
     print("  audio/ui: charge sting; audio/world: charge beep")
 
 
-def stings_and_world() -> None:
-    """Match stings in audio/ui/ and the distant blast in audio/ambience/."""
+def stings() -> None:
+    """Match stings in audio/ui/."""
     for kind in (
         "match_start",
         "win",
@@ -359,11 +341,6 @@ def stings_and_world() -> None:
     ):
         write_ogg(UI / f"{kind}.ogg", sting(kind))
     print("  audio/ui: match stings")
-    for name, make, takes in (("explosion_far", explosion_far, 3),):
-        for i in range(1, takes + 1):
-            write_ogg(AMBIENCE / f"{name}_{i}.ogg", make(np.random.default_rng(sum(map(ord, name)) * 17 + i)))
-        print(f"  audio/ambience/{name}: {takes}")
-
 
 def mode_stings() -> None:
     """The halftime sting, in audio/ui/ (only this, so the older stings are
@@ -376,14 +353,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("player", help="hit, headshot, and kill markers")
-    sub.add_parser("stings", help="match stings and the distant blast")
+    sub.add_parser("stings", help="match stings")
     sub.add_parser("mode-stings", help="halftime sting")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")
     args = parser.parse_args()
     if args.command == "player":
         player()
     elif args.command == "stings":
-        stings_and_world()
+        stings()
     elif args.command == "mode-stings":
         mode_stings()
     else:
