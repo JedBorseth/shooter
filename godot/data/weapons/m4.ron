@@ -1,19 +1,21 @@
-// M4A1-style carbine: 4-shot kill up close (30 damage), 5 at range.
+// M4A1-style carbine, the flexible rifle: five hits (300 ms) to about 39 m,
+// six beyond, a straight climb with hardly any sideways kick, and the
+// rifles' quickest handling.
 // Angles are degrees, times seconds, distances metres. See rust/sim/src/weapon/def.rs.
 (
     name: "M4A1",
     class: AssaultRifle,
     slot: Primary,
     fire_mode: Auto,
-    rounds_per_minute: 750,
+    rounds_per_minute: 800,
     magazine: 30,
     reserve: 120,
-    damage: (near: 30, far: 21, falloff_start: 25, falloff_end: 50, headshot: 1.4),
+    damage: (near: 24, far: 17, falloff_start: 25, falloff_end: 50, headshot: 1.4),
     range: 400,
     penetration: 0.3,
     reload: Magazine(time: 2.1, empty_time: 2.6, mag_in: Some(1.35)),
     ads_time: 0.24,
-    sprint_out_time: 0.22,
+    sprint_out_time: 0.21,
     raise_time: 0.42,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 1.1,
@@ -28,7 +30,7 @@
             (0.38, 0.07), (0.38, 0.03), (0.38, -0.07), (0.36, -0.15),
             (0.36, -0.1), (0.35, 0.05), (0.35, 0.12), (0.35, 0.09),
         ],
-        jitter: (0.04, 0.12),
+        jitter: (0.02, 0.02),
         ads_scale: 0.7,
         kick_return: 0.45,
         recovery_delay: 0.02,

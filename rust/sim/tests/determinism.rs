@@ -247,10 +247,12 @@ fn press_aim_changes_no_state() {
 // The throw then stays in hand through its follow-through.
 // Tacticals: the script throws its flashbang too.
 // Inputs: view angles snap to whole steps of 2^-14 radians (protocol 63).
-const REFERENCE_HASH: u64 = 0x4232_9202_60da_996c;
+// Weapon tuning, round 5: recent ranked play's times to kill, and recoil with
+// only a trace of variation (protocol 102).
+const REFERENCE_HASH: u64 = 0xe5cc_e7af_42f6_7cbf;
 /// The same for every shot's view angles and aim offset (sub-tick press aims
 /// included).
-const SHOT_REFERENCE_HASH: u64 = 0x4db0_44a7_b47a_5b66;
+const SHOT_REFERENCE_HASH: u64 = 0xe2d6_5a26_049d_5bdd;
 
 #[test]
 fn state_matches_the_reference_on_every_platform() {

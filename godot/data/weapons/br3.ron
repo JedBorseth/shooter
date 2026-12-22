@@ -1,20 +1,20 @@
-// BR-3 bullpup: a three-round burst. One whole burst kills inside about 6 m
-// (34 damage a round); past that it takes a fourth round, so a second burst. A
-// short pause after each burst keeps it from out-firing the automatics.
+// BR-3 bullpup: a three-round burst that never kills alone. Four hits of two
+// bursts' six rounds (300 ms) to about 32 m, five beyond: the automatics'
+// time to kill for two steady trigger pulls, with rounds to spare.
 (
     name: "BR-3",
     class: AssaultRifle,
     slot: Primary,
-    fire_mode: Burst(rounds: 3, delay: 0.16),
-    rounds_per_minute: 800,
+    fire_mode: Burst(rounds: 3, delay: 0.1),
+    rounds_per_minute: 900,
     magazine: 30,
     reserve: 120,
-    damage: (near: 34, far: 25, falloff_start: 4, falloff_end: 40, headshot: 1.4),
+    damage: (near: 28, far: 22, falloff_start: 20, falloff_end: 45, headshot: 1.15),
     range: 400,
     penetration: 0.32,
     reload: Magazine(time: 2.3, empty_time: 2.8, mag_in: Some(1.5)),
     ads_time: 0.25,
-    sprint_out_time: 0.23,
+    sprint_out_time: 0.21,
     raise_time: 0.42,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 1.1,
@@ -27,7 +27,7 @@
         pattern: [
             (0.36, 0.04), (0.45, -0.11), (0.53, 0.14), (0.45, 0.06),
         ],
-        jitter: (0.04, 0.1),
+        jitter: (0.02, 0.02),
         ads_scale: 0.7,
         kick_return: 0.45,
         recovery_delay: 0.02,

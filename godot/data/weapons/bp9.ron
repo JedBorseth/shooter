@@ -1,25 +1,24 @@
-// BP-9 burst pistol: three rounds a pull at 1150 rpm, one burst kills to
-// about 11 m, two beyond. Black Ops 2's B23R: a three-round burst at about
-// 1145 rpm within it and about 700 overall, a kill in one burst up close.
+// BP-9 burst pistol: three rounds a pull at 1150 rpm, two bursts to kill
+// (359 ms) to about 12 m. A backup that never beats a primary.
 (
     name: "BP-9",
     class: Pistol,
     slot: Secondary,
-    fire_mode: Burst(rounds: 3, delay: 0.12),
+    fire_mode: Burst(rounds: 3, delay: 0.15),
     rounds_per_minute: 1150,
     magazine: 30,
     reserve: 90,
-    damage: (near: 35, far: 22, falloff_start: 9, falloff_end: 25, headshot: 1.3),
+    damage: (near: 24, far: 14, falloff_start: 8, falloff_end: 19, headshot: 1.3),
     range: 150,
     penetration: 0.1,
     reload: Magazine(time: 1.7, empty_time: 2.1, mag_in: Some(1.05)),
     ads_time: 0.17,
-    sprint_out_time: 0.12,
+    sprint_out_time: 0.1,
     raise_time: 0.32,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 0.85,
     lower_time: 0.22,
-    spread: (hip: 2.2, hip_moving: 3.2, air: 5.0, ads: 0.08, bloom: 0.35, bloom_max: 2.0, ads_sway: 0.14),
+    spread: (hip: 2.2, hip_moving: 3.2, air: 5.0, ads: 0.0, bloom: 0.35, bloom_max: 2.0, ads_sway: 0.14),
     ads_fov_scale: 0.9,
     ads_move_scale: 0.75,
     move_scale: 1.05,
@@ -30,7 +29,7 @@
             (0.3, 0.05), (0.42, 0.12), (0.5, -0.06),
             (0.5, 0.1), (0.52, 0.14), (0.52, -0.08),
         ],
-        jitter: (0.06, 0.14),
+        jitter: (0.02, 0.02),
         ads_scale: 0.75,
         kick_return: 0.55,
         recovery_delay: 0.03,

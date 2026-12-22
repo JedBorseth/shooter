@@ -1,21 +1,20 @@
-// CQ-10 submachine gun: the fastest-firing gun in the game and the shortest
-// reach. Four hits to about 12 m, then its damage falls away quickly (seven
-// past 20 m, eight past 22 m); a hard, jumpy climb. Black Ops 2's Skorpion
-// EVO: 33 damage to 10 m, 22 to 21 m, 18 beyond, no headshot bonus.
+// CQ-10, the close submachine gun: the fastest automatic fire and handling
+// and the shortest reach. Five hits (229 ms) to about 10 m, then its damage
+// falls away quickly (seven at 15 m, nine past 17 m).
 (
     name: "CQ-10",
     class: Smg,
     slot: Primary,
     fire_mode: Auto,
-    rounds_per_minute: 1150,
+    rounds_per_minute: 1050,
     magazine: 32,
     reserve: 128,
-    damage: (near: 33, far: 14, falloff_start: 6, falloff_end: 22, headshot: 1.1),
+    damage: (near: 22, far: 12, falloff_start: 8, falloff_end: 18, headshot: 1.1),
     range: 150,
     penetration: 0.12,
     reload: Magazine(time: 1.95, empty_time: 2.35, mag_in: Some(1.2)),
     ads_time: 0.17,
-    sprint_out_time: 0.14,
+    sprint_out_time: 0.1,
     raise_time: 0.32,
     // First raise: Black Ops 2's for the class, scaled to our quicker draws.
     first_raise_time: 0.75,
@@ -31,7 +30,7 @@
             (0.17, 0.04), (0.2, 0.1), (0.22, -0.05), (0.23, 0.13),
             (0.23, 0.15), (0.22, -0.07), (0.22, 0.12), (0.21, 0.1),
         ],
-        jitter: (0.06, 0.16),
+        jitter: (0.02, 0.02),
         ads_scale: 0.75,
         kick_return: 0.45,
         recovery_delay: 0.02,

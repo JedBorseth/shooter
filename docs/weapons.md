@@ -23,19 +23,19 @@ Create-a-Class groups, which also order the class menu; [create-a-class.md](crea
 
 | Weapon | Class | Fire | RPM | Damage (falloff m) | Head x | Mag / reserve | Reload (s) | Move | Attachments |
 |---|---|---|---|---|---|---|---|---|---|
-| M4A1 | Assault rifle | auto | 750 | 30 to 21 (25–50) | 1.4 | 30 / 120 | 2.1 / 2.6 | 1.0 | RD, AC, S, G, EM |
-| AK-47 | Assault rifle | auto | 600 | 34 to 24 (7–45) | 1.4 | 30 / 120 | 2.4 / 2.9 | 0.97 | RD, AC, S, G, EM |
-| KR-12 | Assault rifle | auto | 540 | 40 to 30 (25–50) | 1.35 | 20 / 100 | 2.5 / 3.0 | 0.95 | RD, AC, S, G, EM |
-| BR-3 | Assault rifle | 3-round burst | 800 | 34 to 25 (4–40) | 1.4 | 30 / 120 | 2.3 / 2.8 | 0.98 | AC, S, G, EM |
-| PDW-9 | SMG | auto | 1000 | 25 to 14 (15–30) | 1.3 | 32 / 128 | 1.9 / 2.3 | 1.05 | AC, S, G, EM |
-| CQ-10 | SMG | auto | 1150 | 33 to 14 (6–22) | 1.1 | 32 / 128 | 1.95 / 2.35 | 1.05 | S, G, EM |
+| M4A1 | Assault rifle | auto | 800 | 24 to 17 (25–50) | 1.4 | 30 / 120 | 2.1 / 2.6 | 1.0 | RD, AC, S, G, EM |
+| AK-47 | Assault rifle | auto | 600 | 33 to 24 (10–45) | 1.4 | 30 / 120 | 2.4 / 2.9 | 0.97 | RD, AC, S, G, EM |
+| KR-12 | Assault rifle | auto | 560 | 33 to 26 (30–60) | 1.35 | 20 / 100 | 2.5 / 3.0 | 0.95 | RD, AC, S, G, EM |
+| BR-3 | Assault rifle | 3-round burst | 900 | 28 to 22 (20–45) | 1.15 | 30 / 120 | 2.3 / 2.8 | 0.98 | AC, S, G, EM |
+| PDW-9 | SMG | auto | 1000 | 22 to 12 (11–25) | 1.3 | 32 / 128 | 1.9 / 2.3 | 1.05 | AC, S, G, EM |
+| CQ-10 | SMG | auto | 1050 | 22 to 12 (8–18) | 1.1 | 32 / 128 | 1.95 / 2.35 | 1.05 | S, G, EM |
 | LSW-6 | LMG | auto | 650 | 30 to 22 (30–60) | 1.35 | 75 / 225 | 4.8 / 5.6 | 0.88 | RD, AC, S, G, EM |
 | M870 | Shotgun | pump (0.55 s cycle) | 600 | 10 pellets x 18 to 10 (10–30) | 1.2 | 6 / 30 | 0.45 + 0.5 a shell + 0.45 | 0.97 | S, G, EM |
 | SG-12 | Shotgun | semi | 450 | 8 pellets x 24 to 9 (5–15) | 1.2 | 8 / 32 | 2.4 / 2.9 | 0.97 | RD, S, G, EM |
 | DM-7 | Marksman | semi | 300 | 70 to 55 (30–70) | 1.5 | 10 / 50 | 2.6 / 3.1 | 0.95 | S, G, EM |
 | M40 | Sniper | bolt (1.05 s cycle) | 600 | 100 | 1.5 | 5 / 25 | 3.0 / 3.6 | 0.92 | S, EM |
-| M1911 | Pistol | semi | 400 | 40 to 25 (10–30) | 1.4 | 8 / 32 | 1.5 / 1.9 | 1.05 | none |
-| BP-9 | Pistol | 3-round burst | 1150 | 35 to 22 (9–25) | 1.3 | 30 / 90 | 1.7 / 2.1 | 1.05 | (RD, S, EM) |
+| M1911 | Pistol | semi | 450 | 33 to 20 (8–20) | 1.4 | 8 / 32 | 1.5 / 1.9 | 1.05 | none |
+| BP-9 | Pistol | 3-round burst | 1150 | 24 to 14 (8–19) | 1.3 | 30 / 90 | 1.7 / 2.1 | 1.05 | (RD, S, EM) |
 | RL-4 | Launcher | single rocket | 60 | rocket blast | | 1 / 2 | 3.2 | 0.9 | none |
 
 Reload is tactical / empty. Attachments: RD red dot, AC ACOG, S suppressor, G
@@ -48,19 +48,19 @@ What each one is for (breakpoints worked out from the files):
 
 | Weapon | Role | ADS / sprint-out (s) |
 |---|---|---|
-| M4A1 | All-rounder: four hits to about 39 m, five beyond | 0.24 / 0.22 |
-| AK-47 | Hits harder up close (three to about 9 m), falls off further (five past about 41 m), kicks more and wanders | 0.27 / 0.25 |
-| KR-12 | Battle rifle: three hits to about 42 m, four beyond, at 540 rpm; slower than the AK-47 point-blank, faster than either rifle from 10 m out. Pays with a 20-round magazine, the heaviest straight climb of the rifles, and slower handling. Black Ops 2's SCAR-H (625 rpm, three to four hits). The AK-47 model with its furniture refinished as black polymer | 0.29 / 0.27 |
-| BR-3 | One burst kills point-blank (to about 6.5 m); a second burst beyond | 0.25 / 0.23 |
-| PDW-9 | Four hits (180 ms) to 15 m, five to about 22 m, eight from 30 m; forgiving on limbs | 0.19 / 0.16 |
-| CQ-10 | The fastest fire (1150 rpm): four hits to about 12.5 m, beating the PDW-9 there, then seven or eight; a hard, jumpy climb. Black Ops 2's Skorpion EVO (33 damage to 10 m, 22 to 21 m, 18 beyond, no headshot bonus) | 0.17 / 0.14 |
+| M4A1 | The flexible rifle: five hits (300 ms) to about 39 m, six beyond; a straight climb with hardly any sideways kick, and the quickest of the rifles to aim | 0.24 / 0.21 |
+| AK-47 | Slower and harder-hitting: four hits (300 ms) to about 41 m, five beyond, and one headshot takes a hit off. Climbs harder and hooks right then left | 0.27 / 0.22 |
+| KR-12 | The long-range option: four hits (321 ms) at any range, where the other rifles need one more past about 40 m. Pays with the slowest kill of the rifles up close, a 20-round magazine, the heaviest climb, and slower handling. The AK-47 model with its furniture refinished as black polymer | 0.29 / 0.24 |
+| BR-3 | Two bursts (300 ms) to about 32 m, five hits beyond, and never one burst, not even to the head: the automatics' time to kill for two well-placed trigger pulls, with two rounds of the six to spare | 0.25 / 0.21 |
+| PDW-9 | The longer-range SMG: five hits (240 ms) to about 14 m, six at 15 m, nine from 25 m; forgiving on limbs | 0.19 / 0.12 |
+| CQ-10 | The close SMG: five hits (229 ms) to about 10 m, then seven at 15 m and nine from 18 m; the quickest handling and a jumpy climb | 0.17 / 0.10 |
 | LSW-6 | Four hits to about 49 m, five beyond; 75 rounds, heavy kick, slow everything | 0.42 / 0.38 |
 | M870 | Ten pellets: one shot to about 9.5 m, two to about 13 m; 0.55 s pump, loads shell by shell | 0.24 / 0.21 |
 | SG-12 | Semi-automatic: eight pellets at 450 rpm, one shot to about 7.5 m, two (133 ms apart) to about 10 m, nothing past 30 m; an eight-round box magazine, reloaded like a rifle's. Black Ops 2's S12 (eight pellets, 30 damage to 3.75 m, 20 to 7.5 m, nothing past 15 m, 468 rpm). Ghost-ring sights | 0.26 / 0.22 |
 | DM-7 | Marksman: two hits to the chest anywhere and never one, a headshot kills to about 39 m; a 2.5x scope (`ads_fov_scale` 0.45) with light sway; 10 rounds. Black Ops 2's SVU-AS (70 damage, two to kill, a headshot one, about 415 rpm); ours caps at 300 rpm so a pair is 200 ms. The M14 with a riflescope and an olive glass-fibre stock | 0.34 / 0.30 |
 | M40 | One shot to head or chest at any range (stomach 0.9, arms 0.75, legs 0.7) | 0.42 / 0.36 |
-| M1911 | Sidearm: three hits to about 19 m, four beyond | 0.16 / 0.12 |
-| BP-9 | Burst sidearm: three rounds a pull at 1150 rpm with a 0.12 s pause, one burst kills to about 11 m, two beyond. Black Ops 2's B23R (a three-round burst at about 1145 rpm). Three-dot sights | 0.17 / 0.12 |
+| M1911 | Sidearm: four hits (400 ms) to about 15 m, five beyond | 0.16 / 0.10 |
+| BP-9 | Burst sidearm: three rounds a pull at 1150 rpm with a 0.15 s pause; two bursts (359 ms) to about 12 m, three past 19 m. Three-dot sights | 0.17 / 0.10 |
 | RL-4 | Launcher: a rocket a pull, one loaded and two spare; a kill within about 4.1 m of the blast, and with a direct hit through Flak Jacket (see [Launchers](#launchers)). Black Ops 2's RPG | 0.45 / 0.38 |
 
 ## Attachments
@@ -83,8 +83,8 @@ The first- and third-person models show every part fitted
 ## Recoil
 
 Each shot kicks the view by the weapon's `recoil.pattern` entry for that shot
-of the spray (the last entry repeats), plus hashed variation
-(`recoil.jitter`), scaled down while aimed (`ads_scale`) and crouched or prone
+of the spray (the last entry repeats), plus a trace of hashed variation
+(`recoil.jitter`, at most 0.04° a shot), scaled down while aimed (`ads_scale`) and crouched or prone
 (`crouch_scale`, 0.85 by default). The pattern starts over once the
 trigger has rested a moment. The kick splits in two:
 
@@ -102,9 +102,29 @@ trigger has rested a moment. The kick splits in two:
 
 Patterns start light and build over the first five or six rounds, so tapping
 is rewarded over holding, and each weapon drifts its own way: the AK-47 climbs
-hard and hooks right on rounds 2–5 then left, the M4A1 leans right then swings
-back left, the KR-12 climbs hardest of the rifles, the LSW-6 bounces side to
-side, the PDW-9 jitters.
+hard and hooks right on rounds 2–5 then left, the M4A1 leans a little right
+then swings back left, the KR-12 climbs hardest of the rifles, the LSW-6 and
+the PDW-9 bounce side to side in a fixed order.
+
+The sideways kick is the pattern's, so it can be learned: ranked Call of Duty's
+players build their M4 for
+[zero horizontal bounce](https://lfcarry.com/guides/mw4-ranked-play-loadouts).
+Until 2026-12-21 the variation was larger than the pattern on most guns. The
+random part of the aim after a ten-round aimed spray (one standard deviation,
+sideways) went from:
+
+| | Before | Now |
+| --- | --- | --- |
+| M4A1 | 0.15° | 0.03° |
+| AK-47 | 0.19° | 0.03° |
+| KR-12 | 0.18° | 0.03° |
+| BR-3 | 0.13° | 0.03° |
+| PDW-9 | 0.16° | 0.03° |
+| CQ-10 | 0.22° | 0.03° |
+| M1911 | 0.30° | 0.04° |
+| BP-9 | 0.19° | 0.03° |
+
+`aimed_recoil_is_learnable` holds every weapon to it.
 
 Both parts are aim, and the camera looks along the aim, so the screen centre
 and the sights are always where the next round goes. The per-shot camera
@@ -118,8 +138,8 @@ zoom slightly; it never moves the centre.
 - Hip fire blooms: each shot adds `spread.bloom` degrees up to `bloom_max`;
   the bloom holds through a spray and shrinks at `bloom_recovery` (6 degrees a
   second by default) once the trigger rests.
-- Aimed: `spread.ads` (0 for the M4A1, BR-3, PDW-9, CQ-10, and every scoped or
-  pellet weapon; 0.05 to 0.1 for the AK-47, KR-12, LSW-6, and pistols).
+- Aimed: none (`spread.ads` is 0 for every weapon). A round goes where the
+  sights point.
 - Every weapon drifts slightly while aimed (`spread.ads_sway`, 0.12–0.15° for
   most guns),
   0.4 x prone. Scopes (`scope` in the file: the DM-7 and
@@ -210,18 +230,18 @@ torso disc inside the pellet cone, and nothing lands past a weapon's `range`
 
 | weapon | 5 m | 10 m | 15 m | 20 m | 30 m | 40 m | 50 m | 70 m |
 |---|---|---|---|---|---|---|---|---|
-| ak47 | 200 ms (3) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 400 ms (5) | 400 ms (5) |
-| bp9 | 104 ms (3) | 104 ms (3) | 277 ms (4) | 277 ms (4) | 329 ms (5) | 329 ms (5) | 329 ms (5) | 329 ms (5) |
-| br3 | 150 ms (3) | 385 ms (4) | 385 ms (4) | 385 ms (4) | 385 ms (4) | 385 ms (4) | 385 ms (4) | 385 ms (4) |
-| cq10 | 157 ms (4) | 157 ms (4) | 209 ms (5) | 313 ms (7) | 365 ms (8) | 365 ms (8) | 365 ms (8) | 365 ms (8) |
+| ak47 | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 400 ms (5) | 400 ms (5) |
+| bp9 | 359 ms (5) | 359 ms (5) | 411 ms (6) | 665 ms (8) | 665 ms (8) | 665 ms (8) | 665 ms (8) | 665 ms (8) |
+| br3 | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 367 ms (5) | 367 ms (5) | 367 ms (5) |
+| cq10 | 229 ms (5) | 229 ms (5) | 343 ms (7) | 457 ms (9) | 457 ms (9) | 457 ms (9) | 457 ms (9) | 457 ms (9) |
 | dm7 | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) |
-| kr12 | 222 ms (3) | 222 ms (3) | 222 ms (3) | 222 ms (3) | 222 ms (3) | 222 ms (3) | 333 ms (4) | 333 ms (4) |
+| kr12 | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) |
 | lsw6 | 277 ms (4) | 277 ms (4) | 277 ms (4) | 277 ms (4) | 277 ms (4) | 277 ms (4) | 369 ms (5) | 369 ms (5) |
-| m1911 | 300 ms (3) | 300 ms (3) | 300 ms (3) | 450 ms (4) | 450 ms (4) | 450 ms (4) | 450 ms (4) | 450 ms (4) |
-| m4 | 240 ms (4) | 240 ms (4) | 240 ms (4) | 240 ms (4) | 240 ms (4) | 320 ms (5) | 320 ms (5) | 320 ms (5) |
+| m1911 | 400 ms (4) | 400 ms (4) | 400 ms (4) | 533 ms (5) | 533 ms (5) | 533 ms (5) | 533 ms (5) | 533 ms (5) |
+| m4 | 300 ms (5) | 300 ms (5) | 300 ms (5) | 300 ms (5) | 300 ms (5) | 375 ms (6) | 375 ms (6) | 375 ms (6) |
 | m40 | 0 ms (1) | 0 ms (1) | 0 ms (1) | 0 ms (1) | 0 ms (1) | 0 ms (1) | 0 ms (1) | 0 ms (1) |
 | m870 | 0 ms (1) | 550 ms (2) | 1100 ms (3) | 2750 ms (6) | 9350 ms (18) | 17050 ms (32) | 26400 ms (49) | - |
-| pdw9 | 180 ms (4) | 180 ms (4) | 180 ms (4) | 240 ms (5) | 420 ms (8) | 420 ms (8) | 420 ms (8) | 420 ms (8) |
+| pdw9 | 240 ms (5) | 240 ms (5) | 300 ms (6) | 360 ms (7) | 480 ms (9) | 480 ms (9) | 480 ms (9) | 480 ms (9) |
 | sg12 | 0 ms (1) | 133 ms (2) | 1067 ms (9) | 1867 ms (15) | 4267 ms (33) | - | - | - |
 
 ### Class bands
@@ -229,25 +249,47 @@ torso disc inside the pellet cone, and nothing lands past a weapon's `range`
 Each class has a band its chest time to kill and its handling must land in
 (`ttk::band`); `cargo test -p shooter-sim every_weapon_lands_in_its_class_band`
 fails for any weapon outside its band, so a new or retuned weapon keeps its
-class's shape. The bands follow Black Ops 2's classes: assault rifles kill in
-200–400 ms at every range (the SCAR-H's three hits at 625 rpm, the M8A1's one
-burst point-blank); SMGs are faster than any rifle to about 15 m and slower
-past 20 m (the Skorpion EVO's 33 damage to 10 m, 22 to 21 m, 18 beyond); LMGs
-hold their kill to long range and handle slowest; shotguns kill in one or two
-shots up close and not at all at range (the S12's 30 damage per pellet to
-3.75 m, nothing past 15 m); marksman rifles take two shots to the chest
-anywhere and never one (the SVU-AS's 70 damage); snipers one; pistols a
-sidearm's few hits.
+class's shape. Rifles, SMGs, and pistols follow recent ranked play. From first
+bullet to last, on 100 health:
+
+| Game and gun | 0–10 m | 10–40 m | 40–80 m |
+|---|---|---|---|
+| Modern Warfare 4: M4 | 296 | 306 | 421 |
+| Modern Warfare 4: Kastov 762 | 300 | 302 | 424 |
+| Black Ops 7: M15 Mod 0 | 312 | 338 | 422 |
+| Black Ops 6: Ames 85 | 320 | 320 | 388 |
+| Modern Warfare 4: ISO Nightshade (SMG) | 260 | 360 | 453 |
+| Modern Warfare 4: VEL 46 (SMG) | 252 | 342 | 467 |
+| Black Ops 6: Jackal PDW (SMG) | 264 | 386 | 591 |
+
+The kill times (ms) are CODMunity's for
+[Modern Warfare 4](https://codmunity.gg/ttk/mw4),
+[Black Ops 7](https://codmunity.gg/ttk/bo7), and
+[Black Ops 6](https://codmunity.gg/ttk/bo6). A Modern Warfare 4 rifle takes 210
+ms from a sprint to its first shot and an SMG 110
+([codloadout](https://codloadout.gitlab.io/mw4/weapons/m4/)), which is where an
+SMG earns its place, so ours come out in about half a rifle's time.
+
+Three more rules hold the roles apart (`ttk.rs`): no pistol kills faster than a
+rifle or an SMG at any range (`no_pistol_beats_a_primary`), no burst kills
+alone (`no_burst_kills_alone`), and an SMG beats every rifle to 10 m and loses
+to every rifle from 20 m (`classes_keep_their_identity`).
+
+The other classes keep Black Ops 2's shapes: LMGs hold their kill to long range
+and handle slowest; shotguns kill in one or two shots up close and not at all
+at range (the S12's 30 damage per pellet to 3.75 m, nothing past 15 m);
+marksman rifles take two shots to the chest anywhere and never one (the
+SVU-AS's 70 damage); snipers one.
 
 | Class | Chest TTK (ms) by range | ADS (s) | Sprint-out (s) | Move |
 |---|---|---|---|---|
-| Assault rifle | 5 m 120–320; 10–30 m 180–400; 40 m 180–420; 50–70 m 220–450 | 0.22–0.32 | 0.20–0.30 | 0.93–1.0 |
-| SMG | 5 m 120–220; 10 m 120–250; 15 m 120–300; 20 m 150–350; 30 m 300–600; 50 m 300–800 | 0.15–0.22 | 0.12–0.20 | 1.0–1.05 |
+| Assault rifle | 5–30 m 270–325; 40 m 270–400; 50–70 m 300–420 | 0.22–0.32 | 0.20–0.25 | 0.93–1.0 |
+| SMG | 5 m 220–265; 10 m 220–300; 15 m 280–420; 20 m 330–500; 30–50 m 400–600 | 0.15–0.24 | 0.10–0.13 | 1.0–1.05 |
 | LMG | 5–40 m 220–400; 50–70 m 250–450 | 0.36–0.50 | 0.32–0.45 | 0.82–0.92 |
 | Shotgun | 3–5 m 0–150; 10 m 0–600; 20 m 500 or more, or no kill | 0.20–0.30 | 0.18–0.26 | 0.95–1.0 |
 | Marksman | 5–20 m 50–300; 50–70 m 50–400 (never one shot) | 0.30–0.40 | 0.26–0.36 | 0.92–0.98 |
 | Sniper | one shot at 5–100 m | 0.38–0.50 | 0.32–0.42 | 0.88–0.95 |
-| Pistol | 5 m 80–350; 15 m 100–450; 30 m 250–900 | 0.12–0.20 | 0.08–0.15 | 1.0–1.1 |
+| Pistol | 5 m 350–500; 15 m 400–650; 30 m 500–1000 | 0.12–0.20 | 0.08–0.15 | 1.0–1.1 |
 | Launcher | explosive: handling only | 0.35–0.60 | 0.30–0.50 | 0.85–0.95 |
 
 ## Melee

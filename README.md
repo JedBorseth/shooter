@@ -186,19 +186,19 @@ One RON file per weapon in `godot/data/weapons/`; a debug build reloads a file w
 
 | Weapon | Class | Fire | RPM | Mag | Damage | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| M4A1 | Assault rifle | Auto | 750 | 30 | 30–21 | Four hits up close, five at range. |
-| AK-47 | Assault rifle | Auto | 600 | 30 | 34–24 | Three hits to about 9 m; heavier climb. |
-| BR-3 | Assault rifle | 3-round burst | 800 | 30 | 34–25 | One burst kills inside about 6 m; reflex sight. |
-| KR-12 | Assault rifle | Auto | 540 | 20 | 40–30 | Three hits to about 42 m; heavy climb. |
-| PDW-9 | SMG | Auto | 1000 | 32 | 25–14 | Falls off early; quick handling; reflex sight. |
-| CQ-10 | SMG | Auto | 1150 | 32 | 33–14 | Four hits to about 12 m; jumpy climb; reflex sight. |
+| M4A1 | Assault rifle | Auto | 800 | 30 | 24–17 | The flexible one: five hits to about 39 m. |
+| AK-47 | Assault rifle | Auto | 600 | 30 | 33–24 | Four hits to about 41 m; heavier climb. |
+| BR-3 | Assault rifle | 3-round burst | 900 | 30 | 28–22 | Two bursts to kill, never one; reflex sight. |
+| KR-12 | Assault rifle | Auto | 560 | 20 | 33–26 | Four hits at any range; heavy climb. |
+| PDW-9 | SMG | Auto | 1000 | 32 | 22–12 | Five hits to about 14 m; quick handling; reflex sight. |
+| CQ-10 | SMG | Auto | 1050 | 32 | 22–12 | Five hits to about 10 m; fastest handling; reflex sight. |
 | LSW-6 | LMG | Auto | 650 | 75 | 30–22 | Four hits to about 49 m; slow handling. |
 | M870 | Shotgun | Pump | 600 | 6 | 10 × 18–10 | One shot to about 9 m; loads shell by shell. |
 | SG-12 | Shotgun | Semi | 450 | 8 | 8 × 24–9 | One shot to about 7.5 m; box magazine. |
 | DM-7 | Marksman | Semi | 300 | 10 | 70–55 | Two chest hits at any range; low-power scope. |
 | M40 | Sniper | Bolt | 600 | 5 | 100 | One shot to the head or chest; 4x scope that sways. |
-| M1911 | Pistol | Semi | 400 | 8 | 40–25 | Fast handling. |
-| BP-9 | Pistol | 3-round burst | 1150 | 30 | 35–22 | One burst kills to about 11 m. |
+| M1911 | Pistol | Semi | 450 | 8 | 33–20 | Four hits to about 15 m; fast handling. |
+| BP-9 | Pistol | 3-round burst | 1150 | 30 | 24–14 | Two bursts to kill to about 12 m. |
 | RL-4 | Launcher | Single | 60 | 1 | 200 blast | A rocket that goes off on what it meets; two spare. |
 
 Each class is held to a time-to-kill band by a test; the rules for recoil, spread, reloads, and equipment (frag, flashbang, smoke) are in [docs/weapons.md](docs/weapons.md).
