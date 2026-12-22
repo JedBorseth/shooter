@@ -31,7 +31,7 @@ thisProcess.argv[0].load;
 	]
 };
 ~render.("charge_explosion_1", ~charge.(false),
-	(dur: 5, thresh: 0.5, ratio: 0.7, clampTime: 0.03, relaxTime: 0.25, low: 2, drive: 2));
+	(dur: 5, thresh: 0.5, ratio: 0.7, clampTime: 0.03, relaxTime: 0.25, low: 2, drive: 3));
 ~render.("charge_explosion_indoor_1", ~charge.(true),
 	(dur: 3.4, thresh: 0.5, ratio: 0.7, clampTime: 0.03, relaxTime: 0.25, low: 2, drive: 2,
 		space: \kiln, spaceDb: -4));
