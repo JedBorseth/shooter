@@ -36,10 +36,12 @@ checked by ``build_weapon_audio.fetch_raw``; OpenAIR impulse responses
 against pinned hashes.
 
     uv run tools/build_gun_spaces.py build [--only m4] [--cache DIR]
+    uv run tools/build_gun_spaces.py center [--only m4]
     uv run tools/build_gun_spaces.py match m4 [--refs DIR] [--cache DIR]
     uv run tools/audio_preview.py compare OUT.mp3 m4 --space hall DIR
 
-``match`` compares a spray, rendered the way the game plays it in open ground,
+``center`` evens the left and right of tails already built (a build does it
+too). ``match`` compares a spray, rendered the way the game plays it in open ground,
 with clips of the reference game's gun and prints the per-band EQ that closes
 the gap, for the gun's ``Recipe.eq``. The reference clips are for measuring
 only and are never committed or shipped. Then run ``godot --headless --import``.
@@ -70,6 +72,9 @@ REFS = Path.home() / ".cache" / "shooter-realism" / "evidence" / "gun-sounds-v2"
 SPACES = ("open", "walls", "small", "hall")
 # Third-octave bands from 40 Hz to 16 kHz: the resolution of the match.
 CENTERS = 1000 * 2.0 ** (np.arange(-14, 13) / 3)
+# A tail this much louder on one side (dB) puts a shot from straight ahead off
+# to that side.
+LEAN_LIMIT = 1.5
 # Layers a four-space gun no longer has (its snap is rewritten).
 REPLACED = ("snap_", "body_", "tail_", "mech_")
 
@@ -936,6 +941,20 @@ def narrow(y: np.ndarray, side: float = 0.8) -> np.ndarray:
     return np.stack([m + s, m - s], 1)
 
 
+def lean(y: np.ndarray) -> float:
+    """How much louder the right channel is than the left (dB)."""
+    left, right = np.sqrt((y**2).mean(0))
+    return float(20 * np.log10(right / left))
+
+
+def centered(y: np.ndarray) -> np.ndarray:
+    """Both channels at the same level, the total unchanged. A recording made
+    beside a tree line has its echo on one side; in the game that would pull
+    every shot to that side, whichever way the player faces."""
+    level = np.sqrt((y**2).mean(0))
+    return y * (np.sqrt((level**2).mean()) / level)
+
+
 def mix(*ys: np.ndarray) -> np.ndarray:
     out = np.zeros((max(len(y) for y in ys), 2))
     for y in ys:
@@ -990,7 +1009,7 @@ def takes(
             ),
             "hall": at(through(cl, irs["hall"], 5.0), lv.hall, 0.03, 0.3),
         }
-        out.append((cl, {k: narrow(v) for k, v in tails.items()}))
+        out.append((cl, {k: centered(narrow(v)) for k, v in tails.items()}))
     return out
 
 
@@ -1033,6 +1052,21 @@ def leveled(gun: str, built: list, lufs: float) -> list:
             f"{gun}: {lufs} LUFS needs more than full scale; raise its view's snap_db"
         )
     return built
+
+
+def center(folder: Path) -> None:
+    """Centers a built gun's tails in place where they lean by more than
+    ``LEAN_LIMIT``, as `takes` does, without the raw tracks a build needs."""
+    for path in sorted(folder.glob("tail_*.ogg")):
+        y, _ = sf.read(path, always_2d=True, dtype="float64")
+        if abs(lean(y)) <= LEAN_LIMIT:
+            continue
+        out = centered(y)
+        if np.abs(out).max() > 0.99:
+            sys.exit(f"{path}: centering it would clip")
+        bwa.write(path, out, ogg=True)
+        now, _ = sf.read(path, always_2d=True, dtype="float64")
+        print(f"{folder.name}/{path.name}: {lean(y):+.1f} dB to {lean(now):+.1f} dB")
 
 
 # --- Matching against the reference ---------------------------------------------
@@ -1131,6 +1165,8 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build", help="write the guns' layers")
     b.add_argument("--only", action="append", choices=sorted(RECIPES))
+    c = sub.add_parser("center", help="even the left and right of built tails")
+    c.add_argument("--only", action="append", choices=sorted(RECIPES))
     m = sub.add_parser("match", help="print the EQ that matches a gun to its reference")
     m.add_argument("gun", choices=sorted(RECIPES))
     m.add_argument("--refs", type=Path, default=REFS)
@@ -1140,6 +1176,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "match":
         match(args.gun, args.cache, args.refs, args.ir_cache)
+        return
+    if args.command == "center":
+        for gun in args.only or sorted(RECIPES):
+            center(WEAPONS / gun)
         return
     for gun in args.only or sorted(RECIPES):
         recipe = RECIPES[gun]

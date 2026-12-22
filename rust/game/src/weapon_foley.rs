@@ -38,7 +38,7 @@ const VOICES: usize = 4;
 
 /// Every event `WeaponView::foley_event` emits, as the contract with the
 /// reload animation names them, plus `dry` (dry fire) and `pickup`.
-pub const EVENTS: [&str; 21] = [
+pub const EVENTS: [&str; 22] = [
     "mag_out",
     "mag_in",
     "bolt_release",
@@ -55,6 +55,7 @@ pub const EVENTS: [&str; 21] = [
     "ads_in",
     "ads_out",
     "inspect",
+    "sprint_in",
     "sprint_out",
     "dry",
     "pickup",
@@ -144,6 +145,7 @@ fn layers(event: &str) -> Vec<Layer> {
         "ads_out" => vec![s("ads_out", -13.0, 0.0)],
         "inspect" => vec![s("inspect", -6.0, 0.0)],
         // The weapon back up out of a sprint: cloth settling and a clack.
+        "sprint_in" => vec![s("sprint_in", -6.0, 0.0)],
         "sprint_out" => vec![s("sprint_out", -6.0, 0.0)],
         "dry" => vec![w("dry", 0.0)],
         "pickup" => vec![s("pouch", -4.0, 0.0), s("pouch", -8.0, 0.12)],
