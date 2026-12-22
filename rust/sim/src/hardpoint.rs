@@ -364,8 +364,9 @@ pub fn bots_rotating(bots: usize, time_left: f32, holding: bool) -> usize {
 }
 
 /// Every living bot of `team`'s goal: `bots` are each one's id and distance
-/// to the next zone. The whole team goes for a zone it does not hold. One of
-/// three or more watches a zone it does. Those nearest the next zone rotate.
+/// to the next zone. The whole team goes for a zone it is not in. One of
+/// three or more watches a zone it holds or contests. Those nearest the next
+/// zone rotate.
 pub fn bot_goals(
     state: &HardpointState,
     zone_count: usize,
@@ -385,7 +386,8 @@ pub fn bot_goals(
         ids.sort_unstable();
         ids
     };
-    let watcher = (holding && staying.len() >= 3)
+    let fought = holding || state.holder == Holder::Contested;
+    let watcher = (fought && staying.len() >= 3)
         .then(|| staying.last().copied())
         .flatten();
     order
@@ -608,20 +610,24 @@ mod tests {
         assert_eq!(goals(&state), [HillGoal::Zone; 4], "gather at the first");
         state.live = true;
         state.time_left = 40.0;
-        for holder in [Holder::Neutral, Holder::Contested, Holder::Held(0)] {
+        for holder in [Holder::Neutral, Holder::Held(0)] {
             state.holder = holder;
             assert_eq!(goals(&state), [HillGoal::Zone; 4], "{holder:?}");
         }
-        state.holder = Holder::Held(1);
-        assert_eq!(
-            goals(&state),
-            [
-                HillGoal::Zone,
-                HillGoal::Zone,
-                HillGoal::Zone,
-                HillGoal::Watch
-            ]
-        );
+        // In it, one watches the ways in, and stays put while it is fought over.
+        for holder in [Holder::Contested, Holder::Held(1)] {
+            state.holder = holder;
+            assert_eq!(
+                goals(&state),
+                [
+                    HillGoal::Zone,
+                    HillGoal::Zone,
+                    HillGoal::Zone,
+                    HillGoal::Watch
+                ],
+                "{holder:?}"
+            );
+        }
         // The two nearest the next hill go ahead; the others keep scoring.
         state.time_left = 12.0;
         assert_eq!(

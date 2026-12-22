@@ -374,7 +374,7 @@ pub enum BotGoal {
 const RESPONDERS: usize = 2;
 /// This many more alive than the enemy, and a team holding two flags goes for
 /// the third.
-pub const PUSH_AHEAD: i32 = 2;
+pub const PUSH_AHEAD: i32 = 1;
 /// A bot this close to the edge of a flag its team does not own goes and
 /// takes it, whatever else it was doing, in metres (Black Ops 2: within 384
 /// units of the flag).
@@ -804,7 +804,7 @@ mod tests {
             .count();
         assert_eq!(defending, 4, "half guard: {goals:?}");
         assert!(goals.iter().any(|(_, g)| *g == BotGoal::Capture(2)));
-        // Two more alive than the enemy: all but one push the last flag.
+        // More alive than the enemy: all but one push the last flag.
         let goals = bot_goals(&points, &state, 0, &bots, PUSH_AHEAD);
         let pushing = goals
             .iter()
