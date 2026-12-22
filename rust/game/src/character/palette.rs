@@ -12,11 +12,12 @@
 //! players, and in accent hue second (blue against red-orange), on the helmet
 //! band and armbands. See `docs/art-direction.md`.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 
 use godot::classes::{Shader, ShaderMaterial, Texture2D};
 use godot::prelude::*;
+
+use crate::engine_cache::{EngineCache, EngineCacheKey};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Team {
@@ -206,16 +207,11 @@ pub fn face(seed: u64) -> Face {
 }
 
 thread_local! {
-    static CHARACTER: RefCell<HashMap<(Team, Kit, bool), Gd<ShaderMaterial>>> =
-        RefCell::new(HashMap::new());
+    static CHARACTER: EngineCache<HashMap<(Team, Kit, bool), Gd<ShaderMaterial>>> =
+        EngineCache::default();
     /// Whether first-person materials cut a magnified optic's lens out of the
     /// hands (`clip_first_person_lens`).
     static FIRST_PERSON_CLIP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Release engine objects before GDExtension shutdown, rather than at thread exit.
-pub fn clear_cache() {
-    CHARACTER.with_borrow_mut(|cache| cache.clear());
 }
 
 const CHARACTER_SHADER: &str = "res://shaders/character.gdshader";
@@ -246,9 +242,8 @@ fn first_person_shader(clip: bool) -> Gd<Shader> {
 /// `shaders/character.gdshader` with the kit's atlas and the team's colours.
 /// `viewmodel` draws it with the first-person projection.
 pub fn character_material(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> {
-    CHARACTER.with(|cache| {
+    CHARACTER.with_borrow_mut(|cache| {
         cache
-            .borrow_mut()
             .entry((team, kit, viewmodel))
             .or_insert_with(|| build_character(team, kit, viewmodel))
             .clone()

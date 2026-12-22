@@ -206,9 +206,14 @@ jobs:
         with:
           workspaces: rust
           save-if: ${{ env.SAVE_CACHE }}
+      # A development build with one difference: godot-rust's debug build turns
+      # thread-local destructors off on Linux, for hot reload, and with them the
+      # crashes at exit that players would get from the released library.
       - name: Build the GDExtension
         working-directory: rust
-        run: cargo build --locked -p shooter-game
+        run: >-
+          cargo build --locked -p shooter-game
+          --config 'profile.dev.package.godot-ffi.debug-assertions=false'
       - uses: ./.github/actions/setup-godot
         with:
           version: ${{ env.GODOT_VERSION }}

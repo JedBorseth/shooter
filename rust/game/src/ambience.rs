@@ -20,6 +20,8 @@
 //! from the Weapons bus) and sits low enough never to cover a footstep. Nothing
 //! starts until there is a camera, so the dedicated server never plays any.
 
+use std::collections::HashMap;
+
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
     AudioEffectLowPassFilter, AudioServer, AudioStream, AudioStreamOggVorbis, AudioStreamPlayer,
@@ -30,6 +32,7 @@ use godot::prelude::*;
 
 use crate::acoustics::is_indoors_at;
 use crate::audio;
+use crate::engine_cache::{EngineCache, EngineCacheKey};
 
 const AMBIENCE_DIR: &str = "res://assets/audio/ambience";
 const BUS: &str = "Ambience";
@@ -66,12 +69,11 @@ fn around(distance: f32, rise: f32) -> Vector3 {
 /// A one-shot's takes (`ambience/<name>_N.ogg`).
 fn one_shot(name: &str) -> Option<Gd<AudioStreamRandomizer>> {
     thread_local! {
-        static CACHE: std::cell::RefCell<std::collections::HashMap<String, Option<Gd<AudioStreamRandomizer>>>> =
-            std::cell::RefCell::new(std::collections::HashMap::new());
+        static CACHE: EngineCache<HashMap<String, Option<Gd<AudioStreamRandomizer>>>> =
+            EngineCache::default();
     }
-    CACHE.with(|cache| {
+    CACHE.with_borrow_mut(|cache| {
         cache
-            .borrow_mut()
             .entry(name.to_owned())
             .or_insert_with(|| audio::variations(&format!("{AMBIENCE_DIR}/{name}"), 1.06))
             .clone()

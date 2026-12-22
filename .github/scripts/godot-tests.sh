@@ -12,6 +12,15 @@
 # the fixed frame rate runs again in real time; if it passes there, the run
 # passes with a warning to add it to REALTIME.
 #
+# A run also fails, and gets no second try, when its output holds a script
+# error, a Rust panic, or a crash, whatever its exit status: a script error ends
+# the function it happens in, so every check after it is skipped while the test
+# still reports success, and a crash at exit is one a player gets on quitting. A
+# test that causes a script error on purpose names it in its own file, one line
+# for each, with text the error's line holds:
+#   ## Expects error: Invalid call. Nonexistent function 'oops'
+# The run then fails if that error does not appear.
+#
 # Fixed-rate tests run several at a time (GODOT_TEST_JOBS, default half the
 # CPUs, at most 3). Real-time tests run beside them in two lanes, each one test
 # after another: REALTIME tests share fixed ports, so they never overlap;
@@ -95,6 +104,32 @@ label_of() {
   echo "${names[$1]}${run_args:+ ${run_args#-- }}"
 }
 
+# Errors that fail a run on their own: GDScript's, godot-rust's panics, the Rust
+# runtime giving up, and Godot's crash handler (this process's, or a server the
+# test started).
+BROKEN='SCRIPT ERROR:|\[panic |fatal runtime error|crashed with signal'
+
+# Lists in $logs/$1.broken what went wrong in test $1's output beside its
+# checks. Its exit status is $2.
+find_broken() {
+  local i=$1 status=$2 found expected
+  found=$(grep -aE "$BROKEN" "$logs/$i.log")
+  while IFS= read -r expected; do
+    [[ -z $expected ]] && continue
+    if grep -qF -- "$expected" <<<"$found"; then
+      found=$(grep -vF -- "$expected" <<<"$found")
+    else
+      found+=$'\n'"expected error never happened: $expected"
+    fi
+  done < <(sed -n 's/^## Expects error: //p' "godot/tests/${names[$i]}.gd")
+  # 124 and 137 are this script's own time limit; other statuses past 128 are
+  # signals.
+  if [[ $status -gt 128 && $status -ne 137 ]]; then
+    found+=$'\n'"the process died of signal $((status - 128))"
+  fi
+  sed '/^$/d' <<<"$found" | sort -u >"$logs/$i.broken"
+}
+
 # Runs test $1 in mode $2 ("fixed" or "real time"), writing its output and
 # result under $logs.
 run_one() {
@@ -113,6 +148,8 @@ run_one() {
     "$godot_bin" "${flags[@]}" --script "res://tests/$name.gd" ${args[$i]} \
     </dev/null >>"$logs/$i.log" 2>&1
   status=$?
+  find_broken "$i" "$status"
+  [[ $status -eq 0 && -s $logs/$i.broken ]] && status=1
   local tenths=$((($(date +%s%N) - start) / 100000000))
   seconds="$((tenths / 10)).$((tenths % 10))"
   echo "$status" >"$logs/$i.status"
@@ -158,9 +195,10 @@ for i in "${fixed[@]}"; do
 done
 wait "${!pool[@]}" "$shared_lane" "$own_lane"
 
-# A fixed-rate failure gets one more try in real time.
+# A fixed-rate failure gets one more try in real time, unless it broke rather
+# than failed a check.
 for i in "${fixed[@]}"; do
-  if [[ $(cat "$logs/$i.status") -ne 0 ]]; then
+  if [[ $(cat "$logs/$i.status") -ne 0 && ! -s $logs/$i.broken ]]; then
     printf '\n----- retry in real time -----\n' >>"$logs/$i.log"
     run_one "$i" "real time (retry)"
     if [[ $(cat "$logs/$i.status") -eq 0 ]]; then
@@ -182,7 +220,13 @@ for i in "${!names[@]}"; do
   else
     result="FAIL ($status)"
     failed=$((failed + 1))
-    echo "::error title=Godot test failed::$label exited with status $status"
+    if [[ -s $logs/$i.broken ]]; then
+      while IFS= read -r line; do
+        echo "::error title=Godot test broke::$label: $line"
+      done <"$logs/$i.broken"
+    else
+      echo "::error title=Godot test failed::$label exited with status $status"
+    fi
   fi
   summary+=("| $label | $result | $(cat "$logs/$i.seconds") | $(cat "$logs/$i.mode") |")
 done

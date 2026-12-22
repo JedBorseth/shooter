@@ -114,6 +114,28 @@ passes, CI passes with a warning that names the test. A run that passes only
 on that retry depends on the wall clock: fix it rather than living with the
 warning.
 
+A run fails, whatever its exit status and with no second try, when its output
+holds a GDScript error (`SCRIPT ERROR`), a Rust panic, or a crash, its own or
+that of a server it started. A script error ends the function it happens in, so
+the checks after it never run, and a test that only counts failed checks would
+still pass. A test that causes a script error on purpose names it in its own
+file, one line for each, with text from the error's line:
+
+```gdscript
+## Expects error: Invalid call. Nonexistent function 'oops'
+```
+
+The run then fails if that error does not appear. There is no list of errors to
+ignore.
+
+CI builds the library for these tests with
+`--config 'profile.dev.package.godot-ffi.debug-assertions=false'`. Without it, a
+development build on Linux never runs thread-local destructors, so an engine
+object still held when the process ends aborts the released game but not the
+tests. Use the same flag to look for a crash at exit locally. Keep engine
+objects that outlive a scene in an `EngineCache`
+(`rust/game/src/engine_cache.rs`), never in a plain `thread_local!`.
+
 The job's summary lists every run with its result, time, and clock.
 
 ## Writing tests that do not flake
