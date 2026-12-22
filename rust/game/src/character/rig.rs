@@ -1596,6 +1596,7 @@ impl SoldierRig {
             grenade_pole: None,
             feet: (self.feet_on && frame.alive).then_some(self.feet_lift),
             ladder: self.ladder_limbs.filter(|_| frame.alive),
+            stance: self.stance(frame, &carry),
             plant: vaulting.map(|p| {
                 let at = to_godot(shooter_sim::hitbox::action::vault_plant(p));
                 (
@@ -1603,6 +1604,50 @@ impl SoldierRig {
                     shooter_sim::hitbox::action::vault_hand_blend(p),
                 )
             }),
+        }
+    }
+
+    /// How far the body settles in behind its weapon (`poser::stance`): on
+    /// its feet with the weapon up, less of the legs the faster it moves,
+    /// and out of it to sprint, climb, throw, swing, or lie down.
+    fn stance(&self, frame: &SoldierFrame, carry: &Carry) -> super::poser::Stance {
+        if !frame.alive || frame.ladder.is_some() {
+            return super::poser::Stance::default();
+        }
+        let up = |by: f32| 1.0 - by.clamp(0.0, 1.0);
+        let speed = Vector2::new(frame.velocity.x, frame.velocity.z).length();
+        let moving = ((speed - gait::MOVING_SPEED) / 3.0).clamp(0.0, 1.0);
+        let body = self.ik.clamp(0.0, 1.0)
+            * up(moving * 0.35)
+            * match carry.class {
+                // The machine gun already sits low and wide.
+                carry::CarryClass::Heavy => 0.85,
+                _ => 1.0,
+            }
+            * up(self.prone)
+            * up(self.slide)
+            * up(self.climb)
+            * up(self.lie.abs() * 4.0)
+            * up(carry.swing)
+            * up(self.sprint * 0.6)
+            * up(self.reload_blend * 0.5);
+        let legs = body
+            * up(self.crouch)
+            * up(self.air * 2.0)
+            * up(self.sprint)
+            * up(moving)
+            * up(self.turn.abs() * 1.5);
+        let shouldered = match carry.class {
+            carry::CarryClass::Pistol => 0.0,
+            _ => 1.0,
+        };
+        super::poser::Stance {
+            legs,
+            body,
+            cheek: shouldered
+                * up(self.sprint)
+                * up(self.reload_blend)
+                * (0.6 + 0.4 * frame.ads.clamp(0.0, 1.0)),
         }
     }
 

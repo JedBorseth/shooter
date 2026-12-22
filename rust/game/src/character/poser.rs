@@ -66,6 +66,7 @@ impl Bone {
     const LEFT_TOES: usize = 18;
     const RIGHT_TOES: usize = 19;
     const LEFT_SHOULDER: usize = 20;
+    const RIGHT_SHOULDER: usize = 21;
     const NAMES: [&'static str; BONES] = [
         "Hips",
         "Spine",
@@ -88,11 +89,12 @@ impl Bone {
         "LeftToes",
         "RightToes",
         "LeftShoulder",
+        "RightShoulder",
     ];
 }
 
 /// Bones the poser resolves.
-const BONES: usize = 21;
+const BONES: usize = 22;
 /// Foot IK lowers the hips at most this far (m) so a foot can reach lower
 /// ground: the hit zones stand on flat ground, so the body keeps close to them.
 pub const MAX_PELVIS_DROP: f32 = 0.09;
@@ -100,6 +102,47 @@ pub const MAX_PELVIS_DROP: f32 = 0.09;
 /// toward lower ground, as a foot reaches for the next stair down: the ball
 /// of the foot leans at most this far below level (radians).
 pub const MAX_TOE_REACH: f32 = 0.85;
+
+/// How a soldier settles in behind a shouldered weapon, on top of the
+/// animation library's upright hold: weight forward over bent knees, the
+/// shoulders shrugged up and round into the stock, and the head down on it.
+/// The weapon stays where the hit zones hold it, and every joint moves by
+/// centimetres, inside `hitbox_fit_test`'s bounds, so the drawn body still
+/// fits its hit zones. Distances are metres in the skeleton's space (+Z the
+/// way the soldier faces, the character's right at -X), angles radians.
+mod stance {
+    use godot::prelude::Vector3;
+
+    /// The hips sit back and down over planted feet, which bends the knees.
+    pub const HIPS: Vector3 = Vector3::new(0.0, -0.016, -0.015);
+    /// The spine, chest, and upper chest each lean forward by this.
+    pub const LEAN: [f32; 3] = [0.06, 0.05, 0.04];
+    /// Where the shoulders go from where the animation has them: (left,
+    /// right). The firing shoulder comes up furthest, to the stock.
+    pub const SHOULDERS: [Vector3; 2] = [
+        Vector3::new(-0.004, 0.022, 0.018),
+        Vector3::new(0.008, 0.036, 0.022),
+    ];
+    /// Where the head goes from where the animation has it: down behind the
+    /// sights and across to the stock; less at the hip (`HIP_HEAD`).
+    pub const HEAD: Vector3 = Vector3::new(-0.012, -0.024, 0.01);
+    pub const HIP_HEAD: f32 = 0.75;
+    /// The cheek leans onto the stock, and the chin tucks.
+    pub const CHEEK: f32 = 0.16;
+    pub const TUCK: f32 = 0.07;
+}
+
+/// How far a soldier is settled into [`stance`]: 0 leaves the animation as
+/// it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Stance {
+    /// The hips and knees: standing still or slow.
+    pub legs: f32,
+    /// The spine, shoulders, and head.
+    pub body: f32,
+    /// The head's lean onto the stock: a shouldered long gun, aimed most.
+    pub cheek: f32,
+}
 
 /// How the hands hold a weapon, in the weapon's space (origin at the rear
 /// sight, -Z toward the muzzle, +Y up, +X right).
@@ -634,6 +677,8 @@ pub struct PoseInput {
     /// Vaulting: where the support wrist plants (world space) and how far
     /// it has left the weapon for it (`hitbox::action::vault_plant`).
     pub plant: Option<(Vector3, f32)>,
+    /// How far the body settles in behind the weapon.
+    pub stance: Stance,
 }
 
 /// A vault's planted hand: its fingers point forward and down, and its
@@ -796,8 +841,9 @@ impl SoldierPoser {
         for (i, foot) in [Bone::LEFT_FOOT, Bone::RIGHT_FOOT].into_iter().enumerate() {
             self.feet_seen[i] = skel_xform * skel.get_bone_global_pose(bone(foot)).origin;
         }
-        if let Some(lift) = input.feet {
-            self.plant_feet(skel, bones, lift);
+        let sit = stance::HIPS * input.stance.legs;
+        if input.feet.is_some() || input.stance.legs > 1e-3 {
+            self.plant_feet(skel, bones, input.feet.unwrap_or_default(), sit);
         }
         if let Some(ladder) = input
             .ladder
@@ -841,6 +887,15 @@ impl SoldierPoser {
             rotate_global(skel, bone(Bone::NECK), axis, input.blade);
         }
 
+        // 2c. Settled in behind the weapon. The weapon is held from the eyes
+        // as they were, where the hit zones hold it, so the head comes down
+        // to the sights rather than taking them along.
+        let head_pose = skel.get_bone_global_pose(bone(Bone::HEAD));
+        let eyes = head_pose * EYE_IN_HEAD - sit;
+        if input.stance.body > 1e-3 {
+            self.settle(skel, bones, input.stance, input.pitch, sit);
+        }
+
         if let Some(ladder) = input.ladder.filter(|l| l.weight > 0.0) {
             self.climb_arms(skel, bones, &ladder);
         }
@@ -857,8 +912,6 @@ impl SoldierPoser {
                 skel_xform.affine_inverse() * weapon.get_global_transform()
             }
             WeaponPlacement::FromEyes { offset, rotation } => {
-                let head = skel.get_bone_global_pose(bone(Bone::HEAD));
-                let eyes = head * EYE_IN_HEAD;
                 let aim = Basis::from_axis_angle(Vector3::RIGHT, -input.pitch)
                     * Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI);
                 let t = Transform3D::new(aim * rotation, eyes + aim * offset);
@@ -1061,18 +1114,86 @@ impl SoldierPoser {
 }
 
 impl SoldierPoser {
-    /// Lowers the hips for a foot on lower ground and bends each leg so its
-    /// foot lands `lift` metres above (or below) where the animation put it.
-    fn plant_feet(&self, skel: &mut Gd<Skeleton3D>, bones: [i32; BONES], lift: [f32; 2]) {
+    /// Leans the spine, shrugs the shoulders toward the stock, and brings
+    /// the head down on it ([`stance`]). Each joint is put a fixed distance
+    /// from where it was, whatever the pose, so none strays from its hit
+    /// zone further than that. `sit` is how far the hips have moved.
+    fn settle(
+        &self,
+        skel: &mut Gd<Skeleton3D>,
+        bones: [i32; BONES],
+        by: Stance,
+        pitch: f32,
+        sit: Vector3,
+    ) {
+        let bone = |i: usize| bones[i];
+        let origin = |skel: &Gd<Skeleton3D>, i: usize| skel.get_bone_global_pose(bones[i]).origin;
+        let head = skel.get_bone_global_pose(bone(Bone::HEAD));
+        let shoulders = [Bone::LEFT_UPPER_ARM, Bone::RIGHT_UPPER_ARM].map(|b| origin(skel, b));
+        // Bent far up or down, the spine is already where the aim puts it.
+        let lean = by.body * (1.0 - pitch.abs() / 0.9).max(0.0);
+        for (b, angle) in [Bone::SPINE, Bone::CHEST, Bone::UPPER_CHEST]
+            .into_iter()
+            .zip(stance::LEAN)
+        {
+            rotate_global(skel, bone(b), Vector3::RIGHT, angle * lean);
+        }
+        for (clavicle, upper, was, by_side) in [
+            (
+                Bone::LEFT_SHOULDER,
+                Bone::LEFT_UPPER_ARM,
+                shoulders[0],
+                stance::SHOULDERS[0],
+            ),
+            (
+                Bone::RIGHT_SHOULDER,
+                Bone::RIGHT_UPPER_ARM,
+                shoulders[1],
+                stance::SHOULDERS[1],
+            ),
+        ] {
+            let want = was - sit + by_side * by.body;
+            let base = origin(skel, clavicle);
+            let turn = ik::rotation_between(origin(skel, upper) - base, want - base);
+            apply_global_rotation(skel, bone(clavicle), turn);
+            let moved = skel.get_bone_global_pose(bone(upper));
+            skel.set_bone_global_pose(bone(upper), Transform3D::new(moved.basis, want));
+        }
+        // The neck carries the head there; the head keeps facing the aim,
+        // chin tucked and cheek leant to the stock at the character's right.
+        let share = stance::HIP_HEAD + (1.0 - stance::HIP_HEAD) * by.cheek;
+        let want = head.origin - sit + stance::HEAD * (by.body * share);
+        let base = origin(skel, Bone::NECK);
+        let turn = ik::rotation_between(origin(skel, Bone::HEAD) - base, want - base);
+        apply_global_rotation(skel, bone(Bone::NECK), turn);
+        let aim = Basis::from_axis_angle(Vector3::RIGHT, -pitch);
+        let lean = Basis::from_axis_angle(aim * Vector3::BACK, stance::CHEEK * by.cheek)
+            * Basis::from_axis_angle(Vector3::RIGHT, stance::TUCK * by.body);
+        skel.set_bone_global_pose(bone(Bone::HEAD), Transform3D::new(lean * head.basis, want));
+    }
+
+    /// Puts each foot `lift` metres above (or below) where the animation has
+    /// it, with the hips moved by `sit` and lowered further for a foot on
+    /// lower ground, and bends each leg between them.
+    fn plant_feet(
+        &self,
+        skel: &mut Gd<Skeleton3D>,
+        bones: [i32; BONES],
+        lift: [f32; 2],
+        sit: Vector3,
+    ) {
         let bone = |i: usize| bones[i];
         let skel_xform = skel.get_global_transform();
         let to_skel = skel_xform.basis.inverse();
+        let feet =
+            [Bone::LEFT_FOOT, Bone::RIGHT_FOOT].map(|b| skel.get_bone_global_pose(bone(b)).origin);
         let drop = (-lift[0].min(lift[1])).clamp(0.0, MAX_PELVIS_DROP);
-        if drop > 1e-4 {
+        let shift = sit - to_skel * (Vector3::UP * drop);
+        if shift.length_squared() > 1e-8 {
             let hips = skel.get_bone_global_pose(bone(Bone::HIPS));
             skel.set_bone_global_pose(
                 bone(Bone::HIPS),
-                Transform3D::new(hips.basis, hips.origin - to_skel * (Vector3::UP * drop)),
+                Transform3D::new(hips.basis, hips.origin + shift),
             );
         }
         let legs = [
@@ -1090,18 +1211,17 @@ impl SoldierPoser {
             ),
         ];
         let up = (to_skel * Vector3::UP).normalized();
-        for ((upper, lower, foot, toes), lift) in legs.into_iter().zip(lift) {
-            let reach = lift + drop;
-            if reach.abs() < 1e-3 {
-                continue;
-            }
+        for (((upper, lower, foot, toes), lift), was) in legs.into_iter().zip(lift).zip(feet) {
+            let target = was + to_skel * (Vector3::UP * lift);
             let (upper, lower, foot, toes) = (bone(upper), bone(lower), bone(foot), bone(toes));
             let chain = Chain {
                 root: skel.get_bone_global_pose(upper).origin,
                 mid: skel.get_bone_global_pose(lower).origin,
                 end: skel.get_bone_global_pose(foot).origin,
             };
-            let target = chain.end + to_skel * (Vector3::UP * reach);
+            if chain.end.distance_squared_to(target) < 1e-6 {
+                continue;
+            }
             // The knee keeps bending the way it bends now (forward).
             let middle = (chain.root + chain.end) * 0.5;
             let bend = (chain.mid - middle)
