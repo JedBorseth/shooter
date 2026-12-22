@@ -48,9 +48,8 @@ and in, bolt release, charging handle, pump, bolt, shell, and dry fire, cut
 from the library's raw master tracks (24-bit, 192 kHz). That archive is
 3.3 GB; ``layers`` and ``foley`` read only the tracks they need out of it with
 HTTP range requests, checks each against a pinned SHA-256, and keeps them in ``--cache``
-(default ``~/.cache/shooter-weapon-foley``). It also synthesizes the held
-breath in ``audio/foley/``; the rest of that folder comes from
-``tools/sound_design/``.
+(default ``~/.cache/shooter-weapon-foley``). The sounds in ``audio/foley/``
+come from ``tools/sound_design/``.
 
 Then open the Godot editor (or run ``godot --headless --import``) to import the
 new files.
@@ -1268,91 +1267,6 @@ def build_weapon_foley(cache: Path) -> None:
         )
 
 
-# --- Synthesized shared handling layers -----------------------------------------------
-
-FOLEY_DIR = AUDIO / "foley"
-
-
-def pink(rng: np.random.Generator, n: int) -> np.ndarray:
-    spectrum = np.fft.rfft(rng.standard_normal(n))
-    f = np.maximum(np.fft.rfftfreq(n, 1 / FOLEY_RATE), 20.0)
-    return np.fft.irfft(spectrum / np.sqrt(f), n)
-
-
-def breath(rng: np.random.Generator, seconds: float, inhale: bool) -> np.ndarray:
-    """Air through the mouth: noise through two vowel-like resonances (about
-    800 Hz and 2.2 kHz) and a little hiss, rising for an inhale and falling
-    away for an exhale."""
-    n = int(seconds * FOLEY_RATE)
-    noise = pink(rng, n)
-    x = np.zeros(n)
-    for centre, width, amp in (
-        (rng.uniform(700, 900), 0.35, 1.0),
-        (rng.uniform(1_900, 2_400), 0.3, 0.6),
-        (5_500, 0.5, 0.2),
-    ):
-        lo, hi = centre * (1 - width), centre * (1 + width)
-        x += amp * signal.sosfilt(
-            signal.butter(2, (lo, hi), "band", fs=FOLEY_RATE, output="sos"), noise
-        )
-    t = np.linspace(0, 1, n)
-    shape = (
-        np.sin(np.pi * t**0.8) ** 1.5
-        if inhale
-        else np.sin(np.pi * np.minimum(t * 2.5, 1.0) / 2) * np.exp(-t * 2.2)
-    )
-    x *= shape
-    return x / (np.abs(x).max() + 1e-9)
-
-
-def stereo(x: np.ndarray, rng: np.random.Generator, width: float = 0.25) -> np.ndarray:
-    """Mono to stereo with a small, random left-right offset."""
-    pan = rng.uniform(-width, width)
-    return np.stack([x * (1 - pan), x * (1 + pan)], axis=1) * 0.5**0.5
-
-
-SHARED_FOLEY_TAKES = 4
-
-
-def shared_foley() -> dict[str, list[np.ndarray]]:
-    """The held breath, ``SHARED_FOLEY_TAKES`` takes each way."""
-    sounds: dict[str, list[np.ndarray]] = {}
-
-    def add(name: str, make) -> None:
-        base = sum(ord(c) for c in name) * 977
-        sounds[name] = []
-        for i in range(SHARED_FOLEY_TAKES):
-            rng = np.random.default_rng(base + i)
-            x = make(rng)
-            fade = int(0.02 * FOLEY_RATE)
-            x[-fade:] *= np.linspace(1, 0, fade)
-            x = stereo(x / (np.abs(x).max() + 1e-9) * 0.7, rng)
-            sounds[name].append(x)
-
-    # Held breath on a scope: a quick inhale, and the breath let go.
-    add("breath_hold", lambda r: breath(r, r.uniform(0.45, 0.55), inhale=True))
-    add("breath_release", lambda r: breath(r, r.uniform(0.7, 0.85), inhale=False))
-    return sounds
-
-
-def build_shared_foley() -> None:
-    def put(folder: Path, sounds: dict[str, list[np.ndarray]]) -> None:
-        names = {
-            f"{k}_{i}.ogg" for k, v in sounds.items() for i in range(1, len(v) + 1)
-        }
-        # Extra takes of these sounds go; the folder's recorded sounds stay.
-        for kind in sounds:
-            for old in folder.glob(f"{kind}_[0-9]*"):
-                if old.name.removesuffix(".import") not in names:
-                    old.unlink()
-        for kind, takes in sounds.items():
-            for i, take in enumerate(takes, start=1):
-                write(folder / f"{kind}_{i}.ogg", take, ogg=True)
-        print(f"{folder.relative_to(ROOT)}: {', '.join(sorted(sounds))}")
-
-    put(FOLEY_DIR, shared_foley())
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -1381,7 +1295,6 @@ def main() -> None:
         build_layers(args.cache, set(args.only))
     elif args.command == "foley":
         build_weapon_foley(args.cache)
-        build_shared_foley()
     else:
         layered = {gun.key for gun in GUNS}
         paths = [
