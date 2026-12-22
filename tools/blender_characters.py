@@ -256,6 +256,19 @@ def fit_to_skeleton(human, rig, clothes, ual):
 HAND_BONES = ("DEF-hand.", "DEF-f_", "DEF-thumb.")
 
 
+def fold_weights(obj, source: str, target: str):
+    """Moves every vertex's share of one bone onto another."""
+    a = obj.vertex_groups.get(source)
+    if a is None:
+        return
+    b = obj.vertex_groups.get(target) or obj.vertex_groups.new(name=target)
+    for v in obj.data.vertices:
+        w = next((g.weight for g in v.groups if g.group == a.index), 0.0)
+        if w > 0.0:
+            b.add([v.index], w, "ADD")
+    obj.vertex_groups.remove(a)
+
+
 def transfer_weights(obj, mannequin, allowed: tuple[str, ...] | None = None, rigid: str | None = None, smooth: int = 0):
     """The soldier mannequin's weights, from its nearest surface, for everything
     but the hands; MPFB's own weights for the hands and fingers, which are far
@@ -1503,6 +1516,8 @@ def operator_kit(human, clothes, ual) -> list:
         return frames[f"DEF-{name}"][0]
 
     worn = {o["role"]: o for o in clothes if o["role"] in ("uniform", "pants")}
+    # The collar turns with the neck, never with the head.
+    fold_weights(worn["uniform"], "DEF-head", "DEF-neck")
     dressed = gear.Body(list(worn.values()))
     legs = gear.Body([worn["pants"]])
     out = operator.helmet() + operator.headset() + operator.goggles() + operator.face_mask(human) + operator.scarf(dressed, human)
@@ -1518,7 +1533,8 @@ def operator_kit(human, clothes, ual) -> list:
     named = {o.name: o for o in out}
     gear.remove_hidden(named["face_mask"], [named["helmet_shell"], named["goggle_lens"]], 0.06)
     plates = [o for o in out if o.name.startswith(("plate_", "cummerbund"))]
-    gear.remove_hidden(worn["uniform"], plates, 0.03, margin=4)
+    gear.remove_hidden(worn["uniform"], plates, 0.045, margin=3)
+    operator.trim(out)
     for o in out:
         if not o.get("uv_done"):
             gear.unwrap(o)
@@ -1737,7 +1753,7 @@ def main():
     parts = [join_parts(objs, roles) for objs in by_group.values()]
     images = bake_maps(parts, out, config["size"], config.get("ao_samples", 64), config.get("ao_rounds"))
     if baked is not None:
-        blender_hilo.composite(baked, images)
+        blender_hilo.composite(baked, images, mend=bool(spec.get("operator")))
     joined = join_parts(parts, roles)
     parts = [joined]
     export_npz(joined, out / "mesh.npz", roles)

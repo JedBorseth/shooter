@@ -517,9 +517,9 @@ MATERIALS = {
     "rubber": {"colour": GREY, "detail": {"kind": "grain", "scale": 900, "strength": 0.2, "distance": 0.0006}, "roughness": 0.7},
     "polymer": {"colour": (0.05, 0.05, 0.048), "detail": {"kind": "grit", "scale": 500, "strength": 0.15, "distance": 0.0005, "fade": 0.15}, "roughness": 0.5},
     "metal": {"colour": (0.06, 0.06, 0.062), "detail": {"kind": "grit", "scale": 800, "strength": 0.1, "distance": 0.0003, "fade": 0.2}, "roughness": 0.42, "metallic": 0.6},
-    # Mirror-coated lenses: metallic, so they reflect the sky (a smoked grey
-    # mirror) rather than reading as black slabs.
-    "lens": {"colour": (0.2, 0.21, 0.23), "roughness": 0.08, "metallic": 1.0},
+    # Smoked lenses with a faint mirror coat: they pick up the sky's edge, and
+    # stay dark against a light mask.
+    "lens": {"colour": (0.055, 0.06, 0.07), "roughness": 0.12, "metallic": 0.8},
 }
 
 KITS = {
@@ -567,7 +567,7 @@ KITS = {
             # The shirt and trousers settle as cloth while the soldier raises
             # their weapon (tools/blender_garments.py); the boots, gloves, and
             # gear are baked from dense sources too.
-            "garments": {"shirt": {"triangles": 8000}, "trousers": {"triangles": 7500}},
+            "garments": {"shirt": {"triangles": 11000}, "trousers": {"triangles": 9000}},
             "hilo": {"boots": {"faces": 1700, "top": 0.105}, "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
         },
         "density": {"helmet": 1.5, "accent": 1.3, "uniform": 1.25, "gloves": 1.4, "metal": 1.2},

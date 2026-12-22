@@ -287,6 +287,33 @@ def fold_relief(obj, co: np.ndarray, steps: int = 60) -> np.ndarray:
     return ((co - q) * n).sum(axis=1)
 
 
+def relaxed(base, rest: np.ndarray, extra: np.ndarray | None = None) -> np.ndarray:
+    """The cloth with the places where it is crumpled into itself, at the
+    crotch and behind the armpits, smoothed out: left alone they shade as a
+    patch of bright splinters. `extra` marks further places (0 to 1)."""
+    o = hl.duplicate(base, "relaxed")
+    hl.set_coords(o, rest)
+    n = hl.vertex_normals(o)
+    hl.taubin_smooth(o, 12)
+    bad = np.clip((0.6 - (n * hl.vertex_normals(o)).sum(axis=1)) / 0.4, 0.0, 1.0)
+    e = np.zeros(len(o.data.edges) * 2, dtype=np.int64)
+    o.data.edges.foreach_get("vertices", e)
+    a, b = e.reshape(-1, 2).T
+    for _ in range(4):
+        near = bad.copy()
+        np.maximum.at(near, a, bad[b] * 0.85)
+        np.maximum.at(near, b, bad[a] * 0.85)
+        bad = near
+    if extra is not None:
+        bad = np.maximum(bad, extra)
+    hl.set_coords(o, rest)
+    hl.taubin_smooth(o, 40, mask=bad)
+    out = hl.coords(o)
+    bpy.data.objects.remove(o)
+    log(f"{base.name}: {np.mean(bad > 0.3) * 100:.1f}% of the cloth relaxed")
+    return out
+
+
 def finish(base, rest: np.ndarray, pattern: np.ndarray, relief: np.ndarray, shape, name: str, triangles: int, lip: float, dirt=None):
     """The game mesh and its dense source from the settled cloth, carried to
     the rest pose (`rest`): `shape(p, detail)` adds the tailoring, placed on
@@ -392,7 +419,7 @@ def trousers(human, collider, arm, pal, frames: dict, weights, waist: float = 1.
     relief = fold_relief(base, cloth)
 
     def shape(q, dense):
-        disp, rows = wear.trouser_shape(q, None, legs, waist, detail=dense, parts=("features",))
+        disp, rows = wear.trouser_shape(q, None, legs, waist, detail=dense, parts=("features",), pocket_fill=0.6)
         # Bloused over the boot: the leg swells above the hem and hangs over
         # it in stacked rolls, which thin out toward the knee.
         for leg in legs:
@@ -417,9 +444,21 @@ def trousers(human, collider, arm, pal, frames: dict, weights, waist: float = 1.
             k -= mine * 0.20 * np.clip(knee, 0, 1) * grain
             k -= mine * 0.26 * smoothstep(0.33, 0.14, q[:, 2]) * grain
         k -= 0.10 * smoothstep(0.03, 0.10, q[:, 1]) * smoothstep(0.80, 0.88, q[:, 2]) * smoothstep(1.02, 0.95, q[:, 2]) * grain
+        # The crotch, crumpled into itself, lies in its own shade.
+        k -= 0.4 * np.exp(-((q[:, 0] / 0.05) ** 2 + ((q[:, 2] - 0.86) / 0.05) ** 2))
         return np.clip(k, 0.45, 1.0)
 
-    lo, hi = finish(base, unposed(cloth, m, goal), goal, relief, shape, "trousers", triangles, 0.004, dirt)
+    rest = unposed(cloth, m, goal)
+    for leg in legs:
+        # Tapered by hand: the settled thigh is a little full at the outside.
+        t, theta, rho, axis, d = limb_grid(rest, leg, leg.hip)
+        mine = (rest[:, 0] * leg.sign) > 0
+        full = smoothstep(-0.02, 0.13, t) * smoothstep(leg.knee + 0.02, leg.knee - 0.17, t)
+        k = 1.0 - 0.115 * full * (0.6 + 0.4 * np.sin(theta))
+        rest = np.where((mine & (full > 0))[:, None], axis + d * (rho * k)[:, None], rest)
+    crotch = np.exp(-((goal[:, 0] / 0.05) ** 2 + ((goal[:, 2] - 0.86) / 0.06) ** 2))
+    rest = relaxed(base, rest, crotch)
+    lo, hi = finish(base, rest, goal, relief, shape, "trousers", triangles, 0.004, dirt)
     bpy.data.objects.remove(base)
     for o in (lo, hi):
         o["role"] = o["material"] = "pants"
@@ -483,7 +522,18 @@ def shirt(human, collider, arm, pal, frames: dict, weights, hem: float = 1.02, w
     relief = fold_relief(base, cloth)
 
     def shape(q, dense):
-        return wear.shirt_shape(q, None, arms, hem, collar, detail=dense, waist=waist, parts=("torso_folds", "features"))
+        disp, rows = wear.shirt_shape(q, None, arms, hem, collar, detail=dense, waist=waist, parts=("torso_folds", "features"))
+        # Tucked in with slack: the body bunches over the belt in uneven rolls.
+        turn = np.arctan2(q[:, 0], -q[:, 1])
+        up = q[:, 2] + 0.010 * np.sin(2 * turn + 0.7) + 0.006 * np.sin(5 * turn)
+        roll = hl.folds(np.column_stack([up, turn * 0.13, up * 0]), (30.0, 9.0, 1.0), 640)
+        side = np.abs(q[:, 0]) < 0.24
+        low = smoothstep(waist - 0.01, waist + 0.02, q[:, 2]) * smoothstep(1.24, 1.13, q[:, 2]) * side
+        # It hangs over the trousers' waistband and runs on down inside the
+        # belt, so it never parts from it as the back leans.
+        over = 0.014 * smoothstep(waist + 0.06, waist + 0.015, q[:, 2]) * side
+        disp += over + low * (0.007 + np.maximum(0.015 * (roll - 0.35), -0.002))
+        return disp, rows
 
     def dirt(q):
         k = np.ones(len(q))
@@ -493,11 +543,16 @@ def shirt(human, collider, arm, pal, frames: dict, weights, hem: float = 1.02, w
             mine = (q[:, 0] * a.sign) > 0.15
             elbow = np.exp(-(((t - a.elbow) / 0.07) ** 2)) * np.clip(-np.sin(theta) + 0.2, 0, 1)
             k -= mine * (0.2 * np.clip(elbow, 0, 1) + 0.16 * smoothstep(0.09, 0.0, a.cut - t)) * grain
-        return np.clip(k, 0.5, 1.0)
+        # The knit body is a darker cloth than the sleeves.
+        torso = np.abs(q[:, 0]) < np.minimum(0.075 + (1.505 - q[:, 2]) * 0.62, 0.19)
+        return np.clip(k, 0.5, 1.0) * np.where(torso & (q[:, 2] < 1.46), 0.52, 1.0)
 
-    lo, hi = finish(base, unposed(cloth, m, goal), goal, relief, shape, "shirt", triangles, 0.009, dirt)
+    lo, hi = finish(base, relaxed(base, unposed(cloth, m, goal)), goal, relief, shape, "shirt", triangles, 0.009, dirt)
     bpy.data.objects.remove(base)
     for o in (lo, hi):
         o["role"] = o["material"] = "uniform"
-    hi["kind"], hi["contact"], hi["cage"], hi["ray"] = "shirt", 2.0, 0.005, 0.012
+    hi["kind"], hi["contact"], hi["cage"], hi["ray"] = "shirt", 1.4, 0.005, 0.012
+    # The straps ride over the shoulders as the arms move: what they cover at
+    # rest never goes black.
+    hi["ao_floor"] = 0.5
     return lo, hi

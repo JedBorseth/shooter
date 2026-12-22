@@ -803,7 +803,7 @@ class Leg:
 
 
 def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, detail: bool,
-                  parts: tuple[str, ...] = ("ease", "folds", "pose_folds", "features")):
+                  parts: tuple[str, ...] = ("ease", "folds", "pose_folds", "features"), pocket_fill: float = 1.0):
     """How far each point of the smoothed body moves out along its normal to
     become the trousers and, for the high-detail trousers, the panel it is
     on. Combat trousers: ripstop, a waistband with belt loops, a seat with a
@@ -873,7 +873,7 @@ def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, d
         edge = 0.003 if detail else 0.008
         pocket = smoothstep(edge, -edge, d) * on
         fill = np.clip(1.0 - (u / 0.085) ** 2, 0.0, 1.0) * smoothstep(-0.095, 0.07, v)
-        disp += pocket * (0.005 + 0.006 * fill) * X
+        disp += pocket * (0.005 + 0.006 * fill) * X * pocket_fill
         fv = v + 0.07
         fd = rounded_rect(u, fv, 0.078, 0.03, 0.01)
         flap = smoothstep(edge * 0.6, -edge * 0.6, fd) * on

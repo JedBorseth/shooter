@@ -6,14 +6,16 @@ extends SceneTree
 ## animations, IK, and hit zones were measured on); each draws one mesh with one
 ## surface and one material, plus a decimated far mesh for the third-person
 ## kits; triangle budgets hold; a soldier gets its team's atlas material with a
-## per-character kit and face (head shapes as blend shapes); and every kit's
+## per-character kit; the soldier's covered face carries no blend shapes; and every kit's
 ## atlas is compressed.
 ## Run from the repo root:
 ##   godot --headless --path godot --script res://tests/character_models_test.gd
 
 const SOLDIER_TRIANGLES := 48000
 const ARMS_TRIANGLES := 26000
-const SOLDIER_HEAD_SHAPES := 4
+## Every soldier's face is covered (mask, goggles, scarf), so the mesh carries no
+## head shapes: each would cost memory and skinning time for nothing seen.
+const SOLDIER_HEAD_SHAPES := 0
 
 var _failures: PackedStringArray = []
 
@@ -119,8 +121,6 @@ func _run() -> void:
 		_check(
 			body.get_instance_shader_parameter("hidden_parts") != null, "each soldier picks its kit"
 		)
-		# Faces: the soldier's head shapes are blend shapes on the near mesh,
-		# and each soldier picks one with a skin tone (palette.rs HEAD_TONES).
 		_check(
 			body.get_blend_shape_count() == SOLDIER_HEAD_SHAPES,
 			(

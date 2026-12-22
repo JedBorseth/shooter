@@ -110,9 +110,12 @@ def sweep(name: str, path, width: float, thick: float, role: str, material: str,
                 across.append(sx)
                 outward.append(sy)
         faces = gear.grid_faces(len(ts), len(sec), closed=True)
+        if not dense and thick < 0.006:
+            # The underside of a strap lies on what it is sewn to.
+            faces = [f for k, f in enumerate(faces) if k % len(sec) != len(sec) - 1]
         if closed:
             last = (len(ts) - 1) * len(sec)
-            faces += [(last + i, last + (i + 1) % len(sec), (i + 1) % len(sec), i) for i in range(len(sec))]
+            faces += [(last + i, last + (i + 1) % len(sec), (i + 1) % len(sec), i) for i in range(len(sec) - (not dense and thick < 0.006))]
         else:
             faces += [tuple(reversed(range(len(sec)))), tuple(range((len(ts) - 1) * len(sec), len(ts) * len(sec)))]
         obj = gear.new_object(name + ("_high" if dense else ""), verts, faces, role, material, **props)
@@ -430,10 +433,10 @@ def helmet() -> list:
         path = [on_shell(sx * math.radians(d), z, 0.003)[0] for d, z in ((9, 1.797), (22, 1.796), (36, 1.79), (50, 1.782))]
         out.append(vest.cord(f"bungee_{sx}", path, 0.0021, segments=4, rigid=HEAD))
     # The battery box at the back, and its cable over the crown.
-    p, n = on_shell(math.pi, 1.795, 0.0)
+    p, n = on_shell(math.pi, 1.782, 0.0)
     fr = Matrix((Vector((-1, 0, 0)), -n, Vector((-1, 0, 0)).cross(-n))).transposed()
-    out.append(soft_box("battery_box", p + n * 0.013, (0.086, 0.03, 0.052), 0.009, "webbing", "cordura", frame=fr, shape=sagged(0.003, 0.0, 15),
-                        detail=nylon(15, velcro=(-0.028, 0.028, -0.012, 0.012)), cuts=(2, 1, 2), seed=15, rigid=HEAD))
+    out.append(soft_box("battery_box", p + n * 0.008, (0.082, 0.021, 0.048), 0.007, "webbing", "cordura", frame=fr, shape=sagged(0.003, 0.0, 15),
+                        detail=nylon(15, velcro=(-0.028, 0.028, -0.012, 0.012)), cuts=(1, 1, 1), seed=15, rigid=HEAD))
     path = []
     for k in range(8):
         t = k / 7
@@ -556,6 +559,7 @@ def goggles() -> list:
         return surface(a * (1 - k), v * (1 - k), -0.0005 + 0.0015 * k)
 
     lens = patch("goggle_lens", pane, (20, 3), (0.36, 0.08), "visor", "lens", c + Vector((0, 0.02, EYE_Z)), cap=True, crease=180, step=0.004, unroll=False, rigid=HEAD)
+    drop(lens, dense_only=True)  # clear plastic: its colour is the lens material's
     out.append(lens)
     for sx in (-1, 1):
         def strap(t, sx=sx):
@@ -583,7 +587,9 @@ def face_mask(human, triangles: int = 900) -> list:
     hides: the features soften under it, creases run from the nose and the
     corners of the mouth, and a seam runs over the bridge of the nose."""
     co = hl.coords(human)
-    keep = (co[:, 2] > 1.475) & (np.abs(co[:, 0]) < 0.105) & (co[:, 2] < 1.80)
+    # It ends inside the scarf, above where the neck widens into shoulders
+    # that move with the arms.
+    keep = (co[:, 2] > 1.56) & (np.abs(co[:, 0]) < 0.105) & (co[:, 2] < 1.80)
     base = hl.copy_faces(human, keep, "mask_base")
     # Loose shells inside the head (the mouth, the eye sockets) go.
     largest_piece(base)
@@ -1007,7 +1013,7 @@ def shoulder_strap(body, sx: int, seed: int):
         return (0.0008 * tape + 0.0016 * web - 0.0010 * tack + 0.0012 * crease) * smoothstep(0.0, 0.006, ends)
 
     return sweep(f"shoulder_strap_{sx}", smoothed(path, 20, passes=3), 0.056, 0.011, "vest", "molle", detail=pad, low=9, seed=seed,
-                 bones=["DEF-spine.003", "DEF-shoulder"])
+                 fixed=["DEF-spine.003=0.5", f"DEF-shoulder.{'L' if sx > 0 else 'R'}=0.5"])
 
 
 def cummerbund(body, name: str, z: float, sx: int, seed: int):
@@ -1121,11 +1127,29 @@ def belt(body, z: float = 0.995) -> list:
     return out
 
 
-def drop(obj):
-    """Removes a game mesh and its dense partner."""
+def trim(parts: list):
+    """Deletes the faces of pieces that move as one which lie against each
+    other (the backs of pouches, the plate under them): never seen."""
+    groups: dict[str, list] = {}
+    for o in parts:
+        key = o.get("rigid") or ("plates" if list(o.get("fixed", [])) == PLATES else None)
+        if key:
+            groups.setdefault(key, []).append(o)
+    for group in groups.values():
+        whole = [(o, hl.duplicate(o, "cover")) for o in group if len(o.data.polygons) > 8]
+        for o, own in whole:
+            gear.remove_hidden(o, [c for _, c in whole if c is not own], 0.012)
+        for _, c in whole:
+            bpy.data.objects.remove(c)
+
+
+def drop(obj, dense_only: bool = False):
+    """Removes a game mesh and its dense partner (or only that)."""
     for pair in [q for q in vest.PAIRS if q[0] is obj]:
         vest.PAIRS.remove(pair)
         bpy.data.objects.remove(pair[1])
+    if dense_only:
+        return
     bpy.data.objects.remove(obj)
 
 
@@ -1184,11 +1208,16 @@ def holster(body, hip: Vector, knee: Vector) -> list:
         a = 2 * math.pi * t
         o = hip + down * 0.115
         d = side * math.cos(a) + u * math.sin(a)
-        if math.cos(a) > -0.35:
-            q = body.surface(o + d * 0.17, -d, o + d * 0.09, distance=0.17)
-        else:  # from inside, clear of the other leg
-            q = body.surface(o, d, o + d * 0.09, distance=0.13)
-        return q + d * 0.004, d
+        # Over the highest fold under the strap's width; the smoothing below
+        # draws the loop in a little.
+        far = 0.0
+        for c in (o + down * h for h in (-0.014, -0.005, 0.005, 0.014)):
+            if math.cos(a) > -0.35:
+                q = body.surface(c + d * 0.17, -d, c + d * 0.09, distance=0.17)
+            else:  # from inside, clear of the other leg
+                q = body.surface(c, d, c + d * 0.09, distance=0.13)
+            far = max(far, (q - c).dot(d))
+        return o + d * (far + 0.006), d
 
     out.append(sweep("leg_strap", smoothed(leg_strap, 28, closed=True), 0.031, 0.0032, "webbing", "strap", detail=webbing(), low=18, seed=126,
                      closed=True, rigid=rigid))
@@ -1270,7 +1299,7 @@ def knee_pads(body, knees: dict) -> list:
             return 0.0009 * tape - 0.0013 * quilt
 
         out.append(vest.shell(f"knee_wing_{s}", fn, (-arc * 0.07, arc * 0.07), (lo, hi), 0.036, (8, 6), 0.007, 0.002, "webbing", "cordura",
-                              lambda q, c=centre: q - c, detail=wing, seed=130, offset=1.0, rigid=f"DEF-shin.{s}"))
+                              lambda q, c=centre: q - c, detail=wing, seed=130, offset=1.0, bones=[f"DEF-shin.{s}", f"DEF-thigh.{s}"]))
         lo, hi, arc2 = -0.074, 0.030, 0.74
         fn2 = grid(arc2, lo, hi, 0.0105, 0.009)
 
@@ -1288,7 +1317,7 @@ def knee_pads(body, knees: dict) -> list:
             return 0.0016 * step - 0.0025 * groove + 0.0018 * np.exp(-((u / 0.009) ** 2))
 
         out.append(vest.shell(f"knee_cap_{s}", fn2, (-arc2 * 0.07, arc2 * 0.07), (lo, hi), 0.028, (7, 6), 0.007, 0.0025, "webbing", "plastic",
-                              lambda q, c=centre: q - c, detail=cap, seed=133, offset=1.0, rigid=f"DEF-shin.{s}"))
+                              lambda q, c=centre: q - c, detail=cap, seed=133, offset=1.0, bones=[f"DEF-shin.{s}", f"DEF-thigh.{s}"]))
         for k, h in enumerate((0.05, -0.07)):
             def strap(t, h=h):
                 a = 1.0 + (2 * math.pi - 2.0) * t
@@ -1310,10 +1339,12 @@ def arm_bands(body, shoulders: dict) -> list:
         centre = shoulder + (elbow - shoulder) * 0.62
         v = axis.cross(UP)
 
-        def wrap(t, centre=centre, v=v):
+        def wrap(t, centre=centre, v=v, axis=axis):
             a = 2 * math.pi * t
             d = UP * math.cos(a) + v * math.sin(a)
-            return body.surface(centre + d * 0.13, -d, centre + d * 0.06) + d * 0.0012, d
+            # Over the highest fold under the band's width.
+            r = max((body.surface(c + d * 0.13, -d, c + d * 0.06) - c).dot(d) for c in (centre + axis * h for h in (-0.02, -0.01, 0, 0.01, 0.02)))
+            return centre + d * (r + 0.004), d
 
         def cloth(p, u, v_, edge, outer, rows):
             rows[:, RIB] = 0.6

@@ -84,16 +84,16 @@ pub fn colour(team: Team, role: &str) -> Color {
     let rgb = |r, g, b| Color::from_rgb(r, g, b);
     match (team, role) {
         // Allies: tan combat shirt and trousers, a darker coyote carrier and
-        // ranger-green webbing, so the kit reads apart from the shirt.
-        (Team::Allies, "uniform") => rgb(0.6, 0.53, 0.4),
-        (Team::Allies, "pants") => rgb(0.5, 0.45, 0.34),
+        // olive-drab webbing, so the kit reads apart from the shirt.
+        (Team::Allies, "uniform") => rgb(0.58, 0.512, 0.386),
+        (Team::Allies, "pants") => rgb(0.51, 0.46, 0.345),
         (Team::Allies, "gloves") => rgb(0.24, 0.21, 0.17),
         (Team::Allies, "boots") => rgb(0.46, 0.38, 0.28),
-        (Team::Allies, "mask") => rgb(0.5, 0.46, 0.36),
+        (Team::Allies, "mask") => rgb(0.41, 0.375, 0.285),
         (Team::Allies, "scarf") => rgb(0.53, 0.47, 0.34),
         (Team::Allies, "helmet") => rgb(0.52, 0.46, 0.34),
-        (Team::Allies, "vest") => rgb(0.43, 0.375, 0.27),
-        (Team::Allies, "webbing") => rgb(0.34, 0.355, 0.265),
+        (Team::Allies, "vest") => rgb(0.47, 0.41, 0.3),
+        (Team::Allies, "webbing") => rgb(0.43, 0.4, 0.29),
         (Team::Allies, "accent") => rgb(0.16, 0.56, 1.0),
         // Enemies: charcoal shirt and trousers, near-black kit, and a lighter
         // helmet so the head reads apart from the body.

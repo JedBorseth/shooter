@@ -114,9 +114,9 @@ mod stance {
     use godot::prelude::Vector3;
 
     /// The hips sit back and down over planted feet, which bends the knees.
-    pub const HIPS: Vector3 = Vector3::new(0.0, -0.016, -0.015);
+    pub const HIPS: Vector3 = Vector3::new(0.0, -0.022, -0.019);
     /// The spine, chest, and upper chest each lean forward by this.
-    pub const LEAN: [f32; 3] = [0.06, 0.05, 0.04];
+    pub const LEAN: [f32; 3] = [0.074, 0.061, 0.046];
     /// Where the shoulders go from where the animation has them: (left,
     /// right). The firing shoulder comes up furthest, to the stock.
     pub const SHOULDERS: [Vector3; 2] = [

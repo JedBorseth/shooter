@@ -1388,10 +1388,44 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
     return result
 
 
-def composite(baked: dict[str, np.ndarray], images: dict[str, bpy.types.Image]):
+def boxed(a: np.ndarray, r: int) -> np.ndarray:
+    """The image averaged over (2r+1)-texel squares."""
+    for ax in (0, 1):
+        ends = [np.repeat(np.take(a, [k], ax), r + (k == 0), ax) for k in (0, -1)]
+        c = np.cumsum(np.concatenate([ends[0], a, ends[1]], ax), axis=ax, dtype=np.float64)
+        n = a.shape[ax]
+        a = (np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), ax) - np.take(c, np.arange(n), ax)) / (2 * r + 1)
+    return a
+
+
+def mended(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """A baked normal map without what draped cloth leaves in it: lone texels
+    that hit the inside of a fold or a seam's crack take their neighbours'
+    median, and places where most do (cloth crumpled into itself at the
+    crotch and armpits) are smoothed out."""
+    n = image[..., :3] * 2 - 1
+    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+    steps = [(y, x) for r in (2, 4) for y in (-r, 0, r) for x in (-r, 0, r)]
+    mid = np.median(np.stack([np.roll(n, s, (0, 1)) for s in steps]), axis=0)
+    mid /= np.maximum(np.linalg.norm(mid, axis=2, keepdims=True), 1e-6)
+    odd = ((n * mid).sum(axis=2) < 0.72) & mask
+    crumpled = np.clip((boxed(odd.astype(np.float64), 6) - 0.12) / 0.15, 0, 1)[..., None]
+    out = np.where(odd[..., None], mid, n)
+    smooth = boxed(out * mask[..., None], 6) / np.maximum(boxed(mask[..., None].astype(np.float64), 6), 1e-6)
+    out = out * (1 - crumpled) + (smooth * 0.6 + np.array([0, 0, 0.4])) * crumpled
+    out /= np.maximum(np.linalg.norm(out, axis=2, keepdims=True), 1e-6)
+    result = image.copy()
+    result[mask, :3] = (out * 0.5 + 0.5)[mask]
+    log(f"mended {odd.mean() * 100:.2f}% of the normal map")
+    return result
+
+
+def composite(baked: dict[str, np.ndarray], images: dict[str, bpy.types.Image], mend: bool = False):
     """Replaces the kit's regular bakes with the high-to-low bakes wherever a
     game glove or sleeve owns the texels."""
     mask = baked["mask"]
+    if mend:
+        baked["normal"] = mended(baked["normal"], mask)
     for name, _ in PASSES:
         img = images[name]
         a = read_pixels(img)
