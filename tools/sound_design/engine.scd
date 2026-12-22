@@ -67,6 +67,20 @@
 		Out.ar(20, sig);
 		Out.ar(22, sig * wet);
 	}),
+	// A slice of a stereo recording, straight to the output.
+	SynthDef(\stereo, { |buf, start, dur, gain = 1, hp = 20, lp = 20000, att = 0.002, rel = 0.05,
+		low = 0, lowHz = 150, high = 0, highHz = 3500, speed = 1|
+		var env = EnvGen.ar(
+			Env([0, 1, 1, 0], [att, (dur - att - rel).max(0.001), rel], [\sin, \lin, \sin]),
+			doneAction: 2);
+		var sig = PlayBuf.ar(2, buf, BufRateScale.kr(buf) * speed,
+			startPos: start * BufSampleRate.kr(buf));
+		sig = HPF.ar(HPF.ar(sig, hp), hp);
+		sig = LPF.ar(LPF.ar(sig, lp), lp);
+		sig = BLowShelf.ar(sig, lowHz, 1, low);
+		sig = BHiShelf.ar(sig, highHz, 1, high);
+		Out.ar(0, LeakDC.ar(sig * gain * env));
+	}),
 	// The wet share of every layer through a measured space.
 	SynthDef(\space, { |spectrum, level = 1|
 		Out.ar(20, PartConv.ar(In.ar(22), ~fft, spectrum, level));
@@ -95,8 +109,7 @@
 // `finish`: dur, space (an impulse response's key), spaceDb, and the \finish
 // controls.
 ~render = { |name, layers, finish|
-	var score = Score.new, osc = ~out +/+ name ++ ".osc", wav = ~out +/+ name ++ ".wav";
-	var buffers = IdentityDictionary.new, next = 0, opts, lead = 0.02, end;
+	var score = Score.new, buffers = IdentityDictionary.new, next = 0, lead = 0.02, end;
 	finish = finish ? ();
 	~defs.do { |d| score.add([0, [\d_recv, d.asBytes]]) };
 	layers.do { |l|
@@ -129,12 +142,33 @@
 		] ++ l.select { |v, k|
 			#[hp, lp, att, rel, punch, low, lowHz, high, highHz, drive, wet, glide].includes(k) }.getPairs]);
 	};
-	score.add([end + lead, [\c_set, 0, 0]]);
+	~write.(score, name, end + lead, 1);
+};
+
+// Renders one stereo take from stereo recordings: no hits to line up, so `at`
+// is when a slice starts, and `db` is its gain. `start`, `dur`, `speed`, `hp`,
+// `lp`, `low`, `lowHz`, `high`, `highHz`, `att` and `rel` as in ~render.
+~bed = { |name, layers, dur|
+	var score = Score.new;
+	~defs.do { |d| score.add([0, [\d_recv, d.asBytes]]) };
+	layers.do { |l, i|
+		score.add([0, [\b_allocRead, i, ~src +/+ l.src ++ ".wav"]]);
+		score.add([l[\at] ? 0, [\s_new, \stereo, 2000 + i, 0, 0,
+			\buf, i, \start, l.start, \dur, l.dur, \gain, (l.db ? 0).dbamp
+		] ++ l.select { |v, k|
+			#[hp, lp, att, rel, low, lowHz, high, highHz, speed].includes(k) }.getPairs]);
+	};
+	~write.(score, name, dur, 2);
+};
+
+// Runs a score without a sound card.
+~write = { |score, name, end, channels|
+	var osc = ~out +/+ name ++ ".osc", wav = ~out +/+ name ++ ".wav";
+	score.add([end, [\c_set, 0, 0]]);
 	score.sort;
 	score.writeOSCFile(osc);
-	opts = "-o 1 -i 0 -m 262144 -z 64 -R 0 -l 1";
-	("scsynth -N % _ % % WAV float % > /dev/null".format(
-		osc.shellQuote, wav.shellQuote, ~rate, opts)).systemCmd;
+	("scsynth -N % _ % % WAV float -o % -i 0 -m 524288 -z 64 -R 0 -l 1 > /dev/null".format(
+		osc.shellQuote, wav.shellQuote, ~rate, channels)).systemCmd;
 	File.delete(osc);
 	("rendered " ++ name).postln;
 };

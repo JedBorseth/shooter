@@ -1,0 +1,67 @@
+# What beds.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.harbour]
+id = 342878
+user = "Pfannkuchn"
+title = "Distant harbour noise in a windy night, Hamburg Landungsbrücken"
+file = "342878_627541"
+sha256 = "31439dfa9e30ec4faa10935952ee7bd7523bb7e523e2f0b22ca3df5f16d83955"
+stereo = true
+
+[sources.basin]
+id = 413334
+user = "flood-mix"
+title = "Baltimore Harbor with Distant Industrial Ambience"
+file = "413334_7723777"
+sha256 = "e65764bbe29874470b85c352899f0bda899137abe1e08aa567251ac1c9080d5b"
+stereo = true
+
+[sources.warehouse]
+id = 427861
+user = "leonelmail"
+title = "Roomtone Warehouse Fans Vents Large"
+file = "427861_4437257"
+sha256 = "e20d31bc1aaa56167543f0e86d7b002aa2340f774d55d1748ab8a19b5b126967"
+stereo = true
+
+[sources.aircon]
+id = 872238
+user = "Filmscore"
+title = "Industrial Air Conditioner Unit 2"
+file = "872238_843915"
+sha256 = "3ae57a0a3d8b8833b13b84aa32b64f7d2bc2d93bdee0c3fb0c2dce8eb69ac0a1"
+
+[sources.transformer]
+id = 349688
+user = "thaighaudio"
+title = "070916 Machine room transformer hum 1.wav"
+file = "349688_2205380"
+sha256 = "5403847c9df0b0a6f9492a858c9497750a09241c9df545883e33e41861ef4a17"
+[sets.day]
+path = "ambience/day"
+lufs = -30.3
+single = true
+loop = 5.0
+play_db = -15.0
+
+[sets.interior]
+path = "ambience/interior"
+lufs = -32.0
+single = true
+loop = 4.0
+play_db = -14.0
+
+[sets.hum]
+path = "ambience/hum"
+lufs = -22.6
+single = true
+loop = 2.0
+play_db = -8.0
+
+[sets.buzz]
+path = "ambience/buzz"
+lufs = -23.4
+single = true
+loop = 1.0
+play_db = -20.0

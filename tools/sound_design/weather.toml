@@ -1,0 +1,50 @@
+# What weather.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.yard]
+id = 572331
+user = "Ramil_SFX"
+title = "Wind Gust.wav"
+file = "572331_3657391"
+sha256 = "76a4ebb422637983dedf92b53e201d02bbcdb4b757357408433602092852438e"
+stereo = true
+
+[sources.grass]
+id = 656680
+user = "Kinoton"
+title = "Heavy Wind, Through Grass & Bushes"
+file = "656680_2247456"
+sha256 = "071cb9ba7f78e5610f1b699bc17b6037a8008e88be9f8803176010c408d23b8b"
+stereo = true
+
+[sources.storm]
+id = 876000
+user = "SignatureSoundsOrg"
+title = "Storm_Boelo_Heavy_Wind_Gusts_3"
+file = "876000_19205925"
+sha256 = "5eb2bffff82371599ed94be2bb6627ee0d8cd03a2c5d53b5fbe7394256b4f7b9"
+stereo = true
+
+[sources.gangway]
+id = 715631
+user = "TRP"
+title = "130312 creaking boat stairs metal, harbourfront, Toronto"
+file = "715631_97550"
+sha256 = "ec83c19daec4f7a240b333d17ba1889b87e6b49534be4617a77f85953771dccb"
+[sets.gust]
+path = "ambience/gust"
+lufs = -23.5
+longest = 6.0
+rise = 1.0
+fade = 2.0
+play_db = -12.0
+gap = 6.0
+
+[sets.creak]
+path = "ambience/creak"
+lufs = -25.0
+longest = 1.8
+fade = 0.4
+play_db = -20.0
+gap = 2.5
+was = "ambience/debris"

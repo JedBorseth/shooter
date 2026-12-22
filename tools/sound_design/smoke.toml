@@ -1,0 +1,23 @@
+# What smoke.scd is made of, and how its set is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.extinguisher]
+id = 561328
+user = "RamonFranch"
+title = "Extintor en taller.wav"
+file = "561328_12280480"
+sha256 = "c202d5cbef598c4e8d37aa4924180bc4495128b994e4a6adc418344200bf4d82"
+
+[sources.hose]
+id = 708043
+user = "mycompasstv"
+title = "air compressor hose"
+file = "708043_3902754"
+sha256 = "f4a95f5e7c8b0d4f7a61bed433d67361abd43fbf13b151609c176292ea162880"
+[sets.smoke_hiss]
+path = "equipment/smoke_hiss"
+lufs = -31.0
+longest = 3.6
+fade = 1.2
+play_db = -2.0
+gap = 4.0
