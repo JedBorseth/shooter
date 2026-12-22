@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "godot" / "assets" / "characters"
@@ -522,6 +522,12 @@ MATERIALS = {
     "lens": {"colour": (0.055, 0.06, 0.07), "roughness": 0.12, "metallic": 0.8},
 }
 
+def knit_torso(p: np.ndarray) -> np.ndarray:
+    """Points of the combat shirt inside its raglan seams (as in
+    blender_garments.shirt), in glTF's axes."""
+    return (np.abs(p[:, 0]) < np.minimum(0.075 + (1.505 - p[:, 1]) * 0.62, 0.19)) & (p[:, 1] < 1.46)
+
+
 KITS = {
     "soldier": {
         "spec": {
@@ -576,6 +582,9 @@ KITS = {
         # BodyFar, past FAR_DISTANCE in rig.rs: about a fifth of the triangles.
         "far_ratio": 0.2,
         "meshes": {"Body": None},
+        # The combat shirt's knit body is the mask's darker, greyer cloth; in
+        # the sleeves' tan it read as a bare waist between carrier and belt.
+        "recolour": [("uniform", "mask", knit_torso)],
     },
     # The first-person arms: modelled gloves and cloth-simulated sleeves with
     # high-detail sources baked onto them (tools/blender_hilo.py), and a
@@ -678,6 +687,28 @@ def load_parts(work: Path, name: str = "mesh.npz") -> list[dict]:
     return parts
 
 
+def recoloured(parts: list[dict], rules: list[tuple]) -> tuple[list[dict], list[tuple]]:
+    """Gives part of a role's cloth another role's team colour: each rule is
+    (role, new role, test on triangle centres). Returns the parts and, for the
+    atlas, (new role, UV triangles)."""
+    painted = []
+    for role, new, test in rules:
+        out = []
+        for part in parts:
+            tri = part["indices"].reshape(-1, 3)
+            chosen = test(part["positions"][tri].mean(axis=1)) if part["role"] == role else np.zeros(len(tri), dtype=bool)
+            for mask, r in ((~chosen, part["role"]), (chosen, new)):
+                if mask.any():
+                    used, index = np.unique(tri[mask], return_inverse=True)
+                    cut = {k: part[k][used] for k in ("positions", "normals", "tangents", "uvs", "weights")}
+                    morphs = {k: None if part[k] is None else part[k][:, used] for k in ("morph_pos", "morph_nrm")}
+                    out.append({**part, **cut, **morphs, "role": r, "indices": index.reshape(-1, 3)})
+            if chosen.any():
+                painted.append((new, part["uvs"][tri[chosen]]))
+        parts = out
+    return parts, painted
+
+
 def skin_texel_scale(parts: list[dict]) -> float | None:
     """Metres of skin per atlas unit, for `SKIN_DETAIL_SCALE` in
     rust/game/src/character/palette.rs (tiles of the 5 cm skin detail per
@@ -710,10 +741,11 @@ def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: P
     w.save(path)
 
 
-def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None) -> None:
+def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None, painted: list[tuple] = ()) -> None:
     """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM.
     `tones` scales a role's detail, for cloth that must read darker than its
-    palette colour."""
+    palette colour. `painted` triangles take their new role (`recoloured`),
+    centred on their own middle tone."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
@@ -728,6 +760,15 @@ def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = No
         mean = MIDTONES.get(role) or float(np.median(lum[mask]))
         detail = np.clip(lum[mask] / max(mean, 1e-4) * 0.5 * (tones or {}).get(role, 1.0), 0.0, 1.0)
         linear[mask] = detail[:, None]
+    for role, triangles in painted:
+        size = albedo.shape[0]
+        canvas = Image.new("L", (size, size))
+        draw = ImageDraw.Draw(canvas)
+        for uv in triangles:
+            draw.polygon([(float(u) * size, float(v) * size) for u, v in uv], fill=255, outline=255)
+        mask = np.asarray(canvas) > 0
+        detail = lum[mask] / max(float(np.median(lum[mask])), 1e-4) * 0.5 * (tones or {}).get(role, 1.0)
+        linear[mask] = np.clip(detail, 0.0, 1.0)[:, None]
     out_dir.mkdir(parents=True, exist_ok=True)
     save_rgb(linear_to_srgb(linear), out_dir / f"{name}_albedo.png")
     shutil.copy(work / "normal.png", out_dir / f"{name}_normal.png")
@@ -794,19 +835,20 @@ def main() -> None:
         work = args.cache / "work" / name
         if not args.reuse:
             work = bake_kit(name, kit, args.cache, args.ual1, assets)
-        parts = load_parts(work)
+        rules = kit.get("recolour", [])
+        parts, painted = recoloured(load_parts(work), rules)
         out_dir = OUT / name
         meshes = {}
         for mesh_name, select in kit["meshes"].items():
             meshes[mesh_name] = parts if select is None else select(parts)
         if kit.get("far_ratio"):
             # Past 15 m a face's shape does not show: no blend shapes there.
-            meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in load_parts(work, "mesh_far.npz")]
+            meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in recoloured(load_parts(work, "mesh_far.npz"), rules)[0]]
         write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb")
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
-        write_textures(name, work, out_dir, kit.get("tones"))
+        write_textures(name, work, out_dir, kit.get("tones"), painted)
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")
         build_animations(Gltf(args.ual2), UAL2_ANIMATIONS, OUT / "animations" / "ual2.glb")
