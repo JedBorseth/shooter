@@ -50,8 +50,41 @@ const DESCRIPTIONS := {
 		+ " controllers. Menus and pause work with both."
 	),
 	&"mouse_sensitivity": "How far the view turns for each movement of the mouse.",
+	&"sprint_mode":
+	(
+		"Toggle: a press starts a sprint, and it runs until you stop. Hold: you sprint while"
+		+ " the button is down. Through a scope the button always holds your breath."
+	),
+	&"crouch_mode":
+	(
+		"Toggle: a press crouches and another stands; hold it to drop to prone. Hold: you"
+		+ " crouch while the button is down, and prone has its own key. Both slide from a sprint."
+	),
+	&"aim_mode":
+	(
+		"Hold: the sights are up while the button is down. Toggle: each press raises or"
+		+ " lowers them; sprinting or switching weapon lowers them too."
+	),
 	&"ads_sensitivity":
-	"Turn speed while aiming down sights, as a share of your normal sensitivity.",
+	(
+		"Turn speed while aiming down iron sights and red dots, as a share of your normal"
+		+ " sensitivity. It is already matched to the zoom at 1.00."
+	),
+	&"scope_sensitivity":
+	(
+		"The same through a scope or the ACOG. It is already matched to the zoom at 1.00;"
+		+ " lower it to aim finer from far away."
+	),
+	&"stick_ads_sensitivity":
+	(
+		"Look speed while aiming down iron sights and red dots, as a share of your normal"
+		+ " look speed. It is already matched to the zoom at 1.00."
+	),
+	&"stick_scope_sensitivity":
+	(
+		"The same through a scope or the ACOG. It is already matched to the zoom at 1.00;"
+		+ " lower it to aim finer from far away."
+	),
 	&"invert_mouse_y": "Moving the mouse forward looks down instead of up.",
 	&"stick_sensitivity_level": "How fast the right stick turns the view. Each step is 20% faster.",
 	&"stick_deadzone":
@@ -85,8 +118,16 @@ const DESCRIPTIONS := {
 		+ " and makes targets smaller. Your weapon keeps its own field of view, so it never"
 		+ " stretches."
 	),
+	&"aimed_fov":
+	(
+		"Affected: your sights keep the wide view you picked, so targets stay small and"
+		+ " recoil looks lighter. Independent: every sight zooms as it does at 80°, whatever"
+		+ " your field of view."
+	),
+	&"brightness":
+	"How bright the world is. 50 is as the maps were lit. The HUD and menus do not change.",
 	&"fullscreen": "Fill the screen instead of running in a window.",
-	&"vsync": "Match frames to the display to stop tearing. Adds a little input delay.",
+	&"vsync": "Match frames to the display to stop tearing. Adds input delay; off is quicker.",
 	&"max_fps": "Cap the frame rate to keep the machine cooler and quieter.",
 	&"graphics_quality":
 	(
@@ -120,6 +161,13 @@ const DESCRIPTIONS := {
 	),
 	&"hud_scale": "Size of the HUD's corner pieces: health, ammo, score, minimap, and feeds.",
 	&"hud_opacity": "How solid the HUD is. The crosshair and hit markers stay as they are.",
+	&"crosshair_style":
+	(
+		"Dynamic opens and closes with your spread, so it shows where shots can land. Static"
+		+ " holds still. Dot is a single point."
+	),
+	&"crosshair_colour": "It still turns red on an enemy.",
+	&"crosshair_size": "How big the crosshair is. Hit markers stay as they are.",
 	&"minimap_rotates":
 	"The minimap turns as you do, so you always face up. Off keeps north at the top.",
 	&"bindings":
@@ -149,14 +197,14 @@ const BIND_DESCRIPTIONS := {
 	&"move_right": "Step to the right.",
 	&"jump": "Jump. At a ledge or a low wall, jump to climb over it.",
 	&"sprint": "Sprint. Crouch while sprinting to slide.",
-	&"crouch": "Crouch, or slide while sprinting. Hold it to drop to prone.",
+	&"crouch": "Crouch, or slide while sprinting. With Crouch on Toggle, hold it to go prone.",
 	&"prone": "Drop flat to the ground, or get back up.",
 	&"fire": "Fire your weapon.",
 	&"aim": "Aim down your weapon's sights.",
 	&"reload": "Reload your weapon.",
 	&"melee": "A quick melee strike.",
 	&"lethal": "Throw your lethal grenade.",
-	&"tactical": "Throw your tactical grenade: a flashbang or a smoke.",
+	&"tactical": "Throw your tactical grenade: a smoke, or a flashbang where it is allowed.",
 	&"weapon_1": "Switch to your primary weapon.",
 	&"weapon_2": "Switch to your secondary weapon.",
 	&"interact": "Pick up weapons and use objectives, such as planting or defusing the bomb.",
@@ -165,5 +213,4 @@ const BIND_DESCRIPTIONS := {
 	&"scoreboard": "Hold to show the scoreboard.",
 	&"chat": "Send a message to everyone in the match.",
 	&"team_chat": "Send a message to your team.",
-	&"refill_ammo": "Refill your ammo. Testing Area only.",
 }

@@ -132,6 +132,8 @@ static var managed := true
 ## How much colour the picture keeps: 1 at full health, 0 when it has drained
 ## (scripts/lens.gd follows the player's health).
 static var _vitality := 1.0
+## The Brightness setting as a gain on the picture: 1 as the maps were lit.
+static var _brightness := 1.0
 ## Eye adaptation, in stops of exposure over what the map's look was graded at.
 static var _adaptation := 0.0
 ## The scene of the map whose environment arrived last.
@@ -314,6 +316,7 @@ static func adopt(node: Node, preset: int) -> void:
 				env.adjustment_saturation = 1.0
 			authored["saturation"] = env.adjustment_saturation
 			authored["contrast"] = env.adjustment_contrast
+			authored["brightness"] = env.adjustment_brightness
 			# Eye adaptation (scripts/eye_adaptation.gd) scales this.
 			authored["exposure"] = env.tonemap_exposure
 			_authored[id] = authored
@@ -417,6 +420,18 @@ static func set_vitality(tree: SceneTree, vitality: float) -> void:
 	if absf(vitality - _vitality) < 0.004 and (vitality < 1.0) == (_vitality < 1.0):
 		return
 	_vitality = vitality
+	_grade_all(tree)
+
+
+## Sets the Brightness setting, 0 to 100: each end is half a stop from the
+## middle, applied by the tonemap pass, so it costs nothing. The HUD and menus
+## are drawn after it and keep their own.
+static func set_brightness(tree: SceneTree, brightness: float) -> void:
+	_brightness = pow(2.0, (brightness - 50.0) / 100.0)
+	_grade_all(tree)
+
+
+static func _grade_all(tree: SceneTree) -> void:
 	for node: Node in tree.get_nodes_in_group(&"graphics_adopted"):
 		if node is WorldEnvironment:
 			var env := (node as WorldEnvironment).environment
@@ -429,5 +444,6 @@ static func _apply_vitality(env: Environment, authored: Dictionary) -> void:
 	# values): turning them on in mid-fight would make the renderer build a
 	# new tonemap shader, a hitch at the worst moment.
 	env.adjustment_enabled = true
+	env.adjustment_brightness = authored["brightness"] * _brightness
 	env.adjustment_saturation = authored["saturation"] * lerpf(0.22, 1.0, _vitality)
 	env.adjustment_contrast = authored["contrast"] * lerpf(1.12, 1.0, _vitality)

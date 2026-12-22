@@ -21,10 +21,15 @@ saving, and the ranges.
 | Setting | Values (default) | What it does | Call of Duty |
 | --- | --- | --- | --- |
 | Input device | Keyboard & mouse, Controller (the controller if one is connected at first launch) | The device that plays; the other is locked out of play | CoD takes both at once; locking is a project decision |
+| Sprint | Toggle, Hold (Toggle) | Toggle: a press starts it. Hold: it lasts while the button is down, and picks up again by itself after a shot or a corner | Sprint/Tactical Sprint Behavior |
+| Crouch | Toggle, Hold (Toggle) | Hold: down while the button is, and it never drops to prone (prone has its own key) | Crouch Behavior |
+| Aim down sights | Hold, Toggle (Hold) | Toggle: each press raises or lowers the sights; a sprint, a weapon switch, and death lower them | Aim Down Sight Behavior |
 | Mouse sensitivity | 0.1 to 5 (1.00) | Turn per mouse movement | Mouse Sensitivity |
-| Aim sensitivity | 0.3 to 2× (1.00×) | Turn speed aiming down sights, as a share of the above | ADS Sensitivity Multiplier |
+| Aim sensitivity | 0.3 to 2× (1.00×) | Turn speed aiming down unmagnified sights, as a share of the above, on top of the zoom's own scaling (Relative, in Call of Duty's terms) | ADS Sensitivity Multiplier, Low Zoom |
+| Scope sensitivity | 0.3 to 2× (1.00×) | The same through a scope or the ACOG (sights that show less than 60% of the view) | ADS Sensitivity Multiplier, High Zoom |
 | Invert mouse Y | off | | Invert Vertical Look |
 | Look speed | 1 to 14 (7) | Right stick turn speed; each step 20% faster, level 6 turning at the base 200° a second across and 150° up and down. Each level shows its band (Very low to Very high) | Horizontal/Vertical Stick Sensitivity (Black Ops Cold War onward, 1 to 14) |
+| Aim sensitivity, Scope sensitivity | 0.3 to 2× (1.00×) | As the mouse's two, for the right stick | ADS Sensitivity Multiplier, Low and High Zoom |
 | Aim response curve | Standard, Linear, Dynamic (Standard) | Standard raises deflection to the curve strength; Linear turns in step with the stick; Dynamic is an S-curve (smoothstep), fine at first and quick through the middle (`look::StickResponse`) | Aim Response Curve Type |
 | Curve strength | 1 to 3 (2.00) | The Standard curve's exponent | our own extra |
 | Right stick deadzone | 2 to 30% (10%) | Radial inner deadzone of the look stick | Right Stick Min |
@@ -37,6 +42,10 @@ saving, and the ranges.
 
 The controller heading shows the connected controller's name, or that none
 is connected.
+
+Hold and toggle are this machine's business: `rust/game/src/button_modes.rs`
+turns the player's fingers into the presses the simulation expects, so the
+server, prediction, and the movement rules are the same for everyone.
 
 ### Input device
 
@@ -124,7 +133,6 @@ The table below is the default layout.
 | Scoreboard | Tab | Back |
 | Pause | Esc | Start |
 | Chat, team chat | Enter, Y | |
-| Refill ammo (Testing Area) | T | |
 
 The movement and weapon rules behind each are in [movement.md](movement.md)
 and [weapons.md](weapons.md).
@@ -134,13 +142,20 @@ and [weapons.md](weapons.md).
 | Setting | Values (default) | What it does | Call of Duty |
 | --- | --- | --- | --- |
 | Field of view | 80 to 120° (102°) | Horizontal field of view at 16:9; the weapon keeps its own, so it never stretches | Field of View |
-| Fullscreen | off | Fill the screen instead of a window | Display Mode |
-| VSync | on | Match frames to the display | VSync |
+| Aimed field of view | Affected, Independent (Affected) | Affected: sights zoom from the player's own view. Independent: they zoom from 80°, the same for everyone. Look speed follows whichever shows | ADS Field of View (Independent by default there; most ranked players pick Affected) |
+| Brightness | 0 to 100 (50) | The world's brightness, half a stop either way, in the tonemap pass (free); the HUD and menus keep theirs | Brightness |
+| Fullscreen | on | Fill the screen instead of a window | Display Mode |
+| VSync | off | Match frames to the display; costs input delay | VSync (competitive players turn it off) |
 | Frame rate limit | Unlimited, 60, 120, 144, 165, 240 (Unlimited) | Cap the frame rate | Custom Frame Rate Limit |
 | Graphics preset | Low, Medium, High (Medium) | Shadows, lighting, and effects in one choice; picking one also sets the render scale (77% on Low, native above) | Quality Presets |
 | Render scale | 50, 59, 67, 77, 85%, Native | Draws the 3D world at that share of the window and upscales it (FSR 1 on Low, FSR 2 above); the HUD stays sharp | Render Resolution and upscaling |
 | Motion blur | off | Blurs fast camera turns | World and Weapon Motion Blur |
 | Lens effects | off | Vignette, a little film grain, sun flare, and dirt on the lens | Film Grain |
+
+Motion blur, film grain, the vignette, lens dirt, and VSync are off and
+fullscreen is on out of the box, as competitive players set Call of Duty. A
+settings file saved before these were the defaults moves to them once
+(`godot/scripts/settings_upgrade.gd`); everything else in it is kept.
 
 What each preset changes, and the frame budget it is held to, is in
 [performance.md](performance.md) (`godot/scripts/graphics.gd`).
@@ -168,6 +183,9 @@ only while Subtitles is on. The buses are in [audio.md](audio.md).
 | Team colours | Default, Protanopia, Deuteranopia, Tritanopia (Default) | Your side's and the enemy's colour everywhere they appear: match bar, kill feed, scoreboard, minimap, objective markers, mode HUDs, chat (`godot/scripts/ui/team_colours.gd`) | Color Customization, HUD Color Palette (protanopia, deuteranopia, tritanopia) |
 | HUD size | 80 to 125% (100%) | Scales the corner pieces (health, ammo, match bar, minimap, kill feed, points, prompts) about the screen corner each is anchored to, margins included (`Settings.fit_hud`) | HUD size / Magnified HUD preset (Black Ops 6) |
 | HUD opacity | 30 to 100% (100%) | Fades the same pieces; the crosshair, hit markers, and damage indicators keep theirs | Black Ops 6 has crosshair and minimap opacity; one slider here |
+| Crosshair | Dynamic, Static, Dot (Dynamic) | Dynamic opens with the weapon's real spread; Static holds still; Dot is a single point | Crosshair options (static or dynamic) and Center Dot |
+| Crosshair colour | White, Green, Cyan, Yellow, Pink (White) | It still turns red on an enemy, so no red is offered | Crosshair colour |
+| Crosshair size | 50 to 200% (100%) | The crosshair only; hit markers keep theirs | |
 | Rotate minimap | on | The minimap turns with the player, who always faces up; off keeps north at the top | Minimap Shape and Rotation |
 
 The palettes: Default is blue against red. Protanopia and deuteranopia keep a

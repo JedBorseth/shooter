@@ -8,6 +8,7 @@ mod audio;
 mod body;
 mod build_info;
 mod bullets;
+mod button_modes;
 mod character;
 mod convert;
 mod effects;

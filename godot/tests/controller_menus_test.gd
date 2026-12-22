@@ -144,6 +144,13 @@ func _options() -> void:
 		device is OptionButton and device.name == "InputDevice",
 		"down moves from the tabs to the first setting, the input device"
 	)
+	for row: String in ["sprint", "crouch", "aim"]:
+		await _press(JOY_BUTTON_DPAD_DOWN)
+		var choice := _focused() as OptionButton
+		_check(
+			choice != null and choice == menu.get("_choices")[StringName(row + "_mode")],
+			"then hold or toggle for %s" % row
+		)
 	await _press(JOY_BUTTON_DPAD_DOWN)
 	var slider := _focused() as HSlider
 	_check(slider != null, "down again reaches the first slider")
