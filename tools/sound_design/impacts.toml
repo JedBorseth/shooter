@@ -1,0 +1,120 @@
+# What impacts.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.targets]
+id = 675951
+user = "craigsmith"
+title = "S31-15 Shooting gallery; hitting metal targets.wav"
+file = "675951_2524442"
+sha256 = "f5c679121a6a35c76859b4be1672748f9ddb54dd6ad675321dd0ff4bcc16118b"
+
+[sources.sheet]
+id = 806649
+user = "rosshutton"
+title = "Sheet Metal Impacts"
+file = "806649_14713830"
+sha256 = "a7dde6145246de1a1c9172b88747e577cd68b48d516ffcacb5e5acf9cff9ac8b"
+
+[sources.stone]
+id = 858891
+user = "xtra1"
+title = "Stone on Stone Hit"
+file = "858891_18963922"
+sha256 = "451059091a71baee0a89531ab24ca285d723bd03c3c5abaa220dc46af847ee75"
+
+[sources.rocks]
+id = 567701
+user = "Nox_Sound"
+title = "Foley_Rocks_Stones_Impacts_Mono.wav"
+file = "567701_9250976"
+sha256 = "544c4fd1b2dc88bee5411c863d31f079e9975ab57e0f651967ed4ce542395db7"
+
+[sources.mallet]
+id = 342888
+user = "oscaraudiogeek"
+title = "Metal Mallet hits cement ground, muffled ring"
+file = "342888_5117035"
+sha256 = "a5808e910abc62255e9285a82ce296017ae6e3863f4961f2bdcec523c1de80e6"
+
+[sources.gravel]
+id = 179341
+user = "lolamadeus"
+title = "Gravel Impacts and Falls.wav"
+file = "179341_544580"
+sha256 = "ab12f78a09983cad95d242c474fec3734ad5106bd9ddb1a1836edb66afc2ca0f"
+
+[sources.pebbles]
+id = 569746
+user = "Sheyvan"
+title = "Gravel Stone Dirt Debris Falling Small 1 13"
+file = "569746_3248005"
+sha256 = "888ee4fd7d4f0b46f092a654861d454b0cfdec6522d90df99a95b722190dbf13"
+
+[sources.shovel]
+id = 675977
+user = "craigsmith"
+title = "S04-30 Digging with shovel; poking ground.wav"
+file = "675977_2524442"
+sha256 = "ef7e487140b1bbb0aa5c0da86e5f67307def2e3ad8b33ca7f6f0f97a9b57268b"
+
+[sources.sandbags]
+id = 543699
+user = "200221-WeanBekker"
+title = "Heavy sand impacts.wav"
+file = "543699_11072224"
+sha256 = "6ab33ae95d9e160e508590c464963f82306dab1eac58ea4cde934cb13bf40c95"
+
+[sources.axe]
+id = 753925
+user = "xkeril"
+title = "Axe chopping wood"
+file = "753925_13504080"
+sha256 = "1dee838b9d194f36892b0bb4cf755b733455b626ff9911a8ab3bb4cf6a3aa8a0"
+
+[sources.panel]
+id = 400654
+user = "LampEight"
+title = "Wood panel board debris sharp impact hard"
+file = "400654_706234"
+sha256 = "89814abf88767dced512d88fce64e56447105b8b44a906447c380c60f3ca5f19"
+
+[sources.splinters]
+id = 873248
+user = "harrisonlace"
+title = "WOODBrk_Layered Cracking Thin Plywood Board Splinters x 7"
+file = "873248_9839964"
+sha256 = "21e297238f634a907061a44a0db8db4ede3c473fcc60502729c90da54b269935"
+
+[sources.armorer]
+id = 393732
+user = "jackthemurray"
+title = "AR15 M4 Gun Hardware Magazine Movement Sounds"
+file = "393732_5618682"
+sha256 = "ed97e7f463b2d91c20ecaaf674d13554ac6e6966c6eac1c8134679d3105eb8a1"
+[sets.hit_metal]
+path = "impacts/metal"
+lufs = -19.0
+longest = 0.6
+fade = 0.12
+play_db = -8.0
+
+[sets.hit_concrete]
+path = "impacts/concrete"
+lufs = -23.0
+longest = 0.5
+fade = 0.1
+play_db = -8.0
+
+[sets.hit_dirt]
+path = "impacts/dirt"
+lufs = -22.0
+longest = 0.4
+fade = 0.1
+play_db = -8.0
+
+[sets.hit_wood]
+path = "impacts/wood"
+lufs = -22.7
+longest = 0.4
+fade = 0.1
+play_db = -8.0

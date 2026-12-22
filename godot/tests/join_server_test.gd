@@ -6,6 +6,11 @@ extends SceneTree
 ## both addresses are kept as recent servers, newest first; and that
 ## leaving returns to Join Server with them listed. Exits non-zero on failure.
 ##
+## It loads the map on a loading thread, as a player joining does, and Godot
+## 4.7.2 loses a small object for each `preload` in a script compiled there (an
+## empty project with 40 of them loses 35 to 39; on the main thread, none).
+## Allows error: ObjectDB instances were leaked
+##
 ##   cd rust && cargo build -p shooter-game
 ##   godot --headless --path godot --script res://tests/join_server_test.gd
 

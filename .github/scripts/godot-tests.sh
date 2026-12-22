@@ -15,11 +15,15 @@
 # A run also fails, and gets no second try, when its output holds a script
 # error, a Rust panic, or a crash, whatever its exit status: a script error ends
 # the function it happens in, so every check after it is skipped while the test
-# still reports success, and a crash at exit is one a player gets on quitting. A
-# test that causes a script error on purpose names it in its own file, one line
-# for each, with text the error's line holds:
+# still reports success, and a crash at exit is one a player gets on quitting.
+# Anything still in memory at exit fails it too: a node made and neither freed
+# nor added to the tree leaks again on every map load. Run the test with
+# --verbose to see what leaked. A test that causes a script error on purpose
+# names it in its own file, one line for each, with text the error's line holds:
 #   ## Expects error: Invalid call. Nonexistent function 'oops'
-# The run then fails if that error does not appear.
+# The run then fails if that error does not appear. One that only may appear,
+# because the engine is at fault, is named the same way, with the reason:
+#   ## Allows error: ObjectDB instances were leaked
 #
 # Fixed-rate tests run several at a time (GODOT_TEST_JOBS, default half the
 # CPUs, at most 3). Real-time tests run beside them in two lanes, each one test
@@ -105,9 +109,10 @@ label_of() {
 }
 
 # Errors that fail a run on their own: GDScript's, godot-rust's panics, the Rust
-# runtime giving up, and Godot's crash handler (this process's, or a server the
-# test started).
+# runtime giving up, Godot's crash handler, and what Godot counts as left over
+# when it exits (this process's, or a server the test started).
 BROKEN='SCRIPT ERROR:|\[panic |fatal runtime error|crashed with signal'
+BROKEN+='|were leaked|leaked at exit|still in use at exit'
 
 # Lists in $logs/$1.broken what went wrong in test $1's output beside its
 # checks. Its exit status is $2.
@@ -122,6 +127,9 @@ find_broken() {
       found+=$'\n'"expected error never happened: $expected"
     fi
   done < <(sed -n 's/^## Expects error: //p' "godot/tests/${names[$i]}.gd")
+  while IFS= read -r expected; do
+    [[ -n $expected ]] && found=$(grep -vF -- "$expected" <<<"$found")
+  done < <(sed -n 's/^## Allows error: //p' "godot/tests/${names[$i]}.gd")
   # 124 and 137 are this script's own time limit; other statuses past 128 are
   # signals.
   if [[ $status -gt 128 && $status -ne 137 ]]; then

@@ -28,11 +28,11 @@ from events placed modulo the loop length, so it repeats without a seam:
     uv run tools/build_world_audio.py mode-stings
     uv run tools/build_world_audio.py charge
 
-``bullets`` synthesizes what a passing or landing round sounds like, seeded:
-supersonic cracks (an N-wave shock and its reflections), subsonic whizzes (a
-Doppler-swept whistle), ricochets, and impact takes 4-8 for every surface,
-layered over the recorded takes 1-3 (debris grains, a ring for metal and tile,
-a short reflection tail), plus new grass, tile, gravel, and carpet sets.
+``bullets`` synthesizes, seeded, the supersonic cracks (an N-wave shock and its
+reflections), glass impact takes 4-8 over the recorded takes 1-3, and the grass,
+tile, gravel, and carpet impacts over a recorded hit (debris grains, a ring for
+tile, a short reflection tail). Whizzes, ricochets, and the other impacts are
+recordings (``tools/sound_design``).
 
 ``player`` synthesizes the feedback and body sounds, seeded: hit, headshot,
 and kill markers (a dry tick, a struck-helmet ring, a thump and short ding),
@@ -290,7 +290,7 @@ def ambience() -> None:
         write_loop(name, build(np.random.default_rng(seed), seconds))
 
 
-# --- Bullets: cracks, whizzes, ricochets, and layered impacts ------------------
+# --- Bullets: cracks and layered impacts --------------------------------------
 
 BULLETS = AUDIO / "bullets"
 
@@ -350,55 +350,6 @@ def crack(rng: np.random.Generator) -> np.ndarray:
     fade = int(0.04 * RATE)
     out[-fade:] *= np.linspace(1, 0, fade)
     return normalized(out, 0.95)
-
-
-def whiz(rng: np.random.Generator) -> np.ndarray:
-    """A subsonic round (pistol, SMG, buckshot) passing: no shock, just the
-    turbulent whistle of the bullet, rising as it comes and falling as it
-    goes (Doppler), loudest at the closest point."""
-    seconds = rng.uniform(0.32, 0.42)
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    centre = rng.uniform(0.14, 0.2)
-    width = rng.uniform(0.035, 0.055)
-    shape = np.exp(-(((t - centre) / width) ** 2))
-    # Pitch falls through the pass: 1/(1 - v cos) with the angle sweeping.
-    f_hi, f_lo = rng.uniform(2_400, 3_200), rng.uniform(800, 1_100)
-    f = f_lo + (f_hi - f_lo) * (1 - 1 / (1 + np.exp(-(t - centre) / (width * 0.6))))
-    noise = rng.standard_normal(n)
-    # A time-varying band-pass, in blocks.
-    out = np.zeros(n)
-    block = 256
-    zi = None
-    for a in range(0, n, block):
-        sos = signal.butter(2, (f[a] * 0.7, f[a] * 1.4), "band", fs=RATE, output="sos")
-        if zi is None:
-            zi = signal.sosfilt_zi(sos) * 0
-        out[a : a + block], zi = signal.sosfilt(sos, noise[a : a + block], zi=zi)
-    tone = np.sin(2 * np.pi * np.cumsum(f * 0.9) / RATE)
-    out = normalized(out, 1.0) + 0.3 * tone
-    out *= shape
-    return normalized(out, 0.85)
-
-
-def ricochet(rng: np.random.Generator) -> np.ndarray:
-    """A bullet glancing off and spinning away: a hard ping, then a falling,
-    wobbling whine as the tumbling fragment leaves."""
-    seconds = rng.uniform(0.5, 0.75)
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    f0, f1 = rng.uniform(3_200, 4_200), rng.uniform(1_400, 2_000)
-    wobble = 1 + 0.04 * np.sin(2 * np.pi * rng.uniform(5, 9) * t)
-    f = (f0 * (f1 / f0) ** (t / seconds)) * wobble
-    phase = 2 * np.pi * np.cumsum(f) / RATE
-    whine = np.sin(phase) + 0.35 * np.sin(2.01 * phase) + 0.15 * rng.standard_normal(n)
-    whine = bandpass(whine, 900, 7_000)
-    swell = np.minimum(t / 0.03, 1.0) * np.exp(-t / (seconds * 0.45))
-    ping = bandpass(rng.standard_normal(n), 2_500, 9_000) * env_decay(n, 0.003)
-    out = 0.8 * normalized(whine * swell, 1.0) + normalized(ping, 1.0)
-    fade = int(0.05 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.8)
 
 
 def grains(
@@ -473,36 +424,10 @@ def impact_layers(surface: str, base: np.ndarray | None, rng: np.random.Generato
     if base is not None:
         b = pitched_48(base, rng.uniform(0.9, 1.1))[:n]
         hit[: len(b)] += normalized(b, 1.0)
-    if surface == "concrete":
-        hit += 0.5 * normalized(grains(rng, n, 15, 0.08, 2_000, 9_000, 0.004), 1)
-        hit += 0.3 * normalized(bandpass(rng.standard_normal(n), 300, 2_000) * env_decay(n, 0.01), 1)
-        hit += room_tail(hit, rng, 0.3, -20, 5_000)
-    elif surface == "tile":
+    if surface == "tile":
         hit += 0.5 * normalized(modal(rng, n, [2_600, 3_900, 5_300], 0.03), 1)
         hit += 0.5 * normalized(grains(rng, n, 10, 0.06, 2_500, 10_000, 0.003), 1)
         hit += room_tail(hit, rng, 0.35, -18, 6_000)
-    elif surface == "metal":
-        hit += 0.7 * normalized(
-            modal(
-                rng,
-                n,
-                [
-                    rng.uniform(900, 1_400),
-                    rng.uniform(2_300, 3_000),
-                    rng.uniform(4_200, 5_200),
-                ],
-                0.15,
-            ),
-            1,
-        )
-        hit += room_tail(hit, rng, 0.5, -16, 6_000)
-    elif surface == "wood":
-        hit += 0.45 * normalized(grains(rng, n, 10, 0.07, 800, 4_000, 0.006), 1)
-        hit += 0.4 * normalized(modal(rng, n, [rng.uniform(250, 400), rng.uniform(700, 900)], 0.03), 1)
-        hit += room_tail(hit, rng, 0.35, -20, 3_000)
-    elif surface == "dirt":
-        hit += 0.6 * normalized(lowpass(rng.standard_normal(n), 1_200) * env_decay(n, 0.03), 1)
-        hit += 0.5 * normalized(grains(rng, n, 18, 0.18, 500, 3_500, 0.008), 1)
     elif surface == "grass":
         hit = lowpass(hit, 3_500)
         hit += 0.6 * normalized(lowpass(rng.standard_normal(n), 900) * env_decay(n, 0.025), 1)
@@ -532,11 +457,7 @@ def pitched_48(x: np.ndarray, ratio: float) -> np.ndarray:
 
 # Which recorded set a new surface starts from.
 IMPACT_BASE = {
-    "concrete": "concrete",
     "tile": "concrete",
-    "metal": "metal",
-    "wood": "wood",
-    "dirt": "dirt",
     "grass": "dirt",
     "gravel": "dirt",
     "carpet": "dirt",
@@ -550,8 +471,10 @@ def write_ogg(path: Path, x: np.ndarray) -> None:
 
 
 def bullets() -> None:
-    """Cracks, whizzes, and ricochets in audio/bullets/, and impact takes 4-8
-    (and new grass, tile, gravel, and carpet sets) in audio/impacts/."""
+    """Cracks in audio/bullets/, and in audio/impacts/
+    glass takes 4-8 and the grass, tile, gravel, and carpet sets. Concrete,
+    metal, dirt, and wood, and whizzes and ricochets, are recordings
+    (build_sound_design.py)."""
     BULLETS.mkdir(parents=True, exist_ok=True)
     for i in range(1, 7):
         rng = np.random.default_rng(7_000 + i)
@@ -562,10 +485,7 @@ def bullets() -> None:
             RATE,
             subtype="PCM_16",
         )
-        write_ogg(BULLETS / f"whiz_{i}.ogg", whiz(np.random.default_rng(7_100 + i)))
-    for i in range(1, 5):
-        write_ogg(BULLETS / f"ricochet_{i}.ogg", ricochet(np.random.default_rng(7_200 + i)))
-    print(f"  {BULLETS.relative_to(REPO)}: 6 cracks, 6 whizzes, 4 ricochets")
+    print(f"  {BULLETS.relative_to(REPO)}: 6 cracks")
     for surface, base_key in IMPACT_BASE.items():
         bases = [read48(IMPACTS / f"{base_key}_{k}.ogg") for k in (1, 2, 3)] if base_key else []
         # Sets that are new start their numbering at 1; the old ones keep 1-3.
@@ -948,7 +868,7 @@ def main() -> None:
         help="extracted Kenney Impact Sounds folder",
     )
     sub.add_parser("ambience")
-    sub.add_parser("bullets", help="bullet cracks, whizzes, ricochets, and layered impacts")
+    sub.add_parser("bullets", help="bullet cracks and layered impacts")
     sub.add_parser("player", help="hit and kill markers, health, and body sounds")
     sub.add_parser("stings", help="match stings and world one-shots")
     sub.add_parser("mode-stings", help="halftime sting")

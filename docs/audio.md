@@ -134,6 +134,11 @@ when a mix has been running since the frame before, and only then. On macOS
 Godot plays one silent buffer if a mix starts at the instant something else
 holds the audio lock; the fence holds it for about a microsecond a frame.
 
+On quitting, `audio::stop_mixer` waits for three mixes (about 40 ms, at most
+250) after the scene is gone. The mixer frees a stopped sound only once it has
+faded it out, and the engine shuts down without waiting, so every sound playing
+at that moment used to stay in memory with its recording.
+
 Sounds that wait to arrive wait in bounded queues: other players' gunfire at
 the speed of sound (8 per player), bullet sounds at the bullet's speed (16),
 and slapback (4).
@@ -263,7 +268,7 @@ Another player's shot then only gets quieter with distance (LUFS over its loudes
 | Layer | What it is |
 | --- | --- |
 | `mid`, `far` | Real recordings from down the range, for other players' fire at distance (`layers`). |
-| `hollow` | The ring of a nearly empty magazine, synthesized (`mech`): over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
+| `hollow` | A nearly empty magazine: a real empty gun's bolt or slide running (an M16, an Uzi, a Browning Hi-Power, a Ruger 10/22, at each gun's own speed), over the faint real ring of an empty steel clip (`tools/sound_design/low_mag.scd`; nobody had listened to it when it merged). It plays over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
 
 `layers` skips the near layers of a four-space gun and keeps its close layer and
 tails; `mech` writes no mechanical layer for one (the action is in its
@@ -362,8 +367,13 @@ library's 3.3 GB archive with HTTP range requests, checks each against a pinned
 SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
 no two weapons share a voice (`FOLEY` in the tool). The shared layers (aim in
-and out, draw, holster, inspect, pouch, held breath, and the knife's swing and
-strike) are synthesized into `assets/audio/foley/`.
+and out, draw, holster, inspect, pouch, held breath) are synthesized into
+`assets/audio/foley/`.
+
+The knife is recorded (`tools/sound_design/knife.scd`). The swing is a thin rod
+whipped through the air over an arm's heavier whoosh; the strike is a blow to a
+body, a blade going into something wet, and the crisp front of a real knife
+cutting. Nobody had listened to them when they merged.
 
 Other players' hands are heard too, from the same recordings at their position,
 on the WeaponFoley bus, out to 16 m (`RELOAD_RANGE`):
@@ -490,7 +500,7 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   than 2 m from the shooter, plays at the closest point when the bullet gets
   there (850 m/s for rifle rounds, 330 m/s otherwise): a crack for supersonic
   rounds (an N-wave shock, its reflections, and a late slap), a whiz for
-  pistols, the 9 mm SMGs, and buckshot (a Doppler-swept whistle), louder the
+  pistols, the 9 mm SMGs, and buckshot, louder the
   closer it passes. It calls `suppress(strength)` on group `lens`, weaker for
   subsonic rounds, so the picture closes in with the sound.
 - **Impact.** Within 40 m of the listener, an impact plays at the hit from the
@@ -498,11 +508,23 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   tile ricochet 15% of the time. The local player's own impacts use the same
   pool.
 
-`tools/build_world_audio.py bullets` synthesizes the cracks, whizzes, and
-ricochets, and impact takes 4 to 8 for every surface over the recorded takes 1
-to 3. The flesh set is real: `tools/build_steps_and_hits.py` layers a punch's
-slap, a fist into dough (the wet part), and a low punch's thud, lined up on
-their onsets, into a short thwack (-22 LUFS).
+`tools/build_world_audio.py bullets` synthesizes the cracks: a shock wave is
+simple enough to draw. Whizzes and ricochets are recordings
+(`tools/sound_design/bullets.scd`): a whip's tip passing a microphone with a
+fly-by or a fishing rod's edge on it, and real rifle ricochets with a closer
+one's strike on the front. Both fall in pitch as they go. Nobody had listened to
+them when they merged.
+
+Metal, concrete, dirt, and wood impacts are recordings
+(`tools/sound_design/impacts.scd`): a snap a few milliseconds long, the body of
+what was hit, and what falls off it. Metal starts from real rounds into a
+shooting gallery's steel targets. Its ring sits about 15 dB under the strike, so
+a burst into a container is a row of hits and not one held note. Nobody had
+listened to these four when they merged. Tile, glass, grass, gravel, and carpet
+still put synthesized debris over a recorded hit. The flesh set is real:
+`tools/build_steps_and_hits.py` layers a punch's slap, a fist into dough (the
+wet part), and a low punch's thud, lined up on their onsets, into a short thwack
+(-22 LUFS).
 
 ## Room sound, occlusion, and direction
 

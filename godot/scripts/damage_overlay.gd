@@ -76,10 +76,9 @@ func _process(delta: float) -> void:
 	_vignette.visible = intensity > 0.002 or hit > 0.002
 
 
-## Whether the dead player watches through a camera other than their own.
+## Whether the dead player sees through a teammate's eyes.
 func _watching() -> bool:
-	var camera := get_viewport().get_camera_3d()
-	return camera != null and player != null and camera != player.get_node_or_null(^"Camera")
+	return player != null and player.has_method("in_killcam") and player.in_killcam()
 
 
 ## The vignette's strength at a health fraction, `beat` (0 to 1) into a

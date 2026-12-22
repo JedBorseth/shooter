@@ -1228,6 +1228,15 @@ impl FpsPlayer {
         combat.lethals = combat.lethals.saturating_add(2).min(4).max(combat.lethals);
     }
 
+    /// Draws the first-person arms as they are behind a magnified optic (its
+    /// lens cut out of them), or as usual again. For the match warm-up: the
+    /// arms' shader is the largest of a match, and the first ACOG or
+    /// riflescope to come up otherwise compiles it there.
+    #[func]
+    fn rehearse_lens(on: bool) {
+        crate::character::palette::clip_first_person_lens(on);
+    }
+
     /// Gives this weapon now, as if taken from a rack (tests and debugging).
     #[func]
     fn give_weapon(&mut self, key: GString) -> bool {
@@ -1472,13 +1481,15 @@ impl FpsPlayer {
 
     /// Online: shows a killcam's frame (the killer's eyes and weapon), or
     /// with `None` goes back to our own view. Our fallen body hides while
-    /// the killcam's own copy of us is drawn.
-    pub(crate) fn set_killcam(&mut self, view: Option<KillcamView>) {
+    /// a `replay` draws its own copy of us; it stays while we watch a
+    /// teammate's live view.
+    pub(crate) fn set_killcam(&mut self, view: Option<KillcamView>, replay: bool) {
         let was = self.killcam.is_some();
         self.killcam = view;
         if was != view.is_some() {
             if let Some(rig) = &mut self.own_body
                 && rig.is_instance_valid()
+                && replay
             {
                 rig.set_visible(!view.is_some() && !self.state.alive());
             }

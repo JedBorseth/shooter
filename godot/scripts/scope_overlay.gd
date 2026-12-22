@@ -25,9 +25,7 @@ const SETTLE := 9.0
 
 var player: Node = null
 
-var _lens := ColorRect.new()
 var _material := ShaderMaterial.new()
-var _glint := ColorRect.new()
 var _glint_material := ShaderMaterial.new()
 var _eye := Vector2.ZERO
 var _last_look := Vector2.ZERO
@@ -38,18 +36,20 @@ var _open := 1.0
 func _ready() -> void:
 	_material.shader = LENS
 	_material.set_shader_parameter(&"radius", RADIUS)
-	_lens.material = _material
-	_lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lens.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_lens.show_behind_parent = true
-	add_child(_lens)
+	var lens := ColorRect.new()
+	lens.material = _material
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lens.show_behind_parent = true
+	add_child(lens)
 	_glint_material.shader = GLINT
 	_glint_material.set_shader_parameter(&"radius", RADIUS)
-	_glint.material = _glint_material
-	_glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glint.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_glint.show_behind_parent = true
-	add_child(_glint)
+	var glint := ColorRect.new()
+	glint.material = _glint_material
+	glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glint.show_behind_parent = true
+	add_child(glint)
 
 
 func _process(delta: float) -> void:
