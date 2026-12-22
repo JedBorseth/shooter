@@ -1,0 +1,143 @@
+extends SceneTree
+## Headless test of what a hiccup costs (docs/netcode.md, "Stalls"): starts a
+## dedicated server process, joins it through 30 ms each way with jitter and
+## 2% loss, freezes the server for 0.2, 0.6 and 2 seconds while the player
+## keeps walking, and checks after each that
+##
+## - the inputs waiting on the server drain back to where they were within two
+##   seconds, instead of making every later shot arrive late;
+## - the player is not pulled back: every input the client played is run.
+##
+## A client that freezes instead must recover the same way.
+## Freezing a process takes `kill`, so Windows skips the test.
+## Run from the repo root: godot --headless --path godot --script res://tests/server_stall_test.gd
+
+const REMOTE_PLAYER_SCENE := preload("res://scenes/remote_player.tscn")
+## Seconds of wall time the server process gets to start and let us join.
+const JOIN_SECONDS := 90.0
+## Seconds the queue gets to drain, and how far above its usual depth it may
+## then be.
+const DRAIN_SECONDS := 2.0
+const DRAIN_SLACK := 6
+
+## A port per process, so test runs in parallel on one machine don't meet.
+var _port := 30000 + OS.get_process_id() % 20000
+var _failures: PackedStringArray = []
+var _server_pid := -1
+var _client: NetClient
+var _player: FpsPlayer
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if OS.get_name() == "Windows":
+		print("server stall test: skipped, no way to freeze a process here")
+		quit(0)
+		return
+	var args := PackedStringArray(
+		["--headless", "--path", ProjectSettings.globalize_path("res://")]
+	)
+	args.append_array(["--", "--server", "--map", "arena", "--port", str(_port)])
+	args.append_array(["--query-port", "-1", "--auto-start"])
+	_server_pid = OS.create_process(OS.get_executable_path(), args)
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	for node_name in ["Targets", "Sentry"]:
+		main.get_node(node_name).free()
+	_player = main.get_node("Player") as FpsPlayer
+	_client = NetClient.new()
+	_client.address = "127.0.0.1"
+	_client.port = _port
+	_client.player_path = _player.get_path()
+	_client.remote_player_scene = REMOTE_PLAYER_SCENE
+	_client.player_name = "Tester"
+	_client.latency_ms = 30.0
+	_client.jitter_ms = 5.0
+	_client.loss_percent = 2.0
+	main.add_child(_client)
+	var deadline := Time.get_ticks_msec() + int(JOIN_SECONDS * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		if _client.is_joined() and _client.match_info().phase == "playing":
+			break
+		await physics_frame
+	_check(_client.is_joined(), "client joins the server")
+	if not _client.is_joined():
+		_finish()
+		return
+	await _seconds(2.0)
+	var usual := await _standing(1.0)
+	print("server stall: %d inputs on their way normally" % usual)
+	for stall: float in [0.2, 0.6, 2.0]:
+		await _stall(stall, usual)
+	# This game freezes: the engine plays a few of the missed ticks and drops
+	# the rest, so there is nothing to drain.
+	OS.delay_msec(600)
+	await _seconds(DRAIN_SECONDS)
+	var after := await _standing(0.5)
+	_check(after <= usual + DRAIN_SLACK, "a frozen game leaves no backlog, %d inputs" % after)
+	_finish()
+
+
+func _stall(seconds: float, usual: int) -> void:
+	var from := _player.global_position
+	var corrections := int(_client.stats().corrections)
+	Input.action_press("move_forward")
+	await _seconds(0.3)
+	OS.execute("kill", ["-STOP", str(_server_pid)])
+	await _seconds(seconds)
+	OS.execute("kill", ["-CONT", str(_server_pid)])
+	await _seconds(0.05)
+	var peak := int(_client.stats().pending_inputs)
+	Input.action_release("move_forward")
+	await _seconds(DRAIN_SECONDS - 0.05)
+	var after := await _standing(0.5)
+	var stats := _client.stats()
+	print("server stall: %.1f s, %d inputs waiting, then %d" % [seconds, peak, after])
+	_check(
+		after <= usual + DRAIN_SLACK,
+		"%.1f s: the backlog is gone within two seconds, %d inputs" % [seconds, after]
+	)
+	_check(
+		_player.global_position.distance_to(from) > 1.0,
+		"%.1f s: the player keeps walking" % seconds
+	)
+	var made := int(stats.corrections) - corrections
+	_check(made == 0, "%.1f s: nothing pulls the player back, %d corrections" % [seconds, made])
+	_check(
+		_player.global_position.distance_to(stats.server_position) < 0.01,
+		"%.1f s: client and server agree on the position" % seconds
+	)
+	# Back again, so there is room for the next walk.
+	_player.look_by(PI, 0.0)
+	await _seconds(0.2)
+
+
+## The fewest inputs unacknowledged at any tick for `seconds`: the backlog
+## that stands, whatever hitches a busy machine adds on top.
+func _standing(seconds: float) -> int:
+	var fewest := 9999
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await physics_frame
+		fewest = mini(fewest, int(_client.stats().get("pending_inputs", 0)))
+	return fewest
+
+
+func _seconds(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _check(ok: bool, description: String) -> void:
+	print("%s %s" % ["PASS" if ok else "FAIL", description])
+	if not ok:
+		_failures.append(description)
+
+
+func _finish() -> void:
+	if _server_pid > 0:
+		OS.kill(_server_pid)
+	print("server stall test: %d failure(s)" % _failures.size())
+	quit(1 if not _failures.is_empty() else 0)

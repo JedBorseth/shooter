@@ -8,6 +8,7 @@ extends Node
 ##            [--query-port N] [--map breakwater|arena]
 ##            [--mode hardpoint|snd|dom|tdm] [--rounds N]
 ##            [--score-limit N] [--time-limit MINUTES] [--auto-start]
+##            [--exit-when-empty]
 ##                                    run as a dedicated server (use with --headless);
 ##                                    with --bot-skill the bots play the match; without
 ##                                    it they are scripted targets, and --bot-damage
@@ -20,6 +21,9 @@ extends Node
 ##                                    Deathmatch) and the arena map are for
 ##                                    tests. --auto-start skips the lobby's
 ##                                    ready-up.
+##                                    --exit-when-empty stops the server once
+##                                    its last player is gone (local matches:
+##                                    a game that crashes cannot stop it).
 ##   --connect HOST[:PORT] [--lag MS] [--jitter MS] [--loss PERCENT]
 ##                                    join a server; lag, jitter, and loss are
 ##                                    simulated in each direction for testing
@@ -59,6 +63,10 @@ const DEFAULT_PORT := 27015
 ## Port of the server `start_local_match` runs, away from the default so it
 ## does not clash with a server already running on this machine.
 const LOCAL_PORT := 27035
+## `--exit-when-empty`: seconds without a player before the server stops, once
+## one has joined, and before the first one has (a slow machine loads the map).
+const EMPTY_SECONDS := 5
+const FIRST_JOIN_SECONDS := 180
 const OFFLINE_ONLY_NODES := ["Targets", "Sentry"]
 
 ## Set by `leave`: the title screen opens the Join screen and shows
@@ -196,7 +204,7 @@ func local_server_args(options: Dictionary, port: int, pause_file: String) -> Pa
 		)
 	)
 	# Nobody else joins it: it pauses, and answers no queries.
-	args.append_array(["--query-port", "-1", "--pause-file", pause_file])
+	args.append_array(["--query-port", "-1", "--pause-file", pause_file, "--exit-when-empty"])
 	if bool(options.get("auto_start", false)):
 		args.append("--auto-start")
 	return args
@@ -295,6 +303,24 @@ func _start_server(options: Dictionary) -> void:
 	tree.current_scene = server
 	if previous != null:
 		previous.queue_free()
+	if options.has("exit-when-empty"):
+		_exit_when_empty(server)
+
+
+## Stops the server once nobody is left to play on it. The game that started
+## a local match stops it on the way out, but not when it crashes or is killed.
+func _exit_when_empty(server: NetServer) -> void:
+	var empty := 0
+	while is_instance_valid(server):
+		await get_tree().create_timer(1.0).timeout
+		if not is_instance_valid(server):
+			return
+		empty = empty + 1 if server.client_count() == 0 else 0
+		var limit := EMPTY_SECONDS if server.joined_count() > 0 else FIRST_JOIN_SECONDS
+		if empty >= limit:
+			print("server: nobody is playing; stopping")
+			get_tree().quit()
+			return
 
 
 func _attach_client(main: Node, target: String, options: Dictionary) -> void:

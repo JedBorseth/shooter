@@ -1,5 +1,6 @@
 extends SceneTree
 ## Exercise the real local child server, including clock freeze and resume.
+## A local server whose game vanishes without stopping it must stop by itself.
 ## --long-pause checks ENet stays connected through a 35-second pause.
 
 var _failures := 0
@@ -62,7 +63,35 @@ func _run() -> void:
 		"leave while paused cleans up and resumes menus"
 	)
 	_check(not FileAccess.file_exists(path), "leave removes the private pause flag")
+	await _server_outlives_no_one(net)
 	_finish()
+
+
+## A server stops by itself when its player is gone, as after a crash: here
+## the client goes without anyone stopping the server process.
+func _server_outlives_no_one(net: Node) -> void:
+	# On a busy machine the client can give up before the server has loaded.
+	for attempt in 3:
+		net.start_local_match({"map": "arena", "bots": 1})
+		var give_up := Time.get_ticks_msec() + 90000
+		while net.is_local_match() and Time.get_ticks_msec() < give_up:
+			if net.client() != null and net.client().is_joined():
+				break
+			await process_frame
+		if net.client() != null and net.client().is_joined():
+			break
+	var joined: bool = net.client() != null and net.client().is_joined()
+	_check(joined, "join a second local match")
+	if not joined:
+		return
+	var pid: int = net.get("_local_server_pid")
+	_check(OS.is_process_running(pid), "its server runs while the player is in")
+	net.client().queue_free()
+	# The connection may take ENet's 30 s to time out, and the server waits 5 s.
+	var deadline := Time.get_ticks_msec() + 60000
+	while OS.is_process_running(pid) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_check(not OS.is_process_running(pid), "it stops once its player is gone")
 
 
 func _check(ok: bool, description: String) -> void:

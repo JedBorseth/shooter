@@ -50,6 +50,26 @@ pub const MAX_REWIND_TICKS: u32 = TICK_RATE * 3 / 10;
 /// about 0.15 s while snapshots go missing) and time queued before the server
 /// runs the input.
 pub const VIEW_SLACK: f32 = 0.25;
+/// What the shooter's connection explains about how old their view is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Link {
+    /// Their round trip in seconds (`None` for bots).
+    pub rtt: Option<f32>,
+    /// Ticks the server's own stall made their inputs late by
+    /// ([`super::input_queue::InputQueue::stall`]), 0 normally. Not theirs to
+    /// pay for, so it comes on top of every limit here.
+    pub stall: u32,
+}
+
+impl Link {
+    /// The oldest tick the round trip explains, if it is known.
+    fn oldest(self, now: Tick) -> Option<f64> {
+        let rtt = self.rtt.filter(|r| r.is_finite() && *r >= 0.0)?;
+        let explained = f64::from((rtt + VIEW_SLACK) * TICK_RATE as f32);
+        Some(f64::from(now) - explained - f64::from(self.stall))
+    }
+}
+
 /// Ticks of history kept: comfortably more than the rewind cap.
 const HISTORY_TICKS: Tick = TICK_RATE;
 
@@ -257,20 +277,19 @@ impl LagHistory {
     /// rewind cap and to the newest snapshot. Without a view tick (bots, or a
     /// client that sent none) shots are checked at the newest snapshot.
     pub fn rewind_target(&self, now: Tick, view_tick: Option<f64>) -> f64 {
-        self.rewind_target_for(now, view_tick, None)
+        self.rewind_target_for(now, view_tick, Link::default())
     }
 
     /// Like [`rewind_target`](Self::rewind_target), but also no further back
-    /// than the shooter's round trip (`rtt`, seconds) and the most a client's
+    /// than the shooter's round trip (`link`) and the most a client's
     /// interpolation delay and input queue add ([`VIEW_SLACK`]) explain. An
     /// honest client's view tick always fits; a tampered one cannot pick an
     /// older, more favourable moment inside the rewind cap.
-    pub fn rewind_target_for(&self, now: Tick, view_tick: Option<f64>, rtt: Option<f32>) -> f64 {
+    pub fn rewind_target_for(&self, now: Tick, view_tick: Option<f64>, link: Link) -> f64 {
         let newest = f64::from(self.newest_tick().unwrap_or(now).min(now));
-        let mut oldest = f64::from(now.saturating_sub(MAX_REWIND_TICKS));
-        if let Some(rtt) = rtt.filter(|r| r.is_finite() && *r >= 0.0) {
-            let explained = f64::from((rtt + VIEW_SLACK) * TICK_RATE as f32);
-            oldest = oldest.max(f64::from(now) - explained);
+        let mut oldest = f64::from(now.saturating_sub(MAX_REWIND_TICKS + link.stall));
+        if let Some(explained) = link.oldest(now) {
+            oldest = oldest.max(explained);
         }
         view_tick
             .filter(|t| t.is_finite())
@@ -282,12 +301,7 @@ impl LagHistory {
     /// past the newest snapshot. The rewind cap is not counted: an honest
     /// player on a very slow connection runs into it every shot. For the
     /// integrity flags (`net::integrity`); the shot is clamped either way.
-    pub fn view_tick_unexplained(
-        &self,
-        now: Tick,
-        view_tick: Option<f64>,
-        rtt: Option<f32>,
-    ) -> bool {
+    pub fn view_tick_unexplained(&self, now: Tick, view_tick: Option<f64>, link: Link) -> bool {
         let Some(tick) = view_tick.filter(|t| t.is_finite()) else {
             return false;
         };
@@ -296,11 +310,7 @@ impl LagHistory {
         if tick > newest + slack {
             return true;
         }
-        rtt.filter(|r| r.is_finite() && *r >= 0.0)
-            .is_some_and(|rtt| {
-                let explained = f64::from((rtt + VIEW_SLACK) * TICK_RATE as f32);
-                tick < f64::from(now) - explained - slack
-            })
+        link.oldest(now).is_some_and(|oldest| tick < oldest - slack)
     }
 
     /// Player `id` as clients drew them at `tick`, blended between the two
@@ -441,6 +451,13 @@ pub fn resolve_shot(def: &WeaponDef, pellets: &[Pellet], targets: &[Target]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn link(rtt: f32) -> Link {
+        Link {
+            rtt: Some(rtt),
+            stall: 0,
+        }
+    }
     use crate::net::interpolation::InterpolationBuffer;
     use crate::net::protocol::Predicted;
     use crate::player::PlayerState;
@@ -703,13 +720,13 @@ mod tests {
         let floor = f64::from(now) - f64::from((0.03 + VIEW_SLACK) * TICK_RATE as f32);
         let honest = f64::from(now) - 20.0;
         assert_eq!(
-            history.rewind_target_for(now, Some(honest), Some(0.03)),
+            history.rewind_target_for(now, Some(honest), link(0.03)),
             honest
         );
         let tampered = f64::from(now) - 34.0;
-        assert!((history.rewind_target_for(now, Some(tampered), Some(0.03)) - floor).abs() < 1e-6);
+        assert!((history.rewind_target_for(now, Some(tampered), link(0.03)) - floor).abs() < 1e-6);
         // A slow connection is still held to the rewind cap.
-        let capped = history.rewind_target_for(now, Some(0.0), Some(1.0));
+        let capped = history.rewind_target_for(now, Some(0.0), link(1.0));
         assert_eq!(capped, f64::from(now - MAX_REWIND_TICKS));
         // Without a round trip, only the cap applies.
         assert_eq!(history.rewind_target(now, Some(tampered)), tampered);
@@ -725,13 +742,32 @@ mod tests {
         // 400 ms of ping: the view tick lies past the rewind cap, which
         // clamps the shot but says nothing about the player.
         let slow = f64::from(now) - (0.4 + 0.04) * f64::from(TICK_RATE);
-        assert!(!history.view_tick_unexplained(now, Some(slow), Some(0.4)));
-        assert!(!history.view_tick_unexplained(now, Some(f64::from(now) - 5.0), Some(0.03)));
-        assert!(!history.view_tick_unexplained(now, None, Some(0.03)));
+        assert!(!history.view_tick_unexplained(now, Some(slow), link(0.4)));
+        assert!(!history.view_tick_unexplained(now, Some(f64::from(now) - 5.0), link(0.03)));
+        assert!(!history.view_tick_unexplained(now, None, link(0.03)));
         // 30 ms of ping cannot explain a view half a second old, nor one not
         // yet sent.
-        assert!(history.view_tick_unexplained(now, Some(f64::from(now) - 60.0), Some(0.03)));
-        assert!(history.view_tick_unexplained(now, Some(f64::from(now) + 10.0), Some(0.03)));
+        assert!(history.view_tick_unexplained(now, Some(f64::from(now) - 60.0), link(0.03)));
+        assert!(history.view_tick_unexplained(now, Some(f64::from(now) + 10.0), link(0.03)));
+    }
+
+    #[test]
+    fn the_servers_own_stall_is_not_held_against_the_shooter() {
+        let mut history = LagHistory::default();
+        for tick in (0..=600).step_by(2) {
+            history.record(tick, Vec::new());
+        }
+        // Drawn while the server was stuck, and run 110 ticks later.
+        let view = Some(485.0);
+        let late = Link {
+            stall: 120,
+            ..link(0.03)
+        };
+        assert_eq!(history.rewind_target_for(600, view, late), 485.0);
+        assert!(!history.view_tick_unexplained(600, view, late));
+        // The same shot without a stall is clamped, and counts as stretched.
+        assert!(history.rewind_target_for(600, view, link(0.03)) > 560.0);
+        assert!(history.view_tick_unexplained(600, view, link(0.03)));
     }
 
     #[test]

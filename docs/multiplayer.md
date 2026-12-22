@@ -58,7 +58,10 @@ Options go after `--`. A repeated option takes its last value.
 | `--auto-start` | off | Skip the lobby's ready-up |
 
 `--pause-file PATH` is internal: the title screen's
-private local match uses it to pause its server with the pause menu.
+private local match uses it to pause its server with the pause menu. So is
+`--exit-when-empty`, which stops that server 5 seconds after its last player
+is gone, or 3 minutes after starting if nobody joined: a game that crashes
+cannot stop it.
 
 The modes, their `--mode` keys (`hardpoint` also takes `hp`), default limits,
 and rules are in [modes.md](modes.md). Search and Destroy needs a map with

@@ -32,8 +32,8 @@ func _process(_delta: float) -> void:
 	if s.has("corrections"):
 		lines.append(
 			(
-				"pending inputs %d   corrections %d (last %.1f cm)"
-				% [s.pending_inputs, s.corrections, s.last_error_cm]
+				"pending inputs %d   corrections %d (last %.1f cm, %s)"
+				% [s.pending_inputs, s.corrections, s.last_error_cm, s.last_mismatch]
 			)
 		)
 	if s.has("interp_delay_ms"):

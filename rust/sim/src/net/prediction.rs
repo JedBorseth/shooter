@@ -14,11 +14,12 @@ use glam::Vec3;
 
 use super::protocol::{MAX_INPUTS_PER_PACKET, Predicted};
 use crate::movement::MoveState;
-use crate::player::PlayerInput;
+use crate::player::{PlayerInput, PlayerState};
 use crate::weapon::{Action, CombatState};
 
-/// About 2 seconds of inputs; older ones can no longer be acknowledged usefully.
-const HISTORY: usize = 2 * super::TICK_RATE as usize;
+/// About 3 seconds of inputs: the longest server stall that costs no input
+/// ([`super::input_queue::MAX_OWED`]) and a slow round trip on top.
+const HISTORY: usize = 3 * super::TICK_RATE as usize;
 
 /// Position error below this is float noise, not a misprediction.
 pub const POSITION_TOLERANCE: f32 = 0.01;
@@ -37,6 +38,8 @@ pub struct Prediction {
     pub resyncs: u32,
     /// Distance the predicted position moved at the last correction.
     pub last_error: f32,
+    /// What the last correction was about ([`mismatch`]).
+    pub last_mismatch: &'static str,
 }
 
 #[derive(Clone, Copy)]
@@ -116,7 +119,8 @@ impl Prediction {
         while self.history.front().is_some_and(|e| e.seq <= ack) {
             self.history.pop_front();
         }
-        if predicted.is_some_and(|p| !diverged(&p, server)) {
+        let differs = predicted.and_then(|p| mismatch(&p, server));
+        if predicted.is_some() && differs.is_none() {
             return Reconciled::InSync;
         }
 
@@ -132,6 +136,7 @@ impl Prediction {
         if predicted.is_some() {
             self.corrections += 1;
             self.last_error = previous.distance(state.position);
+            self.last_mismatch = differs.unwrap_or_default();
         } else {
             self.resyncs += 1;
         }
@@ -142,40 +147,70 @@ impl Prediction {
     }
 }
 
-/// True when the server's result differs from the prediction by more than float noise.
-pub fn diverged(a: &Predicted, b: &Predicted) -> bool {
-    a.on_floor != b.on_floor
-        || a.state.reload_held != b.state.reload_held
-        || a.state.melee_held != b.state.melee_held
-        || a.state.lethal_held != b.state.lethal_held
-        || a.state.tactical_held != b.state.tactical_held
-        || a.state.airborne != b.state.airborne
-        || a.state.perks != b.state.perks
-        || (a.state.health - b.state.health).abs() > 0.01
-        || (a.state.fall_speed - b.state.fall_speed).abs() > VELOCITY_TOLERANCE
-        || (a.state.since_damage - b.state.since_damage).abs() > TIME_TOLERANCE
-        || a.position.distance(b.position) > POSITION_TOLERANCE
-        || move_diverged(&a.state.movement, &b.state.movement)
-        || combat_diverged(&a.state.combat, &b.state.combat)
+/// The first part of the state in which the server's result differs from the
+/// prediction by more than float noise, by name (for the netcode overlay and
+/// tests), or `None` when the two agree.
+pub fn mismatch(a: &Predicted, b: &Predicted) -> Option<&'static str> {
+    let (s, t) = (&a.state, &b.state);
+    let held = |s: &PlayerState| (s.reload_held, s.melee_held, s.lethal_held, s.tactical_held);
+    first(&[
+        (
+            "position",
+            a.position.distance(b.position) > POSITION_TOLERANCE,
+        ),
+        (
+            "floor",
+            a.on_floor != b.on_floor || s.airborne != t.airborne,
+        ),
+        ("health", (s.health - t.health).abs() > 0.01),
+        ("since damage", !close(s.since_damage, t.since_damage)),
+        ("held buttons", held(s) != held(t)),
+        ("perks", s.perks != t.perks),
+        (
+            "fall speed",
+            (s.fall_speed - t.fall_speed).abs() > VELOCITY_TOLERANCE,
+        ),
+    ])
+    .or_else(|| move_mismatch(&s.movement, &t.movement))
+    .or_else(|| combat_mismatch(&s.combat, &t.combat))
 }
 
-fn move_diverged(a: &MoveState, b: &MoveState) -> bool {
-    a.stance != b.stance
-        || a.sprinting != b.sprinting
-        || (a.jump_held, a.crouch_held, a.sprint_held)
-            != (b.jump_held, b.crouch_held, b.sprint_held)
-        || a.velocity.distance(b.velocity) > VELOCITY_TOLERANCE
-        || (a.slide_time - b.slide_time).abs() > TIME_TOLERANCE
-        || (a.slide_cooldown - b.slide_cooldown).abs() > TIME_TOLERANCE
-        || (a.jump_buffer - b.jump_buffer).abs() > TIME_TOLERANCE
-        || (a.coyote - b.coyote).abs() > TIME_TOLERANCE
-        || (a.lunge_time - b.lunge_time).abs() > TIME_TOLERANCE
-        || a.lunge_velocity.distance(b.lunge_velocity) > VELOCITY_TOLERANCE
+fn first(checks: &[(&'static str, bool)]) -> Option<&'static str> {
+    checks.iter().find(|(_, differs)| *differs).map(|(n, _)| *n)
 }
 
-fn combat_diverged(a: &CombatState, b: &CombatState) -> bool {
-    let close = |x: f32, y: f32| (x - y).abs() <= TIME_TOLERANCE;
-    let action_diverged = match (a.action, b.action) {
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() <= TIME_TOLERANCE
+}
+
+fn move_mismatch(a: &MoveState, b: &MoveState) -> Option<&'static str> {
+    let held = |m: &MoveState| (m.jump_held, m.crouch_held, m.sprint_held);
+    let apart = |x: f32, y: f32| x > VELOCITY_TOLERANCE || y > VELOCITY_TOLERANCE;
+    first(&[
+        ("stance", a.stance != b.stance),
+        ("sprint", a.sprinting != b.sprinting),
+        ("held move buttons", held(a) != held(b)),
+        (
+            "velocity",
+            apart(
+                a.velocity.distance(b.velocity),
+                a.lunge_velocity.distance(b.lunge_velocity),
+            ),
+        ),
+        (
+            "slide",
+            !close(a.slide_time, b.slide_time) || !close(a.slide_cooldown, b.slide_cooldown),
+        ),
+        (
+            "jump",
+            !close(a.jump_buffer, b.jump_buffer) || !close(a.coyote, b.coyote),
+        ),
+        ("lunge", !close(a.lunge_time, b.lunge_time)),
+    ])
+}
+
+fn combat_mismatch(a: &CombatState, b: &CombatState) -> Option<&'static str> {
+    let action = match (a.action, b.action) {
         (Action::Ready, Action::Ready) => false,
         (
             Action::Reloading {
@@ -252,23 +287,32 @@ fn combat_diverged(a: &CombatState, b: &CombatState) -> bool {
         }
         _ => true,
     };
-    action_diverged
-        || a.slots != b.slots
-        || a.active != b.active
-        || a.burst != b.burst
-        || a.shots_fired != b.shots_fired
-        || a.fire_held != b.fire_held
-        || (a.ads - b.ads).abs() > TIME_TOLERANCE
-        || (a.cooldown - b.cooldown).abs() > TIME_TOLERANCE
-        || (a.sprint_out - b.sprint_out).abs() > TIME_TOLERANCE
-        || a.recoil.distance(b.recoil) > 1e-4
-        || a.holding_breath != b.holding_breath
-        || a.reload_queued != b.reload_queued
-        || a.lethals != b.lethals
-        || (a.tactical, a.tacticals) != (b.tactical, b.tacticals)
-        || !close(a.sway_time, b.sway_time)
-        || !close(a.breath, b.breath)
-        || !close(a.winded, b.winded)
+    first(&[
+        ("weapon action", action),
+        ("weapon slots", a.slots != b.slots || a.active != b.active),
+        (
+            "fire",
+            a.burst != b.burst
+                || a.shots_fired != b.shots_fired
+                || a.fire_held != b.fire_held
+                || !close(a.cooldown, b.cooldown),
+        ),
+        ("aim", !close(a.ads, b.ads)),
+        ("sprint out", !close(a.sprint_out, b.sprint_out)),
+        ("recoil", a.recoil.distance(b.recoil) > 1e-4),
+        ("reload queue", a.reload_queued != b.reload_queued),
+        (
+            "grenades",
+            a.lethals != b.lethals || (a.tactical, a.tacticals) != (b.tactical, b.tacticals),
+        ),
+        (
+            "breath",
+            a.holding_breath != b.holding_breath
+                || !close(a.sway_time, b.sway_time)
+                || !close(a.breath, b.breath)
+                || !close(a.winded, b.winded),
+        ),
+    ])
 }
 
 /// Hides corrections: the rendered position keeps an offset that starts at
@@ -470,7 +514,7 @@ mod tests {
         for i in 0..240 {
             step(&mut plain, &perk_input(i));
         }
-        assert!(diverged(&plain, &server));
+        assert!(mismatch(&plain, &server).is_some());
         assert!(server.position.z.abs() > plain.position.z.abs());
     }
 

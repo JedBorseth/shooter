@@ -23,7 +23,7 @@ player and draw everyone else a little in the past.
 | Snapshots, server to each client | 60 Hz (every 2 ticks) | `NetServer.snapshot_interval` |
 | Input packets, client to server | 120 Hz, one a tick | `NetClient` |
 | Players per server | 12 (6v6) | `net::MAX_PLAYERS` |
-| Protocol version | 93 | `protocol::PROTOCOL_VERSION` |
+| Protocol version | 100 | `protocol::PROTOCOL_VERSION` |
 | Transport | Godot's ENet, two channels | `rust/game/src/net/transport.rs` |
 
 ENet is only a packet pipe. Channel 0 carries snapshots and inputs, unreliable
@@ -95,7 +95,7 @@ Facebook's Gorilla (Pelkonen et al., VLDB 2015).
 
 `shooter_sim::net::prediction`. The client applies each input at once
 through the same `body::tick` the server runs, and remembers each input and
-the state it produced for about two seconds. When a snapshot says "after
+the state it produced for about three seconds. When a snapshot says "after
 your input N the server had state S", the client compares S with its own
 record for N. If they agree, nothing happens. If not, it restarts from S and
 replays every later input, so the correction lands in the present.
@@ -109,8 +109,38 @@ The server never invents input (`shooter_sim::net::input_queue`, the Source
 engine "usercmd" model). Each tick it applies the next queued input for each
 player, or none, so it runs exactly the inputs the client predicted with.
 When packets bunch up after jitter it applies two or three a tick, paid for
-with credit that builds one input a tick up to a quarter second, so no
-client gets more than one input a tick over time.
+with credit, so no client gets more than one input a tick over time.
+
+### Stalls
+
+An input that waits in the queue makes every later shot arrive late, and past
+300 ms late they miss (see [Lag compensation](#lag-compensation)). So the
+queue always drains back to its usual two or three inputs, whoever stalled:
+
+| What stalled | What happens | What it costs the player |
+| --- | --- | --- |
+| The network, up to a quarter second | The ticks without an input are banked as credit, and the backlog drains three a tick | Nothing |
+| The server | It measures the ticks it lost on its own clock (`StallMeter`) and owes every client that many inputs, up to 2 s (`InputQueue::owe`). What a client does not need expires once its queue is short | Nothing: every input is run, and rewinds and view-tick checks allow for the delay (`lag::Link::stall`) |
+| The client's game | The engine plays at most 8 of the missed ticks and drops the rest, so no backlog forms | The time it was frozen |
+| The network for longer, or a client whose clock runs fast | Nobody owes these inputs. Once a backlog has stood for a quarter second, the server skips one input a tick, never one a button changes on, until it is gone | A small correction for each |
+
+A client cannot fake its way to speed: only the server's own clock grants more
+than the quarter-second bank, so a lag switch or a sped-up client still gets
+one input a tick (`faked_stalls_gain_nothing_over_time`). After a 2 s server
+stall with 30 ms each way, jitter, and 2% loss, 252 waiting inputs drain in
+about a second with no correction (`server_stall_test`).
+
+### Corrections
+
+`prediction::mismatch` names the part of the state that disagreed, and the F3
+overlay shows it. Being hit, dying, and spawning correct a client once each,
+since it cannot predict them. Anything that repeats is a bug: the state the
+snapshot carries does not hold everything the next tick depends on. The
+engine's body keeps one such thing: whether its last move touched the floor,
+without which it does not snap down to it. A body that rolled off an edge onto
+level ground used to hang a centimetre over it on the server while each replay
+dropped it, so every snapshot corrected the client. `body::tick` now snaps such
+a body to the floor itself.
 
 ## Interpolation
 
@@ -145,10 +175,15 @@ Methods*; Overwatch GDC 2017).
 The rewind is clamped to what the shooter's round trip explains plus 0.25 s
 (`VIEW_SLACK`), and never more than 300 ms (`MAX_REWIND`). A shooter with a
 worse connection leads their targets by the excess, so a high ping cannot
-shoot players long gone behind cover on their own screen.
+shoot players long gone behind cover on their own screen. After a stall of
+the server itself, both limits stretch by its length until the player's queue
+has caught up.
 
 Hit markers show at once from the client's own hitscan; kills, score,
-medals, and damage taken come from the server. In a debug build, F4 draws
+medals, and damage taken come from the server. A player the server has
+reported dead is drawn standing until the picture catches up (about a tenth
+of a second), but no longer takes hits, so the marker never shows a hit the
+server does not count. In a debug build, F4 draws
 every hitbox, and the hitboxes the server rewound for each of your shots in
 white beside them.
 
@@ -244,7 +279,7 @@ client's word for an outcome:
 | A client could try to send | What the server does |
 | --- | --- |
 | A position, a speed, or a teleport | Nothing to send: the server moves every player itself from their inputs (`body::tick`), with its own collision. |
-| Inputs faster than the tick (speed hack) | Inputs cost credit that builds one a tick, a quarter second banked at most (`InputQueue`). |
+| Inputs faster than the tick (speed hack), or held back and sent in a burst | Inputs cost credit that builds one a tick, a quarter second banked at most; the rest is skipped ([Stalls](#stalls)). |
 | A faster fire rate, more ammunition, a shorter reload | The server runs the weapon simulation itself. |
 | A lunge to dash, a weapon from afar, a press aim off its path | Lunges must point at a visible enemy, pickups are raycast, press aims must lie on the view's path since the last input (`subtick::check`). |
 | An older view tick, to shoot where a target was | Rewinds are clamped to what the round trip explains plus 0.25 s, and to 300 ms. |
@@ -278,7 +313,9 @@ Ricochet likewise gather evidence on the server before anyone is banned.
   connection is never flagged. Flagged with at least 10 among the last 40
   shots, making up half of them.
 - **Lag switching.** Inputs that stop for a fifth of a second or more and
-  then arrive in a burst, 10 times within a minute.
+  then arrive in a burst of at least 18, 10 times within a minute. A game that
+  only froze sends at most the 8 ticks the engine catches up on, and a stall
+  of the server's own stops its count of ticks too, so neither is flagged.
 
 The thresholds hold against honest play: twelve Hard bots (whose 420 degrees
 a second is a fast player's turn) play 45 s of Team Deathmatch with no flag;
@@ -297,7 +334,7 @@ assistance subtle enough to look human. Both need data the server does not have,
 ## Trying it
 
 - **F3** in a match shows the netcode overlay (`godot/scripts/net/net_overlay.gd`):
-  ping, loss, pending inputs, prediction corrections and the last one's size,
+  ping, loss, pending inputs, prediction corrections and the last one's size and cause,
   interpolation delay, jitter, the snapshot gap, and kbps in and out.
 - **`--lag MS --jitter MS --loss PERCENT`** after `--connect` simulates a
   link in each direction (`shooter_sim::net::conditioner`; losses and jitter
@@ -312,6 +349,7 @@ assistance subtle enough to look human. Both need data the server does not have,
 | --- | --- |
 | `cargo test` in `rust/` | The protocol (round trips, and garbage that must never panic), delta coding, prediction, interpolation, lag compensation, sub-tick checks, the input queue, and the integrity heuristics |
 | `godot/tests/net_test.gd` | A server process with a bot, joined through 40 ms of latency, 15 ms of jitter, and 5% loss: the client joins, plays Team Deathmatch, interpolates the bot, kills it through lag compensation, and predicts its own movement without corrections |
+| `godot/tests/server_stall_test.gd` | The server frozen for 0.2, 0.6, and 2 s, and then the client: the inputs waiting drain within two seconds and nothing pulls the player back |
 | `godot/tests/subtick_test.gd` | A click between ticks fires from the view at the click; held fire and flicks that the tick never passed through do not |
 | `godot/tests/hitbox_fit_test.gd` | Hit zones stay on the animated body in every state |
 | `godot/tests/integrity_test.gd` | Hard bots raise no flag; a flooding client and a garbage client are disconnected |
