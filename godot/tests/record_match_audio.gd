@@ -2,7 +2,8 @@ extends SceneTree
 ## Records what a player hears in a real match: starts a dedicated server with
 ## bots, joins it, runs toward the fight (the nearest enemy, or the live zone),
 ## fires at who it meets, and writes one WAV per bus and the final mix, with
-## a log of how many sounds were playing at once.
+## a log of how many sounds were playing at once and `events.csv`: when each
+## sound began (seconds into the WAVs), its bus, file, level, and distance.
 ##
 ##   godot --headless --path godot --script res://tests/record_match_audio.gd -- \
 ##       --out DIR [--mode hardpoint] [--bots 7] [--seconds 90]
@@ -19,6 +20,8 @@ var _player: FpsPlayer
 var _yaw := 0.0
 var _turn_left := 0.0
 var _stuck := 0.0
+var _players := {}
+var _events: PackedStringArray = ["second,bus,sound,db,distance"]
 
 
 func _initialize() -> void:
@@ -55,16 +58,22 @@ func _run() -> void:
 	var stems := Stems.new()
 	await _seconds(3.0)
 	stems.start()
+	node_added.connect(_watch)
+	for node in root.find_children("*", "", true, false):
+		_watch(node)
 	var most := {}
 	var busiest := 0
 	var end := Time.get_ticks_msec() + int(float(_options.seconds) * 1000)
 	while Time.get_ticks_msec() < end:
 		_drive(root.get_process_delta_time())
-		busiest = maxi(busiest, _count_playing(most))
+		busiest = maxi(busiest, _count_playing(most, stems.recorded()))
 		await process_frame
 	stems.save(out.path_join("match"))
 	var file := FileAccess.open(out.path_join("levels.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(stems.levels()))
+	file.close()
+	file = FileAccess.open(out.path_join("events.csv"), FileAccess.WRITE)
+	file.store_string("\n".join(_events) + "\n")
 	file.close()
 	print("most players sounding at once: %d" % busiest)
 	var names := most.keys()
@@ -117,17 +126,53 @@ func _drive(dt: float) -> void:
 			Input.action_release(action)
 
 
-func _count_playing(most: Dictionary) -> int:
+func _watch(node: Node) -> void:
+	if node is AudioStreamPlayer or node is AudioStreamPlayer3D:
+		_players[node] = -1.0
+
+
+## Counts the sounds playing, and logs those that began since the last frame,
+## `second` into the recording.
+func _count_playing(most: Dictionary, second: float) -> int:
 	var total := 0
 	var by_name := {}
-	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
-		for node in root.find_children("*", kind, true, false):
-			if node.playing:
-				total += 1
-				by_name[String(node.name)] = by_name.get(String(node.name), 0) + 1
+	var gone := []
+	for node: Variant in _players:
+		if not is_instance_valid(node):
+			gone.append(node)
+			continue
+		var at: float = node.get_playback_position() if node.playing else -1.0
+		if at >= 0.0:
+			total += 1
+			by_name[String(node.name)] = by_name.get(String(node.name), 0) + 1
+			if _players[node] < 0.0 or at < _players[node]:
+				_events.append(_event(node, second - at))
+		_players[node] = at
+	for node: Variant in gone:
+		_players.erase(node)
 	for name: String in by_name:
 		most[name] = maxi(most.get(name, 0), by_name[name])
 	return total
+
+
+func _event(player: Node, second: float) -> String:
+	var stream: AudioStream = player.get("stream")
+	if stream is AudioStreamRandomizer and stream.streams_count > 0:
+		stream = stream.get_stream(0)
+	var path := stream.resource_path if stream != null else ""
+	var away := 0.0
+	if player is AudioStreamPlayer3D:
+		away = player.global_position.distance_to(_player.global_position)
+	return (
+		"%.3f,%s,%s,%.1f,%.1f"
+		% [
+			second,
+			player.get("bus"),
+			path.trim_prefix("res://assets/audio/") if path != "" else String(player.name),
+			player.get("volume_db"),
+			away,
+		]
+	)
 
 
 func _server_args() -> PackedStringArray:

@@ -42,6 +42,11 @@ func save(stem: String) -> void:
 		_write("%s.%s.wav" % [stem, bus], _frames[bus])
 
 
+## Seconds recorded so far.
+func recorded() -> float:
+	return _frames[&"Master"].size() / AudioServer.get_mix_rate()
+
+
 ## Each bus's fader, in dB.
 func levels() -> Dictionary:
 	var out := {}
