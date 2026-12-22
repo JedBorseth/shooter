@@ -247,8 +247,9 @@ See [domination.md](domination.md).
   the team holds the zone, one bot of three or more watches the ways in. Bots
   frag the enemy nearest a contested zone (`bot_hill_grenade`), and smoke
   their way onto one the enemy holds.
-- The spots are places the bots can walk to: half a second into a match the
-  server tries a grid over every zone against the navigation mesh
+- The spots are places the bots can walk to: once the engine has put the
+  navigation mesh on its map (`BotNavigation::joined`; it takes longer on a
+  busy machine), the server tries a grid over every zone against the mesh
   (`BotNavigation::spots_in`) and warns about a zone with none.
 - 15 s before the zone moves, half of a team holding it heads for the next, or
   all but one of a team that is not; for the last 5 s that one goes too

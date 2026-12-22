@@ -6,7 +6,10 @@ extends SceneTree
 ## inner door and not its twin's, so bots that wandered into that room never
 ## found a way out, and one team lost every objective mode. Every raised floor
 ## must join it too: the rack deck's stair once ended inside a booth, and a
-## plan chest shut the control house's stair head.
+## plan chest shut the control house's stair head. The bots must also find
+## places to stand in every Hardpoint zone, however late the engine puts the
+## mesh on its map: on a busy machine they once looked too early, found none,
+## and walked to random points of the zones all match.
 ## godot --headless --path godot --script res://tests/bot_navigation_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
@@ -49,6 +52,7 @@ func _run() -> void:
 	server.query_port = -1
 	server.bots = 1
 	server.bot_skill = "normal"
+	server.mode = "hardpoint"
 	root.add_child(server)
 	for i in 30:
 		await physics_frame
@@ -70,6 +74,14 @@ func _run() -> void:
 				end.distance_to(MIDDLE) < 1.0,
 				"a path leads from the floor at %s to the middle (ends at %s)" % [room, end]
 			)
+	for i in 1200:
+		if not server.bot_zone_spots().is_empty():
+			break
+		await physics_frame
+	var spots := server.bot_zone_spots()
+	_check(spots.size() == 5, "the bots looked for places to stand in all five zones")
+	for i in spots.size():
+		_check(spots[i] > 0, "zone %d has places to stand (%d)" % [i, spots[i]])
 	server.queue_free()
 	print("bot navigation test: %d failure(s)" % _failures)
 	for i in 4:
