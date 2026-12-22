@@ -17,6 +17,7 @@ const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const OptionRow := preload("res://scripts/ui/option_row.gd")
 const OptionText := preload("res://scripts/ui/option_text.gd")
 const BindCells := preload("res://scripts/ui/bind_cells.gd")
+const KeyNames := preload("res://scripts/ui/key_names.gd")
 const ControllerLayouts := preload("res://scripts/controller_layouts.gd")
 const PadMap := preload("res://scripts/ui/pad_map.gd")
 const MenuSounds := preload("res://scripts/ui/menu_sounds.gd")
@@ -938,7 +939,7 @@ func _sync_controls() -> void:
 		_player_name.text = Settings.player_name
 	for action: StringName in _bind_buttons:
 		var bound := Settings.binding(action)
-		_bind_buttons[action].text = "—" if bound == null else Settings.event_label(bound)
+		_bind_buttons[action].text = "—" if bound == null else KeyNames.of(bound)
 		BindCells.show_pad(_pad_cells[action], action)
 	_input_option.select(_input_option.get_item_index(Settings.input_device))
 	_sync_bindings_face()

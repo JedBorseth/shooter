@@ -12,6 +12,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 
 const SECONDS := 5.0
 const FADE := 0.4
@@ -30,6 +31,7 @@ const SMALL_SIZE := 14
 var _lines: Array[Dictionary] = []
 ## How far the rows still sit below their places, sliding up.
 var _shift := 0.0
+var _redraw := Redraw.new()
 
 
 ## Adds a line; see `_lines` for the parts.
@@ -58,7 +60,12 @@ func _process(delta: float) -> void:
 		line.age += delta
 	_lines = _lines.filter(func(line: Dictionary) -> bool: return line.left > 0.0)
 	_shift = move_toward(_shift, 0.0, delta * LINE_H / SHIFT)
-	queue_redraw()
+	_redraw.when_changed(self, [_shift, _lines.map(_shown)])
+
+
+## What `_draw` shows of a line: it holds still between coming in and fading.
+func _shown(line: Dictionary) -> Array:
+	return [line.parts, minf(line.left, FADE), minf(line.age, SHIFT + 0.1)]
 
 
 func _draw() -> void:

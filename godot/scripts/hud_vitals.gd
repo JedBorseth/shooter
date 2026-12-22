@@ -12,6 +12,7 @@ extends Control
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 
 ## Below this share of health the ring turns red.
 const HURT := 0.35
@@ -26,6 +27,7 @@ var _trail := 1.0
 var _trail_hold := 0.0
 var _last := 1.0
 var _pulse := 0.0
+var _redraw := Redraw.new()
 
 
 func _process(delta: float) -> void:
@@ -41,7 +43,13 @@ func _process(delta: float) -> void:
 		_trail = move_toward(_trail, ratio, delta * 0.6)
 	_trail = maxf(_trail, ratio)
 	_pulse = fmod(_pulse + delta * 1.6, 1.0)
-	queue_redraw()
+	var beat := _pulse if _hurt() else -1.0
+	_redraw.when_changed(self, [ratio, ceili(player.health()), _trail, beat])
+
+
+## Hurt badly enough for the ring to turn red and beat.
+func _hurt() -> bool:
+	return _last < HURT and player.is_alive()
 
 
 func _draw() -> void:
@@ -50,7 +58,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(Shapes.tilt(size.x, -Shapes.TILT))
 	var centre := size - Vector2(RADIUS + 4.0, RADIUS + 4.0)
 	var ratio := _last
-	var hurt := ratio < HURT and player.is_alive()
+	var hurt := _hurt()
 	var colour := UiTheme.HARM if hurt else UiTheme.TEXT
 	if hurt:
 		# A slow heartbeat on the number and ring.
