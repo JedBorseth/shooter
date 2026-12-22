@@ -651,8 +651,8 @@ mod tests {
     ) -> Option<crate::tdm::Transition> {
         let dt = 0.1;
         let step = hill.tick(&HardpointRules::default(), 4, dt, presence);
-        for team in 0..TEAM_COUNT {
-            let end = state.add_points(rules, team as Team, step.points[team]);
+        for (team, points) in step.points.into_iter().enumerate() {
+            let end = state.add_points(rules, team as Team, points);
             if end.is_some() {
                 return end;
             }
