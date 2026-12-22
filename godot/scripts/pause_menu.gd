@@ -518,6 +518,7 @@ func _build_settings() -> void:
 	_add_slider(audio, &"weapons_volume", "Weapons", 0.01, percent)
 	_add_slider(audio, &"effects_volume", "Effects", 0.01, percent)
 	_add_slider(audio, &"footsteps_volume", "Footsteps", 0.01, percent)
+	_add_slider(audio, &"voice_volume", "Voice", 0.01, percent)
 	_add_slider(audio, &"ambience_volume", "Ambience", 0.01, percent)
 	_add_slider(audio, &"ui_volume", "Interface", 0.01, percent)
 	_add_heading(audio, "Output", false)

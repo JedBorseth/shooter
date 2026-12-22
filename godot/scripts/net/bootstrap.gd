@@ -420,6 +420,12 @@ func _attach_client(
 	var stings := MatchStings.new()
 	stings.client = client
 	main.add_child(stings)
+	# Voices: battle chatter, the squad radio, and command.
+	var voices := VoiceLines.new()
+	voices.name = "VoiceLines"
+	voices.client = client
+	voices.player = player
+	main.add_child(voices)
 
 	# The live zone, its marker, and the calls; it shows nothing outside Hardpoint.
 	var hardpoint := Node3D.new()

@@ -186,6 +186,10 @@ pub struct Foley {
     steps: Voices3D,
     body: Voices3D,
     gear: Voices3D,
+    /// Their voice: a jump's grunt.
+    voice: Voices3D,
+    /// Seconds since their last jump grunt.
+    since_effort: f32,
     /// Whose bus the voices are on now.
     friendly: Option<bool>,
     stride: Stride,
@@ -266,6 +270,8 @@ impl Foley {
             steps: Voices3D::new(owner, "Steps", ENEMY_BUS, 2),
             body: Voices3D::new(owner, "BodyFoley", ENEMY_BUS, 3),
             gear: Voices3D::new(owner, "Gear", weapon_foley::BUS, 3),
+            voice: Voices3D::new(owner, "Effort", player_sounds::VOICE_BUS, 1),
+            since_effort: player_sounds::JUMP_EFFORT_GAP,
             friendly: None,
             stride: Stride::default(),
             was_on_floor: true,
@@ -298,6 +304,7 @@ impl Foley {
         hearing: Hearing,
         hands: Handling,
     ) {
+        self.since_effort += delta;
         if self.friendly != Some(friendly) {
             self.friendly = Some(friendly);
             let bus = if friendly { TEAM_BUS } else { ENEMY_BUS };
@@ -399,6 +406,14 @@ impl Foley {
                 self.pushed_off = true;
                 if let Some(db) = level(-4.0, Gait::Walk.sound().range) {
                     self.play_body("res://assets/audio/player/jump", motion.feet, db);
+                    if self.since_effort >= player_sounds::JUMP_EFFORT_GAP {
+                        self.since_effort = 0.0;
+                        self.play_voice(
+                            player_sounds::JUMP_EFFORT,
+                            motion.feet,
+                            db + player_sounds::JUMP_EFFORT_DB + 4.0,
+                        );
+                    }
                 }
             }
         } else if !self.was_on_floor {
@@ -522,6 +537,15 @@ impl Foley {
             return;
         };
         self.body.play(&stream, feet + Vector3::UP * 0.4, volume_db);
+    }
+
+    /// A sound from their mouth, on the Voice bus.
+    fn play_voice(&mut self, base: &str, feet: Vector3, volume_db: f32) {
+        let Some(stream) = self.sound(base, 1.06) else {
+            return;
+        };
+        self.voice
+            .play(&stream, feet + Vector3::UP * 1.6, volume_db);
     }
 
     fn sound(&mut self, base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {

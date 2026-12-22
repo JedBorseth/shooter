@@ -22,6 +22,16 @@ use crate::footsteps::{Gait, OWN_BODY_DB, OWN_BUS};
 /// feeds it and gives way to an enemy's steps (`acoustics::DUCKS`).
 pub const BUS: &str = "Player";
 pub const BREATH_BUS: &str = "Breath";
+/// Voices: battle chatter, the squad radio, and a jump's effort. The Voice
+/// slider turns it (`voice_lines.gd` plays the lines).
+pub const VOICE_BUS: &str = "Voice";
+/// The grunt of a jump's push-off, the player's own voice (`tools/build_voice_lines.py`).
+pub const JUMP_EFFORT: &str = "res://assets/audio/voice/jump_effort";
+/// A jump grunts unless the last grunt was this recent (seconds), so
+/// jumping again and again is not a grunt every time.
+pub const JUMP_EFFORT_GAP: f32 = 3.0;
+/// The grunt against the jump's push-off, dB.
+pub const JUMP_EFFORT_DB: f32 = -6.0;
 /// A heartbeat below this share of health.
 const HEART_START: f32 = 0.4;
 /// Hurt breathing below this share of health.
@@ -86,6 +96,9 @@ pub struct PlayerSounds {
     hurt: Option<Voices>,
     body: Option<Voices>,
     gear: Option<Voices>,
+    voice: Option<Voices>,
+    /// Seconds since the last jump grunt.
+    since_effort: f32,
     sounds: HashMap<String, Option<Gd<AudioStreamRandomizer>>>,
     last: BodyFrame,
     /// Seconds sprinting, and of recovery breathing left after a sprint.
@@ -112,6 +125,8 @@ impl INode for PlayerSounds {
         self.hurt = voices("Hurt", BUS, 2);
         self.body = voices("BodyMoves", OWN_BUS, 3);
         self.gear = voices("StepGear", OWN_BUS, 2);
+        self.voice = voices("Effort", VOICE_BUS, 1);
+        self.since_effort = JUMP_EFFORT_GAP;
         self.last.alive = true;
         self.last.health = 1.0;
         self.last.on_floor = true;
@@ -136,6 +151,7 @@ impl PlayerSounds {
     /// Advances by one tick of `dt` seconds.
     pub fn update(&mut self, frame: BodyFrame, dt: f32) {
         let last = std::mem::replace(&mut self.last, frame);
+        self.since_effort += dt;
         if !frame.alive {
             self.sprint_time = 0.0;
             self.recovery = 0.0;
@@ -150,6 +166,10 @@ impl PlayerSounds {
                 "res://assets/audio/player/jump",
                 -4.0 + OWN_BODY_DB,
             );
+            if self.since_effort >= JUMP_EFFORT_GAP {
+                self.since_effort = 0.0;
+                self.play_on(Slot::Voice, JUMP_EFFORT, JUMP_EFFORT_DB);
+            }
         }
         if frame.mantling && !last.mantling {
             self.play_on(Slot::Body, climb_sound(frame.vaulting), -4.0 + OWN_BODY_DB);
@@ -286,6 +306,7 @@ impl PlayerSounds {
             Slot::Hurt => &mut self.hurt,
             Slot::Body => &mut self.body,
             Slot::Gear => &mut self.gear,
+            Slot::Voice => &mut self.voice,
         };
         if let Some(player) = player {
             player.play(&stream, volume_db);
@@ -300,6 +321,7 @@ enum Slot {
     Hurt,
     Body,
     Gear,
+    Voice,
 }
 
 #[cfg(test)]

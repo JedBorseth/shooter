@@ -53,7 +53,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] Third-person defusing: the defuser kneels with a hand at the keypad as the planter does, with no cutters in hand.
 
 ## Audio
-- [ ] An announcer for every mode's calls, once CC0 voice recordings good enough exist. Captions are ready for it (`Settings.caption`).
+- [ ] An announcer for the rest of every mode's calls (a flag or hill taken or lost, the bomb planted or defused, the match won or lost), recorded by the owner like the battle chatter and command lines (`tools/build_voice_lines.py`).
 - [ ] An HRTF spatializer (for example a Steam Audio GDExtension) in place of stereo panning and the rear shelf, if playtests want sharper elevation and front and back.
 - [ ] Movement sounds from Freesound's original files instead of its previews (`tools/build_movement_audio.py build --originals ~/Downloads`), once they are downloaded.
 - [ ] Drop `MixerFence` (`audio::fence_mixer`) once the Godot version we use fixes [godot#124217](https://github.com/godotengine/godot/issues/124217).

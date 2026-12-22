@@ -28,6 +28,7 @@ The layout is `godot/default_bus_layout.tres`.
 | UI | Master | Menus, hit markers, medals, match stings, mode calls. |
 | Player | Master | Your own heartbeat, being hit, death. |
 | Breath | Player | Your own breath. Ducked by enemy steps. |
+| Voice | Master | Battle chatter, the squad radio, command, and a jump's grunt ([Voice and battle chatter](#voice-and-battle-chatter)). |
 
 Buses made at runtime:
 
@@ -43,7 +44,7 @@ Buses made at runtime:
 Both add the bus with the mixer held (`audio::with_mixer_held`): Godot 4.7
 changes its list of buses without its own lock.
 
-The volume sliders (Master, Weapons, Effects, Footsteps, Ambience, Interface)
+The volume sliders (Master, Weapons, Effects, Footsteps, Voice, Ambience, Interface)
 and the Audio mix choice (Headphones, Speakers, Competitive, Night) are in
 `godot/scripts/settings.gd`. A mix sets the panning width of every positional
 sound, dB offsets on top of the sliders, and whether `MixCompressor` runs
@@ -667,12 +668,13 @@ can give each space its own response in the same files' place.
 - breathing after 2.5 s of sprinting, and recovery breaths after it for up to
   4 s, a real runner's (`tools/build_sound_design.py`), kept low (-23 dB)
   because breath shares the footsteps' band; hurt breathing below 35%
-  health, someone gasping, from the same tool;
+  health, the voice's own heavy breathing, cut into breaths in and out by
+  `tools/build_voice_lines.py`;
   the held breath and release on a scope;
 - a heartbeat below 40% health, racing from one every 0.95 s to 0.55 s: six
-  different beats of a real heart through a stethoscope and a chest
-  (`tools/sound_design/heart.scd`), all under 400 Hz so it never covers a
-  step's click (1 to 8 kHz);
+  beats cut from the owner's recorded heartbeat and taken down to a thump
+  (under 110 Hz, with a knock at 180 to 400 Hz) by `tools/build_voice_lines.py`,
+  so it never covers a step's click (1 to 8 kHz);
 - being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
   a punch's slap on top, and a fist into dough under it, layered from real
   recordings by `tools/build_steps_and_hits.py`, cut to 0.18 s and softly
@@ -681,7 +683,10 @@ can give each space its own response in the same files' place.
   0.3 s later, then an arm or a leg, then the rifle; four different falls, all
   recordings (`tools/sound_design/death.scd`);
 - a jump's push-off, hands on a ledge when mantling, or one hand on the
-  cover when vaulting;
+  cover when vaulting; a jump also grunts (the voice's "huh", on the Voice
+  bus, 6 dB under the push-off), unless it grunted in the last 3 s, so
+  jumping again and again is not a grunt every time. Other players' jumps
+  grunt the same way, from their mouth;
 - the kit under each step (sprint and walk, none crouched or quiet) and cloth
   under each sprinting step.
 
@@ -815,8 +820,7 @@ contested, and plain when it moves, so the state is heard without looking up.
 For 4 s after any call the zone changing hands is written but not heard: a fight
 over the hill flips it every couple of seconds (45 chirps in 105 s of a bot
 match), and the call that the hill is moving has to stand out.
-There is no announcer voice: no CC0 recordings good enough were
-found.
+Command speaks over the squad radio as well; see below.
 
 During a killcam the live players are muted; the replayed bodies make the
 sounds.
@@ -844,6 +848,72 @@ answering in place of most of the open-air roar, and as loud (within 0.1 LU, 400
 momentary). A listener in that room also gets the Effects bus's own reverb on
 top; one outside, through the door, still hears the room. Nobody had listened to
 either when they merged.
+
+## Voice and battle chatter
+
+Every voice is the project owner's own recording (`tools/voice/`, as
+recorded), cleaned by `tools/build_voice_lines.py`: cut to the words (a
+phone take's taps and stop chime come after them), a spectral gate takes its
+room down about 24 dB, a high-pass at 90 Hz, 2 dB less of a close mic's 250 Hz
+and 2 dB more air above 5 kHz, a light compressor, and each line at -16 LUFS
+(the effort grunt at -21). A line heard over the radio is built from the same
+take: band-passed to a handheld's 350 Hz to 3.2 kHz, lifted 5 dB at 1.7 kHz,
+driven into a soft clip (tanh, 3x), band-passed again so the drive's
+harmonics stay in the speaker, squashed (5:1), with a receiver's hiss 27 dB
+under the voice, a transmitter keyed before it (a click and 85 ms of
+squelch), and a walkie-talkie let go after it (a squelch burst and the
+receiver's tick). The key, the release, and the hiss are real CC0
+recordings (`RADIO` in the tool). Radio lines sit at -17 LUFS.
+
+Call of Duty's soldiers call out what they do and what happens to them, and
+command talks to the team over the radio; this does the same, with the
+owner's lines:
+
+| Line | Said | Heard |
+| --- | --- | --- |
+| "On me, on me!" | First of a team onto a flag it does not own, or into a hill it does not hold | World; radio from far |
+| "I'm just gonna reload my gun really quick here, hold on." | Starting a reload | World |
+| "Hey, I'm just gonna throw a grenade in." | Throwing a frag | World |
+| "Flashbang out!" | Throwing a flashbang (restricted in ranked, so not heard there) | World |
+| "F***ing grenade!" | An enemy's frag within 6 m | World |
+| "He's on me!" | Shot by an enemy, still above 35% health | World; radio from far |
+| "Oh no, he cracked me!" | Shot by an enemy, down under 35% health | World; radio from far |
+| "I got one!" | Killing an enemy | World; radio from far |
+| "Game's almost over guys, time limit's about to end." | 30 s left in a match (Hardpoint; Domination's second half; never a Search and Destroy round) | Command, radio |
+| "You're triple capping 'em, you're dominating, keep going!" | Your team takes every flag | Command, radio |
+| "Hey soldier, you're on a 10 spree, nice work!" | A 10-kill streak | Command, radio |
+
+**Who decides.** The server (`rust/sim/src/chatter.rs`, `NetServer::say`),
+from what it simulates, so everyone hears the same callouts and bots talk
+too. A player says one line at a time, a more urgent line (a grenade, then a
+hit, then the rest, then a reload) cutting them off, and each line is held
+back after it is said: 20 s for "on me" and a reload, 15 s for a hit, 10 s for
+a kill, 6 s for a throw or a grenade. Nothing is said by the dead, about a
+teammate's or one's own damage, or about a teammate's grenade. A line goes to
+the speaker's team, and to an enemy only within 25 m, as far as a sprint
+carries (`HEARD_BY_ENEMIES`), so it is never a wallhack. Call of Duty
+publishes none of these numbers; they keep a callout to about once a fight.
+
+**How it is heard** (`godot/scripts/net/voice_lines.gd`): your own voice from
+inside your head at -3 dB; anyone else's from their mouth (an
+`AudioStreamPlayer3D` on their body, so the room, walls, and direction apply),
+full within 5 m and falling 6 dB per doubling past it, +2 dB for a teammate
+and 0 dB for an enemy. A teammate more than 12 m away is on the radio
+instead (-1 dB, not positional) for the fight calls above, and not heard for
+the rest. In a fight many players say the same thing at once, so the world
+carries one other voice at a time and the same line once every 6 s (a grenade
+warning always), and the radio carries one transmission: a teammate's call
+waits 3 s after the last and is dropped rather than talk over one, and the
+same call goes over it once every 8 s. Command cuts a teammate off and waits
+for other command. Nothing is heard during a killcam. With Subtitles on, each
+line is captioned with its speaker.
+
+In a recorded 4v4 Domination bot match (`record_match_audio.gd`, 120 s),
+about four lines are heard every 10 seconds. In the speech band (300 Hz to
+3.4 kHz), over the 0.8 s after each starts, a line stands a median of 10 dB
+over everything else playing, and 0.5 dB over it at the worst tenth (an
+own voice under one's own gunfire). Voices 12 to 20 m off were 9 to 19 dB under
+the fight until teammates that far went to the radio.
 
 ## Reviewing sound without listening
 

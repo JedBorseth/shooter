@@ -53,7 +53,7 @@ func _run() -> void:
 
 
 func _check_buses() -> void:
-	for bus: String in ["Master", "Weapons", "Effects", "UI", "Footsteps", "Ambience"]:
+	for bus: String in ["Master", "Weapons", "Effects", "UI", "Footsteps", "Ambience", "Voice"]:
 		_check(AudioServer.get_bus_index(bus) >= 0, "bus %s exists" % bus)
 	var weapons := AudioServer.get_bus_index("Weapons")
 	_check(
@@ -595,7 +595,7 @@ func _check_menu(settings: Node) -> void:
 	_check(tabs.get_tab_title(1) == "KEYBINDS", "back on keyboard the tab is Keybinds")
 	tabs.current_tab = 0
 	var sliders: Array[Node] = menu.find_children("*", "HSlider", true, false)
-	_check(sliders.size() == 21, "twenty-one sliders, got %d" % sliders.size())
+	_check(sliders.size() == 22, "twenty-two sliders, got %d" % sliders.size())
 	var toggle_count := menu.find_children("*", "CheckButton", true, false).size()
 	_check(toggle_count == 13, "thirteen toggles, got %d" % toggle_count)
 

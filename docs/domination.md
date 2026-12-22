@@ -92,7 +92,7 @@ between events (`NetClient::domination_info`).
 | Your capture | Under the flags | In a circle: CAPTURING B (NEUTRALISING B for the first step on an enemy flag), B CONTESTED, or LOSING B, over a bar filling with the capture |
 | Markers | Over each flag | The same hexagon with CAPTURE or DEFEND over it and the distance under it; off screen, held just inside the screen's edges with an arrow toward the flag (`ui/objective_marks.gd`); none for the flag you stand in |
 | World | Each flag | The circle as a flat line on the ground in the owner's colour |
-| Calls | Under the match bar | WE TOOK B, WE LOST B (neutralised), ENEMY TOOK B, and B NEUTRALISED, each with a short chime (there is no announcer); the match HUD calls HALFTIME ("Switching sides") for the second half ([modes.md](modes.md)) |
+| Calls | Under the match bar | WE TOOK B, WE LOST B (neutralised), ENEMY TOOK B, and B NEUTRALISED, each with a short chime; command calls it over the radio when your team holds all three ([audio.md](audio.md#voice-and-battle-chatter)); the match HUD calls HALFTIME ("Switching sides") for the second half ([modes.md](modes.md)) |
 | Scoreboard | Tab | Captures and Defends columns |
 
 Call of Duty shows the same pieces: the flags' state by the score, a world
