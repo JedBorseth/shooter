@@ -56,6 +56,7 @@ use godot::prelude::*;
 
 use crate::audio;
 use crate::footsteps::ENEMY_BUS;
+use crate::player_sounds;
 use crate::target::WORLD_LAYER;
 
 /// Buses the zone reverb is blended onto. Not Weapons: gunshots have their
@@ -99,7 +100,7 @@ struct Duck {
     /// What a step takes off above `STEP_SHELF_HZ` as well.
     step_shelf_db: f32,
 }
-const DUCKS: [Duck; 5] = [
+const DUCKS: [Duck; 6] = [
     // The local player's own steps, and teammates' through the bus they share.
     Duck {
         bus: "FootstepsOwn",
@@ -129,6 +130,14 @@ const DUCKS: [Duck; 5] = [
         gunfire_db: 0.0,
         step_db: 9.0,
         step_shelf_db: 0.0,
+    },
+    // The local player's own breath sits in a step's band, and is loudest when
+    // they are hurt and listening hardest.
+    Duck {
+        bus: player_sounds::BREATH_BUS,
+        gunfire_db: 0.0,
+        step_db: 8.0,
+        step_shelf_db: 8.0,
     },
     // Gunfire already pulls the ambience down (its GunfireDuck compressor).
     Duck {

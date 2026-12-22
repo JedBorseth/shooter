@@ -18,8 +18,10 @@ use godot::prelude::*;
 use crate::audio::{self, Voices};
 use crate::footsteps::{Gait, OWN_BODY_DB, OWN_BUS};
 
-/// The bus breath, heartbeat, and the sound of being hit play on.
+/// The bus the heartbeat and the sound of being hit play on, and breath's, which
+/// feeds it and gives way to an enemy's steps (`acoustics::DUCKS`).
 pub const BUS: &str = "Player";
+pub const BREATH_BUS: &str = "Breath";
 /// A heartbeat below this share of health.
 const HEART_START: f32 = 0.4;
 /// Hurt breathing below this share of health.
@@ -105,7 +107,7 @@ impl INode for PlayerSounds {
     fn ready(&mut self) {
         let mut owner = self.to_gd().upcast::<Node>();
         let mut voices = |name, bus, count| Some(Voices::new(&mut owner, name, bus, count));
-        self.breath = voices("Breath", BUS, 2);
+        self.breath = voices("Breath", BREATH_BUS, 2);
         self.heart = voices("Heart", BUS, 2);
         self.hurt = voices("Hurt", BUS, 2);
         self.body = voices("BodyMoves", OWN_BUS, 3);

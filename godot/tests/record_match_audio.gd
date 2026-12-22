@@ -145,7 +145,8 @@ func _count_playing(most: Dictionary, second: float) -> int:
 		if at >= 0.0:
 			total += 1
 			by_name[String(node.name)] = by_name.get(String(node.name), 0) + 1
-			if _players[node] < 0.0 or at < _players[node]:
+			# The position can step back a mix's length without starting again.
+			if _players[node] < 0.0 or at < _players[node] - 0.12:
 				_events.append(_event(node, second - at))
 		_players[node] = at
 	for node: Variant in gone:
