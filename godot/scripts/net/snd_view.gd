@@ -21,8 +21,7 @@ extends Node3D
 ##   from where it stands, once a second and faster as the fuse runs down
 ##   (every 0.12 s at the end); and it goes off with a close explosion, its
 ##   indoor version when the charge is inside a room (an indoor reverb zone),
-##   so site A in the pump house booms in the room instead of rolling off
-##   outdoors.
+##   so a site indoors booms in the room instead of rolling off outdoors.
 ##
 ## The server decides everything; this only draws `NetClient.charge_info()`
 ## and reacts to `NetClient.charge_changed`.

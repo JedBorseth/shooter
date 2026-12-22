@@ -26,9 +26,10 @@ sun. 84 x 74 m, in the Black Ops 2 three-lane tradition: compact loops round a
 central landmark (Raid, Standoff, Slums). The plan is
 `tools/map_blockout/breakwater_2026_11.py`.
 
-- **Spawns.** Blue (team 0) at the truck gate on the west edge, Red (team 1)
-  at the east gate; 20 spawn points per team, from the gate yard out to the
-  gate road, the gate lane, and the ground floors of the nearest buildings.
+- **Spawns.** Blue (team 0) starts at the truck gate on the west edge, Red
+  (team 1) at the east gate. Each side has two more spawn areas, on the quay
+  corner and in the tank farm's corner, which its respawns move between
+  ([spawns.md](spawns.md)).
 - **The loading rack** is the landmark: an island deck under a canopy, set
   diagonally across the middle, with a tanker in the bay on each side. Each
   team climbs onto its own end of the deck by its own stair; a crossing under
@@ -40,9 +41,10 @@ central landmark (Raid, Standoff, Slums). The plan is
   twin, through the fire pumps.
 - **Buildings you can enter:** the control house (an upper floor over the
   main road and the quay), the meter shed, the workshop (a roof deck over the
-  tank farm), the drum store, and the pump shed.
+  tank farm), the drum store, and the Blend Shed (Red's twin: the Compressors).
 - **Balance.** Red's half is Blue's turned 180 degrees, dressed differently:
-  the control house is the laboratory, the workshop the fire station.
+  the control house is the laboratory, the workshop the fire station, the
+  Blend Shed the Compressors.
 
 | Measure (plan, `blockout.py`) | Value |
 | --- | --- |
@@ -62,10 +64,47 @@ Objectives (all in `tools/breakwater_layout.py`):
 
 - **Domination:** A and C on each team's main road, B in the crossing under
   the rack's deck (3 m circle).
-- **Hardpoint:** Loading Rack, Pump House, Rack Deck (a floor up), Fire Pumps.
-- **Search and Destroy:** A in the pump house's east room on the north route,
-  B on Red's quay by the containers on the south route.
+- **Hardpoint:** Loading Rack, Pump House, Blend Shed, Compressors, Fire Pumps,
+  always in that order.
+- **Search and Destroy:** A at the west end of Red's tank farm on the north
+  route, B on Red's quay by the containers on the south route.
 - **Bots** follow three lanes: North, Middle, South.
+
+**Ranked play.** `python3 tools/breakwater_competitive.py` measures the map as
+a 4v4 league map: it walks the collision at sprint speed (6.9 m/s, no slides
+or jumps) and prints arrivals, rotations, bomb-site leads, what each power
+position sees and how many ways lead up to it, head-glitches, and where the
+spawn rules put each team with every hill or set of flags held.
+`breakwater_checks.check_competitive` fails CI outside its limits. Before and
+after the ranked pass of 2026-12-21:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Hills | 4, two of them on one spot | 5, each its own place |
+| First hill, Blue / Red | 4.5 / 4.4 s | 4.3 / 4.3 s |
+| Rotations | 3.6, 5.1, 4.5, 4.2 s | 4.0, 7.7, 7.0, 7.5, 4.4 s |
+| Hills nearer Blue / Red | 1 / 1 | 2 / 2, alternating |
+| Respawn to the live hill, Blue / Red | from the gate each time, up to 8 s; the spawns never moved | 4.3 / 4.3, 4.3 / 4.4, 5.1 / 6.8, 6.8 / 5.1, 4.4 / 4.3 s, in hill order |
+| Site A, attackers / defenders | 7.5 / 5.7 s (lead 1.7) | 8.0 / 4.8 s (lead 3.2) |
+| Site B, attackers / defenders | 9.0 / 5.4 s (lead 3.6) | 8.5 / 5.5 s (lead 3.0) |
+| Domination A, B, C (Blue) | 1.8, 4.8, 8.0 s | the same |
+| Ways up to the rack deck | 0 (the stair ended in a booth) | 2 |
+| The control house's upper floor on foot | no (a plan chest closed the stair head) | yes |
+| Head-glitches onto an objective | 2 | 0 |
+
+(The four old rotations are what they would have been had the deck been
+reachable.) The first hill is the crossing, its own twin; the order then
+swings between Red's half and Blue's, so the team that lost a hill is the
+nearer one to the next but one. Spawns move with the hill between three areas
+a side ([spawns.md](spawns.md)), and `godot/tests/map_routes_test.gd` walks a
+player from both spawns to every objective and up every stair. Power positions and what answers them:
+
+| Position | Sees | Answered from |
+| --- | --- | --- |
+| Rack deck | 62% of the first hill, all of flags A and C, 24% of B, 31 to 46% of site A | Its two stairs, one from each side; both control houses' windows; its rail is no cover |
+| Control house, over the main road | Its own side's flag (35 to 70%); Blue's sees 34% of site B, 50 m off | Its stair and the office behind; the rack deck |
+| Workshop roof deck (Red's: the fire station) | Red's: 81% of site A, the defenders' overwatch | One stair, up from the ground floor; the crate and the tank cover the plant from it |
+| Loading-arm berth | Red's: 97% of site B; 8 to 16% of two hills | Both ends of the quay; it is 1.2 m up and open |
 
 **Dressing.** Besides the terminal's own modelled plant, Breakwater places
 props from the library (`prop()` in the layout; the scene points kit pieces

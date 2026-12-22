@@ -46,6 +46,10 @@ class LayoutTests(unittest.TestCase):
     def test_hardpoint_rotation_moves(self):
         checks.check_hardpoint_hops()
 
+    def test_ranked_limits(self):
+        """Arrivals, rotations, sites, power positions, and spawns, measured."""
+        checks.check_competitive()
+
     def test_zones_are_balanced(self):
         """Each Hardpoint zone is its own twin or comes with its twin."""
         centres = {(round(x, 3) + 0.0, round(z, 3) + 0.0) for _n, _l, (x, _y, z), _s in L.HARDPOINTS}

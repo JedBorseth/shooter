@@ -175,15 +175,88 @@ def check_perch_duels(limit=50.0):
 
 def check_hardpoint_hops(minimum=16.0):
     """Each Hardpoint move, the last back to the first included, goes at least
-    `minimum` metres across the map (height does not count) or one floor up
-    (the deck over the rack is the exception: Call of Duty's rotations also
-    climb onto a landmark), to a zone whose footprint does not touch the last
-    one's unless it is on another level."""
+    `minimum` metres across the map (height does not count)."""
     zones = L.HARDPOINTS
-    for (name_a, _, ca, sa), (name_b, _, cb, sb) in zip(zones, zones[1:] + zones[:1]):
+    for (name_a, _, ca, _sa), (name_b, _, cb, _sb) in zip(zones, zones[1:] + zones[:1]):
         hop = math.dist((ca[0], ca[2]), (cb[0], cb[2]))
-        if hop < minimum and abs(ca[1] - cb[1]) < 2.0:
+        if hop < minimum:
             raise SystemExit(f"Hardpoint {name_a} -> {name_b} moves {hop:.1f} m")
+
+
+def check_competitive(measured=None):
+    """The league limits, over tools/breakwater_competitive.py's numbers: five
+    hills whose moves reward leaving early, a first hill both sides reach
+    together, hills shared evenly, bomb sites the defenders reach first but
+    not early enough to set up unopposed, Domination flags at equal walks,
+    every raised floor reachable on foot, no head-glitch onto an objective,
+    and Hardpoint spawns out of the hill's sight. Returns the numbers."""
+    import breakwater_competitive as C
+
+    m = measured or C.measure()
+    faults = []
+
+    def need(ok, what):
+        if not ok:
+            faults.append(what)
+
+    hills = m["hills"]
+    need(len(hills) == 5, f"{len(hills)} hills, not five")
+    need(abs(hills[0]["blue"] - hills[0]["red"]) <= 0.3, f"first hill {hills[0]['blue']:.1f} / {hills[0]['red']:.1f} s")
+    for h in hills:
+        need(h["floor"] >= 35.0, f"{h['hill']} has {h['floor']:.0f} m2 of floor")
+        need(h["ways"] >= 3, f"{h['hill']} has {h['ways']} ways in")
+        need(max(h["blue"], h["red"]) <= 9.0, f"{h['hill']} is {max(h['blue'], h['red']):.1f} s from a spawn")
+    near = [abs(h["blue"] - h["red"]) > 0.5 and h["blue"] < h["red"] for h in hills[1:]]
+    need(near.count(True) == near.count(False), "one side is nearer to more of the hills")
+    for r in m["rotations"]:
+        need(3.9 <= r["seconds"] <= 9.0, f"{r['from']} to {r['to']} is {r['seconds']:.1f} s")
+    head = [s["attack"] - s["defend"] for s in m["sites"]]
+    for s, lead in zip(m["sites"], head):
+        need(2.5 <= lead <= 4.5, f"defenders reach site {s['site']} {lead:.1f} s ahead")
+        need(s["floor"] >= 20.0 and s["ways"] >= 3, f"site {s['site']}: {s['floor']:.0f} m2, {s['ways']} ways in")
+    need(abs(head[0] - head[1]) <= 1.0, f"the defenders' lead differs between sites: {head}")
+    a, b, c = m["flags"]
+    need(abs(b["blue"] - b["red"]) <= 0.3, "flag B is nearer to one side")
+    need(abs(a["blue"] - c["red"]) <= 0.3 and abs(a["red"] - c["blue"]) <= 0.3, "flags A and C are not even")
+    for p in m["perches"]:
+        need(p["floor"] > 0 and p["ways"] > 0, f"no way on foot up to: {p['name']}")
+    need(not m["head_glitches"], f"head-glitches onto objectives: {m['head_glitches']}")
+    for s in m["hill_spawns"]:
+        need(s["side"] == s["team"], f"{s['hill']}: team {s['team']} is given the {s['area']}, on the other side")
+        need(not s["seen"], f"{s['hill']} looks into the {s['area']} spawn")
+        need(3.4 <= s["seconds"][0] <= 8.5, f"{s['hill']}: the {s['area']} spawn is {s['seconds'][0]} s away")
+    away = {s["area"] for s in m["hill_spawns"]}
+    need(len(away) == len(C.areas()), f"only {sorted(away)} are ever used in Hardpoint")
+    for s in m["flag_spawns"]:
+        flipped = s["held"][0] == "R" and s["held"][2] == "B"
+        need(s["blue"].startswith("east" if flipped else "west") and s["red"].startswith("west" if flipped else "east"),
+             f"Domination, flags {s['held']}: Blue spawns {s['blue']}, Red {s['red']}")
+    if faults:
+        raise SystemExit("Breakwater is not fit for ranked play:\n  " + "\n  ".join(faults))
+    return m
+
+
+def check_spawn_areas():
+    """Each spawn area has room for a team, apart from the enemy's areas, and
+    every point in it faces a way out: at least 6 m of open view, with nothing
+    parked in it."""
+    import breakwater_competitive as C
+
+    places = C.areas()
+    for name, side, points in places:
+        if len(points) < 6:
+            raise SystemExit(f"the {name} spawn has {len(points)} points")
+        close = min(math.dist(p, q) for i, p in enumerate(points) for q in points[i + 1:])
+        if close < 1.4:
+            raise SystemExit(f"two points of the {name} spawn are {close:.1f} m apart")
+        apart = [o for o, s, q in places if s != side and math.dist(C._middle(points), C._middle(q)) < C.SEPARATION]
+        if apart:
+            raise SystemExit(f"the {name} spawn is too near the {apart}")
+    for area, x, z, yaw in L.spawn_marks():
+        dx, dz = -math.sin(yaw), -math.cos(yaw)
+        for y in (0.5, 1.2):
+            if not clear((x, L.STREET + y, z), (x + dx * 6.0, L.STREET + y, z + dz * 6.0)):
+                raise SystemExit(f"the {area} spawn at ({x:g}, {z:g}) faces something within 6 m")
 
 
 def check_home_perches(minimum=10):
@@ -219,9 +292,29 @@ def check_incursions(minimum=6):
     return len(hidden)
 
 
+def check_one_push_flips_one_area():
+    """One enemy, wherever they stand in our half, denies us at most one of
+    our three areas: wholly in their sight, or pushed into (the server's
+    CONTEST_DISTANCE). So a push always leaves two places to come back at.
+    Returns how many places deny one."""
+    import breakwater_competitive as C
+
+    ours = [(name, points) for name, side, points in C.areas() if side == 0]
+    deny = 0
+    for eye in enemy_incursions() + streets(0) + rooms(0):
+        feet = (eye[0], eye[1] - EYE, eye[2])
+        lost = [name for name, points in ours
+                if any(math.dist(feet, p) < C.CONTEST_DISTANCE and abs(feet[1] - p[1]) < C.CONTEST_HEIGHT for p in points)
+                or all(any(clear(eye, (p[0], p[1] + h, p[2])) for h in (1.0, 1.6)) for p in points)]
+        if len(lost) > 1:
+            raise SystemExit(f"an enemy at {feet} takes both {lost}")
+        deny += len(lost)
+    return deny
+
+
 def layout_hash() -> str:
     """A hash of everything the scene takes from the layout but the meshes."""
-    data = [L.COLLIDERS, L.spawn_points(), L.FLAG, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.EFFECTS,
+    data = [L.COLLIDERS, L.spawn_marks(), L.FLAG, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.EFFECTS,
             L.CHARGE_SITES, L.CHARGE_CRATE, L.DOM_FLAGS, L.PROPS, L.DECALS, L.LIGHTS]
     blob = json.dumps(data, sort_keys=True, default=list, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
@@ -255,6 +348,9 @@ def run_all():
     check_long_sightlines()
     check_perch_duels()
     check_hardpoint_hops()
+    check_spawn_areas()
+    check_one_push_flips_one_area()
+    check_competitive()
     return check_home_perches(), check_incursions()
 
 

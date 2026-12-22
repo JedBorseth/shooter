@@ -109,6 +109,11 @@ through `tools/test_breakwater_layout.py`):
   teams' high ground;
 - every Hardpoint move goes at least 16 m, to a zone that does not overlap
   the last one seen from above;
+- the league limits hold (`check_competitive`, over the numbers
+  `tools/breakwater_competitive.py` measures by walking the collision): five
+  hills, the first reached together, moves of 3.9 to 9 s, bomb sites the
+  defenders reach 2.5 to 4.5 s ahead, every raised floor reachable on foot,
+  no head-glitch onto an objective, spawns out of the live hill's sight;
 - whichever of our high ground or streets the enemy takes, some spawn points
   stay out of their sight, so the server always has somewhere safe to put us.
 
@@ -118,6 +123,13 @@ roof deck all exist to pass them.
 
 ## Lessons from our maps
 
+- **Walk the map, not the plan.** Breakwater shipped with a rack deck nobody
+  could climb (a booth stood over the foot of its stair, and the deck was a
+  Hardpoint hill) and an upstairs shut by a plan chest at the stair head. Both
+  passed every sightline check. `check_competitive` now walks to each raised
+  floor, `bot_navigation_test.gd` does it on the bots' navigation mesh, and
+  `map_routes_test.gd` walks a player from both spawns to every hill, bomb
+  site, and flag, and up every stair.
 - **Strips fail.** A three-strip city map (Slamcity, since cut), 124 x 61 m
   and mirrored, measured 118 m spawn to spawn with 45% of its floor seeing
   past 40 m and a 120 m longest line: the alley, the avenue, and the space under the El ran into one
@@ -178,7 +190,7 @@ root (`rust/game/src/net/server.rs`). Each is optional and has a fallback.
 
 | Node | Children | Metadata | Without it |
 | --- | --- | --- | --- |
-| `SpawnPoints` | One per spawn, facing the way players should | `team` 0 or 1; none or -1 for either team | Each team lined up through the player start, 14 m apart |
+| `SpawnPoints` | One per spawn, facing the way players should | `team` 0 or 1; none or -1 for either team; `area`, the name of its spawn area ([spawns.md](spawns.md)) | Each team lined up through the player start, 14 m apart |
 | `BotLanes` | One per lane, its children points from team 0's side to team 1's | | Bots roam the navigation mesh |
 | `DominationFlags` | A, B, C in order | `radius` (default `domination::DEFAULT_RADIUS`, 1 to 12 m), `label` | A by team 0's spawns, B in the middle, C by team 1's |
 | `Hardpoints` | Zones in rotation order | `size` (full box, default 10 x 4 x 10 m), `label` | No Hardpoint zones |

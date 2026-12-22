@@ -33,7 +33,7 @@ func _run() -> void:
 	for i in 5:
 		await physics_frame
 	_check(server.game_mode() == "hardpoint", "the server plays Hardpoint")
-	_check(server.zone_count() == 4, "Breakwater has four zones, got %d" % server.zone_count())
+	_check(server.zone_count() == 5, "Breakwater has five zones, got %d" % server.zone_count())
 	_check(server.active_zone() == 0, "the first zone is live first")
 
 	# Through the countdown and into play.

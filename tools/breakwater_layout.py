@@ -126,6 +126,7 @@ class Side:
         self.meter = "METERING" if not m else "FOAM STORE"
         self.drums = "DRUM STORE" if not m else "SPARES"
         self.pumps = "PUMP HOUSE" if not m else "FIRE PUMPS"
+        self.shed = "BLEND SHED" if not m else "COMPRESSORS"
         self.tank = "tank_white" if not m else "tank_silver"
         self.tank_ids = ("T-101", "T-102") if not m else ("T-201", "T-202")
         self.container = ("container_blue", "container_orange") if not m else ("container_green", "container_red")
@@ -611,8 +612,6 @@ def yard(side: Side):
     blocker(-36.1, -35.5, STREET, 1.1, 11.6, 14.4, m, "concrete")
     place("pallet_stack", -40.2, STREET, 13.3, 0.2, m, count=6)
     blocker(-40.9, -39.5, STREET, 1.2, 12.7, 13.9, m, "wood")
-    for x, z in ((-34.2, 0.6), (-34.2, 3.4), (-35.4, -6.8)):
-        place("cone", x, STREET, z, 0.0, m)
     place("light_mast", -34.0, STREET, -7.3, 0.0, m)
     clip(-34.4, -33.6, STREET, 14.0, -7.7, -6.9, "metal", m, sight=False)
     # A pipe bridge over the main road's mouth, its side clad as a screen
@@ -707,8 +706,6 @@ def quay(side: Side):
     for z in (-29.4, -30.5):
         place("ibc", -8.0, STREET, z, PI / 2, m)
     blocker(-8.55, -7.45, STREET, 1.21, -31.1, -28.8, m)
-    for x in (-38.5, -11.0):
-        place("cone", x, STREET, -28.6, 0.0, m)
 
 
 # --- Pipe alley -------------------------------------------------------------------------------
@@ -944,8 +941,6 @@ def main_road(side: Side):
     place("meter_skid", -17.5, STREET, 1.4, PI / 2, m, length=1.6)
     for x in (-30.0, -15.0):
         lamp(x, -1.6, 0.0, m)
-    for x, z in ((-21.5, 5.2), (-14.0, 5.3)):
-        place("cone", x, STREET, z, 0.0, m)
     # A pipe bridge over the road where it meets the rack: the rack's lines
     # out of the terminal, carried over the road on a clad truss. It screens
     # the deck's view down the road into the gate yard; the road stays open
@@ -1055,6 +1050,9 @@ def pump_shed(side: Side):
     blocker(-20.65, -20.0, WALK, 2.35, 18.0, 20.0, m)
     place("batten", -15.0, 3.8, 17.5, PI / 2, m)
     lamp_light(-15.0, 3.5, 17.5, 3.0, 8.0, m)
+    # Its name over the door from the apron and on the farm side: a hill needs a callout.
+    name_board(side.shed, x1 + 0.06, 3.25, 16.8, PI / 2, m, size=0.34)
+    name_board(side.shed, -11.2, 3.25, z1 + 0.06, 0.0, m, size=0.34)
     # The plinth wall between the rack and the shed's corner.
     solid(-13.0, -9.0, STREET, 1.0, 13.0, 14.0, "quay_edge", "concrete", m=m, bevel=0.03)
 
@@ -1086,9 +1084,10 @@ def tank_farm(side: Side):
 
 # --- The loading rack ---------------------------------------------------------------------------
 def rack_stair(m: bool):
-    """Blue's stair onto the deck (Red's is its twin): from u = -12.7 on the
-    ground up the axis to the deck's west end at u = -8.5."""
-    u0, u1, hw = -12.7, -8.5, 0.6
+    """Blue's stair onto the deck (Red's is its twin): from u = -13.4 on the
+    ground up the axis to the deck's west end at u = -8.5. Its slope stays
+    under the 40 degrees the bots' navigation mesh climbs."""
+    u0, u1, hw = -13.4, -8.5, 0.7
     n = round(DECK / 0.19)
     pts = []
     for v in (-hw, hw):
@@ -1277,11 +1276,6 @@ def rack_corners(side: Side):
     # Foam monitor (north-east corner).
     place("foam_unit", 7.75, STREET, -10.75, 0.0, m)
     blocker(6.5, 9.0, STREET, 2.5, -12.0, -9.5, m)
-    # The rack's control booth (south-west, by the main road's mouth).
-    shell(-11.0, -8.5, 5.5, 8.5, 2.9, "clad_cream" if not m else "clad_blue", m,
-          windows={"N": [(-10.6, -8.9, 1.1, 2.2)]}, fakes={"E": [(6.0, 8.0, 1.1, 2.2, "window_office")]})
-    clip(-11.0, -8.5, STREET, 2.9, 5.5, 8.5, m=m)
-    solid(-11.15, -8.35, 2.9, 3.05, 5.35, 8.65, "roof_sheet", m=m)
     # The spill kit by the pump shed: a short container (south apron).
     place("shipping_container", -6.5, STREET, 14.75, PI / 2, m, look="container_grey", length=3.0)
     blocker(-8.0, -5.0, STREET, 2.6, 13.6, 15.9, m)
@@ -1723,7 +1717,7 @@ def interiors(side: Side):
         deco(x - 0.04, x + 0.04, 3.4, 4.8, -35.3, -35.2, "steel_galv", m, detail=True)
     cyl(8.15, 0.15, 0.45, -35.25, 0.24, "steel_dark", m, sides=10)
     cyl(8.15, 1.2, 1.5, -35.25, 0.24, "valve_red", m, sides=10)
-    clip(7.85, 8.45, STREET, 1.6, -35.6, -34.95, "metal", m, sight=False)
+    clip(7.85, 8.45, STREET, 3.56, -35.6, -34.95, "metal", m, sight=False)
     place("cable_tray", -2.25, WALK + 3.0, -27.35, PI, m, length=6.4)
     prop("power_box", -5.45, WALK + 1.3, -29.6, PI / 2, m)
     prop("power_box", 8.45, WALK + 1.3, -24.5, -PI / 2, m)
@@ -1890,8 +1884,10 @@ def fit_out(side: Side):
             place("office_chair", x, u, z, yaw + 0.15 * (x + 25.8), m, turn=x)
     place("printer", -28.7, u, -26.3, 0.0, m)
     blocker(-29.0, -28.4, u, u + 1.12, -26.65, -26.0, m)
-    place("plan_chest", -21.82, u, -25.6, -PI / 2, m)
-    blocker(-22.3, -21.35, u, u + 0.9, -26.25, -24.95, m)
+    # The plan chest stands clear of the stair head (it closed it to a gap
+    # narrower than a player: breakwater_checks.check_reachable).
+    place("plan_chest", -32.17, u, -21.6, PI / 2, m)
+    blocker(-32.65, -31.7, u, u + 0.9, -22.25, -20.95, m)
     place("notice", -32.64, u + 1.55, -19.6, PI / 2, m, w=1.3, h=0.85, look="paper_white")
     prop("steel_shelves", -32.4, u, -18.2, PI / 2, m)
     blocker(-32.65, -32.2, u, u + 1.8, -18.7, -17.7, m)
@@ -2068,19 +2064,6 @@ def weathering(side: Side):
     shore((-5.3, -37.6), (-5.3, -72.0), (-1.0, 0.0), 1.6, m)
 
 
-def litter_pass():
-    """Litter on the ground in the open."""
-    rng = random.Random(7)
-    spots = []
-    for rect, n in ((YARD, 4), (GATE_ROAD, 3), (QUAY, 7), (PIPE_ALLEY, 4), (MAIN_ROAD, 5), (CORNER, 3),
-                    ((-36.0, -10.0, 22.0, 24.5), 4)):
-        for _ in range(n):
-            spots.append((rng.uniform(rect[0] + 0.6, rect[1] - 0.6), rng.uniform(rect[2] + 0.6, rect[3] - 0.6)))
-    for k, (x, z) in enumerate(spots):
-        for m in (False, True):
-            place("litter", x, STREET, z, rng.uniform(0, PI), m, seed=k % 6)
-
-
 def build():
     """Fill COLLIDERS, PARTS, PLACED, PROPS, SIGHT, DECALS, and LIGHTS (once)."""
     if COLLIDERS:
@@ -2110,22 +2093,35 @@ def build():
         fit_out(side)
         weathering(side)
     rack()
-    litter_pass()
 
 
 # --- Markers ---------------------------------------------------------------------------
-# Spawns: the server picks among these by safety (tdm::choose_spawn); the first
-# few of each team are its start positions. Blue's, as (x, z) on the ground or
-# (x, z, y) on a raised floor; Red's are their twins.
-SPAWN_ORDER = [(-37.0, 3.0), (-37.0, 0.0), (-36.5, 6.5), (-35.0, -1.5), (-35.0, 10.5), (-39.5, 11.4),
-               (-37.2, 12.6), (-36.0, -6.0), (-38.6, -11.0), (-39.6, -21.0), (-34.4, 16.0), (-34.6, 18.5),
-               (-40.0, -14.5), (-37.5, -12.5), (-37.0, -24.0), (-33.8, 3.0),
-               (-30.0, 13.0, WALK), (-31.5, 19.0, WALK), (-27.0, -22.0, WALK), (-29.5, -17.0, WALK)]
+# Spawn areas (server: spawn_area::Director), Blue's; Red's are their twins. A
+# team spawns in one area at a time and moves only for a reason, so the areas
+# sit at the edges, out of every hill's sight, at least 10 m from any fight
+# worth having: the truck gate in the middle, the quay corner to the north,
+# and the tank farm's corner to the south. Each point is (x, z, heading): the
+# heading a player faces, in degrees from east toward south, down an open way
+# out (check_spawn_areas). The first of the gate's are the start positions.
+SPAWN_AREAS = {
+    "gate": [(-37.0, 2.4, 0), (-37.0, -2.2, 30), (-35.0, 2.0, 15), (-35.1, -2.6, 45), (-36.0, 3.9, 0),
+             (-39.4, -2.6, 15), (-36.6, -4.6, 45)],
+    "quay": [(-38.1, -29.2, 0), (-36.4, -29.4, 0), (-36.4, -30.9, 0), (-39.6, -30.6, 0), (-39.6, -29.0, 0),
+             (-34.4, -29.4, 0), (-35.1, -33.0, 60)],
+    "tank farm": [(-38.1, 24.9, 90), (-39.6, 24.3, 90), (-39.6, 26.4, -60), (-38.1, 27.9, -75), (-39.6, 29.4, 45),
+                  (-38.1, 30.6, 45), (-39.6, 31.4, 30), (-37.6, 33.9, 15)],
+}
 
 
 def spawn_points():
-    """SPAWN_ORDER as (x, y, z) feet positions, for Blue (the west)."""
-    return [(p[0], p[2] if len(p) > 2 else STREET, p[1]) for p in SPAWN_ORDER]
+    """Every point of SPAWN_AREAS as (x, y, z) feet positions, for Blue (the west)."""
+    return [(x, STREET, z) for points in SPAWN_AREAS.values() for x, z, _ in points]
+
+
+def spawn_marks():
+    """(area, x, z, yaw) of every point, for Blue: yaw in radians, 0 facing north (-Z)."""
+    return [(area, x, z, -PI / 2 - math.radians(heading))
+            for area, points in SPAWN_AREAS.items() for x, z, heading in points]
 
 
 # Each team's flag: in its gate yard, by the gatehouse at the main road's mouth.
@@ -2167,13 +2163,15 @@ CENTRE_ROOMS = [
     ("Crossing", (0, 1.6, 0), (3.0, 3.2, 3.0), 0.25, 0.4, 0.2, 6.0),
 ]
 # Search and Destroy's charge sites (server: map_charge_sites), on the
-# defenders' (Red's, east) half, one to each flank: A in the pump house's east
-# room on the north route, B on Red's quay by the loading-arm berth on the
-# south route. Each: name, label, the plant zone's centre and size, and the
-# marker crate's feet position and yaw (gear_models.charge_site_a and _b).
+# defenders' (Red's, east) half, one to each flank: A at the west end of Red's
+# tank farm, between the pump house and the first tank, on the north route; B
+# on Red's quay on the south route. Defenders reach either about 3.5 s before
+# the attackers (breakwater_checks.check_competitive). Each: name, label, the
+# plant zone's centre and size, and the marker crate's feet position and yaw
+# (gear_models.charge_site_a and _b): the only cover on the site itself.
 CHARGE_SITES = [
-    ("SiteA", "A", (5.25, 1.95, -25.0), (6.4, 3.6, 5.0), (7.6, WALK, -24.0), PI / 2),
-    ("SiteB", "B", (19.0, 1.6, 29.0), (6.0, 3.2, 5.0), (19.0, STREET, 30.6), 0.0),
+    ("SiteA", "A", (12.0, 1.6, -26.0), (6.0, 3.6, 6.0), (11.6, STREET, -26.0), PI / 2),
+    ("SiteB", "B", (16.5, 1.6, 29.2), (7.0, 3.6, 4.4), (16.6, STREET, 30.0), 0.0),
 ]
 # The marker crate's collision box: size and centre height above its feet.
 CHARGE_CRATE = ((1.16, 0.89, 0.76), 0.445)
@@ -2185,14 +2183,15 @@ DOM_FLAGS = [
     ("FlagB", "B", (0.0, STREET, 0.0), 3.0),
     ("FlagC", "C", (21.0, STREET, -3.0), 3.5),
 ]
-# Hardpoint zones in rotation order: name, HUD label, centre, size. The rack
-# zones are their own twins (the deck's sits over the crossing, a floor up);
-# the pump house and the fire pumps are each other's. Each box is sized so
-# most of its footprint is floor a player can stand on (the deck runs
-# diagonally through its box).
+# Hardpoint zones in rotation order: name, HUD label, centre, size. The first
+# is the crossing, its own twin, so both sides reach it together; then the
+# order swings from end to end, two hills on Red's half (P2, P4) and their
+# twins on Blue's (P5, P3), so every move crosses the middle and neither side
+# starts two in a row nearer. The boxes reach 0.3 m under the floor.
 HARDPOINTS = [
-    ("P1_Rack", "Loading Rack", (0.0, 1.6, 0.0), (10.0, 3.2, 6.0)),
-    ("P2_PumpHouse", "Pump House", (1.5, 2.4, -29.0), (14.0, 4.6, 12.0)),
-    ("P3_Deck", "Rack Deck", (0.0, DECK + 1.3, 0.0), (6.0, 2.6, 4.0)),
-    ("P4_FirePumps", "Fire Pumps", (-1.5, 2.4, 29.0), (14.0, 4.6, 12.0)),
+    ("P1_Rack", "Loading Rack", (0.0, 1.4, 0.0), (12.0, 3.4, 7.0)),
+    ("P2_PumpHouse", "Pump House", (1.5, 2.0, -31.6), (14.0, 5.0, 8.6)),
+    ("P3_BlendShed", "Blend Shed", (-15.0, 1.6, 17.5), (11.3, 3.4, 6.3)),
+    ("P4_Compressors", "Compressors", (15.0, 1.6, -17.5), (11.3, 3.4, 6.3)),
+    ("P5_FirePumps", "Fire Pumps", (-1.5, 2.0, 31.6), (14.0, 5.0, 8.6)),
 ]

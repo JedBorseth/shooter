@@ -15,11 +15,16 @@ needs a GPU, or Xvfb on a machine with one):
     blender -b --python tools/build_breakwater_city.py
     python3 tools/build_breakwater.py
     tools/bake_lightmaps.sh res://scenes/breakwater.tscn
+
+A change that moves only markers (spawns, objectives, bot lanes) or collision
+leaves the light as it was: `python3 tools/build_breakwater.py --keep-bake`
+keeps the lightmap, and refuses if the mesh or a baked light has changed.
 """
 
 from __future__ import annotations
 
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -186,14 +191,16 @@ for i, light in enumerate(L.LIGHTS):
         node(f"Omni{i}", "OmniLight3D", "BakedLights", p)
 
 # --- Markers -------------------------------------------------------------------
-# Spawns: team 0 (Blue) at the west gate, team 1 (Red) at the east, each the
-# other's twin turned half round the centre.
+# Spawns: team 0 (Blue) on the west side, team 1 (Red) on the east, each the
+# other's twin turned half round the centre. The area names tie each side's
+# points into groups (server: map_spawns, spawn_area::Director).
 node("SpawnPoints", "Node3D", ".")
-for team, m, yaw in ((0, False, -PI / 2), (1, True, PI / 2)):
-    for i, (x, y, z) in enumerate(L.spawn_points()):
+for team, m, side in ((0, False, "west"), (1, True, "east")):
+    for i, (area, x, z, yaw) in enumerate(L.spawn_marks()):
         tx, tz = L.tp(x, z, m)
         node(f"Team{team}_{i:02d}", "Marker3D", "SpawnPoints", {
-            "position": vec(tx, y + 0.05, tz), "rotation": vec(0, yaw, 0), "metadata/team": str(team)})
+            "position": vec(tx, L.STREET + 0.05, tz), "rotation": vec(0, yaw + (PI if m else 0), 0),
+            "metadata/team": str(team), "metadata/area": f'"{side} {area}"'})
 
 # Capture the Flag: each team's flag stands in its own gate yard.
 node("Flags", "Node3D", ".")
@@ -365,8 +372,20 @@ shadow_enabled = true
 shadow_blur = 1.2
 directional_shadow_max_distance = 75.0"""
 
+if "--keep-bake" in sys.argv:
+    # The lights as the baked scene has them, against the ones about to be written.
+    def lights(scene: str) -> list[str]:
+        return sorted(re.findall(r'\[node name="((?:Spot|Omni)\d+)"', scene))
+
+    old = out.read_text()
+    same = checks.MESH_HASH.read_text() == checks.BAKE_HASH.read_text() == checks.mesh_hash() + "\n"
+    if not same or lights(old) != lights("\n".join(nodes)) or "light_data" not in old:
+        raise SystemExit("--keep-bake: the mesh or the lights changed since the last bake; bake again")
+    ext.insert(0, '[ext_resource type="LightmapGIData" path="res://scenes/breakwater.lmbake" id="0_bake"]')
+    root = root.replace("max_texture_size = 4096", 'max_texture_size = 4096\nlight_data = ExtResource("0_bake")')
+
 text = "\n\n".join(["[gd_scene format=3]", "\n".join(ext), "\n\n".join(subs), env, root, *nodes]) + "\n"
 out.write_text(text)
 print(f"wrote {out} ({len(nodes)} nodes, {len(L.COLLIDERS)} collision shapes, {len(L.PROPS)} props; "
-      f"of {len(L.SPAWN_ORDER)} spawns, {HIDDEN[0]} hide from our own high ground and {HIDDEN[1]} from an "
+      f"of {len(L.spawn_points())} spawns, {HIDDEN[0]} hide from our own high ground and {HIDDEN[1]} from an "
       f"enemy inside our half)")

@@ -680,6 +680,7 @@ mod tests {
                 position: side0.lerp(side1, *t),
                 yaw: 0.0,
                 team: None,
+                area: None,
             })
             .collect();
         let spawn_rules = SpawnRules::default();
