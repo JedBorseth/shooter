@@ -10,13 +10,13 @@ extends Node3D
 ## - jets of dark soil thrown up out of the ground in a fan
 ##   (`shaders/dirt_burst.gdshader`, a Blender-rendered six-way flipbook lit
 ##   by the sun), fanning into plumes that tear into clods and thin to dust;
-## - a brown-grey column of dust and smoke that rises 3 to 6 m and hangs for
-##   about ten seconds, thinning as it drifts, a ring of dust punched out
-##   along the ground in the first few tenths of a second (one rendered
-##   ring seen side-on, `shaders/dust_ring.gdshader`, with a few billows
-##   for depth), and a wide, faint
-##   haze that spreads and lingers for about fourteen seconds (billows from
-##   the smoke grenade's flipbook);
+## - a brown-grey column of dust and smoke that rises 3 to 6 m and thins as it
+##   drifts, a ring of dust punched out along the ground in the first few
+##   tenths of a second (one rendered ring seen side-on,
+##   `shaders/dust_ring.gdshader`, with a few billows for depth), and a wide,
+##   faint haze (billows from the smoke grenade's flipbook). A frag is not a
+##   smoke grenade: a player behind the blast shows through again after about
+##   1.5 seconds, and the last of the haze is gone in five;
 ## - chips of rubble and fist-sized clods of dirt (`assets/effects/chip.glb`)
 ##   thrown high on arcs, the clods shedding dust behind them as they fly,
 ##   landing and resting on the floor;
