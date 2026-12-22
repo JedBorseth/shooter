@@ -65,6 +65,10 @@ const GROUND_STICK: f32 = 0.5;
 /// than this count as stepping down, which the camera eases.
 const STEP_DOWN_MIN: f32 = 0.005;
 
+/// Ground this close below the feet (metres) counts as stood on: a body over
+/// it that touches nothing is put down on it.
+const HANGING: f32 = 0.04;
+
 /// What a tick did, for presentation.
 pub struct TickOutcome {
     /// What the simulation saw before moving.
@@ -138,14 +142,25 @@ pub fn tick(
         parts.body.move_and_slide();
         parts.body.set_velocity(velocity);
     }
-    drop(slide);
-    p.state.movement.velocity = to_sim(velocity);
-    p.position = to_sim(parts.body.get_global_position());
     // Rolling over an edge, the contact is too steep to count as floor, but
     // with walkable ground a step below the feet the player is still on it.
     p.on_floor = step_height > 0.0
         || parts.body.is_on_floor()
         || (grounded && floor_below(parts, STEP_HEIGHT));
+    if p.on_floor && step_height == 0.0 && !parts.body.is_on_floor() && floor_below(parts, HANGING)
+    {
+        // The engine only snaps down a body it had on the floor last move, so
+        // one that rolled off an edge onto level ground would hang a
+        // centimetre or two over it, with no gravity, until it touched
+        // something. (On stairs the tread is further below: the round bottom
+        // rests on an edge there, and is left to roll or step off it.) A replay snaps it when it places it
+        // (`sync_floor_contact`), and every snapshot would then correct the
+        // client.
+        parts.body.apply_floor_snap();
+    }
+    drop(slide);
+    p.state.movement.velocity = to_sim(velocity);
+    p.position = to_sim(parts.body.get_global_position());
     // Going down stairs the body drops faster than any walkable slope could:
     // that excess is a step down, eased out of the camera.
     let end = parts.body.get_global_position();

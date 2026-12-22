@@ -81,6 +81,9 @@ pub struct RemotePlayer {
     stance_eye: f32,
     /// Whether the body was last drawn alive (`None` before the first sample).
     drawn_alive: Option<bool>,
+    /// Seconds since the server said this player died, while still drawn
+    /// alive (others are drawn a moment in the past).
+    reported_dead: Option<f32>,
     /// Seconds since each flinch our own hits predicted, oldest first: the
     /// snapshot that confirms a hit does not flinch the body a second time.
     predicted: std::collections::VecDeque<f32>,
@@ -559,14 +562,30 @@ impl RemotePlayer {
 
     /// Aim assist is on for living enemies only.
     fn update_aim_assist(&mut self) {
-        let on = self.sided && !self.friendly && self.alive && !self.replay;
+        let on = self.sided
+            && !self.friendly
+            && self.alive
+            && self.reported_dead.is_none()
+            && !self.replay;
         self.aim_assist.bind_mut().set_active(on);
     }
 
     /// Poses only the hitboxes, at an earlier sample than the body: where
     /// they were on the frame a pending shot was clicked on.
     pub fn hold_hitboxes(&mut self, s: &RemoteSample) {
-        self.hitboxes.bind_mut().set_pose(s.hitbox_pose());
+        let pose = s.hitbox_pose().filter(|_| self.reported_dead.is_none());
+        self.hitboxes.bind_mut().set_pose(pose);
+    }
+
+    /// The server says this player died. They are drawn alive until the
+    /// picture catches up with the kill, but nothing hits them any more: a
+    /// shot into them would show a marker the server never counts.
+    pub fn on_reported_dead(&mut self) {
+        if self.alive {
+            self.reported_dead = Some(0.0);
+            self.hitboxes.bind_mut().set_pose(None);
+            self.update_aim_assist();
+        }
     }
 
     /// Draws this player dying now, ahead of the server (our knife struck):
@@ -625,6 +644,10 @@ impl RemotePlayer {
         self.yaw = s.yaw;
         self.pitch = s.pitch;
         self.alive = s.alive;
+        self.reported_dead = self
+            .reported_dead
+            .map(|age| age + delta)
+            .filter(|age| s.alive && *age < PREDICTED_DEATH_SECONDS);
         self.stance_eye = MoveParams::default().eye_height_at(s.crouch);
         let height = MoveParams::default().height_at(s.crouch);
         self.aim_assist.bind_mut().set_body_height(height);
@@ -740,7 +763,7 @@ impl RemotePlayer {
         drop(rig);
         // The server rewinds exactly this pose when it checks our shots.
         let hitboxes = crate::profile::scope("remotes/hitboxes");
-        self.hitboxes.bind_mut().set_pose(s.hitbox_pose());
+        self.hold_hitboxes(s);
         drop(hitboxes);
 
         if let Some(gunfire) = &mut self.gunfire {

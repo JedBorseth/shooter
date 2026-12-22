@@ -67,9 +67,9 @@ use shooter_sim::hitbox::clock::{BodyClock, BodyState};
 use shooter_sim::killcam::{self, KillRecord};
 use shooter_sim::melee;
 use shooter_sim::net::bandwidth::Probe;
-use shooter_sim::net::input_queue::InputQueue;
+use shooter_sim::net::input_queue::{InputQueue, StallMeter};
 use shooter_sim::net::integrity::{self, Flag, PacketLimit, Verdict, Watch};
-use shooter_sim::net::lag::{self, LagHistory, Pellet, Target, TargetHit};
+use shooter_sim::net::lag::{self, LagHistory, Link, Pellet, Target, TargetHit};
 use shooter_sim::net::protocol::{
     self, Baseline, BlipView, ChargeStatus, ChargeView, ClientMessage, DominationView,
     FlagPointStatus, FlagPointView, GameEvent, MAX_CHARGE_SITES, MAX_DOMINATION_FLAGS,
@@ -264,6 +264,10 @@ pub struct NetServer {
     probe: Option<Probe>,
     /// Every snapshot's players for the last second, for lag compensation.
     lag: LagHistory,
+    /// Ticks this server lost to its own stalls, owed to every client.
+    stalls: StallMeter,
+    /// People who have joined since the server started.
+    joined: u32,
     params: PlayerParams,
     score_rules: ScoreRules,
     net_events: Vec<NetEvent>,
@@ -429,9 +433,9 @@ struct Shot {
     aim_offset: Vec2,
     shot: u32,
     view_tick: Option<f64>,
-    /// The shooter's round trip in seconds (players only), which bounds how
-    /// far back their view tick may be.
-    rtt: Option<f32>,
+    /// The shooter's connection, which bounds how far back their view tick
+    /// may be.
+    link: Link,
 }
 
 /// A knife strike that landed this tick, waiting to be checked.
@@ -444,7 +448,7 @@ struct Melee {
     weapon: WeaponId,
     shot: u32,
     view_tick: Option<f64>,
-    rtt: Option<f32>,
+    link: Link,
 }
 
 /// Who attacked with what, for applying the hits a shot or strike made.
@@ -649,11 +653,15 @@ impl INode3D for NetServer {
                 // Keep ENet heartbeats alive even during a long local pause.
                 self.send_events();
                 host.flush();
+                self.stalls.reset();
                 return;
             }
         }
         self.drop_silent_peers();
+        let now = godot::classes::Time::singleton().get_ticks_usec() as f64 / 1e6;
+        let lost = self.stalls.on_tick(now);
         for client in &mut self.clients {
+            client.inputs.owe(lost);
             client.chat.tick(TICK_DT);
         }
 
@@ -828,6 +836,18 @@ impl NetServer {
     #[func]
     fn player_count(&self) -> i32 {
         self.avatars.len() as i32
+    }
+
+    /// People connected and playing (bots not counted).
+    #[func]
+    fn client_count(&self) -> i32 {
+        self.clients.iter().filter(|c| c.player.is_some()).count() as i32
+    }
+
+    /// People who have joined since the server started, gone or not.
+    #[func]
+    fn joined_count(&self) -> i32 {
+        self.joined as i32
     }
 
     #[func]
@@ -1640,6 +1660,7 @@ impl NetServer {
             self.send_event(id, event);
         }
         godot_print!("server: player {id} \"{name}\" joined");
+        self.joined += 1;
     }
 
     fn handle_message(&mut self, index: usize, message: ClientMessage) {
@@ -2241,7 +2262,7 @@ impl NetServer {
         drop(bot_world);
         let avatars = profile::scope("server/simulate/avatars");
         for avatar in &mut self.avatars {
-            let inputs: Vec<(PlayerInput, Option<f64>, Option<f32>)> = if avatar.bot {
+            let inputs: Vec<(PlayerInput, Option<f64>, Link)> = if avatar.bot {
                 let input = match (&mut avatar.brain, &mut self.navigation, &mut space) {
                     (Some(brain), Some(navigation), Some(space)) => {
                         let me = players
@@ -2283,7 +2304,7 @@ impl NetServer {
                 if let Some(probe) = &mut self.probe {
                     probe.on_input(avatar.id, tick, input);
                 }
-                vec![(input, None, None)]
+                vec![(input, None, Link::default())]
             } else {
                 let Some(client) = self
                     .clients
@@ -2292,25 +2313,28 @@ impl NetServer {
                 else {
                     continue;
                 };
-                let inputs: Vec<PlayerInput> = client.inputs.take().map(|(_, i)| i).collect();
                 flags.extend(
                     avatar
                         .watch
-                        .on_tick(inputs.len(), tick)
+                        .on_tick(client.inputs.len(), tick)
                         .map(|f| (avatar.id, f)),
                 );
-                let rtt = (transport::round_trip_ms(&client.peer) / 1000.0) as f32;
+                let link = Link {
+                    rtt: Some((transport::round_trip_ms(&client.peer) / 1000.0) as f32),
+                    stall: client.inputs.stall(),
+                };
+                let inputs: Vec<PlayerInput> = client.inputs.take().map(|(_, i)| i).collect();
                 inputs
                     .into_iter()
                     .map(|input| {
                         if input.view_tick.is_some() {
                             client.view_tick = input.view_tick;
                         }
-                        (input, client.view_tick, Some(rtt))
+                        (input, client.view_tick, link)
                     })
                     .collect()
             };
-            for (input, view_tick, rtt) in &inputs {
+            for (input, view_tick, link) in &inputs {
                 let mut input = *input;
                 if frozen {
                     input = input.held_still();
@@ -2347,7 +2371,7 @@ impl NetServer {
                     && !lunge_backed(
                         &self.lag,
                         tick,
-                        (*view_tick, *rtt),
+                        (*view_tick, *link),
                         avatar,
                         offset,
                         &fighters,
@@ -2415,7 +2439,7 @@ impl NetServer {
                                 aim_offset,
                                 shot,
                                 view_tick: *view_tick,
-                                rtt: *rtt,
+                                link: *link,
                             });
                         }
                         PlayerEvent::Combat(CombatEvent::MeleeStruck { weapon, shot, .. }) => {
@@ -2430,7 +2454,7 @@ impl NetServer {
                                 weapon,
                                 shot,
                                 view_tick: *view_tick,
-                                rtt: *rtt,
+                                link: *link,
                             });
                         }
                         PlayerEvent::Combat(CombatEvent::Thrown {
@@ -2823,7 +2847,7 @@ impl NetServer {
         };
         let rewind = self
             .lag
-            .rewind_target_for(self.tick, strike.view_tick, strike.rtt);
+            .rewind_target_for(self.tick, strike.view_tick, strike.link);
         let candidates: Vec<(u8, Vec3)> = self
             .avatars
             .iter()
@@ -2935,11 +2959,11 @@ impl NetServer {
             .collect();
         let rewind = self
             .lag
-            .rewind_target_for(self.tick, shot.view_tick, shot.rtt);
+            .rewind_target_for(self.tick, shot.view_tick, shot.link);
         let tick = self.tick;
         let stretched = self
             .lag
-            .view_tick_unexplained(tick, shot.view_tick, shot.rtt);
+            .view_tick_unexplained(tick, shot.view_tick, shot.link);
         let flag = self
             .avatars
             .iter_mut()
@@ -5078,7 +5102,7 @@ const LUNGE_CHECK_SLACK: f32 = 1.0;
 fn lunge_backed(
     lag: &LagHistory,
     now: Tick,
-    view: (Option<f64>, Option<f32>),
+    view: (Option<f64>, Link),
     avatar: &Avatar,
     offset: Vec2,
     fighters: &[Fighter],

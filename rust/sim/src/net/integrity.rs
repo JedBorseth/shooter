@@ -26,7 +26,8 @@
 //!   clamps anyway. The rewind cap is not counted, so a very slow connection
 //!   is never flagged.
 //! - **Lag switching** (flag): inputs that stop for a fifth of a second or
-//!   more and then arrive in a burst, over and over.
+//!   more and then all arrive in a burst, over and over. A game that froze
+//!   for that long sends no burst: its missed ticks were never played.
 //!
 //! Flags never kick: thresholds are set so that honest play over a bad
 //! connection or on a controller stays clear, but a heuristic can still be
@@ -76,6 +77,10 @@ pub const VIEW_TICK_FLAG: usize = 10;
 
 /// Ticks without an input that count as a stall: a fifth of a second.
 pub const STALL_TICKS: u32 = TICK_RATE / 5;
+/// Inputs that must be waiting once a stall ends for it to count as held
+/// back: most of what a stall that long withholds. A client that froze
+/// instead sends at most 8 (the engine's catch-up limit).
+pub const BURST_INPUTS: usize = STALL_TICKS as usize * 3 / 4;
 /// Flagged for lag switching with this many stalls ended by a burst within
 /// a minute.
 pub const STALL_FLAG: usize = 10;
@@ -261,13 +266,14 @@ impl Watch {
         self.raise(flagged.then_some(Flag::ViewTicks), now)
     }
 
-    /// The server applied `applied` of this player's inputs on tick `now`.
-    pub fn on_tick(&mut self, applied: usize, now: Tick) -> Option<Flag> {
-        if applied == 0 {
+    /// `waiting` of this player's inputs were queued on tick `now`, before
+    /// the server applied any.
+    pub fn on_tick(&mut self, waiting: usize, now: Tick) -> Option<Flag> {
+        if waiting == 0 {
             self.starved += 1;
             return None;
         }
-        let stalled = self.starved >= STALL_TICKS && applied > 1;
+        let stalled = self.starved >= STALL_TICKS && waiting >= BURST_INPUTS;
         self.starved = 0;
         if !stalled {
             return None;
@@ -443,12 +449,24 @@ mod tests {
                 flags.extend(watch.on_tick(0, now));
                 now += 1;
             }
-            flags.extend(watch.on_tick(3, now));
+            flags.extend(watch.on_tick(36, now));
             for _ in 0..200 {
                 flags.extend(watch.on_tick(1, now));
                 now += 1;
             }
         }
         assert_eq!(flags, vec![Flag::LagSwitch]);
+    }
+
+    #[test]
+    fn a_game_that_freezes_over_and_over_is_not_lag_switching() {
+        // A slow machine: five frames a second, each playing the 8 ticks the
+        // engine catches up on and dropping the rest.
+        let mut watch = Watch::default();
+        for i in 0..20_000u32 {
+            let waiting = 8_u32.saturating_sub(i % 25) as usize;
+            assert_eq!(watch.on_tick(waiting, i), None, "tick {i}");
+        }
+        assert_eq!(watch.stall_bursts, 0);
     }
 }

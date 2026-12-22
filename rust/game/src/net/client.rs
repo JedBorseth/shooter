@@ -1223,6 +1223,7 @@ impl NetClient {
         {
             d.set("corrections", prediction.corrections);
             d.set("last_error_cm", prediction.last_error * 100.0);
+            d.set("last_mismatch", prediction.last_mismatch);
             d.set("pending_inputs", prediction.pending() as i32);
         }
         d
@@ -1352,6 +1353,9 @@ impl NetClient {
                 headshot,
                 cause,
             } => {
+                if let Some(remote) = self.remotes.iter().find(|r| r.id == victim) {
+                    remote.node.clone().bind_mut().on_reported_dead();
+                }
                 let name = match cause {
                     KillCause::Knife => GString::from(KNIFE_NAME),
                     KillCause::Equipment(kind) => GString::from(kind.name()),

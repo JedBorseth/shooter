@@ -424,16 +424,26 @@ func _play_match(client: NetClient) -> void:
 func _shoot_bot(player: FpsPlayer, client: NetClient, bot: RemotePlayer) -> void:
 	HitboxRig.set_debug_visible(true)
 	Input.action_press("aim")
+	# The trigger stays held on the body for a moment after the kill: it is
+	# still drawn standing, but the server counts nothing more against it.
+	var late := [0]
+	var on_hit := func(killed: bool, _headshot: bool) -> void:
+		if not killed and int(client.stats().kills_confirmed) > 0:
+			late[0] += 1
+	player.hit_confirmed.connect(on_hit)
+	var held_on := 0
 	for i in 600:
 		if int(client.stats().kills_confirmed) > 0:
-			break
+			held_on += 1
+			if held_on > 30:
+				break
 		var target := _stomach(bot)
 		if target != Vector3.INF:
 			var eye := player.global_position + Vector3.UP * 1.68
 			var to := target - eye
 			player.set_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
 		# Bursts of three rounds, then a pause for the recoil to settle.
-		var firing := i >= 30 and i % 48 < 24
+		var firing := held_on > 0 or (i >= 30 and i % 48 < 24)
 		if firing and not Input.is_action_pressed("fire"):
 			Input.action_press("fire")
 		elif not firing and Input.is_action_pressed("fire"):
@@ -442,6 +452,8 @@ func _shoot_bot(player: FpsPlayer, client: NetClient, bot: RemotePlayer) -> void
 	Input.action_release("fire")
 	Input.action_release("aim")
 	await _ticks(30)
+	player.hit_confirmed.disconnect(on_hit)
+	_check(late[0] == 0, "no hit markers on a player already killed, got %d" % late[0])
 	var stats := client.stats()
 	print(
 		(
