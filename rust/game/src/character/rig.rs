@@ -9,6 +9,7 @@
 //! from base poses measured from its animations. `godot/tests/hitbox_fit_test.gd`
 //! fails if the two drift apart.
 
+use std::collections::HashMap;
 use std::f32::consts::PI;
 
 use godot::classes::animation_mixer::AnimationCallbackModeProcess;
@@ -325,6 +326,7 @@ pub struct SoldierRig {
     #[init(node = "Model")]
     model: OnReady<Gd<Node3D>>,
     tree: Option<Gd<AnimationTree>>,
+    tree_values: TreeValues,
     poser: Option<Gd<SoldierPoser>>,
     weapon: Option<(WeaponId, Gd<WeaponView>)>,
     applied_team: Option<Team>,
@@ -1075,9 +1077,7 @@ impl SoldierRig {
         }
 
         if let Some(tree) = &mut self.tree {
-            let set = |tree: &mut Gd<AnimationTree>, path: &str, value: Variant| {
-                tree.set(&format!("parameters/{path}"), &value);
-            };
+            let values = &mut self.tree_values;
             // Stepping round on the spot plays the walk at the stride, as
             // the hit zones pose it.
             let (stand_position, walk) = if stand_position <= 0.0 && self.step > 0.0 {
@@ -1087,98 +1087,81 @@ impl SoldierRig {
             };
             // The travel's direction picks the loops; each direction
             // blends its own by speed.
-            set(
-                tree,
-                "stand_loops/blend_position",
-                self.direction.to_variant(),
-            );
-            for (_, name, _) in DIRECTION_POINTS {
-                set(
-                    tree,
-                    &format!("stand_loops/{name}/blend_position"),
-                    stand_position.to_variant(),
-                );
+            values.set(tree, "stand_loops/blend_position", self.direction);
+            for path in STAND_SPEEDS {
+                values.set(tree, path, stand_position);
             }
-            set(
-                tree,
-                "crouch_loop/blend_position",
-                self.direction.to_variant(),
-            );
-            set(tree, "stand_seek/seek_request", self.stride.to_variant());
-            set(tree, "stand/blend_amount", walk.to_variant());
-            set(tree, "crouch_seek/seek_request", self.stride.to_variant());
-            let crouch_walk = if moving { 1.0f32 } else { 0.0 };
-            set(tree, "crouch/blend_amount", crouch_walk.to_variant());
-            set(
-                tree,
-                "climb_seek/seek_request",
-                self.mantle_progress.to_variant(),
-            );
-            set(
-                tree,
-                "vault_seek/seek_request",
-                self.mantle_progress.to_variant(),
-            );
-            set(tree, "vault_or_climb/blend_amount", self.vault.to_variant());
-            set(tree, "climb/blend_amount", self.climb.to_variant());
+            values.set(tree, "crouch_loop/blend_position", self.direction);
+            values.seek(tree, "stand_seek/seek_request", self.stride);
+            values.set(tree, "stand/blend_amount", walk);
             // A leg hit dips the body toward a crouch for a moment.
             let stance = (self.crouch + self.buckle.value).clamp(0.0, 1.0);
-            set(tree, "stance/blend_amount", stance.to_variant());
+            let crawl = if moving { 1.0 } else { 0.0 };
+            values.set(tree, "crouch/blend_amount", crawl);
+            values.set(tree, "stance/blend_amount", stance);
+            if stance > 0.0 {
+                values.seek(tree, "crouch_seek/seek_request", self.stride);
+            }
+            values.set(tree, "vault_or_climb/blend_amount", self.vault);
+            values.set(tree, "climb/blend_amount", self.climb);
+            if self.climb > 0.0 {
+                values.seek(tree, "climb_seek/seek_request", self.mantle_progress);
+                values.seek(tree, "vault_seek/seek_request", self.mantle_progress);
+            }
             // Down from the crouch to prone; the crawl runs on the
             // stride.
-            set(
-                tree,
-                "prone_loop/blend_position",
-                self.direction.to_variant(),
-            );
-            set(tree, "prone_seek/seek_request", self.stride.to_variant());
-            let crawl = if moving { 1.0f32 } else { 0.0 };
-            set(tree, "prone_move/blend_amount", crawl.to_variant());
-            set(tree, "prone/blend_amount", self.prone.to_variant());
+            values.set(tree, "prone_loop/blend_position", self.direction);
+            values.set(tree, "prone_move/blend_amount", crawl);
+            values.set(tree, "prone/blend_amount", self.prone);
+            if self.prone > 0.0 {
+                values.seek(tree, "prone_seek/seek_request", self.stride);
+            }
 
-            set(tree, "slide/blend_amount", self.slide.to_variant());
+            values.set(tree, "slide/blend_amount", self.slide);
             let start = self.slide_for.map_or(1.0, |t| {
                 (t * SLIDE_START_SPEED / (SLIDE_START_END - SLIDE_START_FROM)).min(1.0)
             });
-            set(tree, "slide_in/blend_amount", (1.0 - start).to_variant());
-            let start_at = SLIDE_START_FROM + self.slide_for.unwrap_or(0.0) * SLIDE_START_SPEED;
-            set(
-                tree,
-                "slide_start_seek/seek_request",
-                start_at.min(SLIDE_START_END).to_variant(),
-            );
+            values.set(tree, "slide_in/blend_amount", 1.0 - start);
             let exit = self.slide_exit.map_or(0.0, |_| 1.0);
-            set(tree, "slide_out/blend_amount", exit.to_variant());
-            let exit_at = SLIDE_EXIT_FROM
-                + self.slide_exit.unwrap_or(0.0) / SLIDE_EXIT_SECONDS * (0.5 - SLIDE_EXIT_FROM);
-            set(tree, "slide_exit_seek/seek_request", exit_at.to_variant());
-            set(tree, "air/blend_amount", self.air.to_variant());
+            values.set(tree, "slide_out/blend_amount", exit);
+            if self.slide > 0.0 {
+                let start_at = SLIDE_START_FROM + self.slide_for.unwrap_or(0.0) * SLIDE_START_SPEED;
+                values.seek(
+                    tree,
+                    "slide_start_seek/seek_request",
+                    start_at.min(SLIDE_START_END),
+                );
+                let exit_at = SLIDE_EXIT_FROM
+                    + self.slide_exit.unwrap_or(0.0) / SLIDE_EXIT_SECONDS * (0.5 - SLIDE_EXIT_FROM);
+                values.seek(tree, "slide_exit_seek/seek_request", exit_at);
+            }
+            values.set(tree, "air/blend_amount", self.air);
             let push = self
                 .takeoff
                 .map_or(0.0, |t| 1.0 - (t / TAKEOFF_SECONDS).clamp(0.0, 1.0));
-            set(tree, "jump_in/blend_amount", push.to_variant());
-            set(
-                tree,
-                "jump_start_seek/seek_request",
-                (TAKEOFF_FROM + self.takeoff.unwrap_or(0.0)).to_variant(),
-            );
+            values.set(tree, "jump_in/blend_amount", push);
+            if push > 0.0 {
+                values.seek(
+                    tree,
+                    "jump_start_seek/seek_request",
+                    TAKEOFF_FROM + self.takeoff.unwrap_or(0.0),
+                );
+            }
             let (land_at, land) = self.landing.map_or((0.0, 0.0), |(t, s)| {
                 let envelope = (t / 0.04).min(1.0)
                     * (1.0 - ((t - 0.3) / (LANDING_SECONDS - 0.3)).clamp(0.0, 1.0));
                 (t, s * envelope * LANDING_WEIGHT)
             });
-            set(tree, "land/blend_amount", land.to_variant());
-            set(
-                tree,
-                "land_seek/seek_request",
-                (LANDING_FROM + land_at).to_variant(),
-            );
+            values.set(tree, "land/blend_amount", land);
+            if land > 0.0 {
+                values.seek(tree, "land_seek/seek_request", LANDING_FROM + land_at);
+            }
             let hold = if self.weapon.is_some() && frame.alive {
-                1.0f32
+                1.0
             } else {
                 0.0
             };
-            set(tree, "hold/blend_amount", hold.to_variant());
+            values.set(tree, "hold/blend_amount", hold);
             self.was_mantling = frame.mantling;
             let _profile = crate::profile::scope("animation tree advance");
             tree.advance(f64::from(dt));
@@ -1544,7 +1527,7 @@ impl SoldierRig {
             _ => None,
         };
         let grips = self.weapon.as_ref().map(|(id, view)| {
-            let mut g = view.bind().grips();
+            let mut g = view.bind().grip_markers();
             g.hold = Hold::of(id.def());
             g.fit_to(id.def());
             if g.hold == Hold::Handguard && !g.foregrip {
@@ -2205,6 +2188,48 @@ impl SoldierRig {
     }
 }
 
+/// The animation tree's parameters as last set. Setting one costs a string
+/// name and a search of the whole tree, a body has some forty, and from one
+/// frame to the next nearly all of them hold: so only a changed one is set.
+#[derive(Default)]
+struct TreeValues(HashMap<&'static str, (StringName, f32)>);
+
+impl TreeValues {
+    fn set(&mut self, tree: &mut Gd<AnimationTree>, path: &'static str, value: f32) {
+        self.put(tree, path, value, false);
+    }
+
+    /// The tree forgets a seek once it has made it, so a clip held at a
+    /// moment is sent there on every update that shows it.
+    fn seek(&mut self, tree: &mut Gd<AnimationTree>, path: &'static str, to: f32) {
+        self.put(tree, path, to, true);
+    }
+
+    fn put(&mut self, tree: &mut Gd<AnimationTree>, path: &'static str, value: f32, always: bool) {
+        let (name, last) = self.0.entry(path).or_insert_with(|| {
+            let name = StringName::from(format!("parameters/{path}").as_str());
+            (name, f32::NAN)
+        });
+        if always || *last != value {
+            *last = value;
+            tree.set(&*name, &value.to_variant());
+        }
+    }
+}
+
+/// Each direction's speed blend (`DIRECTION_POINTS`).
+const STAND_SPEEDS: [&str; DIRECTION_POINTS.len()] = [
+    "stand_loops/B_left/blend_position",
+    "stand_loops/BL/blend_position",
+    "stand_loops/L/blend_position",
+    "stand_loops/FL/blend_position",
+    "stand_loops/Fwd/blend_position",
+    "stand_loops/FR/blend_position",
+    "stand_loops/R/blend_position",
+    "stand_loops/BR/blend_position",
+    "stand_loops/B/blend_position",
+];
+
 /// The direction blends' points: the index into `gait::DIRECTIONS`, the
 /// point's name, and where it sits (radians from the aim, positive right).
 /// Backward sits at both ends.
@@ -2341,7 +2366,6 @@ pub fn grips_of(view: &Gd<Node3D>, rake: f32) -> Grips {
     }
     if let Some(m) = view.try_get_node_as::<Node3D>("GripLeft") {
         grips.left = m.get_position();
-        grips.section = support_section(view, grips.left);
     }
     grips
 }
@@ -2360,7 +2384,7 @@ pub fn forget_section(view: &mut Gd<Node3D>) {
 /// cut by the plane across the barrel at the marker, and the cut points within
 /// 45 mm of the marker across and 35 mm up or down count. Measured once per
 /// weapon view and kept as metadata ([`forget_section`]).
-fn support_section(view: &Gd<Node3D>, marker: Vector3) -> Option<Section> {
+pub fn support_section(view: &Gd<Node3D>, marker: Vector3) -> Option<Section> {
     if view.has_meta(SECTION_META) {
         let v = view
             .get_meta(SECTION_META)

@@ -25,6 +25,7 @@ use crate::audio;
 use crate::character::arms::FpArms;
 use crate::character::poser::Grips;
 use crate::character::poser::{Held, LadderLimbs};
+use crate::character::rig::{forget_section, grips_of, support_section};
 use crate::convert::to_godot;
 use crate::effects::{self, CombatEffects};
 use crate::gunfire::SUPPRESSED_DB;
@@ -980,7 +981,7 @@ impl WeaponView {
         }
         self.set_attachments(Attachments::NONE);
         self.grips();
-        crate::character::rig::forget_section(&mut self.to_gd().upcast());
+        forget_section(&mut self.to_gd().upcast());
         false
     }
 }
@@ -1014,7 +1015,6 @@ impl WeaponView {
         self.world_id = Some(id);
         if self.attachments != id.def().fitted {
             self.set_attachments(id.def().fitted);
-            crate::character::rig::forget_section(&mut self.to_gd().upcast());
         }
     }
 
@@ -1741,11 +1741,24 @@ impl WeaponView {
         (self.right_rest, self.hand_rest)
     }
 
-    /// Where the hands hold this weapon, in its own space.
+    /// Where the hands hold this weapon, in its own space, and its
+    /// cross-section there, cut from the drawn model the first time.
     pub fn grips(&self) -> Grips {
+        let mut grips = self.grip_markers();
+        if self.hand_rest.is_some() {
+            grips.section = support_section(&self.to_gd().upcast(), grips.left);
+        }
+        grips
+    }
+
+    /// Where the hands hold this weapon, in its own space, without its
+    /// cross-section: a third-person hand rests on the one in the weapon file,
+    /// and cutting the drawn model takes 3 to 7 ms, in the middle of a match
+    /// each time someone draws a gun.
+    pub fn grip_markers(&self) -> Grips {
         // On the bolt the hand turns palm-down over the handle.
         let rake = self.grip_rake + BOLT_HAND_RAKE * self.bolt_hand;
-        let mut grips = crate::character::rig::grips_of(&self.to_gd().upcast(), rake);
+        let mut grips = grips_of(&self.to_gd().upcast(), rake);
         grips.rests = [self.right_rest, self.hand_rest];
         grips
     }
