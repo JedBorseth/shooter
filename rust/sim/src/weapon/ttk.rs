@@ -279,8 +279,8 @@ mod tests {
                 assert!(def(smg).sprint_out_time < def(rifle).sprint_out_time - 0.07);
             }
         }
-        for d in [5.0, 10.0] {
-            assert!(at("cq10", d) < at("pdw9", d), "{d} m");
+        for d in [3.0, 5.0, 10.0, 10.5] {
+            assert!(at("cq10", d) < at("pdw9", d) - 0.015, "{d} m");
         }
         for d in [12.0, 15.0, 20.0] {
             assert!(at("cq10", d) > at("pdw9", d), "{d} m");

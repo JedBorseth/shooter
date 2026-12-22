@@ -117,6 +117,23 @@ impl WeaponClass {
         }
     }
 
+    /// Walking speed while firing from the hip, as a share of the walk: how
+    /// much Modern Warfare 4's guns of the class slow the player who fires
+    /// them. Its M4 walks at 4.70 m/s and at 4.15 firing.
+    pub fn firing_move_scale(self) -> f32 {
+        match self {
+            WeaponClass::AssaultRifle => 0.88,
+            WeaponClass::Smg => 0.89,
+            WeaponClass::Lmg => 0.81,
+            WeaponClass::Shotgun => 0.9,
+            WeaponClass::Marksman => 0.85,
+            WeaponClass::Sniper => 0.8,
+            WeaponClass::Pistol => 0.89,
+            // One rocket: nothing to hold down.
+            WeaponClass::Launcher => 1.0,
+        }
+    }
+
     /// Position in [`WeaponClass::ALL`].
     pub fn order(self) -> usize {
         Self::ALL
@@ -441,6 +458,10 @@ pub struct WeaponDef {
     /// Body-zone multipliers; defaults to chest and stomach 1, arms 0.9, legs 0.85.
     #[serde(default)]
     pub zones: Zones,
+    /// An arm in front of the head or torso does not take the round: the hit
+    /// counts for what is behind it (`hitbox::raycast_through_arms`).
+    #[serde(default)]
+    pub through_arms: bool,
     pub range: f32,
     /// Metres of wood a round can go through (see `crate::penetration`).
     /// 0 stops at the first wall.

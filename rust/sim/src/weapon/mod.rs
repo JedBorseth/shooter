@@ -440,6 +440,16 @@ impl CombatState {
         }
     }
 
+    /// Ground speed scale from firing: the class's
+    /// ([`WeaponClass::firing_move_scale`]) from the hip, fading out as the
+    /// sights come up, whose own `ads_move_scale` is already the slower.
+    pub fn firing_move_scale(&self) -> f32 {
+        if self.since_shot > FIRING_HOLD {
+            return 1.0;
+        }
+        1.0 + (self.def().class.firing_move_scale() - 1.0) * (1.0 - self.ads)
+    }
+
     /// How far into a scope the player is: 0 unless the weapon has one.
     pub fn scope_amount(&self) -> f32 {
         if self.def().scope.is_some() {
@@ -527,6 +537,10 @@ pub fn ads_ease(ads: f32) -> f32 {
 
 /// Seconds past the fire interval that hip-fire bloom holds before shrinking.
 const BLOOM_HOLD: f32 = 0.1;
+
+/// A shot slows the player from the hip for this long, so automatic fire, a
+/// burst rifle's pause and quick semi-automatic taps are one slowdown.
+const FIRING_HOLD: f32 = 0.2;
 
 /// Hip cone multiplier while crouched.
 const CROUCH_HIP_SPREAD: f32 = 0.8;

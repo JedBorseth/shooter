@@ -252,10 +252,11 @@ fn press_aim_changes_no_state() {
 // Movement, round 4: Modern Warfare 4's ground speeds (protocol 103).
 // Trigger: a pull waits for the weapon to be ready (protocol 104).
 // Movement: an aimed strafe starts and turns as fast as one from the hip (105).
-const REFERENCE_HASH: u64 = 0x568d_89de_f7d5_1daa;
+// Movement: firing from the hip slows the walk (106).
+const REFERENCE_HASH: u64 = 0xa606_47b3_6f16_7eae;
 /// The same for every shot's view angles and aim offset (sub-tick press aims
 /// included).
-const SHOT_REFERENCE_HASH: u64 = 0x9a72_c424_bb5f_2fd3;
+const SHOT_REFERENCE_HASH: u64 = 0xf028_9710_62de_26c1;
 
 #[test]
 fn state_matches_the_reference_on_every_platform() {

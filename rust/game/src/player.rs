@@ -80,6 +80,8 @@ use crate::viewmodel::{ViewAction, ViewFrame, ViewmodelRig};
 
 use shooter_sim::look::PITCH_LIMIT;
 
+/// How far behind an arm a round that goes through it finds the body, m.
+const ARM_TO_BODY: f32 = 1.2;
 /// Surface used when a collider has no `surface` metadata.
 const DEFAULT_SURFACE: &str = "concrete";
 /// The steps (radians) a prone turn is checked in for room for the legs.
@@ -2520,12 +2522,30 @@ impl FpsPlayer {
                 def.penetration,
             );
             first_end.get_or_insert(path.end);
-            for hit in path.hits {
+            for mut hit in path.hits {
                 // Teammates take no damage online, so they confirm no hits either.
                 let target =
                     hit.collider.as_ref().and_then(find_damageable).filter(|t| {
                         !t.has_meta("friendly") || !t.get_meta("friendly").booleanize()
                     });
+                if def.through_arms
+                    && let (Some(collider), Some(target)) = (&hit.collider, &target)
+                    && penetration::hit_zone(collider) == HitZone::Arm
+                    && let Some(body) = penetration::behind_arm(
+                        &mut space,
+                        hit.position,
+                        direction,
+                        ARM_TO_BODY,
+                        WORLD_LAYER | HITBOX_LAYER,
+                        &exclude,
+                        target,
+                    )
+                {
+                    hit = penetration::TraceHit {
+                        damage_scale: hit.damage_scale,
+                        ..body
+                    };
+                }
                 if let (Some(collider), Some(target)) = (&hit.collider, target) {
                     // World props do not award character hit/kill confirmations.
                     // Online their manager ignores this predicted hit; the server
@@ -2551,15 +2571,7 @@ impl FpsPlayer {
                         );
                         continue;
                     }
-                    // Untagged damageable colliders (the sentry) count as the chest.
-                    let zone = HitZone::from_name(
-                        &collider
-                            .get_meta_ex("hit_zone")
-                            .default(&"chest".to_variant())
-                            .done()
-                            .to_string(),
-                    )
-                    .unwrap_or(HitZone::Chest);
+                    let zone = penetration::hit_zone(collider);
                     let headshot = zone == HitZone::Head;
                     let distance = origin.distance_to(hit.position);
                     let damage = def.damage_at(distance) * def.zone_scale(zone) * hit.damage_scale;
