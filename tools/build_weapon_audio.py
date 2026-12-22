@@ -34,14 +34,12 @@ https://archive.org/details/the-free-firearm-sound-effects-library-by-still-nort
 
     uv run tools/build_weapon_audio.py layers [--cache DIR] [--only m40]
     uv run tools/build_weapon_audio.py trim
-    uv run tools/build_weapon_audio.py mech
 
 ``trim`` removes leading silence from every other sound in godot/assets/audio.
 
-``mech`` synthesizes one more layer per gun, with no source recordings: the
-bolt carrier or slide slamming home and its spring, played under every shot. It
-is seeded, so a rebuild writes the same files. (``hollow``, the last rounds of a
-magazine, is recorded: ``tools/sound_design/low_mag.scd``.)
+The action's own sound under every shot (``mech``) and the last rounds of a
+magazine (``hollow``) come from ``tools/sound_design/mech.scd`` and
+``low_mag.scd``.
 
     uv run tools/build_weapon_audio.py foley [--cache DIR]
 
@@ -50,9 +48,9 @@ and in, bolt release, charging handle, pump, bolt, shell, and dry fire, cut
 from the library's raw master tracks (24-bit, 192 kHz). That archive is
 3.3 GB; ``layers`` and ``foley`` read only the tracks they need out of it with
 HTTP range requests, checks each against a pinned SHA-256, and keeps them in ``--cache``
-(default ``~/.cache/shooter-weapon-foley``). It also synthesizes the shared
-handling layers in ``audio/foley/`` (cloth, gear rattle, aim, draw, holster,
-inspect, and the held breath).
+(default ``~/.cache/shooter-weapon-foley``). It also synthesizes the held
+breath in ``audio/foley/``; the rest of that folder comes from
+``tools/sound_design/``.
 
 Then open the Godot editor (or run ``godot --headless --import``) to import the
 new files.
@@ -775,103 +773,6 @@ def trim(paths: list[Path], keep: float = 0.001) -> None:
         print(f"{path.relative_to(ROOT)}: trimmed {lead * 1000:.1f} ms")
 
 
-# --- Synthesized mechanical layers ------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Mech:
-    """One gun's action noise. Frequencies are the metal parts' ringing modes."""
-
-    key: str
-    modes: tuple[float, ...]
-    # Seconds each mode rings for (exponential decay constant).
-    ring: float
-    # The return spring's twang: frequency (Hz), or 0 for none.
-    spring: float
-    # Seconds between the bolt going back and slamming home, or 0 for a
-    # single impact (bolt and pump guns: the firing pin and trigger only).
-    return_delay: float
-    # Overall level of the clack, 1 = rifle.
-    level: float = 1.0
-
-
-MECHS = (
-    Mech("m4", (2100, 3400, 5200, 7600), 0.012, 480, 0.038),
-    Mech("br3", (2300, 3650, 5500, 8000), 0.011, 520, 0.034),
-    Mech("ak47", (1500, 2600, 4100, 6300), 0.016, 380, 0.045, level=1.15),
-    Mech("lsw6", (1300, 2250, 3500, 5600), 0.018, 320, 0.050, level=1.2),
-    Mech("pdw9", (2600, 4100, 6200, 8800), 0.009, 600, 0.028, level=0.85),
-    Mech("m1911", (2900, 4600, 7000), 0.008, 700, 0.030, level=0.8),
-    Mech("m40", (3200, 5600), 0.006, 0, 0.0, level=0.5),
-    Mech("m870", (2400, 3900), 0.007, 0, 0.0, level=0.5),
-)
-
-MECH_VARIATIONS = 4
-
-
-def decay(n: int, tau: float) -> np.ndarray:
-    return np.exp(-np.arange(n) / (tau * RATE))
-
-
-def click(
-    rng: np.random.Generator, n: int, tau: float, low: float, high: float
-) -> np.ndarray:
-    """A short tick: decaying noise between `low` and `high` Hz."""
-    noise = rng.standard_normal(n) * decay(n, tau)
-    sos = signal.butter(2, (low, high), "bandpass", fs=RATE, output="sos")
-    return signal.sosfilt(sos, noise)
-
-
-def impact(rng: np.random.Generator, mech: Mech, n: int, strength: float) -> np.ndarray:
-    """One metal-on-metal hit: a tick that excites the gun's ringing modes."""
-    t = np.arange(n) / RATE
-    out = click(rng, n, 0.0012, 1_200.0, 7_000.0) * 0.35
-    for i, hz in enumerate(mech.modes):
-        hz *= rng.uniform(0.96, 1.04)
-        amp = rng.uniform(0.5, 1.0) / (1 + 0.6 * i)
-        tau = mech.ring * rng.uniform(0.8, 1.2) / (1 + 0.25 * i)
-        out += (
-            amp * np.sin(2 * np.pi * hz * t + rng.uniform(0, 2 * np.pi)) * decay(n, tau)
-        )
-    return out * strength
-
-
-def spring(rng: np.random.Generator, hz: float, n: int) -> np.ndarray:
-    """A coil spring's short twang, gliding down as it settles."""
-    t = np.arange(n) / RATE
-    glide = hz * rng.uniform(0.95, 1.05) * (1 + 0.08 * np.exp(-t / 0.01))
-    phase = 2 * np.pi * np.cumsum(glide) / RATE
-    # A little inharmonic buzz from the coils rubbing.
-    buzz = 0.3 * np.sin(2.76 * phase)
-    return (np.sin(phase) + buzz) * decay(n, 0.03) * 0.25
-
-
-def mech_sound(mech: Mech, seed: int) -> np.ndarray:
-    rng = np.random.default_rng(seed)
-    n = int(0.16 * RATE)
-    out = impact(rng, mech, n, 0.7)
-    if mech.return_delay > 0:
-        start = int(mech.return_delay * rng.uniform(0.92, 1.08) * RATE)
-        out[start:] += impact(rng, mech, n - start, 1.0)
-    if mech.spring > 0:
-        out += spring(rng, mech.spring, n)
-    # Fade the last 20 ms so nothing clicks at the end.
-    fade = int(0.02 * RATE)
-    out[-fade:] *= np.linspace(1.0, 0.0, fade)
-    return out / np.max(np.abs(out)) * 0.7 * mech.level
-
-
-def build_mech() -> None:
-    whole = whole_shot_guns()
-    for mech in MECHS:
-        base = sum(ord(c) for c in mech.key) * 101
-        # A four-space gun's action is already in its recording.
-        for i in range(0 if mech.key in whole else MECH_VARIATIONS):
-            path = WEAPONS / mech.key / f"mech_{i + 1}.wav"
-            write(path, mech_sound(mech, base + i), ogg=False)
-            print(path.relative_to(ROOT))
-
-
 # --- Recorded handling foley -------------------------------------------------------
 
 RAW_URL = (
@@ -1378,79 +1279,6 @@ def pink(rng: np.random.Generator, n: int) -> np.ndarray:
     return np.fft.irfft(spectrum / np.sqrt(f), n)
 
 
-def cloth(
-    rng: np.random.Generator, seconds: float, low: float = 250.0, high: float = 3_800.0
-) -> np.ndarray:
-    """Fabric sliding on fabric: band-passed pink noise whose level flutters
-    with the weave catching (a 25-70 Hz random envelope), swelling and dying."""
-    n = int(seconds * FOLEY_RATE)
-    noise = signal.sosfilt(
-        signal.butter(2, (low, high), "band", fs=FOLEY_RATE, output="sos"), pink(rng, n)
-    )
-    flutter = np.abs(
-        signal.sosfilt(
-            signal.butter(2, rng.uniform(25, 70), "low", fs=FOLEY_RATE, output="sos"),
-            rng.standard_normal(n),
-        )
-    )
-    flutter /= flutter.max() + 1e-9
-    t = np.linspace(0, 1, n)
-    peak = rng.uniform(0.3, 0.45)
-    shape = np.where(
-        t < peak, np.sin(0.5 * np.pi * t / peak) ** 2, np.exp(-(t - peak) / 0.22)
-    )
-    x = noise * (0.35 + 0.65 * flutter) * shape
-    return x / (np.abs(x).max() + 1e-9)
-
-
-def tick(rng: np.random.Generator, n: int, hz: float, tau: float) -> np.ndarray:
-    """A small metal part knocking: a click into two inharmonic modes."""
-    t = np.arange(n) / FOLEY_RATE
-    x = click(rng, n, 0.0006, 2_000.0, 9_000.0) * 0.6
-    for ratio, amp in ((1.0, 1.0), (2.76, 0.45)):
-        x += (
-            amp
-            * np.sin(2 * np.pi * hz * ratio * t + rng.uniform(0, 6.28))
-            * decay(n, tau / ratio)
-        )
-    return x
-
-
-def rattle(rng: np.random.Generator, seconds: float, count: int) -> np.ndarray:
-    """Sling swivels and kit knocking: a few ticks at random 10-45 ms gaps."""
-    n = int(seconds * FOLEY_RATE)
-    x = np.zeros(n)
-    at = int(rng.uniform(0.0, 0.03) * FOLEY_RATE)
-    for _ in range(count):
-        if at >= n:
-            break
-        length = n - at
-        x[at:] += tick(
-            rng, length, rng.uniform(2_200, 5_200), rng.uniform(0.006, 0.02)
-        ) * rng.uniform(0.4, 1.0)
-        at += int(rng.uniform(0.010, 0.045) * FOLEY_RATE)
-    return x / (np.abs(x).max() + 1e-9)
-
-
-def thump(
-    rng: np.random.Generator, seconds: float, hz: float, tau: float
-) -> np.ndarray:
-    """A hand closing on the gun: a short low knock."""
-    n = int(seconds * FOLEY_RATE)
-    t = np.arange(n) / FOLEY_RATE
-    f = hz * (1 + 0.6 * np.exp(-t / 0.01))
-    x = np.sin(2 * np.pi * np.cumsum(f) / FOLEY_RATE) * decay(n, tau)
-    x += (
-        signal.sosfilt(
-            signal.butter(2, 900, "low", fs=FOLEY_RATE, output="sos"),
-            rng.standard_normal(n),
-        )
-        * decay(n, tau * 0.5)
-        * 0.5
-    )
-    return x / (np.abs(x).max() + 1e-9)
-
-
 def breath(rng: np.random.Generator, seconds: float, inhale: bool) -> np.ndarray:
     """Air through the mouth: noise through two vowel-like resonances (about
     800 Hz and 2.2 kHz) and a little hiss, rising for an inhale and falling
@@ -1483,21 +1311,11 @@ def stereo(x: np.ndarray, rng: np.random.Generator, width: float = 0.25) -> np.n
     return np.stack([x * (1 - pan), x * (1 + pan)], axis=1) * 0.5**0.5
 
 
-def mixed(*parts: tuple[np.ndarray, float, float]) -> np.ndarray:
-    """Sums (sound, start seconds, gain dB) parts into one."""
-    n = max(int(at * FOLEY_RATE) + len(x) for x, at, _ in parts)
-    out = np.zeros(n)
-    for x, at, gain in parts:
-        a = int(at * FOLEY_RATE)
-        out[a : a + len(x)] += x * 10 ** (gain / 20)
-    return out
-
-
 SHARED_FOLEY_TAKES = 4
 
 
 def shared_foley() -> dict[str, list[np.ndarray]]:
-    """The handling layers every weapon shares, ``FOLEY_TAKES`` takes each."""
+    """The held breath, ``SHARED_FOLEY_TAKES`` takes each way."""
     sounds: dict[str, list[np.ndarray]] = {}
 
     def add(name: str, make) -> None:
@@ -1511,39 +1329,6 @@ def shared_foley() -> dict[str, list[np.ndarray]]:
             x = stereo(x / (np.abs(x).max() + 1e-9) * 0.7, rng)
             sounds[name].append(x)
 
-    # Drawing: a long swish, the kit rattling, and the hands closing on it.
-    add(
-        "draw",
-        lambda r: mixed(
-            (cloth(r, r.uniform(0.32, 0.4)), 0, 0),
-            (rattle(r, 0.2, 4), r.uniform(0.1, 0.16), -6),
-            (thump(r, 0.12, r.uniform(110, 140), 0.03), r.uniform(0.24, 0.3), -4),
-        ),
-    )
-    add(
-        "holster",
-        lambda r: mixed(
-            (cloth(r, r.uniform(0.26, 0.34), 200, 3_000), 0, 0),
-            (rattle(r, 0.18, 3), r.uniform(0.05, 0.1), -8),
-        ),
-    )
-    add(
-        "inspect",
-        lambda r: mixed(
-            (cloth(r, r.uniform(0.5, 0.65)), 0, -2),
-            (rattle(r, 0.2, 3), r.uniform(0.3, 0.4), -8),
-            (cloth(r, 0.4, 300, 4_000), 1.3, -4),
-            (rattle(r, 0.15, 2), 1.45, -10),
-        ),
-    )
-    # A hand going to a pouch between magazine out and in.
-    add(
-        "pouch",
-        lambda r: mixed(
-            (cloth(r, r.uniform(0.25, 0.35), 180, 2_500), 0, 0),
-            (rattle(r, 0.12, 2), r.uniform(0.12, 0.2), -12),
-        ),
-    )
     # Held breath on a scope: a quick inhale, and the breath let go.
     add("breath_hold", lambda r: breath(r, r.uniform(0.45, 0.55), inhale=True))
     add("breath_release", lambda r: breath(r, r.uniform(0.7, 0.85), inhale=False))
@@ -1584,7 +1369,6 @@ def main() -> None:
         "--only", nargs="+", default=[], metavar="KEY", help="rebuild only these guns"
     )
     sub.add_parser("trim", help="trim leading silence from every other sound")
-    sub.add_parser("mech", help="synthesize the mechanical and last-rounds layers")
     foley = sub.add_parser("foley", help="cut handling sounds from the raw tracks")
     foley.add_argument(
         "--cache",
@@ -1595,13 +1379,11 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "layers":
         build_layers(args.cache, set(args.only))
-    elif args.command == "mech":
-        build_mech()
     elif args.command == "foley":
         build_weapon_foley(args.cache)
         build_shared_foley()
     else:
-        layered = {gun.key for gun in GUNS} | {mech.key for mech in MECHS}
+        layered = {gun.key for gun in GUNS}
         paths = [
             p
             for p in sorted(AUDIO.rglob("*"))

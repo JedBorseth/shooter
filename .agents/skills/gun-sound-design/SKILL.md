@@ -94,7 +94,8 @@ engine mixes the tails with `acoustics::listener_space` (your gun) and
 
 - `godot/tests/smoke_test.gd` `_gunshots`: a four-space gun has all four
   tails with at least 8 voices and no body; a whole-shot gun has no body and
-  at least 12 snap voices; a layered gun needs body, tail and mech.
+  at least 12 snap voices; a layered gun needs body and tail. Every gun that
+  loads itself needs a `mech` layer (`tools/sound_design/mech.scd`).
 - `godot/tests/sound_engine_test.gd` fires a remote M4 and checks `ShotSnap`
   and `ShotTail_open`.
 

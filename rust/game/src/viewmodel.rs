@@ -634,10 +634,11 @@ pub struct WeaponView {
     #[export]
     far_db: f32,
     /// The action under every shot (bolt carrier or slide slamming home, and
-    /// its spring), in dB from `fire_volume_db`. A suppressor leaves it alone,
-    /// so suppressed fire is mostly this.
+    /// its spring), in dB from `fire_volume_db`. A suppressor leaves it alone.
+    /// At this level it costs another player's steps under automatic fire about
+    /// half a dB (docs/audio.md).
     #[export]
-    #[init(val = -10.0)]
+    #[init(val = -16.0)]
     mech_db: f32,
     /// The hollow ring of a nearly empty magazine, in dB from
     /// `fire_volume_db` on the last round. Quieter for earlier rounds.
@@ -3530,13 +3531,11 @@ impl ViewmodelRig {
             BeatClip::Lower if since < 0.0 => sounds.push("holster"),
             BeatClip::Raise if since < 0.0 => sounds.push("draw"),
             BeatClip::Inspect => {
+                for b in weapon_clips::inspect_beats(kind) {
+                    beat(b.at, 1.0, b.name, b.jolt_pos, b.jolt_rot);
+                }
                 if since < 0.0 {
                     sounds.push("inspect");
-                }
-                for (at, pos, rot) in weapon_clips::inspect_jolts(kind) {
-                    if crossed(at) {
-                        jolts.push((pos, rot));
-                    }
                 }
             }
             _ => {}

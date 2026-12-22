@@ -13,9 +13,9 @@ extends Node3D
 const PACK_MODEL := preload("res://assets/models/scavenger_pack/scavenger_pack.gltf")
 const ICON := preload("res://assets/ui/perks/scavenger.svg")
 const POUCH_SOUNDS := [
-	preload("res://assets/audio/foley/pouch_1.ogg"),
-	preload("res://assets/audio/foley/pouch_2.ogg"),
-	preload("res://assets/audio/foley/pouch_3.ogg"),
+	preload("res://assets/audio/foley/pouch_rifle_1.ogg"),
+	preload("res://assets/audio/foley/pouch_rifle_2.ogg"),
+	preload("res://assets/audio/foley/pouch_rifle_3.ogg"),
 ]
 ## Seconds the icon shows after a pickup, and the share of it spent fading.
 const FLASH_SECONDS := 1.1

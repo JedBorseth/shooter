@@ -1380,10 +1380,16 @@ pub fn inspect_pose(t: f32, kind: ClipKind, anchors: &Anchors) -> ClipPose {
     pose
 }
 
-/// Contacts in an inspect (seconds in, and a jolt: metres, degrees), so the
-/// checks land with a knock instead of gliding: a magazine slapped home, a
-/// slide or pump let go, a bolt lifted and turned down.
-pub fn inspect_jolts(kind: ClipKind) -> Vec<(f32, Vector3, Vector3)> {
+/// Contacts in an inspect (seconds in), so the checks land with a knock and
+/// the gun's own sound instead of gliding: a magazine slapped home, a slide or
+/// pump let go, a bolt lifted and turned down.
+pub fn inspect_beats(kind: ClipKind) -> Vec<Beat> {
+    let beat = |at, name, (jolt_pos, jolt_rot): (Vector3, Vector3)| Beat {
+        at,
+        name,
+        jolt_pos,
+        jolt_rot,
+    };
     let slap = (Vector3::new(0.0, 0.002, 0.0), Vector3::new(-0.8, 0.0, 0.6));
     let home = (
         Vector3::new(0.0, 0.0, -0.003),
@@ -1392,26 +1398,41 @@ pub fn inspect_jolts(kind: ClipKind) -> Vec<(f32, Vector3, Vector3)> {
     match kind {
         ClipKind::Rifle { heavy, .. } => {
             let k = if heavy { HEAVY_INSPECT } else { 1.0 };
-            vec![(1.0 * k, slap.0, slap.1), (2.45 * k, home.0, home.1)]
+            vec![
+                beat(1.0 * k, "check_mag_in", slap),
+                beat(2.45 * k, "check_bolt_release", home),
+            ]
         }
-        ClipKind::Pistol { .. } => vec![(0.86, home.0, home.1)],
-        ClipKind::Launcher => vec![(2.45 * HEAVY_INSPECT, home.0, home.1)],
+        ClipKind::Pistol { .. } => vec![beat(0.86, "check_bolt_release", home)],
+        // A knock on the tube: its handling is a pump gun's, which it has not.
+        ClipKind::Launcher => vec![beat(2.45 * HEAVY_INSPECT, "check_tube", home)],
         ClipKind::Shotgun => vec![
-            (
+            beat(
                 0.8,
-                Vector3::new(0.0, 0.0, 0.003),
-                Vector3::new(0.6, 0.0, 0.3),
+                "check_pump_back",
+                (Vector3::new(0.0, 0.0, 0.003), Vector3::new(0.6, 0.0, 0.3)),
             ),
-            (
+            beat(
                 1.05,
-                Vector3::new(0.0, 0.0, -0.004),
-                Vector3::new(-0.7, 0.0, -0.3),
+                "check_pump_forward",
+                (
+                    Vector3::new(0.0, 0.0, -0.004),
+                    Vector3::new(-0.7, 0.0, -0.3),
+                ),
             ),
         ],
         ClipKind::BoltAction => vec![
-            (1.0, slap.0, slap.1),
-            (2.05, Vector3::ZERO, Vector3::new(-0.3, 0.0, 0.5)),
-            (2.7, Vector3::ZERO, Vector3::new(-0.5, 0.0, -0.6)),
+            beat(1.0, "check_mag_in", slap),
+            beat(
+                2.05,
+                "check_bolt_up",
+                (Vector3::ZERO, Vector3::new(-0.3, 0.0, 0.5)),
+            ),
+            beat(
+                2.7,
+                "check_bolt_down",
+                (Vector3::ZERO, Vector3::new(-0.5, 0.0, -0.6)),
+            ),
         ],
     }
 }
@@ -2181,7 +2202,7 @@ mod tests {
                 last = now;
             }
             // Every contact lands inside the inspect.
-            for (at, _, _) in inspect_jolts(kind) {
+            for Beat { at, .. } in inspect_beats(kind) {
                 assert!(at > 0.0 && at < length, "{kind:?}");
             }
         }
