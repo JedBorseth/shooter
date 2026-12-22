@@ -161,12 +161,32 @@ snapshots the client already has. `SnapshotClock` estimates the server's tick
 from snapshot arrivals and renders at that tick minus a delay sized by the
 connection:
 
-- room for one lost snapshot (two snapshot intervals), or the longest recent
-  gap between snapshots if longer; the remembered gap shrinks back by 0.6
-  ticks a second once packets stop going missing;
-- plus 2.5 times the measured arrival jitter.
+- room for one lost snapshot (two snapshot intervals), or the longest gap
+  between snapshots of the last 2 s if longer. A gap counts for 12 s when
+  another as long came in that time, so a link that loses packets in bursts
+  stays smooth between them;
+- plus 2.5 times the measured arrival jitter;
+- and never more than 120 ms, nor more than the round trip leaves of the
+  server's 300 ms rewind (less 50 ms for inputs in the queue).
 
-On a clean link that is about 35 to 50 ms. Every tick of delay is time an
+A gap of more than 117 ms is an outage, not a bad link: everyone froze for it
+already, and staying that far back would hide nothing. It used to count like
+any other and shrink by 5 ms a second, so after 0.4 s without packets other
+players were drawn over 300 ms in the past for half a minute, and hits on them
+did not count. What an outage does to the delay now (a live match against
+bots, `server_stall_test` holds the limits):
+
+| Outage | Longest delay, before | Time over 300 ms, before | Longest delay | Back to normal |
+| --- | --- | --- | --- | --- |
+| 0.2 s | 222 to 315 ms | up to 2 s | 120 ms | at once |
+| 0.4 s | 441 to 493 ms | about 30 s | 120 ms | at once |
+| 1.0 s | 1,025 to 1,142 ms | over 2 minutes | 120 ms | at once |
+
+On links that are merely bad (5 to 15 ms of jitter, 2 to 5% loss, bursts of up
+to five packets) other players run out of snapshots 0.02 to 0.4% of the time,
+about as often as before (modelled, `SnapshotClock` alone).
+
+On a clean link the delay is about 35 to 50 ms. Every tick of delay is time an
 opponent has already moved on the server, so a shorter delay means less
 peeker's advantage. The render clock runs up to 10% fast or slow to close on
 its target, jumps when it is a quarter second off, and starts over after a
