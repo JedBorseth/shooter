@@ -1,13 +1,23 @@
 //! Small helpers for building sound variations from numbered files.
 
-use godot::classes::audio_stream_player_3d::AttenuationModel;
 use std::cell::RefCell;
+use std::collections::HashMap;
 
+use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
     AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer,
     Engine, GDScript, Node, Node3D, ResourceLoader,
 };
 use godot::prelude::*;
+
+use crate::engine_cache::{EngineCache, EngineCacheKey};
+
+/// What [`variations`] has found, or found missing, by base path and pitch.
+type Known = HashMap<(String, u32), Option<Gd<AudioStreamRandomizer>>>;
+
+thread_local! {
+    static VARIATIONS: EngineCache<Known> = EngineCache::default();
+}
 
 /// Voices for a gunshot whose snap layer is the whole shot (room and echo
 /// included, about 1.2 s): enough that full auto at 600 rounds a minute never
@@ -213,10 +223,6 @@ pub fn no_distance_filter(player: &mut Gd<AudioStreamPlayer3D>) {
     player.set_attenuation_filter_cutoff_hz(20_500.0);
 }
 
-/// Loads `<base>.ogg`, or `<base>_1.ogg`, `<base>_2.ogg`, ... into a randomizer
-/// that never repeats the same file twice in a row. `.wav` files work too; short
-/// transient sounds use them because Vorbis smears sharp attacks. Returns `None`
-/// when no file exists, so missing optional sounds are skipped silently.
 /// Whose shot a weapon plays (its key under `assets/audio/weapons/`): its
 /// own once it has one (`snap` takes), or else the weapon it borrows from
 /// (`lender`, the view's `sound_from`; empty for none). A new weapon ships
@@ -230,7 +236,25 @@ pub fn shot_source(own: &str, lender: &str) -> String {
     }
 }
 
+/// Loads `<base>.ogg`, or `<base>_1.ogg`, `<base>_2.ogg`, ... into a randomizer
+/// that never repeats the same file twice in a row. `.wav` files work too; short
+/// transient sounds use them because Vorbis smears sharp attacks. Returns `None`
+/// when no file exists, so missing optional sounds are skipped silently.
+///
+/// Everyone who asks for the same sound shares one: finding its files takes a
+/// dozen questions to the file system, and every player fires, steps, and
+/// reloads with the same recordings. Do not change what this returns.
 pub fn variations(base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {
+    let key = (base.to_owned(), pitch.to_bits());
+    if let Some(known) = VARIATIONS.with_borrow(|known| known.get(&key).cloned()) {
+        return known;
+    }
+    let found = load_variations(base, pitch);
+    VARIATIONS.with_borrow_mut(|known| known.insert(key, found.clone()));
+    found
+}
+
+fn load_variations(base: &str, pitch: f32) -> Option<Gd<AudioStreamRandomizer>> {
     let mut loader = ResourceLoader::singleton();
     let mut paths = Vec::new();
     paths.extend(find(&mut loader, base));

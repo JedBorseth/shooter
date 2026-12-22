@@ -10,12 +10,11 @@
 //! on the server: only clients draw characters, and the copies never collide
 //! with anything.
 
-use std::cell::RefCell;
-
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{INode3D, MeshInstance3D, Node3D, PhysicsRayQueryParameters3D, SceneTree};
 use godot::prelude::*;
 
+use crate::engine_cache::{EngineCache, EngineCacheKey};
 use crate::target::WORLD_LAYER;
 
 /// Magazines lying or falling at once; the oldest is reused.
@@ -34,7 +33,7 @@ const GROUP: &str = "magazine_drops";
 
 thread_local! {
     /// Drops waiting for the scene's node (made on first use).
-    static PENDING: RefCell<Vec<Drop>> = const { RefCell::new(Vec::new()) };
+    static PENDING: EngineCache<Vec<Drop>> = EngineCache::default();
 }
 
 /// One magazine let go of: its mesh and materials (from the gun's

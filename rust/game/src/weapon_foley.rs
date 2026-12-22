@@ -358,6 +358,17 @@ pub fn remote_sound(weapon: WeaponId, event: &str) -> Option<Gd<AudioStreamRando
         .find_map(|base| audio::variations(&base, 1.04))
 }
 
+/// Finds every handling sound of `weapon` behind the loading screen, so no
+/// reload or bolt in a fight waits for the disk.
+pub fn precache(weapon: WeaponId) {
+    for event in EVENTS {
+        let own = |layer: &Layer| matches!(layer.source, Source::Weapon(..));
+        if layers(event).iter().any(own) {
+            let _ = remote_sound(weapon, event);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

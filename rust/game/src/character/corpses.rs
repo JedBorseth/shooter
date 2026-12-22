@@ -18,7 +18,6 @@
 //!
 //! Only clients draw characters, so a dedicated server never makes one.
 
-use std::cell::RefCell;
 use std::collections::VecDeque;
 
 use godot::classes::node::ProcessMode;
@@ -31,6 +30,7 @@ use godot::prelude::*;
 
 use super::ragdoll::RAGDOLL_LAYER;
 use super::rig::SoldierRig;
+use crate::engine_cache::{EngineCache, EngineCacheKey};
 use crate::viewmodel::{self, WeaponView};
 use shooter_sim::weapon::WeaponId;
 
@@ -64,7 +64,7 @@ pub const REPLAY_GROUP: &str = "killcam_replay";
 thread_local! {
     /// Guns let go of and waiting for the yard to take them (a corpse the
     /// yard is stepping drops its gun while the yard is busy).
-    static DROPS: RefCell<Vec<Drop>> = const { RefCell::new(Vec::new()) };
+    static DROPS: EngineCache<Vec<Drop>> = EngineCache::default();
 }
 
 /// Lets go of a held gun: the scene's yard picks it up on its next frame, and
@@ -228,7 +228,8 @@ impl CorpseYard {
     }
 
     /// Builds soldiers' bodies and guns of each kind ahead of the match, so
-    /// the first deaths and switches find them ready. One call builds one
+    /// the first deaths and switches find them ready, and finds the sounds of
+    /// each gun for the first shot and reload. One call builds one
     /// thing and returns whether there is more to build, so the loading
     /// screen keeps drawing.
     #[func]
@@ -251,6 +252,8 @@ impl CorpseYard {
             && self.spare_weapons.len() < MAX_SPARE_WEAPONS
             && let Some(view) = viewmodel::instantiate_world_weapon(id)
         {
+            crate::gunfire::precache(id);
+            crate::weapon_foley::precache(id);
             self.base_mut().add_child(&view);
             self.shelve_weapon(id, view);
             return true;
