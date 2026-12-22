@@ -3608,11 +3608,7 @@ impl NetServer {
                 self.match_state.reset();
                 self.round = None;
                 self.charge = None;
-                // The scoreboard goes back to nothing with the score.
-                for avatar in &mut self.avatars {
-                    avatar.score = ScoreState::default();
-                    avatar.hill = HillTime::default();
-                }
+                self.reset_match();
             }
             return;
         }

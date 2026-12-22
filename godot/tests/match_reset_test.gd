@@ -57,7 +57,8 @@ func _run() -> void:
 	await _seconds(6.0)
 	_check(not server.player_alive(IDS[1]), "and nobody comes back during it")
 
-	await _until(server, "countdown", 12)
+	# The final killcam, if a kill ended it, adds to the results.
+	await _until(server, "countdown", 30)
 	await _seconds(0.2)
 	_check(server.smoke_positions().is_empty(), "the next countdown has no smoke left")
 	_check(_moved(server, spawns) < 1.0, "everyone is back at their spawn")
