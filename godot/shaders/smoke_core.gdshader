@@ -36,7 +36,7 @@ uniform float look_in = 0.5;
 uniform float body = 10.0;
 /// How much of the sun's light comes back off the thickest smoke, and how
 /// much more with the sun behind it.
-uniform float sun_gain = 1.2;
+uniform float sun_gain = 1.3;
 uniform float ahead_gain = 0.4;
 /// Light scattered on inside the smoke, which reaches where none gets directly.
 uniform float scattered = 0.35;
@@ -46,6 +46,12 @@ uniform sampler3D lit : filter_linear, repeat_disable;
 uniform float lit_radius = 5.0;
 uniform vec3 sun_colour = vec3(2.0);
 uniform vec3 toward_sun = vec3(0.0, 1.0, 0.0);
+/// How much of the cloud the sun reaches, and how much of that light the smoke
+/// hands on to every other part. It keeps a cloud half in a roof's shade pale
+/// there too, so the little light it lets through from behind is lost in its
+/// own: against dark smoke, players behind it showed.
+uniform float sunlit = 1.0;
+uniform float handed_on = 0.4;
 /// How far the rim is eaten into lobes, as a share of the radius.
 uniform float ragged = 0.2;
 /// The cloud's middle (world), its radius (metres), and how much light a
@@ -112,8 +118,9 @@ void fragment() {
 	// ahead of its foot; clouds in different places start turned differently.
 	float half_chord = sqrt(radius * radius - miss * miss);
 	float from = max(mid - half_chord, 0.0);
-	float to = min(mid + half_chord, reach);
-	float far = min(to - from, radius * look_in);
+	// Never cut short at what stands in the smoke: a colour that changed there
+	// would draw its outline.
+	float far = min(mid + half_chord - from, radius * look_in);
 	float turn = dot(centre.xz, vec2(1.7, 2.3)) + age * 0.035 + (off.y / radius) * age * 0.02;
 	vec2 cs = vec2(cos(turn), sin(turn));
 	mat3 spin = mat3(vec3(cs.x, 0.0, cs.y), vec3(0.0, 1.0, 0.0), vec3(-cs.y, 0.0, cs.x));
@@ -150,5 +157,6 @@ void fragment() {
 	vec3 at = eye + ray * (from + into * stride) + side * radius * 0.12 - centre;
 	vec4 here = textureLod(lit, at / lit_radius * 0.5 + 0.5, 0.0);
 	float open = mix(scattered, 1.0, smoothstep(0.0, 0.5, light.a)) * (1.0 + 0.6 * side.y);
-	ALBEDO = tint * (here.rgb * open + sun_colour * (here.a * sun));
+	vec3 around = here.rgb + sun_colour * (sunlit * handed_on);
+	ALBEDO = tint * (around * open + sun_colour * (here.a * sun));
 }

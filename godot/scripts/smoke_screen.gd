@@ -64,6 +64,7 @@ func start(from_age := 0.0, ground_y := -1000.0) -> int:
 	_material.set_shader_parameter(&"lit_radius", RADIUS)
 	_material.set_shader_parameter(&"sun_colour", SmokeLight.sun_colour(self))
 	_material.set_shader_parameter(&"toward_sun", _light.toward_sun())
+	_material.set_shader_parameter(&"sunlit", _light.sunlit())
 	_core.set_instance_shader_parameter(&"centre", centre)
 	visible = true
 	set_process(true)
@@ -112,7 +113,8 @@ func radius() -> float:
 
 func _process(delta: float) -> void:
 	_age += delta
-	_light.advance(self)
+	if _light.advance(self):
+		_material.set_shader_parameter(&"sunlit", _light.sunlit())
 	if _dissipating >= 0.0:
 		_dissipating -= delta
 		if _dissipating <= 0.0:

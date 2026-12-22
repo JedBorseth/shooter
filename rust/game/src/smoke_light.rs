@@ -200,15 +200,16 @@ impl SmokeLight {
         self.write();
     }
 
-    /// Looks for the sun from one more slice of the cloud. Cheap once done.
+    /// Looks for the sun from one more slice of the cloud. Whether that was
+    /// the last: the texture and [`Self::sunlit`] have changed.
     #[func]
-    fn advance(&mut self, from: Gd<Node3D>) {
+    fn advance(&mut self, from: Gd<Node3D>) -> bool {
         if self.slice >= SIDE {
-            return;
+            return false;
         }
         let Some(sun) = self.toward_sun else {
             self.slice = SIDE;
-            return;
+            return false;
         };
         let first = self.slice * SIDE * SIDE;
         for i in first..first + SIDE * SIDE {
@@ -216,9 +217,11 @@ impl SmokeLight {
             self.values[i * 4 + 3] = f32::from(sunny);
         }
         self.slice += 1;
-        if self.slice == SIDE {
+        let done = self.slice == SIDE;
+        if done {
             self.write();
         }
+        done
     }
 
     /// The texture. The same one for every cloud this lights.
@@ -243,6 +246,13 @@ impl SmokeLight {
     #[func]
     fn toward_sun(&self) -> Vector3 {
         self.toward_sun.unwrap_or(Vector3::UP)
+    }
+
+    /// How much of the cloud the sun reaches (0 to 1).
+    #[func]
+    fn sunlit(&self) -> f32 {
+        let points = (self.values.len() / 4).max(1);
+        self.values.iter().skip(3).step_by(4).sum::<f32>() / points as f32
     }
 
     /// Light at the middle of the cloud: RGB all round, A the sun (tests).
