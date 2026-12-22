@@ -123,11 +123,9 @@ func _process(_delta: float) -> void:
 	var feet := player.global_position
 	var yaw := player.view_yaw()
 	# Dead and watching a teammate (Search and Destroy): centre on the
-	# camera we watch through, as the arrow.
+	# eyes we see through, as the arrow.
 	var camera := get_viewport().get_camera_3d()
-	_watching = (
-		not player.is_alive() and camera != null and camera != player.get_node_or_null(^"Camera")
-	)
+	_watching = not player.is_alive() and camera != null and player.in_killcam()
 	if _watching:
 		feet = camera.global_position
 		var ahead := -camera.global_basis.z
