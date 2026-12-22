@@ -1511,21 +1511,6 @@ def shared_foley() -> dict[str, list[np.ndarray]]:
             x = stereo(x / (np.abs(x).max() + 1e-9) * 0.7, rng)
             sounds[name].append(x)
 
-    # Raising to the eye: a short sleeve swish and the sling swivel.
-    add(
-        "ads_in",
-        lambda r: mixed(
-            (cloth(r, r.uniform(0.16, 0.22)), 0, 0),
-            (rattle(r, 0.12, 2), r.uniform(0.05, 0.09), -9),
-        ),
-    )
-    add(
-        "ads_out",
-        lambda r: mixed(
-            (cloth(r, r.uniform(0.14, 0.2), 200, 3_000), 0, -2),
-            (rattle(r, 0.1, 1), r.uniform(0.06, 0.1), -14),
-        ),
-    )
     # Drawing: a long swish, the kit rattling, and the hands closing on it.
     add(
         "draw",

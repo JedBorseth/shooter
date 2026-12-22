@@ -1,0 +1,32 @@
+# Raising the sights and lowering them; aim.scd builds it.
+# tools/build_sound_design.py says what every field means.
+
+[sources.jacket]
+id = 837948
+user = "MainQND"
+title = "Jacket Clothing movements"
+file = "837948_15708273"
+sha256 = "71005b2a6974be4c9cc9e5586ca7e3cf9d7299307555379f03c609cbbdaa97ec"
+
+[sources.rifle]
+id = 646927
+user = "Joblez"
+title = "Assault Rifle AR-15 Airsoft Handling"
+file = "646927_6401282"
+sha256 = "5099321af244b10ebd8c6911ae95e7123db59b48285b947500717e83bdd00b59"
+
+[sets.aim_in]
+path = "foley/ads_in"
+lufs = -24.0
+longest = 0.24
+fade = 0.06
+play_db = -10.0
+gap = 0.5
+
+[sets.aim_out]
+path = "foley/ads_out"
+lufs = -24.0
+longest = 0.26
+fade = 0.08
+play_db = -13.0
+gap = 0.5

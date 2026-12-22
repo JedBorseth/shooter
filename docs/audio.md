@@ -366,9 +366,16 @@ frame. Events with no contact (`draw`, `holster`, `ads_in`, `ads_out`,
 library's 3.3 GB archive with HTTP range requests, checks each against a pinned
 SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
-no two weapons share a voice (`FOLEY` in the tool). The shared layers (aim in
-and out, draw, holster, inspect, pouch, held breath) are synthesized into
+no two weapons share a voice (`FOLEY` in the tool). The shared layers (draw,
+holster, inspect, pouch, held breath) are synthesized into
 `assets/audio/foley/`.
+
+Aiming in and out is recorded (`tools/sound_design/aim.scd`): a jacket sleeve
+moving and a rifle settling into the hands, six takes each way. Up, the hands
+close on the gun about 0.1 s in, as it meets the shoulder; down, the grip eases
+first and the cloth is darker. They sit about 4 dB lower than the synthesized
+ones did, because a ranked player aims every few seconds and has to hear steps
+through it. Nobody had listened to them when they merged.
 
 The knife is recorded (`tools/sound_design/knife.scd`). The swing is a thin rod
 whipped through the air over an arm's heavier whoosh; the strike is a blow to a
