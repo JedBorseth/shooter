@@ -9,12 +9,13 @@
 //! from where they stand, found by the prop they were instanced from, so a map
 //! gets them without placing any.
 //!
-//! On top of the beds, the world moves: wind gusts sweep past and loose metal
-//! rattles somewhere nearby every so often (outdoors; muffled like the bed
-//! indoors). A map can also set `distant_battle` for a fight far beyond its
-//! edges: real far-away recordings of the game's guns in bursts, and now and
-//! then a distant explosion, from 250-400 m out, one voice at a time. It is off
-//! by default, so on multiplayer maps every gunshot you hear is a real one.
+//! On top of the beds, the world moves: wind gusts sweep past and metal creaks
+//! somewhere nearby every so often (outdoors; muffled like the bed indoors).
+//! Neither has a hit in it, so neither can pass for a step. A map can also set
+//! `distant_battle` for a fight far beyond its edges: real far-away recordings
+//! of the game's guns in bursts, from 250-400 m out, one voice at a time. It is
+//! off by default, so on multiplayer maps every gunshot you hear is a real one,
+//! and it has no explosions, so every one of those is real everywhere.
 //!
 //! Beds play on the Ambience bus, which ducks under gunfire (a compressor keyed
 //! from the Weapons bus) and sits low enough never to cover a footstep. Nothing
@@ -111,18 +112,18 @@ pub struct Soundscape {
     #[export]
     #[init(val = true)]
     prop_sounds: bool,
-    /// Wind gusts and loose debris now and then, outdoors.
+    /// Wind gusts and creaking metal now and then, outdoors.
     #[export]
     #[init(val = true)]
     one_shots: bool,
-    /// A fight far beyond the map: distant bursts and explosions.
+    /// A fight far beyond the map: distant bursts.
     #[export]
     distant_battle: bool,
 
-    /// One-shot players: a gust (non-positional, on the outdoor bus), debris
+    /// One-shot players: a gust (non-positional, on the outdoor bus), a creak
     /// and the distant battle (positional), and when each plays next.
     gust_player: Option<Gd<AudioStreamPlayer>>,
-    debris_player: Option<Gd<AudioStreamPlayer3D>>,
+    creak_player: Option<Gd<AudioStreamPlayer3D>>,
     battle_player: Option<Gd<AudioStreamPlayer3D>>,
     next_one_shot: f32,
     next_battle: f32,
@@ -190,7 +191,7 @@ impl Soundscape {
             .collect()
     }
 
-    /// One-shots (gusts and debris) played (tests).
+    /// One-shots (gusts and creaks) played (tests).
     #[func]
     fn one_shots_heard(&self) -> u32 {
         self.one_shots_played
@@ -225,7 +226,7 @@ impl Soundscape {
             gust.set_bus(OUTDOOR_BUS);
             self.base_mut().add_child(&gust);
             self.gust_player = Some(gust);
-            self.debris_player = Some(self.positional("Debris", 2));
+            self.creak_player = Some(self.positional("Creak", 2));
             self.next_one_shot = randf_range(4.0, 10.0) as f32;
         }
         if self.distant_battle {
@@ -253,7 +254,7 @@ impl Soundscape {
         player
     }
 
-    /// A gust or a debris rattle every 7-18 s, outdoors.
+    /// A gust or a creak every 7-18 s, outdoors.
     fn update_one_shots(&mut self, listener: Vector3, dt: f32) {
         if self.gust_player.is_none() {
             return;
@@ -273,8 +274,7 @@ impl Soundscape {
                 player.set_volume_db(level);
                 player.play();
             }
-        } else if let (Some(stream), Some(player)) =
-            (one_shot("debris"), self.debris_player.as_mut())
+        } else if let (Some(stream), Some(player)) = (one_shot("creak"), self.creak_player.as_mut())
         {
             let at = listener + around(randf_range(10.0, 25.0) as f32, 1.0);
             player.set_global_position(at);
@@ -285,8 +285,8 @@ impl Soundscape {
         self.one_shots_played += 1;
     }
 
-    /// The distant battle: a burst from one gun every 4-15 s, sometimes an
-    /// explosion, always far beyond the map.
+    /// The distant battle: a burst from one gun every 4-15 s, always far
+    /// beyond the map.
     fn update_battle(&mut self, listener: Vector3, dt: f32) {
         if self.battle_player.is_none() {
             return;
@@ -316,27 +316,16 @@ impl Soundscape {
                 if let Some(player) = self.battle_player.as_mut() {
                     player.set_global_position(at);
                 }
-                if randf_range(0.0, 1.0) < 0.18 {
-                    if let (Some(stream), Some(player)) =
-                        (one_shot("explosion_far"), self.battle_player.as_mut())
-                    {
-                        player.set_stream(&stream);
-                        player.set_volume_db(level + 2.0);
-                        player.play();
-                    }
-                    self.battle_played += 1;
+                let gun = (randf_range(0.0, BATTLE_GUNS.len() as f64) as usize)
+                    .min(BATTLE_GUNS.len() - 1);
+                let (_, automatic) = BATTLE_GUNS[gun];
+                let (rounds, gap) = if automatic {
+                    (randf_range(3.0, 9.0) as u32, randf_range(0.08, 0.11) as f32)
                 } else {
-                    let gun = (randf_range(0.0, BATTLE_GUNS.len() as f64) as usize)
-                        .min(BATTLE_GUNS.len() - 1);
-                    let (_, automatic) = BATTLE_GUNS[gun];
-                    let (rounds, gap) = if automatic {
-                        (randf_range(3.0, 9.0) as u32, randf_range(0.08, 0.11) as f32)
-                    } else {
-                        (randf_range(1.0, 4.0) as u32, randf_range(0.4, 0.9) as f32)
-                    };
-                    self.burst = Some((rounds, gap, gun));
-                    self.next_battle = 0.0;
-                }
+                    (randf_range(1.0, 4.0) as u32, randf_range(0.4, 0.9) as f32)
+                };
+                self.burst = Some((rounds, gap, gun));
+                self.next_battle = 0.0;
             }
         }
     }

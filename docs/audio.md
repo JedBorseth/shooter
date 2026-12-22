@@ -740,8 +740,10 @@ A frag is heard from pin to blast, layered from real recordings
   between 5 and 40 m, so it did not say how near it was; now those are 14 dB
   apart.
 
-A flashbang plays a distant explosion as its bang, and a smoke grenade hisses
-with a wind gust; neither has a recording of its own. Scavenger pickups play
+A smoke grenade (`equipment/smoke_hiss`, `tools/sound_design/smoke.scd`) is a
+fire extinguisher's first burst, then an air hose dying away. Hiss covers steps,
+so it is kept dark and quiet. A flashbang plays a distant
+explosion as its bang; it has no recording of its own. Scavenger pickups play
 the pouch sound.
 
 The Testing Area's training sentry (`scenes/props/sentry.tscn`) fires a light
@@ -758,8 +760,25 @@ tone that cross-fade at indoor reverb zones: indoors the outdoor bed drops 9 dB
 behind a 650 Hz low-pass, as if through the walls. Air conditioners hum and
 street lamps, security lights, and utility boxes buzz from where they stand,
 found by the prop scene they came from, so a map gets them without placing any.
-Outdoors, every 7 to 18 s, a wind gust sweeps across or loose metal rattles 10
-to 25 m away.
+Outdoors, every 7 to 18 s, a wind gust sweeps across or metal creaks 10 to 25 m
+away.
+
+All of it is recorded (`tools/sound_design/beds.scd`, `weather.scd`):
+
+| Sound | Recording | Length |
+| --- | --- | --- |
+| `day` | Hamburg's harbour at night from across the Elbe, over Baltimore's basin | 62 s |
+| `interior` | An empty warehouse, its fans far off | 30 s |
+| `hum`, `buzz` | An industrial air conditioner; a transformer | 16 s, 10 s |
+| `gust_1`–`5` | Wind through a yard, in grass, and in a storm | 6 s |
+| `creak_1`–`6` | Metal stairs groaning on a moored boat | 1.6 s |
+
+None of it may pass for a step, a gun, or a cue. The loops have no voice, gull or
+clank in them: in the band steps live in (1 to 8 kHz) their busiest 20 ms rises at
+most 5 dB over the second around it, their joint included, and the build refuses
+one over 6 (`stir`). Gusts and creaks swell slowly and have no hit; the
+synthesized rattle they replace was all hits, and 18 dB louder in that band.
+Nobody had listened to them when they merged.
 
 | Map | Outdoor bed | Distant battle |
 | --- | --- | --- |
@@ -767,9 +786,10 @@ to 25 m away.
 | Breakwater | `day` | no |
 
 `distant_battle` plays a fight far beyond the map on one voice, 250 to 400 m
-out: bursts of the game's own guns' `far` recordings and, about one time in
-six, a distant explosion. Multiplayer maps leave it off, so every gunshot heard
-in a match is real.
+out: bursts of the game's own guns' `far` recordings. Multiplayer maps leave it
+off, so every gunshot heard in a match is real. It used to play a distant
+explosion too, the same recording a real grenade plays from far off, so that was
+cut: an explosion is always one that happened.
 
 ### Stings and calls
 

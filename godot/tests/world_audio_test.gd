@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless test of the world's moving sounds and the match stings: outdoors,
-## gusts and debris play now and then; a map with a distant battle hears far
-## bursts and explosions, and one without hears none; the stings follow a
+## gusts and creaks play now and then; a map with a distant battle hears far
+## bursts, and one without hears none; the stings follow a
 ## match from countdown to result, warn at 30 seconds, and follow Search and
 ## Destroy rounds.
 ## Run from the repo root: godot --headless --path godot --script res://tests/world_audio_test.gd
@@ -57,7 +57,7 @@ func _check_world() -> void:
 	level.add_child(quiet)
 	await _seconds(45.0)
 	_check(
-		battle.one_shots_heard() >= 2, "gusts and debris outdoors (%d)" % battle.one_shots_heard()
+		battle.one_shots_heard() >= 2, "gusts and creaks outdoors (%d)" % battle.one_shots_heard()
 	)
 	_check(battle.battle_heard() >= 5, "a distant battle (%d sounds)" % battle.battle_heard())
 	_check(quiet.battle_heard() == 0, "no battle on a map without one")

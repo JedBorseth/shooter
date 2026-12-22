@@ -284,7 +284,7 @@ def faded(x: np.ndarray, fade_in: float, fade_out: float) -> np.ndarray:
 
 
 def loudness(x: np.ndarray) -> float:
-    pad = np.concatenate([x, np.zeros(max(0, int(0.5 * RATE) - len(x)))])
+    pad = np.concatenate([x, np.zeros((max(0, int(0.5 * RATE) - len(x)), *x.shape[1:]))])
     return pyloudnorm.Meter(RATE, block_size=0.1).integrated_loudness(pad)
 
 
@@ -430,7 +430,7 @@ def looped(x: np.ndarray, crossfade: float) -> np.ndarray:
     n = int(crossfade * RATE)
     if n * 2 >= len(x):
         raise SystemExit("loop shorter than twice its cross-fade")
-    t = np.linspace(0, np.pi / 2, n)
+    t = np.linspace(0, np.pi / 2, n).reshape(-1, *[1] * (x.ndim - 1))
     head, tail = x[:n], x[-n:]
     out = x[:-n].copy()
     out[:n] = head * np.sin(t) + tail * np.cos(t)
@@ -445,7 +445,12 @@ def build_sounds(
 
 def write_ogg(path: Path, x: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, np.clip(x, -1, 1).astype(np.float32), RATE, format="OGG", subtype="VORBIS")
+    x = np.clip(x, -1, 1).astype(np.float32)
+    channels = 1 if x.ndim == 1 else x.shape[1]
+    # A second at a time: libsndfile's Vorbis encoder crashes on a minute at once.
+    with sf.SoundFile(path, "w", RATE, channels, "VORBIS", format="OGG") as file:
+        for start in range(0, len(x), RATE):
+            file.write(x[start : start + RATE])
 
 
 def write_sounds(sounds: dict[str, Sound], built: dict[str, list[np.ndarray]]) -> None:

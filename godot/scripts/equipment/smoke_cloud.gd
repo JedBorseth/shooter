@@ -8,6 +8,11 @@ extends Node3D
 ## drawn.
 
 const SECONDS := 16.0
+const HISS: Array[AudioStream] = [
+	preload("res://assets/audio/equipment/smoke_hiss_1.ogg"),
+	preload("res://assets/audio/equipment/smoke_hiss_2.ogg"),
+	preload("res://assets/audio/equipment/smoke_hiss_3.ogg"),
+]
 
 ## Seconds into its life to start: a player who joins after the pop sees the
 ## cloud as it is now (set before it enters the tree).
@@ -28,7 +33,7 @@ func _ready() -> void:
 	# Joined late: the pop and its hiss are long over.
 	if start_age < 1.0:
 		var hiss := AudioStreamPlayer3D.new()
-		hiss.stream = load("res://assets/audio/ambience/gust_1.ogg")
+		hiss.stream = HISS.pick_random()
 		hiss.bus = &"Effects"
 		hiss.volume_db = -2.0
 		hiss.unit_size = 6.0
