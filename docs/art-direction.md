@@ -327,10 +327,10 @@ Teams differ in value first and in accent hue second (a unit test, `teams_differ
 
 | Item | Budget (`character_models_test.gd`) | Current |
 | --- | --- | --- |
-| Soldier triangles | 48,000 | 47.2k in one mesh (`Body`); 9.4k in `BodyFar` |
+| Soldier triangles | 48,000 | 42.7k in one mesh (`Body`); 8.5k in `BodyFar` |
 | First-person arms triangles | 26,000 | 25.3k |
 | Bones | | 53 (Godot's humanoid profile) |
-| Materials | One per team and kit, shared by every character of that team | 1 (`shaders/character.gdshader`, 13 roles) |
+| Materials | One per team and kit, shared by every character of that team | 1 (`shaders/character.gdshader`, 14 roles) |
 | Surfaces per character | 1 | 1, plus the weapon |
 | Textures | One atlas per kit | 2048 px albedo, normal, and ORM for the soldier and the arms |
 

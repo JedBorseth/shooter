@@ -710,24 +710,29 @@ def recoloured(parts: list[dict], rules: list[tuple]) -> tuple[list[dict], list[
     return parts, painted
 
 
+# Where the helmet's back begins, in metres behind the ankle line (+Z is forward).
+HELMET_BACK = -0.055
+# The darkest baked occlusion on the soldier.
+LEAST_SHADE = 0.45
+
+
 def tucked(parts: list[dict]) -> tuple[list[dict], list[tuple]]:
-    """Two places where the soldier's cloth meets itself. The foot of the face
-    mask turns with the neck, like the scarf round it, so nothing opens as the
-    head turns. Between the thighs, where the trousers fold through
+    """Two corrections to the soldier after the bake. What rides on the back
+    of the helmet sits closer to the shell, inside the head's hit zone in every
+    pose (hitbox_fit_test). Between the thighs, where the trousers fold through
     themselves, the cloth is shaded as one taut seat: its folded faces point
     sideways and caught the rim light as a pale patch. Returns the parts and
     the seat's UV triangles with how far each one is flattened."""
     out, seat = [], []
     for part in parts:
         p = part["positions"]
-        if part["role"] == "mask":
-            weights = part["weights"].copy()
-            head, neck = (part["bones"].index(f"DEF-{b}") for b in ("head", "neck"))
-            moved = weights[:, head] * np.clip((1.62 - p[:, 1]) / 0.03, 0.0, 1.0)
-            weights[:, head] -= moved
-            weights[:, neck] += moved
-            part = {**part, "weights": weights}
-        elif part["role"] == "pants":
+        head = part["weights"][:, part["bones"].index("DEF-head")]
+        if head.max() > 0.5:
+            p = p.copy()
+            proud = np.maximum(HELMET_BACK - p[:, 2], 0.0) * (p[:, 1] > 1.68)
+            p[:, 2] += 0.25 * proud * head
+            part = {**part, "positions": p}
+        if part["role"] == "pants":
             k = np.exp(-((p[:, 0] / 0.05) ** 4 + ((p[:, 1] - 0.875) / 0.065) ** 4))[:, None]
             taut = np.column_stack([p[:, 0] * 4.0, np.full(len(p), -0.6), np.clip(p[:, 2] / 0.03, -1.0, 1.0)])
             taut /= np.linalg.norm(taut, axis=1, keepdims=True)
@@ -781,7 +786,7 @@ def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = No
     `tones` scales a role's detail, for cloth that must read darker than its
     palette colour. `painted` triangles take their new role (`recoloured`),
     centred on their own middle tone. `seat` triangles (`tucked`) lose their
-    relief and lie in shade."""
+    relief and most of their baked shade."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
@@ -812,7 +817,8 @@ def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = No
         for uv, k in seat:
             draw.polygon([(float(u) * lum.shape[1], float(v) * lum.shape[0]) for u, v in uv], fill=int(k * 255), outline=int(k * 255))
         shade = np.asarray(canvas.filter(ImageFilter.GaussianBlur(3)), dtype=np.float32) / 255.0
-        linear *= 1.0 - 0.35 * shade[:, :, None]
+        # The bake darkened these folds, which now shade as one smooth piece.
+        linear *= 1.0 + 0.45 * shade[:, :, None]
     out_dir.mkdir(parents=True, exist_ok=True)
     save_rgb(linear_to_srgb(linear), out_dir / f"{name}_albedo.png")
     if seat:
@@ -821,7 +827,11 @@ def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = No
         save_rgb(normal + (flat - normal) * shade[:, :, None], out_dir / f"{name}_normal.png")
     else:
         shutil.copy(work / "normal.png", out_dir / f"{name}_normal.png")
-    ao = np.asarray(Image.open(work / "ao.png").convert("L"), dtype=np.float32) / 255.0 * (1.0 - 0.3 * shade)
+    ao = np.asarray(Image.open(work / "ao.png").convert("L"), dtype=np.float32) / 255.0
+    if seat:
+        # What the belt and holster cover at rest, running uncovers: worn
+        # cloth is never baked to black.
+        ao = np.maximum(ao, LEAST_SHADE) * (1.0 - 0.5 * shade) + 0.5 * shade
     rough = np.asarray(Image.open(work / "rough.png").convert("L"), dtype=np.float32) / 255.0
     metal = np.asarray(Image.open(work / "metal.png").convert("L"), dtype=np.float32) / 255.0
     save_rgb(np.dstack([ao, rough, metal]), out_dir / f"{name}_orm.png")
