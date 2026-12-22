@@ -50,7 +50,7 @@ What each one is for (breakpoints worked out from the files):
 |---|---|---|
 | M4A1 | All-rounder: four hits to about 39 m, five beyond | 0.24 / 0.22 |
 | AK-47 | Hits harder up close (three to about 9 m), falls off further (five past about 41 m), kicks more and wanders | 0.27 / 0.25 |
-| KR-12 | Battle rifle: three hits to about 42 m, four beyond, at 540 rpm; slower than the AK-47 point-blank, faster than either rifle from 10 m out. Pays with a 20-round magazine, the heaviest straight climb of the rifles, and slower handling. Black Ops 2's SCAR-H (625 rpm, three to four hits). The AK-47 model with its furniture refinished as black polymer | 0.29 / 0.27 |
+| KR-12 | Battle rifle: three hits to about 42 m, four beyond, at 540 rpm; slower than the AK-47 point-blank, faster than either rifle from 10 m out. Pays with a 20-round magazine, the heaviest straight climb of the rifles, and slower handling. Black Ops 2's SCAR-H (625 rpm, three to four hits). The AK-47's action in black polymer furniture | 0.29 / 0.27 |
 | BR-3 | One burst kills point-blank (to about 6.5 m); a second burst beyond | 0.25 / 0.23 |
 | PDW-9 | Four hits (180 ms) to 15 m, five to about 22 m, eight from 30 m; forgiving on limbs | 0.19 / 0.16 |
 | CQ-10 | The fastest fire (1150 rpm): four hits to about 12.5 m, beating the PDW-9 there, then seven or eight; a hard, jumpy climb. Black Ops 2's Skorpion EVO (33 damage to 10 m, 22 to 21 m, 18 beyond, no headshot bonus) | 0.17 / 0.14 |

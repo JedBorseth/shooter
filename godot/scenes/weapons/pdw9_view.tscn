@@ -52,7 +52,7 @@ omni_range = 7.0
 position = Vector3(0.0157, -0.0625, -0.0072)
 
 [node name="GripRight" type="Marker3D" parent="."]
-position = Vector3(0.0000, -0.1968, 0.1233)
+position = Vector3(-0.0000, -0.1968, 0.1233)
 
 [node name="GripLeft" type="Marker3D" parent="."]
 position = Vector3(0.0000, -0.1086, -0.1659)

@@ -105,38 +105,6 @@ FINISHES = {
         "bump": 0.00003,
         "tint": 0.012,
     },
-    # Hard anodising inside a machined hole or slot (a quad rail's vents,
-    # its slots' flanks): the coat goes in with the part, nothing rubs it,
-    # and dirt collects there, so it stays black.
-    "hole_wall": {
-        "id": 31,
-        "color": (0.1, 0.101, 0.105),
-        "roughness": 0.6,
-        "metallic": 0.15,
-        "bare": ((0.5, 0.51, 0.52), 0.36, 1.0),
-        "wear": 0.12,
-        "grime": 1.0,
-        "bump": 0.00003,
-        "tint": 0.012,
-    },
-    # Inside a handguard's tube (the heat shield, the barrel under it):
-    # black, matte, and enclosed (`occlusion` 0, so viewmodel.gdshader
-    # takes it out of the sun and the sky's reflection). The 30 mm AO bake
-    # leaves it as open as a flat face, rays leaving through the vents, and
-    # with the viewmodel casting no shadow on itself the sun and the sky lit
-    # it through the M4's side vents as silver crescents.
-    "rail_inside": {
-        "id": 32,
-        "color": (0.09, 0.091, 0.095),
-        "roughness": 0.85,
-        "occlusion": 0.0,
-        "metallic": 0.1,
-        "bare": ((0.5, 0.51, 0.52), 0.36, 1.0),
-        "wear": 0.05,
-        "grime": 1.0,
-        "bump": 0.00003,
-        "tint": 0.01,
-    },
     # Manganese-phosphated (parkerised) steel: the barrel, front sight, pins,
     # dust cover, trigger, and selector. Greyer, rougher, slightly green.
     "steel": {
@@ -247,6 +215,34 @@ FINISHES = {
         "bump": 0.0001,
         "tint": 0.012,
         "mottle": ((0.19, 0.2, 0.155), 0.58),
+    },
+    # A sniper rifle's moulded stock: one drab olive gel coat with a fine
+    # pebble. Its sprayed web stays within a shade of it: a stronger one read
+    # as moss at arm's length, and as noise beside the scope.
+    "stock": {
+        "id": 45,
+        "color": (0.262, 0.262, 0.205),
+        "roughness": 0.72,
+        "metallic": 0.0,
+        "bare": ((0.34, 0.335, 0.27), 0.6, 0.0),
+        "wear": 0.6,
+        "grime": 1.0,
+        "bump": 0.00014,
+        "tint": 0.014,
+        "mottle": ((0.236, 0.237, 0.186), 0.58),
+    },
+    # A bolt rifle's barrel and action: phosphated near black, satin, with
+    # the same warm cast as the carbine's receivers.
+    "rifle_steel": {
+        "id": 46,
+        "color": (0.132, 0.128, 0.121),
+        "roughness": 0.55,
+        "metallic": 0.3,
+        "bare": ((0.46, 0.46, 0.455), 0.36, 1.0),
+        "wear": 0.8,
+        "grime": 0.9,
+        "bump": 0.00002,
+        "tint": 0.012,
     },
     # A shotgun shell's hull: red moulded plastic, waxy, scuffed pale where
     # it rubs the magazine's lips.
@@ -461,6 +457,143 @@ FINISHES = {
         "bump": 0.00003,
         "tint": 0.012,
     },
+    # The M4A1's forged receivers: type III anodising, near black with a warm
+    # cast, so the sky's reflection in it reads as black metal and not as blue
+    # plastic. It rubs through at its corners.
+    "receiver": {
+        "id": 34,
+        "color": (0.128, 0.124, 0.118),
+        "roughness": 0.56,
+        "metallic": 0.2,
+        "bare": ((0.5, 0.5, 0.5), 0.34, 1.0),
+        "wear": 0.9,
+        "grime": 0.9,
+        "bump": 0.00003,
+        "tint": 0.014,
+    },
+    # Its extruded handguard, from another anodising bath: a shade greyer.
+    "guard": {
+        "id": 35,
+        "color": (0.15, 0.148, 0.144),
+        "roughness": 0.5,
+        "metallic": 0.25,
+        "bare": ((0.52, 0.52, 0.52), 0.34, 1.0),
+        "wear": 0.9,
+        "grime": 1.0,
+        "bump": 0.00003,
+        "tint": 0.012,
+    },
+    # Rail covers and grip: dark moulded polymer that polishes, never bright.
+    "cover": {
+        "id": 36,
+        "color": (0.092, 0.09, 0.084),
+        "roughness": 0.8,
+        "metallic": 0.0,
+        "bare": ((0.15, 0.147, 0.138), 0.55, 0.0),
+        "wear": 0.8,
+        "grime": 0.9,
+        "bump": 0.00006,
+        "tint": 0.02,
+    },
+    "grip": {
+        "id": 37,
+        "color": (0.084, 0.082, 0.078),
+        "roughness": 0.76,
+        "metallic": 0.0,
+        "bare": ((0.125, 0.122, 0.116), 0.46, 0.0),
+        "wear": 0.9,
+        "grime": 0.7,
+        "bump": 0.0001,
+        "tint": 0.02,
+    },
+    # A flash hider: phosphated steel burnt matte by its own blast.
+    "muzzle": {
+        "id": 38,
+        "color": (0.13, 0.122, 0.112),
+        "roughness": 0.78,
+        "metallic": 0.35,
+        "bare": ((0.4, 0.39, 0.38), 0.44, 1.0),
+        "wear": 0.8,
+        "grime": 1.4,
+        "bump": 0.00004,
+        "tint": 0.03,
+    },
+    # The Kalashnikovs' receivers, sight blocks and bands: black paint baked
+    # over phosphated steel, thin on every corner, a warm black.
+    "ak_paint": {
+        "id": 40,
+        "color": (0.105, 0.101, 0.096),
+        "roughness": 0.52,
+        "metallic": 0.15,
+        "bare": ((0.44, 0.435, 0.43), 0.34, 1.0),
+        "wear": 1.1,
+        "grime": 1.0,
+        "bump": 0.00003,
+        "tint": 0.016,
+    },
+    # Their dust covers: blued sheet steel. The aimed eye looks along it, so
+    # it is matte, even and dark, and never a sheet of glare under the target.
+    "ak_cover": {
+        "id": 41,
+        "color": (0.098, 0.096, 0.094),
+        "roughness": 0.66,
+        "metallic": 0.35,
+        "bare": ((0.34, 0.335, 0.33), 0.42, 1.0),
+        "wear": 0.6,
+        "grime": 0.6,
+        "bump": 0.00002,
+        "tint": 0.01,
+    },
+    # Birch laminate under red-brown shellac: the AK-47's furniture.
+    "laminate": {
+        "id": 42,
+        "color": (0.37, 0.185, 0.09),
+        "roughness": 0.46,
+        "metallic": 0.0,
+        "bare": ((0.52, 0.35, 0.2), 0.6, 0.0),
+        "wear": 0.55,
+        "grime": 1.0,
+        "bump": 0.00003,
+        "tint": 0.03,
+        "wood": True,
+    },
+    # Glass-filled furniture and magazines, a dark grey a step off the black
+    # steel round it, so the parts separate in shade.
+    "polymer_guard": {
+        "id": 43,
+        "color": (0.118, 0.117, 0.112),
+        "roughness": 0.74,
+        "metallic": 0.0,
+        "bare": ((0.2, 0.198, 0.19), 0.52, 0.0),
+        "wear": 0.8,
+        "grime": 0.9,
+        "bump": 0.00008,
+        "tint": 0.02,
+    },
+    # A lacquered steel case, grey-green.
+    "lacquer": {
+        "id": 44,
+        "color": (0.36, 0.36, 0.29),
+        "roughness": 0.36,
+        "metallic": 0.6,
+        "bare": ((0.5, 0.5, 0.48), 0.32, 1.0),
+        "wear": 0.5,
+        "grime": 0.3,
+        "bump": 0.00001,
+        "tint": 0.02,
+    },
+    # A bullet's gilding-metal jacket.
+    "copper": {
+        "id": 39,
+        "color": (0.66, 0.4, 0.27),
+        "roughness": 0.36,
+        "metallic": 1.0,
+        "bare": ((0.7, 0.45, 0.32), 0.32, 1.0),
+        "wear": 0.3,
+        "grime": 0.3,
+        "bump": 0.00001,
+        "tint": 0.01,
+    },
     # Hot-salt blued steel (a service pump's receiver, barrel and magazine
     # tube): blue-black, satin, a crisp highlight along every curve, worn
     # to bright steel on edges and where hands rub.
@@ -543,6 +676,8 @@ FINISHES = {
         "tint": 0.012,
     },
 }
+# Moulded or tanned: no scratches are cut into these.
+SOFT = ("polymer", "leather", "cover", "grip", "polymer_guard", "stock")
 ZONE_NAMES = {f["id"]: name for name, f in FINISHES.items()}
 
 # Real surfaces under a finish (`finish["scans"]` True): ambientCG scans
@@ -572,6 +707,17 @@ SCANS = {
     # Anodised aluminium: scratches through the oxide's sheen.
     "aluminium": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
     "anodised_grey": {"set": "Metal038", "tile": 0.25, "tint": 0.25, "rough": 0.6, "bump": 0.00002},
+    "receiver": {"set": "Metal038", "tile": 0.25, "tint": 0.22, "rough": 0.5, "bump": 0.00001},
+    "rifle_steel": {"set": "Metal038", "tile": 0.25, "tint": 0.22, "rough": 0.5, "bump": 0.00001},
+    "stock": {"set": "Plastic012B", "tile": 0.30, "tint": 0.3, "rough": 0.6, "bump": 0.00002},
+    "guard": {"set": "Metal038", "tile": 0.25, "tint": 0.22, "rough": 0.5, "bump": 0.00001},
+    "cover": {"set": "Plastic012B", "tile": 0.30, "tint": 0.4, "rough": 0.6, "bump": 0.00002},
+    "grip": {"set": "Plastic012B", "tile": 0.30, "tint": 0.4, "rough": 0.7, "bump": 0.00002},
+    "muzzle": {"set": "Metal046B", "tile": 0.18, "tint": 0.4, "rough": 0.6, "bump": 0.00002},
+    "ak_paint": {"set": "Metal028", "tile": 0.22, "tint": 0.35, "rough": 0.5, "bump": 0.00002},
+    "ak_cover": {"set": "Metal038", "tile": 0.25, "tint": 0.15, "rough": 0.2, "bump": 0.000004},
+    "polymer_guard": {"set": "Plastic012B", "tile": 0.30, "tint": 0.45, "rough": 0.6, "bump": 0.00002},
+    "laminate": {"set": "Wood051", "tile": 0.35, "tint": 0.35, "rough": 0.3, "bump": 0.00003},
     "cerakote": {"set": "Metal028", "tile": 0.18, "tint": 0.3, "rough": 0.5, "bump": 0.00003},
     "walnut": {"set": "Wood051", "tile": 0.35, "tint": 0.3, "rough": 0.3, "bump": 0.00004},
 }
@@ -622,8 +768,7 @@ def is_wood(rgb) -> bool:
     return r - b > 0.06 and r >= g
 
 
-def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: float, wood: bool,
-                  inward: float = 0.0) -> bool:
+def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: float, wood: bool) -> bool:
     if "parts" in rule and part not in rule["parts"]:
         return False
     if "source_metal_below" in rule and not metal < rule["source_metal_below"]:
@@ -639,20 +784,7 @@ def _rule_matches(rule: dict, part: str, centre: Vector, bore_r: float, metal: f
         return False
     if "bore_radius_below" in rule and not bore_r < rule["bore_radius_below"]:
         return False
-    # `facing_bore`: the face looks in toward the bore (the cosine between
-    # its normal and the way to the bore across the gun is above this): the
-    # inside of a tube round the barrel.
-    if "facing_bore" in rule and not inward > rule["facing_bore"]:
-        return False
     return True
-
-
-def _faces_within(obj, poly, distance: float) -> bool:
-    """Whether the face looks at the same mesh within `distance` along its
-    normal: the wall of a hole or a slot, facing the wall across it."""
-    start = poly.center + poly.normal * 0.0001
-    hit, _location, _normal, _index = obj.ray_cast(start, poly.normal, distance=distance)
-    return hit
 
 
 def assign_zones(obj, finish: dict, metallic: np.ndarray | None, color: np.ndarray | None = None):
@@ -686,12 +818,9 @@ def assign_zones(obj, finish: dict, metallic: np.ndarray | None, color: np.ndarr
             mid = np.mean([uv.data[i].uv[:] for i in poly.loop_indices], axis=0)
             h, w = color.shape[:2]
             wood = is_wood(color[min(int(mid[1] % 1.0 * h), h - 1), min(int(mid[0] % 1.0 * w), w - 1)])
-        across = Vector((bx - centre.x, 0.0, bz - centre.z))
-        inward = poly.normal.dot(across.normalized()) if across.length > 1e-6 else 0.0
         zone = default
         for rule in rules:
-            if _rule_matches(rule, part, centre, bore_r, metal, wood, inward) and (
-                    "facing_within" not in rule or _faces_within(obj, poly, rule["facing_within"])):
+            if _rule_matches(rule, part, centre, bore_r, metal, wood):
                 zone = FINISHES[rule["zone"]]["id"]
                 break
         zones.append(zone)
@@ -870,12 +999,14 @@ def _normal_material(n: Nodes, scratch_depth: float, stock_y: float = -0.07, rad
     # Scratches cut into every coated metal surface a little.
     # Walnut: open pores, short streaks along the grain at random (pores
     # that followed the regular bands read as a woven hatch).
-    walnut = _zone_is(n, FINISHES["walnut"]["id"])
+    walnut = n.math("ADD", _zone_is(n, FINISHES["walnut"]["id"]), _zone_is(n, FINISHES["laminate"]["id"]))
     streaks = _ridge(n, _noise(n, (1300.0, 35.0, 1300.0), detail=1.0, w=4.4), 12.0)
     pores = n.math("MULTIPLY", streaks, n.math("MULTIPLY", walnut, -FINISHES["walnut"]["bump"] / 0.0001))
     height = n.math("ADD", height, pores)
     # (Not into moulded polymer or leather.)
-    soft = n.math("ADD", _zone_is(n, FINISHES["polymer"]["id"]), _zone_is(n, FINISHES["leather"]["id"]))
+    soft = 0.0
+    for name in SOFT:
+        soft = n.math("ADD", soft, _zone_is(n, FINISHES[name]["id"]))
     cut = n.math("MULTIPLY", n.math("MULTIPLY", _scratches(n), n.math("SUBTRACT", 1.0, soft)), -scratch_depth)
     height = n.math("ADD", height, cut)
     if scans:
@@ -1756,7 +1887,7 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         wear[m] = np.maximum(wear[m], maps.get("rub_flat", RUB_FLAT) * r * f["wear"] * _smoothstep(0.45, 0.85, blotch[m]))
         # Fine scratches only burnish the coating: they show in reflections
         # (smoother, a touch lighter), not as bare metal.
-        if name not in ("polymer", "rubber", "leather", "walnut"):
+        if name not in SOFT and name not in ("rubber", "walnut", "laminate"):
             rough[m] -= 0.14 * scratch[m]
             color[m] += 0.025 * scratch[m][:, None]
         grime[m] = cavity[m] * f["grime"] * (0.55 + 0.6 * blotch[m])
@@ -1843,9 +1974,6 @@ def compose(maps: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     color[unused] = 0.15
     rough[unused] = 0.6
     occlusion = 0.35 + 0.65 * ao
-    for f in FINISHES.values():
-        if "occlusion" in f:
-            occlusion = np.where(zone == f["id"], occlusion * f["occlusion"], occlusion)
     orm = np.stack([occlusion, np.clip(rough, 0.05, 1.0), np.clip(metal, 0.0, 1.0)], axis=2)
     for name, f in FINISHES.items():
         m = zone == f["id"]

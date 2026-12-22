@@ -42,16 +42,6 @@ SOURCES = {
         "size": 130441022,
         "sha256": "e91fd8954226cf99f72bd27065e0ef1042675a96cd9b600d77c623c2f50e90c0",
     },
-    # 3dmodelscc0, "Free CC0 Guns & Explosives Pack" (CC0):
-    # https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack
-    "guns_explosives": {
-        "kind": "itch",
-        "game": "https://3dmodelscc0.itch.io/free-cc0-guns-explosives-pack",
-        "upload": "9000802",
-        "file": "guns_explosives.rar",
-        "size": 162200198,
-        "sha256": "275679f1f8c7d22aa413c04012571a92e6c7b266ed7174125b64b9d8533f7a1a",
-    },
     # ambientCG scans by Lennart Demes (CC0 1.0), 1K JPG sets: the
     # micro-detail tools/weapon_finish.py lays over a finish (SCANS there).
     # black powder-coated steel: https://ambientcg.com/view?id=Metal028

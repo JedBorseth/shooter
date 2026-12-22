@@ -585,6 +585,24 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
     return disp, rows
 
 
+def worn_sleeves(p: np.ndarray, arms: list[Arm], rows: np.ndarray) -> np.ndarray:
+    """The creases of a worn sleeve, as worn_legs does for the trousers:
+    folds twisting round the upper arm and stacking down the forearm, for the
+    high-detail shirt only."""
+    disp = np.zeros(len(p))
+    for arm in arms:
+        t, theta, rho = arm.coords(p)
+        mine = (p[:, 0] * arm.sign) > 0
+        around = rho * wrap(theta)
+        from_cut = arm.cut - t
+        twist = np.column_stack([t * 0.8 + around * 0.45, around * 0.45, np.zeros(len(p))])
+        seed = 400 if arm.sign > 0 else 440
+        # Flat under the team band and along the cuff.
+        loose = smoothstep(0.0, 0.06, t) * smoothstep(0.045, 0.07, from_cut) * (1.0 - bump(t, arm.elbow * 0.64, 0.03))
+        disp += mine * loose * (hl.folds(twist, (62.0, 20.0, 1.0), seed) - 0.5) * 0.0044
+    return worn_cloth(p, disp, 0.0022, rows, 17)
+
+
 def bisect(bm: bmesh.types.BMesh, co, no, faces, clear_outer: bool):
     geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + list(faces)
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector(co), plane_no=Vector(no), clear_outer=clear_outer,
@@ -720,6 +738,7 @@ def combat_shirt(human, frames: dict, hem: float = 1.02, collar: tuple[float, fl
         hl.set_coords(low, hl.coords(low) + hl.vertex_normals(low) * disp[:, None])
         high, p = d.at(3 - drape["level"], "shirt_high")
         disp, rows = shirt_shape(p, None, arms, hem, collar, detail=True, waist=waist, parts=on_top)
+        disp = disp + worn_sleeves(p, arms, rows)
         hl.set_coords(high, hl.coords(high) + hl.vertex_normals(high) * disp[:, None])
         d.free()
     else:
@@ -932,6 +951,46 @@ def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, d
     return disp, rows
 
 
+def worn_legs(p: np.ndarray, legs: list[Leg], waist: float, rows: np.ndarray) -> np.ndarray:
+    """The creases of trousers that have been knelt and run in, for the
+    high-detail pair only, and their shading painted into `rows`. The draped
+    cloth stays close to the leg because the hit zones do (hitbox_fit_test),
+    and from a few metres a smooth close leg reads as a mannequin's, so the
+    looseness is in the relief: long folds pulling from the crotch and seat
+    down to the outside of the knee, tighter ones above and below the knee
+    pad, and stacked ones over the boot."""
+    disp = np.zeros(len(p))
+    for leg in legs:
+        t, theta, rho = leg.coords(p)
+        mine = ((p[:, 0] * leg.sign) > 0) & (t > 0.0)
+        # Measured from the outside, so the noise's own seam is on the inseam.
+        around = rho * wrap(theta - math.pi / 2)
+        # The folds run down and out, so the lines are sheared round the leg.
+        long = np.column_stack([t * 0.55 + around * 0.8, around * 0.5 - t * 0.12, np.zeros(len(p))])
+        ring = np.column_stack([t, around * 0.4, np.zeros(len(p))])
+        seed = 300 if leg.side == "L" else 340
+        thigh = smoothstep(0.03, 0.12, t) * smoothstep(leg.knee + 0.02, leg.knee - 0.08, t)
+        knee = bump(t, leg.knee - 0.1, 0.05) + bump(t, leg.knee + 0.13, 0.05)
+        boot = smoothstep(leg.knee + 0.12, leg.knee + 0.2, t)
+        disp += mine * thigh * (hl.folds(long, (52.0, 20.0, 1.0), seed) - 0.5) * 0.0052
+        disp += mine * np.clip(knee, 0, 1) * (hl.folds(ring, (72.0, 22.0, 1.0), seed + 7) - 0.5) * 0.0044
+        disp += mine * boot * (hl.folds(ring, (64.0, 18.0, 1.0), seed + 13) - 0.5) * 0.0048
+    # Flat under the belt and at the waistband.
+    disp *= smoothstep(waist - 0.06, waist - 0.12, p[:, 2])
+    return worn_cloth(p, disp, 0.0026, rows, 11)
+
+
+def worn_cloth(p: np.ndarray, disp: np.ndarray, depth: float, rows: np.ndarray, seed: int) -> np.ndarray:
+    """Paints the wear that goes with the creases `disp` (`depth` deep at
+    most): dirt in the valleys, the ridges rubbed pale, and the quiet pattern
+    of the first-person sleeve, which averages to the team's colour at range.
+    Leaves the panel sewn on (pockets, thread, tabs) its own colour."""
+    cloth = np.abs(rows[:, 0] - PANELS["ripstop"][0]) < 1e-6
+    k = np.clip(disp / depth, -1.0, 1.0)
+    rows[:, 0] *= np.where(cloth, hl.quiet_pattern(p, seed), 1.0) * (1.0 + 0.2 * k)
+    return disp
+
+
 def cut_trousers(human, legs: list[Leg], waist: float):
     """The body from the waist down to the ankles, cut cleanly at the waist
     and above each foot."""
@@ -1055,6 +1114,7 @@ def combat_trousers(human, frames: dict, waist: float = 1.07, ratio: float = 0.4
         hl.set_coords(low, hl.coords(low) + hl.vertex_normals(low) * disp[:, None])
         high, p = d.at(3 - drape["level"], "trousers_high")
         disp, rows = trouser_shape(p, None, legs, waist, detail=True, parts=on_top)
+        disp = disp + worn_legs(p, legs, waist, rows)
         hl.set_coords(high, hl.coords(high) + hl.vertex_normals(high) * disp[:, None])
         d.free()
     else:

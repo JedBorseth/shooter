@@ -1,4 +1,5 @@
-"""Build the first-person and world weapons from pinned CC0 source packs.
+"""Build the first-person and world weapons: modelled by our own tools
+(MODELLED), or from pinned CC0 source packs.
 
     tools/build_weapons.sh [key ...]          # the whole set, one command
     blender -b --python tools/build_weapons.py -- [key ...]   # this step only
@@ -52,12 +53,13 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import weapon_ak
 import weapon_ak_cover
+import weapon_bp9
 import weapon_attachments
 import weapon_finish
 import weapon_hands
-import weapon_m4_detail
-import weapon_m4_sight
+import weapon_m4
 import weapon_m870
 import weapon_rl4
 import weapon_sg12
@@ -69,7 +71,6 @@ WEAPONS_DIR = REPO / "godot/assets/weapons"
 SCENES_DIR = REPO / "godot/scenes/weapons"
 SOURCES = Path.home() / ".cache/shooter-weapons/sources"
 CLASSIC = SOURCES / "classic_weapons_pack_v1.1/WeaponsPack"
-GUNS = SOURCES / "guns_explosives/Guns&Explosives"
 SHARED = "res://assets/weapons/shared"
 TEXTURE_SIZE = 2048
 
@@ -86,9 +87,7 @@ TEXTURE_SIZE = 2048
 #                  and of the front post's tip. The rear point becomes the
 #                  view's origin, and the weapon pitches so the line through
 #                  both is the view's -Z axis: aimed, the post tip sits level
-#                  with the notch, exactly on the camera's axis. An
-#                  optional `x` is the sight line's offset from the source's
-#                  centre line, for packs whose sights sit off it.
+#                  with the notch, exactly on the camera's axis.
 #   sight_edits    reshapes the sights for a readable aimed picture (see
 #                  `edit_sights`): `aperture` opens a rear peep, `widen`
 #                  widens a notch or post
@@ -142,9 +141,8 @@ AK_BARE_MAX = 0.42
 # sits a few centimetres from the eye on the irons), so they get their own
 # UV island and maps (`tag_cover`, `paint_cover`): the source's islands
 # whose bounds lie in `box` (source space: y from, y to, z above, |x|
-# below), painted by weapon_finish at `size`. The AK-47, KR-12 and LSW-6
-# share one set: their covers are the same faces with the same UVs, and the
-# AK-47 build paints it (`share`).
+# below), painted by weapon_finish at `size`. `share` names the gun that
+# owns the set.
 AK_COVER = {
     # The dust cover itself is modelled (tools/weapon_ak_cover.py): the
     # pack's was a lumpy sculpt that read as waves aimed. Its faces are
@@ -173,7 +171,7 @@ AK_COVER = {
     # `tone`), a shift on the finish's roughness, its metallic, and the
     # finish metallic above which it counts as bare worn steel.
     "modelled": {"tone": (0.118, 0.118, 0.124), "rough_shift": -0.09, "metal": 0.25, "metal_from": 0.85},
-    "share": "ak47",
+    "share": "lsw6",
     "finish": {
         "default": "ak_steel",
         "unwrap": False,
@@ -195,121 +193,13 @@ AK_COVER_FINISH = (0.27, 0.445)
 ATLAS_UV_PER_M = 4.5 * 1000.0 / TEXTURE_SIZE
 
 WEAPONS = {
+    # Modelled from real dimensions by tools/weapon_m4.py (the pack's carbine
+    # was a smooth shell with loose blocks for sights).
     "m4": {
         "dir": "m4",
         "scene": "m4",
-        "fbx": GUNS / "M4A1/M4A1.fbx",
-        "textures": {
-            "color": GUNS / "M4A1/M4A1_Base_Color.png",
-            "normal": GUNS / "M4A1/M4A1_Normal.png",
-            "metallic": GUNS / "M4A1/M4A1_Metallic.png",
-            "roughness": GUNS / "M4A1/M4A1_Roughness.png",
-        },
-        "forward": "+Y",
-        # An M4A1 is 838 mm long with the stock out (the source's 859 mm).
-        "scale": 0.976,
-        "cartridge": 0,
-        # The flip-up rear aperture's centre and the front post's tip. Both
-        # sit 0.8 mm left of the source's centre line.
-        "sight": {"rear": (-0.0693, 0.0774), "front": (0.3452, 0.0828), "x": -0.00079},
-        # Thicken the front post to 2.4 mm so it reads inside the 4.6 mm
-        # aperture.
-        # The folding rear sight is modelled (tools/weapon_m4_sight.py): its
-        # leaf carries the 4.6 mm close-range aperture in a raised ring.
-        "rebuild": "m4_sight",
-        # The lower receiver's pins, bolt catch and magazine release are
-        # modelled (tools/weapon_m4_detail.py): the pack has none.
-        "detail": "m4",
-        "sight_edits": [
-            {"kind": "widen", "front": True, "at": 0.0, "depth": 0.004,
-             "z": (-0.006, 0.0005), "half": (0.00073, 0.0012), "keep": 0.0022},
-        ],
-        "rounds": {"profile": "5.56", "back": (0.024, 0.001), "count": 3},
-        "parts": {
-            "Magazine": "Magazine",
-            "ROUNDS": "Magazine/Rounds",
-            "Charging_Handle": "ChargingHandle",
-            "Ejector_2": "BoltCarrier",
-            "Ejector_Lid": "DustCover",
-            "Firemode_Selector": "Selector",
-            "Trigger": "Trigger",
-            "Sight_2": "RearSight",
-        },
-        "pivots": {
-            "DustCover": "Ejector_Lid",
-            "Selector": "Firemode_Selector",
-            "Trigger": "Trigger",
-            # The leaf's hinge, at the bottom of the leaf.
-            "RearSight": (-0.0693, 0.0565),
-        },
-        "markers": {
-            "Muzzle": (0.5359, 0.0209),
-            # The port's rear edge, on the right side.
-            "Ejection": (0.016, 0.006, 0.026),
-            "OpticMount": (0.02, 0.0512),
-            "GripRight": (-0.0955, -0.071),
-            "GripLeft": (0.2, 0.005),
-        },
-        "handle": "rear",
+        "model": "m4",
         "spare": True,
-        # The source's maps are flat (one grey, an empty normal map), so the
-        # finish is painted from the geometry (tools/weapon_finish.py).
-        "finish": {
-            "default": "aluminium",
-            "unwrap": True,
-            # Seams must not read as chips (weapon_finish `_refill_seams`).
-            "seam_fix": "edges",
-            # Hands round the pistol grip and along the handguard.
-            "handled_markers": {"GripRight": 0.06, "GripLeft": 0.1},
-            # Anodising wears to bright aluminium on the rail teeth, the
-            # handguard holes' rims and every sharp edge of a carried carbine.
-            "wear_gain": 1.8,
-            # Where it rubs: the flash hider and front sight, the magazine
-            # well's lips, the trigger guard, the selector.
-            "rubbed_markers": {"Muzzle": 0.05, "part:Magazine:top": 0.035, "part:Trigger": 0.035, "part:Selector": 0.025},
-            "bore": (-0.0008, 0.0209),
-            "zones": [
-                # The modelled pins and controls (weapon_m4_detail).
-                {"zone": "steel", "parts": ["Pins"]},
-                # The pack's own metallic map marks the grip and stock.
-                {"zone": "polymer", "source_metal_below": 0.5},
-                {"zone": "bolt", "parts": ["Ejector_2"]},
-                # The rear sight and its leaf, and the front sight's tower.
-                {"zone": "sight", "parts": ["Sight", "Sight_2"]},
-                {"zone": "sight", "parts": ["Barrel"], "y_above": 0.31, "y_below": 0.37, "z_above": 0.04},
-                {"zone": "magazine", "parts": ["Magazine"]},
-                # The quad rail round the barrel is aluminium, black inside
-                # its vents and slots (walls facing a wall within 12 mm) and
-                # on the heat shield (within 23 mm of the bore). Its tube's
-                # inside is enclosed (`rail_inside`): the barrel and the
-                # heat shield the vents look onto (within 18 mm of the
-                # bore, under the rail) and the plates' inner faces (facing
-                # the bore). The barrel ahead of the rail, the front sight,
-                # and the flash hider are steel.
-                {"zone": "rail_inside", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_below": 0.018},
-                {"zone": "rail_inside", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_below": 0.023,
-                 "facing_bore": 0.7},
-                {"zone": "hole_wall", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014,
-                 "bore_radius_below": 0.023},
-                {"zone": "hole_wall", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014,
-                 "facing_within": 0.012},
-                {"zone": "aluminium", "parts": ["Barrel"], "y_below": 0.305, "bore_radius_above": 0.014},
-                {"zone": "steel", "parts": ["Barrel", "Ejector_Lid", "Firemode_Selector", "Trigger",
-                                            "Switch1", "Switch2"]},
-            ],
-            # Left side of the lower receiver, the side the player sees:
-            # the selector's positions round its pivot, and the rollmark on
-            # the magazine well.
-            # Letters are larger than a real rollmark's 3 mm, so they stay
-            # legible at the texture's 2.6 texels per millimetre.
-            "font": REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf",
-            "markings": [
-                {"text": "SAFE", "at": (-0.037, -0.006), "size": 0.0052},
-                {"text": "SEMI", "at": (-0.060, 0.004), "size": 0.0052},
-                {"text": "AUTO", "at": (-0.084, -0.008), "size": 0.0052},
-                {"text": "M4A1 CARBINE\nCAL 5.56 MM", "at": (0.058, -0.016), "size": 0.0072},
-            ],
-        },
     },
     # Modelled from real dimensions by tools/weapon_m870.py (the pack's
     # shotgun was a light sporting pump with painted-on ports).
@@ -335,51 +225,13 @@ WEAPONS = {
         "model": "rl4",
         "spare": False,
     },
+    # The Kalashnikovs, modelled from real dimensions by tools/weapon_ak.py
+    # (the pack's receivers were flat plates, its rear sight a block across
+    # the aimed picture).
     "ak47": {
         "dir": "ak47",
         "scene": "ak47",
-        "fbx": CLASSIC / "AK47/SKM_AK47.fbx",
-        "textures": [CLASSIC / f"AK47/T_AK47_{s}.png" for s in ("C", "N", "RMAO")],
-        "normal_dx": True,
-        # An AK-47 is 880 mm long with a 378 mm sight radius.
-        "scale": 0.855,
-        "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
-        "sight_edits": AK_SIGHT_EDITS,
-        "cover": AK_COVER,
-        # The pack paints a bright worn rim round every edge, which reads as
-        # chalk once the rear sight fills the aimed picture: worn steel
-        # stays darker (AK_BARE_MAX).
-        "bare_max": AK_BARE_MAX,
-        # The walls of the upper handguard's two vent slots (shared UVs
-        # both sides): textured as lit wood, they showed as tan light
-        # through the slots. Seen edge-on, the filter reaches well past
-        # their 26 rows, so the unused pale atlas gap above them is
-        # shaded too.
-        "shade": [(197, 103, 509, 129, 0.3, 0.02), (185, 40, 520, 103, 0.3, 0.02)],
-        "parts": {
-            "MAGAZINE": "Magazine",
-            "BULLET": "Magazine/Rounds",
-            "SLIDE": "ChargingHandle",
-            "SELECTOR": "Selector",
-            "TRIGGER": "Trigger",
-            "EJECTOR": "MagRelease",
-            None: "OpticRail",
-        },
-        "pivots": {"Selector": "SELECTOR", "Trigger": "TRIGGER", "MagRelease": "EJECTOR"},
-        "markers": {
-            "Muzzle": "FX_FIRE",
-            # The port's rear edge, on the right side.
-            "Ejection": (-0.014, -0.15, 0.112),
-            "OpticMount": "ATTACH_SCOPE",
-            "GripRight": (-0.016, -0.004),
-            "GripLeft": (-0.39, 0.075),
-        },
-        # The source paints the charging handle and selector lever near-white
-        # and polished, and the lever thick: give both the dust cover's worn
-        # blued steel, and thin the lever.
-        "refinish": {"Selector": AK_COVER_FINISH, "ChargingHandle": AK_COVER_FINISH},
-        "thin": {"Selector": 0.4},
-        "handle": "+x",
+        "model": "ak47",
         "spare": True,
     },
     "lsw6": {
@@ -394,8 +246,6 @@ WEAPONS = {
         # Everything ahead of the gas block moves forward (source -Y): the
         # bare barrel between it and the front sight stretches.
         "stretch": {"from": -0.56, "by": -0.205},
-        # The AK-47's atlas: the same source and UVs (the drum has its own).
-        "atlas": "ak47",
         "sight": {"rear": (-0.218, 0.1472), "front": (-0.8773, 0.1441)},
         "sight_edits": AK_SIGHT_EDITS,
         "cover": AK_COVER,
@@ -405,6 +255,12 @@ WEAPONS = {
         "bare_max": AK_BARE_MAX,
         "drum": {"tower": "MAGAZINE", "rounds": "7.62x39"},
         "bipod": {"at": -0.80},
+        # The walls of the upper handguard's two vent slots (shared UVs
+        # both sides): textured as lit wood, they showed as tan light
+        # through the slots. Seen edge-on, the filter reaches well past
+        # their 26 rows, so the unused pale atlas gap above them is
+        # shaded too.
+        "shade": [(197, 103, 509, 129, 0.3, 0.02), (185, 40, 520, 103, 0.3, 0.02)],
         "parts": {
             "MAGAZINE": "DropMagazine",
             "BULLET": "DropMagazine",
@@ -442,43 +298,7 @@ WEAPONS = {
     "kr12": {
         "dir": "kr12",
         "scene": "kr12",
-        # A modernised AK in 7.62 mm, from the AK-47: the walnut stock,
-        # grip, and handguard refinished as black polymer.
-        "fbx": CLASSIC / "AK47/SKM_AK47.fbx",
-        "textures": [CLASSIC / f"AK47/T_AK47_{s}.png" for s in ("C", "N", "RMAO")],
-        "normal_dx": True,
-        # A touch lighter than black and with a stronger moulded texture: as
-        # pure black with a faint stipple it read as one flat dark mass.
-        "wood_to": {"color": (0.092, 0.092, 0.088), "roughness": 0.62, "keep": 0.9,
-                    "scan": {"set": "Plastic012B", "tint": 1.1, "rough": 1.1, "normal": 1.8, "tile_px": 650}},
-        "scale": 0.855,
-        "sight": {"rear": (-0.218, 0.1472), "front": (-0.6723, 0.1441)},
-        "sight_edits": AK_SIGHT_EDITS,
-        "cover": AK_COVER,
-        # The pack paints a bright worn rim round every edge, which reads as
-        # chalk once the rear sight fills the aimed picture: worn steel
-        # stays darker (AK_BARE_MAX).
-        "bare_max": AK_BARE_MAX,
-        "parts": {
-            "MAGAZINE": "Magazine",
-            "BULLET": "Magazine/Rounds",
-            "SLIDE": "ChargingHandle",
-            "SELECTOR": "Selector",
-            "TRIGGER": "Trigger",
-            "EJECTOR": "MagRelease",
-            None: "OpticRail",
-        },
-        "pivots": {"Selector": "SELECTOR", "Trigger": "TRIGGER", "MagRelease": "EJECTOR"},
-        "markers": {
-            "Muzzle": "FX_FIRE",
-            "Ejection": (-0.014, -0.15, 0.112),
-            "OpticMount": "ATTACH_SCOPE",
-            "GripRight": (-0.016, -0.004),
-            "GripLeft": (-0.39, 0.075),
-        },
-        "refinish": {"Selector": AK_COVER_FINISH, "ChargingHandle": AK_COVER_FINISH},
-        "thin": {"Selector": 0.4},
-        "handle": "+x",
+        "model": "kr12",
         "spare": True,
     },
     "m1911": {
@@ -631,59 +451,12 @@ WEAPONS = {
         },
         "spare": True,
     },
+    # Modelled by tools/weapon_bp9.py (the pack shipped only a colour map,
+    # and its rear cap was a smooth lump under the aimed eye).
     "bp9": {
         "dir": "bp9",
         "scene": "bp9",
-        # A TEC-9 pattern: a ventilated barrel shroud, a 32-round magazine
-        # ahead of the trigger guard, and a scope mount on the receiver.
-        # The pack ships only its colour map; the rest is derived from it.
-        "fbx": CLASSIC / "Tec9/SKM_Tec9.fbx",
-        "textures": [CLASSIC / "Tec9/T_Tec9_C.png"],
-        # A TEC-9 is 317 mm long with its 127 mm barrel; 9x19 mm rounds.
-        "scale": 1.0,
-        "cartridge": 1,
-        # The pack's sights stand flush with the receiver's rear cap, which
-        # hides the post: the scene's IronSights node builds a notched rear
-        # blade over the back of the receiver and a post on the shroud's
-        # front, their line 6.4 mm over the receiver.
-        "sight": {"rear": (0.0, 0.1205), "front": (-0.2525, 0.1205)},
-        "parts": {
-            "MAGAZINE": "Magazine",
-            "BULLET": "Magazine/Rounds",
-            "SLIDE": "ChargingHandle",
-            "TRIGGER": "Trigger",
-            "MAG_RELEASE": "MagRelease",
-            None: "OpticRail",
-        },
-        "pivots": {"Trigger": "TRIGGER", "MagRelease": "MAG_RELEASE"},
-        # The pack paints its trigger, bolt and catches near-white, which the
-        # derived maps make bright bare steel (a pale blue trigger in the sky's
-        # reflection): the trigger takes the receiver's black finish, and
-        # bare steel stays at most mid-grey. Its painted grime is evened out
-        # (blotchy at game scale).
-        "refinish": {"Trigger": (0.3, 0.56)},
-        "bare_max": 0.34,
-        "even_out": 0.6,
-        # The bolt in the ejection port: painted bright with dark grime
-        # specks, which the derived normal crumpled like foil. Smoothed to
-        # a machined face, keeping its split line and the pin.
-        # Ground lines along it keep it from reading soft next to the sharp
-        # receiver (`grind`).
-        "machined": [{"box": (852, 384, 1212, 566), "keep": [(1030, 384, 1037, 566), (1045, 440, 1100, 494)],
-                      "grind": 0.03}],
-        # The scope mount's block would stand in the sight picture; a red
-        # dot brings its own riser.
-        "drop": ["OpticRail"],
-        "markers": {
-            "Muzzle": "FX_FIRE",
-            "Ejection": (-0.012, -0.1159, 0.0928),
-            "OpticMount": "ATTACH_SCOPE",
-            # The middle of the pistol grip, and the support hand round the
-            # magazine well.
-            "GripRight": (0.040, -0.030),
-            "GripLeft": (-0.123, -0.005),
-        },
-        "handle": "-x",
+        "model": "bp9",
         "spare": True,
     },
     "br3": {
@@ -831,7 +604,7 @@ WEAPONS = {
                       "half": 0.0148, "posts": (0.070, 0.165)},
         },
         "finish": {
-            "default": "steel",
+            "default": "rifle_steel",
             "unwrap": True,
             "seam_fix": "edges",
             # Texels where the eye is: the action and forend (and its
@@ -845,13 +618,13 @@ WEAPONS = {
             "wear_gain": 1.5,
             "zones": [
                 {"zone": "bolt", "parts": ["BOLT"]},
-                {"zone": "fibreglass", "parts": ["CHEEK"]},
-                {"zone": "steel", "parts": ["CHEEKPOST"]},
+                {"zone": "stock", "parts": ["CHEEK"]},
+                {"zone": "rifle_steel", "parts": ["CHEEKPOST"]},
                 # The butt pad, behind the stock.
                 {"zone": "rubber", "y_above": 0.29, "source_wood": False},
                 # The pack's walnut; ahead of the forend's tip, warm texels
                 # on the barrel are not wood.
-                {"zone": "fibreglass", "source_wood": True, "y_above": -0.53},
+                {"zone": "stock", "source_wood": True, "y_above": -0.53},
             ],
         },
     },
@@ -867,7 +640,7 @@ WEAPONS = {
 # roughness its dark steel is brought to (the packs paint it one matte
 # grey: a phosphated, painted or blued gun is satin).
 HANDS = {
-    "ak47": {
+    "lsw6": {
         "held": {"GripRight": 0.06, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Selector": 0.045,
                  "part:MagRelease": 0.025},
         "rub": {"Muzzle": 0.045, "part:Trigger": 0.035, "part:Magazine:top": 0.035, "part:Selector": 0.03},
@@ -881,25 +654,12 @@ HANDS = {
         "wear": 1.0,
         "rough": 0.56,
     },
-    "kr12": {
-        "held": {"GripRight": 0.06, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Selector": 0.045,
-                 "part:MagRelease": 0.025},
-        "rub": {"Muzzle": 0.045, "part:Trigger": 0.035, "part:Magazine:top": 0.035, "part:Selector": 0.03},
-        "wear": 1.0,
-        "rough": 0.56,
-    },
     "cq10": {
         "held": {"GripRight": 0.06, "GripLeft": 0.08, "ChargingHandle": 0.025, "part:Selector": 0.03,
                  "part:MagRelease": 0.025},
         "rub": {"Muzzle": 0.04, "part:Magazine:top": 0.03},
         "wear": 1.0,
         "rough": 0.56,
-    },
-    "bp9": {
-        "held": {"GripRight": 0.06, "GripLeft": 0.07, "part:ChargingHandle": 0.025, "part:MagRelease": 0.02},
-        "rub": {"Muzzle": 0.04, "part:Trigger": 0.03, "part:Magazine:top": 0.03},
-        "wear": 1.0,
-        "rough": 0.52,
     },
     "br3": {
         "held": {"GripRight": 0.07, "GripLeft": 0.1, "part:ChargingHandle": 0.03, "part:Safety": 0.025,
@@ -1005,13 +765,12 @@ def to_view(spec: dict) -> Matrix:
     """Source space -> Blender space of the export: turned to face +Y (glTF
     -Z) with +X to the right, scaled to metres, sight origin at zero."""
     (ry, rz), (fy, fz) = spec["sight"]["rear"], spec["sight"]["front"]
-    rx = spec["sight"].get("x", 0.0)
     # Most packs face -Y with +X to the left; turn those around.
     facing = 1.0 if spec.get("forward") == "+Y" else -1.0
     turn = Matrix.Identity(4) if facing > 0 else Matrix.Rotation(np.pi, 4, "Z")
     # Pitch about X so the front post's tip is level with the rear sight.
     pitch = Matrix.Rotation(np.arctan2(-facing * (fz - rz), facing * (fy - ry)), 4, "X")
-    return turn @ Matrix.Scale(spec["scale"], 4) @ pitch @ Matrix.Translation((0.0 - rx, -ry, -rz))
+    return turn @ Matrix.Scale(spec["scale"], 4) @ pitch @ Matrix.Translation((0.0, -ry, -rz))
 
 
 def sight_radius(spec: dict) -> float:
@@ -1076,11 +835,11 @@ def edit_sights(source: Source, spec: dict):
 def source_point(spec: dict, source: Source, where) -> Vector:
     if isinstance(where, str):
         p = source.bones[where].copy()
-        p.x = spec["sight"].get("x", 0.0)
+        p.x = 0.0
         return p
     if len(where) == 3:
         return Vector(where)
-    return Vector((spec["sight"].get("x", 0.0), where[0], where[1]))
+    return Vector((0.0, where[0], where[1]))
 
 
 def godot(v: Vector) -> tuple[float, float, float]:
@@ -1168,10 +927,9 @@ def refinish(obj, spec: dict, at: tuple[float, float]):
 def thin(obj, spec: dict, share: float):
     """Squeezes a part across the gun (source X) toward its side nearest the
     centre line, keeping `share` of its thickness."""
-    centre = spec["sight"].get("x", 0.0)
     xs = [v.co.x for v in obj.data.vertices]
     lo, hi = min(xs), max(xs)
-    inner = lo if abs(lo - centre) < abs(hi - centre) else hi
+    inner = lo if abs(lo) < abs(hi) else hi
     for v in obj.data.vertices:
         v.co.x = inner + (v.co.x - inner) * share
     obj.data.update()
@@ -1629,14 +1387,19 @@ def riflescope(spec: dict) -> bpy.types.Object:
                 verts.append((dr * np.sin(a + da), dy, dr * np.cos(a + da)))
         bmesh.ops.convex_hull(bm, input=[bm.verts.new(v) for v in verts])
     # Target turrets, elevation on top and windage on the right: a wide
-    # knob on a collar, with grip grooves round it and a stepped cap.
+    # knob on a collar, with a smooth dial ring, a fluted grip and a stepped cap.
     turret_y = 0.145
     for axis in ("z", "x"):
-        prof = [(0.0165, 0.0120), (0.026, 0.0120), (0.027, 0.0168), (0.031, 0.0168), (0.0315, 0.0160),
-                (0.0335, 0.0160), (0.034, 0.0168), (0.0375, 0.0168), (0.038, 0.0160), (0.040, 0.0160),
-                (0.0405, 0.0168), (0.047, 0.0168), (0.048, 0.0150), (0.049, 0.0140)]
-        rings = revolve(bm, prof, 32, uv, cap_end=True)
+        prof = [(0.0165, 0.0120), (0.026, 0.0120), (0.0268, 0.0160), (0.0300, 0.0160), (0.0304, 0.0168),
+                (0.0462, 0.0168), (0.0470, 0.0158), (0.0482, 0.0150), (0.0488, 0.0140)]
+        rings = revolve(bm, prof, 64, uv, cap_end=True)
         verts = [v for ring in rings for v in ring]
+        # The grip band is milled into flutes, sixteen round the knob.
+        for ring in rings:
+            for i, v in enumerate(ring):
+                if abs(np.hypot(v.co.x, v.co.z) - 0.0168) < 1e-4 and i % 4 in (2, 3):
+                    v.co.x *= 0.945
+                    v.co.z *= 0.945
         # Built along +Y about the origin; stand it up on the saddle (+Y
         # turns to +Z for elevation, on top, and to +X for windage).
         rot = Matrix.Rotation(np.pi / 2, 4, "X") if axis == "z" else Matrix.Rotation(-np.pi / 2, 4, "Z")
@@ -1700,7 +1463,7 @@ def riflescope(spec: dict) -> bpy.types.Object:
     bpy.ops.object.join()
     for poly in obj.data.polygons:
         poly.use_smooth = True
-    obj.data.set_sharp_from_angle(angle=np.radians(40.0))
+    obj.data.set_sharp_from_angle(angle=np.radians(25.0))
     return obj
 
 
@@ -1718,9 +1481,9 @@ SCOPE_FINISH = {
     "wear_radius": 0.003,
     "scratch_depth": 0.06,
     # Satin, with Metal038's polishing marks in the sheen: matte and even,
-    # the tube read as a plastic pipe.
+    # the tube read as a plastic pipe, and any glossier as wet paint.
     "scans": True,
-    "rough_shift": -0.14,
+    "rough_shift": -0.05,
     "markings": [{"text": "3.5-10 X 40", "at": (0.098, 0.0), "side": "-x", "size": 0.0055}],
     "font": REPO / "godot/assets/fonts/BarlowCondensed-Bold.ttf",
 }
@@ -2044,9 +1807,9 @@ def paint_scope(obj, ring_ys: list, rail: float):
         if c.y < -0.0035 or (0.0415 < c.y < 0.0615 and radius > 0.0199):
             zones.append("rubber")
         elif any(abs(c.y - y) < 0.0095 and (radius > 0.0153 or c.z < -0.0153) for y in ring_ys):
-            zones.append("steel")
+            zones.append("rifle_steel")
         else:
-            zones.append("aluminium")
+            zones.append("receiver")
     PART_MAPS["scope"] = paint_part(obj, "Scope", zones, SCOPE_FINISH, SCOPE_TEXTURE_SIZE)
 
 
@@ -2235,35 +1998,6 @@ def pad_islands(pixels: np.ndarray, mask: np.ndarray, steps: int) -> np.ndarray:
         out[grow] = total[grow] / count[grow][:, None]
         filled |= grow
     return out
-
-
-def derived_maps(color: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """A normal and an ORM map for a source that ships only its colour map
-    (the Classic Weapons Pack's Tec-9). Its colour carries the wear: bright,
-    grey texels are steel worn bare at the edges, the rest dark parkerised
-    steel and polymer. Height is the colour's luminance with its broad
-    shading taken out (a 33 px box blur), so stamped and cast detail stands
-    up from the surface; the normal is its slope. Worn steel is metallic
-    and smoother, the dark finish matte."""
-    lum = color @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-    def box(img, r):
-        c = np.cumsum(np.cumsum(np.pad(img, r + 1, mode="edge"), 0), 1)
-        n = 2 * r + 1
-        return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[: img.shape[0], : img.shape[1]] / (n * n)
-    height = lum - box(lum, 16)
-    height = box(height, 1)
-    strength = 6.0
-    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * strength
-    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * strength
-    normal = np.stack([-dx, dy, np.ones_like(dx)], axis=2)
-    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-    normal = normal * 0.5 + 0.5
-    grey = color.max(axis=2) - color.min(axis=2) < 0.08
-    worn = np.clip((lum - 0.22) / 0.2, 0.0, 1.0) * grey
-    metallic = 0.15 + 0.85 * worn
-    roughness = 0.7 - 0.3 * worn
-    occlusion = np.clip(0.75 + lum - box(lum, 16), 0.6, 1.0)
-    return normal.astype(np.float32), np.stack([occlusion, roughness, metallic], axis=2).astype(np.float32)
 
 
 def refinish_wood(
@@ -2469,72 +2203,10 @@ def checkered_grips(color, normal, orm, info: dict):
     return color, normal, orm
 
 
-def machined(color: np.ndarray, info: dict):
-    """Smooths a box of a colour-only pack's atlas (`box`: x0, y0, x1, y1 in
-    texels of the TEXTURE_SIZE image from its top-left corner) into a plain
-    machined face, keeping `keep` boxes (a seam, a pin) as painted. The
-    Tec-9's bolt, seen through the ejection port, is painted bright with
-    dense dark grime specks; the normal derived from that colour
-    (`derived_maps`) crumpled it like foil. A broad blur keeps its tone and
-    shading but leaves no specks to raise."""
-    x0, y0, x1, y1 = info["box"]
-    size = color.shape[0]
-    r0, r1 = size - y1, size - y0
-    region = color[r0:r1, x0:x1].copy()
-    radius = info.get("radius", 10)
-
-    def box(img, r):
-        c = np.cumsum(np.cumsum(np.pad(img, ((r + 1, r + 1), (r + 1, r + 1)), mode="edge"), 0), 1)
-        n = 2 * r + 1
-        return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[: img.shape[0], : img.shape[1]] / (n * n)
-
-    smooth = np.stack([box(box(region[..., k], radius), radius) for k in range(3)], axis=2)
-    if "grind" in info:
-        # Surface-grinder lines along the part (`grind`: their depth, as a
-        # share of the tone): fine parallel streaks, each row a little
-        # lighter or darker and fading in and out along its length, so the
-        # derived normal gets a machined face's fine ridges instead of a
-        # soft blur next to the sharp receiver.
-        rng = np.random.default_rng(870)
-        h, w = smooth.shape[:2]
-        # One to three texels a line (an even two read as scanlines).
-        widths = rng.integers(1, 4, h)
-        rows = np.repeat(rng.uniform(-1.0, 1.0, (h, 1)), widths, 0)[:h]
-        along = np.cumsum(rng.normal(0.0, 1.0, (h, w)), 1)
-        along = np.cos(along * 0.08 + rng.uniform(0.0, 6.3, (h, 1))) * 0.5 + 0.5
-        fine = rng.normal(0.0, 0.25, (h, w))
-        smooth = smooth * (1.0 + info["grind"] * (rows * (0.4 + 0.6 * along) + fine))[..., None]
-    keep = np.zeros(region.shape[:2], bool)
-    for kx0, ky0, kx1, ky1 in info.get("keep", []):
-        keep[size - ky1 - r0 : size - ky0 - r0, kx0 - x0 : kx1 - x0] = True
-    region[~keep] = smooth[~keep]
-    color[r0:r1, x0:x1] = region
-
-
-def even_out(color: np.ndarray, share: float) -> np.ndarray:
-    """Takes `share` of the colour's broad blotches out (its 65-texel blur
-    against the mean of its dark finish), keeping the fine detail: a
-    pack's painted grime that read as blotchy wear at game scale."""
-    lum = color @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-
-    def box(img, r):
-        c = np.cumsum(np.cumsum(np.pad(img, r + 1, mode="edge"), 0), 1)
-        n = 2 * r + 1
-        return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[: img.shape[0], : img.shape[1]] / (n * n)
-
-    broad = box(lum, 32)
-    dark = lum < 0.3
-    mean = float(lum[dark].mean()) if dark.any() else float(lum.mean())
-    # Only the dark finish: worn bright parts keep their own tone.
-    k = np.clip((0.35 - broad) / 0.1, 0.0, 1.0) * share
-    scale = np.clip((lum - (broad - mean) * k) / np.maximum(lum, 1e-4), 0.5, 1.6)
-    return (color * scale[..., None]).astype(np.float32)
-
-
 # The dark finish's cast (a multiplier on its colour) and tone (sRGB mean).
 # The packs paint their steel a dead neutral grey, which the open sky turns
 # into blue plastic; phosphated and blacked steel is near black with a warm
-# cast.
+# cast (weapon_finish's "receiver" and "ak_paint").
 FINISH_CAST = (1.035, 1.0, 0.95)
 FINISH_TONE = 0.135
 
@@ -2584,25 +2256,6 @@ def hands_masks(spec: dict, source: Source, objects: dict):
 
 
 def build_textures(key: str, spec: dict, out: Path, mask=None, hands=None):
-    textures = spec["textures"]
-    if isinstance(textures, list) and len(textures) == 1:
-        color = resize(load_pixels(textures[0], True), TEXTURE_SIZE)[..., :3]
-        if "even_out" in spec:
-            color = even_out(color, spec["even_out"])
-        for info in spec.get("machined", []):
-            machined(color, info)
-        normal, orm = derived_maps(color)
-        metal = orm[..., 2] > 0.5
-        orm[..., 1] = np.where(metal, np.maximum(orm[..., 1], METAL_ROUGHNESS_MIN), orm[..., 1])
-        color = np.where(metal[..., None], np.minimum(color, spec.get("bare_max", BARE_STEEL_MAX)), color)
-        if hands is not None:
-            color, orm = weapon_hands.apply(color, orm, *hands, spec.get("bare_max", BARE_STEEL_MAX))
-        if mask is not None:
-            color, normal, orm = (pad_islands(m, mask, ISLAND_PADDING) for m in (color, normal, orm))
-        save_png(out / f"{key}_albedo.png", color, srgb=True)
-        save_png(out / f"{key}_normal.png", normal, srgb=False)
-        save_png(out / f"{key}_orm.png", orm, srgb=False)
-        return
     color, normal, orm = pack_maps(spec)
     if "warm" in spec:
         color = warm_finish(color, orm, spec["warm"])
@@ -2838,7 +2491,15 @@ def handle_point(obj, origin: Vector, side: str) -> Vector:
 
 
 # Weapons modelled by a tool instead of imported from a pack.
-MODELLED = {"m870": weapon_m870, "sg12": weapon_sg12, "rl4": weapon_rl4}
+MODELLED = {
+    "m4": weapon_m4,
+    "ak47": weapon_ak.AK47,
+    "kr12": weapon_ak.KR12,
+    "bp9": weapon_bp9,
+    "m870": weapon_m870,
+    "sg12": weapon_sg12,
+    "rl4": weapon_rl4,
+}
 
 
 def militarize(source: Source, spec: dict):
@@ -3009,10 +2670,6 @@ def build(key: str):
     if "bead" in spec:
         add_bead(source, spec)
     edit_sights(source, spec)
-    if spec.get("rebuild") == "m4_sight":
-        source.obj = weapon_m4_sight.apply(source.obj)
-    if spec.get("detail") == "m4":
-        source.obj = weapon_m4_detail.apply(source.obj)
     if "military" in spec:
         militarize(source, spec)
     if "finish" in spec:
@@ -3092,12 +2749,6 @@ def build(key: str):
     if painted is not None:
         save_maps(stem, out, *painted)
         write_material(stem, out, spec["dir"])
-    elif "atlas" in spec:
-        # Wears another weapon's maps (same source, same UVs): no set of
-        # its own to keep in video memory.
-        for suffix in ("_albedo.png", "_normal.png", "_orm.png", ".tres"):
-            for stale in (out / f"{stem}{suffix}", out / f"{stem}{suffix}.import"):
-                stale.unlink(missing_ok=True)
     else:
         build_textures(stem, spec, out, uv_mask(objects), hands_masks(spec, source, objects))
         write_material(stem, out, spec["dir"])
@@ -3109,8 +2760,6 @@ def build(key: str):
     if "cover" in spec:
         owner = spec["cover"]["share"]
         shared["Cover"] = f"res://assets/weapons/{WEAPONS[owner]['dir']}/{owner}_cover.tres"
-    if "atlas" in spec:
-        shared["Weapon"] = f"res://assets/weapons/{WEAPONS[spec['atlas']]['dir']}/{spec['atlas']}.tres"
     write_import(stem, out, spec["dir"], shared)
     patch_scene(spec, markers)
     (out / f"{stem}.json").write_text(

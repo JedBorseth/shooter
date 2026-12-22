@@ -48,8 +48,8 @@ _subresources={
 },
 "Cover": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/weapons/ak47/ak47_cover.tres",
-"use_external/path": "res://assets/weapons/ak47/ak47_cover.tres"
+"use_external/fallback_path": "res://assets/weapons/lsw6/lsw6_cover.tres",
+"use_external/path": "res://assets/weapons/lsw6/lsw6_cover.tres"
 },
 "Drum": {
 "use_external/enabled": true,
@@ -71,8 +71,8 @@ _subresources={
 },
 "Weapon": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/weapons/ak47/ak47.tres",
-"use_external/path": "res://assets/weapons/ak47/ak47.tres"
+"use_external/fallback_path": "res://assets/weapons/lsw6/lsw6.tres",
+"use_external/path": "res://assets/weapons/lsw6/lsw6.tres"
 }
 }
 }
