@@ -97,6 +97,24 @@ the sources give no tie-break for a single map).
 The match event also says what the clock does (`protocol::MatchClock`): ends at
 a tick, or stands still with this much left.
 
+### What the HUD reads
+
+A client knows its match from these, and a HUD needs nothing else
+(`rust/game/src/net/client.rs`, tested in `godot/tests/match_facts_test.gd`):
+
+| Fact | Where |
+| --- | --- |
+| Clock, and whether it stands still | `match_info()`: `seconds_left`, `paused` |
+| Half | `match_info().half`: 1 or 2 in Domination, 0 without halves |
+| Side | `match_info().side`: "attack" or "defend" in a round, the home flag's name in Domination |
+| Alive, and players, per team | `match_info()`: `alive`, `players` (by team, like `scores`) |
+| Hill time left, and the next hill | `hardpoint_info()`: `seconds_to_move`, `active`, `next`, `holder` |
+| Round | `round_info()`: `number`, `phase`, `seconds_left`, `winner`, `reason` |
+| Charge | `charge_info()`: `status`, the carrier, the site, and a plant's or defuse's progress |
+
+A clock standing still goes grey behind a pause mark in the score block, and
+Domination's half shows beside the mode's name.
+
 ### Stings
 
 `godot/scripts/net/match_stings.gd` plays a sting when a match goes live,

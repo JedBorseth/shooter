@@ -530,8 +530,11 @@ impl NetClient {
     /// "ended", or "" before the server said), `seconds_left` (0 without a
     /// clock), `paused` (the clock stands still at `seconds_left`), `scores`
     /// (per team: kills, points, or rounds won), `score_limit` (0 for none),
-    /// `winner` (a team; -1 for a draw), `my_team`, and `period`
-    /// ("regulation" or "second_half").
+    /// `winner` (a team; -1 for a draw), `my_team`, `period` ("regulation" or
+    /// "second_half"), `half` (1 or 2 in Domination, 0 in a mode without
+    /// halves), `side` (ours: "attack" or "defend" in a Search and Destroy
+    /// round, the home flag's name in Domination, else ""), and per team like
+    /// `scores`, `players` on it and how many are `alive`.
     #[func]
     fn match_info(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -561,6 +564,24 @@ impl NetClient {
         d.set("scores", &scores);
         d.set("score_limit", self.score_limit);
         d.set("my_team", self.local_team().map_or(-1, i32::from));
+        let half = match (self.mode, self.match_period) {
+            (Mode::Domination, Period::Regulation) => 1,
+            (Mode::Domination, Period::SecondHalf) => 2,
+            _ => 0,
+        };
+        d.set("half", half);
+        d.set("side", &GString::from(self.side_name()));
+        let mut players = [0; TEAM_COUNT];
+        let mut alive = [0; TEAM_COUNT];
+        for entry in &self.roster {
+            let team = usize::from(entry.team);
+            if team < TEAM_COUNT {
+                players[team] += 1;
+                alive[team] += i32::from(entry.row.alive);
+            }
+        }
+        d.set("players", &PackedInt32Array::from(players));
+        d.set("alive", &PackedInt32Array::from(alive));
         d
     }
 
@@ -1701,6 +1722,29 @@ impl NetClient {
     fn local_team(&self) -> Option<Team> {
         let me = self.player_id?;
         self.roster.iter().find(|e| e.id == me).map(|e| e.team)
+    }
+
+    /// The side we play, for `match_info`: attack or defend in a round, the
+    /// home flag (the first for the side team 0 starts on, the last for the
+    /// other) in Domination.
+    fn side_name(&self) -> &str {
+        let (Some(team), Some(Phase::Playing)) = (self.local_team(), self.match_phase) else {
+            return "";
+        };
+        if let Some(round) = self.round {
+            return if team == round.attackers {
+                "attack"
+            } else {
+                "defend"
+            };
+        }
+        let first = (team == 0) == (self.match_period == Period::Regulation);
+        let home = if first {
+            self.dom_points.first()
+        } else {
+            self.dom_points.last()
+        };
+        home.map_or("", |flag| flag.name.as_str())
     }
 
     /// Names a remote player and colours them by whether they are on our team.
