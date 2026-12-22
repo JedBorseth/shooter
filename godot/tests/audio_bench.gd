@@ -7,6 +7,9 @@ extends SceneTree
 ##
 ##   godot --headless --path godot --script res://tests/audio_bench.gd -- --out DIR [--only a,b]
 ##
+## Every gun at every range (`gun_*`) and in your own hands (`mine_*`) takes a
+## quarter of an hour, so those run only when `--only` names them.
+##
 ## It writes `<case>.<bus>.wav` per case and `levels.json` (the bus faders).
 ## `tools/audio_bench.py DIR` turns them into numbers.
 
@@ -15,6 +18,22 @@ const REMOTE_SCENE := preload("res://scenes/remote_player.tscn")
 const Stems := preload("res://tests/audio_stems.gd")
 ## The listener stands here, facing -Z.
 const HOME := Vector3(0, 0.05, 0)
+const GUNS: PackedStringArray = [
+	"m4",
+	"ak47",
+	"kr12",
+	"br3",
+	"dm7",
+	"m40",
+	"lsw6",
+	"pdw9",
+	"cq10",
+	"m1911",
+	"bp9",
+	"m870",
+	"sg12"
+]
+const GUN_RANGES: Array[int] = [5, 10, 20, 35, 50, 75, 100, 150]
 
 var _out := ""
 var _only: PackedStringArray = []
@@ -87,7 +106,8 @@ func _all() -> void:
 	plate.queue_free()
 	await _own_steps("own_sprint", true)
 	await _own_steps("own_walk", false)
-	await _under_fire("enemy_sprint_10m_under_fire", 10)
+	for d: int in [5, 10, 20]:
+		await _under_fire("enemy_sprint_%02dm_under_fire" % d, d)
 	for d: int in [5, 20, 50, 100]:
 		for gun: String in ["m4", "m4+suppressor", "pdw9", "ak47"]:
 			await _shoot("enemy_%s_%03dm" % [gun.replace("+suppressor", "_sup"), d], gun, d, false)
@@ -98,12 +118,18 @@ func _all() -> void:
 	await _shoot("enemy_m40_05m", "m40", 5, true)
 	for d: int in [3, 5, 10, 15, 25, 40, 80]:
 		await _frag("frag_%02dm" % d, d)
+	for gun in GUNS:
+		for d in GUN_RANGES:
+			await _shoot("gun_%s_%03dm" % [gun, d], gun, d, true)
+		# The player always has the M1911, so being given one does not draw it.
+		if gun != "m1911":
+			await _own_shots("mine_" + gun, gun)
 
 
 ## Whether to run `case`.
 func _wanted(case: String) -> bool:
 	if _only.is_empty():
-		return true
+		return not case.begins_with("gun_") and not case.begins_with("mine_")
 	for prefix in _only:
 		if case.begins_with(prefix):
 			return true
@@ -188,9 +214,12 @@ func _under_fire(case: String, distance: float) -> void:
 	_player.teleport(HOME, 0.0)
 	_player.give_weapon("m4")
 	await _seconds(1.5)
+	# A magazine lasts 2.4 s of the 4, and a reload would leave the steps alone.
+	process_frame.connect(_player.refill_all_ammo)
 	Input.action_press("fire")
 	await _steps(case, Vector3(0.7, 0, -0.7) * distance, 7.4, true, 0, false)
 	Input.action_release("fire")
+	process_frame.disconnect(_player.refill_all_ammo)
 	await _seconds(3.0)
 
 
@@ -210,14 +239,32 @@ func _own_fire(case: String, weapon: String) -> void:
 	)
 
 
-## Ten rounds at 600 a minute (three slow ones for a bolt gun) from `distance`.
+## Three single shots of the player's own gun.
+func _own_shots(case: String, weapon: String) -> void:
+	if not _wanted(case):
+		return
+	_player.teleport(HOME, 0.0)
+	_player.give_weapon(weapon)
+	await _seconds(1.5)
+	await _record(
+		case,
+		func() -> void:
+			for i in 3:
+				Input.action_press("fire")
+				await _seconds(0.03)
+				Input.action_release("fire")
+				await _seconds(1.5)
+	)
+
+
+## Ten rounds at 600 a minute (four slow ones, if asked) from `distance`.
 func _shoot(case: String, weapon: String, distance: float, slow: bool) -> void:
 	if not _wanted(case):
 		return
 	_player.teleport(HOME, 0.0)
 	_spawn(false)
 	var gap := 1.3 if slow else 0.1
-	var rounds := 3 if slow else 10
+	var rounds := 4 if slow else 10
 	var state := {"t": 0.0}
 	var tick := func(dt: float) -> void:
 		state.t += dt

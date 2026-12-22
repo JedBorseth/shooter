@@ -619,6 +619,14 @@ pub struct WeaponView {
     #[export]
     #[init(val = -3.0)]
     tail_db: f32,
+    /// Another player's shot from down the range (`gunfire.rs`): the trim that
+    /// sets this gun's `mid` and `far` recordings level with its close layers,
+    /// in dB from `fire_volume_db`. `godot/tests/gun_levels_test.gd` checks
+    /// every gun's, and prints what each should be.
+    #[export]
+    mid_db: f32,
+    #[export]
+    far_db: f32,
     /// The action under every shot (bolt carrier or slide slamming home, and
     /// its spring), in dB from `fire_volume_db`. A suppressor leaves it alone,
     /// so suppressed fire is mostly this.

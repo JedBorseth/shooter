@@ -48,7 +48,7 @@
 
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
-    AudioEffectAmplify, AudioEffectHighShelfFilter, AudioEffectLowPassFilter,
+    AudioEffect, AudioEffectAmplify, AudioEffectHighShelfFilter, AudioEffectLowPassFilter,
     AudioEffectLowShelfFilter, AudioEffectReverb, AudioServer, AudioStreamPlayer3D,
     AudioStreamRandomizer, INode, INode3D, PhysicsRayQueryParameters3D,
 };
@@ -96,31 +96,46 @@ struct Duck {
     bus: &'static str,
     gunfire_db: f32,
     step_db: f32,
+    /// What a step takes off above `STEP_SHELF_HZ` as well.
+    step_shelf_db: f32,
 }
-const DUCKS: [Duck; 4] = [
+const DUCKS: [Duck; 5] = [
     // The local player's own steps, and teammates' through the bus they share.
     Duck {
         bus: "FootstepsOwn",
         gunfire_db: 4.0,
         step_db: 5.0,
+        step_shelf_db: 0.0,
     },
     Duck {
         bus: "WeaponsDistant",
         gunfire_db: 6.0,
         step_db: 4.0,
+        step_shelf_db: 0.0,
     },
     // The echo of the local player's own shots: it fills the gaps between
-    // rounds, which is where a step would be heard.
+    // rounds, which is where a step is heard. It gives up the band a step lives
+    // in and keeps its boom, and the shots themselves are left alone, so the gun
+    // stays as strong.
     Duck {
         bus: "WeaponTails",
         gunfire_db: 0.0,
-        step_db: 6.0,
+        step_db: 4.0,
+        step_shelf_db: 12.0,
+    },
+    // Fired cases hitting the floor fill the same gaps.
+    Duck {
+        bus: "Casings",
+        gunfire_db: 0.0,
+        step_db: 9.0,
+        step_shelf_db: 0.0,
     },
     // Gunfire already pulls the ambience down (its GunfireDuck compressor).
     Duck {
         bus: "Ambience",
         gunfire_db: 0.0,
         step_db: 8.0,
+        step_shelf_db: 0.0,
     },
 ];
 pub const DUCK_RANGE: f32 = 15.0;
@@ -132,6 +147,10 @@ const FOCUS_RELEASE: f32 = 0.6;
 /// whole duck; from there it eases off to the edge.
 const FOCUS_FULL: f32 = 0.5;
 const DUCK_NAME: &str = "PriorityDuck";
+/// Where the shelf of `step_shelf_db` turns: a step is told by what it has from
+/// 1 to 8 kHz.
+const STEP_SHELF_HZ: f32 = 900.0;
+const SHELF_NAME: &str = "StepShelf";
 
 thread_local! {
     /// How far indoors the listener is, 0 to 1, blended.
@@ -596,7 +615,7 @@ impl INode for AudioEnvironment {
         for i in 0..2 {
             let mut echo = AudioStreamPlayer3D::new_alloc();
             echo.set_name(&format!("Slapback{i}"));
-            echo.set_bus("Weapons");
+            echo.set_bus("WeaponTails");
             echo.set_attenuation_model(AttenuationModel::DISABLED);
             echo.set_max_polyphony(ECHO_VOICES);
             audio::no_distance_filter(&mut echo);
@@ -1222,40 +1241,56 @@ pub fn is_indoors_at(tree: &Gd<SceneTree>, point: Vector3) -> bool {
     zone_at(tree, point).is_some_and(|z| z.bind().is_indoor())
 }
 
-/// Turns the ducked buses down by their share of the gunfire duck and the
-/// footstep `focus` (0 to 1 each), whichever asks for more, with an
-/// amplifier of this module's own, so their volume settings stay as set.
+/// Turns the `DUCKS` down by `gunfire` and `focus` (0 to 1 each), with effects
+/// of this module's own, so their volume settings stay as set.
 fn set_ducks(gunfire: f32, focus: f32) {
-    let mut server = AudioServer::singleton();
     for duck in &DUCKS {
         let amount = (duck.gunfire_db * gunfire).max(duck.step_db * focus);
-        let index = server.get_bus_index(duck.bus);
-        if index < 0 {
-            continue;
-        }
-        let existing = (0..server.get_bus_effect_count(index)).find(|&i| {
-            server
-                .get_bus_effect(index, i)
-                .is_some_and(|e| e.get_name() == DUCK_NAME)
-        });
-        let slot = match existing {
-            Some(slot) => slot,
-            None if amount <= 0.0 => continue,
-            None => {
-                let mut effect = AudioEffectAmplify::new_gd();
-                effect.set_name(DUCK_NAME);
-                server.add_bus_effect(index, &effect);
-                server.get_bus_effect_count(index) - 1
-            }
-        };
-        if let Some(mut effect) = server
-            .get_bus_effect(index, slot)
-            .and_then(|e| e.try_cast::<AudioEffectAmplify>().ok())
-        {
+        set_bus_effect(duck.bus, DUCK_NAME, amount > 0.0, |e| {
+            let mut effect = e.unwrap_or_else(AudioEffectAmplify::new_gd);
             effect.set_volume_db(-amount);
-        }
-        server.set_bus_effect_enabled(index, slot, amount > 0.0);
+            effect
+        });
+        let shelf = duck.step_shelf_db * focus;
+        set_bus_effect(duck.bus, SHELF_NAME, shelf > 0.0, |e| {
+            let mut effect = e.unwrap_or_else(AudioEffectHighShelfFilter::new_gd);
+            effect.set_cutoff(STEP_SHELF_HZ);
+            effect.set_gain(shelf_gain(-shelf));
+            effect
+        });
     }
+}
+
+/// Sets up the effect called `name` on `bus` with `tune`, which gets the one
+/// already there or makes one, and turns it on or off. One that would be off
+/// and does not exist yet is not made.
+fn set_bus_effect<T>(bus: &str, name: &str, on: bool, tune: impl FnOnce(Option<Gd<T>>) -> Gd<T>)
+where
+    T: Inherits<AudioEffect>,
+{
+    let mut server = AudioServer::singleton();
+    let index = server.get_bus_index(bus);
+    if index < 0 {
+        return;
+    }
+    let found = (0..server.get_bus_effect_count(index)).find_map(|slot| {
+        let effect = server.get_bus_effect(index, slot)?;
+        (effect.get_name() == name).then_some((slot, effect))
+    });
+    let slot = match found {
+        Some((slot, effect)) => {
+            tune(effect.try_cast::<T>().ok());
+            slot
+        }
+        None if !on => return,
+        None => {
+            let mut effect = tune(None).upcast::<AudioEffect>();
+            effect.set_name(name);
+            server.add_bus_effect(index, &effect);
+            server.get_bus_effect_count(index) - 1
+        }
+    };
+    server.set_bus_effect_enabled(index, slot, on);
 }
 
 /// Puts `reverb` on the reverb buses, or turns their zone reverb off.

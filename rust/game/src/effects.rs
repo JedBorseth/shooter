@@ -636,7 +636,7 @@ impl INode3D for CombatEffects {
                 let mut voice = AudioStreamPlayer3D::new_alloc();
                 voice.set_name(&format!("Clink{i}"));
                 voice.set_stream(&stream);
-                voice.set_bus("Effects");
+                voice.set_bus("Casings");
                 voice.set_unit_size(2.0);
                 voice.set_max_distance(30.0);
                 self.base_mut().add_child(&voice);

@@ -16,9 +16,10 @@ The layout is `godot/default_bus_layout.tres`.
 | --- | --- | --- |
 | Master | | `MixCompressor` (off unless the audio mix turns it on), then a hard limiter at -0.5 dBFS. |
 | Weapons | Master | Gunshots, yours and everyone else's near layers, slapback, the sentry's gun. A compressor (threshold -12 dB, 2 ms attack, 120 ms release). No engine reverb: tails are baked. |
-| WeaponTails | Weapons | The tails of your own shots, so they can make room for an enemy's steps. |
+| WeaponTails | Weapons | The tails of your own shots and their slapback, so they can make room for an enemy's steps. |
 | WeaponsDistant | Weapons | Other players' `mid` and `far` layers. Ducked by close gunfire and enemy steps. |
-| Effects | Master | Impacts, near misses, case clinks, explosions, grenades. Gets the room reverb indoors. |
+| Effects | Master | Impacts, near misses, explosions, grenades. Gets the room reverb indoors. |
+| Casings | Effects | Fired cases hitting the floor. Ducked by enemy steps. |
 | WeaponFoley | Effects | Weapon handling (`weapon_foley.rs`), so a reload follows the Effects slider and never ducks anything. |
 | Footsteps | Master | Enemies' steps, ladder rungs, landings, slides, mantles. Nothing ducks it. Gets the room reverb indoors. |
 | FootstepsOwn | Footsteps | The same sounds from you, and your kit. Ducked by gunfire and enemy steps. |
@@ -58,7 +59,8 @@ amplifier of the environment's own (`PriorityDuck`) so the sliders stay as set:
 | --- | --- | --- |
 | FootstepsOwn (and FootstepsTeam through it) | 4 dB | 5 dB |
 | WeaponsDistant | 6 dB | 4 dB |
-| WeaponTails | | 6 dB |
+| WeaponTails | | 4 dB, and 12 dB more above 900 Hz |
+| Casings | | 9 dB |
 | Ambience | (its own compressor) | 8 dB |
 
 - **Close gunfire** (`request_duck`): your own shot at full strength, anyone
@@ -67,9 +69,28 @@ amplifier of the environment's own (`PriorityDuck`) so the sliders stay as set:
   the step's range, easing off to its edge. It lets go over 0.6 s, long enough to
   hold from one step to the next.
 
-Enemies' steps are never ducked. Handling sounds never duck anything. An enemy
-sprinting 10 m away while you empty an M4 measures 7 dB over the rifle in the
-steps' band (1 to 8 kHz); before, it was 5 dB under.
+Enemies' steps are never ducked. Handling sounds never duck anything.
+
+**Steps under your own fire.** Your gun's crack lasts 19 ms and the next round is
+60 to 100 ms away, so the ear picks a step out in the gap between them. What
+fills that gap is the gun's own echo and its cases on the floor, so those give
+way, in the band a step is told by (1 to 8 kHz), and the shots themselves are not
+turned down: with an enemy running beside you a held M4 measures 0.1 LU quieter
+than before. An enemy sprinting while you hold the trigger, in that band:
+
+| Distance | Against the whole mix | In the gaps between rounds |
+| --- | --- | --- |
+| 5 m | +2 dB (was -3) | +13 dB (was +5) |
+| 10 m | -4 dB (was -7) | +10 dB (was +3) |
+| 20 m | -8 dB (was -12) | +2 dB (was -4) |
+
+(`audio_bench.py bench`, the mean of three runs.) So under your own fire you hear
+who is in the fight with you and not who is a room further off: past 20 m, stop
+shooting to listen. The reference is Black Ops 6, whose mix gives every sound a
+[live priority](https://www.callofduty.com/blog/2024/10/call-of-duty-black-ops-6-dynamic-soundscape-audio-intel)
+and lifts an enemy closing on you over the clutter. The steps' own level and range
+stay as they are: Modern Warfare 4's beta turned both down for being too much.
+Activision publishes no figures, so the sizes here are ours.
 
 Being shot never dulls your hearing: there is no low-pass on the world at low
 health and no ringing after a hit, so footsteps and gunfire stay as clear as at
@@ -195,9 +216,47 @@ its reference's cadence, to the reference footage (third octaves 90 Hz to
 12.5 kHz, measured over the frames within 20 dB of the loudest so reloads and
 map ambience between shots do not count; each round's correction is smoothed
 over neighbouring bands; the sub is never boosted). Every gun ends within 1-4 dB
-per band of its reference (RMS 0.4-1.5 dB), noted in its recipe. Each gun's
-preview loudness is kept at its old level, so the balance between guns holds
-(the KR-12's view plays 3 dB louder, `fire_volume_db = -3`, to reach it).
+per band of its reference (RMS 0.4-1.5 dB), noted in its recipe. The files are levelled one gun at a time; how loud
+each gun is against the others is set in its view scene (next section).
+
+### How loud each gun is
+
+Every gun has a place on one ladder, in dB over the M4, and keeps it at every
+distance. A sniper rifle is the loudest thing on the map.
+
+| dB over the M4 | Guns |
+| --- | --- |
+| +6 | M40 |
+| +4 | M870, SG-12, RL-4 |
+| +3.5 | DM-7 |
+| +2 | LSW-6, M1911, BP-9 |
+| +1.5 | BR-3 |
+| +1 | AK-47, KR-12 |
+| 0 | M4 |
+| -1 | PDW-9, CQ-10 |
+
+The order is Black Ops 3's, measured from one recording of all its guns fired in
+turn (loudest 100 ms of a shot, class medians, against its assault rifles):
+snipers +7 dB, shotguns +7, single-shot rifles +6, semi-automatic pistols +4.6,
+light machine guns +2, submachine guns level. Ours is flatter at the top
+because the loudest guns already meet the limiter in your own hands.
+
+A view scene sets it with `snap_db` and `tail_db` (up close), and `mid_db` and
+`far_db`, which put the gun's recordings from down the range level with its close
+ones. `godot/tests/gun_levels_test.gd` measures every gun's files at those levels
+and fails if one is more than 0.8 dB off the ladder, or if anything comes within
+1 dB of the M40; it prints what to change.
+
+Another player's shot then only gets quieter with distance (LUFS over its loudest
+400 ms, through the game's mixer: `audio_bench.py guns`):
+
+| | 5 m | 20 m | 50 m | 75 m | 100 m | 150 m |
+| --- | --- | --- | --- | --- | --- | --- |
+| M40 | -27.6 | -27.7 | -31.6 | -34.6 | -36.4 | -38.4 |
+| M4 | -33.5 | -34.1 | -36.7 | -40.9 | -42.8 | -44.6 |
+| AK-47 | -33.1 | -32.4 | -36.8 | -40.7 | -43.7 | -45.2 |
+| M40 before | -33.4 | -33.8 | -36.3 | -42.1 | -43.4 | -33.3 |
+| AK-47 before | -30.2 | -33.2 | -40.4 | -47.8 | -50.4 | -39.9 |
 
 ### Distance and the last rounds (`tools/build_weapon_audio.py`)
 
@@ -661,7 +720,8 @@ hears the room.
   draws the sum: a gunshot's layers, or a reload's beats against its animation.
 - `godot/tests/audio_bench.gd` plays one source at a time through the game's own
   mixer (an enemy's steps by distance, side, height, and through a wall, a
-  teammate's, your own, steps under your own fire, shots, handling, a frag) and
+  teammate's, your own, steps under your own fire, shots, handling, a frag; and,
+  when asked with `--only gun_,mine_`, every gun at eight ranges) and
   records every bus; `tools/audio_bench.py bench DIR [--against OLD]` turns that
   into levels, brightness, and left-right balance, against another build's.
 - `godot/tests/record_match_audio.gd` joins a real bot match, plays it, and
