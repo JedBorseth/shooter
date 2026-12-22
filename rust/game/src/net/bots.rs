@@ -345,6 +345,9 @@ impl BotObjective {
 pub struct BotNavigation {
     server: Gd<Object>,
     map: Rid,
+    region: Rid,
+    /// A corner of the mesh, to ask the map whether it has the mesh yet.
+    corner: Vector3,
 }
 
 impl BotNavigation {
@@ -408,6 +411,11 @@ impl BotNavigation {
             godot_warn!("server: the bots' navigation mesh is empty");
             return None;
         }
+        let corner = mesh
+            .call("get_vertices", &[])
+            .try_to::<PackedVector3Array>()
+            .ok()?
+            .get(0)?;
         let mut region = db
             .instantiate("NavigationRegion3D")
             .try_to::<Gd<Node3D>>()
@@ -427,10 +435,35 @@ impl BotNavigation {
         );
         parent.add_child(&region);
         godot_print!("server: baked the bots' navigation mesh ({polygons} polygons)");
+        let region_rid = region.call("get_rid", &[]).try_to::<Rid>().ok()?;
         Some(Self {
             server,
             map: map_rid,
+            region: region_rid,
+            corner,
         })
+    }
+
+    /// Whether the engine has put the mesh on its map. It does so on its own
+    /// threads some physics frames after the bake, later on a busy machine;
+    /// until then no path or spot can be found.
+    pub fn joined(&mut self) -> bool {
+        let map = self.map.to_variant();
+        // A map that has never synced answers questions with an error.
+        let synced = self
+            .server
+            .call("map_get_iteration_id", std::slice::from_ref(&map))
+            .try_to::<i64>()
+            .is_ok_and(|id| id > 0);
+        synced
+            && self
+                .server
+                .call(
+                    "map_get_closest_point_owner",
+                    &[map, self.corner.to_variant()],
+                )
+                .try_to::<Rid>()
+                .is_ok_and(|owner| owner == self.region)
     }
 
     /// The path from `from` to `to`, or empty if there is none.

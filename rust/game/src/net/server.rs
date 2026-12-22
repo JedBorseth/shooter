@@ -150,9 +150,6 @@ const TRADE_RANGE: f32 = 18.0;
 const HILL_RUSH: f32 = 14.0;
 /// Seconds a Hardpoint bot holds one spot in the zone.
 const ZONE_SPOT_SECONDS: u32 = 4;
-/// The tick the bots' standing spots are looked up: a moment after the
-/// navigation mesh bakes, once the engine has put it on its map.
-const STANDING_SPOTS_TICK: Tick = 30;
 /// How far out from a charge being planted or defused a bot pops its smoke,
 /// toward the other side, in metres.
 const COVER_SMOKE_OUT: f32 = 5.0;
@@ -333,6 +330,8 @@ pub struct NetServer {
     /// The navigation mesh bots walk, when they play.
     navigation: Option<BotNavigation>,
     navigation_pending: bool,
+    /// Whether the bots' standing spots wait for the mesh to join the map.
+    spots_pending: bool,
     /// Hardpoint: the map's zones in rotation order, the live one, and who
     /// holds it.
     zones: Vec<Zone>,
@@ -689,8 +688,10 @@ impl INode3D for NetServer {
             let area = self.bot_bake_area();
             let _bake = profile::scope("server/navigation bake");
             self.navigation = map.and_then(|map| BotNavigation::bake(&mut parent, &map, area));
+            self.spots_pending = true;
         }
-        if self.tick == STANDING_SPOTS_TICK && self.navigation.is_some() {
+        if self.spots_pending && self.navigation.as_mut().is_some_and(|n| n.joined()) {
+            self.spots_pending = false;
             self.find_standing_spots();
         }
         {
@@ -911,6 +912,13 @@ impl NetServer {
     #[func]
     fn has_bot_navigation(&self) -> bool {
         self.navigation.is_some()
+    }
+
+    /// How many places the bots found to stand in each Hardpoint zone (tests);
+    /// empty until they have looked.
+    #[func]
+    fn bot_zone_spots(&self) -> PackedInt32Array {
+        self.zone_spots.iter().map(|s| s.len() as i32).collect()
     }
 
     /// Kills a player has scored this match (tests), or -1 if absent.
