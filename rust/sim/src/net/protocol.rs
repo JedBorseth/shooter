@@ -237,7 +237,9 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // to a player's own state.
 // Version 105 starts and turns an aimed strafe faster, which the client
 // predicts; the messages are the same.
-pub const PROTOCOL_VERSION: u16 = 105;
+// Version 106 slows a player who fires from the hip and quickens the CQ-10,
+// which the client predicts; the messages are the same.
+pub const PROTOCOL_VERSION: u16 = 106;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).

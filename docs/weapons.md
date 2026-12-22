@@ -28,7 +28,7 @@ Create-a-Class groups, which also order the class menu; [create-a-class.md](crea
 | KR-12 | Assault rifle | auto | 560 | 33 to 26 (30–60) | 1.35 | 20 / 100 | 2.5 / 3.0 | 0.95 | RD, AC, S, G, EM |
 | BR-3 | Assault rifle | 3-round burst | 900 | 28 to 22 (20–45) | 1.15 | 30 / 120 | 2.3 / 2.8 | 0.98 | AC, S, G, EM |
 | PDW-9 | SMG | auto | 1000 | 22 to 12 (11–25) | 1.3 | 32 / 128 | 1.9 / 2.3 | 1.05 | AC, S, G, EM |
-| CQ-10 | SMG | auto | 1050 | 22 to 12 (8–18) | 1.1 | 32 / 128 | 1.95 / 2.35 | 1.05 | S, G, EM |
+| CQ-10 | SMG | auto | 1090 | 22 to 12 (10–18) | 1.1 | 32 / 128 | 1.95 / 2.35 | 1.05 | S, G, EM |
 | LSW-6 | LMG | auto | 650 | 30 to 22 (30–60) | 1.35 | 75 / 225 | 4.8 / 5.6 | 0.88 | RD, AC, S, G, EM |
 | M870 | Shotgun | pump (0.55 s cycle) | 600 | 10 pellets x 18 to 10 (10–30) | 1.2 | 6 / 30 | 0.45 + 0.5 a shell + 0.45 | 0.97 | S, G, EM |
 | SG-12 | Shotgun | semi | 450 | 8 pellets x 24 to 9 (5–15) | 1.2 | 8 / 32 | 2.4 / 2.9 | 0.97 | RD, S, G, EM |
@@ -53,12 +53,12 @@ What each one is for (breakpoints worked out from the files):
 | KR-12 | The long-range option: four hits (321 ms) at any range, where the other rifles need one more past about 40 m. Pays with the slowest kill of the rifles up close, a 20-round magazine, the heaviest climb, and slower handling. The AK-47 model with its furniture refinished as black polymer | 0.29 / 0.24 |
 | BR-3 | Two bursts (300 ms) to about 32 m, five hits beyond, and never one burst, not even to the head: the automatics' time to kill for two well-placed trigger pulls, with two rounds of the six to spare | 0.25 / 0.21 |
 | PDW-9 | The longer-range SMG: five hits (240 ms) to about 14 m, six at 15 m, nine from 25 m; forgiving on limbs | 0.19 / 0.12 |
-| CQ-10 | The close SMG: five hits (229 ms) to about 10 m, then seven at 15 m and nine from 18 m; the quickest handling and a jumpy climb | 0.17 / 0.10 |
+| CQ-10 | The close SMG: five hits (220 ms) to about 11.5 m, 20 ms faster than the PDW-9, then seven at 15 m and nine from 18 m; the quickest handling and a jumpy climb | 0.17 / 0.10 |
 | LSW-6 | Four hits to about 49 m, five beyond; 75 rounds, heavy kick, slow everything | 0.42 / 0.38 |
 | M870 | Ten pellets: one shot to about 9.5 m, two to about 13 m; 0.55 s pump, loads shell by shell | 0.24 / 0.21 |
 | SG-12 | Semi-automatic: eight pellets at 450 rpm, one shot to about 7.5 m, two (133 ms apart) to about 10 m, nothing past 30 m; an eight-round box magazine, reloaded like a rifle's. Black Ops 2's S12 (eight pellets, 30 damage to 3.75 m, 20 to 7.5 m, nothing past 15 m, 468 rpm). Ghost-ring sights | 0.26 / 0.22 |
 | DM-7 | Marksman: two hits to the chest anywhere and never one, a headshot kills to about 39 m; a 2.5x scope (`ads_fov_scale` 0.45) with light sway; 10 rounds. Black Ops 2's SVU-AS (70 damage, two to kill, a headshot one, about 415 rpm); ours caps at 300 rpm so a pair is 200 ms. The M14 with a riflescope and an olive glass-fibre stock | 0.34 / 0.30 |
-| M40 | One shot to head or chest at any range (stomach 0.9, arms 0.75, legs 0.7) | 0.42 / 0.36 |
+| M40 | One shot to head or chest at any range, through an arm in front of them too (stomach 0.9, an arm alone 0.75, legs 0.7) | 0.42 / 0.36 |
 | M1911 | Sidearm: four hits (400 ms) to about 15 m, five beyond | 0.16 / 0.10 |
 | BP-9 | Burst sidearm: three rounds a pull at 1150 rpm with a 0.15 s pause; two bursts (359 ms) to about 12 m, three past 19 m. Three-dot sights | 0.17 / 0.10 |
 | RL-4 | Launcher: a rocket a pull, one loaded and two spare; a kill within about 4.1 m of the blast, and with a direct hit through Flak Jacket (see [Launchers](#launchers)). Black Ops 2's RPG | 0.45 / 0.38 |
@@ -216,6 +216,18 @@ in one shot only to the head or chest (stomach 0.9, arms 0.75, legs 0.7); the
 DM-7 takes 0.8 on arms and 0.75 on legs; the PDW-9 is forgiving on limbs (1.0,
 1.0, 0.95). The zones themselves are in [art-direction.md](art-direction.md).
 
+A round stops at the first zone it meets, except the M40's (`through_arms`): with
+an arm in front of the head or torso, the hit counts for what is behind the arm
+(`hitbox::raycast_through_arms`). A player who faces the sniper holds their arms
+across their chest, and those arms took 19 to 21% of the lines that would have
+reached the head or chest (up to 29% of a prone player's), so a good shot
+wounded for no reason the shooter could see. An arm with nothing behind it still
+only wounds (75), and so does the stomach (90). Call of Duty's engine gives its
+bullet traces a priority for each hit location rather than taking the nearest
+([CoD4x's headers](https://github.com/callofduty4x/CoD4x_Server)), and Black Ops 7
+groups the upper arms with the upper torso
+([patch notes](https://www.callofduty.com/patchnotes/2025/11/call-of-duty-black-ops-7-preseason-patch-notes)).
+
 ## Penetration
 
 Rounds go through thin cover (`rust/sim/src/penetration.rs`; the engine
@@ -250,7 +262,7 @@ torso disc inside the pellet cone, and nothing lands past a weapon's `range`
 | ak47 | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 400 ms (5) | 400 ms (5) |
 | bp9 | 359 ms (5) | 359 ms (5) | 411 ms (6) | 665 ms (8) | 665 ms (8) | 665 ms (8) | 665 ms (8) | 665 ms (8) |
 | br3 | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 300 ms (4) | 367 ms (5) | 367 ms (5) | 367 ms (5) |
-| cq10 | 229 ms (5) | 229 ms (5) | 343 ms (7) | 457 ms (9) | 457 ms (9) | 457 ms (9) | 457 ms (9) | 457 ms (9) |
+| cq10 | 220 ms (5) | 220 ms (5) | 330 ms (7) | 440 ms (9) | 440 ms (9) | 440 ms (9) | 440 ms (9) | 440 ms (9) |
 | dm7 | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) | 200 ms (2) |
 | kr12 | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) | 321 ms (4) |
 | lsw6 | 277 ms (4) | 277 ms (4) | 277 ms (4) | 277 ms (4) | 277 ms (4) | 277 ms (4) | 369 ms (5) | 369 ms (5) |
