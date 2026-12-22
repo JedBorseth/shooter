@@ -91,6 +91,7 @@
 //                    pitch falls as it goes)
 //   hp, lp, low, lowHz, high, highHz, punch, drive, att, rel   shaping
 //   wet              its share sent to the space
+// (Read `at` as l[\at]: Event has a method of that name, and l.at is always nil.)
 // `finish`: dur, space (an impulse response's key), spaceDb, and the \finish
 // controls.
 ~render = { |name, layers, finish|
@@ -105,7 +106,7 @@
 			next = next + 1;
 		}
 	};
-	end = finish.dur ?? { layers.collect { |l| (l.at ? 0) + (l.dur / (l.speed ? 1)) }.maxItem + 0.1 };
+	end = finish.dur ?? { layers.collect { |l| (l[\at] ? 0) + (l.dur / (l.speed ? 1)) }.maxItem + 0.1 };
 	score.add([0, [\s_new, \finish, 1000, 1, 0] ++ finish.select { |v, k|
 		#[thresh, ratio, clampTime, relaxTime, drive, low, high].includes(k) }.getPairs]);
 	if (finish.space.notNil) {
@@ -119,7 +120,7 @@
 	};
 	layers.do { |l, i|
 		var hit = ~hit.(l.src, l.start, l.dur), speed = l.speed ? 1;
-		var from = l.start, wait = lead + (l.at ? 0) - (hit[0] / speed), dur = l.dur;
+		var from = l.start, wait = lead + (l[\at] ? 0) - (hit[0] / speed), dur = l.dur;
 		// A slice whose run-up does not fit before the take starts loses it.
 		if (wait < 0) { from = from - (wait * speed); dur = dur + (wait * speed); wait = 0 };
 		score.add([wait, [\s_new, \layer, 2000 + i, 0, 0,

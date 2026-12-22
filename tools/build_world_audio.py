@@ -560,19 +560,6 @@ def kill_marker(rng: np.random.Generator) -> np.ndarray:
     return normalized(out, 0.9)
 
 
-def heartbeat(rng: np.random.Generator) -> np.ndarray:
-    """One heartbeat, lub-dub: two low thumps 160 ms apart, the second softer."""
-    n = int(0.5 * RATE)
-    out = np.zeros(n)
-    for at, gain, hz in ((0.0, 1.0, 58.0), (0.16, 0.7, 52.0)):
-        a = int(at * RATE)
-        m = n - a
-        beat = sine_sweep(m, hz * 1.5, hz, 0.02) * env_decay(m, 0.06) * (1 - env_decay(m, 0.004))
-        beat += 0.25 * lowpass(rng.standard_normal(m), 120) * env_decay(m, 0.03)
-        out[a:] += gain * beat
-    return normalized(out, 0.95)
-
-
 def death_sound(rng: np.random.Generator) -> np.ndarray:
     """Going down: a body and its kit hitting the ground, under a low falling
     pressure swell."""
@@ -599,13 +586,12 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 
 def player() -> None:
-    """Hit, headshot, and kill markers (audio/ui/), heartbeat,
-    and death (audio/player/)."""
+    """Hit, headshot, and kill markers (audio/ui/), and death
+    (audio/player/). The heartbeat is a recording (build_sound_design.py)."""
     makers = (
         (UI, "hit", hit_marker, 4, True),
         (UI, "hit_head", head_marker, 3, True),
         (UI, "kill", kill_marker, 3, True),
-        (PLAYER, "heartbeat", heartbeat, 2, False),
         (PLAYER, "death", death_sound, 2, False),
     )
     for folder, name, make, takes, wav in makers:

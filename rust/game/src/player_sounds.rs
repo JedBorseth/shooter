@@ -265,7 +265,7 @@ impl PlayerSounds {
         self.play_on(
             Slot::Heart,
             "res://assets/audio/player/heartbeat",
-            -6.0 - 8.0 * t,
+            -4.0 - 8.0 * t,
         );
         self.next_beat = interval;
         self.beats += 1;
