@@ -104,11 +104,11 @@ Measured on the reference card with the tools below. "The city map" is Slamcity,
 
   | Preset | 6 m from the first | Inside the first |
   | --- | --- | --- |
-  | Low | 0.6, 0.8, 0.9 ms (1.1, 1.6, 1.7) | 0.4, 1.0, 1.6 ms (0.6, 1.4, 3.4) |
-  | Medium | 0.8, 1.2, 1.3 ms (1.7, 2.5, 2.8) | 0.7, 1.7, 2.5 ms (1.0, 2.2, 5.7) |
-  | High | 0.8, 1.4, 1.4 ms (1.8, 2.7, 3.2) | 1.2, 2.3, 3.3 ms (1.4, 2.5, 7.0) |
+  | Low | 0.6, 0.9, 1.1 ms (1.1, 1.6, 1.7) | -0.7, 0.3, 1.1 ms (0.6, 1.4, 3.4) |
+  | Medium | 0.8, 1.4, 1.7 ms (1.7, 2.5, 2.8) | -1.2, 0.4, 1.8 ms (1.0, 2.2, 5.7) |
+  | High | 0.8, 1.5, 1.7 ms (1.8, 2.7, 3.2) | -1.1, 0.8, 2.4 ms (1.4, 2.5, 7.0) |
 
-  A cloud is one sphere with a short march through a volume, so there is no overdraw but that of other clouds. Its light is worked out once, when it pops: lit by the engine for every pixel, a cloud round the camera cost 2 ms more.
+  A cloud is one sphere drawn twice: a pass that writes depth where the smoke blocks sight (0.1 to 0.3 ms with clouds ahead), then the smoke, a short march through a volume. Nothing behind the first is shaded, so a cloud round the camera makes the frame cheaper. Its light is worked out once, when it pops: lit by the engine for every pixel, a cloud round the camera cost 2 ms more.
 - A heat haze over hot barrels needs a copy of the screen and cost 0.4 ms on High in the firefight; it is left out.
 
 ## Run the benchmark

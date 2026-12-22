@@ -47,22 +47,26 @@ float smoke_cover(float smoke, float lobes) {
 	return 1.0 - exp(-SMOKE_OPAQUE * share) * (1.0 - smoothstep(SMOKE_CLOSING, 1.0, share));
 }
 
-// How far from the camera the smoke blocks sight, just past the point (within
-// 3 mm at full size); below 0 where it never does.
+// How far from the camera the smoke blocks sight, or up to 4 mm past it; below
+// 0 where it never does. Newton's steps down the sum, from the middle of the
+// line, or from as near as the thickest smoke could do it if that is further.
 float smoke_reach(vec3 off, float mid, float radius, float density) {
-	float half_chord = sqrt(max(radius * radius - dot(off, off), 0.0));
-	float near = max(mid - half_chord, 0.0);
-	float far = mid + half_chord;
-	if (far <= near || smoke_along(off, mid, far, radius, density) < SMOKE_OPAQUE) {
+	float b2 = dot(off, off);
+	float r2 = radius * radius;
+	if (b2 >= r2 || density <= 0.0) {
 		return -1.0;
 	}
-	for (int i = 0; i < 12; i++) {
-		float between = (near + far) * 0.5;
-		if (smoke_along(off, mid, between, radius, density) < SMOKE_OPAQUE) {
-			near = between;
-		} else {
-			far = between;
-		}
+	float half_chord = sqrt(r2 - b2);
+	float from = max(-half_chord, -mid);
+	float r4 = r2 * r2;
+	float need = smoke_gathered(min(from, half_chord), b2, r4) + SMOKE_OPAQUE / density;
+	if (smoke_gathered(half_chord, b2, r4) < need) {
+		return -1.0;
 	}
-	return far;
+	float t = max(0.0, from + SMOKE_OPAQUE / density);
+	for (int i = 0; i < 4; i++) {
+		float inside = (b2 + t * t) / r2;
+		t = clamp(t - (smoke_gathered(t, b2, r4) - need) / max(1.0 - inside * inside, 0.02), from, half_chord);
+	}
+	return mid + min(t + 0.002, half_chord);
 }

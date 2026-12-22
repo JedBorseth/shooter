@@ -6,7 +6,8 @@
 // line is the same from either end, so two players see each other through a
 // cloud equally well, or not at all, with one of them inside it or both outside
 // (`smoke_depth.gdshaderinc`). Where the simulation says it blocks sight, the
-// pixel is wholly smoke. Nothing below that line may change it, and no colour
+// pixel is wholly smoke (and `smoke_wall.gdshader`, drawn first, keeps what is
+// behind out of every other pass too). Nothing below that line may change it, and no colour
 // may depend on what stands in the smoke or behind it.
 //
 // How it looks comes from a cloud simulated in Blender
@@ -147,6 +148,10 @@ void fragment() {
 	// everything deeper in, get less.
 	float through = max(light.a + dot(side, toward_sun), 0.0) * 0.8;
 	through *= sqrt(through);
+	// The rim's lobes shade each other: the smoke has to fill the ball it
+	// hides, and evenly lit its edge read as a shell.
+	float shaded = 1.0 - 0.45 * lobes;
+	through *= shaded;
 	// Smoke throws most light on ahead: brighter with the sun behind it.
 	float ahead = max(dot(ray, toward_sun), 0.0);
 	ahead *= ahead;
@@ -154,7 +159,7 @@ void fragment() {
 	// A shadow's edge across the smoke bends round its billows.
 	vec3 at = eye + ray * (from + into * stride) + side * radius * 0.12 - centre;
 	vec4 here = textureLod(lit, at / lit_radius * 0.5 + 0.5, 0.0);
-	float open = mix(scattered, 1.0, smoothstep(0.0, 0.5, light.a)) * (1.0 + 0.6 * side.y);
+	float open = mix(scattered, 1.0, smoothstep(0.0, 0.5, light.a)) * (1.0 + 0.6 * side.y) * mix(1.0, shaded, 0.6);
 	vec3 around = here.rgb + sun_colour * (sunlit * handed_on);
 	ALBEDO = tint * (around * open + sun_colour * (here.a * sun));
 }
