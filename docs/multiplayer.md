@@ -104,8 +104,8 @@ is not 27015 (`203.0.113.7`, `play.example.com:27017`), and press Enter or
   loading bar (`godot/scripts/ui/loading_screen.gd`); Esc or B cancels.
 
 If a server turns the client away, never answers, or drops the connection,
-the game returns to Join Server and says why. **Leave server** in the pause
-menu returns there too.
+the game returns to Join Server and says why. **Leave Match** in the pause
+menu asks first, then returns there too.
 
 ### From the command line
 
@@ -155,9 +155,8 @@ from 27115 would not answer its query.
 
 ## Local matches
 
-The title screen's Local Match lobby (Start Game, or Start Match in Setup
-Game) plays Hardpoint, Search and Destroy, or Domination through
-`Net.start_local_match`: it starts a dedicated server in a background
+A mode's card on the title screen plays Hardpoint, Search and Destroy, or
+Domination against bots through `Net.start_local_match`: it starts a dedicated server in a background
 process on port 27035, with no query port, and joins it. That server pauses
 with the pause menu and stops when the player leaves. Its log is
 `user://logs/local-server.log`.

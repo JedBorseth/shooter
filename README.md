@@ -95,9 +95,9 @@ Cargo builds the extension for your Mac's architecture. The first build and impo
 
 The title menu (`godot/scripts/title_screen.gd`):
 
-- **Local Match:** a lobby against bots. Pick one of the three modes and how well the bots play; it starts a dedicated server in the background and joins it.
+- **Hardpoint**, **Search and Destroy**, and **Domination:** a card each. Pressing one starts a match against bots at once, on a dedicated server in the background; the last mode and bot difficulty are remembered.
 - **Join Server:** a dedicated server, by its address.
-- **Options** and **Quit**.
+- **Classes**, **Settings**, and **Quit**.
 
 ### Modes
 
@@ -179,7 +179,7 @@ On a ladder, walk into it to climb, W and S to go up and down, crouch to slide d
 | Class menu / inspect | D-pad up / D-pad down |
 | Scoreboard / pause | View / Menu |
 
-Keyboard and mouse bindings can be changed under Options, Keybinds. **Input device** (Keyboard & mouse or Controller) locks the other device out of play, and aim assist works on controllers only. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
+Keyboard and mouse bindings can be changed under Settings, Keybinds. **Input device** (Keyboard & mouse or Controller) locks the other device out of play, and aim assist works on controllers only. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
 
 ## Weapons
 

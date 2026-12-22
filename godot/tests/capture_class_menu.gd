@@ -62,7 +62,6 @@ func _open_menu() -> Control:
 		layer.add_child(rect)
 	# Loaded here: it reaches autoloads, which a main script cannot preload.
 	var menu: Control = load("res://scripts/net/match_menu.gd").new()
-	menu.set("mode_name", "Team Deathmatch")
 	layer.add_child(menu)
 	await _frames(8)
 	(menu.get("class_menu") as VBoxContainer).call("focus_first")

@@ -3,12 +3,11 @@ extends RefCounted
 ## `_draw` rather than stacking Controls: shadowed text, key caps, flat plates,
 ## segmented bars, and weapon silhouettes.
 ##
-## The HUD look follows Treyarch's Black Ops 2 and 3 HUDs, in our own art:
-## compact clusters in the corners on square, translucent black plates with
-## thin light edges; big squared Chakra Petch numerals and Barlow Condensed
-## labels with a 1 px drop shadow so they hold over a bright sky; cyan and red
-## only for teams, yellow for you and for "ready". `hud_shapes.gd` has the
-## hexagons, banners, and focus rules.
+## The HUD look follows the current ranked Call of Duty HUDs, in our own art:
+## compact clusters on flat, translucent black plates; Barlow Condensed Bold
+## numerals and SemiBold labels with a 1 px drop shadow so they hold over a
+## bright sky; cyan and red only for teams, yellow for you and for "ready".
+## `hud_shapes.gd` has the objective markers, banners, and the focus box.
 ##
 ## Load it with `preload`; everything here is static.
 
@@ -16,7 +15,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Glyphs := preload("res://scripts/ui/glyphs.gd")
 
 ## Big numerals and banner words.
-const DISPLAY: Font = preload("res://assets/fonts/ChakraPetch-SemiBold.ttf")
+const DISPLAY: Font = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 ## Labels, names, and prompts.
 const LABEL: Font = preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 const LABEL_LIGHT: Font = preload("res://assets/fonts/BarlowCondensed-Medium.ttf")
@@ -166,6 +165,27 @@ static func text_centred(
 	var width := text_width(font, value, size, spacing)
 	text(item, font, value, centre - Vector2(width / 2.0, 0), size, colour, spacing, shadow)
 	return width
+
+
+## A sentence wrapped to `width` in the body face, its first baseline at `at`.
+## Returns the baseline after the last line.
+static func paragraph(
+	item: CanvasItem, words: String, at: Vector2, width: float, colour: Color, size := 18
+) -> float:
+	var y := at.y
+	var line := ""
+	for word in words.split(" ", false):
+		var next := word if line == "" else line + " " + word
+		if line != "" and text_width(BODY, next, size) > width:
+			text(item, BODY, line, Vector2(at.x, y), size, colour, 0.0, false)
+			y += size * 1.4
+			line = word
+		else:
+			line = next
+	if line != "":
+		text(item, BODY, line, Vector2(at.x, y), size, colour, 0.0, false)
+		y += size * 1.4
+	return y
 
 
 static func _text_raw(

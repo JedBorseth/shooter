@@ -1,11 +1,11 @@
 extends Control
-## A class's loadout as Black Ops 3's Create-a-Class lays it out, in tiles
+## A class's loadout as Call of Duty's Create-a-Class lays it out, in tiles
 ## (`loadout_tile.gd`) under small caps section labels: the primary as a big
 ## tile with its optic and attachments beside it, the secondary the same,
 ## then lethal, tactical, and the three perk tiers, each with a second slot
 ## below (the second grenade, or the tier's second perk with its wildcard,
-## dark until the wildcard opens it), and the wildcards as three long plates
-## with pointed ends. `class_menu.gd` fills it with `show_class`; while
+## dark until the wildcard opens it), and the wildcards as three wide tiles.
+## `class_menu.gd` fills it with `show_class`; while
 ## `editable`, each tile focuses and presses to open its slot's items.
 
 signal slot_focused(slot: String)
@@ -17,15 +17,16 @@ const LoadoutTile := preload("res://scripts/net/loadout_tile.gd")
 const PERK_ICON := "res://assets/ui/perks/%s.svg"
 const LOADOUT_ICON := "res://assets/ui/loadout/%s.svg"
 
-const BIG := 156.0
-const SMALL := 76.0
-const STEP := 80.0
+const SMALL := 84.0
+const STEP := 90.0
+const BIG := STEP + SMALL
 ## Columns: the big tile, then the optic and two attachment columns.
-const COL_OPTIC := 168.0
+const COL_OPTIC := 184.0
 ## Row tops: primary, secondary, equipment, wildcards.
-const ROWS := [22.0, 210.0, 398.0, 586.0]
-const WIDTH := 404.0
-const HEIGHT := 636.0
+const ROWS := [24.0, 234.0, 444.0, 654.0]
+const WIDTH := COL_OPTIC + STEP * 2.0 + SMALL
+const WILDCARD := Vector2((WIDTH - 12.0) / 3.0, 48.0)
+const HEIGHT := 702.0
 
 ## The slot being edited ("" for none): its heading reads in white.
 var editing_slot := "":
@@ -63,10 +64,9 @@ func _draw() -> void:
 			self,
 			Paint.LABEL,
 			label[0],
-			Vector2(label[1], float(ROWS[label[2]]) - 8.0),
-			14,
-			UiTheme.TEXT if label[3] == editing_slot else UiTheme.TEXT_DIM,
-			1.2
+			Vector2(label[1], float(ROWS[label[2]]) - 7.0),
+			16,
+			UiTheme.TEXT if label[3] == editing_slot else UiTheme.TEXT_DIM
 		)
 
 
@@ -143,7 +143,7 @@ func show_class(entry: Dictionary, items: Dictionary, editable: bool) -> void:
 				perk_tile.closed = row == 1 and not ("perk%d_greed" % tier in wildcards)
 				perk_tile.empty = not perk_tile.closed
 	for i in 3:
-		var rect := Rect2(i * 136.0, ROWS[3], 128.0, 48.0)
+		var rect := Rect2(Vector2(i * (WILDCARD.x + 6.0), ROWS[3]), WILDCARD)
 		var card := _add("wildcards", rect, LoadoutTile.Kind.WILDCARD, editable, i)
 		if i < wildcards.size():
 			card.title = _name(items.wildcards, String(wildcards[i]))

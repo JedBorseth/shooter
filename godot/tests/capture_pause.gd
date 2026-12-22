@@ -1,10 +1,10 @@
 extends SceneTree
 ## Captures the pause menu and every state of the Options screen for design
-## review: the pause list and match card (offline, and in a local Team
-## Deathmatch), each options tab, focused rows of each kind, an open
+## review: the pause list (offline, and in a local match), Leave Match asking,
+## each options tab, focused rows of each kind, an open
 ## drop-down, a binding waiting for a key, a long tab scrolled to its end,
 ## the locked device section, the controller's button layout page, the reset
-## confirm band, and Options opened from the title screen. Needs a GPU and a display (or Xvfb).
+## confirm box, and Options opened from the title screen. Needs a GPU and a display (or Xvfb).
 ## CAPTURE_PHASE picks one group (arena, title, match); without it every
 ## group runs.
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
@@ -114,7 +114,7 @@ func _arena() -> void:
 	(pause.get("_player_name") as Control).grab_focus()
 	await _frames(10)
 	await _shot("p13_general_name")
-	# The reset confirm band.
+	# The reset confirm box.
 	tabs.current_tab = 3
 	await _frames(10)
 	pause.call("_ask_reset")
@@ -128,7 +128,7 @@ func _arena() -> void:
 func _title() -> void:
 	var title := await _open("res://scenes/title_screen.tscn")
 	await _frames(30)
-	title.call("_open_options")
+	title.call("open_settings")
 	await _frames(12)
 	await _shot("t01_title_options")
 	var menu := title.get_node("PauseMenu")
@@ -140,15 +140,14 @@ func _title() -> void:
 	await _frames(4)
 
 
-## A local Team Deathmatch: the pause list over a running match, with the
-## match card's score and clock.
+## A local match: the pause list over it, and Leave Match asking.
 func _match() -> void:
 	await _open("res://scenes/title_screen.tscn")
 	await _frames(10)
 	var net := root.get_node("Net")
 	net.call(
 		"start_local_match",
-		{"map": "breakwater", "bots": 5, "bot_skill": "normal", "score_limit": 75}
+		{"mode": "hardpoint", "map": "breakwater", "bots": 7, "bot_skill": "normal"}
 	)
 	var hud: Node = null
 	for i in 1500:
@@ -163,8 +162,6 @@ func _match() -> void:
 		return
 	await _seconds(2.0)
 	var client := hud.get("client") as NetClient
-	hud.call("_set_menu_open", false)
-	hud.call("_toggle_ready")
 	for i in 1800:
 		await process_frame
 		if String(client.match_info().phase) == "playing":
@@ -174,6 +171,10 @@ func _match() -> void:
 	pause.call("open")
 	await _frames(12)
 	await _shot("m01_match_pause")
+	pause.call("_ask_leave")
+	await _frames(6)
+	await _shot("m03_match_leave")
+	pause.get_node("%Confirm").call("dismiss")
 	pause.call("_show_settings")
 	await _frames(12)
 	await _shot("m02_match_options")

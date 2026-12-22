@@ -11,7 +11,7 @@ objectives is under "Map markers" there.
 | Testing Area | `scenes/main.tscn` | `arena` | None: a scene for tests, on no menu | `map_testing_area` in `tools/gear_models.py` |
 
 Breakwater is the one multiplayer map: every match from the title screen is
-played on it (`MAP` in `godot/scripts/tdm_setup.gd`). The Testing Area is kept
+played on it (`MAP` in `godot/scripts/match_options.gd`). The Testing Area is kept
 for the tests and captures that need a plain, known scene; nothing in the game
 opens it. A dedicated server takes `--map breakwater|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a

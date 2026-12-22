@@ -169,12 +169,18 @@ func _check_editor() -> void:
 	)
 	await _check_perks(menu)
 	(menu.get("_name_edit") as LineEdit).text = "Rush"
-	menu.call("_save_draft")
-	await process_frame
-	_check(not menu.editing(), "saving returns to the list")
+	# From the items, the first Back returns to the loadout.
+	for i in 2:
+		menu.close_editor()
+		await process_frame
+	_check(not menu.editing(), "Back returns to the list")
 	var saved: Dictionary = ClassStore.custom()[0]
 	_check(saved.name == "Rush" and saved.primary == "pdw9", "the class is saved: %s" % saved)
 	_check(String(NetClient.check_class(saved).error) == "", "the saved class is valid")
+	menu.call("_open_editor", "custom:1")
+	_select(menu, "PDW-9")
+	menu.visible = false
+	_check(ClassStore.custom()[1].primary == "pdw9", "closing the menu keeps the changes")
 	menu.queue_free()
 	await process_frame
 

@@ -471,7 +471,7 @@ func _check_menu(settings: Node) -> void:
 	_check(
 		(
 			menu.get_node("%InfoTitle").text == "Field of view"
-			and menu.get_node("%InfoDefault").text == "DEFAULT  102°"
+			and menu.get_node("%InfoDefault").text == "Default: 102°"
 		),
 		"the pane explains the focused setting and its default"
 	)
@@ -554,7 +554,11 @@ func _check_menu(settings: Node) -> void:
 	menu._process(11.0)
 	_check(menu._capturing.is_empty() and jump_button.text == "K", "capture times out safely")
 
-	(menu.get_node("%ResetButton") as Button).pressed.emit()
+	settings.set_setting(&"last_mode", "dom")
+	menu._ask_reset()
+	_check(settings.fov == 110.0, "reset asks first")
+	(menu._confirm.yes_button as Button).pressed.emit()
+	_check(settings.last_mode == "dom", "reset keeps the last mode played")
 	_check(
 		settings.fov == 102.0 and is_equal_approx(fov_slider.value, 102.0),
 		"reset restores defaults"

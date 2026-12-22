@@ -1,6 +1,6 @@
 # Settings
 
-The Options screen (Options on the title screen, or in the pause menu)
+The Settings screen (Settings on the title screen, or in the pause menu)
 follows the options Call of Duty exposes on PC, Black Ops 6 and Modern Warfare
 III first, and offers only what the engine honours. It has five tabs:
 Controls, Keybinds (Button layout while a controller plays), Graphics, Audio,
@@ -9,7 +9,7 @@ Page Down, step between them). Picking a setting shows what it does in the
 pane beside the list. Every change applies at once and saves itself shortly
 after (0.75 s) to `user://settings.cfg`; Reset to Default (R, or Y on a
 controller) asks first, then puts every setting and keybind back. Its look
-is in [art-direction.md](art-direction.md#pause-menu-and-options).
+is in [art-direction.md](art-direction.md#pause-menu-and-settings).
 
 The settings live in `godot/scripts/settings.gd` (autoload `Settings`: the
 defaults, allowed ranges, and how each applies), and the menu is

@@ -1,16 +1,15 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/pause_menu.gd" id="1_script"]
 [ext_resource type="Shader" path="res://shaders/menu_blur.gdshader" id="2_blur"]
 [ext_resource type="Script" path="res://scripts/ui/screen_frame.gd" id="3_frame"]
-[ext_resource type="Script" path="res://scripts/ui/pause_card.gd" id="4_card"]
-[ext_resource type="Script" path="res://scripts/ui/confirm_band.gd" id="5_confirm"]
+[ext_resource type="Script" path="res://scripts/ui/confirm_box.gd" id="5_confirm"]
 [ext_resource type="Script" path="res://scripts/ui/option_scroll.gd" id="6_scroll"]
 
 [sub_resource type="ShaderMaterial" id="Blur"]
 shader = ExtResource("2_blur")
 shader_parameter/lod = 2.5
-shader_parameter/tint = Color(0.02, 0.027, 0.035, 0.72)
+shader_parameter/tint = Color(0.02, 0.027, 0.035, 0.5)
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
@@ -46,9 +45,21 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3_frame")
-title = "PAUSED"
+title = "Paused"
 
-[node name="MainPage" type="Control" parent="Root"]
+[node name="Stage" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -800.0
+offset_right = 800.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MainPage" type="Control" parent="Root/Stage"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -58,78 +69,54 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Card" type="Control" parent="Root/MainPage"]
+[node name="Match" type="Label" parent="Root/Stage/MainPage"]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("4_card")
-
-[node name="Pointer" type="Control" parent="Root/MainPage"]
-unique_name_in_owner = true
-visible = false
 layout_mode = 0
-offset_right = 12.0
-offset_bottom = 12.0
-mouse_filter = 2
+offset_left = 936.0
+offset_top = 40.0
+offset_right = 1536.0
+offset_bottom = 92.0
+theme_type_variation = &"Heading"
+horizontal_alignment = 2
+vertical_alignment = 1
 
-[node name="Menu" type="VBoxContainer" parent="Root/MainPage"]
+[node name="Menu" type="VBoxContainer" parent="Root/Stage/MainPage"]
 layout_mode = 0
 offset_left = 64.0
-offset_top = 150.0
+offset_top = 142.0
 offset_right = 424.0
-offset_bottom = 400.0
-theme_override_constants/separation = 4
+offset_bottom = 500.0
+theme_override_constants/separation = 8
 
-[node name="ResumeButton" type="Button" parent="Root/MainPage/Menu"]
+[node name="ResumeButton" type="Button" parent="Root/Stage/MainPage/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(360, 56)
 layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"RouteButton"
+mouse_default_cursor_shape = 2
 text = "RESUME"
-alignment = 0
 
-[node name="SettingsButton" type="Button" parent="Root/MainPage/Menu"]
+[node name="SettingsButton" type="Button" parent="Root/Stage/MainPage/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(360, 56)
 layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"RouteButton"
-text = "OPTIONS"
-alignment = 0
+mouse_default_cursor_shape = 2
+text = "SETTINGS"
 
-[node name="LeaveButton" type="Button" parent="Root/MainPage/Menu"]
+[node name="LeaveButton" type="Button" parent="Root/Stage/MainPage/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(360, 56)
 layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"RouteButton"
-text = "MAIN MENU"
-alignment = 0
+mouse_default_cursor_shape = 2
+text = "LEAVE MATCH"
 
-[node name="QuitButton" type="Button" parent="Root/MainPage/Menu"]
+[node name="QuitButton" type="Button" parent="Root/Stage/MainPage/Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(360, 56)
 layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"RouteButton"
+mouse_default_cursor_shape = 2
 text = "QUIT TO DESKTOP"
-alignment = 0
 
-[node name="RouteNote" type="Label" parent="Root/MainPage/Menu"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 52)
-layout_mode = 2
-theme_type_variation = &"OptionNote"
-vertical_alignment = 2
-autowrap_mode = 3
-
-[node name="SettingsPage" type="Control" parent="Root"]
+[node name="SettingsPage" type="Control" parent="Root/Stage"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -140,237 +127,113 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="TabRow" type="HBoxContainer" parent="Root/SettingsPage"]
+[node name="TabRow" type="HBoxContainer" parent="Root/Stage/SettingsPage"]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 64.0
-offset_top = 113.0
-offset_right = 1200.0
-offset_bottom = 155.0
-theme_override_constants/separation = 4
+offset_top = 108.0
+offset_right = 1536.0
+offset_bottom = 156.0
 
-[node name="PrevTab" type="Button" parent="Root/SettingsPage/TabRow"]
+[node name="PrevTab" type="Button" parent="Root/Stage/SettingsPage/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 42)
+custom_minimum_size = Vector2(68, 48)
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"OptionTabStub"
 
-[node name="Cap" type="HBoxContainer" parent="Root/SettingsPage/TabRow/PrevTab"]
+[node name="Cap" type="HBoxContainer" parent="Root/Stage/SettingsPage/TabRow/PrevTab"]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -26.0
-offset_top = -15.0
-offset_right = 26.0
-offset_bottom = 15.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-alignment = 1
 
-[node name="PrevKey" type="Label" parent="Root/SettingsPage/TabRow/PrevTab/Cap"]
+[node name="PrevKey" type="Label" parent="Root/Stage/SettingsPage/TabRow/PrevTab/Cap"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
 theme_type_variation = &"KeyCap"
 text = "PG UP"
 
-[node name="NextTab" type="Button" parent="Root/SettingsPage/TabRow"]
+[node name="NextTab" type="Button" parent="Root/Stage/SettingsPage/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 42)
+custom_minimum_size = Vector2(68, 48)
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"OptionTabStub"
 
-[node name="Cap" type="HBoxContainer" parent="Root/SettingsPage/TabRow/NextTab"]
+[node name="Cap" type="HBoxContainer" parent="Root/Stage/SettingsPage/TabRow/NextTab"]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -26.0
-offset_top = -15.0
-offset_right = 26.0
-offset_bottom = 15.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 alignment = 1
 
-[node name="NextKey" type="Label" parent="Root/SettingsPage/TabRow/NextTab/Cap"]
+[node name="NextKey" type="Label" parent="Root/Stage/SettingsPage/TabRow/NextTab/Cap"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
 theme_type_variation = &"KeyCap"
 text = "PG DN"
 
-[node name="Scroll" type="ScrollContainer" parent="Root/SettingsPage"]
+[node name="Scroll" type="ScrollContainer" parent="Root/Stage/SettingsPage"]
 unique_name_in_owner = true
-layout_mode = 0
-offset_left = 60.0
-offset_top = 172.0
-offset_right = 712.0
-offset_bottom = 838.0
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 64.0
+offset_top = 176.0
+offset_right = 944.0
+offset_bottom = -64.0
+grow_vertical = 2
 horizontal_scroll_mode = 0
 script = ExtResource("6_scroll")
 
-[node name="Gutter" type="MarginContainer" parent="Root/SettingsPage/Scroll"]
+[node name="Gutter" type="MarginContainer" parent="Root/Stage/SettingsPage/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 4
-theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 20
 theme_override_constants/margin_bottom = 8
 
-[node name="Sections" type="VBoxContainer" parent="Root/SettingsPage/Scroll/Gutter"]
+[node name="Sections" type="VBoxContainer" parent="Root/Stage/SettingsPage/Scroll/Gutter"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 5
 
-[node name="Info" type="VBoxContainer" parent="Root/SettingsPage"]
+[node name="Info" type="VBoxContainer" parent="Root/Stage/SettingsPage"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 772.0
-offset_top = 184.0
-offset_right = 1272.0
-offset_bottom = 600.0
+offset_left = 1000.0
+offset_top = 176.0
+offset_right = 1536.0
+offset_bottom = 700.0
 mouse_filter = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
-[node name="InfoTitle" type="Label" parent="Root/SettingsPage/Info"]
+[node name="InfoTitle" type="Label" parent="Root/Stage/SettingsPage/Info"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 0
 theme_type_variation = &"OptionInfoTitle"
+autowrap_mode = 3
 
-[node name="InfoText" type="Label" parent="Root/SettingsPage/Info"]
+[node name="InfoText" type="Label" parent="Root/Stage/SettingsPage/Info"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(480, 0)
 layout_mode = 2
-size_flags_horizontal = 0
 theme_type_variation = &"OptionInfoText"
 autowrap_mode = 3
 
-[node name="InfoDefault" type="Label" parent="Root/SettingsPage/Info"]
+[node name="InfoDefault" type="Label" parent="Root/Stage/SettingsPage/Info"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"OptionLock"
-
-[node name="Footer" type="HBoxContainer" parent="Root"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 36.0
-offset_top = -52.0
-offset_right = -40.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_constants/separation = 6
-
-[node name="SelectGroup" type="HBoxContainer" parent="Root/Footer"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="SelectKey" type="Label" parent="Root/Footer/SelectGroup"]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"KeyCap"
-theme_override_font_sizes/font_size = 16
-text = "ENTER"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="SelectHint" type="Label" parent="Root/Footer/SelectGroup"]
-layout_mode = 2
-size_flags_vertical = 4
 theme_type_variation = &"OptionNote"
-theme_override_colors/font_color = Color(0.956863, 0.964706, 0.972549, 0.9)
-text = "Select"
 
-[node name="SelectGap" type="Control" parent="Root/Footer/SelectGroup"]
-custom_minimum_size = Vector2(16, 0)
-layout_mode = 2
-
-[node name="BackKey" type="Label" parent="Root/Footer"]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"KeyCap"
-theme_override_font_sizes/font_size = 16
-text = "ESC"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BackButton" type="Button" parent="Root/Footer"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-focus_mode = 0
-theme_type_variation = &"PromptButton"
-text = "Resume"
-
-[node name="ResetGroup" type="HBoxContainer" parent="Root/Footer"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="ResetGap" type="Control" parent="Root/Footer/ResetGroup"]
-custom_minimum_size = Vector2(16, 0)
-layout_mode = 2
-
-[node name="ResetKey" type="Label" parent="Root/Footer/ResetGroup"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"KeyCap"
-theme_override_font_sizes/font_size = 16
-text = "R"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="ResetPrompt" type="Button" parent="Root/Footer/ResetGroup"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-focus_mode = 0
-theme_type_variation = &"PromptButton"
-text = "Reset to Default"
-
-[node name="FooterSpace" type="Control" parent="Root/Footer"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Hint" type="Label" parent="Root/Footer"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"FaintLabel"
-theme_override_font_sizes/font_size = 15
-
-[node name="HintGap" type="Control" parent="Root/Footer"]
-custom_minimum_size = Vector2(24, 0)
-layout_mode = 2
-
-[node name="Build" type="Label" parent="Root/Footer"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"FaintLabel"
-theme_override_font_sizes/font_size = 15
-text = "BUILD"
-
-[node name="Confirm" type="Control" parent="Root" node_paths=PackedStringArray("no_button", "yes_button", "question_label", "heading_label")]
+[node name="Confirm" type="Control" parent="Root"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -380,86 +243,3 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("5_confirm")
-no_button = NodePath("Choices/NoButton")
-yes_button = NodePath("Choices/ResetButton")
-question_label = NodePath("Question")
-heading_label = NodePath("Heading")
-
-[node name="Heading" type="Label" parent="Root/Confirm"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -100.0
-offset_top = 344.0
-offset_right = 100.0
-offset_bottom = 374.0
-grow_horizontal = 2
-theme_type_variation = &"LabelPlate"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Question" type="Label" parent="Root/Confirm"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 382.0
-offset_bottom = 418.0
-grow_horizontal = 2
-theme_type_variation = &"OptionHeading"
-theme_override_font_sizes/font_size = 22
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Choices" type="HBoxContainer" parent="Root/Confirm"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -134.0
-offset_top = 430.0
-offset_right = 134.0
-offset_bottom = 466.0
-grow_horizontal = 2
-theme_override_constants/separation = 8
-
-[node name="NoButton" type="Button" parent="Root/Confirm/Choices"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 36)
-layout_mode = 2
-theme_type_variation = &"ConfirmButton"
-text = "NO"
-
-[node name="ResetButton" type="Button" parent="Root/Confirm/Choices"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 36)
-layout_mode = 2
-theme_type_variation = &"ConfirmButton"
-text = "YES"
-
-[node name="BackPrompt" type="HBoxContainer" parent="Root/Confirm"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -60.0
-offset_top = 478.0
-offset_right = 60.0
-offset_bottom = 502.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="ConfirmKey" type="Label" parent="Root/Confirm/BackPrompt"]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"KeyCap"
-text = "ESC"
-
-[node name="ConfirmHint" type="Label" parent="Root/Confirm/BackPrompt"]
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"OptionNote"
-text = "Back"

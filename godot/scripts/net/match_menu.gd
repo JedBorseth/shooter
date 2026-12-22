@@ -1,45 +1,51 @@
 extends Control
-## The match menu (L, or D-pad up), full screen in Black Ops 3's frame
-## (`ScreenFrame`): the scene darkened from the left, the header with the
-## mode as its context and CREATE A CLASS as its title (the class's name while
-## editing it), and the black footer band with Close. Inside it,
-## Create-a-Class (`class_menu.gd`); in the
-## lobby the two teams on the right (`lobby_teams.gd`); and
-## bottom right, how many are ready and the Ready button. `tdm_hud.gd` opens
-## it and sets `mode_name` and `status`.
+## The class screen, full screen: the class list, loadout, and editor
+## (`class_menu.gd`) in the menus' frame. The title screen opens it from
+## Classes; in a match `tdm_hud.gd` opens it (L, or D-pad up), and in a
+## server's lobby it adds the two teams (`lobby_teams.gd`) and the Ready
+## button on the right.
+
+## Back out of the class list, or the class key: the owner puts us away.
+signal closed
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const ClassMenu := preload("res://scripts/net/class_menu.gd")
 const LobbyTeams := preload("res://scripts/net/lobby_teams.gd")
 const FooterKeys := preload("res://scripts/ui/footer_keys.gd")
 const BLUR: Shader = preload("res://shaders/menu_blur.gdshader")
 
+const TITLE := "Classes"
+
+## The match being played; null on the title screen.
 var client: NetClient
-var mode_name := "Team Deathmatch"
-## A line over the Ready button ("1 / 2 ready", "Applies from your next spawn").
-var status := ""
-## The Ready button shows (in the lobby).
-var ready_allowed := false
+## A line at the footer's right end ("Applies from your next spawn.").
+var status := "":
+	set(value):
+		if status != value:
+			status = value
+			if _status_label != null:
+				_status_label.text = value
+## The lobby's teams and Ready button show.
+var ready_allowed := false:
+	set(value):
+		if ready_allowed != value:
+			ready_allowed = value
+			_refresh()
 
 var class_menu: VBoxContainer
 var ready_button: Button
 var lobby_teams: Control
 
 var _frame: ScreenFrame
-var _stage: Control
 var _status_label: Label
-var _status_is_count := false
-var _close: Button
-var _footer: HBoxContainer
-var _select_hint: Label
-var _back_group: HBoxContainer
+var _select: Button
+var _back: Button
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# As behind the pause menu: the game (and the HUD over it) blurred and
-	# darkened toward ink, so nothing under the menu competes with it.
+	# The game behind it, blurred and darkened, so nothing under the menu
+	# competes with it.
 	var backdrop := ColorRect.new()
 	var blur := ShaderMaterial.new()
 	blur.shader = BLUR
@@ -48,138 +54,62 @@ func _ready() -> void:
 	add_child(backdrop)
 	_frame = ScreenFrame.new()
 	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_frame.title = "Create a class"
+	_frame.title = TITLE
 	add_child(_frame)
 	class_menu = ClassMenu.new()
 	class_menu.client = client
 	class_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(class_menu)
-	_stage = Control.new()
-	_stage.set_anchors_preset(Control.PRESET_CENTER)
-	_stage.offset_left = -MatchPaint.DESIGN.x / 2.0
-	_stage.offset_right = MatchPaint.DESIGN.x / 2.0
-	_stage.offset_top = -MatchPaint.DESIGN.y / 2.0
-	_stage.offset_bottom = MatchPaint.DESIGN.y / 2.0
-	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_stage)
+	var stage := ScreenFrame.stage()
+	add_child(stage)
 	lobby_teams = LobbyTeams.new()
 	lobby_teams.client = client
-	lobby_teams.position = Vector2(1220, 135)
-	_stage.add_child(lobby_teams)
-	_status_label = Label.new()
-	_status_label.add_theme_font_override("font", UiTheme.font(UiTheme.LABEL_LIGHT))
-	_status_label.add_theme_font_size_override("font_size", 18)
-	_status_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.85))
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	# Sat on the Ready button it counts toward.
-	_status_label.position = Vector2(1036, 756)
-	_status_label.size = Vector2(500, 28)
-	_stage.add_child(_status_label)
+	lobby_teams.position = Vector2(ClassMenu.RIGHT - LobbyTeams.WIDTH, ClassMenu.TOP)
+	stage.add_child(lobby_teams)
 	ready_button = Button.new()
 	ready_button.name = "Ready"
 	ready_button.text = "READY"
-	ready_button.theme_type_variation = &"FrontAction"
-	# As wide as Switch Team above it, where Save Class sits in the editor.
-	ready_button.position = Vector2(1220, 788)
-	ready_button.size = Vector2(316, 46)
-	_stage.add_child(ready_button)
-	_build_footer()
+	ready_button.position = Vector2(ClassMenu.RIGHT - LobbyTeams.WIDTH, ClassMenu.EDIT_Y)
+	ready_button.size = Vector2(LobbyTeams.WIDTH, ClassMenu.ACTION.y)
+	stage.add_child(ready_button)
+	var footer := FooterKeys.footer(stage)
+	_select = footer.prompt(&"ui_accept", "Equip")
+	_select.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back = footer.prompt(&"ui_cancel", "Back")
+	_back.name = "Back"
+	_back.pressed.connect(back)
+	_status_label = footer.note(status)
+	class_menu.view_changed.connect(_refresh)
+	_refresh()
+	if client == null:
+		class_menu.focus_first()
 
 
-## The lobby's ready count is a small tracked caps label sat 8 px above the
-## Ready button, as the other labels on the screen are; any other status
-## is a plain line in the row font.
-func _style_status(count: bool) -> void:
-	if count == _status_is_count:
+## Esc or B: out of the items, then the editor, then the menu.
+## Handled here first, so a text field cannot keep the key for itself.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or event.is_echo():
 		return
-	_status_is_count = count
-	if count:
-		var tracked := FontVariation.new()
-		tracked.base_font = UiTheme.font(UiTheme.LABEL)
-		tracked.spacing_glyph = 2
-		_status_label.add_theme_font_override("font", tracked)
-		_status_label.add_theme_font_size_override("font_size", 15)
-		_status_label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-		_status_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		_status_label.position.y = 752
+	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		back()
+
+
+func back() -> void:
+	if class_menu.editing():
+		class_menu.close_editor()
 	else:
-		_status_label.add_theme_font_override("font", UiTheme.font(UiTheme.LABEL_LIGHT))
-		_status_label.add_theme_font_size_override("font_size", 18)
-		_status_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.85))
-		_status_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		_status_label.position.y = 756
+		closed.emit()
 
 
-## Close was pressed: connect to it as to a Button's `pressed`.
-func close_pressed() -> Signal:
-	return _close.pressed
-
-
-func _process(_delta: float) -> void:
-	if not visible:
+## Matches the title, the lobby's side, and the prompts to what is open.
+func _refresh() -> void:
+	if class_menu == null or _back == null:
 		return
-	var editing: bool = class_menu.editing() and class_menu.editing_name() != ""
-	_frame.context = mode_name
-	# While editing, the class name is the title, typed in place over the
-	# frame's (which keeps its bracket and context).
-	_frame.title = class_menu.title_text() if editing else "Create a class"
-	if editing:
-		_frame.context = "Create a class  ·  " + mode_name
-	var picking: bool = class_menu.picker_open()
-	lobby_teams.set("hidden_by_menu", picking)
-	_status_label.text = status
-	_style_status(status.begins_with("PLAYERS READY"))
-	_status_label.visible = not picking
-	ready_button.visible = ready_allowed and not picking
-	_close.get_parent().visible = not editing
-	_select_hint.text = "Select" if class_menu.editing() else "Equip"
-	_back_group.visible = class_menu.editing()
-
-
-## The footer band's prompts, as on the pause menu: a key cap, then what it
-## does: Equip (Select while editing), Close, and Back while editing.
-func _build_footer() -> void:
-	_footer = HBoxContainer.new()
-	_footer.position = Vector2(36, 900.0 - ScreenFrame.FOOTER_HEIGHT)
-	_footer.size = Vector2(1000, ScreenFrame.FOOTER_HEIGHT)
-	_footer.add_theme_constant_override("separation", 26)
-	_stage.add_child(_footer)
-	var keys := FooterKeys.new()
-	add_child(keys)
-	var select_group := _prompt_group(keys, &"ui_accept")
-	_select_hint = Label.new()
-	_select_hint.theme_type_variation = &"OptionNote"
-	_select_hint.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.9))
-	_select_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	select_group.add_child(_select_hint)
-	var close_group := _prompt_group(keys, &"loadout")
-	_close = Button.new()
-	_close.name = "Close"
-	_close.text = "Close"
-	_close.focus_mode = Control.FOCUS_NONE
-	_close.theme_type_variation = &"PromptButton"
-	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	close_group.add_child(_close)
-	_back_group = _prompt_group(keys, &"ui_cancel")
-	var back := Label.new()
-	back.text = "Back"
-	back.theme_type_variation = &"OptionNote"
-	back.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.9))
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_back_group.add_child(back)
-
-
-## A footer group holding `action`'s key cap; the caller adds what it does.
-func _prompt_group(keys: Node, action: StringName) -> HBoxContainer:
-	var group := HBoxContainer.new()
-	group.add_theme_constant_override("separation", 10)
-	_footer.add_child(group)
-	var cap := Label.new()
-	cap.custom_minimum_size = Vector2(24, 24)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cap.theme_type_variation = &"KeyCap"
-	cap.add_theme_font_size_override("font_size", 16)
-	cap.text = Settings.key_label(action, false).to_upper()
-	group.add_child(cap)
-	keys.bind(cap, action)
-	return group
+	var editing: bool = class_menu.editing()
+	_frame.title = class_menu.title_text() if editing else TITLE
+	var lobby := ready_allowed and not editing
+	lobby_teams.visible = lobby
+	ready_button.visible = lobby
+	class_menu.beside_teams = lobby
+	_select.text = "Select" if editing else "Equip"

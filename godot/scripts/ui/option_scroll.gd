@@ -1,11 +1,11 @@
 extends ScrollContainer
-## The Options screen's list of rows. It keeps the focused row a row's height
+## The Settings screen's list of rows. It keeps the focused row a row's height
 ## clear of its top and bottom edges as a controller or the keys move down a
 ## long tab, and lays soft dark fades over an edge while more rows lie past
 ## it, so a long tab ends in a fade instead of a row cut through.
 
 ## How far from an edge the focused row stays.
-const MARGIN := 44.0
+const MARGIN := 50.0
 const FADE := 40.0
 
 var _fade_top: TextureRect

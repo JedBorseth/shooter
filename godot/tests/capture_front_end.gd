@@ -1,8 +1,8 @@
 extends SceneTree
-## Captures every front-end screen for design review: the title screen with
-## a few items focused, the match setup, a rule row changed off its default,
-## Join Server with recent servers and with an error,
-## the title's loading screen, and the connecting screen a join shows.
+## Captures every front-end screen for design review: the title screen with a
+## mode, a difficulty, and a button focused; Join Server with recent servers
+## and with an error; Classes and Settings as the title opens them; the
+## loading screen; and the connecting screen a join shows.
 ## Needs a GPU and a display (or Xvfb):
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --audio-driver Dummy --script res://tests/capture_front_end.gd
@@ -22,6 +22,8 @@ func _run() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
+	# The pointer out of the way: pointing at a button focuses it.
+	Input.warp_mouse(Vector2.ZERO)
 	await _title()
 	await _join()
 	await _connecting()
@@ -32,38 +34,31 @@ func _title() -> void:
 	var title := await _open("res://scenes/title_screen.tscn")
 	await _seconds(0.6)
 	await _shot("fe_01_title")
-	var menu := title.get_node("Margin/Layout/Menu")
-	(menu.get_node("LocalMatch") as Button).pressed.emit()
-	await _seconds(0.4)
-	await _shot("fe_02b_lobby")
-	(menu.get_node("GameMode") as Button).pressed.emit()
-	(menu.get_node("Domination") as Button).grab_focus()
-	await _seconds(0.4)
-	await _shot("fe_02c_game_mode")
-	title.call("_show_page", "root", "LocalMatch")
-
-	title.call("_open_setup", "hardpoint")
-	await _seconds(0.5)
-	await _shot("fe_03_setup_hardpoint")
-	var skill := title.get_node("TdmSetup").find_child("BotSkill", true, false) as Control
-	skill.grab_focus()
-	skill.call("choose", 2)
-	await _seconds(0.4)
-	await _shot("fe_04_setup_row_changed")
-	title.get_node("TdmSetup").emit_signal("back_requested")
+	(title.get("cards")["dom"] as Control).grab_focus()
+	await _seconds(0.2)
+	await _shot("fe_02_title_domination")
+	(title.get("skills")[2] as Control).grab_focus()
+	await _seconds(0.2)
+	await _shot("fe_03_title_difficulty")
+	(title.get("links")["settings"] as Control).grab_focus()
+	await _seconds(0.2)
+	await _shot("fe_04_title_settings")
+	title.call("open_classes")
+	await _seconds(0.6)
+	await _shot("fe_05_classes")
+	title.get_node("Classes").emit_signal("closed")
 	await _frames(5)
-	title.call("_open_setup", "snd")
-	await _seconds(0.5)
-	await _shot("fe_09_setup_snd")
-	title.get_node("TdmSetup").emit_signal("back_requested")
+	title.call("open_settings")
+	await _seconds(0.4)
+	await _shot("fe_06_settings")
+	title.get_node("PauseMenu").call("close")
 	await _frames(5)
-
 	title.call("_show_loading", "hardpoint", "breakwater")
-	title.get("_loading_screen").set("status", "Starting a local server")
 	await _seconds(1.2)
-	await _shot("fe_13_loading")
+	await _shot("fe_07_loading")
 	title.get("_loading_screen").queue_free()
 	title.set("_loading_screen", null)
+	title.call("_show_home", true)
 	await _frames(3)
 
 
@@ -75,16 +70,16 @@ func _join() -> void:
 	config.save(STORAGE)
 	load("res://scripts/join_server.gd").storage_path = STORAGE
 	var title := current_scene
-	title.call("_open_join")
+	title.call("open_join")
 	await _seconds(0.6)
-	await _shot("fe_10_join_server")
+	await _shot("fe_08_join_server")
 	var join := title.get_node("JoinServer")
 	join.call(
 		"show_error",
 		"No answer from 203.0.113.7:27015. Check the address, and that UDP port 27015 is open."
 	)
 	await _frames(5)
-	await _shot("fe_11_join_server_error")
+	await _shot("fe_09_join_server_error")
 	join.emit_signal("back_requested")
 	await _frames(5)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(STORAGE))
@@ -101,7 +96,7 @@ func _connecting() -> void:
 		if root.find_children("NetStatus", "CanvasLayer", true, false).size() > 0:
 			break
 	await _seconds(2.5)
-	await _shot("fe_12_connecting")
+	await _shot("fe_10_connecting")
 	net.call("leave", "")
 	await _seconds(1.0)
 

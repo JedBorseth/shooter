@@ -1,5 +1,5 @@
 extends RefCounted
-## The words on the Options screen: what each tab holds, and what each setting
+## The words on the Settings screen: what each tab holds, and what each setting
 ## does, for the description pane beside the list (`pause_menu.gd`).
 ##
 ## Load it with `preload`; everything here is constant.

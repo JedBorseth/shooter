@@ -1,393 +1,240 @@
 extends Control
-## The title screen, laid out as Black Ops 3's multiplayer menu: a header
-## with the game's name, a list of caps items on dark plates down the left
-## (the focused one a solid orange plate with a small pointer beside it), a
-## line under the list saying what the focused item does, a card in the
-## lower left showing where it leads, the player's name top right,
-## and a footer band of key prompts, all over a still of Breakwater darkened
-## from the left.
+## The title screen: one page. The three modes as cards, bot difficulty, and
+## Join Server, Classes, Settings, and Quit. Pressing a mode starts a match
+## against bots at once; the mode played last has focus and the difficulty
+## played last is chosen, so Enter at launch plays the same match again.
 ##
-## The list has three pages, pushed one over the other as Black Ops 2 and 3
-## push their menus (the header names the page, the footer offers Back):
-## - Multiplayer: Local Match, Join Server, Options, and Quit.
-## - Local Match, the lobby of a local match against bots, as Black Ops 3's
-##   local and custom games lobby: Start Game, Game Mode, and Setup Game, with
-##   the card showing the map and mode and the line the rules.
-## - Game Mode: the three modes; choosing one returns to the lobby on Start
-##   Game, as Black Ops does after a mode is picked.
-## Setup Game opens the mode's rules as a panel on the right; the lobby keeps
-## what was chosen there (and the mode) for Start Game, until the game quits.
-## The Join screen and Options take the whole screen.
-## Never preload a map or make one a scene dependency: launch is UI only.
+## Join Server, Classes, and Settings take the whole screen and come back
+## here. Never preload a map or make one a scene dependency: launch is UI only.
 
 const FooterKeys := preload("res://scripts/ui/footer_keys.gd")
-const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
 const LoadingScreen := preload("res://scripts/ui/loading_screen.gd")
-const TdmSetup := preload("res://scripts/tdm_setup.gd")
+const MatchOptions := preload("res://scripts/match_options.gd")
+const ModeCard := preload("res://scripts/ui/mode_card.gd")
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+
 const JOIN_PATH := "res://scenes/join_server.tscn"
-const BREAKWATER_PICTURE := "res://assets/ui/maps/breakwater.jpg"
-## The menu button for each local match mode.
-const SETUP_BUTTONS := {
-	"hardpoint": "Hardpoint",
-	"snd": "SearchAndDestroy",
-	"dom": "Domination",
-}
-## The items on each page of the list, top to bottom, and the page's header.
-const PAGES := {
-	"root": ["LocalMatch", "JoinServer", "Options", "Quit"],
-	"local": ["StartGame", "GameMode", "SetupGame"],
-	"modes": ["Hardpoint", "SearchAndDestroy", "Domination"],
-}
-## Each page's header: [title, context line above it].
-const PAGE_HEADERS := {
-	"root": ["Multiplayer", "Shooter"],
-	"local": ["Local Match", "Multiplayer"],
-	"modes": ["Game Mode", "Local match"],
-}
-## The page Back returns to from each page, and the item it focuses there.
-const PARENTS := {"local": ["root", "LocalMatch"], "modes": ["local", "GameMode"]}
-## Spacers shown on the Multiplayer page only.
-const ROOT_GAPS := ["SystemGap"]
-## Each item's kind, shown in the map card's header strip, and the line the
-## status shows. The lobby's items and the modes write their own.
-const ROUTES := {
-	"Hardpoint": ["OBJECTIVE", "Hold the moving zone to score."],
-	"Domination": ["OBJECTIVE", "Take and hold flags A, B, and C."],
-	"SearchAndDestroy": ["ONE LIFE", "Rounds with one life each."],
-	"LocalMatch": ["VS BOTS", "Play any mode against bots on this machine."],
-	"GameMode": ["", "Choose the mode to play."],
-	"SetupGame": ["", "Your name and how well the bots play."],
-	"JoinServer": ["BY IP", "Join a dedicated server by its address."],
-	"Options": ["", "Controls, video, audio, and gameplay."],
-	"Quit": ["", "Close the game."],
-}
-## What the map card shows for each item: [picture, header, plate, line].
-const CARDS := {
-	"JoinServer": [BREAKWATER_PICTURE, "ONLINE", "Dedicated server", "Join by address"],
-}
-## Where the focus pointer sits, left of the list's plates.
-const POINTER_X := 50.0
-## How bright a newly focused item flashes, and for how long.
-const FLASH := Color(1.6, 1.6, 1.6)
-const FLASH_TIME := 0.1
+const SETTINGS_PATH := "res://scenes/ui/pause_menu.tscn"
+## Loaded when opened: it reads every weapon's data.
+const CLASSES_PATH := "res://scripts/net/match_menu.gd"
 
-## The lobby's mode and each mode's rule choices (`TdmSetup.chosen_picks`),
-## kept in `Net.lobby` while the game runs so a match's end returns to the
-## same setup.
-var lobby_mode: String:
-	get:
-		return Net.lobby.get("mode", "hardpoint")
-	set(value):
-		Net.lobby["mode"] = value
-var lobby_picks: Dictionary:
-	get:
-		return Net.lobby.get_or_add("picks", {})
+const NAME := "SHOOTER"
+const LEFT := ScreenFrame.MARGIN_X
+const RIGHT := ScreenFrame.WIDTH - ScreenFrame.MARGIN_X
+## Three cards across, then a strip of buttons on the same columns.
+const GAP := 16.0
+const CARD := Vector2((RIGHT - LEFT - GAP * 2.0) / 3.0, 540.0)
+const CARD_TOP := 142.0
+const STRIP_TOP := 744.0
+const STRIP_HEIGHT := 56.0
+const STRIP_GAP := 8.0
 
-var _loading := false
-## The page of the list shown: "root", "local", or "modes".
-var _page := "root"
-var _tdm_setup: Node
+## The mode cards by mode id, the difficulty buttons in order, and the rest by
+## what they open ("join", "classes", "settings", "quit").
+var cards := {}
+var skills: Array[Button] = []
+var links := {}
+
+var _stage: Control
+var _message: Label
 var _loading_screen: Control
-var _pointer: Control
-
-@onready var _menu: Control = $Margin/Layout/Menu
-@onready var _status: Label = $Margin/Layout/Status
-@onready var _card: Control = $Margin/Layout/MapCard
+## Join Server, Classes, or Settings while one is open.
+var _page: Node
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_menu.get_node("LocalMatch").pressed.connect(_show_page.bind("local", "StartGame"))
-	_menu.get_node("StartGame").pressed.connect(_start_lobby)
-	_menu.get_node("GameMode").pressed.connect(_open_modes)
-	_menu.get_node("SetupGame").pressed.connect(func() -> void: _open_setup(lobby_mode))
-	%Options.pressed.connect(_open_options)
-	%Quit.pressed.connect(get_tree().quit)
-	for mode: String in SETUP_BUTTONS:
-		_menu.get_node(SETUP_BUTTONS[mode]).pressed.connect(_choose_mode.bind(mode))
-	_menu.get_node("JoinServer").pressed.connect(_open_join)
-	_pointer = Control.new()
-	_pointer.name = "Pointer"
-	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pointer.size = Vector2(12, 12)
-	_pointer.draw.connect(
-		func() -> void:
-			HudShapes.pointer(_pointer, Vector2(6, 6), 10.0, Vector2.RIGHT, UiTheme.ACCENT)
-	)
-	_pointer.hide()
-	add_child(_pointer)
-	for button: Button in _buttons():
-		button.focus_entered.connect(_on_focus.bind(button))
-		button.focus_exited.connect(_on_blur.bind(button))
-		button.mouse_entered.connect(_describe.bind(button))
-	if Net.return_to_lobby:
-		Net.return_to_lobby = false
-		_show_page("local", "StartGame")
-	else:
-		_show_page("root", "LocalMatch")
-	$Margin/Layout/Footer/Build.text = "Build %s" % GameBuild.label()
-	var footer_keys := FooterKeys.new()
-	footer_keys.name = "FooterKeys"
-	add_child(footer_keys)
-	footer_keys.bind($Margin/Layout/Footer/SelectKey, &"ui_accept")
-	footer_keys.bind($Margin/Layout/Footer/BackPrompt/BackKey, &"ui_cancel")
-	$Margin/Layout/Footer/BackPrompt/BackHint.pressed.connect(_go_back)
+	_stage = ScreenFrame.stage()
+	add_child(_stage)
+	_build()
+	_focus_last_mode()
+	var message := Net.join_message
+	Net.join_message = ""
 	# Back from a server (left, or the connection failed): straight to Join.
 	if Net.return_to_join:
-		var message := Net.join_message
 		Net.return_to_join = false
-		Net.join_message = ""
-		_open_join(message)
+		open_join(message)
+	else:
+		_message.text = message
 
 
-## Back (Escape, or B on a pad) leaves the lobby or the mode list for the
-## page under it. The setup panel, Options, and Join take their own Back.
-func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed(&"ui_cancel") or _loading:
+func _build() -> void:
+	var wordmark := Label.new()
+	wordmark.name = "Wordmark"
+	wordmark.text = NAME
+	wordmark.theme_type_variation = &"Wordmark"
+	wordmark.position = Vector2(LEFT - 3.0, 36.0)
+	_stage.add_child(wordmark)
+	# Why the last match ended, when it failed.
+	_message = Label.new()
+	_message.name = "Message"
+	_message.theme_type_variation = &"HintLabel"
+	_message.add_theme_color_override(&"font_color", UiTheme.TEXT)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_message.position = Vector2(LEFT + 400.0, 72.0)
+	_message.size = Vector2(RIGHT - LEFT - 400.0, 48.0)
+	_stage.add_child(_message)
+
+	for i in MatchOptions.MODES.size():
+		var mode: Dictionary = MatchOptions.MODES[i]
+		var card: Button = ModeCard.new()
+		card.name = String(mode.id).capitalize()
+		card.title = mode.name
+		card.line = mode.line
+		card.picture = load(mode.picture) as Texture2D
+		card.position = Vector2(LEFT + i * (CARD.x + GAP), CARD_TOP)
+		card.size = CARD
+		card.pressed.connect(play.bind(String(mode.id)))
+		_stage.add_child(card)
+		cards[mode.id] = card
+
+	var heading := Label.new()
+	heading.text = "BOT DIFFICULTY"
+	heading.theme_type_variation = &"SectionHeader"
+	heading.position = Vector2(LEFT, STRIP_TOP - 32.0)
+	_stage.add_child(heading)
+	var group := ButtonGroup.new()
+	var count := MatchOptions.BOT_SKILLS.size()
+	var width := (CARD.x - STRIP_GAP * (count - 1)) / count
+	for i in count:
+		var button := _strip_button(MatchOptions.BOT_SKILLS[i][0], LEFT, i, width)
+		button.theme_type_variation = &"SegmentButton"
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = i == Settings.bot_skill
+		button.pressed.connect(Settings.set_setting.bind(&"bot_skill", i))
+		skills.append(button)
+	var left := LEFT + CARD.x + GAP
+	var actions := {
+		"join": ["Join Server", open_join],
+		"classes": ["Classes", open_classes],
+		"settings": ["Settings", open_settings],
+		"quit": ["Quit", get_tree().quit],
+	}
+	width = (RIGHT - left - STRIP_GAP * (actions.size() - 1)) / actions.size()
+	for key: String in actions:
+		var button := _strip_button(actions[key][0], left, links.size(), width)
+		button.pressed.connect(actions[key][1])
+		links[key] = button
+	_wire_focus()
+
+	var footer := FooterKeys.footer(_stage)
+	footer.prompt(&"ui_accept", "Select").pressed.connect(_press_focused)
+	footer.note("Build %s" % GameBuild.label())
+
+
+func _strip_button(words: String, left: float, index: int, width: float) -> Button:
+	var button := Button.new()
+	button.name = words.to_pascal_case()
+	button.text = words.to_upper()
+	button.position = Vector2(left + index * (width + STRIP_GAP), STRIP_TOP)
+	button.size = Vector2(width, STRIP_HEIGHT)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_stage.add_child(button)
+	return button
+
+
+## Left and right run along a row and stop at its ends; down from a card
+## reaches what is under it.
+func _wire_focus() -> void:
+	var strip: Array[Button] = skills.duplicate()
+	strip.append_array(links.values())
+	for row: Array in [cards.values(), strip]:
+		for i in row.size():
+			var button: Button = row[i]
+			button.focus_neighbor_left = button.get_path_to(row[maxi(i - 1, 0)])
+			button.focus_neighbor_right = button.get_path_to(row[mini(i + 1, row.size() - 1)])
+	var under: Array = [skills[0], links["join"], links["settings"]]
+	for i in cards.size():
+		var card: Button = cards.values()[i]
+		card.focus_neighbor_bottom = card.get_path_to(under[i])
+		card.focus_neighbor_top = ^"."
+	for button in strip:
+		button.focus_neighbor_bottom = ^"."
+
+
+func _focus_last_mode() -> void:
+	(cards[MatchOptions.known(Settings.last_mode)] as Button).grab_focus()
+
+
+## The footer's Select, for the mouse: presses whatever has focus.
+func _press_focused() -> void:
+	var focused := get_viewport().gui_get_focus_owner() as BaseButton
+	if focused != null and _page == null:
+		if focused.toggle_mode:
+			focused.button_pressed = true
+		focused.pressed.emit()
+
+
+## Starts a match of `mode` against bots and remembers it for next time.
+func play(mode: String) -> void:
+	if _loading_screen != null:
 		return
-	if _tdm_setup == null and $Margin.visible and PARENTS.has(_page):
-		get_viewport().set_input_as_handled()
-		_go_back()
-
-
-## The footer's Back: closes the setup panel, else goes up a page.
-func _go_back() -> void:
-	if _tdm_setup != null:
-		_close_tdm()
-	elif PARENTS.has(_page):
-		_show_page(PARENTS[_page][0], PARENTS[_page][1])
-
-
-## Shows `page`'s items, header, and footer, and focuses `focus`.
-func _show_page(page: String, focus: String) -> void:
-	_page = page
-	for node: Node in _menu.get_children():
-		var item := node as Control
-		if node is Button:
-			item.visible = PAGES[page].has(String(node.name))
-		else:
-			item.visible = page == "root" and ROOT_GAPS.has(String(node.name))
-	# On the mode list, the lobby's mode wears the dark orange plate.
-	_set_current(SETUP_BUTTONS[lobby_mode] if page == "modes" else "")
-	_show_setup_chrome(false)
-	(_menu.get_node(focus) as Button).grab_focus()
-
-
-func _open_modes() -> void:
-	_show_page("modes", SETUP_BUTTONS[lobby_mode])
-
-
-## Makes `mode` the lobby's and returns to the lobby on Start Game.
-func _choose_mode(mode: String) -> void:
-	lobby_mode = mode
-	_show_page("local", "StartGame")
-
-
-## Starts the lobby's match with its kept rules.
-func _start_lobby() -> void:
-	if _loading:
-		return
-	_start_tdm(TdmSetup.options_for(lobby_mode, lobby_picks.get(lobby_mode, {})))
-
-
-## Every button on the title menu, top to bottom.
-func _buttons() -> Array[Button]:
-	var buttons: Array[Button] = []
-	for node in _menu.find_children("*", "Button", true, false):
-		buttons.append(node as Button)
-	return buttons
-
-
-func _on_focus(button: Button) -> void:
-	_describe(button)
-	# The focus swap is instant; the new plate flashes brighter for a moment.
-	button.self_modulate = FLASH
-	create_tween().tween_property(button, "self_modulate", Color.WHITE, FLASH_TIME)
-	_place_pointer.call_deferred(button)
-
-
-func _on_blur(_button: Button) -> void:
-	_pointer.hide()
-
-
-func _place_pointer(button: Button) -> void:
-	if not button.has_focus() or not button.is_visible_in_tree():
-		return
-	var rect := button.get_global_rect()
-	_pointer.position = Vector2(POINTER_X - 6.0, rect.get_center().y - 6.0)
-	_pointer.show()
-
-
-## Shows what the focused or hovered route does, unless something is loading.
-func _describe(button: Button) -> void:
-	if _loading:
-		return
-	var key := String(button.name)
-	var route: Array = ROUTES.get(key, ["", ""])
-	_status.text = route[1]
-	if key in ["LocalMatch", "StartGame", "GameMode", "SetupGame"]:
-		_show_lobby_card(key == "LocalMatch")
-		if key == "StartGame":
-			_status.text = TdmSetup.summary(lobby_picks.get(lobby_mode, {}))
-		elif key == "GameMode":
-			_status.text = "Choose the mode to play. Now: %s." % TdmSetup.MODE_NAMES[lobby_mode]
-	elif CARDS.has(key):
-		var card: Array = CARDS[key]
-		_card.call(&"show_card", card[0], "%s  ·  %s" % [card[1], route[0]], card[2], card[3])
-	elif SETUP_BUTTONS.values().has(key):
-		_card.call(
-			&"show_card", BREAKWATER_PICTURE, "VS BOTS  ·  %s" % route[0], "Breakwater", button.text
-		)
-
-
-## The card for the lobby: the map its match is on, and its mode; `kind`
-## names the mode's kind in the header strip, else "VS BOTS" alone.
-func _show_lobby_card(kind: bool) -> void:
-	var header := "VS BOTS"
-	if kind:
-		header += "  ·  %s" % ROUTES[SETUP_BUTTONS[lobby_mode]][0]
-	_card.call(
-		&"show_card", TdmSetup.MAP[2], header, TdmSetup.MAP[0], TdmSetup.MODE_NAMES[lobby_mode]
-	)
-
-
-## Hides the menu's own chrome while a full-screen page covers it.
-func _show_chrome(show: bool) -> void:
-	for node: CanvasItem in [$Frame, $PlayerCard, $Margin]:
-		node.visible = show
-	if not show:
-		_pointer.hide()
-
-
-func _open_options() -> void:
-	if _loading:
-		return
-	_close_tdm(false)
-	var options := (load("res://scenes/ui/pause_menu.tscn") as PackedScene).instantiate()
-	options.title_menu = true
-	_show_chrome(false)
-	add_child(options)
-	options.closed.connect(
-		func() -> void:
-			options.queue_free()
-			_show_chrome(true)
-			%Options.grab_focus()
-	)
-	options.open_options()
-
-
-func _open_join(message := "") -> void:
-	if _loading:
-		return
-	var scene := load(JOIN_PATH) as PackedScene
-	if scene == null:
-		_status.text = "Unable to open Join Server."
-		return
-	_close_tdm(false)
-	var join := scene.instantiate()
-	_show_chrome(false)
-	add_child(join)
-	if message != "":
-		join.show_error(message)
-	join.back_requested.connect(
-		func() -> void:
-			join.queue_free()
-			_show_chrome(true)
-			_show_page("root", "JoinServer")
-	)
-
-
-## Makes `mode` ("hardpoint", "snd", or "dom") the lobby's and opens its
-## setup, with the choices kept for it, as a panel beside the lobby's list,
-## closing any panel already open.
-func _open_setup(mode: String) -> void:
-	if _loading:
-		return
-	_close_tdm(false)
-	lobby_mode = mode
-	if _page != "local":
-		_show_page("local", "SetupGame")
-	var setup := Control.new()
-	setup.set_script(TdmSetup)
-	setup.set("mode", mode)
-	setup.set("picks", lobby_picks.get(mode, {}))
-	setup.name = "TdmSetup"
-	_tdm_setup = setup
-	_set_current("SetupGame")
-	add_child(setup)
-	move_child(setup, _pointer.get_index())
-	_show_setup_chrome(true, TdmSetup.MODE_NAMES[mode])
-	setup.back_requested.connect(_close_tdm)
-	setup.start_requested.connect(_start_tdm)
-
-
-## Closes the match setup panel, if open, keeping its choices for the lobby,
-## and focuses Setup Game.
-func _close_tdm(refocus := true) -> void:
-	if _tdm_setup == null:
-		return
-	lobby_picks[lobby_mode] = _tdm_setup.call(&"chosen_picks")
-	_tdm_setup.queue_free()
-	# Free the name now, so a panel opened this frame can take it.
-	remove_child(_tdm_setup)
-	_tdm_setup = null
-	_set_current("")
-	_show_setup_chrome(false)
-	if refocus:
-		(_menu.get_node("SetupGame") as Button).grab_focus()
-
-
-## While a match setup is open, the header names its mode (a Black Ops 3
-## screen push), the list dims behind it but for the open item, the footer
-## offers Back, and the line and card under the list step aside (the panel
-## shows the map and describes the focused row).
-func _show_setup_chrome(open: bool, mode_name := "") -> void:
-	$Frame.set("title", mode_name if open else PAGE_HEADERS[_page][0])
-	$Frame.set("context", "Local match  ·  vs bots" if open else PAGE_HEADERS[_page][1])
-	_card.visible = not open
-	_status.visible = not open
-	for node: Node in _menu.get_children():
-		if node is Button:
-			var current := (node as Button).theme_type_variation == &"FrontMenuItemCurrent"
-			(node as Button).modulate.a = 0.45 if open and not current else 1.0
-	$Margin/Layout/Footer/BackPrompt.visible = open or PARENTS.has(_page)
-
-
-## Marks item `button_name` as the open or chosen one (a dark orange
-## plate); "" clears it.
-func _set_current(button_name: String) -> void:
-	for button in _buttons():
-		button.theme_type_variation = (
-			&"FrontMenuItemCurrent" if String(button.name) == button_name else &"FrontMenuItem"
-		)
-
-
-func _start_tdm(options: Dictionary) -> void:
-	_close_tdm(false)
-	_loading = true
-	_set_buttons_disabled(true)
-	_status.text = "Starting a local server…"
-	_show_loading(String(options.mode), String(options.map))
-	_loading_screen.set("status", "Starting a local server")
+	Settings.set_setting(&"last_mode", mode)
+	Settings.flush()
+	var options := MatchOptions.options(mode, Settings.bot_skill)
+	_show_loading(mode, String(options.map))
 	# Let the loading screen draw before the map loads.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for i in 3:
+		await get_tree().process_frame
 	Net.start_local_match(options)
 
 
-## Covers the menu with the loading screen for `mode` on `map`.
+## Covers the menu with the loading screen for `mode` on `map`. Nothing under
+## it draws or takes input.
 func _show_loading(mode: String, map: String) -> void:
-	if _loading_screen != null:
-		return
 	_loading_screen = LoadingScreen.new()
 	_loading_screen.name = "LoadingScreen"
 	_loading_screen.set("map", map)
 	_loading_screen.set("mode", mode)
+	_loading_screen.set("status", "Starting the match")
+	_show_home(false)
 	add_child(_loading_screen)
 
 
-func _set_buttons_disabled(disabled: bool) -> void:
-	for button in _buttons():
-		button.disabled = disabled
+## Hides this page while another covers it.
+func _show_home(shown: bool) -> void:
+	$Frame.visible = shown
+	_stage.visible = shown
+
+
+func open_settings() -> void:
+	var menu := (load(SETTINGS_PATH) as PackedScene).instantiate()
+	menu.title_menu = true
+	_open_page(menu, "settings", menu.closed)
+	menu.open_options()
+
+
+func open_classes() -> void:
+	var menu: Control = (load(CLASSES_PATH) as GDScript).new()
+	menu.name = "Classes"
+	_open_page(menu, "classes", menu.closed)
+
+
+## Opens Join Server; `message` says why a join failed.
+func open_join(message := "") -> void:
+	var join := (load(JOIN_PATH) as PackedScene).instantiate()
+	_open_page(join, "join", join.back_requested)
+	if message != "":
+		join.show_error(message)
+
+
+## Shows `page` in place of this one until `closed` fires, then focuses the
+## button that opened it.
+func _open_page(page: Node, link: String, closed: Signal) -> void:
+	if _page != null or _loading_screen != null:
+		page.free()
+		return
+	_page = page
+	_message.text = ""
+	_show_home(false)
+	add_child(page)
+	closed.connect(
+		func() -> void:
+			_page = null
+			page.queue_free()
+			_show_home(true)
+			(links[link] as Button).grab_focus(),
+		CONNECT_ONE_SHOT
+	)

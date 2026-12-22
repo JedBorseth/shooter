@@ -1,26 +1,21 @@
 extends Control
-## The lobby's two teams, right of Create-a-Class in the match menu
-## (`match_menu.gd`), for the team swap, in Black Ops 3's lobby grammar: each
-## team under its mark and its name on a light label plate with the head
-## count, then a row per player on a see-through plate tinted with the team's
-## colour (ours first; our own name in yellow), bots tagged, and a yellow
-## READY tag once a player is ready (bots always are), NOT READY outlined
-## until then; Switch team under them. Shown only in the
-## lobby; refreshed twice a second while shown.
+## A server lobby's two teams, right of the class list (`match_menu.gd`):
+## each side's name and head count in its colour, ours first, then a row per
+## player with a tick once they are ready (bots always are), our own name in
+## yellow; Switch Team under them. Refreshed twice a second while shown.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-const MatchPaint := preload("res://scripts/ui/match_paint.gd")
+const Scoreboard := preload("res://scripts/net/scoreboard.gd")
 ## The list's width.
 const WIDTH := 316.0
-const ROW_PITCH := 32.0
+const ROW_PITCH := 34.0
 ## The height a team's rows may take, at most, before they tighten.
 const ROWS_HEIGHT := 200.0
+const SWITCH_Y := 586.0
 
 var client: NetClient
-## Set by the menu while the right side shows items instead.
-var hidden_by_menu := false
 
 var _switch: Button
 var _wait := 0.0
@@ -35,19 +30,14 @@ func _ready() -> void:
 	_switch = Button.new()
 	_switch.name = "SwitchTeam"
 	_switch.text = "SWITCH TEAM"
-	_switch.theme_type_variation = &"FrontAction"
-	_switch.size = Vector2(WIDTH, 40)
+	_switch.position = Vector2(0, SWITCH_Y)
+	_switch.size = Vector2(WIDTH, 48)
 	_switch.pressed.connect(func() -> void: client.switch_team())
 	add_child(_switch)
 
 
 func _process(delta: float) -> void:
-	if client == null or not is_instance_valid(client):
-		visible = false
-		return
-	var info := client.match_info()
-	visible = (String(info.get("phase", "")) == "lobby" and not hidden_by_menu)
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or client == null or not is_instance_valid(client):
 		return
 	_wait -= delta
 	if _wait > 0.0:
@@ -81,83 +71,48 @@ func refresh() -> void:
 
 
 func _draw() -> void:
-	var y := 0.0
-	Paint.text(self, Paint.LABEL, "LOBBY", Vector2(0, 15), 14, UiTheme.TEXT_DIM, 1.2)
-	y = 26.0
-	# Big teams tighten their rows so Switch Team stays clear of the ready
-	# line under the list.
+	# Big teams tighten their rows so both fit over Switch Team.
 	var most := 1
 	for team: Dictionary in _teams:
 		most = maxi(most, (team.rows as Array).size())
-	var pitch := clampf(ROWS_HEIGHT / most, 22.0, ROW_PITCH)
+	var pitch := clampf(ROWS_HEIGHT / most, 26.0, ROW_PITCH)
+	var y := 0.0
 	for team: Dictionary in _teams:
-		y = _draw_team(team, y, pitch) + 18.0
-	_switch.position = Vector2(0, y)
+		y = _draw_team(team, y, pitch) + 26.0
+	Paint.text(
+		self,
+		Paint.LABEL_LIGHT,
+		Scoreboard.ready_count(client.roster()),
+		Vector2(0, SWITCH_Y - 14.0),
+		19,
+		UiTheme.TEXT_DIM
+	)
 
 
 func _draw_team(team: Dictionary, y: float, pitch: float) -> float:
 	var ours: bool = team.ours
 	var colour := TeamColours.of(ours)
 	var rows: Array = team.rows
-	MatchPaint.team_mark(self, Vector2(20, y + 18.0), 36.0, int(team.team), colour)
-	# The side's name on a light plate in tracked caps, as on the scoreboard
-	# and the loading screen.
-	var label := "YOUR TEAM" if ours else "ENEMY"
-	var plate_w := Paint.text_width(Paint.LABEL, label, 19, 3.0) + 16.0
-	draw_rect(Rect2(46, y + 4.0, plate_w, 28.0), UiTheme.LABEL_BOX)
-	Paint.text(self, Paint.LABEL, label, Vector2(54, y + 25.0), 19, UiTheme.LABEL_INK, 3.0, false)
 	Paint.text(
-		self,
-		Paint.LABEL_LIGHT,
-		"%d players" % rows.size(),
-		Vector2(46 + plate_w + 12.0, y + 25.0),
-		17,
-		UiTheme.TEXT_DIM
+		self, Paint.LABEL, "YOUR TEAM" if ours else "ENEMY", Vector2(0, y + 17.0), 20, colour
 	)
-	y += 44.0
+	Paint.text_right(
+		self, Paint.LABEL, str(rows.size()), Vector2(WIDTH, y + 17.0), 20, UiTheme.TEXT_DIM
+	)
+	draw_rect(Rect2(0, y + 24.0, WIDTH, 2), colour)
+	y += 28.0
 	for row: Dictionary in rows:
-		var row_h := pitch - 2.0
-		var rect := Rect2(0, y, WIDTH, row_h)
-		draw_rect(rect, Color(colour.darkened(0.8), 0.85))
-		draw_rect(Rect2(0, y, 3, row_h), Color(colour, 0.8))
-		var me: bool = row.me
-		var font_size := 19 if row_h >= 26.0 else 17
-		var baseline := y + row_h / 2.0 + font_size * 0.36
-		var ink := MatchPaint.SELF_ROW if me else UiTheme.TEXT
-		var name: String = row.name
-		var name_w := Paint.text(
-			self, Paint.LABEL_LIGHT, name, Vector2(14, baseline), font_size, ink
-		)
-		# A bot named "Bot 3" needs no tag saying so.
-		if row.bot and not name.begins_with("Bot"):
-			Paint.text(
-				self,
-				Paint.LABEL,
-				"BOT",
-				Vector2(14 + name_w + 10.0, baseline - 1.0),
-				13,
-				UiTheme.TEXT_DIM,
-				1.2
-			)
-		# READY on a yellow tag; a player still choosing, NOT READY outlined
-		# in grey, so every row says where it stands.
-		var word := "READY" if row.ready else "NOT READY"
-		var tag_w := Paint.text_width(Paint.LABEL, word, 13, 1.5) + 12.0
-		var tag := Rect2(WIDTH - tag_w - 8.0, y + (row_h - 19.0) / 2.0, tag_w, 19.0)
+		draw_rect(Rect2(0, y, WIDTH, pitch - 2.0), UiTheme.PLATE)
+		var baseline := y + pitch / 2.0 + 6.0
+		var ink := UiTheme.SELF if row.me else (UiTheme.TEXT if row.ready else UiTheme.TEXT_DIM)
+		Paint.text(self, Paint.LABEL_LIGHT, row.name, Vector2(12, baseline), 20, ink)
 		if row.ready:
-			draw_rect(tag, UiTheme.READY)
-		else:
-			draw_rect(tag, Color(0, 0, 0, 0.45))
-			draw_rect(tag.grow(-0.5), Color(UiTheme.TEXT, 0.7), false, 1.0)
-		Paint.text(
-			self,
-			Paint.LABEL,
-			word,
-			Vector2(tag.position.x + 6.0, tag.position.y + 15.0),
-			13,
-			UiTheme.READY_INK if row.ready else Color(UiTheme.TEXT, 0.8),
-			1.5,
-			false
-		)
+			var at := Vector2(WIDTH - 28.0, y + pitch / 2.0 - 7.0)
+			draw_polyline(
+				PackedVector2Array([at + Vector2(0, 6), at + Vector2(5, 11), at + Vector2(14, 1)]),
+				UiTheme.TEXT,
+				2.0,
+				true
+			)
 		y += pitch
 	return y

@@ -62,7 +62,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 - [ ] The mode views' top-centre strips under HUD size and opacity (they draw world markers on the same layer, so they need splitting first; `Settings.fit_hud`).
 - [ ] Custom team colours by hue, as Black Ops 6 offers, and the colour-blind palettes on the soldiers' 3D team bands.
 - [ ] Controller button remapping (Call of Duty's custom layouts and presets such as Tactical and Bumper Jumper). Only keyboard and mouse rebind today.
-- [ ] The match menu's Ready and Close buttons fall below the screen at 1600x900 when the class list is long (the lobby panel's Ready covers the lobby).
 
 ## Netcode and server checks
 - [ ] Re-measure the bandwidth figures in [docs/netcode.md](docs/netcode.md) with `godot/tests/bandwidth_test.gd`: they predate the radar messages.

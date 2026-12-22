@@ -26,7 +26,7 @@ var _fixed_cells: Dictionary[StringName, TextureRect] = {}
 func build(menu: Node, section: VBoxContainer) -> void:
 	menu.call(&"_add_heading", section, "Controller layout", false)
 	# It opens the tab whenever it shows, so it takes the first heading's gap.
-	(section.get_child(-1) as Control).custom_minimum_size.y = 34
+	(section.get_child(-1) as Control).custom_minimum_size.y = 28
 	var layouts := ControllerLayouts.layout_names()
 	menu.call(&"_add_choice", section, &"button_layout", "Button layout", layouts)
 	var sticks := ControllerLayouts.STICK_LAYOUTS

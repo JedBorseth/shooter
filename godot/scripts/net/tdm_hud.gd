@@ -13,8 +13,9 @@ extends CanvasLayer
 ## - the countdown and results banners, and the loadout hint under the death
 ##   card (`match_banner.gd`);
 ## - chat, bottom left: Enter to talk to everyone, Y to your team;
-## - the class menu (L, or D-pad up; `class_menu.gd`), which also holds the
-##   Ready button in the lobby. It opens by itself when we join a lobby. A
+## - the class screen (L, or D-pad up; `match_menu.gd`), which also holds the
+##   Ready button in a server's lobby and opens by itself when we join one. A
+##   match on this machine has nobody to wait for, so it is ready at once. A
 ##   new class applies from the next spawn (in Search and Destroy, at once
 ##   during a round's freeze).
 ##
@@ -53,6 +54,7 @@ var _overlay: Control
 var _feed: Control
 var _board: Control
 var _menu: Control
+var _menu_layer: CanvasLayer
 ## Create-a-Class: the class list and editor (`class_menu.gd`).
 var _class_menu: VBoxContainer
 ## Seconds of results seen (outside the final killcam), for the team strip.
@@ -92,25 +94,21 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				open_chat(action == &"team_chat")
 				return
-	if event.is_action_pressed(&"loadout"):
+	# In the menu the D-pad moves focus, so only the keyboard's key closes it.
+	if event.is_action_pressed(&"loadout") and not (_menu.visible and _from_pad(event)):
 		get_viewport().set_input_as_handled()
 		_set_menu_open(not _menu.visible)
-	elif (
-		_menu.visible
-		and (event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"))
-	):
-		get_viewport().set_input_as_handled()
-		# Back leaves the class editor first, without saving.
-		if _class_menu.editing():
-			_class_menu.close_editor()
-		else:
-			_set_menu_open(false)
+
+
+static func _from_pad(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
 
 
 func _process(delta: float) -> void:
 	# A killcam has its own overlay; the match HUD comes back after it (the
 	# results board after the final killcam, as in Call of Duty).
 	_root.visible = _joined() and not client.in_killcam()
+	_menu_layer.visible = _root.visible
 	if not _root.visible:
 		return
 	var info := client.match_info()
@@ -144,12 +142,15 @@ func _process(delta: float) -> void:
 		_score.mode = "ROUND %d" % round.number if round.number > 0 else _score.mode
 	_update_banner(phase, info)
 	_age_callout(delta)
-	_menu.mode_name = String(info.get("mode_name", "Team Deathmatch"))
 	_age_chat(delta)
 
 	if phase == "lobby" and not _opened_for_lobby:
 		_opened_for_lobby = true
-		_set_menu_open(true)
+		if Net.is_local_match():
+			# Nobody to wait for: the title screen's Play goes straight in.
+			_toggle_ready()
+		else:
+			_set_menu_open(true)
 	_menu.ready_allowed = phase == "lobby"
 
 	var results := phase == "ended"
@@ -182,15 +183,12 @@ func _process(delta: float) -> void:
 	var key := Settings.prompt_key(&"loadout")
 	_overlay.hint = ""
 	if phase == "lobby":
-		if show_hint:
+		if show_hint and not Net.is_local_match():
 			_overlay.hint = (
 				"[%s] Pick a class and ready  ·  %s"
 				% [key, Scoreboard.ready_count(client.roster())]
 			)
-		# Above the Ready button, in caps beside the caps READY tags.
-		_menu.status = (
-			"PLAYERS READY  " + Scoreboard.ready_count(client.roster()).get_slice(" ready", 0)
-		)
+		_menu.status = ""
 	else:
 		if show_hint:
 			_overlay.hint = "[%s] Pick a class for your next spawn" % key
@@ -635,13 +633,16 @@ func _build_board() -> void:
 
 
 func _build_menu() -> void:
-	# Full screen: Create-a-Class, the lobby's teams,
-	# and Ready (`match_menu.gd`).
+	# On its own layer, over every mode's HUD and under the pause menu.
+	_menu_layer = CanvasLayer.new()
+	_menu_layer.name = "MenuLayer"
+	_menu_layer.layer = 9
+	add_child(_menu_layer)
 	_menu = MatchMenu.new()
 	_menu.client = client
 	_menu.visible = false
-	_root.add_child(_menu)
+	_menu_layer.add_child(_menu)
 	_class_menu = _menu.class_menu
 	_ready_button = _menu.ready_button
 	_ready_button.pressed.connect(_toggle_ready)
-	_menu.close_pressed().connect(_set_menu_open.bind(false))
+	_menu.closed.connect(_set_menu_open.bind(false))
