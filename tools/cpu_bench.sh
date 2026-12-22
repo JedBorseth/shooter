@@ -30,7 +30,11 @@ elif [[ -d /dev/shm ]]; then
 	trap 'rm -rf "$data"' EXIT
 	export XDG_DATA_HOME="$data" __GL_SHADER_DISK_CACHE_PATH="$data"
 fi
-cmd=(godot --path "$repo/godot" --resolution 1920x1080 --audio-driver Dummy
+# Without a sound card Godot's dummy driver mixes 93 ms of sound at once, holding
+# the audio lock for 5 to 18 ms, and the frame waits for it (mixer_fence.gd): a
+# hitch about nine times a second that no player has. CPU_BENCH_AUDIO names a
+# real driver (ALSA, PulseAudio), whose small mixes never hold a frame up.
+cmd=(godot --path "$repo/godot" --resolution 1920x1080 --audio-driver "${CPU_BENCH_AUDIO:-Dummy}"
 	--script res://tests/cpu_bench.gd -- "${args[@]}")
 if [[ -z "${DISPLAY:-}" ]]; then
 	cmd=(xvfb-run -a -s "-screen 0 1920x1080x24" "${cmd[@]}")
