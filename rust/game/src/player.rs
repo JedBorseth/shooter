@@ -1698,7 +1698,13 @@ impl FpsPlayer {
         } else {
             None
         };
-        let attacking = fire || melee || self.state.combat.meleeing();
+        // A burst goes on, and a pull may still be waiting for the weapon,
+        // after the trigger is let go: those shots need the latest view too.
+        let attacking = fire
+            || melee
+            || self.state.combat.meleeing()
+            || self.state.combat.burst_left > 0
+            || self.state.combat.pull > 0.0;
 
         let input = PlayerInput {
             wish: Vec2::new(wish.x, forward),

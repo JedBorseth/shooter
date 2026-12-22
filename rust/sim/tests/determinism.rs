@@ -250,10 +250,11 @@ fn press_aim_changes_no_state() {
 // Weapon tuning, round 5: recent ranked play's times to kill, and recoil with
 // only a trace of variation (protocol 102).
 // Movement, round 4: Modern Warfare 4's ground speeds (protocol 103).
-const REFERENCE_HASH: u64 = 0x06dc_4213_d50d_690b;
+// Trigger: a pull waits for the weapon to be ready (protocol 104).
+const REFERENCE_HASH: u64 = 0xbd57_b231_3706_633e;
 /// The same for every shot's view angles and aim offset (sub-tick press aims
 /// included).
-const SHOT_REFERENCE_HASH: u64 = 0x9b63_0de2_b9ec_f29c;
+const SHOT_REFERENCE_HASH: u64 = 0x258f_f162_426e_a888;
 
 #[test]
 fn state_matches_the_reference_on_every_platform() {

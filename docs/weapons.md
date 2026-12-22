@@ -184,6 +184,23 @@ zoom slightly; it never moves the centre.
   1.7 s, M870 1.35 s, SG-12 1.3 s, DM-7 1.3 s, M40 1.4 s, M1911 0.8 s, BP-9
   0.85 s, RL-4 1.3 s. A switch away during a first raise ends it.
 - A burst in progress is dropped by a reload, a sprint, or a switch.
+- **A trigger pull is never thrown away** (`CombatState::pull`). One the weapon
+  cannot act on yet is remembered for 0.32 s and fired on the first tick it
+  can be: between shots, during a draw, a bolt or pump, or at the end of a
+  reload. Out of a sprint it waits for the weapon to come up, however long
+  that is, and a trigger still held waits too. One pull fires one shot or one
+  burst; the fire rate is the same. A reload or a switch pressed after a tap
+  cancels it, and a remembered shot goes where the player aims when it fires.
+  0.32 s is the longest wait between two pulls of a weapon without a bolt (the
+  BP-9, 0.31 s), so clicking faster than a weapon fires is never slower than
+  clicking in time. The bolt remembers the second half of its cycle (0.53 s),
+  so a double click does not send a second round a second later: clicking an
+  M40 a little too fast can cost it up to 7% of its rate. Modern Warfare 4 has
+  the fault this avoids, and Infinity Ward lists it as a bug ("intermittent
+  delays to firing semi-auto weapons",
+  [Timesaver](https://timesaver.gg/blog/mw4-semi-auto-firing-delay-bug), a
+  secondary source). No published figure was found for how long Call of Duty
+  remembers a pull.
 - Below a quarter of a magazine the weapon clicks and the HUD warns of low
   ammo (`WeaponDef::low_ammo`; a launcher only when empty).
 - Inspect (I, or D-pad down) plays the weapon class's own inspect; any action

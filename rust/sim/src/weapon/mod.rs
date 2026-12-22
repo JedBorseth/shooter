@@ -157,6 +157,10 @@ pub struct CombatState {
     /// Total shots fired; seeds spread, pellets, and jitter deterministically.
     pub shots_fired: u32,
     pub fire_held: bool,
+    /// Seconds a trigger pull the weapon could not act on yet is still
+    /// remembered for ([`PULL_MEMORY`]), 0 for none. One pull fires one shot
+    /// or one burst.
+    pub pull: f32,
     /// Phase of the scope sway, in seconds.
     pub sway_time: f32,
     /// Breath left for steadying a scope, 0 to 1.
@@ -193,6 +197,7 @@ impl CombatState {
             bloom: 0.0,
             shots_fired: 0,
             fire_held: false,
+            pull: 0.0,
             sway_time: 0.0,
             breath: 1.0,
             winded: 0.0,
@@ -644,6 +649,25 @@ pub fn pellet_offset(weapon: WeaponId, shot: u32, pellet: u8) -> Vec2 {
     Vec2::new(fmath::sin(angle), fmath::cos(angle)) * radius
 }
 
+/// Seconds a trigger pull waits for the weapon to be able to fire: between
+/// two shots, during a draw, a bolt cycle, or a reload's end. A trigger still
+/// held waits as long as it takes, and coming out of a sprint does not count.
+///
+/// As long as the longest wait between two pulls of a weapon without a bolt
+/// (the BP-9, 0.31 s), so clicking faster than a weapon fires is never worse
+/// than clicking in time with it. Any longer and a stray click would go off
+/// well after the player has moved on.
+pub const PULL_MEMORY: f32 = 0.32;
+
+impl WeaponDef {
+    /// How long a pull is remembered with this weapon: half a slow bolt's
+    /// cycle, so an early click counts but a double click on the shot does
+    /// not send a second round a second later.
+    fn pull_memory(&self) -> f32 {
+        PULL_MEMORY.max(self.cycle_time * 0.5)
+    }
+}
+
 /// Advances combat by one tick.
 pub fn step(
     state: &mut CombatState,
@@ -652,9 +676,10 @@ pub fn step(
     dt: f32,
     events: &mut Vec<CombatEvent>,
 ) {
-    // A burst keeps firing after the trigger is let go.
-    let was_firing = state.fire_held || state.burst_left > 0;
-    let fire_pressed = input.fire && !state.fire_held;
+    // A burst keeps firing after the trigger is let go, and a pull waiting
+    // for the next shot keeps the rate as exact as a held trigger does.
+    let was_firing = state.fire_held || state.burst_left > 0 || state.pull > 0.0;
+    remember_pull(state, input, ctx, dt);
     state.fire_held = input.fire;
     // During a spray a slightly negative cooldown carries into the next shot so the
     // fire rate stays exact even when the interval isn't a whole number of ticks.
@@ -708,9 +733,9 @@ pub fn step(
     }
 
     let trigger = match def.fire_mode {
-        FireMode::Auto => input.fire,
-        FireMode::Semi => fire_pressed,
-        FireMode::Burst { .. } => state.burst_left > 0 || fire_pressed,
+        FireMode::Auto => input.fire || state.pull > 0.0,
+        FireMode::Semi => state.pull > 0.0,
+        FireMode::Burst { .. } => state.burst_left > 0 || state.pull > 0.0,
     };
     // Firing with a round loaded interrupts a shell-by-shell reload, and a
     // magazine reload once the weapon is back on the shoulder.
@@ -750,17 +775,20 @@ pub fn step(
     if trigger && ready && state.cooldown <= 0.0 {
         if state.weapon().magazine == 0 {
             state.burst_left = 0;
-            if fire_pressed {
+            if state.pull > 0.0 {
+                state.pull = 0.0;
                 events.push(CombatEvent::DryFire {
                     weapon: state.weapon().id,
                 });
             }
             try_start_reload(state, events);
         } else {
-            if let FireMode::Burst { rounds, .. } = def.fire_mode
-                && state.burst_left == 0
-            {
-                state.burst_left = rounds.max(1);
+            // A pull during a burst is for the next one.
+            if state.burst_left == 0 {
+                state.pull = 0.0;
+                if let FireMode::Burst { rounds, .. } = def.fire_mode {
+                    state.burst_left = rounds.max(1);
+                }
             }
             fire(state, input, ctx, events);
         }
@@ -773,6 +801,25 @@ pub fn step(
     }
 
     recover(state, dt);
+}
+
+/// Starts, keeps, and forgets the trigger pull waiting to be fired
+/// ([`CombatState::pull`]).
+fn remember_pull(state: &mut CombatState, input: &CombatInput, ctx: &CombatContext, dt: f32) {
+    let memory = state.def().pull_memory();
+    if input.fire {
+        // Held since a pull that has not fired yet, or pulled just now.
+        if state.pull > 0.0 || !state.fire_held {
+            state.pull = memory;
+        }
+    } else if input.reload || input.switch_to.is_some() {
+        // Let go, then asked for something else: the later press wins.
+        state.pull = 0.0;
+    } else if ctx.sprinting || state.sprint_out <= 0.0 {
+        // The pull is what brings the weapon up out of a sprint, so it lasts
+        // until that is done.
+        state.pull = (state.pull - dt).max(0.0);
+    }
 }
 
 fn pick_up(state: &mut CombatState, weapon: WeaponId, events: &mut Vec<CombatEvent>) {
@@ -790,6 +837,7 @@ fn pick_up(state: &mut CombatState, weapon: WeaponId, events: &mut Vec<CombatEve
     state.burst = 0;
     state.bloom = 0.0;
     state.burst_left = 0;
+    state.pull = 0.0;
     state.cooldown = 0.0;
     state.ads = 0.0;
     state.reload_queued = false;
