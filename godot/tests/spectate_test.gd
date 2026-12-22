@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless test of watching a teammate after dying in Search and Destroy: a
 ## server in this process with passive bots, and us on it. Dead, we see through
 ## a living teammate's eyes (the camera at their eye, their body hidden), fire
-## steps to the next one, and a watched teammate's death moves us on.
+## steps to the next one, a watched teammate's death moves us on, and a round's
+## killcam comes and goes between.
 ## godot --headless --path godot --script res://tests/spectate_test.gd
 
 const REMOTE_PLAYER_SCENE := preload("res://scenes/remote_player.tscn")
@@ -97,9 +98,43 @@ func _run() -> void:
 	var camera := _player.get_node(^"Camera") as Camera3D
 	var off := camera.global_position.distance_to(_player.global_position)
 	_check(off < 2.0, "from our own body, %.2f m" % off)
+	await _killcam_between(server, main)
 	main.queue_free()
 	server.queue_free()
 	_finish()
+
+
+## The killcam that ends a round takes over from the teammate we watch, plays
+## with its own players, and leaves spectating as it was for the next round.
+func _killcam_between(server: NetServer, main: Node) -> void:
+	await _wait(func() -> bool: return _client.round_info().phase == "live", 30.0)
+	server.debug_kill(_client.player_id())
+	await _seconds(2.0)
+	var watched := _client.spectated()
+	_check(watched >= 0, "round two: a teammate's view again")
+	_through_the_eyes_of(watched)
+	for id in server.player_ids():
+		server.debug_bot_passive(id, false)
+	await _wait(func() -> bool: return _client.in_killcam(), 120.0)
+	_check(_client.in_killcam(), "the round's last kill replays")
+	_check(_client.spectated() == -1, "it takes over from the teammate's view")
+	_check(_player.in_killcam(), "through the killer's eyes")
+	var cast := main.get_node_or_null(^"Killcam")
+	_check(cast != null, "drawn with the killcams' own players")
+	await _wait(func() -> bool: return not _client.in_killcam(), 30.0)
+	_check(main.get_node_or_null(^"KillcamCast") == cast, "who are kept for the next one")
+	for id in server.player_ids():
+		server.debug_bot_passive(id, true)
+	await _wait(func() -> bool: return _client.round_info().phase == "live", 30.0)
+	_check(_player.is_alive() and not _player.in_killcam(), "round three: our own eyes")
+	for id in _client.remote_ids():
+		var remote := _client.remote_player(id)
+		_check(remote.visible and remote.soldier().visible, "%d is drawn again" % id)
+	server.debug_kill(_client.player_id())
+	await _seconds(2.0)
+	watched = _client.spectated()
+	_check(watched >= 0, "and dead, a teammate's view")
+	_through_the_eyes_of(watched)
 
 
 func _through_the_eyes_of(id: int) -> void:

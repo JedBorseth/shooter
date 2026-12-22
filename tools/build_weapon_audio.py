@@ -38,10 +38,10 @@ https://archive.org/details/the-free-firearm-sound-effects-library-by-still-nort
 
 ``trim`` removes leading silence from every other sound in godot/assets/audio.
 
-``mech`` synthesizes two more layers per gun, with no source recordings:
-``mech``, the bolt carrier or slide slamming home and its spring, played
-under every shot; and ``hollow``, the ring of a nearly empty magazine, played
-over the last few rounds. Both are seeded, so a rebuild writes the same files.
+``mech`` synthesizes one more layer per gun, with no source recordings: the
+bolt carrier or slide slamming home and its spring, played under every shot. It
+is seeded, so a rebuild writes the same files. (``hollow``, the last rounds of a
+magazine, is recorded: ``tools/sound_design/low_mag.scd``.)
 
     uv run tools/build_weapon_audio.py knife
 
@@ -797,26 +797,22 @@ class Mech:
     # Seconds between the bolt going back and slamming home, or 0 for a
     # single impact (bolt and pump guns: the firing pin and trigger only).
     return_delay: float
-    # The hollow last-rounds ring: the magazine body's resonance (Hz), or 0
-    # for guns that load another way (tube, internal magazine).
-    hollow: float
     # Overall level of the clack, 1 = rifle.
     level: float = 1.0
 
 
 MECHS = (
-    Mech("m4", (2100, 3400, 5200, 7600), 0.012, 480, 0.038, 1150),
-    Mech("br3", (2300, 3650, 5500, 8000), 0.011, 520, 0.034, 1200),
-    Mech("ak47", (1500, 2600, 4100, 6300), 0.016, 380, 0.045, 950, level=1.15),
-    Mech("lsw6", (1300, 2250, 3500, 5600), 0.018, 320, 0.050, 820, level=1.2),
-    Mech("pdw9", (2600, 4100, 6200, 8800), 0.009, 600, 0.028, 1450, level=0.85),
-    Mech("m1911", (2900, 4600, 7000), 0.008, 700, 0.030, 1700, level=0.8),
-    Mech("m40", (3200, 5600), 0.006, 0, 0.0, 0, level=0.5),
-    Mech("m870", (2400, 3900), 0.007, 0, 0.0, 0, level=0.5),
+    Mech("m4", (2100, 3400, 5200, 7600), 0.012, 480, 0.038),
+    Mech("br3", (2300, 3650, 5500, 8000), 0.011, 520, 0.034),
+    Mech("ak47", (1500, 2600, 4100, 6300), 0.016, 380, 0.045, level=1.15),
+    Mech("lsw6", (1300, 2250, 3500, 5600), 0.018, 320, 0.050, level=1.2),
+    Mech("pdw9", (2600, 4100, 6200, 8800), 0.009, 600, 0.028, level=0.85),
+    Mech("m1911", (2900, 4600, 7000), 0.008, 700, 0.030, level=0.8),
+    Mech("m40", (3200, 5600), 0.006, 0, 0.0, level=0.5),
+    Mech("m870", (2400, 3900), 0.007, 0, 0.0, level=0.5),
 )
 
 MECH_VARIATIONS = 4
-HOLLOW_VARIATIONS = 3
 
 
 def decay(n: int, tau: float) -> np.ndarray:
@@ -871,30 +867,6 @@ def mech_sound(mech: Mech, seed: int) -> np.ndarray:
     return out / np.max(np.abs(out)) * 0.7 * mech.level
 
 
-def hollow_sound(mech: Mech, seed: int) -> np.ndarray:
-    """The ping of a nearly empty magazine: a tick through a comb filter (the
-    hollow box) plus a long, bright ring from the spring and follower."""
-    rng = np.random.default_rng(seed)
-    n = int(0.22 * RATE)
-    t = np.arange(n) / RATE
-    excite = click(rng, n, 0.002, 300.0, 3_000.0)
-    f0 = mech.hollow * rng.uniform(0.97, 1.03)
-    delay = max(2, int(RATE / f0))
-    feedback = 0.9
-    # Karplus-Strong: averaging inside the loop damps the upper harmonics
-    # first, so the box rings dull and hollow instead of buzzing.
-    box = np.copy(excite)
-    for i in range(delay + 1, n):
-        box[i] += feedback * 0.5 * (box[i - delay] + box[i - delay - 1])
-    box *= decay(n, 0.05)
-    ping_hz = f0 * rng.uniform(2.4, 2.7)
-    ping = np.sin(2 * np.pi * ping_hz * t) * decay(n, 0.07) * 0.5
-    out = box / np.max(np.abs(box)) + ping
-    fade = int(0.03 * RATE)
-    out[-fade:] *= np.linspace(1.0, 0.0, fade)
-    return out / np.max(np.abs(out)) * 0.6
-
-
 def build_mech() -> None:
     whole = whole_shot_guns()
     for mech in MECHS:
@@ -903,12 +875,6 @@ def build_mech() -> None:
         for i in range(0 if mech.key in whole else MECH_VARIATIONS):
             path = WEAPONS / mech.key / f"mech_{i + 1}.wav"
             write(path, mech_sound(mech, base + i), ogg=False)
-            print(path.relative_to(ROOT))
-        if mech.hollow <= 0:
-            continue
-        for i in range(HOLLOW_VARIATIONS):
-            path = WEAPONS / mech.key / f"hollow_{i + 1}.wav"
-            write(path, hollow_sound(mech, base + 50 + i), ogg=False)
             print(path.relative_to(ROOT))
 
 

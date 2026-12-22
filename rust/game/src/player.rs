@@ -1228,6 +1228,15 @@ impl FpsPlayer {
         combat.lethals = combat.lethals.saturating_add(2).min(4).max(combat.lethals);
     }
 
+    /// Draws the first-person arms as they are behind a magnified optic (its
+    /// lens cut out of them), or as usual again. For the match warm-up: the
+    /// arms' shader is the largest of a match, and the first ACOG or
+    /// riflescope to come up otherwise compiles it there.
+    #[func]
+    fn rehearse_lens(on: bool) {
+        crate::character::palette::clip_first_person_lens(on);
+    }
+
     /// Gives this weapon now, as if taken from a rack (tests and debugging).
     #[func]
     fn give_weapon(&mut self, key: GString) -> bool {

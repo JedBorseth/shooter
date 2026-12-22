@@ -268,7 +268,7 @@ Another player's shot then only gets quieter with distance (LUFS over its loudes
 | Layer | What it is |
 | --- | --- |
 | `mid`, `far` | Real recordings from down the range, for other players' fire at distance (`layers`). |
-| `hollow` | The ring of a nearly empty magazine, synthesized (`mech`): over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
+| `hollow` | A nearly empty magazine: a real empty gun's bolt or slide running (an M16, an Uzi, a Browning Hi-Power, a Ruger 10/22, at each gun's own speed), over the faint real ring of an empty steel clip (`tools/sound_design/low_mag.scd`; nobody had listened to it when it merged). It plays over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
 
 `layers` skips the near layers of a four-space gun and keeps its close layer and
 tails; `mech` writes no mechanical layer for one (the action is in its

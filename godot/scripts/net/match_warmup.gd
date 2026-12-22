@@ -58,6 +58,7 @@ const GRENADES: Array[String] = [
 	"res://assets/equipment/flash/flash.glb",
 	"res://assets/equipment/smoke/smoke.glb",
 ]
+const REMOTE_PLAYER := "res://scenes/remote_player.tscn"
 const ROCKET := "res://scenes/equipment/rocket.tscn"
 const WEAPON_SCENES := "res://scenes/weapons"
 ## Frames everything stays in view: particles draw from their second frame.
@@ -129,7 +130,11 @@ func run(map: Node, player: Node3D, progress := Callable()) -> void:
 		share = read()
 	viewport.disable_3d = false
 	var ready := Time.get_ticks_msec()
+	# The arms as they are behind a magnified optic; they are drawn as usual
+	# from the first frame of the map.
+	FpsPlayer.rehearse_lens(true)
 	await _rehearse(map, player, progress)
+	FpsPlayer.rehearse_lens(false)
 	print(
 		(
 			"match warm-up: %d files in %d ms, rehearsal %d ms"
@@ -216,8 +221,8 @@ func _place_guns(camera: Camera3D) -> void:
 		_guns[i].global_position = camera.global_transform * spot
 
 
-## Stands the yard's spare guns, two soldiers, and the grenades in front of the
-## camera, with a rocket in flight. Returns the node that holds what is not
+## Stands the yard's spare guns, two soldiers, a teammate's name, and the
+## grenades in front of the camera, with a rocket in flight. Returns the node that holds what is not
 ## the yard's.
 func _show_props(map: Node, yard: CorpseYard, camera: Camera3D) -> Node3D:
 	var view := camera.global_transform
@@ -239,6 +244,11 @@ func _show_props(map: Node, yard: CorpseYard, camera: Camera3D) -> Node3D:
 	var rocket := (load(ROCKET) as PackedScene).instantiate() as Node3D
 	props.add_child(rocket)
 	rocket.global_position = view * Vector3(0.0, 0.5, -AHEAD)
+	var mate := (load(REMOTE_PLAYER) as PackedScene).instantiate() as RemotePlayer
+	props.add_child(mate)
+	mate.global_position = view * Vector3(1.0, -1.0, -AHEAD)
+	(mate.get_node(^"Name") as Label3D).text = "Aa"
+	(mate.get_node(^"Name") as Label3D).visible = true
 	for i in GRENADES.size():
 		var grenade := (load(GRENADES[i]) as PackedScene).instantiate() as Node3D
 		props.add_child(grenade)

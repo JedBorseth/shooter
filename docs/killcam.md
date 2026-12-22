@@ -54,7 +54,11 @@ the replay draws everyone else as the killer saw them and the shot lands
 where it did.
 
 The client draws the replay with its own copies of the players, so the live
-ones keep following the match underneath, hidden and silent. The killer is
+ones keep following the match underneath, hidden and silent. The copies are
+kept from one killcam to the next (`Cast`): made during a countdown or a
+round's freeze, dressed as the replay's players over the second before it
+starts, and cleared in the next freeze, so a killcam starts and ends without
+a long frame. The killer is
 drawn from their eyes: their body hides, and the local first-person rig
 plays their weapon, aim, reloads, switches, shots, and knife
 (`ViewDriver`). Grenades fly and burst in the replay. Bodies that fall in it

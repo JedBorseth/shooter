@@ -553,6 +553,28 @@ impl RemotePlayer {
         }
     }
 
+    /// Forgets who this killcam copy played and what they did, for the next
+    /// killcam to use it for anyone (`net::killcam::Cast`).
+    pub fn put_away(&mut self) {
+        self.rig.bind_mut().put_away();
+        self.rig.set_visible(false);
+        self.name_label.set_visible(false);
+        self.hitboxes.bind_mut().set_pose(None);
+        self.shots_fired = None;
+        self.hits = None;
+        self.last_position = None;
+        self.velocity = Vector3::ZERO;
+        self.alive = true;
+        self.drawn_alive = None;
+        self.reported_dead = None;
+        self.predicted.clear();
+        self.predicted_death = None;
+        self.quiet = false;
+        self.unmarked = false;
+        self.marked = false;
+        self.first_person = false;
+    }
+
     /// Aim assist is on for living enemies only.
     fn update_aim_assist(&mut self) {
         let on = self.sided
