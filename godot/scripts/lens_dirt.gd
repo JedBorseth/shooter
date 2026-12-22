@@ -16,13 +16,32 @@ const SPECKS := 70
 const SMUDGES := 26
 
 static var _texture: ImageTexture
+static var _dirty := true
 
 
 ## The dirt map, built the first time it is asked for.
 static func texture() -> ImageTexture:
 	if _texture == null:
-		_texture = ImageTexture.create_from_image(build())
+		_texture = ImageTexture.create_from_image(build() if _dirty else clean())
 	return _texture
+
+
+## Dirt on the glass, or clean glass all over ("Lens effects" off). Every map's
+## environment holds the one texture, and clean glass keeps the same share of
+## the bloom, so lights bloom as brightly either way.
+static func show(dirty: bool) -> void:
+	if dirty == _dirty:
+		return
+	_dirty = dirty
+	if _texture != null:
+		_texture.update(build() if dirty else clean())
+
+
+static func clean() -> Image:
+	var image := Image.create_empty(WIDTH, HEIGHT, false, Image.FORMAT_RGB8)
+	image.fill(Color(CLEAN, CLEAN, CLEAN))
+	image.generate_mipmaps()
+	return image
 
 
 ## Builds the map: clean glass with soft round specks and a few long smudges.
