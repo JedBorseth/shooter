@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
@@ -37,6 +38,9 @@ pub const CLOSE_VOICES: i32 = 6;
 /// because this library only calls the engine from the main thread.
 const FENCE_SCRIPT: &str = "res://scripts/mixer_fence.gd";
 
+/// Longest wait for the mixer on quitting; three mixes take about 40 ms.
+const MIXER_LAST_WAIT: Duration = Duration::from_millis(250);
+
 thread_local! {
     static FENCE: RefCell<Option<Gd<RefCounted>>> = const { RefCell::new(None) };
 }
@@ -66,10 +70,31 @@ pub fn fence_mixer() {
     }
 }
 
-/// Ends the fence's thread, before the audio server goes.
-pub fn stop_mixer_fence() {
+/// Lets go of the mixer, before the audio server goes: ends the fence's thread,
+/// then lets the mixer finish the sounds that were playing as the scene closed.
+///
+/// The mixer fades a stopped sound out and only then frees it. The engine shuts
+/// down without waiting for that, so every sound still playing on quitting (the
+/// ambience always is) stayed in memory with its recording.
+pub fn stop_mixer() {
     if let Some(mut fence) = FENCE.take() {
         fence.call("stop", &[]);
+    }
+    if Engine::singleton().is_editor_hint() {
+        return;
+    }
+    let server = AudioServer::singleton();
+    let give_up = Instant::now() + MIXER_LAST_WAIT;
+    let (mut mixes, mut last) = (0, f64::INFINITY);
+    // One mix may have started before the last sound stopped; the next fades it
+    // out.
+    while mixes < 3 && Instant::now() < give_up {
+        let since = server.get_time_since_last_mix();
+        if since < last {
+            mixes += 1;
+        }
+        last = since;
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 

@@ -113,6 +113,11 @@ when a mix has been running since the frame before, and only then. On macOS
 Godot plays one silent buffer if a mix starts at the instant something else
 holds the audio lock; the fence holds it for about a microsecond a frame.
 
+On quitting, `audio::stop_mixer` waits for three mixes (about 40 ms, at most
+250) after the scene is gone. The mixer frees a stopped sound only once it has
+faded it out, and the engine shuts down without waiting, so every sound playing
+at that moment used to stay in memory with its recording.
+
 Sounds that wait to arrive wait in bounded queues: other players' gunfire at
 the speed of sound (8 per player), bullet sounds at the bullet's speed (16),
 and slapback (4).
