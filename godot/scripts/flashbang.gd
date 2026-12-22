@@ -105,6 +105,13 @@ func setup(ground_y := -1000.0) -> void:
 	set_process(true)
 
 
+## Puts it away at once (`CombatEffects.clear`).
+func clear() -> void:
+	_canister.visible = false
+	set_process(false)
+	visible = false
+
+
 ## Whether it is still playing.
 func playing() -> bool:
 	return is_processing()

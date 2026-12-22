@@ -59,6 +59,7 @@ const SND_HUD_SCRIPT := "res://scripts/net/snd_hud.gd"
 const KILLCAM_HUD_SCRIPT := "res://scripts/net/killcam_hud.gd"
 const SND_VIEW_SCRIPT := "res://scripts/net/snd_view.gd"
 const SCAVENGER_VIEW_SCRIPT := "res://scripts/net/scavenger_view.gd"
+const MatchWarmup := preload("res://scripts/net/match_warmup.gd")
 const DEFAULT_PORT := 27015
 ## Port of the server `start_local_match` runs, away from the default so it
 ## does not clash with a server already running on this machine.
@@ -76,6 +77,8 @@ var return_to_join := false
 var join_message := ""
 
 var _client: NetClient
+## Reads and rehearses what a match needs behind the loading screen.
+var _warmup: MatchWarmup
 ## Process id of the server `start_local_match` started, or -1.
 var _local_server_pid := -1
 var _local_pause_file := ""
@@ -135,8 +138,27 @@ func join(target: String, options: Dictionary = {}, arena: PackedScene = null) -
 			return
 		await tree.scene_changed
 		main = tree.current_scene
+	var player := main.get_node_or_null("Player") as FpsPlayer
+	if player == null:
+		push_error("Net.join needs the arena's Player")
+		return
+	# Practice targets and the sentry are offline-only: the sentry would hurt
+	# the player without the server knowing. Online, other players are the targets.
+	for node_name in OFFLINE_ONLY_NODES:
+		var node := main.get_node_or_null(node_name)
+		if node != null:
+			node.queue_free()
+	var status := _show_status(main, player, target, options)
+	if MatchWarmup.wanted():
+		if _warmup == null:
+			_warmup = MatchWarmup.new()
+			_warmup.name = "MatchWarmup"
+			add_child(_warmup)
+		await _warmup.run(main, player, Callable(status, &"show_progress"))
+		if not is_instance_valid(main) or not main.is_inside_tree():
+			return
 	print("net join: scene ready; attaching client")
-	_attach_client(main, target, options)
+	_attach_client(main, player, status, target, options)
 
 
 ## Starts a dedicated server in a background process with `options` (`mode`,
@@ -317,17 +339,35 @@ func _exit_when_empty(server: NetServer) -> void:
 			return
 
 
-func _attach_client(main: Node, target: String, options: Dictionary) -> void:
-	var player := main.get_node_or_null("Player") as FpsPlayer
-	if player == null:
-		push_error("Net.join needs the arena's Player")
-		return
-	# Practice targets and the sentry are offline-only: the sentry would hurt
-	# the player without the server knowing. Online, other players are the targets.
-	for node_name in OFFLINE_ONLY_NODES:
-		var node := main.get_node_or_null(node_name)
-		if node != null:
-			node.queue_free()
+## The loading screen, up until the server accepts us; it watches the client
+## once `_attach_client` gives it one.
+func _show_status(
+	main: Node, player: FpsPlayer, target: String, options: Dictionary
+) -> CanvasLayer:
+	var status := CanvasLayer.new()
+	status.name = "NetStatus"
+	status.set_script(load(STATUS_SCRIPT))
+	status.set("player", player)
+	status.set("port", _port_of(target))
+	var address := "%s:%d" % [_host_of(target), _port_of(target)]
+	status.set("server_label", String(options.get("name", address)))
+	status.set("mode", String(options.get("mode", "")))
+	status.set("map", String(options.get("map", "breakwater")).to_lower())
+	main.add_child(status)
+	return status
+
+
+static func _host_of(target: String) -> String:
+	return target.get_slice(":", 0) if target != "" else "127.0.0.1"
+
+
+static func _port_of(target: String) -> int:
+	return int(target.get_slice(":", 1)) if target.contains(":") else DEFAULT_PORT
+
+
+func _attach_client(
+	main: Node, player: FpsPlayer, status: CanvasLayer, target: String, options: Dictionary
+) -> void:
 	# The server owns ammo online: no T refill, and none in the controls legend.
 	player.allow_refill = false
 
@@ -335,8 +375,8 @@ func _attach_client(main: Node, target: String, options: Dictionary) -> void:
 	client.name = "NetClient"
 	if is_local_match():
 		client.process_mode = Node.PROCESS_MODE_ALWAYS
-	client.address = target.get_slice(":", 0) if target != "" else "127.0.0.1"
-	client.port = int(target.get_slice(":", 1)) if target.contains(":") else DEFAULT_PORT
+	client.address = _host_of(target)
+	client.port = _port_of(target)
 	client.player_path = player.get_path()
 	client.remote_player_scene = load(REMOTE_PLAYER_SCENE)
 	client.player_name = Settings.player_name
@@ -355,16 +395,7 @@ func _attach_client(main: Node, target: String, options: Dictionary) -> void:
 	layer.add_child(overlay)
 	main.add_child(layer)
 
-	var status := CanvasLayer.new()
-	status.name = "NetStatus"
-	status.set_script(load(STATUS_SCRIPT))
 	status.set("client", client)
-	status.set("player", player)
-	status.set("server_label", String(options.get("name", "%s:%d" % [client.address, client.port])))
-	status.set("mode", String(options.get("mode", "")))
-	status.set("map", String(options.get("map", "breakwater")).to_lower())
-	main.add_child(status)
-
 	var tdm_hud := CanvasLayer.new()
 	tdm_hud.name = "TdmHud"
 	tdm_hud.set_script(load(TDM_HUD_SCRIPT))

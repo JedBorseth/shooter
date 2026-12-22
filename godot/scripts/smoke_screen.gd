@@ -91,6 +91,11 @@ func dissipate() -> void:
 		_dissipating = DISSIPATE
 
 
+## Puts it away at once (`CombatEffects.clear`).
+func clear() -> void:
+	_stop()
+
+
 ## Whether the cloud is still there.
 func hanging() -> bool:
 	return is_processing()

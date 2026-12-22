@@ -11,8 +11,10 @@ const LOCAL_NAME := "Local match"
 ## Seconds to wait for the server to accept us.
 const CONNECT_TIMEOUT := 12.0
 
+## None until everything the match needs is loaded (`match_warmup.gd`).
 var client: NetClient
 var player: Node
+var port := 0
 ## How the server is named in messages: its name, or its address.
 var server_label := ""
 ## The match's mode ("tdm") and map ("breakwater"), when known before joining.
@@ -50,8 +52,22 @@ func _input(event: InputEvent) -> void:
 		_cancel()
 
 
+## How far the match's files and effects are (0 to 1), before we connect.
+func show_progress(share: float) -> void:
+	if not _leaving:
+		_root.set("progress", share * 0.9)
+		_root.set("status", "Loading")
+
+
 func _process(delta: float) -> void:
-	if _leaving or client == null or not is_instance_valid(client):
+	if _leaving:
+		return
+	if client == null:
+		# Keep the cursor free for the Cancel button.
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	if not is_instance_valid(client):
 		return
 	var status := String(client.stats().status)
 	if status == "joined":
@@ -84,7 +100,7 @@ func _process(delta: float) -> void:
 			_leave(
 				(
 					"No answer from %s. Check the address, and that UDP port %d is open."
-					% [_where(), client.port]
+					% [_where(), port]
 				)
 			)
 
