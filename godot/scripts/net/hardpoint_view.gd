@@ -28,6 +28,10 @@ const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
 const PITCH_GOOD := 1.12
 const PITCH_BAD := 0.8
 const REPEAT_AFTER := 0.16
+## Seconds after a call in which the zone changing hands is written but not
+## heard, so a fight for the hill does not chirp over itself (or over the call
+## that the hill is moving, which always plays).
+const HOLDER_QUIET := 4.0
 
 var client: NetClient
 var player: FpsPlayer
@@ -50,6 +54,7 @@ var _marker: Control
 var _call: Control
 var _call_left := 0.0
 var _sound: AudioStreamPlayer
+var _quiet_until := 0
 
 
 func _ready() -> void:
@@ -197,17 +202,17 @@ func _announce(info: Dictionary) -> void:
 		if playing:
 			match holder:
 				"ally":
-					_say("HARDPOINT SECURED", TeamColours.ally, PITCH_GOOD)
+					_say("HARDPOINT SECURED", TeamColours.ally, PITCH_GOOD, true)
 				"enemy":
-					_say("ENEMY HAS THE HARDPOINT", TeamColours.enemy, PITCH_BAD)
+					_say("ENEMY HAS THE HARDPOINT", TeamColours.enemy, PITCH_BAD, true)
 				"contested":
 					# Heard, not written: the match bar says it, and a fight for
 					# the hill would keep the words up.
-					_chirp(1.0)
-					get_tree().create_timer(REPEAT_AFTER).timeout.connect(_sound.play)
+					if _chirp(1.0, true):
+						get_tree().create_timer(REPEAT_AFTER).timeout.connect(_sound.play)
 				"neutral":
 					if _last_holder == "ally":
-						_say("HARDPOINT LOST", TeamColours.enemy, PITCH_BAD)
+						_say("HARDPOINT LOST", TeamColours.enemy, PITCH_BAD, true)
 		_last_holder = holder
 	var left: float = info.seconds_to_move
 	if playing and MatchState.hill_moving(info) and _warned_for != active:
@@ -215,17 +220,23 @@ func _announce(info: Dictionary) -> void:
 		_say("HARDPOINT MOVES IN %d" % int(ceil(left)), NEUTRAL)
 
 
-func _say(text: String, colour: Color, pitch := 1.0) -> void:
+## `holder` for the zone changing hands (`HOLDER_QUIET`).
+func _say(text: String, colour: Color, pitch := 1.0, holder := false) -> void:
 	_call.callout = text
 	_call.callout_colour = colour
 	_call_left = CALL_SECONDS
-	_chirp(pitch)
+	_chirp(pitch, holder)
 
 
-func _chirp(pitch: float) -> void:
+## Whether it played.
+func _chirp(pitch: float, holder := false) -> bool:
+	var now := Time.get_ticks_msec()
+	if not _sound.is_inside_tree() or (holder and now < _quiet_until):
+		return false
+	_quiet_until = now + int(HOLDER_QUIET * 1000.0)
 	_sound.pitch_scale = pitch
-	if _sound.is_inside_tree():
-		_sound.play()
+	_sound.play()
+	return true
 
 
 # --- The marker --------------------------------------------------------------------

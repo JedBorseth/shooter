@@ -21,7 +21,9 @@ in your own hands. The M40 should top every column.
 ``match DIR`` reads the one `godot/tests/record_match_audio.gd` made of a real
 match and prints each bus's loudness and peak, how much of the match the final
 mix spends near the limiter, and how far the footsteps sit above everything
-else at the moments they sound.
+else at the moments they sound. Then its busiest 10 seconds: true peak,
+loudness, how far the limiter turns the mix down, and how clearly each sound a
+player must not miss (`SIGNALS`) would be heard over them.
 
     uv run tools/audio_bench.py bench DIR [--against OLD_DIR]
     uv run tools/audio_bench.py guns DIR
@@ -31,7 +33,9 @@ else at the moments they sound.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -55,6 +59,23 @@ JUDGED = {
 #: Footsteps are told apart by the band the boot's click and the surface's
 #: texture live in; below it, gunfire and explosions sit.
 STEP_BAND = (1000.0, 8000.0)
+#: What a player must hear over a firefight: files under assets/audio, the bus,
+#: and the level the game plays them at there (dB), distance included.
+SIGNALS = {
+    "hit": ("ui/hit", "UI", -6.0),
+    "headshot": ("ui/hit_head", "UI", -6.0),
+    "kill": ("ui/kill", "UI", -6.0),
+    "low ammo (last rounds)": ("weapons/m4/hollow", "Weapons", -14.0),
+    "next hill": ("ui/hardpoint_call", "UI", -10.0),
+    "30 s left": ("ui/time_warning", "UI", -6.0),
+    "bomb planted": ("ui/charge_planted", "UI", -6.0),
+    # Falls off by the inverse of distance from 6 m, and the grenade from 4 m.
+    "bomb beep, 5 m": ("world/charge_beep", "Effects", -2.4),
+    "bomb beep, 15 m": ("world/charge_beep", "Effects", -12.0),
+    "grenade bounce, 4 m": ("equipment/bounce", "Effects", 0.0),
+    "grenade bounce, 8 m": ("equipment/bounce", "Effects", -6.0),
+}
+ASSETS = Path(__file__).resolve().parent.parent / "godot/assets/audio"
 
 
 def db(x: float) -> float:
@@ -207,6 +228,9 @@ def match(folder: Path) -> None:
     for bus in BUSES:
         stems[bus], rate = read(folder / f"match.{bus}.wav", levels[bus])
     master, _ = read(folder / "match.Master.wav", levels["Master"])
+    # A bus can miss the first mix or two, and all stop together.
+    for bus, x in stems.items():
+        stems[bus] = np.pad(x, ((max(len(master) - len(x), 0), 0), (0, 0)))
     print(f"{len(master) / rate:.0f} s")
     print(f"{'bus':10} {'LUFS':>6} {'peak':>6} {'loudest 100 ms':>15} {'sounding %':>11}")
     for bus, x in {"mix": master, **stems}.items():
@@ -222,6 +246,68 @@ def match(folder: Path) -> None:
     if (steps > 10 ** (-60 / 20)).any():
         over, gaps = over_the_rest(stems, rate)
         print(f"footsteps over everything else (1-8 kHz): {over:+.1f} dB, in the gaps {gaps:+.1f}")
+    busiest(master, stems, levels, rate)
+
+
+def true_peak(x: np.ndarray) -> float:
+    return db(np.abs(signal.resample_poly(x, 4, 1, axis=0)).max())
+
+
+def busiest(
+    master: np.ndarray, stems: dict[str, np.ndarray], levels: dict[str, float], rate: int
+) -> None:
+    n = min(len(master), *(len(x) for x in stems.values()))
+    guns = frames(stems["Weapons"][:n] + stems["Effects"][:n], rate, 1.0) ** 2
+    first = int(np.convolve(guns, np.ones(10), "valid").argmax())
+    cut = slice(first * rate, (first + 10) * rate)
+    mix = master[cut]
+    dry = sum(x[cut] for x in stems.values())
+    loudness = pyloudnorm.Meter(rate).integrated_loudness(mix)
+    print(f"\nbusiest 10 s, from {first} s: {loudness:.1f} LUFS, true peak {true_peak(mix):.1f} dBTP")
+    # The limiter looks ahead, so the mix comes out late. Then what it took off,
+    # 10 ms at a time, where anything was playing.
+    late = signal.correlate(mix.mean(axis=1), dry.mean(axis=1), mode="full", method="fft")
+    late = int(np.abs(late).argmax()) - (len(dry) - 1)
+    before = frames(dry[max(-late, 0) :], rate, 0.01)
+    after = frames(mix[max(late, 0) :], rate, 0.01)
+    before, after = before[: len(after)], after[: len(before)]
+    on = before > 10 ** (-50 / 20)
+    down = 20 * np.log10(before[on] / np.maximum(after[on], 1e-7))
+    print(
+        f"  before the limiter it peaks at {db(np.abs(dry).max()):+.1f} dBFS; the limiter takes off"
+        f" over 1 dB {100 * np.mean(down > 1):.1f}% of the time, at most {down.max():.1f} dB"
+    )
+    print(f"  {'over the fight, in its clearest third of an octave':52} {'median':>7} {'worst 10%':>10}")
+    for name, (base, bus, level) in SIGNALS.items():
+        name_of = re.compile(re.escape(Path(base).name) + r"(_\d+)?\.(ogg|wav)")
+        takes = sorted(p for p in (ASSETS / base).parent.iterdir() if name_of.fullmatch(p.name))
+        over = clearness(takes, 10 ** ((level + levels[bus]) / 20), mix, rate)
+        print(f"  {name:52} {np.median(over):+7.1f} {np.quantile(over, 0.1):+10.1f}")
+
+
+def clearness(takes: list[Path], gain: float, mix: np.ndarray, rate: int) -> list[float]:
+    """How far (dB) a sound stands over the mix in the third of an octave where
+    it stands out most, in the best 40 ms of its first 0.4 s, for each moment it
+    could start at."""
+    edges = 2 ** np.arange(np.log2(200), np.log2(12_000), 1 / 3)
+
+    def bands(x: np.ndarray) -> np.ndarray:
+        f, _, z = signal.stft(x.mean(axis=1), rate, nperseg=1920, noverlap=960, boundary=None)
+        power = np.abs(z) ** 2
+        return np.array(
+            [power[(f >= a) & (f < b)].sum(axis=0) for a, b in itertools.pairwise(edges)]
+        )
+
+    fight = bands(mix)
+    over = []
+    for i, start in enumerate(range(0, fight.shape[1] - 20, 9)):
+        x, r = sf.read(takes[i % len(takes)], always_2d=True)
+        x = signal.resample_poly(x, rate, r, axis=0) * gain
+        x = np.concatenate([np.zeros((960, x.shape[1])), x, np.zeros((1920, x.shape[1]))])
+        heard = bands(x)[:, :20]
+        under = fight[:, start : start + heard.shape[1]]
+        over.append(float(10 * np.log10((heard / (under + 1e-14)).max() + 1e-14)))
+    return over
 
 
 def main() -> None:
