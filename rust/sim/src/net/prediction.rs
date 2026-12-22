@@ -295,6 +295,7 @@ fn combat_mismatch(a: &CombatState, b: &CombatState) -> Option<&'static str> {
             a.burst != b.burst
                 || a.shots_fired != b.shots_fired
                 || a.fire_held != b.fire_held
+                || !close(a.pull, b.pull)
                 || !close(a.cooldown, b.cooldown),
         ),
         ("aim", !close(a.ads, b.ads)),

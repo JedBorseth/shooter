@@ -233,7 +233,9 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // the client predicts its shots with; the messages are the same.
 // Version 103 slowed the walk, strafe, aimed walk, and sprint, which the
 // client predicts; the messages are the same.
-pub const PROTOCOL_VERSION: u16 = 103;
+// Version 104 added the trigger pull waiting to be fired (`CombatState::pull`)
+// to a player's own state.
+pub const PROTOCOL_VERSION: u16 = 104;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -2881,6 +2883,7 @@ fn write_combat_state(w: &mut impl BitSink, c: &CombatState) {
     w.f32(c.bloom);
     w.number(c.shots_fired, 32);
     w.bool(c.fire_held);
+    w.f32(c.pull);
     w.u8(c.burst_left);
     w.f32(c.sway_time);
     w.f32(c.breath);
@@ -2967,6 +2970,7 @@ fn read_combat_state(r: &mut impl BitSource) -> DecodeResult<CombatState> {
         bloom: r.f32()?,
         shots_fired: r.number(32)?,
         fire_held: r.bool()?,
+        pull: r.f32()?,
         burst_left: r.u8()?,
         sway_time: r.f32()?,
         breath: r.f32()?,

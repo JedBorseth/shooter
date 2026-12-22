@@ -324,6 +324,7 @@ pub fn step(
         state.movement.jump_buffer = 0.0;
         state.movement.coyote = 0.0;
         state.movement.slide_queued = false;
+        state.combat.pull = 0.0;
         // The body falls off a ladder.
         state.movement.leave_ladder(&params.movement);
         // A grenade cooking in their hand falls, live, instead of being thrown.
@@ -405,6 +406,8 @@ pub fn step(
         crouch: input.crouch,
         prone: input.prone,
         block_sprint: input.fire
+            // Tapped and let go while sprinting: up until it has fired.
+            || state.combat.pull > 0.0
             || input.aim
             || reload_pressed
             || scoped

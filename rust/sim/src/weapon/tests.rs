@@ -880,8 +880,8 @@ fn holding_the_trigger_waits_out_the_delay_between_bursts() {
     let ctx = CombatContext::default();
     let mut events = Vec::new();
     let mut fired_at = Vec::new();
-    // Tap every 10 ticks for a second.
-    for tick in 0..120 {
+    // Tap every 10 ticks for a second: four bursts, 0.3 s apart.
+    for tick in 0..130 {
         let input = CombatInput {
             fire: tick % 10 < 5,
             ..Default::default()
@@ -896,15 +896,14 @@ fn holding_the_trigger_waits_out_the_delay_between_bursts() {
         }
     }
     // Bursts of three at the fire rate, then the delay before the next.
-    assert!(
-        fired_at.len() >= 6 && fired_at.len() % 3 == 0,
-        "{fired_at:?}"
-    );
+    assert_eq!(fired_at.len(), 12, "{fired_at:?}");
+    assert_eq!(fired_at[9] - fired_at[0], 108, "{fired_at:?}");
     let FireMode::Burst { delay, .. } = id.def().fire_mode else {
         panic!("the BR-3 fires bursts");
     };
     let gap = ((delay + id.def().fire_interval()) * 120.0) as usize;
-    assert!(fired_at[3] - fired_at[2] >= gap, "{fired_at:?}");
+    // To the tick: the rate is exact over bursts, not from each to the next.
+    assert!(fired_at[3] - fired_at[2] >= gap - 1, "{fired_at:?}");
 }
 
 #[test]
@@ -1018,9 +1017,8 @@ fn firing_ends_a_magazine_reload_once_the_weapon_is_back_up() {
         let events = run(&mut s, fire(), CombatContext::default(), 1);
         assert_eq!(shots(&events), 0, "{key}");
         assert!(s.is_reloading(), "{key}");
-        // From then on, firing ends the reload and fires.
-        run(&mut s, CombatInput::default(), CombatContext::default(), 4);
-        let events = run(&mut s, fire(), CombatContext::default(), 2);
+        // Then that pull ends the reload and fires, let go or not.
+        let events = run(&mut s, CombatInput::default(), CombatContext::default(), 4);
         if ready < total - 2.0 * DT {
             assert!(!s.is_reloading(), "{key}");
             assert!(
@@ -1147,4 +1145,178 @@ fn a_refill_keeps_an_undrawn_weapons_first_raise() {
             ..
         }
     ));
+}
+
+/// Ticks at the real rate, a press on each tick `pressed` says so, held for
+/// `held` ticks. Returns the ticks that fired.
+fn click(
+    s: &mut CombatState,
+    ticks: u32,
+    pressed: impl Fn(u32) -> bool,
+    ctx: impl Fn(u32) -> CombatContext,
+) -> Vec<u32> {
+    let mut fired = Vec::new();
+    for tick in 0..ticks {
+        let mut events = Vec::new();
+        let input = CombatInput {
+            fire: pressed(tick),
+            ..Default::default()
+        };
+        step(s, &input, &ctx(tick), crate::TICK_DT, &mut events);
+        if shots(&events) > 0 {
+            fired.push(tick);
+        }
+    }
+    fired
+}
+
+/// A weapon in hand with rounds enough never to reload.
+fn loaded(key: WeaponId) -> CombatState {
+    let mut s = CombatState::only(key);
+    s.action = Action::Ready;
+    let active = usize::from(s.active);
+    s.slots[active].magazine = 999;
+    s
+}
+
+const OUT_OF_SPRINT: u32 = 60;
+
+/// Sprinting until [`OUT_OF_SPRINT`], then on foot.
+fn sprint_then_stop(tick: u32) -> CombatContext {
+    CombatContext {
+        sprinting: tick < OUT_OF_SPRINT,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_pull_out_of_a_sprint_fires_once_as_soon_as_the_weapon_is_up() {
+    for key in WeaponId::all() {
+        let def = key.def();
+        let up = OUT_OF_SPRINT + (def.sprint_out_time * crate::TICK_RATE as f32).ceil() as u32;
+        let once = match def.fire_mode {
+            FireMode::Burst { rounds, .. } => usize::from(rounds),
+            _ => 1,
+        };
+        // A tap of 50 ms, as the sprint ends.
+        let tap = |t: u32| (OUT_OF_SPRINT..OUT_OF_SPRINT + 6).contains(&t);
+        let fired = click(&mut loaded(key), 300, tap, sprint_then_stop);
+        assert_eq!(fired.len(), once, "{}: {fired:?}", def.key);
+        assert!(
+            fired[0].abs_diff(up) <= 1,
+            "{}: {fired:?}, up {up}",
+            def.key
+        );
+        // Held for two seconds: once, unless the weapon is automatic.
+        let held = |t: u32| t >= OUT_OF_SPRINT;
+        let fired = click(&mut loaded(key), 300, held, sprint_then_stop);
+        assert!(
+            fired[0].abs_diff(up) <= 1,
+            "{}: {fired:?}, up {up}",
+            def.key
+        );
+        if !matches!(def.fire_mode, FireMode::Auto) {
+            assert_eq!(fired.len(), once, "{}: {fired:?}", def.key);
+        }
+    }
+}
+
+#[test]
+fn clicking_faster_never_fires_slower_nor_faster_than_the_weapon() {
+    let seconds = 6;
+    let still = |_| CombatContext::default();
+    for key in WeaponId::all() {
+        let def = key.def();
+        let (pull, rounds) = match def.fire_mode {
+            FireMode::Burst { rounds, delay } => (
+                def.fire_interval() * f32::from(rounds) + delay,
+                u32::from(rounds),
+            ),
+            _ => (def.fire_interval().max(def.cycle_time), 1),
+        };
+        // The bolt remembers only the second half of its cycle.
+        let bolt = def.cycle_time * 0.5 > PULL_MEMORY;
+        let most = ((seconds as f32 / pull).floor() as usize + 1) * rounds as usize;
+        let mut slower = 0;
+        // From a click every two seconds to 30 a second.
+        for period in (4..=240).rev() {
+            let clicks = |t: u32| t % period < (period / 2).min(6);
+            let fired = click(&mut loaded(key), seconds * crate::TICK_RATE, clicks, still);
+            let count = fired.len();
+            assert!(count <= most, "{}: {count} of {most}", def.key);
+            // A click may land a tick late and lose the last round or burst.
+            let kept = slower - rounds as usize * usize::from(slower >= most - rounds as usize);
+            if !bolt {
+                assert!(
+                    count >= kept,
+                    "{}: {count} rounds clicking every {period} ticks, {slower} when slower",
+                    def.key
+                );
+            }
+            slower = slower.max(count);
+        }
+        assert!(
+            slower + rounds as usize >= most,
+            "{}: {slower} of {most}",
+            def.key
+        );
+    }
+}
+
+#[test]
+fn a_pull_waits_a_moment_for_a_draw_a_bolt_or_a_reload_and_is_then_forgotten() {
+    let memory = (PULL_MEMORY * crate::TICK_RATE as f32) as u32;
+    let still = |_| CombatContext::default();
+    let tap = |t: u32| t < 4;
+    let actions: [fn(f32) -> Action; 3] = [
+        |remaining| Action::Raising {
+            remaining,
+            kind: Raise::Draw,
+        },
+        |remaining| Action::Cycling { remaining },
+        |remaining| Action::Reloading {
+            remaining,
+            empty: false,
+        },
+    ];
+    for key in ["m1911", "br3", "m40", "m4"] {
+        for action in actions {
+            // Ready a little before the pull is forgotten, then well after.
+            let mut s = loaded(id(key));
+            s.action = action(PULL_MEMORY - 0.05);
+            let fired = click(&mut s, 200, tap, still);
+            assert!(!fired.is_empty(), "{key}: {:?}", action(0.0));
+            assert!(fired[0] <= memory, "{key}: {fired:?}");
+            assert_eq!(s.pull, 0.0, "{key}");
+            let mut s = loaded(id(key));
+            s.action = action(0.9);
+            if s.reload_ready() {
+                continue;
+            }
+            let fired = click(&mut s, 200, tap, still);
+            let cut_short = matches!(action(0.0), Action::Reloading { .. });
+            assert!(fired.is_empty() || cut_short, "{key}: {fired:?}");
+        }
+    }
+}
+
+#[test]
+fn a_tap_gives_way_to_a_reload_or_a_switch_pressed_after_it() {
+    for input in [
+        reload(),
+        CombatInput {
+            switch_to: Some(1),
+            ..Default::default()
+        },
+    ] {
+        let mut s = ready_with(["br3", "m1911"]);
+        s.slots[0].magazine = 9;
+        s.action = Action::Cycling { remaining: 0.2 };
+        let ctx = CombatContext::default();
+        let mut events = run(&mut s, fire(), ctx, 1);
+        events.extend(run(&mut s, input, ctx, 1));
+        events.extend(run(&mut s, CombatInput::default(), ctx, 30));
+        assert_eq!(shots(&events), 0);
+        assert_eq!(s.pull, 0.0);
+    }
 }

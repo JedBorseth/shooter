@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless test of the button choices in a live match: hold to sprint, hold to
-## crouch, and toggle aim (rust/game/src/button_modes.rs). Starts a dedicated
+## crouch, and toggle aim (rust/game/src/button_modes.rs), and of a trigger
+## tapped before the weapon can fire (`CombatState::pull`). Starts a dedicated
 ## server process, joins it through 30 ms each way with jitter and 2% loss, and
 ## checks that each button does what its setting says and that none of it makes
 ## the server correct the player.
@@ -61,6 +62,7 @@ func _run() -> void:
 	await _hold_sprint()
 	await _hold_crouch()
 	await _toggle_aim()
+	await _tap_the_trigger()
 	var made := int(_client.stats().corrections) - corrections
 	_check(made == 0, "the server corrects none of it, %d corrections" % made)
 	_check(
@@ -142,6 +144,27 @@ func _toggle_aim() -> void:
 	await _seconds(1.0)
 	_check(_player.weapon_key() != held, "the weapon changes while aimed")
 	_check(_player.ads_amount() < 0.01, "and that lowers the sights")
+
+
+## A trigger tapped in a sprint fires one round once the weapon is up, and one
+## tapped faster than the weapon fires loses no time.
+func _tap_the_trigger() -> void:
+	for slot in ["weapon_1", "weapon_2"]:
+		await _tap(slot)
+		await _seconds(1.6)
+		Input.action_press("move_forward")
+		Input.action_press("sprint")
+		await _seconds(0.8)
+		var rounds := _player.magazine()
+		await _tap("fire")
+		await _seconds(0.5)
+		var key := _player.weapon_key()
+		var fired := rounds - _player.magazine()
+		_check(fired == 1, "%s: a tap in a sprint fires once, %d rounds" % [key, fired])
+		_check(_player.movement_state() == "Sprinting", "%s: and the sprint goes on" % key)
+		Input.action_release("sprint")
+		Input.action_release("move_forward")
+		await _turn_back()
 
 
 func _tap(action: String) -> void:
