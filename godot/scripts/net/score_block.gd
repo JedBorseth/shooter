@@ -40,6 +40,9 @@ var min_digits := 0
 ## A clock that is not the match running out (a round's start countdown):
 ## never red.
 var calm := false
+## The clock stands still (a held hill in Hardpoint): it goes grey behind a
+## pause mark.
+var paused := false
 ## Unused since the block moved to the bottom left (the minimap used to push
 ## it down); kept so older callers still can set it.
 var top := 24.0
@@ -53,7 +56,8 @@ func _process(delta: float) -> void:
 	_pulse = fmod(_pulse + delta, 1.0)
 	_team = _my_team()
 	var beat := _pulse if _urgent() else 0.0
-	_redraw.when_changed(self, [mode, clock, rows, state, footer, min_digits, _team, beat])
+	var shown := [mode, clock, paused, rows, state, footer, min_digits, _team, beat]
+	_redraw.when_changed(self, shown)
 
 
 func _draw() -> void:
@@ -185,7 +189,7 @@ func _draw_mark(at: Vector2, r: float, team: int, colour: Color) -> void:
 ## Whether the match is running out: the last 30 seconds of its clock.
 func _urgent() -> bool:
 	var seconds := _clock_seconds()
-	return seconds >= 0 and seconds < 30 and not calm
+	return seconds >= 0 and seconds < 30 and not calm and not paused
 
 
 ## The clock in a capsule sitting on the disk's rim, red and beating in the
@@ -193,8 +197,12 @@ func _urgent() -> bool:
 func _draw_clock(disk: Vector2) -> void:
 	var urgent := _urgent()
 	var colour := UiTheme.ENEMY if urgent else UiTheme.TEXT
+	if paused:
+		colour = Color(UiTheme.TEXT, 0.6)
 	var text_size := 19
-	var width := maxf(70.0, Paint.text_width(Paint.DISPLAY, clock, text_size) + 22.0)
+	# The pause mark sits before the digits.
+	var mark := 14.0 if paused else 0.0
+	var width := maxf(70.0, Paint.text_width(Paint.DISPLAY, clock, text_size) + 22.0 + mark)
 	var rect := Rect2(disk.x - width / 2.0, disk.y - DISK_R - 28.0, width, 27.0)
 	var beat := 0.0
 	if urgent:
@@ -221,10 +229,15 @@ func _draw_clock(disk: Vector2) -> void:
 		self,
 		Paint.DISPLAY,
 		clock,
-		Vector2(rect.get_center().x, rect.end.y - 6.5),
+		Vector2(rect.get_center().x + mark / 2.0, rect.end.y - 6.5),
 		text_size,
 		colour.lerp(Color.WHITE, beat * 0.12)
 	)
+	if paused:
+		for i in 2:
+			draw_rect(
+				Rect2(rect.position + Vector2(9.0 + i * 5.0, 8.0), Vector2(3.0, 12.0)), UiTheme.TEXT
+			)
 
 
 ## Our score big in the top cell, the other side's smaller under it, and a

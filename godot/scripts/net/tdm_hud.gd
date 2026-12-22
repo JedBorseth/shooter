@@ -134,6 +134,9 @@ func _process(delta: float) -> void:
 	_update_team_bar(info)
 	_score.clock = _clock_text(phase, info.seconds_left)
 	_score.calm = false
+	_score.paused = phase == "playing" and info.paused
+	if phase == "playing" and info.half > 0:
+		_score.mode += "  ·  %s HALF" % ["1ST" if info.half == 1 else "2ND"]
 	_check_period(phase, info)
 	if snd and phase == "playing":
 		# The round's clock, while it runs.

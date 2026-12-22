@@ -56,11 +56,6 @@ var _target := -1
 func _ready() -> void:
 	layer = 5
 	_build()
-	if client == null:
-		return
-	client.scoreboard_changed.connect(_refresh_pips)
-	client.roster_changed.connect(_refresh_pips)
-	client.round_changed.connect(_refresh_pips)
 
 
 func _exit_tree() -> void:
@@ -85,9 +80,8 @@ func _process(delta: float) -> void:
 	var round := client.round_info()
 	var playing: bool = info.phase == "playing"
 	var has_round: bool = round.number > 0
-	_side = ""
-	if playing and has_round:
-		_side = "ATTACKING" if round.attacking else "DEFENDING"
+	_side = {"attack": "ATTACKING", "defend": "DEFENDING"}.get(info.side, "")
+	_count_alive(info)
 	_update_banner(round, playing)
 	_update_spectating(delta, playing and has_round)
 	_rows.queue_redraw()
@@ -144,21 +138,14 @@ func _reason_text(round: Dictionary, won: bool) -> String:
 # --- Alive pips ---------------------------------------------------------------
 
 
-func _refresh_pips() -> void:
-	if client == null or not is_instance_valid(client):
-		return
-	var my_team: int = client.match_info().my_team
+func _count_alive(info: Dictionary) -> void:
 	_alive = [[0, 0], [0, 0]]
 	# No team yet (my_team -1) leaves both rows at nothing.
-	if my_team < 0 or my_team > 1:
+	if info.my_team < 0 or info.my_team > 1:
 		return
-	for entry: Dictionary in client.roster():
-		if entry.team != 0 and entry.team != 1:
-			continue
-		var row: Array = _alive[0 if entry.team == my_team else 1]
-		row[1] += 1
-		if entry.alive:
-			row[0] += 1
+	for i in 2:
+		var team: int = info.my_team if i == 0 else 1 - info.my_team
+		_alive[i] = [info.alive[team], info.players[team]]
 
 
 ## Under the minimap: a row per team, ours first, and whether we attack or
