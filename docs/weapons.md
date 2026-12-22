@@ -305,9 +305,9 @@ the predicted weapon state (`Action::Throwing`).
   through players.
 - **Frag blast.** 150 damage within 3 m, falling to 20 at 8 m: a kill on a
   full-health player out to about 4.9 m. A body is hit only if the blast can
-  see its shins, chest, or head. No friendly fire, but a thrower's own grenade
-  hurts them; the kill is the thrower's and the feed shows "Frag". Flak Jacket
-  takes 35%. A player killed with the pin out drops the grenade, live, at
+  see its shins, chest, or head. It hurts teammates and the thrower too
+  ([friendly fire](modes.md#friendly-fire)); the kill is the thrower's and the
+  feed shows "Frag". Flak Jacket takes 35%. A player killed with the pin out drops the grenade, live, at
   their feet.
 - **Flashbang.** Hurts no one. Whoever can see it is blinded and deafened: the
   screen whites out (fully, as in Call of Duty, unless it caught you from
@@ -369,8 +369,8 @@ the room indoors, and its rocket roars in flight
   (`equipment::rocket_damage`): a kill within about 4.1 m. Flak Jacket lets
   35% through, except to the player the rocket struck: a direct hit kills
   through it (Black Ops 2: only a direct impact kills a Flak Jacket player). A
-  body is hit only if the blast can see its shins, chest, or head. No friendly
-  fire, but the firer's own rocket hurts them.
+  body is hit only if the blast can see its shins, chest, or head. It hurts
+  teammates and the firer too.
 - The kill is the launcher's: the feed shows the RL-4.
 - Online the server flies every rocket; the firer's client draws its own from
   the shot until the server's arrives, as with a throw.

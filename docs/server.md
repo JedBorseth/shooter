@@ -54,7 +54,7 @@ go that way. Every server option is in [multiplayer.md](multiplayer.md).
 | `SHOOTER_BOTS` | 0 | `--bots`: bots that fill the teams; each player who joins takes one's place |
 | `SHOOTER_BOT_SKILL` | none (scripted targets) | `--bot-skill`: `easy`, `normal`, `hard` |
 | `SHOOTER_SCORE_LIMIT` | the mode's | `--score-limit` |
-| `SHOOTER_TIME_LIMIT` | 10 | `--time-limit`, in minutes |
+| `SHOOTER_TIME_LIMIT` | the mode's | `--time-limit`, in minutes |
 | `SHOOTER_ROUNDS` | 6 | `--rounds`: round wins in Search and Destroy |
 | `SHOOTER_AUTO_START` | off | `1`, `true`, or `yes` skips the lobby's ready-up (`--auto-start`) |
 

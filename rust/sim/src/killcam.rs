@@ -1,20 +1,20 @@
-//! Killcams: after a death, a replay of the last few seconds through the
-//! killer's eyes, and at the end of a match (or a Search and Destroy round)
-//! the deciding kill replayed for everyone.
+//! Killcams: the kill that decided a Search and Destroy round or a match,
+//! replayed for everyone through the killer's eyes when it ends.
+//!
+//! Competitive Call of Duty plays with killcams off, so a death shows none:
+//! the player watches their own body for a moment and respawns on the mode's
+//! delay ([`crate::tdm::Mode::respawn_seconds`]). The final kill still plays,
+//! as it does in those games.
 //!
 //! Timings follow Call of Duty's killcam script (`_killcam.gsc`, the same in
-//! Call of Duty 4 and Black Ops 3): the player watches their own death for
-//! about two seconds, then the killcam starts 2.5 s before the kill (4.25 s
-//! for a grenade, which needs its flight) and runs 2 s past it. A killcam at
-//! the end of a match or round starts 5 s before the kill and slows to a
-//! quarter speed around it.
+//! Call of Duty 4 and Black Ops 3): it starts 5 s before the kill, runs 2 s
+//! past it, and slows to a quarter speed around it.
 //!
 //! The replay is server truth at no extra bandwidth: snapshots already carry
 //! every player to every client, so each client keeps the last
 //! [`TAPE_SECONDS`] of them ([`Tape`]), its own state included, and the server
 //! only says which kill to show and when ([`Killcam`], sent as
-//! `GameEvent::Killcam`). The server holds the victim's respawn until the
-//! killcam is over or skipped ([`respawn_wait`]).
+//! `GameEvent::Killcam`).
 
 use std::collections::VecDeque;
 
@@ -24,17 +24,8 @@ use crate::net::interpolation::Interpolate;
 use crate::net::lag::RemoteSample;
 use crate::net::protocol::{GrenadeView, KillCause, PlayerView, Predicted, SmokeView};
 use crate::net::{TICK_RATE, Tick};
-use crate::tdm::{Mode, Phase};
 use crate::weapon::WeaponId;
 
-/// Seconds the victim watches their own death before the killcam (Call of
-/// Duty 4: 0.25 s, then `waitForTimeOrNotifies(1.75)`).
-pub const DEATH_DELAY: f32 = 2.0;
-/// Seconds shown before a kill by a gun or a knife (`camtime = 2.5`).
-pub const BEFORE: f32 = 2.5;
-/// Seconds shown before a grenade kill, so its throw and flight are in it
-/// (`camtime = 4.25` for grenade weapons in Black Ops 3; 4.5 in CoD4).
-pub const BEFORE_GRENADE: f32 = 4.25;
 /// Seconds shown before the kill in a match- or round-ending killcam
 /// (`camtime = 5.0` when the killcam does not lead to a respawn).
 pub const BEFORE_FINAL: f32 = 5.0;
@@ -62,28 +53,21 @@ const SLOW_OUT: f32 = 0.75;
 pub const TAPE_SECONDS: f32 = 16.0;
 /// Longest killcam a client accepts, in ticks (a decoding bound).
 pub const MAX_TICKS: u32 = 15 * TICK_RATE;
-/// Margin the server adds to a respawn killcam before respawning the victim
-/// anyway. The client says when its killcam is over (finished or skipped,
-/// `ClientMessage::SkipKillcam`), so this only covers a client that never
-/// does: the event's trip, and frames that run late.
-const RESPAWN_MARGIN: f32 = 1.0;
 
 /// Which killcam this is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
-    /// To the victim, after their death, before they respawn.
-    #[default]
-    Respawn,
     /// To everyone, after the kill that won a Search and Destroy round.
+    #[default]
     Round,
     /// To everyone, after the kill that ended the match.
     Final,
 }
 
 impl Kind {
+    /// The wire code (0 was the killcam on every death, now gone).
     pub fn code(self) -> u8 {
         match self {
-            Kind::Respawn => 0,
             Kind::Round => 1,
             Kind::Final => 2,
         }
@@ -91,16 +75,10 @@ impl Kind {
 
     pub fn from_code(code: u8) -> Option<Self> {
         match code {
-            0 => Some(Kind::Respawn),
             1 => Some(Kind::Round),
             2 => Some(Kind::Final),
             _ => None,
         }
-    }
-
-    /// Shown to everyone at the end of a round or match.
-    pub fn ending(self) -> bool {
-        self != Kind::Respawn
     }
 }
 
@@ -128,19 +106,14 @@ pub struct Killcam {
 
 impl Killcam {
     /// A killcam of the kill `killer` made on `victim` at `kill_tick`, with
-    /// the standard length for its kind and cause.
+    /// the standard length.
     pub fn new(kind: Kind, killer: u8, victim: u8, kill_tick: Tick, record: KillRecord) -> Self {
-        let before = match (kind, record.cause) {
-            (Kind::Round | Kind::Final, _) => BEFORE_FINAL,
-            (Kind::Respawn, KillCause::Equipment(_)) => BEFORE_GRENADE,
-            (Kind::Respawn, _) => BEFORE,
-        };
         Self {
             kind,
             killer,
             victim,
             kill_tick,
-            before: seconds_to_ticks(before),
+            before: seconds_to_ticks(BEFORE_FINAL),
             after: seconds_to_ticks(AFTER),
             rewind: record.rewind,
             weapon: record.weapon,
@@ -175,13 +148,9 @@ impl Killcam {
         seconds
     }
 
-    /// Replay speed at server tick `tick`: full speed, except that an ending
-    /// killcam eases down to [`SLOW_MOTION`] into the kill, holds there just
+    /// Replay speed at server tick `tick`: full speed, except that it eases down to [`SLOW_MOTION`] into the kill, holds there just
     /// after it, and eases back out.
     pub fn speed_at(&self, tick: f64) -> f32 {
-        if !self.kind.ending() {
-            return 1.0;
-        }
         let from_kill = ((tick - f64::from(self.kill_tick)) / f64::from(TICK_RATE)) as f32;
         let slow = if from_kill < -SLOW_IN {
             0.0
@@ -224,23 +193,6 @@ impl KillRecord {
     pub fn killcam(&self, kind: Kind) -> Killcam {
         Killcam::new(kind, self.killer, self.victim, self.tick, *self)
     }
-}
-
-/// Whether a death earns its victim a killcam before they respawn: only in
-/// modes with respawns, during the match itself (not the warm-up), and only
-/// for a kill by someone else (Call of Duty shows none for a suicide or a
-/// fall). Search and Destroy shows none on death, by the project's choice
-/// (Call of Duty plays one and then lets the dead spectate); its round-ending
-/// kill is replayed for everyone instead.
-pub fn respawn_killcam(mode: Mode, phase: Phase, killer: u8, victim: u8) -> bool {
-    mode != Mode::SearchAndDestroy && phase == Phase::Playing && killer != victim
-}
-
-/// Seconds the server waits before respawning the victim of `killcam`: the
-/// death delay, the whole replay, and a margin for the event's trip, unless
-/// they skip it.
-pub fn respawn_wait(killcam: &Killcam) -> f32 {
-    DEATH_DELAY + killcam.playback_seconds() + RESPAWN_MARGIN
 }
 
 /// Seconds an ending killcam needs before the game moves on: the lead, the
@@ -665,48 +617,27 @@ mod tests {
 
     #[test]
     fn lengths_follow_call_of_duty() {
-        let gun = record(KillCause::Weapon).killcam(Kind::Respawn);
-        assert_eq!(gun.before, 300, "2.5 s before a gun kill");
-        assert_eq!(gun.after, 240, "2 s after");
-        assert_eq!(gun.start_tick(), 9_700);
-        assert_eq!(gun.end_tick(), 10_240);
-        let knife = record(KillCause::Knife).killcam(Kind::Respawn);
-        assert_eq!(knife.before, 300);
-        let frag =
-            record(KillCause::Equipment(crate::equipment::Kind::Frag)).killcam(Kind::Respawn);
-        assert_eq!(frag.before, 510, "4.25 s before a grenade kill");
-        let last = record(KillCause::Weapon).killcam(Kind::Final);
-        assert_eq!(last.before, 600, "5 s before the match-ending kill");
-        assert_eq!(last.after, 240);
+        for cause in [KillCause::Weapon, KillCause::Knife] {
+            let last = record(cause).killcam(Kind::Final);
+            assert_eq!(last.before, 600, "5 s before the kill");
+            assert_eq!(last.after, 240, "2 s after");
+            assert_eq!(last.start_tick(), 9_400);
+            assert_eq!(last.end_tick(), 10_240);
+        }
     }
 
     #[test]
-    fn respawn_killcams_only_for_kills_by_others_during_a_match() {
-        let tdm = Mode::TeamDeathmatch;
-        assert!(respawn_killcam(tdm, Phase::Playing, 1, 2));
-        assert!(!respawn_killcam(tdm, Phase::Playing, 2, 2), "suicide");
-        assert!(!respawn_killcam(tdm, Phase::Lobby, 1, 2), "warm-up");
-        assert!(!respawn_killcam(tdm, Phase::Ended { winner: None }, 1, 2));
-        assert!(!respawn_killcam(
-            Mode::SearchAndDestroy,
-            Phase::Playing,
-            1,
-            2
-        ));
-    }
-
-    #[test]
-    fn a_respawn_killcam_plays_at_full_speed() {
-        let killcam = record(KillCause::Weapon).killcam(Kind::Respawn);
-        assert!((killcam.playback_seconds() - 4.5).abs() < 0.02);
-        assert!((respawn_wait(&killcam) - 7.5).abs() < 0.02);
+    fn the_replay_clock_runs_to_the_end_and_stops() {
+        let killcam = record(KillCause::Weapon).killcam(Kind::Final);
         let mut clock = Playback::new(&killcam);
-        assert_eq!(clock.tick(), 9_700.0);
-        assert_eq!(clock.others_tick(), 9_694.0);
-        assert!((clock.advance(0.5) - 0.5).abs() < 1e-6);
-        assert!((clock.tick() - 9_760.0).abs() < 1e-6);
+        assert_eq!(clock.tick(), 9_400.0);
+        assert_eq!(clock.others_tick(), 9_394.0);
+        assert!((clock.advance(0.5) - 0.5).abs() < 1e-6, "full speed here");
+        assert!((clock.tick() - 9_460.0).abs() < 1e-6);
         assert!(!clock.past_kill());
-        clock.advance(10.0);
+        for _ in 0..20 {
+            clock.advance(1.0);
+        }
         assert!(clock.finished());
         assert_eq!(clock.tick(), 10_240.0, "stops at the end");
         assert_eq!(clock.progress(), 1.0);
@@ -770,12 +701,12 @@ mod tests {
 
     #[test]
     fn the_tape_must_cover_a_killcam_to_play_it() {
-        let killcam = record(KillCause::Weapon).killcam(Kind::Respawn);
-        let mut tape = Tape::default();
-        tape.record(9_900, vec![view(3, 0)]);
-        assert!(!tape.covers(&killcam));
+        let killcam = record(KillCause::Weapon).killcam(Kind::Round);
         let mut tape = Tape::default();
         tape.record(9_800, vec![view(3, 0)]);
+        assert!(!tape.covers(&killcam));
+        let mut tape = Tape::default();
+        tape.record(9_700, vec![view(3, 0)]);
         assert!(tape.covers(&killcam), "half the lead-in is enough");
     }
 
@@ -795,9 +726,10 @@ mod tests {
 
     #[test]
     fn kinds_round_trip() {
-        for kind in [Kind::Respawn, Kind::Round, Kind::Final] {
+        for kind in [Kind::Round, Kind::Final] {
             assert_eq!(Kind::from_code(kind.code()), Some(kind));
         }
+        assert_eq!(Kind::from_code(0), None);
         assert_eq!(Kind::from_code(3), None);
     }
 }

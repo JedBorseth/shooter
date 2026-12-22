@@ -4,7 +4,8 @@ extends SceneTree
 ## starts the match without a ready-up, and moves the bots onto the flags to
 ## check the rules: three flags A, B, C (the arena falls back to three on the
 ## line between the sides), a capture in 10 s alone, a contest that stalls
-## it, a point a flag every 5 s, the capture award, and halftime swapping
+## it, a point a flag every 5 s, an enemy flag going neutral before it
+## changes hands, the capture award, and halftime swapping
 ## the sides with every flag back to neutral.
 ## godot --headless --path godot --script res://tests/domination_test.gd
 
@@ -72,10 +73,25 @@ func _run() -> void:
 	await _seconds(10.3)
 	_check(_server.dom_flag_owner(1) == 1, "team 1 took B once alone")
 
-	# Halftime at half the clock: sides swap and the flags go neutral.
+	# An enemy's flag goes neutral after ten seconds, and is ours after twenty.
+	_hold(red, away)
+	_hold(blue, floors[1])
+	await _seconds(9.5)
+	_check(_server.dom_flag_owner(1) == 1, "B is still team 1's after 9.5 s")
+	await _seconds(0.8)
+	_check(_server.dom_flag_owner(1) == -1, "team 0 neutralised B in 10 s")
+	await _seconds(10.0)
+	_check(_server.dom_flag_owner(1) == 0, "and took it 10 s later")
+	# Hand it back, so both teams hold a flag at the half.
+	_hold(blue, away)
+	_hold(red, floors[1])
+	await _seconds(20.5)
+	_check(_server.dom_flag_owner(1) == 1, "team 1 took it back")
+
+	# The first half's clock runs out: sides swap and the flags go neutral.
 	var scores := [_server.team_score(0), _server.team_score(1)]
-	_server.debug_match_time_left(299.0)
-	await _seconds(0.2)
+	_server.debug_match_time_left(0.1)
+	await _seconds(0.4)
 	_check(_server.dom_swapped(), "halftime swapped the sides")
 	_check(_server.match_period() == "second_half", "the second half is on")
 	_check(
@@ -85,6 +101,15 @@ func _run() -> void:
 	_check(
 		_server.team_score(0) == scores[0] and _server.team_score(1) == scores[1],
 		"the score carries over halftime"
+	)
+	_check(_server.match_phase() == "playing", "the match goes on")
+	_check(_server.match_time_left() > 355.0, "with a full half on the clock")
+	_server.debug_match_time_left(0.1)
+	await _seconds(0.4)
+	_check(_server.match_phase() == "ended", "the second half's clock ends the match")
+	_check(
+		_server.match_winner() == (0 if scores[0] > scores[1] else 1),
+		"the team with more points wins, %s" % [scores]
 	)
 	_server.queue_free()
 	_finish()

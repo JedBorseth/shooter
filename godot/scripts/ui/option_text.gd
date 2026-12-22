@@ -113,11 +113,6 @@ const DESCRIPTIONS := {
 	&"player_name": "The name other players see in the kill feed and on the scoreboard.",
 	&"camera_motion": "Head bob and weapon sway while you move.",
 	&"show_fps": "Shows the frame rate in the corner of the screen.",
-	&"skip_killcams":
-	(
-		"Respawn without watching the replay of each death. The kill that ends a round or"
-		+ " the match still plays for everyone."
-	),
 	&"team_colours":
 	(
 		"Your side and the enemy's on the HUD, minimap, kill feed, and objectives. The"

@@ -157,6 +157,7 @@ mod tests {
             time_left,
             attackers: 0,
             planted: false,
+            fielded: [true; 2],
         }
     }
 

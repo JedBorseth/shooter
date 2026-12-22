@@ -9,7 +9,7 @@
 use glam::{Vec2, Vec3};
 
 use crate::equipment::{self, Collide, Floor, Grenade, Kind};
-use crate::{fmath, look, rng};
+use crate::{fmath, look, melee, rng};
 
 /// How well a bot plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,7 +94,7 @@ impl Skill {
                 burst: 0.45,
                 burst_pause: 0.3,
                 fov: deg(110.0),
-                grenade_chance: 0.55,
+                grenade_chance: 0.2,
                 cook_margin: Some(0.2),
             },
             Skill::Hard => SkillParams {
@@ -107,7 +107,7 @@ impl Skill {
                 burst: 0.6,
                 burst_pause: 0.2,
                 fov: deg(120.0),
-                grenade_chance: 0.75,
+                grenade_chance: 0.3,
                 cook_margin: Some(0.05),
             },
         }
@@ -147,6 +147,11 @@ pub fn wish_toward(yaw: f32, direction: Vec3) -> Vec2 {
     Vec2::new(flat.dot(right), flat.dot(forward))
 }
 
+/// Seconds a bot goes for the head before it settles on the chest.
+const HEAD_SECONDS: f32 = 1.5;
+/// Seconds into a fight a drop-shotting bot gets back up.
+const PRONE_SECONDS: f32 = 3.0;
+
 /// One bot watching one target.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Engagement {
@@ -156,6 +161,8 @@ pub struct Engagement {
     /// Where the aim is off by, in radians (yaw, pitch); shrinks over time.
     pub error: Vec2,
     pub aim_head: bool,
+    /// A uniform random number for this fight's other choices ([`knifes`]).
+    pub roll: f32,
 }
 
 impl Engagement {
@@ -171,12 +178,27 @@ impl Engagement {
             seen_for: 0.0,
             error,
             aim_head: rng::unit(seed, 2) < skill.head_chance,
+            roll: rng::unit(seed, 3),
         }
     }
 
     pub fn update(&mut self, skill: &SkillParams, dt: f32) {
         self.seen_for += dt;
         self.error *= fmath::exp(-skill.error_decay * dt);
+    }
+
+    /// Whether it aims at the head now. A head shot that has not come off in
+    /// [`HEAD_SECONDS`] gives way to the chest: the head sways off the line
+    /// over the feet that bots aim along, so a bot holding still on it could
+    /// miss by the same few centimetres for good.
+    pub fn at_head(&self) -> bool {
+        self.aim_head && self.seen_for < HEAD_SECONDS
+    }
+
+    /// Whether a bot that went prone in this fight is still down. Then it
+    /// gets up and moves.
+    pub fn stays_prone(&self) -> bool {
+        self.seen_for < PRONE_SECONDS
     }
 
     /// Whether the bot has had time to react.
@@ -332,6 +354,127 @@ pub fn flee_point(feet: Vec3, grenade: Vec3, seed: u32) -> Vec3 {
     feet + direction * (DANGER_RADIUS + 1.5 - distance).max(2.0)
 }
 
+/// How wide a teammate counts as being in a bot's line of fire, in metres:
+/// the body's half width and a little to spare, plus this much more for each
+/// metre of range (spread, recoil, and both of them moving).
+const LINE_OF_FIRE: (f32, f32) = (0.55, 0.015);
+/// A teammate this far past the target still stops the shot, in metres.
+const PAST_TARGET: f32 = 3.0;
+/// Height of the body a line of fire is checked against, in metres.
+const BODY_HEIGHT: f32 = 1.9;
+
+/// Whether a bot looking along `view` (yaw, pitch) from `eye` at a target
+/// `range` metres off may fire with friendly fire on: no teammate (their
+/// feet) stands in the way, or just behind the target.
+pub fn line_of_fire_clear(eye: Vec3, view: Vec2, range: f32, teammates: &[Vec3]) -> bool {
+    let along = look::view_direction(view.x, view.y);
+    teammates.iter().all(|feet| {
+        let body = *feet + Vec3::Y * (BODY_HEIGHT * 0.5);
+        let reach = (body - eye).dot(along);
+        if reach < 0.0 || reach > range + PAST_TARGET {
+            return true;
+        }
+        let off = eye + along * reach - body;
+        let wide = LINE_OF_FIRE.0 + LINE_OF_FIRE.1 * reach;
+        Vec2::new(off.x, off.z).length() > wide || off.y.abs() > BODY_HEIGHT * 0.5 + wide
+    })
+}
+
+/// Whether a frag going off at `at` spares every teammate (their feet): none
+/// within its blast. The thrower is the caller's business.
+pub fn blast_spares(at: Vec3, teammates: &[Vec3]) -> bool {
+    teammates
+        .iter()
+        .all(|feet| at.distance(*feet + Vec3::Y) > equipment::FRAG_RADIUS)
+}
+
+/// Chance a bot in arm's reach of an enemy goes for the knife rather than
+/// the trigger, decided once a fight.
+pub const KNIFE_CHANCE: f32 = 0.35;
+
+/// Whether a bot `reach` metres from its target knifes it. Ranked fights are
+/// gunfights: only in arm's reach and only some of the time (`roll`, uniform),
+/// or lunging with an empty magazine.
+pub fn knifes(reach: f32, magazine: u16, roll: f32) -> bool {
+    if magazine == 0 {
+        reach <= melee::LUNGE_RANGE * 0.8
+    } else {
+        reach <= melee::REACH && roll < KNIFE_CHANCE
+    }
+}
+
+/// Beyond this distance (metres) bots aim down sights in a fight; nearer they
+/// fire from the hip.
+const ADS_RANGE: f32 = 12.0;
+
+/// How a bot moves in a gunfight `distance` metres from its target, and
+/// whether it aims: strafing to one side (`strafe`, -1 or 1), closing in on
+/// far targets, and backing off from very near ones unless it holds a shotgun
+/// (`spreads`).
+///
+/// Lying prone it keeps still and aims: crawling at the hip puts the gun away
+/// (`MoveState::crawling`), so a bot that strafed there never fired.
+pub fn fight_step(strafe: f32, distance: f32, spreads: bool, prone: bool) -> (Vec2, bool) {
+    if prone {
+        return (Vec2::ZERO, true);
+    }
+    let forward = if distance > 35.0 {
+        0.6
+    } else if distance < 4.0 && !spreads {
+        -0.4
+    } else {
+        0.0
+    };
+    (
+        Vec2::new(strafe * 0.8, forward),
+        distance > ADS_RANGE && !spreads,
+    )
+}
+
+/// Rounds in a gun: in the magazine and in reserve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rounds {
+    pub magazine: u32,
+    pub reserve: u32,
+}
+
+impl Rounds {
+    fn any(self) -> bool {
+        self.magazine + self.reserve > 0
+    }
+}
+
+/// What a bot in a fight does about an empty magazine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EmptyGun {
+    Reload,
+    /// Draw the other gun.
+    Swap,
+    /// Neither gun has a round left: run in with the knife.
+    Rush,
+}
+
+/// Inside this distance (metres) the other gun comes up before a reload is
+/// done, as players draw the pistol up close.
+pub const SWAP_RANGE: f32 = 15.0;
+
+/// What a bot does with an empty magazine `distance` metres from its target.
+/// `hand` is the gun it holds, `other` the one it carries, if any.
+pub fn empty_gun(hand: Rounds, other: Option<Rounds>, distance: f32) -> EmptyGun {
+    match other {
+        Some(other) if other.magazine > 0 && distance < SWAP_RANGE => EmptyGun::Swap,
+        _ if hand.reserve > 0 => EmptyGun::Reload,
+        Some(other) if other.any() => EmptyGun::Swap,
+        _ => EmptyGun::Rush,
+    }
+}
+
+/// Whether a bot out of a fight should change guns: back to its primary when
+/// that has rounds, or away from a gun with none.
+pub fn changes_gun(holds_primary: bool, hand: Rounds, other: Option<Rounds>) -> bool {
+    other.is_some_and(|other| other.any() && (!holds_primary || !hand.any()))
+}
+
 /// Share of a flash's length ([`equipment::flash_seconds`]) a bot sees
 /// nothing for. Players' screens hold white for about a third of it, then
 /// fade; a bot gets its sight back about where a player could pick out a
@@ -405,6 +548,101 @@ mod tests {
         let wish = wish_toward(-PI / 2.0, Vec3::X);
         assert!((wish - Vec2::new(0.0, 1.0)).length() < 1e-5, "{wish}");
         assert_eq!(wish_toward(1.0, Vec3::ZERO), Vec2::ZERO);
+    }
+
+    #[test]
+    fn a_teammate_in_the_line_of_fire_holds_the_trigger() {
+        let eye = Vec3::new(0.0, 1.6, 0.0);
+        let view = Vec2::ZERO; // Down -Z.
+        let clear = |feet: Vec3| line_of_fire_clear(eye, view, 20.0, &[feet]);
+        assert!(!clear(Vec3::new(0.0, 0.0, -10.0)), "right in the way");
+        assert!(!clear(Vec3::new(0.6, 0.0, -10.0)), "brushing it");
+        assert!(!clear(Vec3::new(0.0, 0.0, -22.0)), "just behind the target");
+        assert!(clear(Vec3::new(2.0, 0.0, -10.0)), "beside it");
+        assert!(clear(Vec3::new(0.0, 0.0, 5.0)), "behind the shooter");
+        assert!(clear(Vec3::new(0.0, 0.0, -40.0)), "far past the target");
+        assert!(clear(Vec3::new(0.0, -4.0, -10.0)), "a floor below");
+        assert!(line_of_fire_clear(eye, view, 20.0, &[]));
+    }
+
+    #[test]
+    fn a_frag_near_a_teammate_is_not_thrown() {
+        let at = Vec3::new(10.0, 0.0, 0.0);
+        assert!(!blast_spares(at, &[Vec3::new(14.0, 0.0, 0.0)]));
+        assert!(blast_spares(at, &[Vec3::new(20.0, 0.0, 0.0)]));
+        assert!(blast_spares(at, &[]));
+    }
+
+    #[test]
+    fn bots_knife_only_up_close_or_with_an_empty_gun() {
+        assert!(knifes(1.2, 30, 0.1));
+        assert!(!knifes(1.2, 30, 0.9), "most of the time they shoot");
+        assert!(!knifes(2.4, 30, 0.1), "no lunging with rounds left");
+        assert!(knifes(2.4, 0, 0.9), "empty: lunge");
+        assert!(!knifes(5.0, 0, 0.0));
+    }
+
+    #[test]
+    fn a_long_fight_goes_to_the_chest_and_back_on_its_feet() {
+        let skill = Skill::Hard.params();
+        let mut fight = Engagement {
+            aim_head: true,
+            ..Engagement::new(1, &skill, 7)
+        };
+        assert!(fight.at_head() && fight.stays_prone());
+        fight.seen_for = 2.0;
+        assert!(!fight.at_head() && fight.stays_prone());
+        fight.seen_for = 3.0;
+        assert!(!fight.stays_prone());
+        // One that started on the chest stays there.
+        fight.aim_head = false;
+        fight.seen_for = 0.0;
+        assert!(!fight.at_head());
+    }
+
+    #[test]
+    fn a_prone_bot_lies_still_with_its_gun_up() {
+        // Strafing about, on its feet.
+        let (wish, _) = fight_step(1.0, 10.0, false, false);
+        assert!(wish.x > 0.5);
+        // Prone at any range, with any gun: still and aiming, so the crawl
+        // never puts the gun away.
+        for (distance, spreads) in [(3.0, false), (10.0, false), (50.0, false), (5.0, true)] {
+            assert_eq!(
+                fight_step(-1.0, distance, spreads, true),
+                (Vec2::ZERO, true)
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_gun_never_leaves_a_bot_standing_there() {
+        let rounds = |magazine, reserve| Rounds { magazine, reserve };
+        let (full, dry) = (rounds(12, 24), rounds(0, 0));
+        // Up close the sidearm beats a reload; far off, reload.
+        assert_eq!(empty_gun(rounds(0, 90), Some(full), 8.0), EmptyGun::Swap);
+        assert_eq!(empty_gun(rounds(0, 90), Some(full), 30.0), EmptyGun::Reload);
+        assert_eq!(empty_gun(rounds(0, 90), None, 8.0), EmptyGun::Reload);
+        assert_eq!(
+            empty_gun(rounds(0, 90), Some(rounds(0, 24)), 8.0),
+            EmptyGun::Reload
+        );
+        // Out of reserve too: the other gun at any distance, loaded or not.
+        assert_eq!(empty_gun(dry, Some(full), 30.0), EmptyGun::Swap);
+        assert_eq!(empty_gun(dry, Some(rounds(0, 24)), 8.0), EmptyGun::Swap);
+        // Nothing left at all.
+        assert_eq!(empty_gun(dry, Some(dry), 30.0), EmptyGun::Rush);
+        assert_eq!(empty_gun(dry, None, 8.0), EmptyGun::Rush);
+    }
+
+    #[test]
+    fn out_of_a_fight_a_bot_goes_back_to_its_primary() {
+        let rounds = |magazine, reserve| Rounds { magazine, reserve };
+        assert!(changes_gun(false, rounds(12, 24), Some(rounds(0, 90))));
+        assert!(!changes_gun(true, rounds(30, 90), Some(rounds(12, 24))));
+        assert!(changes_gun(true, rounds(0, 0), Some(rounds(12, 24))));
+        assert!(!changes_gun(false, rounds(12, 24), Some(rounds(0, 0))));
+        assert!(!changes_gun(false, rounds(12, 24), None));
     }
 
     #[test]

@@ -32,7 +32,7 @@
 
 use godot::classes::{ClassDb, Engine, Node, Node3D, Object, PhysicsDirectSpaceState3D, Resource};
 use godot::prelude::*;
-use shooter_sim::bot::{self, Engagement, Skill, SkillParams};
+use shooter_sim::bot::{self, EmptyGun, Engagement, Skill, SkillParams};
 use shooter_sim::equipment::{self, Collide, Grenade, Kind};
 use shooter_sim::look;
 use shooter_sim::melee;
@@ -42,7 +42,7 @@ use shooter_sim::net::protocol::Predicted;
 use shooter_sim::perk::{self, Perks};
 use shooter_sim::player::{PlayerInput, PlayerParams};
 use shooter_sim::tdm::Team;
-use shooter_sim::weapon::FireMode;
+use shooter_sim::weapon::{FireMode, WeaponState};
 use shooter_sim::{TICK_DT, TICK_RATE, Vec2, Vec3, rng};
 
 use crate::convert::{to_godot, to_sim};
@@ -109,8 +109,6 @@ const STUCK_SECONDS: f32 = 1.2;
 const STRANDED_TRIES: u32 = 4;
 /// Seconds a stuck bot backs out before it plans again.
 const ESCAPE_SECONDS: f32 = 0.8;
-/// Aim down sights beyond this range (not with a shotgun).
-const ADS_RANGE: f32 = 12.0;
 /// Within this many metres of an objective, a bot walks straight at it
 /// instead of following the path (flags are touched, not just reached).
 const OBJECTIVE_APPROACH: f32 = 2.5;
@@ -179,6 +177,11 @@ const AGENT_RADIUS: f32 = 0.375;
 const CELL_SIZE: f32 = 0.125;
 const CELL_HEIGHT: f32 = 0.1;
 
+/// Spacing of the places looked for inside a zone, and how far in from its
+/// edge they are, in metres.
+const SPOT_STEP: f32 = 1.5;
+const SPOT_EDGE: f32 = 0.6;
+
 /// What the server wants a bot to go for (Hardpoint, Domination, and
 /// Search and Destroy).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -196,6 +199,13 @@ pub struct BotObjective {
     /// Chance a Hard bot fakes the plant or defuse here first
     /// ([`BotBrain::fake_use`]); zero never.
     pub bait: f32,
+    /// Holding: how far from the spot the bot chases an enemy it lost sight
+    /// of, in metres.
+    pub leash: f32,
+    /// Hunting: take the shortest way, with no detour through the middle.
+    pub direct: bool,
+    /// Holding: what to keep an eye on.
+    pub watch: Option<Vector3>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,44 +224,51 @@ pub enum ObjectiveKind {
 }
 
 impl BotObjective {
-    pub fn run(goal: Vector3) -> Self {
+    fn new(goal: Vector3, kind: ObjectiveKind) -> Self {
         Self {
             goal,
-            kind: ObjectiveKind::Run,
+            kind,
             area: None,
             smoke: None,
             bait: 0.0,
+            leash: DEFEND_CHASE,
+            direct: false,
+            watch: None,
         }
+    }
+
+    pub fn run(goal: Vector3) -> Self {
+        Self::new(goal, ObjectiveKind::Run)
     }
 
     pub fn hunt(goal: Vector3) -> Self {
-        Self {
-            goal,
-            kind: ObjectiveKind::Hunt,
-            area: None,
-            smoke: None,
-            bait: 0.0,
-        }
+        Self::new(goal, ObjectiveKind::Hunt)
     }
 
     pub fn hold(goal: Vector3) -> Self {
-        Self {
-            goal,
-            kind: ObjectiveKind::Hold,
-            area: None,
-            smoke: None,
-            bait: 0.0,
-        }
+        Self::new(goal, ObjectiveKind::Hold)
     }
 
     pub fn use_here(goal: Vector3) -> Self {
-        Self {
-            goal,
-            kind: ObjectiveKind::Use,
-            area: None,
-            smoke: None,
-            bait: 0.0,
-        }
+        Self::new(goal, ObjectiveKind::Use)
+    }
+
+    /// While holding, chase nobody farther than `leash` metres from the spot.
+    pub fn with_leash(mut self, leash: f32) -> Self {
+        self.leash = leash;
+        self
+    }
+
+    /// Hunt there by the shortest way.
+    pub fn direct(mut self) -> Self {
+        self.direct = true;
+        self
+    }
+
+    /// While holding, keep an eye on `at`.
+    pub fn watching(mut self, at: Vector3) -> Self {
+        self.watch = Some(at);
+        self
     }
 
     /// Enemies seen within `radius` of `center` are worth a grenade.
@@ -400,6 +417,66 @@ impl BotNavigation {
             .unwrap_or(to)
     }
 
+    /// Places inside the box round `center` that a player walking from
+    /// `from` can stand on, a grid of them [`SPOT_STEP`] metres apart.
+    pub fn spots_in(&mut self, center: Vec3, half: Vec3, from: Vec3) -> Vec<Vec3> {
+        let floor = center.y - half.y;
+        let steps = |half: f32| (half * 2.0 / SPOT_STEP).floor().max(1.0) as i32;
+        let (nx, nz) = (steps(half.x), steps(half.z));
+        let mut out: Vec<Vec3> = Vec::new();
+        for ix in 0..=nx {
+            for iz in 0..=nz {
+                let across = |i: i32, n: i32, half: f32| (i as f32 / n as f32 * 2.0 - 1.0) * half;
+                let probe = Vec3::new(
+                    center.x + across(ix, nx, half.x - SPOT_EDGE),
+                    floor + 0.3,
+                    center.z + across(iz, nz, half.z - SPOT_EDGE),
+                );
+                let spot = to_sim(self.closest_point(to_godot(probe)));
+                let inside = (spot.x - center.x).abs() <= half.x - SPOT_EDGE * 0.5
+                    && (spot.z - center.z).abs() <= half.z - SPOT_EDGE * 0.5
+                    && (floor - 0.3..=center.y + half.y).contains(&spot.y);
+                if !inside || out.iter().any(|s| s.distance(spot) < SPOT_STEP * 0.5) {
+                    continue;
+                }
+                // The mesh gives the way to the nearest place it can reach.
+                let arrives = self
+                    .path(to_godot(from), to_godot(spot))
+                    .last()
+                    .is_some_and(|end| end.distance_to(to_godot(spot)) < 0.6);
+                if arrives {
+                    out.push(spot);
+                }
+            }
+        }
+        out
+    }
+
+    /// Which of `points` a player walking from `at` can get to and see a
+    /// chest-high mark at `at` from, moved onto the mesh.
+    pub fn watching_spots(
+        &mut self,
+        points: &[Vec3],
+        at: Vec3,
+        space: &mut Gd<PhysicsDirectSpaceState3D>,
+    ) -> Vec<Vec3> {
+        let mark = to_godot(at + Vec3::Y);
+        points
+            .iter()
+            .map(|p| self.closest_point(to_godot(*p)))
+            .filter(|spot| (spot.y - at.y).abs() < 2.0)
+            .filter(|spot| clear_line(space, *spot + Vector3::UP * 1.5, mark))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .filter(|spot| {
+                self.path(to_godot(at), *spot)
+                    .last()
+                    .is_some_and(|end| end.distance_to(*spot) < 0.6)
+            })
+            .map(to_sim)
+            .collect()
+    }
+
     /// A random point on the mesh.
     pub fn random_point(&mut self) -> Vector3 {
         let args = [self.map.to_variant(), 1.to_variant(), false.to_variant()];
@@ -507,9 +584,6 @@ enum FakeUse {
 pub struct BotGrenade {
     pub kind: Kind,
     pub position: Vector3,
-    /// The thrower and their side, if anyone threw it.
-    pub owner: Option<u8>,
-    pub owner_team: Option<Team>,
 }
 
 /// A smoke cloud, as bots know it: its centre and seconds since it popped.
@@ -717,6 +791,11 @@ impl BotBrain {
         self.blind.is_some_and(|b| tick < b.until)
     }
 
+    /// Whether it is lining up or making a throw.
+    pub fn throwing(&self) -> bool {
+        self.throwing.is_some()
+    }
+
     /// Whether the bot is running from a frag (tests).
     pub fn fleeing(&self) -> bool {
         self.danger.is_some()
@@ -803,6 +882,14 @@ impl BotBrain {
     /// Someone shot this bot from `from`.
     pub fn on_hurt(&mut self, attacker: u8, from: Vector3, tick: Tick) {
         self.hurt_from = Some((attacker, from, tick));
+    }
+
+    /// An enemy at `killer` just killed a teammate close by: go for the trade,
+    /// unless already in a fight.
+    pub fn on_teammate_killed(&mut self, killer: Vector3, tick: Tick) {
+        if !self.in_sight {
+            self.last_seen = Some((killer, tick));
+        }
     }
 
     fn random(&mut self) -> f32 {
@@ -892,7 +979,7 @@ impl BotBrain {
             if target.is_none() {
                 self.engagement = None;
             }
-            self.guard(me, world, &skill, me.feet, &mut want);
+            self.guard(me, world, &skill, None, &mut want);
             want.crouch = false;
             // Smoke first, if the objective asks for it, then plant or defuse.
             if self.throwing.is_none() {
@@ -918,7 +1005,16 @@ impl BotBrain {
             (Some(mut engagement), Some(target)) if self.in_sight => {
                 engagement.update(&skill, TICK_DT);
                 self.engagement = Some(engagement);
-                self.fight(&engagement, &target, eye, state, world, &skill, &mut want);
+                self.fight(
+                    &engagement,
+                    me,
+                    &target,
+                    eye,
+                    state,
+                    world,
+                    &skill,
+                    &mut want,
+                );
                 // A runner shoots on the move instead of strafing in place.
                 if let Some(objective) = objective
                     && objective.rushes(me.feet)
@@ -1071,7 +1167,9 @@ impl BotBrain {
                     target + Vector3::UP * 1.5,
                 ),
             };
-            if lands {
+            // And no teammate near it: their own frag would kill them.
+            let mates = teammate_feet(world.players, me);
+            if lands && (kind != Kind::Frag || bot::blast_spares(to_sim(blast), &mates)) {
                 self.start_throw(kind, plan, tick);
                 return;
             }
@@ -1225,20 +1323,16 @@ impl BotBrain {
         self.throwing = Some(plan);
     }
 
-    /// Notices frags that can reach the bot: thrown by an enemy (or by the
-    /// bot itself), within [`bot::DANGER_RADIUS`], with the blast's line to
+    /// Notices frags that can reach the bot, whoever threw them (friendly fire
+    /// is on), within [`bot::DANGER_RADIUS`], with the blast's line to
     /// its body clear. A few rays at most, and only for frags that close.
     fn sense_grenades(&mut self, me: &BotPlayer, world: &mut BotWorld) {
         let chest = me.feet + Vector3::UP * 1.1;
         let mut nearest: Option<(Vector3, f32)> = None;
         let world_tick = world.tick;
         for g in world.grenades.iter().filter(|g| g.kind == Kind::Frag) {
-            let theirs = g.owner == Some(me.id) || g.owner_team.is_none_or(|t| t != me.team);
             let distance = g.position.distance_to(chest);
-            if !theirs
-                || distance > bot::DANGER_RADIUS
-                || nearest.is_some_and(|(_, d)| d <= distance)
-            {
+            if distance > bot::DANGER_RADIUS || nearest.is_some_and(|(_, d)| d <= distance) {
                 continue;
             }
             if grenades::blast_reaches(world.space, g.position, me.feet) {
@@ -1394,6 +1488,7 @@ impl BotBrain {
     fn fight(
         &mut self,
         engagement: &Engagement,
+        me: &BotPlayer,
         target: &BotPlayer,
         eye: Vector3,
         state: &Predicted,
@@ -1401,7 +1496,7 @@ impl BotBrain {
         skill: &SkillParams,
         want: &mut Want,
     ) {
-        let point = target.aim_point(world.params, engagement.aim_head);
+        let point = target.aim_point(world.params, engagement.at_head());
         let bearing = look::bearing(to_sim(eye), to_sim(point));
         let goal = bearing + engagement.error;
         self.look = bot::turn_toward(self.look, goal, skill.turn_rate, TICK_DT);
@@ -1436,6 +1531,7 @@ impl BotBrain {
             want.crouch = state.state.movement.stance == Stance::Crouching;
             want.prone = state.state.movement.stance == Stance::Prone;
         }
+        want.prone &= engagement.stays_prone();
         // Hard bots that run into a fight at a sprint slide into it.
         if self.skill == Skill::Hard
             && state.state.movement.sprinting
@@ -1447,24 +1543,17 @@ impl BotBrain {
             want.wish = Vec2::new(self.strafe * 0.4, 1.0);
             return;
         }
-        // Close in on far targets, back off from very near ones.
-        let forward = if distance > 35.0 {
-            0.6
-        } else if distance < 4.0 && def.pellets == 1 {
-            -0.4
-        } else {
-            0.0
-        };
-        want.wish = Vec2::new(self.strafe * 0.8, forward);
-        want.aim = distance > ADS_RANGE && def.pellets == 1;
+        let prone = state.state.movement.stance == Stance::Prone;
+        (want.wish, want.aim) = bot::fight_step(self.strafe, distance, def.pellets > 1, prone);
 
-        // Close enough to knife, facing them: lunge in, as players do.
+        // In arm's reach, or with nothing left in the gun, facing them: knife
+        // (`bot::knifes`), lunging in as players do.
         let reach = horizontal_distance(state_feet(state), target.feet);
         let facing = bot::view_gap(self.look, bearing) <= 25f32.to_radians();
         if self.skill != Skill::Easy
             && engagement.reacted(skill)
             && facing
-            && reach <= melee::LUNGE_RANGE * 0.8
+            && bot::knifes(reach, weapon.magazine, engagement.roll)
             && state.state.combat.can_melee()
         {
             want.melee = true;
@@ -1472,13 +1561,27 @@ impl BotBrain {
             return;
         }
         if weapon.magazine == 0 {
-            want.reload = true;
+            let (hand, other) = guns(state);
+            match bot::empty_gun(hand, other, distance) {
+                EmptyGun::Reload => want.reload = true,
+                EmptyGun::Swap => want.swap = true,
+                EmptyGun::Rush => {
+                    want.wish.y = 1.0;
+                    want.sprint = reach > melee::LUNGE_RANGE;
+                    want.aim = false;
+                }
+            }
             return;
         }
 
         let on_target =
             bot::view_gap(self.look, bearing) <= skill.fire_cone + 0.6 / distance.max(1.0);
         if !engagement.reacted(skill) || !on_target {
+            return;
+        }
+        // Friendly fire is on: never through a teammate. Step aside instead.
+        let mates = teammate_feet(world.players, me);
+        if !bot::line_of_fire_clear(to_sim(eye), self.look, distance, &mates) {
             return;
         }
         match def.fire_mode {
@@ -1652,7 +1755,7 @@ impl BotBrain {
             None => true,
             Some(o) => match o.kind {
                 ObjectiveKind::Run | ObjectiveKind::Use => false,
-                ObjectiveKind::Hold => o.goal.distance_to(spot) < DEFEND_CHASE,
+                ObjectiveKind::Hold => o.goal.distance_to(spot) < o.leash,
                 ObjectiveKind::Hunt => me.feet.distance_to(spot) < ATTACK_CHASE,
             },
         };
@@ -1692,11 +1795,13 @@ impl BotBrain {
                 if objective.kind == ObjectiveKind::Hold
                     && horizontal_distance(objective.goal, me.feet) < HOLD_RADIUS
                 {
-                    self.guard(me, world, skill, objective.goal, want);
+                    self.guard(me, world, skill, objective.watch, want);
                     return;
                 }
                 let goal = match objective.kind {
-                    ObjectiveKind::Hunt => self.detour_to(me, world, objective.goal),
+                    ObjectiveKind::Hunt if !objective.direct => {
+                        self.detour_to(me, world, objective.goal)
+                    }
                     _ => objective.goal,
                 };
                 self.toward(me, world, goal)
@@ -1710,7 +1815,20 @@ impl BotBrain {
                     let goal = self.pick_goal(me, world);
                     self.set_goal(goal, tick);
                 }
-                self.follow_path(me, world)
+                let direction = self.follow_path(me, world);
+                if direction.is_none()
+                    && self.goal.is_some()
+                    && self.next_waypoint >= self.path.len()
+                {
+                    // As near as the way there gets (the spot is over a fence
+                    // or up a wall): look somewhere else rather than stand
+                    // here for good.
+                    self.goal = None;
+                    self.last_seen = None;
+                    self.investigate = None;
+                    self.replan_at = self.replan_at.max(tick + TICK_RATE / 2);
+                }
+                direction
             }
         };
         let Some(direction) = direction else {
@@ -1743,7 +1861,10 @@ impl BotBrain {
         want.sprint = calm && want.wish.y > 0.8;
         // Stand up to move.
         want.crouch = false;
-        let weapon = state.state.combat.weapon();
+        let combat = &state.state.combat;
+        let (hand, other) = guns(state);
+        want.swap = calm && bot::changes_gun(combat.active == 0, hand, other);
+        let weapon = combat.weapon();
         let def = weapon.id.def();
         want.reload =
             calm && weapon.reserve > 0 && u32::from(weapon.magazine) * 2 < u32::from(def.magazine);
@@ -1930,21 +2051,28 @@ impl BotBrain {
     }
 
     /// Stands guard at a held spot: crouched now and then, looking around
-    /// slowly, and turning toward a shot.
+    /// slowly (at `watch` most of the time, if there is something to), and
+    /// turning toward a shot.
     fn guard(
         &mut self,
         me: &BotPlayer,
         world: &BotWorld,
         skill: &SkillParams,
-        spot: Vector3,
+        watch: Option<Vector3>,
         want: &mut Want,
     ) {
         let tick = world.tick;
         if tick >= self.strafe_until {
-            // A new direction to watch every couple of seconds.
+            // A new direction to watch every couple of seconds: what the spot
+            // is there to watch, two times in three.
             let seconds = 1.5 + self.random() * 2.0;
             self.strafe_until = tick + (seconds * TICK_RATE as f32) as Tick;
-            self.strafe = (self.random() - 0.5) * std::f32::consts::TAU;
+            self.strafe = match watch {
+                Some(at) if self.random() < 0.67 => {
+                    look::bearing(to_sim(me.eye(world.params)), to_sim(at)).x
+                }
+                _ => (self.random() - 0.5) * std::f32::consts::TAU,
+            };
         }
         let mut goal_view = Vec2::new(self.strafe, 0.0);
         if let Some((_, from, t)) = self.hurt_from
@@ -1957,7 +2085,6 @@ impl BotBrain {
             goal_view.y = goal_view.y.clamp(-0.3, 0.3);
         }
         self.look = bot::turn_toward(self.look, goal_view, skill.turn_rate * 0.4, TICK_DT);
-        let _ = spot;
         want.crouch = rng::unit(self.seed, tick / (TICK_RATE * 6)) < 0.4;
     }
 
@@ -2176,10 +2303,35 @@ impl BotBrain {
             lethal: want.lethal,
             tactical: want.tactical,
             interact: want.interact,
+            switch_to: want.swap.then(|| 1 - state.state.combat.active),
             ..Default::default()
         }
         .quantized()
     }
+}
+
+/// Where the living teammates of `me` stand.
+fn teammate_feet(players: &[BotPlayer], me: &BotPlayer) -> Vec<Vec3> {
+    players
+        .iter()
+        .filter(|p| p.alive && p.team == me.team && p.id != me.id)
+        .map(|p| to_sim(p.feet))
+        .collect()
+}
+
+/// The rounds in the gun in a bot's hands and in its other gun, if it
+/// carries one.
+fn guns(state: &Predicted) -> (bot::Rounds, Option<bot::Rounds>) {
+    let combat = &state.state.combat;
+    let rounds = |weapon: &WeaponState| bot::Rounds {
+        magazine: weapon.magazine.into(),
+        reserve: weapon.reserve.into(),
+    };
+    let other = combat.slots.get(usize::from(1 - combat.active));
+    (
+        rounds(combat.weapon()),
+        other.filter(|slot| slot.carried).map(rounds),
+    )
 }
 
 /// A bot's feet, from its own simulation.
@@ -2206,6 +2358,8 @@ struct Want {
     slide: bool,
     /// Lie prone (Hard bots' drop shot).
     prone: bool,
+    /// Draw the other gun.
+    swap: bool,
 }
 
 /// The map as a grenade's world, casting no more than `left` rays: a throw

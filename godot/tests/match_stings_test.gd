@@ -1,7 +1,7 @@
 extends SceneTree
-## MatchStings against a scripted client: the match start, halftime and
-## overtime (each with its own sting, or a stand-in until it exists), the
-## result, and the next match's start.
+## MatchStings against a scripted client: the match start, halftime (its own
+## sting, or a stand-in until it exists), the result, and the next match's
+## start.
 ## godot --headless --path godot --script res://tests/match_stings_test.gd
 
 
@@ -43,9 +43,6 @@ func _run() -> void:
 	client.info.period = "second_half"
 	await _frames()
 	_expect(stings, _or("halftime", "round_start"), "halftime")
-	client.info.period = "overtime"
-	await _frames()
-	_expect(stings, _or("overtime", "time_warning"), "overtime")
 
 	client.info.phase = "ended"
 	client.info.winner = 0

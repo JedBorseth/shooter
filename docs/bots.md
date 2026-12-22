@@ -33,18 +33,18 @@ for rules and numbers only; nothing is copied.
 
 | How | What |
 | --- | --- |
-| Title screen | **Bot difficulty**, one for both teams, remembered for next time. Bots fill the empty places. |
-| `--bots N --bot-skill easy\|normal\|hard` | A dedicated server with N bots (at most 50). Each player who joins takes a bot's place, and a bot comes back when a player leaves; teams stay even. |
+| Title screen | **Bot difficulty**, one for both teams, remembered for next time. Bots fill the empty places, four a side. |
+| `--bots N --bot-skill easy\|normal\|hard` | A dedicated server with N bots (at most 8). Each player who joins takes a bot's place, and a bot comes back when a player leaves; teams stay even (`tdm::balance_bots`). |
 
 Bots are named "Bot 1", "Bot 2", and so on. Without `--bot-skill` the bots
 are scripted test bots that strafe and fire bursts and hurt nobody unless
 `--bot-damage` is set.
 
 **Loadouts.** Each life a bot takes one of the six default classes, as Call
-of Duty's bots do, with its primary swapped for any weapon of the same class
-and its sidearm for any secondary a default class carries (Marksman bots
-take marksman rifles as well as snipers), plus one perk from each tier
-(`class::bot_class`). No bot carries the RL-4 launcher.
+of Duty's bots do, with its primary swapped for any weapon of the same class,
+its sidearm for any secondary, and one perk from each tier
+(`class::bot_class`), all from the
+[offered items](create-a-class.md#restricted-items).
 
 ## Difficulty
 
@@ -63,11 +63,11 @@ Black Ops 2 has four levels (`bot_set_difficulty`); this game has three
 | Reaction (first sight to first shot) | 0.65 s | 0.4 s | 0.25 s |
 | Fastest turn | 170°/s | 280°/s | 420°/s |
 | Aim error on first sight, shrinking by | 7°, 1.2/s | 5°, 2.0/s | 3.5°, 3.2/s |
-| Aims at the head, per engagement | never | 15% | 35% |
+| Aims at the head, per engagement, for the first 1.5 s | never | 15% | 35% |
 | Fires within | 3.5° | 2.5° | 1.8° |
 | Automatic bursts, pause | 0.3 s, 0.45 s | 0.45 s, 0.3 s | 0.6 s, 0.2 s |
 | Field of view | 90° | 110° | 120° |
-| Takes a grenade chance | never | 55% | 75% |
+| Takes a grenade chance | never | 20% | 30% |
 | Cooks frags | no | to 0.2 s past reaching | to 0.05 s past reaching |
 
 Easy sits near Regular's reactions, Normal near Hardened's, Hard between
@@ -106,14 +106,26 @@ aims round corners, knifes, or throws smoke.
   targets past 35 m, and backs off inside 4 m (not with a shotgun). It aims
   down sights past 12 m (not with a shotgun), and sometimes crouches against
   targets past 18 m.
-- **Knife**: above Easy, a bot facing an enemy inside the lunge range
-  knifes, as players do.
+- **Knife**: above Easy, a bot in arm's reach of an enemy goes for the knife in
+  about one fight in three, and lunges with an empty magazine
+  (`bot::knifes`). The rest of the time it shoots.
+- **Empty gun** (`bot::empty_gun`): within 15 m it draws the other gun rather
+  than reload, farther off it reloads, and with no rounds left at all it runs
+  in with the knife. Out of a fight it goes back to its primary
+  (`bot::changes_gun`).
+- **Friendly fire**: a bot holds its fire while a teammate stands in the line
+  to its target (`bot::line_of_fire_clear`), throws no frag that would catch
+  one (`bot::blast_spares`), and does not shoot back at a teammate who hit it.
+- **Trades**: a teammate killed within 18 m turns a bot on the killer: it
+  looks and heads to where the shot came from
+  (`BotBrain::on_teammate_killed`).
 - **Hard only**: a bot sprinting into an enemy 5 to 14 m away slides into
   the fight. Within 15 m, in its first second of a fight, each strafe change
   drop-shots (goes prone, firing) three times in ten; once prone it fights
-  on prone. Otherwise each strafe change crouches it half the time. Black
-  Ops 2's bots go prone only to plant, defuse, and hold a flag; the owner
-  asked for these on Hard.
+  on prone, still and aimed (a crawl puts the gun away), for 3 s at most.
+  Otherwise each strafe change crouches it half the time. Black Ops 2's bots
+  go prone only to plant, defuse, and hold a flag; the owner asked for these
+  on Hard.
 - **Corners** (Normal and Hard): where the path turns more than about 35°
   within 4 m, the bot aims round the corner before stepping out.
 - **Cover** (Normal and Hard): under 45 health and shot in the last 1.5 s,
@@ -134,7 +146,8 @@ each tick.
 - **Frags** (10 to 28 m): at a group of enemies seen in the last second
   within 4.5 m of each other; at an enemy seen on the objective's ground;
   or at one that went out of sight 0.3 to 3 s ago where it was last seen.
-- **Flashbangs** (7 to 18 m): the same objective and hiding chances, when
+- **Flashbangs** (7 to 18 m; restricted, so only if the list allows them
+  again): the same objective and hiding chances, when
   the bot has no frag.
 - **Smoke**: once a life, onto an objective that asks for it (below), from
   3 to 25 m, and not where a cloud already hangs (none within 6.5 m in the
@@ -206,9 +219,11 @@ something.
 - The two nearest bots answer an enemy capture of a flag the team owns.
 - A bot within 6 m of the edge of a flag the team does not own takes it
   (Black Ops 2's first rule in `bot_dom_think`).
-- One bot in four guards an owned flag; the rest take the nearest flag the
-  team does not own, every third bot the next nearest. With every flag
-  owned, everyone guards.
+- With no flag, one bot takes the nearest and the rest go on to B. With one,
+  three in four go for the nearest other flag and one goes behind the enemy.
+  With two, half guard them and half push the enemy's last flag, or all but
+  one with two more players alive than the enemy (`PUSH_AHEAD`). With all
+  three, everyone guards.
 - Near its flag a bot holds spots inside the circle so it captures or
   contests. Bots smoke an enemy-owned flag on the way in and frag a
   contested one (`bot_flag_grenade`).
@@ -217,13 +232,19 @@ See [domination.md](domination.md).
 
 **Hardpoint**:
 
-- Three of every four bots hold spots inside the live zone, moving every
-  4 s; the fourth hunts just outside its edge for enemies coming in. Bots
+- `hardpoint::bot_goals` gives each bot a place. The whole team goes for a zone
+  it does not hold (the first zone before it is live, too), straight there and
+  running the last 14 m; with none of its team on a live zone, the nearest bot
+  runs the whole way. Inside, each holds a spot and moves every 4 s. While
+  the team holds the zone, one bot of three or more watches the ways in. Bots
   frag the enemy nearest a contested zone (`bot_hill_grenade`).
-- 12 s before the zone moves, a third of a team holding it, or half of a
-  team that is not, head for the next zone (`hardpoint::bots_rotating`).
-  Black Ops 2's bots only know the live zone (`bot_koth_think`); players
-  rotate early, and so do ours.
+- The spots are places the bots can walk to: half a second into a match the
+  server tries a grid over every zone against the navigation mesh
+  (`BotNavigation::spots_in`) and warns about a zone with none.
+- 15 s before the zone moves, half of a team holding it heads for the next, or
+  all but one of a team that is not; for the last 5 s that one goes too
+  (`hardpoint::bots_rotating`). Black Ops 2's bots only know the live zone
+  (`bot_koth_think`); players rotate early, and so do ours.
 
 **Search and Destroy** (`charge_objectives`, `snd::bots`), after
 `_bot_sd.gsc`:
@@ -242,8 +263,12 @@ See [domination.md](domination.md).
 - Defenders split over the sites. When one is clearly under attack, every
   defender guarding another site rotates to it except one anchor per site.
   They frag enemies within 9.75 m of their site (`bot_sd_grenade`).
-- The nearest attacker fetches a dropped charge; the nearest defender runs
-  to defuse a planted one, and the others hunt round it.
+- The nearest attacker fetches a dropped charge. Once it is planted the
+  attackers hold spots 6 to 10 m round it that see it (`guard_ring`,
+  `guard_share`). The defenders gather 14 m short and go in together, or with
+  whoever is there once 19.5 s of fuse are left (`retake_now`): the nearest
+  runs to defuse it and the others hunt round it. With too little fuse left
+  for anyone to defuse they back off (`can_defuse`).
 - A bot planting or defusing pops smoke 5 m out toward the other side first.
   With an enemy about (seen in the last 5 s, or heard or on the minimap
   within 25 m), a Hard bot first fakes the plant (one time in five) or the
@@ -267,7 +292,7 @@ objective's numbers, and tactics.
 ```sh
 godot --headless --fixed-fps 120 --path godot --script res://tools/bot_bench.gd -- \
   --modes tdm,dom,hardpoint,snd --maps breakwater --skill normal \
-  --bots 12 --matches 2 --minutes 5 --out ../bench.json
+  --bots 8 --matches 2 --minutes 5 --out ../bench.json
 ```
 
 Maps: `breakwater`, `arena`. Each match runs to its end or for
@@ -277,7 +302,7 @@ to compare like for like.
 
 Bot matches also drive the bandwidth bench (`godot/tests/bandwidth_test.gd`,
 see [netcode.md](netcode.md)) and the CPU bench (`just cpu-bench --map
-breakwater --bots 11`, see [performance.md](performance.md)).
+breakwater --bots 7`, see [performance.md](performance.md)).
 
 ## Tests
 

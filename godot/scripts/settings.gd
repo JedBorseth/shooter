@@ -191,7 +191,6 @@ const DEFAULTS := {
 	&"audio_mix": 0,
 	&"subtitles": false,
 	&"player_name": "Player",
-	&"skip_killcams": false,
 	&"minimap_rotates": true,
 	&"team_colours": 0,
 	&"hud_scale": 1.0,
@@ -243,7 +242,7 @@ const SECTIONS := {
 		&"audio_mix",
 		&"subtitles",
 	],
-	"multiplayer": [&"player_name", &"skip_killcams", &"minimap_rotates"],
+	"multiplayer": [&"player_name", &"minimap_rotates"],
 	"interface": [&"team_colours", &"hud_scale", &"hud_opacity"],
 	"last_match": [&"last_mode", &"bot_skill"],
 }
@@ -368,10 +367,6 @@ var audio_mix: int = DEFAULTS[&"audio_mix"]
 var subtitles: bool = DEFAULTS[&"subtitles"]
 ## The name other players see (the server cuts it to 16 characters).
 var player_name: String = DEFAULTS[&"player_name"]
-## Respawn without watching the killcam after each death (Call of Duty's
-## killcams are skipped one at a time; this skips them all). The killcam
-## that ends a round or the match still plays.
-var skip_killcams: bool = DEFAULTS[&"skip_killcams"]
 ## The minimap turns with the player, who always faces up (Call of Duty's
 ## default); off, north stays up and the player's arrow turns.
 var minimap_rotates: bool = DEFAULTS[&"minimap_rotates"]

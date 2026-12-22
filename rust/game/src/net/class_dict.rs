@@ -4,7 +4,7 @@
 //! {
 //!     "primary": "m4", "primary_attachments": ["reddot", "grip"],
 //!     "secondary": "m1911", "secondary_attachments": [],
-//!     "lethals": 1, "tactical": "flash", "tacticals": 2,
+//!     "lethals": 1, "tactical": "smoke", "tacticals": 2,
 //!     "perks": ["lightweight", "fast_hands", "dexterity"],
 //!     "wildcards": ["danger_close"],
 //! }
@@ -80,7 +80,7 @@ pub fn class_from_dict(d: &VarDictionary) -> Option<Class> {
         primary: gun("primary", "primary_attachments")?,
         secondary: gun("secondary", "secondary_attachments")?,
         lethals: count("lethals"),
-        tactical: Kind::by_key(&string("tactical")).unwrap_or(Kind::Flash),
+        tactical: Kind::by_key(&string("tactical")).unwrap_or(Kind::Smoke),
         tacticals: count("tacticals"),
         perks,
         wildcards,
@@ -133,5 +133,6 @@ pub fn error_text(error: ClassError) -> &'static str {
         ClassError::TooManyTacticals => "Two tacticals at most",
         ClassError::NotATactical => "Not a tactical",
         ClassError::TooManyPerks => "A second perk of a tier needs its Extra Perk wildcard",
+        ClassError::Restricted => "Restricted in ranked play",
     }
 }

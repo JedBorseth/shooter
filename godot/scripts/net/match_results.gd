@@ -9,10 +9,10 @@ extends RefCounted
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
-## What to do in each mode, under the countdown ("%d" is the score limit).
+## What to do in each mode, under the countdown (a "%d" is the score limit).
 const OBJECTIVES := {
 	"hardpoint": "Hold the zone to score  ·  first to %d",
-	"dom": "Capture and hold the flags  ·  first to %d",
+	"dom": "Capture and hold the flags  ·  most points after two halves",
 	"snd": "Plant or defuse the charge  ·  first to %d rounds",
 	"tdm": "Eliminate the enemy team  ·  first to %d kills",
 }
@@ -45,8 +45,8 @@ static func fill(banner: Control, phase: String, info: Dictionary, won: bool) ->
 
 ## What to do this match, under the countdown.
 static func objective(info: Dictionary) -> String:
-	var limit := int(info.score_limit)
-	return String(OBJECTIVES.get(String(info.mode), OBJECTIVES.tdm)) % limit
+	var text := String(OBJECTIVES.get(String(info.mode), OBJECTIVES.tdm))
+	return text % int(info.score_limit) if text.contains("%d") else text
 
 
 ## Why the match ended, on the plate under the result.

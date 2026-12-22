@@ -7,8 +7,7 @@ extends CanvasLayer
 ##   team under the minimap (ours first), a square in the team's colour with
 ##   a figure, the count, and ALIVE, and under them whether we attack or
 ##   defend (the round number is beside the clock, in the score block);
-## - the round banners: the freeze before each round, and the round's result
-##   (with a halftime note when the teams are about to swap sides);
+## - the round banners: the freeze before each round, and the round's result;
 ## - spectating: once we die, a camera follows a living teammate over the
 ##   shoulder until the next round, and the lower centre says so: SPECTATING
 ##   over their name on a dark plate, and the key for the next teammate under
@@ -129,8 +128,6 @@ func _update_banner(round: Dictionary, playing: bool) -> void:
 				# The rounds won either side, under the banner at the top.
 				_overlay.strip = MatchResults.strip(client.match_info())
 				_overlay.detail = _reason_text(round, won)
-				if round.halftime:
-					_overlay.detail += "  ·  Halftime: switching sides"
 
 
 func _reason_text(round: Dictionary, won: bool) -> String:

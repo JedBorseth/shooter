@@ -3,8 +3,8 @@ extends SceneTree
 ## on Breakwater with six bots at normal skill, plays to two rounds with short
 ## rounds, and checks the round rules: the freeze holds everyone still, the
 ## dead stay dead for the rest of their round, every round ends and scores a
-## point, the next round brings everyone back, and the teams swap sides at
-## halftime (after round 1 of a first-to-2 match).
+## point, the next round brings everyone back, and the teams swap sides
+## every round.
 ## godot --headless --path godot --script res://tests/snd_test.gd
 
 const BOTS := 6
@@ -104,7 +104,7 @@ func _run() -> void:
 	if attackers_by_round.has(1) and attackers_by_round.has(2):
 		_check(
 			attackers_by_round[1] != attackers_by_round[2],
-			"the teams swap sides at halftime, attackers %s" % [attackers_by_round]
+			"the teams swap sides after the round, attackers %s" % [attackers_by_round]
 		)
 	var scores := [server.team_score(0), server.team_score(1)]
 	print("snd: rounds %s, round wins %s, match %s" % [rounds_seen, scores, server.match_phase()])

@@ -2,7 +2,7 @@ class_name MatchStings
 extends Node
 ## Match stings, from the match and round state the client reports: a sting
 ## when a match goes live, its result (win, loss, or draw) when it ends, a
-## warning at 30 seconds left, a call at halftime and at overtime, and in
+## warning at 30 seconds left, a call at halftime, and in
 ## Search and Destroy the start and result of every round. No announcer:
 ## short drum, riser, and brass cues (`tools/build_world_audio.py stings`).
 ## The match HUD adds one.
@@ -53,9 +53,7 @@ func _process(_delta: float) -> void:
 		var period: String = info.get("period", "regulation")
 		if period != _period:
 			_period = period
-			if period == "overtime":
-				play_first(["overtime", "time_warning"])
-			elif period == "second_half":
+			if period == "second_half":
 				play_first(["halftime", "round_start"])
 		var left: float = info.get("seconds_left", INF)
 		if info.get("mode", "") != "snd" and _seconds_left > WARNING_AT and left <= WARNING_AT:

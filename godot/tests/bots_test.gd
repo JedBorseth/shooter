@@ -3,7 +3,7 @@ extends SceneTree
 ## with six bots at normal skill and no players, starts the match without a
 ## ready-up, and checks that the bots bake a navigation mesh, find each other
 ## across the map, and score kills within a minute of play, and that the
-## server keeps its tick rate. BOTS=12 runs a full 6v6; SKILL sets the skill.
+## server keeps its tick rate. BOTS=8 runs a full 4v4; SKILL sets the skill.
 ## godot --headless --path godot --script res://tests/bots_test.gd
 
 const SECONDS := 60

@@ -31,7 +31,7 @@
 use std::collections::VecDeque;
 
 use godot::classes::{
-    ENetConnection, ENetPacketPeer, INode, Input, PackedScene, PhysicsRayQueryParameters3D, Time,
+    ENetConnection, ENetPacketPeer, INode, PackedScene, PhysicsRayQueryParameters3D, Time,
 };
 use godot::global::Error;
 use godot::prelude::*;
@@ -46,13 +46,14 @@ use shooter_sim::net::interpolation::{InterpolationBuffer, SnapshotClock};
 use shooter_sim::net::prediction::Reconciled;
 use shooter_sim::net::protocol::{
     self as protocol, Baseline, BlipView, ChargeStatus, ChargeView, ClientMessage, DominationView,
-    FlagPointView, GameEvent, InputPacket, KillCause, MAX_BUILD_BYTES, PROTOCOL_VERSION,
-    ScavengerEvent, ScoreRow, ServerMessage, Snapshot, ZoneView,
+    FlagPointView, GameEvent, InputPacket, KillCause, MAX_BUILD_BYTES, MatchClock,
+    PROTOCOL_VERSION, ScavengerEvent, ScoreRow, ServerMessage, Snapshot, ZoneView,
 };
 use shooter_sim::net::query::clean_text;
 use shooter_sim::net::snapshot_history::SnapshotHistory;
 use shooter_sim::net::{CHANNEL_COUNT, CHANNEL_RELIABLE, DEFAULT_PORT, TICK_RATE, Tick};
 use shooter_sim::perk::{Perk, Perks};
+use shooter_sim::ruleset;
 use shooter_sim::snd::{
     Charge, ChargeContext, ChargePlayer, ChargeState, ChargeUse, RoundEnd, RoundPhase, Site,
     SndRules, UseKind,
@@ -135,10 +136,6 @@ pub struct NetClient {
     /// Simulated packet loss in each direction, in percent (testing only).
     #[export]
     loss_percent: f32,
-    /// Respawn without playing killcams after our deaths (the player's
-    /// setting); ending killcams still play.
-    #[var]
-    skip_killcams: bool,
 
     host: Option<Gd<ENetConnection>>,
     server: Option<Gd<ENetPacketPeer>>,
@@ -162,8 +159,8 @@ pub struct NetClient {
     /// Everyone in the game, ourselves included.
     roster: Vec<RosterEntry>,
     match_phase: Option<Phase>,
-    match_ends_at: Option<Tick>,
-    /// Regulation, the second half, or overtime.
+    match_clock: MatchClock,
+    /// Regulation, or the second half.
     match_period: Period,
     team_scores: [u32; TEAM_COUNT],
     score_limit: u32,
@@ -171,10 +168,11 @@ pub struct NetClient {
     mode: Mode,
     /// The server's build, from its welcome.
     server_build: String,
-    /// Hardpoint: the map's zones, the live one, who holds it, and the
-    /// server tick it moves on.
+    /// Hardpoint: the map's zones, the live one (or, not `zone_live`, the
+    /// first one to come), who holds it, and the server tick it moves on.
     zones: Vec<ZoneView>,
     active_zone: u8,
+    zone_live: bool,
     holder: Holder,
     zone_moves_at: Option<Tick>,
     /// Domination: the map's flags, and who owns each as the server last
@@ -215,7 +213,6 @@ struct Round {
     phase: RoundPhase,
     ends_at: Tick,
     attackers: Team,
-    halftime_after: u32,
 }
 
 struct RosterEntry {
@@ -531,9 +528,10 @@ impl NetClient {
     /// The match as a dictionary: `mode` ("tdm", "hardpoint", "snd", or
     /// "dom"), `mode_name`, `phase` ("lobby", "countdown", "playing",
     /// "ended", or "" before the server said), `seconds_left` (0 without a
-    /// clock), `scores` (per team: kills, points, or rounds won),
-    /// `score_limit`, `winner` (a team; -1 for a draw), `my_team`, and
-    /// `period` ("regulation", "second_half", or "overtime").
+    /// clock), `paused` (the clock stands still at `seconds_left`), `scores`
+    /// (per team: kills, points, or rounds won), `score_limit` (0 for none),
+    /// `winner` (a team; -1 for a draw), `my_team`, and `period`
+    /// ("regulation" or "second_half").
     #[func]
     fn match_info(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -548,11 +546,15 @@ impl NetClient {
         };
         d.set("phase", phase);
         d.set("winner", winner);
-        d.set("seconds_left", self.seconds_until(self.match_ends_at));
+        let left = self
+            .match_clock
+            .ticks_left(self.newest.unwrap_or_default())
+            .unwrap_or_default();
+        d.set("seconds_left", f64::from(left) / f64::from(TICK_RATE));
+        d.set("paused", matches!(self.match_clock, MatchClock::Paused(_)));
         let period = match self.match_period {
             Period::Regulation => "regulation",
             Period::SecondHalf => "second_half",
-            Period::Overtime => "overtime",
         };
         d.set("period", period);
         let scores: PackedInt32Array = self.team_scores.iter().map(|s| *s as i32).collect();
@@ -564,8 +566,10 @@ impl NetClient {
 
     /// Hardpoint, as a dictionary: `zones` (each with `name`, `center`, and
     /// `size`, in rotation order; empty in other modes), `active` and `next`
-    /// (indices into `zones`), `holder` ("neutral", "ally", "enemy", or
-    /// "contested"), and `seconds_to_move` (-1 while the clock is stopped).
+    /// (indices into `zones`), `live` (`active` can be held; before the match's
+    /// first zone goes live it is the one to come), `holder` ("neutral",
+    /// "ally", "enemy", or "contested"), and `seconds_to_move` (until the next
+    /// zone, or the first, goes live; -1 outside a match).
     #[func]
     fn hardpoint_info(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -583,6 +587,7 @@ impl NetClient {
         d.set("zones", &zones);
         let active = usize::from(self.active_zone);
         d.set("active", active as i32);
+        d.set("live", self.zone_live);
         let next = if self.zones.is_empty() {
             0
         } else {
@@ -607,7 +612,8 @@ impl NetClient {
     /// Domination, as a dictionary: `flags` (empty in other modes), each with
     /// `name`, `center`, `floor` (the circle's floor height), `radius`,
     /// `owner` and `claim` ("ally", "enemy", or "neutral"), `progress` (the
-    /// capture, 0 to 1, run on from the server's last word at its speed),
+    /// step under way, neutralising an owned flag or capturing a neutral one,
+    /// 0 to 1, run on from the server's last word at its speed),
     /// `contested`, and `capturers`; and `swapped` (halftime has passed).
     #[func]
     fn domination_info(&self) -> VarDictionary {
@@ -637,8 +643,13 @@ impl NetClient {
                     .and_then(|v| v.flags.get(i))
                     .copied()
                     .unwrap_or_default();
+                // An enemy's flag is neutralised first (`FlagState`).
+                let step = match status.owner {
+                    Some(_) => rules.neutralize_seconds,
+                    None => rules.capture_seconds,
+                };
                 let progress = (f32::from(status.progress) / 255.0
-                    + since * f32::from(status.capturers) / rules.capture_seconds)
+                    + since * f32::from(status.capturers) / step)
                     .clamp(0.0, 1.0);
                 let mut entry = VarDictionary::new();
                 entry.set("name", &GString::from(point.name.as_str()));
@@ -662,8 +673,8 @@ impl NetClient {
     /// round is on), `phase` ("freeze", "live", "over", or ""),
     /// `seconds_left` (the fuse, once the charge is planted), `attacking`
     /// (whether our team attacks), `winner` (the team that took the round,
-    /// or -1), `reason` ("eliminated", "time", "detonated", or "defused"),
-    /// and `halftime` (whether the teams swap sides after this round).
+    /// or -1), and `reason` ("eliminated", "time", "detonated", or "defused").
+    /// The teams swap sides after every round.
     #[func]
     fn killcam_info(&self) -> VarDictionary {
         let mut info = VarDictionary::new();
@@ -673,7 +684,6 @@ impl NetClient {
         let playback = &playing.playback;
         let k = playback.killcam();
         let kind = match k.kind {
-            killcam::Kind::Respawn => "respawn",
             killcam::Kind::Round => "round",
             killcam::Kind::Final => "final",
         };
@@ -705,7 +715,6 @@ impl NetClient {
         info.set("headshot", k.headshot);
         info.set("progress", playback.progress());
         info.set("past_kill", playback.past_kill());
-        info.set("skippable", !k.kind.ending());
         info.set("me_killer", Some(k.killer) == self.player_id);
         info
     }
@@ -716,6 +725,10 @@ impl NetClient {
         self.playing.is_some()
     }
 
+    /// Search and Destroy's round as a dictionary: `number` (from 1; 0 outside
+    /// a match), `phase` ("", "freeze", "live", or "over"), `seconds_left` in
+    /// it, `attacking` (our side), and once it is over, `winner` (a team, else
+    /// -1) and `reason` ("eliminated", "time", "detonated", or "defused").
     #[func]
     fn round_info(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -726,7 +739,6 @@ impl NetClient {
             d.set("attacking", false);
             d.set("winner", -1);
             d.set("reason", "");
-            d.set("halftime", false);
             return d;
         };
         let (phase, winner, reason) = match round.phase {
@@ -749,20 +761,9 @@ impl NetClient {
         d.set("attacking", self.local_team() == Some(round.attackers));
         d.set("winner", winner);
         d.set("reason", reason);
-        d.set("halftime", round.number == round.halftime_after);
         d
     }
 
-    /// Search and Destroy's charge as a dictionary: `sites` (each with
-    /// `name`, `center`, and `size`; empty in other modes), `status` ("",
-    /// "carried", "dropped", "planted", "detonated", or "defused"),
-    /// `carrier` (who carries it, -1 for nobody or someone we are not told
-    /// of), `carrying` (we do), `position` (where it lies or stands, or its
-    /// carrier's feet when we can see them; `has_position` says whether
-    /// there is one), `site` (where it was planted, or -1), `user` (who is
-    /// planting or defusing, -1 for nobody we are told of), `use_kind`
-    /// ("plant" or "defuse"), `use_progress` (0 to 1), and `spot` ("plant",
-    /// "defuse", or "": what holding interact would do where we stand).
     /// The enemies our minimap shows, as the server decided
     /// (`shooter_sim::radar`): dictionaries with `id`, `position` (a
     /// `Vector3` on the ground plane, y 0), and `alpha` (1, fading to 0 over the dot's last second).
@@ -834,6 +835,16 @@ impl NetClient {
             .collect()
     }
 
+    /// Search and Destroy's charge as a dictionary: `sites` (each with
+    /// `name`, `center`, and `size`; empty in other modes), `status` ("",
+    /// "carried", "dropped", "planted", "detonated", or "defused"),
+    /// `carrier` (who carries it, -1 for nobody or someone we are not told
+    /// of), `carrying` (we do), `position` (where it lies or stands, or its
+    /// carrier's feet when we can see them; `has_position` says whether
+    /// there is one), `site` (where it was planted, or -1), `user` (who is
+    /// planting or defusing, -1 for nobody we are told of), `use_kind`
+    /// ("plant" or "defuse"), `use_progress` (0 to 1), and `spot` ("plant",
+    /// "defuse", or "": what holding interact would do where we stand).
     #[func]
     fn charge_info(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -914,6 +925,7 @@ impl NetClient {
                 let attachments: Array<VarDictionary> = def
                     .attachments
                     .iter()
+                    .filter(|a| ruleset::ranked().attachment(**a))
                     .map(|a| {
                         let mut entry = VarDictionary::new();
                         entry.set("key", &GString::from(&format!("{}+{}", def.key, a.key())));
@@ -977,7 +989,8 @@ impl NetClient {
         d
     }
 
-    /// Everything a class can hold, for the create-a-class menu:
+    /// Everything a class can hold under the ranked rules (restricted items
+    /// are left out), for the create-a-class menu:
     /// `primaries` and `secondaries` (each `key`, `name`, `class` and
     /// `class_order` (its Create-a-Class group), and `attachments`, a list of
     /// `key` and `name`), `tacticals` (`key`, `name`), `perks`
@@ -998,6 +1011,7 @@ impl NetClient {
                     let attachments: Array<VarDictionary> = def
                         .attachments
                         .iter()
+                        .filter(|a| ruleset::ranked().attachment(**a))
                         .map(|a| {
                             let mut entry = VarDictionary::new();
                             entry.set("key", a.key());
@@ -1015,8 +1029,10 @@ impl NetClient {
         d.set("primaries", &weapons(Slot::Primary));
         d.set("secondaries", &weapons(Slot::Secondary));
         d.set("tacticals", &Self::tacticals());
+        let rules = ruleset::ranked();
         let wildcards: Array<VarDictionary> = Wildcard::ALL
             .iter()
+            .filter(|w| rules.wildcard(**w))
             .map(|w| {
                 let mut entry = VarDictionary::new();
                 entry.set("key", w.key());
@@ -1029,6 +1045,7 @@ impl NetClient {
         let perks: Array<VarDictionary> = shooter_sim::perk::Tier::ALL
             .into_iter()
             .flat_map(shooter_sim::perk::Perk::of_tier)
+            .filter(|p| rules.perk(*p))
             .map(|p| {
                 let mut entry = VarDictionary::new();
                 entry.set("key", p.key());
@@ -1111,11 +1128,13 @@ impl NetClient {
         true
     }
 
-    /// Picks the tactical ("flash" or "smoke") for our next spawn. Returns
-    /// false for anything else.
+    /// Picks the tactical ("smoke", or "flash" where the ranked rules allow
+    /// it) for our next spawn. Returns false for anything else.
     #[func]
     fn choose_tactical(&mut self, key: GString) -> bool {
-        let Some(kind) = Kind::by_key(&key.to_string()).filter(|kind| !kind.lethal()) else {
+        let Some(kind) = Kind::by_key(&key.to_string())
+            .filter(|kind| !kind.lethal() && ruleset::ranked().equipment(*kind))
+        else {
             return false;
         };
         self.tactical = key;
@@ -1131,6 +1150,7 @@ impl NetClient {
     fn tacticals() -> Array<VarDictionary> {
         Kind::TACTICALS
             .iter()
+            .filter(|kind| ruleset::ranked().equipment(**kind))
             .map(|kind| {
                 let mut d = VarDictionary::new();
                 d.set("key", kind.key());
@@ -1272,7 +1292,10 @@ impl NetClient {
                     clock.set_interval(u32::from(snapshot_interval));
                 }
                 if let Some(player) = &mut self.player {
-                    player.bind_mut().start_prediction();
+                    let mut player = player.bind_mut();
+                    // The death card counts down the mode's own delay.
+                    player.respawn_delay = mode.respawn_seconds();
+                    player.start_prediction();
                 }
             }
             ServerMessage::Reject { server_version } => {
@@ -1420,7 +1443,7 @@ impl NetClient {
             }
             GameEvent::Match {
                 phase,
-                ends_at,
+                clock,
                 scores,
                 score_limit,
                 period,
@@ -1432,7 +1455,7 @@ impl NetClient {
                     self.stop_killcam();
                 }
                 self.match_phase = Some(phase);
-                self.match_ends_at = ends_at;
+                self.match_clock = clock;
                 self.team_scores = scores;
                 self.score_limit = score_limit;
                 self.match_period = period;
@@ -1457,10 +1480,12 @@ impl NetClient {
             }
             GameEvent::Hardpoint {
                 active,
+                live,
                 holder,
                 moves_at,
             } => {
                 self.active_zone = active;
+                self.zone_live = live;
                 self.holder = holder;
                 self.zone_moves_at = moves_at;
                 self.signals().hardpoint_changed().emit();
@@ -1478,7 +1503,6 @@ impl NetClient {
                 phase,
                 ends_at,
                 attackers,
-                halftime_after,
             } => {
                 if phase == RoundPhase::Freeze {
                     // A new round: whatever replay was left is over.
@@ -1490,7 +1514,6 @@ impl NetClient {
                     phase,
                     ends_at,
                     attackers,
-                    halftime_after,
                 }));
             }
             GameEvent::Chat { from, text, team } => {
@@ -1513,19 +1536,6 @@ impl NetClient {
                 }
             }
             GameEvent::Killcam(killcam) => {
-                // A killcam that ends a round or the match replaces one
-                // still waiting to play after a death.
-                let replaces = match &self.killcam {
-                    Some((current, _)) => killcam.kind.ending() || !current.kind.ending(),
-                    None => true,
-                };
-                if killcam.kind == killcam::Kind::Respawn
-                    && let Some(player) = &mut self.player
-                {
-                    player
-                        .bind_mut()
-                        .hold_respawn(killcam::respawn_wait(&killcam));
-                }
                 let covered = self.tape.covers(&killcam);
                 godot_print!(
                     "net client: {:?} killcam of player {} by player {}{}",
@@ -1538,7 +1548,7 @@ impl NetClient {
                         " (too old for the tape, not played)"
                     }
                 );
-                if replaces && covered {
+                if covered {
                     let now = Time::singleton().get_ticks_usec() as f64 / 1e6;
                     self.killcam = Some((killcam, now));
                 }
@@ -1876,11 +1886,6 @@ impl NetClient {
             .record_grenades(snapshot.tick, &snapshot.grenades, &snapshot.smokes);
     }
 
-    /// Starts, plays, and ends killcams. A respawn killcam starts after the
-    /// death delay and ends at its last frame, on a skip (the use button:
-    /// interact, or the controller's reload), or once we are alive again;
-    /// one that ends a round or match starts after a short lead, cannot be
-    /// skipped, and holds its last frame (Call of Duty's `_killcam.gsc`).
     /// Finds the enemy under the crosshair, as Black Ops 2 shows them: the
     /// nearest living enemy body the view's centre line meets within reach,
     /// with no wall in front, and not Cold-Blooded. Their name shows over
@@ -1936,42 +1941,21 @@ impl NetClient {
         }
     }
 
+    /// Starts, plays, and ends the killcam of a round's or match's last kill:
+    /// it starts after a short lead, cannot be skipped, and holds its last
+    /// frame (Call of Duty's `_killcam.gsc`).
     fn update_killcam(&mut self, dt: f32) {
         let now = Time::singleton().get_ticks_usec() as f64 / 1e6;
-        let alive = self
-            .player
-            .as_ref()
-            .is_some_and(|player| player.bind().is_alive());
         if self.playing.is_none()
             && let Some((pending, arrived)) = self.killcam
+            && now >= arrived + f64::from(killcam::FINAL_LEAD)
         {
-            let ending = pending.kind.ending();
-            let lead = if ending {
-                killcam::FINAL_LEAD
-            } else {
-                killcam::DEATH_DELAY
-            };
-            if !ending && alive && now - arrived > 0.5 {
-                // Already back in the game.
-                self.killcam = None;
-            } else if now >= arrived + f64::from(lead) {
-                self.killcam = None;
-                if !ending && self.skip_killcams {
-                    // Skipped by the setting: back in as soon as the respawn
-                    // delay allows, after the death camera as usual.
-                    self.send_reliable(&ClientMessage::SkipKillcam);
-                    if let Some(player) = &mut self.player {
-                        player.bind_mut().killcam_skipped();
-                    }
-                } else {
-                    self.start_killcam(&pending);
-                }
-            }
+            self.killcam = None;
+            self.start_killcam(&pending);
         }
         let Some(playing) = &mut self.playing else {
             return;
         };
-        let kind = playing.playback.killcam().kind;
         let mut cues = Vec::new();
         let view = playing.update(&self.tape, dt, &mut cues);
         if let Some(player) = &mut self.player {
@@ -1991,23 +1975,8 @@ impl NetClient {
                 remote.node.bind_mut().set_muted(true);
             }
         }
-        let input = Input::singleton();
-        let skipped = !kind.ending()
-            && (input.is_action_just_pressed("interact") || input.is_action_just_pressed("reload"));
-        let done = match kind {
-            killcam::Kind::Respawn => playing.playback.finished() || alive,
-            _ => playing.held() >= killcam::FINAL_HOLD,
-        };
-        if view.is_none() || skipped || done {
-            if kind == killcam::Kind::Respawn && !alive {
-                // Over, skipped or finished: the server respawns us as soon
-                // as the respawn delay allows, as Call of Duty spawns the
-                // player when the killcam ends.
-                self.send_reliable(&ClientMessage::SkipKillcam);
-                if let Some(player) = &mut self.player {
-                    player.bind_mut().killcam_skipped();
-                }
-            }
+        let done = playing.held() >= killcam::FINAL_HOLD;
+        if view.is_none() || done {
             self.stop_killcam();
         }
     }
@@ -2106,7 +2075,7 @@ impl NetClient {
     fn tactical_kind(&self) -> Kind {
         Kind::by_key(&self.tactical.to_string())
             .filter(|kind| !kind.lethal())
-            .unwrap_or(Kind::Flash)
+            .unwrap_or(Kind::Smoke)
     }
 
     /// The class to spawn with: the one set, or one built from `primary`
@@ -2150,6 +2119,7 @@ impl NetClient {
         self.killcam = None;
         self.match_phase = None;
         self.match_period = Period::Regulation;
+        self.match_clock = MatchClock::None;
         self.zones.clear();
         self.holder = Holder::Neutral;
         self.zone_moves_at = None;

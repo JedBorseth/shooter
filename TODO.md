@@ -77,8 +77,9 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Modes
 
-- [ ] Domination: a Blender flag pole at each flag, and overtime on a draw (Black Ops 3 onward).
-- [ ] Testing Area objectives: its fallback spawns stand 14 m apart on one open floor, so bots barely play objectives there. Real `SpawnPoints` at the north and south walls would fix it, but the net, killcam, bot equipment, Domination, Hardpoint overtime, and local pause tests are written around the fallback layout.
+- [ ] Rules the sources leave open, to check against the league's own settings page when it loads: how long neutralising a Domination flag takes (10 s here), whether a contested hill stops Hardpoint's clock (it does not here), and how a draw is broken.
+- [ ] Domination: a Blender flag pole at each flag.
+- [ ] Testing Area objectives: its fallback spawns stand 14 m apart on one open floor, so bots barely play objectives there. Real `SpawnPoints` at the north and south walls would fix it, but the net, killcam, bot equipment, Domination, Hardpoint clock, and local pause tests are written around the fallback layout.
 
 ## Create-a-Class
 

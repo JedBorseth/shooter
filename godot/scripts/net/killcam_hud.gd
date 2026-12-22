@@ -1,24 +1,24 @@
 extends CanvasLayer
-## The killcam's overlay, added by `Net` beside the match HUD. While the
-## client plays a killcam (`NetClient.killcam_info`), the rest of the HUD
-## steps aside and this draws, in Black Ops 3's grammar and our own art:
+## The killcam's overlay, added by `Net` beside the match HUD. Ranked play has
+## no killcam on a death; the kill that ends a round or the match plays for
+## everyone. While the client plays it (`NetClient.killcam_info`), the rest of
+## the HUD steps aside and this draws, in Black Ops 3's grammar and our own
+## art:
 ##
 ## - the title, top centre, on a steel plate with a chevron end pointing
 ##   left and leader lines off it, the word in big squared caps with the
-##   colour split: KILLCAM, or FINAL KILLCAM or ROUND WINNING KILL with the
-##   winners (the killer's side) named under it. A thin line under the
+##   colour split: FINAL KILLCAM or ROUND WINNING KILL, with the side that
+##   won named under it (not always the killer's). A thin line under the
 ##   title fills as the replay plays. It comes in with a short white flash;
-##   - top right, KILLED BY, the weapon's silhouette, and its name and
+## - top right, WEAPON, the weapon's silhouette, and its name and
 ##   attachment (HEADSHOT under it for one);
 ## - a strip across the bottom: the killer's name plate (their team's mark and
 ##   colour) and the victim's either side of the hexagon VS chip, our own
-##   name in yellow;
-## - the skip prompt under the strip ("[F] Skip"), after a death only.
+##   name in yellow.
 ##
-## Call of Duty shows the same parts: a KILLCAM title, the killer's card with
-## the weapon and its attachments, and "Press [Use] to skip"
-## (`_killcam.gsc`). Calling cards are cut (SCOPE.md), so the cards are plain
-## name plates.
+## Call of Duty shows the same parts: a title and the killer's card with the
+## weapon and its attachments (`_killcam.gsc`). Calling cards are cut
+## (SCOPE.md), so the cards are plain name plates.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
@@ -60,7 +60,6 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if client != null and is_instance_valid(client):
-		client.skip_killcams = Settings.skip_killcams
 		_info = client.killcam_info()
 	else:
 		_info = preview
@@ -80,12 +79,18 @@ func _on_started(_started: Dictionary) -> void:
 
 
 func _title() -> String:
-	match String(_info.get("kind", "")):
-		"final":
-			return "FINAL KILLCAM"
-		"round":
-			return "ROUND WINNING KILL"
-	return "KILLCAM"
+	return "FINAL KILLCAM" if _info.get("kind", "") == "final" else "ROUND WINNING KILL"
+
+
+## The team that won the match (or the round, in Search and Destroy), or -1
+## for a draw.
+func _winner() -> int:
+	if client == null:
+		return int(_info.get("winner_team", _team_of(int(_info.get("killer", -1)))))
+	var match_info := client.match_info()
+	if String(match_info.get("mode", "")) == "snd":
+		return int(client.round_info().get("winner", -1))
+	return int(match_info.get("winner", -1))
 
 
 ## The colour we see player `id` in: ours, or the enemy's.
@@ -122,20 +127,10 @@ func _draw_overlay() -> void:
 	var scale := MatchPaint.design_scale(view)
 	_canvas.draw_set_transform(MatchPaint.design_origin(view), 0.0, Vector2(scale, scale))
 	var alpha := clampf(_age / 0.2, 0.0, 1.0)
-	var ending := String(_info.get("kind", "respawn")) != "respawn"
 	_draw_title(alpha)
-	if ending:
-		_draw_winners(alpha)
+	_draw_winners(alpha)
 	_draw_weapon(alpha)
-	_draw_strip(alpha, ending)
-	# Skip, after a death only: in the strip's right end, clear of the cards,
-	# its right edge on the weapon band's.
-	if bool(_info.get("skippable", false)):
-		var key := Settings.prompt_key(&"interact")
-		var row := Paint.split_key("[%s] Skip" % key, UiTheme.TEXT)
-		var width := Paint.cap_width(String(row.key), 25.0) + 9.0
-		width += Paint.text_width(Paint.LABEL, "Skip", 18)
-		Paint.prompt(_canvas, row, 1556.0 - width / 2.0, 817.0, 18, alpha)
+	_draw_strip(alpha)
 	_canvas.draw_set_transform(Vector2.ZERO)
 	# The cut into the replay: a white flash for its first frames.
 	var flash := 1.0 - clampf((_frames - 1) / 3.0, 0.0, 1.0)
@@ -143,14 +138,13 @@ func _draw_overlay() -> void:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(1, 1, 1, 0.45 * flash))
 
 
-## The title on its steel plate, the chevron end pointing left: KILLCAM
-## after a death, FINAL KILLCAM or ROUND WINNING KILL at an end, every one
-## the same plate, sized to its word. The plate opens from its square end,
+## The title on its steel plate, the chevron end pointing left: FINAL
+## KILLCAM or ROUND WINNING KILL, the plate sized to its word. The plate opens from its square end,
 ## leader lines draw off both ends, and a thin line under it fills as the
 ## replay plays.
 func _draw_title(alpha: float) -> void:
 	var title := _title()
-	var text_size := 44 if title == "KILLCAM" else 40
+	var text_size := 40
 	var width := Paint.text_width(Paint.DISPLAY, title, text_size, text_size * 0.06)
 	# The word centres on the screen; the chevron end hangs off to the left.
 	var plate := Rect2(800.0 - width / 2.0 - 40.0 - CHEVRON, 30, width + 80.0 + CHEVRON, 60)
@@ -187,29 +181,26 @@ func _draw_title(alpha: float) -> void:
 	)
 
 
-## At an end, under the title on a dark strip: the killer's side's mark,
-## WINNERS (in the reward yellow when it is our side), and the side's name on
-## a light plate.
+## Under the title on a dark strip: the winning side's mark, WINNERS (in the
+## reward yellow when it is ours), and the side's name on a light plate.
+## Nothing after a draw.
 func _draw_winners(alpha: float) -> void:
-	var killer := int(_info.get("killer", -1))
-	var team := _team_of(killer)
-	var colour := _colour_of(killer)
-	var name := "Your team" if colour == TeamColours.ally else "Enemy"
+	var team := _winner()
 	if team < 0:
-		name = String(_info.get("killer_name", ""))
-	name = name.to_upper()
+		return
+	var mine: int = client.match_info().my_team if client != null else _info.get("my_team", -1)
+	var ours := team == mine
+	var colour := TeamColours.of(ours)
+	var name := "YOUR TEAM" if ours else "ENEMY"
 	var label_w := Paint.text_width(Paint.LABEL, "WINNERS", 15, 2.5)
 	var plate_w := Paint.text_width(Paint.LABEL, name, 19, 3.0) + 16.0
 	var row_w := 40.0 + 12.0 + label_w + 14.0 + plate_w
 	var left := 800.0 - row_w / 2.0
 	# A dark strip behind the row, so it reads on a bright sky.
 	_canvas.draw_rect(Rect2(left - 10.0, 112, row_w + 16.0, 44), Color(0, 0, 0, 0.72 * alpha))
-	MatchPaint.team_mark(
-		_canvas, Vector2(left + 20.0, 134), 40.0, maxi(team, 0), Color(colour, alpha)
-	)
+	MatchPaint.team_mark(_canvas, Vector2(left + 20.0, 134), 40.0, team, Color(colour, alpha))
 	left += 52.0
 	# Yellow is a reward: our side's win only. Theirs is plain grey.
-	var ours := colour == TeamColours.ally and team >= 0
 	var ink := Color(UiTheme.READY if ours else UiTheme.TEXT_DIM, alpha)
 	Paint.text(_canvas, Paint.LABEL, "WINNERS", Vector2(left, 140), 15, ink, 2.5)
 	var plate := Rect2(left + label_w + 14.0, 120, plate_w, 28)
@@ -235,7 +226,7 @@ func _draw_progress(rect: Rect2, alpha: float) -> void:
 	)
 
 
-## Top right: KILLED BY, the weapon's silhouette, and its name.
+## Top right: WEAPON, the weapon's silhouette, and its name.
 func _draw_weapon(alpha: float) -> void:
 	var weapon := String(_info.get("weapon", ""))
 	if weapon == "":
@@ -247,7 +238,7 @@ func _draw_weapon(alpha: float) -> void:
 		name += "  +  " + attachment
 	var right := 1544.0
 	var baseline := 140.0
-	var label := "WEAPON" if String(_info.get("kind", "respawn")) != "respawn" else "KILLED BY"
+	var label := "WEAPON"
 	# A gun's silhouette, or for a knife, grenade, or charge kill the death
 	# card's drawn mark.
 	var how := DeathCard.how_killed(_weapon_key(weapon), weapon, false)
@@ -306,7 +297,7 @@ func _weapon_key(weapon_name: String) -> String:
 
 
 ## The strip across the bottom: killer and victim either side of VS.
-func _draw_strip(alpha: float, ending: bool) -> void:
+func _draw_strip(alpha: float) -> void:
 	var top := 762.0
 	var height := 90.0
 	var slide := 1.0 - pow(1.0 - clampf((_age - 0.1) / 0.25, 0.0, 1.0), 3.0)
@@ -327,22 +318,21 @@ func _draw_strip(alpha: float, ending: bool) -> void:
 		alpha * slide,
 		false
 	)
-	if ending or _is_me(victim):
-		_name_card(
-			Rect2(840.0 + (1.0 - slide) * 300.0, middle - 28.0, _card_width(victim_name), 56),
-			victim_label,
-			victim_name,
-			victim,
-			alpha * slide,
-			true
-		)
-		# The gap between the cards is as dark as they are, so the chip sits
-		# on one bar and the world under the see-through strip (litter,
-		# decals) never touches it.
-		_canvas.draw_rect(
-			Rect2(760.0, middle - 28.0, 80.0, 56.0), Color(0.06, 0.07, 0.08, 0.88 * alpha * slide)
-		)
-		MatchPaint.vs_hex(_canvas, Vector2(800, middle), alpha * slide, 26.0)
+	_name_card(
+		Rect2(840.0 + (1.0 - slide) * 300.0, middle - 28.0, _card_width(victim_name), 56),
+		victim_label,
+		victim_name,
+		victim,
+		alpha * slide,
+		true
+	)
+	# The gap between the cards is as dark as they are, so the chip sits
+	# on one bar and the world under the see-through strip (litter,
+	# decals) never touches it.
+	_canvas.draw_rect(
+		Rect2(760.0, middle - 28.0, 80.0, 56.0), Color(0.06, 0.07, 0.08, 0.88 * alpha * slide)
+	)
+	MatchPaint.vs_hex(_canvas, Vector2(800, middle), alpha * slide, 26.0)
 
 
 func _card_width(name: String) -> float:

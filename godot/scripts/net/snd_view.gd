@@ -37,8 +37,8 @@ const CHARGE_MODEL := preload("res://assets/models/charge/charge.gltf")
 const CHARGE := Color("ffb347")
 ## Matches `snd::SndRules::plant_time` and `defuse_time`: the local bar fills
 ## over these, from the moment we start holding.
-const PLANT_SECONDS := 4.0
-const DEFUSE_SECONDS := 7.0
+const PLANT_SECONDS := 5.0
+const DEFUSE_SECONDS := 7.5
 const CALL_SECONDS := 2.6
 ## Site markers hide when we stand this close to the site's centre.
 const SITE_HIDE_DISTANCE := 3.0

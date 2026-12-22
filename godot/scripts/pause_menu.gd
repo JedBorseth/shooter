@@ -532,7 +532,6 @@ func _build_settings() -> void:
 	_add_slider(general, &"hud_scale", "HUD size", 0.05, percent)
 	_add_slider(general, &"hud_opacity", "HUD opacity", 0.05, percent)
 	_add_heading(general, "Multiplayer", false)
-	_add_toggle(general, &"skip_killcams", "Skip killcams")
 	_add_toggle(general, &"minimap_rotates", "Rotate minimap")
 	_collect.clear()
 	for section: VBoxContainer in _tab_sections:

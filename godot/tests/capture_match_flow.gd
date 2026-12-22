@@ -214,8 +214,7 @@ func _results() -> void:
 	await _shot("result_05_board")
 
 
-## The death card, then the killcams: after a death, a round's last kill, and
-## the match's.
+## The death card, then the killcams: the match's last kill, and a round's.
 func _deaths() -> void:
 	for child in _layer.get_children():
 		if not child is TextureRect:
@@ -234,35 +233,7 @@ func _deaths() -> void:
 	card.queue_free()
 	var cam := CanvasLayer.new()
 	cam.set_script(load("res://scripts/net/killcam_hud.gd"))
-	(
-		cam
-		. set(
-			"preview",
-			{
-				"kind": "respawn",
-				"killer": 7,
-				"killer_name": "Okafor",
-				"killer_team": 1,
-				"victim_team": 0,
-				"my_team": 0,
-				"victim": 1,
-				"me": 1,
-				"victim_name": "Player",
-				"weapon": "AK-47",
-				"attachment": "Red Dot",
-				"headshot": true,
-				"progress": 0.4,
-				"skippable": true,
-			}
-		)
-	)
 	root.add_child(cam)
-	await _frames(1)
-	await _shot("killcam_01_cut")
-	await _seconds(0.8)
-	await _shot("killcam_02_respawn")
-	cam.set("preview", {})
-	await _frames(2)
 	(
 		cam
 		. set(
@@ -280,12 +251,13 @@ func _deaths() -> void:
 				"weapon": "M4A1",
 				"attachment": "",
 				"progress": 0.7,
-				"skippable": false,
 			}
 		)
 	)
+	await _frames(1)
+	await _shot("killcam_01_cut")
 	await _seconds(0.8)
-	await _shot("killcam_03_final")
+	await _shot("killcam_02_final")
 	cam.set("preview", {})
 	await _frames(2)
 	(
@@ -302,15 +274,14 @@ func _deaths() -> void:
 				"my_team": 0,
 				"victim": 3,
 				"victim_name": "Hollis",
-				"weapon": "M870",
+				"weapon": "PDW-9",
 				"attachment": "Ext. Mag",
 				"progress": 0.2,
-				"skippable": false,
 			}
 		)
 	)
 	await _seconds(0.8)
-	await _shot("killcam_04_round")
+	await _shot("killcam_03_round")
 	cam.queue_free()
 
 

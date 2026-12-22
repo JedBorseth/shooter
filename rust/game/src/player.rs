@@ -266,7 +266,7 @@ pub struct FpsPlayer {
     camera_motion: bool,
     #[export]
     #[init(val = 3.0)]
-    respawn_delay: f32,
+    pub(crate) respawn_delay: f32,
     /// Respawn after `respawn_delay`. Off in Search and Destroy, one life a
     /// round.
     #[export]
@@ -1476,20 +1476,6 @@ impl FpsPlayer {
         self.viewmodel
             .bind_mut()
             .on_fired(weapon, eject, def.magazine.max(1));
-    }
-
-    /// Online: the server holds our respawn for a killcam of `seconds`
-    /// from now (the death card's countdown).
-    pub(crate) fn hold_respawn(&mut self, seconds: f32) {
-        self.respawn_in = self.respawn_in.max(seconds);
-    }
-
-    /// Online: we skipped the killcam, so the respawn comes as soon as the
-    /// normal respawn delay allows.
-    pub(crate) fn killcam_skipped(&mut self) {
-        self.respawn_in = self
-            .respawn_in
-            .min((self.respawn_delay - self.dead_for).max(0.0));
     }
 
     /// The killer swung their knife in a killcam.

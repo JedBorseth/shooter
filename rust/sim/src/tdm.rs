@@ -4,13 +4,15 @@
 //! ([`Mode`]) reuse the clock and the phases: Hardpoint is two teams scoring
 //! by holding the live zone (`crate::hardpoint`), Domination by owning flags
 //! (`crate::domination`), and in Search and Destroy (`crate::snd`) the score
-//! counts rounds won and there is no match clock. A match goes through these phases:
+//! counts rounds won and there is no match clock. The numbers each mode is
+//! played by are in [`MatchRules::for_mode`]. A match goes through these phases:
 //!
 //! - [`Phase::Lobby`]: players join, pick a loadout, and can run around and
 //!   shoot, but nothing counts. It ends when every human player is ready.
 //! - [`Phase::Countdown`]: a few seconds to get ready. Everyone respawns at
 //!   their team's side when it ends.
-//! - [`Phase::Playing`]: kills (or rounds) score for the team.
+//! - [`Phase::Playing`]: points (or rounds) score for the team, in one or two
+//!   halves ([`Period`]).
 //! - [`Phase::Ended`]: the result screen, then the next match counts down.
 //!
 //! The server runs this; clients only show what it sends
@@ -73,14 +75,14 @@ impl Mode {
         }
     }
 
-    /// The usual team score limit when the server is not given one: kills in
-    /// Team Deathmatch, points in Hardpoint and Domination.
-    pub fn default_score_limit(&self) -> u32 {
+    /// Seconds a dead player waits to respawn: the league's 2.5 s in
+    /// Hardpoint and 5 s in Domination. Search and Destroy uses it only
+    /// before the match; its rounds are one life.
+    pub fn respawn_seconds(&self) -> f32 {
         match self {
-            Self::Hardpoint => 250,
-            // Black Ops 2: 200 points.
-            Self::Domination => 200,
-            _ => 75,
+            Self::Hardpoint => 2.5,
+            Self::Domination => 5.0,
+            Self::TeamDeathmatch | Self::SearchAndDestroy => 3.0,
         }
     }
 
@@ -93,11 +95,13 @@ impl Mode {
 /// Tunable match rules.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MatchRules {
-    /// Points (kills, or rounds) a team needs to win.
+    /// Points (kills, or rounds) a team needs to win; 0 for no limit.
     pub score_limit: u32,
-    /// Seconds of play before the team ahead wins (a draw if level), or
-    /// `None` for no clock.
+    /// Seconds of play in each half before the team ahead wins (a draw if
+    /// level), or `None` for no clock.
     pub time_limit: Option<f32>,
+    /// Halves the match is played in. The teams swap sides between them.
+    pub halves: u32,
     /// Seconds between everyone being ready and the start.
     pub countdown: f32,
     /// Seconds the result screen stays up before the next countdown.
@@ -111,10 +115,48 @@ impl Default for MatchRules {
         Self {
             score_limit: 75,
             time_limit: Some(10.0 * 60.0),
+            halves: 1,
             countdown: 5.0,
             results: 15.0,
             friendly_fire: false,
         }
+    }
+}
+
+impl MatchRules {
+    /// What a mode is played by: the league's settings (docs/modes.md has
+    /// them with their sources). Search and Destroy's round clocks are in
+    /// [`crate::snd::SndRules`]. Team Deathmatch is only for tests and keeps
+    /// the default rules.
+    pub fn for_mode(mode: Mode) -> Self {
+        let ranked = Self {
+            friendly_fire: true,
+            ..Self::default()
+        };
+        match mode {
+            Mode::TeamDeathmatch => Self::default(),
+            Mode::Hardpoint => Self {
+                score_limit: 250,
+                time_limit: Some(5.0 * 60.0),
+                ..ranked
+            },
+            Mode::SearchAndDestroy => Self {
+                score_limit: 6,
+                time_limit: None,
+                ..ranked
+            },
+            Mode::Domination => Self {
+                score_limit: 0,
+                time_limit: Some(6.0 * 60.0),
+                halves: 2,
+                ..ranked
+            },
+        }
+    }
+
+    /// Whether `score` wins the match.
+    fn reached(&self, score: u32) -> bool {
+        self.score_limit > 0 && score >= self.score_limit
     }
 }
 
@@ -136,6 +178,9 @@ pub enum Phase {
 pub enum Transition {
     /// The countdown ended: respawn everyone at their side and reset scores.
     Started,
+    /// The first half's clock ran out: the teams swap sides and respawn, the
+    /// scores stand, and the second half's clock is already running.
+    Halftime,
     /// The clock or the score limit ended the match (`winner` as in
     /// [`Phase::Ended`]).
     Ended { winner: Option<u8> },
@@ -145,8 +190,7 @@ pub enum Transition {
 
 /// Which part of the match is being played. Every match starts in
 /// [`Period::Regulation`]; a mode with halves moves to
-/// [`Period::SecondHalf`], and one that plays on past the clock moves to
-/// [`Period::Overtime`].
+/// [`Period::SecondHalf`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Period {
     /// The whole match, or its first half.
@@ -154,9 +198,18 @@ pub enum Period {
     Regulation,
     /// The second half, with the teams on each other's sides.
     SecondHalf,
-    /// Past the regulation clock, which stands still until the server ends
-    /// the match (Hardpoint: the trailing team leaves the zone).
-    Overtime,
+}
+
+/// The clock of the current phase, as players read it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Clock {
+    /// No clock: the lobby, or a match only points end.
+    None,
+    /// Running, with this many seconds left.
+    Running(f32),
+    /// Standing still with this many seconds left (Hardpoint, while a team
+    /// holds the hill).
+    Paused(f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -169,6 +222,8 @@ pub struct MatchState {
     /// Which part of the match is being played (meaningful while playing,
     /// and kept on the results screen).
     pub period: Period,
+    /// The match clock stands still ([`MatchState::pause`]).
+    pub paused: bool,
 }
 
 impl Default for MatchState {
@@ -178,6 +233,7 @@ impl Default for MatchState {
             time_left: 0.0,
             scores: [0; TEAM_COUNT],
             period: Period::Regulation,
+            paused: false,
         }
     }
 }
@@ -213,20 +269,23 @@ impl MatchState {
                 }
                 self.phase = Phase::Playing;
                 self.time_left = rules.time_limit.unwrap_or(0.0);
-                self.scores = [0; TEAM_COUNT];
-                self.period = Period::Regulation;
+                self.new_match();
                 Some(Transition::Started)
             }
             Phase::Playing => {
-                // Without a clock only the score ends the match, and
-                // overtime runs until the server ends it.
-                rules.time_limit?;
-                if self.period == Period::Overtime {
+                // Without a clock only the score ends the match.
+                let half = rules.time_limit?;
+                if self.paused {
                     return None;
                 }
                 self.time_left -= dt;
                 if self.time_left > 0.0 {
                     return None;
+                }
+                if rules.halves > 1 && self.period == Period::Regulation {
+                    self.period = Period::SecondHalf;
+                    self.time_left = half;
+                    return Some(Transition::Halftime);
                 }
                 Some(self.finish(rules, leader))
             }
@@ -237,9 +296,24 @@ impl MatchState {
                 }
                 self.phase = Phase::Countdown;
                 self.time_left = rules.countdown;
+                self.new_match();
                 Some(Transition::NextCountdown)
             }
         }
+    }
+
+    /// A new match starts level, in its first half.
+    fn new_match(&mut self) {
+        self.scores = [0; TEAM_COUNT];
+        self.period = Period::Regulation;
+        self.paused = false;
+    }
+
+    /// Stops the match clock or lets it run on. Returns whether that
+    /// changed anything. Only a match being played has a clock to stop.
+    pub fn pause(&mut self, paused: bool) -> bool {
+        let paused = paused && self.phase == Phase::Playing;
+        std::mem::replace(&mut self.paused, paused) != paused
     }
 
     /// Counts a kill of `victim_team` by `killer_team`. Suicides, falls, and
@@ -255,31 +329,21 @@ impl MatchState {
             return None;
         }
         let killer = killer_team.filter(|t| *t != victim_team && usize::from(*t) < TEAM_COUNT)?;
-        self.add_point(rules, killer)
+        self.add_points(rules, killer, 1)
     }
 
-    /// Scores a point (a round won) for `team`. Returns the end of the match
-    /// if it reached the score limit.
-    pub fn add_point(&mut self, rules: &MatchRules, team: Team) -> Option<Transition> {
-        if !self.scoring() || usize::from(team) >= TEAM_COUNT {
-            return None;
-        }
-        let score = &mut self.scores[usize::from(team)];
-        *score += 1;
-        (*score >= rules.score_limit).then(|| self.finish(rules, Some(team)))
-    }
-
-    /// Whether the clock is running out this phase.
-    pub fn has_clock(&self, rules: &MatchRules) -> bool {
+    /// The clock of the current phase.
+    pub fn clock(&self, rules: &MatchRules) -> Clock {
         match self.phase {
-            Phase::Lobby => false,
-            Phase::Playing => rules.time_limit.is_some() && self.period != Period::Overtime,
-            Phase::Countdown | Phase::Ended { .. } => true,
+            Phase::Lobby => Clock::None,
+            Phase::Playing if rules.time_limit.is_none() => Clock::None,
+            Phase::Playing if self.paused => Clock::Paused(self.time_left),
+            _ => Clock::Running(self.time_left),
         }
     }
 
-    /// Adds objective points to `team`'s score (Hardpoint). Returns the end
-    /// of the match if they reached the score limit.
+    /// Adds points (or a kill, or a round won) to `team`'s score. Returns
+    /// the end of the match if they reached the score limit.
     pub fn add_points(
         &mut self,
         rules: &MatchRules,
@@ -290,23 +354,12 @@ impl MatchState {
             return None;
         }
         let score = &mut self.scores[usize::from(team)];
-        *score = (*score + points).min(rules.score_limit);
-        (*score >= rules.score_limit).then(|| self.finish(rules, Some(team)))
-    }
-
-    /// Plays on past the clock until the server calls [`MatchState::finish`]
-    /// (Hardpoint overtime). Only while playing.
-    pub fn start_overtime(&mut self) {
-        if self.phase != Phase::Playing {
-            return;
+        *score += points;
+        if !rules.reached(*score) {
+            return None;
         }
-        self.period = Period::Overtime;
-        self.time_left = 0.0;
-    }
-
-    /// Whether the match is in overtime.
-    pub fn overtime(&self) -> bool {
-        self.period == Period::Overtime
+        *score = rules.score_limit;
+        Some(self.finish(rules, Some(team)))
     }
 
     /// Returns to the lobby, for when every human has left.
@@ -314,7 +367,7 @@ impl MatchState {
         *self = Self::default();
     }
 
-    /// The team with more kills, or `None` when level.
+    /// The team with the higher score, or `None` when level.
     pub fn team_leader(&self) -> Option<Team> {
         match self.scores[0].cmp(&self.scores[1]) {
             std::cmp::Ordering::Greater => Some(0),
@@ -327,20 +380,76 @@ impl MatchState {
     /// whose win the server decides.
     pub fn finish(&mut self, rules: &MatchRules, winner: Option<u8>) -> Transition {
         self.phase = Phase::Ended { winner };
+        self.paused = false;
         self.time_left = rules.results;
         Transition::Ended { winner }
     }
 }
 
+/// Players on a team: ranked play is always 4 against 4.
+pub const TEAM_SIZE: usize = 4;
+
+/// Who is on one team.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TeamCount {
+    pub humans: usize,
+    pub bots: usize,
+}
+
+impl TeamCount {
+    pub fn players(self) -> usize {
+        self.humans + self.bots
+    }
+
+    /// Whether a human may join: a bot makes way, another human does not.
+    pub fn has_room(self) -> bool {
+        self.humans < TEAM_SIZE
+    }
+}
+
 /// The team a new player joins: the smaller one, or `tie` when level. Humans
 /// break ties toward team 0 and bots toward team 1, so a server's bots start
-/// across from its first human.
-pub fn assign_team(counts: [usize; TEAM_COUNT], tie: Team) -> Team {
-    match counts[0].cmp(&counts[1]) {
+/// across from its first human. A team with [`TEAM_SIZE`] humans is full.
+pub fn assign_team(teams: [TeamCount; TEAM_COUNT], tie: Team) -> Team {
+    let team = match teams[0].players().cmp(&teams[1].players()) {
         std::cmp::Ordering::Less => 0,
         std::cmp::Ordering::Greater => 1,
         std::cmp::Ordering::Equal => tie,
+    };
+    if teams[usize::from(team)].has_room() {
+        team
+    } else {
+        1 - team
     }
+}
+
+/// One change to the bots that brings the teams nearer even.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BotChange {
+    /// A bot joins this team.
+    Join(Team),
+    /// A bot leaves this team.
+    Leave(Team),
+}
+
+/// What the bots should do next so that `total` players are in, split evenly;
+/// `None` when they are, or no bot can help. Asked again after each change
+/// until it says nothing.
+pub fn balance_bots(teams: [TeamCount; TEAM_COUNT], total: usize) -> Option<BotChange> {
+    let players = teams.map(TeamCount::players);
+    let bigger = u8::from(players[1] > players[0]);
+    let uneven = players[0].abs_diff(players[1]) > 1;
+    if players[0] + players[1] > total || uneven {
+        let leaves = [bigger, 1 - bigger]
+            .into_iter()
+            .take(if uneven { 1 } else { 2 })
+            .find(|t| teams[usize::from(*t)].bots > 0);
+        if let Some(team) = leaves {
+            return Some(BotChange::Leave(team));
+        }
+    }
+    (players[0] + players[1] < total)
+        .then(|| BotChange::Join(if players[0] < players[1] { 0 } else { 1 }))
 }
 
 /// A place a player can spawn, and the team whose side of the map it is on
@@ -528,6 +637,7 @@ mod tests {
         MatchRules {
             score_limit: 3,
             time_limit: Some(10.0),
+            halves: 1,
             countdown: 2.0,
             results: 4.0,
             friendly_fire: false,
@@ -603,10 +713,9 @@ mod tests {
             vec![Transition::NextCountdown]
         );
         assert_eq!(state.phase, Phase::Countdown);
-        // Scores stay up through the countdown and reset at the start.
-        assert_eq!(state.scores, [4, 4]);
-        run(&mut state, 2.05, false);
+        // The next match counts down from 0 to 0.
         assert_eq!(state.scores, [0, 0]);
+        assert_eq!(run(&mut state, 2.05, false), vec![Transition::Started]);
     }
 
     #[test]
@@ -637,32 +746,86 @@ mod tests {
     }
 
     #[test]
-    fn overtime_holds_the_clock_until_the_server_ends_it() {
+    fn a_paused_clock_stands_still_and_then_runs_on() {
         let mut state = MatchState {
             phase: Phase::Playing,
             time_left: 0.05,
-            scores: [0, 2],
+            scores: [1, 2],
             ..MatchState::default()
         };
-        state.start_overtime();
-        assert!(state.overtime());
-        assert!(!state.has_clock(&rules()));
-        // The clock no longer ends it.
+        assert!(state.pause(true));
+        assert!(!state.pause(true), "already paused");
         assert!(run(&mut state, 30.0, false).is_empty());
-        assert_eq!(state.phase, Phase::Playing);
-        // Points still score in overtime, and the score limit still ends it.
+        assert_eq!(state.clock(&rules()), Clock::Paused(0.05));
+        // Points still score, and the limit still ends it.
         assert_eq!(state.add_points(&rules(), 0, 1), None);
+        assert!(state.pause(false));
+        assert_eq!(state.clock(&rules()), Clock::Running(0.05));
+        // Level at 2 to 2 as the clock runs out: a draw.
         assert_eq!(
-            state.finish(&rules(), state.team_leader()),
-            Transition::Ended { winner: Some(1) }
+            run(&mut state, 0.1, false),
+            vec![Transition::Ended { winner: None }]
         );
-        // Overtime stays on the results, and the next match starts in
-        // regulation.
-        assert!(state.overtime());
-        run(&mut state, 4.05, false);
-        run(&mut state, 2.05, false);
-        assert_eq!(state.phase, Phase::Playing);
+        // Nothing to pause on the results, or in the lobby.
+        assert!(!state.pause(true));
+        assert!(!MatchState::default().pause(true));
+    }
+
+    #[test]
+    fn two_halves_run_their_own_clocks_and_keep_the_score() {
+        let rules = MatchRules {
+            score_limit: 0,
+            halves: 2,
+            ..rules()
+        };
+        let mut state = MatchState {
+            phase: Phase::Playing,
+            time_left: 10.0,
+            ..MatchState::default()
+        };
+        let run = |state: &mut MatchState, seconds: f32| {
+            let mut out = Vec::new();
+            for _ in 0..(seconds * 10.0).round() as u32 {
+                let leader = state.team_leader();
+                out.extend(state.tick(&rules, 0.1, false, leader));
+            }
+            out
+        };
+        // No score limit: any score plays on.
+        assert_eq!(state.add_points(&rules, 1, 400), None);
+        assert_eq!(state.scores, [0, 400]);
+        assert_eq!(run(&mut state, 10.05), vec![Transition::Halftime]);
+        assert_eq!(state.period, Period::SecondHalf);
+        assert_eq!(state.scores, [0, 400]);
+        assert!(state.time_left > 9.8);
+        assert_eq!(
+            run(&mut state, 10.05),
+            vec![Transition::Ended { winner: Some(1) }]
+        );
+        // The half shows on the results, and the next match starts afresh.
+        assert_eq!(state.period, Period::SecondHalf);
+        assert_eq!(run(&mut state, 4.05), vec![Transition::NextCountdown]);
         assert_eq!(state.period, Period::Regulation);
+        assert_eq!(state.scores, [0, 0]);
+    }
+
+    #[test]
+    fn the_modes_are_played_by_the_leagues_numbers() {
+        let hardpoint = MatchRules::for_mode(Mode::Hardpoint);
+        assert_eq!(hardpoint.score_limit, 250);
+        assert_eq!(hardpoint.time_limit, Some(300.0));
+        assert_eq!(hardpoint.halves, 1);
+        assert_eq!(Mode::Hardpoint.respawn_seconds(), 2.5);
+        let snd = MatchRules::for_mode(Mode::SearchAndDestroy);
+        assert_eq!((snd.score_limit, snd.time_limit), (6, None));
+        let dom = MatchRules::for_mode(Mode::Domination);
+        assert_eq!((dom.score_limit, dom.halves), (0, 2));
+        assert_eq!(dom.time_limit, Some(360.0));
+        assert_eq!(Mode::Domination.respawn_seconds(), 5.0);
+        for mode in [Mode::Hardpoint, Mode::SearchAndDestroy, Mode::Domination] {
+            assert!(MatchRules::for_mode(mode).friendly_fire, "{mode:?}");
+            assert!(!mode.kills_score(), "{mode:?}");
+        }
     }
 
     #[test]
@@ -691,7 +854,6 @@ mod tests {
         assert_eq!(Mode::parse("DOM"), Some(Mode::Domination));
         assert_eq!(Mode::Domination.key(), "dom");
         assert_eq!(Mode::Domination.label(), "Domination");
-        assert_eq!(Mode::Domination.default_score_limit(), 200);
         assert!(!Mode::Domination.kills_score());
         assert_eq!(Mode::parse("hardpoint"), Some(Mode::Hardpoint));
         assert_eq!(Mode::parse("HP"), Some(Mode::Hardpoint));
@@ -713,17 +875,16 @@ mod tests {
             scores: [0, 0],
             ..MatchState::default()
         };
-        assert!(!state.has_clock(&rules));
+        assert_eq!(state.clock(&rules), Clock::None);
         for _ in 0..1000 {
             assert_eq!(state.tick(&rules, 0.1, false, Some(0)), None);
         }
-        state.add_point(&rules, 1);
-        state.add_point(&rules, 1);
+        state.add_points(&rules, 1, 2);
         assert_eq!(
-            state.add_point(&rules, 1),
+            state.add_points(&rules, 1, 1),
             Some(Transition::Ended { winner: Some(1) })
         );
-        assert!(state.has_clock(&rules));
+        assert_eq!(state.clock(&rules), Clock::Running(4.0));
     }
 
     #[test]
@@ -738,10 +899,58 @@ mod tests {
 
     #[test]
     fn new_players_balance_the_teams() {
-        assert_eq!(assign_team([0, 0], 0), 0);
-        assert_eq!(assign_team([0, 0], 1), 1);
-        assert_eq!(assign_team([1, 0], 0), 1);
-        assert_eq!(assign_team([3, 4], 1), 0);
+        let bots = |a, b| [a, b].map(|bots| TeamCount { humans: 0, bots });
+        assert_eq!(assign_team(bots(0, 0), 0), 0);
+        assert_eq!(assign_team(bots(0, 0), 1), 1);
+        assert_eq!(assign_team(bots(1, 0), 0), 1);
+        assert_eq!(assign_team(bots(3, 4), 1), 0);
+        // Four humans fill a team, whatever the tie says.
+        let full = [
+            TeamCount { humans: 4, bots: 0 },
+            TeamCount { humans: 0, bots: 4 },
+        ];
+        assert_eq!(assign_team(full, 0), 1);
+    }
+
+    /// Lets the bots settle and returns the teams.
+    fn settle(mut teams: [TeamCount; TEAM_COUNT], total: usize) -> [TeamCount; TEAM_COUNT] {
+        for _ in 0..32 {
+            match balance_bots(teams, total) {
+                Some(BotChange::Join(t)) => teams[usize::from(t)].bots += 1,
+                Some(BotChange::Leave(t)) => teams[usize::from(t)].bots -= 1,
+                None => return teams,
+            }
+        }
+        panic!("the bots never settle: {teams:?}");
+    }
+
+    /// However many humans join and wherever they switch to, bots make it
+    /// four against four.
+    #[test]
+    fn bots_always_make_it_four_against_four() {
+        for a in 0..=TEAM_SIZE {
+            for b in 0..=TEAM_SIZE {
+                for bots in 0..=8usize {
+                    let teams = [
+                        TeamCount { humans: a, bots },
+                        TeamCount { humans: b, bots: 0 },
+                    ];
+                    let after = settle(teams, 2 * TEAM_SIZE);
+                    assert_eq!(after.map(TeamCount::players), [4, 4], "{teams:?}");
+                    assert_eq!(after.map(|t| t.humans), [a, b]);
+                }
+            }
+        }
+        // Humans fill a server one by one, and none is left over.
+        let mut teams = [TeamCount::default(); TEAM_COUNT];
+        for _ in 0..2 * TEAM_SIZE {
+            teams[usize::from(assign_team(teams, 0))].humans += 1;
+            teams = settle(teams, 2 * TEAM_SIZE);
+            assert_eq!(teams.map(TeamCount::players), [4, 4]);
+        }
+        // A smaller game for tests: two bots and a human.
+        let small = settle([TeamCount { humans: 1, bots: 0 }, TeamCount::default()], 3);
+        assert_eq!(small.map(TeamCount::players), [1, 2]);
     }
 
     fn point(x: f32, team: Option<Team>) -> SpawnPoint {

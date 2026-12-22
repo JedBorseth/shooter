@@ -20,6 +20,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	# Ranked play restricts the flashbang; its behaviour is still tested.
+	main.get_node("Player").set("starting_tactical", "flash")
 	root.add_child(main)
 	var player := main.get_node("Player") as FpsPlayer
 	_check(player != null, "Player node is an FpsPlayer (Rust extension loaded)")

@@ -22,6 +22,7 @@ pub mod perk;
 pub mod player;
 pub mod radar;
 pub mod rng;
+pub mod ruleset;
 pub mod scavenger;
 pub mod score;
 pub mod snd;

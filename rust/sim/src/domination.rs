@@ -1,22 +1,25 @@
 //! Domination: two teams fight over three flags, A, B, and C.
 //!
-//! Played the way Black Ops 2 plays it (`dom.gsc`), with no twists:
+//! Played by the league's Domination rules (Modern Warfare competitive rules
+//! v1.6; docs/domination.md):
 //!
 //! - A flag is captured by standing in its circle for
 //!   [`DominationRules::capture_seconds`] (10 s). Every extra teammate in the
-//!   circle adds one more person's worth of speed, so two take 5 s and three
-//!   about 3.3 s (the scripts' use rate is the number of claimants).
-//! - Taking an enemy flag takes as long as taking a neutral one: there is no
-//!   separate neutralise step (that arrived in later games).
+//!   circle adds one more person's worth of speed, so two take 5 s and four
+//!   2.5 s (the rules' "Objective Scaler x4").
+//! - An enemy flag is neutralised first
+//!   ([`DominationRules::neutralize_seconds`]): it stops scoring for its
+//!   owner, belongs to nobody, and then takes a whole capture. A team that
+//!   leaves after the first step leaves it neutral.
 //! - With both teams in the circle the flag is contested: the capture stalls
 //!   and keeps its progress until one side is left. If the capturing team
-//!   walks away, or the owners step back on, the capture starts over.
+//!   walks away, or the owners step back on, the step under way starts over.
 //! - Every [`DominationRules::point_seconds`] (5 s) each team scores a point
-//!   for every flag it owns. The match runs on [`crate::tdm::MatchState`]:
-//!   200 points wins, or the team ahead when the clock runs out.
-//! - The match is two halves: when half the clock has run, the teams swap
-//!   sides, every flag goes back to neutral, and everyone respawns at their
-//!   new side; the score carries over ([`halftime_due`]).
+//!   for every flag it owns. There is no score limit: the match runs on
+//!   [`crate::tdm::MatchState`] for two halves, and the higher score wins.
+//! - Between the halves the teams swap sides, every flag goes back to
+//!   neutral, and everyone respawns at their new side; the score carries
+//!   over.
 //!
 //! Players earn points for each capture they stood in for
 //! ([`Award::DominationCapture`]), and for kills on or near a flag
@@ -92,8 +95,12 @@ const FLOOR_SLACK: f32 = 0.5;
 /// Tunable Domination rules.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DominationRules {
-    /// Seconds one player takes to capture a flag (Black Ops 2: 10).
+    /// Seconds one player takes to capture a neutral flag (10).
     pub capture_seconds: f32,
+    /// Seconds one player takes to neutralise an enemy flag before it can be
+    /// captured. The rules only say the step is on and give one capture
+    /// time, so it is the same.
+    pub neutralize_seconds: f32,
     /// Seconds between team points: each owned flag scores one (5).
     pub point_seconds: f32,
     /// Points for each player in the circle when their team takes a flag.
@@ -109,6 +116,7 @@ impl Default for DominationRules {
     fn default() -> Self {
         Self {
             capture_seconds: 10.0,
+            neutralize_seconds: 10.0,
             point_seconds: 5.0,
             capture_points: 150,
             objective_kill_points: 50,
@@ -124,8 +132,8 @@ pub struct FlagState {
     pub owner: Option<Team>,
     /// The team capturing it, if any. It stays through a contest.
     pub claim: Option<Team>,
-    /// Seconds of capture the claiming team has banked, out of
-    /// [`DominationRules::capture_seconds`] (one player's worth a second).
+    /// Seconds the claiming team has banked toward this step, out of
+    /// [`FlagState::step_seconds`] (one player's worth a second).
     pub progress: f32,
     /// Both teams are in the circle.
     pub contested: bool,
@@ -135,9 +143,19 @@ pub struct FlagState {
 }
 
 impl FlagState {
-    /// How far along the capture is, from 0 to 1.
+    /// Seconds one player needs for the step under way: neutralising an
+    /// owned flag, or capturing a neutral one.
+    pub fn step_seconds(&self, rules: &DominationRules) -> f32 {
+        if self.owner.is_some() {
+            rules.neutralize_seconds
+        } else {
+            rules.capture_seconds
+        }
+    }
+
+    /// How far along the step is, from 0 to 1.
     pub fn fraction(&self, rules: &DominationRules) -> f32 {
-        (self.progress / rules.capture_seconds.max(0.01)).clamp(0.0, 1.0)
+        (self.progress / self.step_seconds(rules).max(0.01)).clamp(0.0, 1.0)
     }
 
     /// Advances by `dt` with `presence[t]` living players of team `t` in the
@@ -175,7 +193,13 @@ impl FlagState {
         }
         self.capturers = presence[usize::from(team)];
         self.progress += dt * self.capturers as f32;
-        if self.progress < rules.capture_seconds {
+        if self.progress < self.step_seconds(rules) {
+            return None;
+        }
+        if self.owner.is_some() {
+            // Neutralised: the capture starts from nothing.
+            self.owner = None;
+            self.progress = 0.0;
             return None;
         }
         self.owner = Some(team);
@@ -198,8 +222,6 @@ pub struct Capture {
     /// Index of the flag.
     pub flag: usize,
     pub team: Team,
-    /// Who owned it before: `None` for a neutral flag.
-    pub from: Option<Team>,
 }
 
 /// What changed in one [`DominationState::tick`].
@@ -261,11 +283,7 @@ impl DominationState {
             let before = *flag;
             let presence = presence.get(i).copied().unwrap_or_default();
             if let Some(team) = flag.tick(rules, dt, presence) {
-                step.captures.push(Capture {
-                    flag: i,
-                    team,
-                    from: before.owner,
-                });
+                step.captures.push(Capture { flag: i, team });
             }
             step.changed |= flag.key() != before.key();
         }
@@ -354,23 +372,32 @@ pub enum BotGoal {
 
 /// Bots this many or fewer answer an enemy capture of one of the team's flags.
 const RESPONDERS: usize = 2;
+/// This many more alive than the enemy, and a team holding two flags goes for
+/// the third.
+pub const PUSH_AHEAD: i32 = 2;
 /// A bot this close to the edge of a flag its team does not own goes and
 /// takes it, whatever else it was doing, in metres (Black Ops 2: within 384
 /// units of the flag).
 const TAKE_NEAR: f32 = 6.0;
 
-/// Where each of team `team`'s bots (`(id, feet)`) should go, the way Call
-/// of Duty's bots play Domination: the nearest bots run back to stop an
-/// enemy capture of a flag the team owns, a bot at a flag the team does not
-/// own takes it, one bot in four guards an owned
-/// flag, and the rest take the flags the team does not own, most of them the
-/// nearest and every third the next nearest, so the team splits over two
-/// flags. With every flag owned, everyone guards.
+/// Where each of team `team`'s bots (`(id, feet)`) should go. The nearest
+/// bots run back to stop an enemy capture of a flag the team owns, and a bot
+/// at a flag the team does not own takes it. The rest follow the flags:
+///
+/// - none owned (a half's start): one takes the nearest flag, everyone else
+///   goes on to the next, the middle one;
+/// - one owned: three in four go for the nearest flag the team does not own,
+///   and one goes behind the enemy for the next;
+/// - two owned: half guard them, and half push the enemy's last flag, so it
+///   has to be defended; with [`PUSH_AHEAD`] more alive than the enemy
+///   (`ahead`), all but one push, since that is when the last flag falls;
+/// - all owned: everyone guards.
 pub fn bot_goals(
     points: &[FlagPoint],
     state: &DominationState,
     team: Team,
     bots: &[(u8, Vec3)],
+    ahead: i32,
 ) -> Vec<(u8, BotGoal)> {
     let mut bots: Vec<(u8, Vec3)> = bots.to_vec();
     bots.sort_unstable_by_key(|(id, _)| *id);
@@ -417,8 +444,16 @@ pub fn bot_goals(
         if out.iter().any(|(o, _)| o == id) {
             continue;
         }
-        if !owned.is_empty() && (targets.is_empty() || i % 4 == 3) {
-            out.push((*id, BotGoal::Defend(owned[guards % owned.len()])));
+        let stays = if ahead >= PUSH_AHEAD {
+            i == 0
+        } else {
+            i % 2 == 0
+        };
+        if targets.is_empty() || (owned.len() >= 2 && stays) {
+            // The flag taken last is the front line: guard it first.
+            if let Some(flag) = owned.get(owned.len() - 1 - guards % owned.len()) {
+                out.push((*id, BotGoal::Defend(*flag)));
+            }
             guards += 1;
             continue;
         }
@@ -427,13 +462,16 @@ pub fn bot_goals(
             feet.distance(points[*a].center)
                 .total_cmp(&feet.distance(points[*b].center))
         });
-        let pick = if attackers % 3 == 2 && nearest.len() >= 2 {
-            nearest[1]
+        let further = if owned.is_empty() {
+            attackers > 0
         } else {
-            nearest[0]
+            attackers % 4 == 3
         };
         attackers += 1;
-        out.push((*id, BotGoal::Capture(pick)));
+        out.push((
+            *id,
+            BotGoal::Capture(nearest[usize::from(further && nearest.len() > 1)]),
+        ));
     }
     out
 }
@@ -442,13 +480,6 @@ pub fn bot_goals(
 pub const OWNED_FLAG_PULL: usize = 3;
 /// Enemies an enemy flag counts as when choosing a spawn.
 pub const ENEMY_FLAG_PUSH: usize = 1;
-
-/// Whether the second half starts now: half the match clock has run and the
-/// sides have not swapped yet. `time_left` and `time_limit` are the match
-/// clock's.
-pub fn halftime_due(time_left: f32, time_limit: Option<f32>, swapped: bool) -> bool {
-    !swapped && time_limit.is_some_and(|limit| time_left <= limit * 0.5)
-}
 
 /// Three flags for maps without their own, between the teams' sides
 /// (`side0` and `side1`, at floor height). With room, they lie on the line
@@ -538,21 +569,14 @@ mod tests {
         assert!(captures(&run(&mut state, 9.9, &presence, true)).is_empty());
         assert!((state.flags[0].fraction(&rules()) - 0.99).abs() < 0.01);
         let steps = run(&mut state, 0.15, &presence, true);
-        assert_eq!(
-            captures(&steps),
-            [Capture {
-                flag: 0,
-                team: 0,
-                from: None
-            }]
-        );
+        assert_eq!(captures(&steps), [Capture { flag: 0, team: 0 }]);
         assert_eq!(state.flags[0].owner, Some(0));
         assert_eq!(state.flags[0].claim, None);
     }
 
     #[test]
     fn more_capturers_capture_faster() {
-        for (count, seconds) in [(2u32, 5.0f32), (3, 10.0 / 3.0)] {
+        for (count, seconds) in [(2u32, 5.0f32), (3, 10.0 / 3.0), (4, 2.5)] {
             let mut state = DominationState::new(1);
             let presence = [[0, count]];
             assert!(captures(&run(&mut state, seconds - 0.2, &presence, true)).is_empty());
@@ -591,23 +615,55 @@ mod tests {
     }
 
     #[test]
-    fn an_enemy_flag_takes_as_long_as_a_neutral_one_and_owners_clear_it() {
+    fn an_enemy_flag_is_neutralised_and_then_captured() {
         let mut state = DominationState::new(1);
         run(&mut state, 10.05, &[[1, 0]], true);
         assert_eq!(state.flags[0].owner, Some(0));
         run(&mut state, 5.0, &[[0, 1]], true);
-        // An owner stepping on alone wipes the enemy's capture.
+        assert!((state.flags[0].fraction(&rules()) - 0.5).abs() < 0.02);
+        // An owner stepping on alone wipes the enemy's progress.
         run(&mut state, 0.1, &[[1, 0]], true);
         assert_eq!((state.flags[0].claim, state.flags[0].progress), (None, 0.0));
+        // The first step takes it off its owner, and is no capture.
         let steps = run(&mut state, 10.05, &[[0, 1]], true);
+        assert!(captures(&steps).is_empty());
+        assert!(steps.iter().any(|s| s.changed), "clients hear of it");
         assert_eq!(
-            captures(&steps),
-            [Capture {
-                flag: 0,
-                team: 1,
-                from: Some(0)
-            }]
+            (state.flags[0].owner, state.flags[0].claim),
+            (None, Some(1))
         );
+        assert!(
+            state.flags[0].fraction(&rules()) < 0.02,
+            "from nothing again"
+        );
+        let steps = run(&mut state, 10.05, &[[0, 1]], true);
+        assert_eq!(captures(&steps), [Capture { flag: 0, team: 1 }]);
+    }
+
+    #[test]
+    fn a_neutralised_flag_scores_for_nobody_and_stays_neutral() {
+        let mut state = DominationState::new(1);
+        state.flags[0].owner = Some(0);
+        assert_eq!(points(&run(&mut state, 5.05, &[[0, 0]], true)), [1, 0]);
+        // Four of them: 2.5 s to neutralise it.
+        run(&mut state, 2.6, &[[0, 4]], true);
+        assert_eq!(state.flags[0].owner, None);
+        // They leave, and nobody owns it: no more points.
+        assert_eq!(points(&run(&mut state, 20.0, &[[0, 0]], true)), [0, 0]);
+        // Its old owners need a whole capture to have it back.
+        assert!(captures(&run(&mut state, 9.8, &[[1, 0]], true)).is_empty());
+        assert_eq!(captures(&run(&mut state, 0.3, &[[1, 0]], true)).len(), 1);
+    }
+
+    #[test]
+    fn a_contest_holds_a_neutralise_where_it_is() {
+        let mut state = DominationState::new(1);
+        state.flags[0].owner = Some(0);
+        run(&mut state, 9.0, &[[0, 1]], true);
+        run(&mut state, 30.0, &[[1, 1]], true);
+        assert_eq!(state.flags[0].owner, Some(0));
+        run(&mut state, 1.1, &[[0, 1]], true);
+        assert_eq!(state.flags[0].owner, None);
     }
 
     #[test]
@@ -633,11 +689,7 @@ mod tests {
     }
 
     #[test]
-    fn halftime_comes_once_at_half_the_clock() {
-        assert!(!halftime_due(301.0, Some(600.0), false));
-        assert!(halftime_due(300.0, Some(600.0), false));
-        assert!(!halftime_due(100.0, Some(600.0), true));
-        assert!(!halftime_due(0.0, None, false));
+    fn halftime_swaps_sides_and_clears_the_flags() {
         let mut state = DominationState::new(3);
         state.flags[1].owner = Some(1);
         state.halftime();
@@ -710,13 +762,32 @@ mod tests {
     fn bots_split_over_the_nearest_flags_at_the_start() {
         let points = fallback_points(Vec3::ZERO, Vec3::new(0.0, 0.0, 100.0));
         let state = DominationState::new(3);
-        let bots = bots_at(&[Vec3::ZERO; 6]);
-        let goals = bot_goals(&points, &state, 0, &bots);
-        assert_eq!(goals.len(), 6);
+        let bots = bots_at(&[Vec3::ZERO; 4]);
+        let goals = bot_goals(&points, &state, 0, &bots, 0);
+        assert_eq!(goals.len(), 4);
         let on = |g: BotGoal| goals.iter().filter(|(_, x)| *x == g).count();
-        // Nobody owns anything yet: everyone attacks, most at A, some at B.
-        assert_eq!(on(BotGoal::Capture(0)), 4);
-        assert_eq!(on(BotGoal::Capture(1)), 2);
+        // Nobody owns anything yet: one takes A, the rest race for B.
+        assert_eq!(on(BotGoal::Capture(0)), 1);
+        assert_eq!(on(BotGoal::Capture(1)), 3);
+    }
+
+    #[test]
+    fn bots_go_for_the_enemys_home_flag() {
+        let points = fallback_points(Vec3::ZERO, Vec3::new(0.0, 0.0, 100.0));
+        let mut state = DominationState::new(3);
+        let bots = bots_at(&[Vec3::new(0.0, 0.0, 30.0); 4]);
+        let at_home = |state: &DominationState| {
+            bot_goals(&points, state, 0, &bots, 0)
+                .iter()
+                .filter(|(_, g)| *g == BotGoal::Capture(2))
+                .count()
+        };
+        state.flags[0].owner = Some(0);
+        state.flags[1].owner = Some(1);
+        state.flags[2].owner = Some(1);
+        assert_eq!(at_home(&state), 1, "one flag: one goes behind them");
+        state.flags[1].owner = Some(0);
+        assert_eq!(at_home(&state), 2, "two flags: half push the third");
     }
 
     #[test]
@@ -726,19 +797,26 @@ mod tests {
         state.flags[0].owner = Some(0);
         state.flags[1].owner = Some(0);
         let bots = bots_at(&[Vec3::new(0.0, 0.0, 60.0); 8]);
-        let goals = bot_goals(&points, &state, 0, &bots);
+        let goals = bot_goals(&points, &state, 0, &bots, 0);
         let defending = goals
             .iter()
             .filter(|(_, g)| matches!(g, BotGoal::Defend(_)))
             .count();
-        assert_eq!(defending, 2, "one in four guards: {goals:?}");
+        assert_eq!(defending, 4, "half guard: {goals:?}");
         assert!(goals.iter().any(|(_, g)| *g == BotGoal::Capture(2)));
+        // Two more alive than the enemy: all but one push the last flag.
+        let goals = bot_goals(&points, &state, 0, &bots, PUSH_AHEAD);
+        let pushing = goals
+            .iter()
+            .filter(|(_, g)| *g == BotGoal::Capture(2))
+            .count();
+        assert_eq!(pushing, 7, "{goals:?}");
         // The enemy starts taking A: the two nearest bots go back for it.
         state.flags[0].claim = Some(1);
         let mut bots = bots;
         bots[5].1 = Vec3::new(0.0, 0.0, 25.0);
         bots[6].1 = Vec3::new(0.0, 0.0, 30.0);
-        let goals = bot_goals(&points, &state, 0, &bots);
+        let goals = bot_goals(&points, &state, 0, &bots, 0);
         let answering: Vec<u8> = goals
             .iter()
             .filter(|(_, g)| *g == BotGoal::Defend(0))
@@ -751,13 +829,13 @@ mod tests {
         // A guard passing by a flag the team does not own takes it.
         state.flags[0].claim = None;
         let mut passing = bots.clone();
-        passing[3].1 = points[2].center + Vec3::new(points[2].radius + 2.0, 0.0, 0.0);
-        let goals = bot_goals(&points, &state, 0, &passing);
-        assert!(goals.contains(&(203, BotGoal::Capture(2))), "{goals:?}");
+        passing[4].1 = points[2].center + Vec3::new(points[2].radius + 2.0, 0.0, 0.0);
+        let goals = bot_goals(&points, &state, 0, &passing, 0);
+        assert!(goals.contains(&(204, BotGoal::Capture(2))), "{goals:?}");
         // Holding all three, everyone guards.
         state.flags[0].claim = None;
         state.flags[2].owner = Some(0);
-        let goals = bot_goals(&points, &state, 0, &bots);
+        let goals = bot_goals(&points, &state, 0, &bots, 0);
         assert!(goals.iter().all(|(_, g)| matches!(g, BotGoal::Defend(_))));
     }
 

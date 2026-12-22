@@ -52,27 +52,31 @@ func _check_store() -> void:
 
 
 ## A file an older build saved, with scorestreaks and perks that are gone:
-## each class keeps what still exists, and one that cannot stand falls back to
+## each class keeps what is still offered (what ranked play restricts comes
+## off), and one that cannot stand falls back to
 ## its default.
 func _check_old_file() -> void:
 	var rush := {
 		"name": "Rush",
 		"primary": "pdw9",
-		"primary_attachments": ["suppressor"],
-		"secondary": "m1911",
+		"primary_attachments": ["suppressor", "an attachment that never was"],
+		"secondary": "rl4",
 		"secondary_attachments": [],
 		"lethals": 1,
-		"tactical": "smoke",
+		"tactical": "flash",
 		"tacticals": 1,
-		"perks": ["ghost", "fast_hands", "engineer"],
-		"wildcards": [],
+		"perks": ["ghost", "fast_hands", "scavenger"],
+		"wildcards": ["overkill"],
 	}
 	var broken := rush.duplicate(true)
 	broken.primary = "a gun that never was"
+	var restricted := rush.duplicate(true)
+	restricted.primary = "lsw6"
 	var config := ConfigFile.new()
 	config.set_value("custom", "0", rush)
 	config.set_value("custom", "1", broken)
 	config.set_value("custom", "2", "not a class")
+	config.set_value("custom", "3", restricted)
 	config.set_value("streaks", "chosen", ["uav", "counter_uav", "care_package"])
 	config.set_value("class", "selected", "custom:0")
 	_check(config.save(ClassStore.path()) == OK, "an older build's file is written")
@@ -86,8 +90,12 @@ func _check_old_file() -> void:
 		),
 		"without the perks that are gone, got %s" % [loaded.perks]
 	)
+	_check(
+		String(loaded.secondary) in ["bp9", "m1911"] and loaded.tactical == "smoke",
+		"a restricted sidearm and tactical swap out, got %s" % loaded
+	)
 	var defaults := NetClient.default_classes()
-	for slot in [1, 2]:
+	for slot in [1, 2, 3]:
 		_check(
 			ClassStore.custom()[slot].primary == defaults[slot].primary,
 			"a class that cannot stand goes back to its default (slot %d)" % slot
@@ -109,6 +117,10 @@ func _check_unlocked() -> void:
 	for weapon in ["M4A1", "AK-47", "PDW-9", "M40"]:
 		var chip := _chip(menu, weapon)
 		_check(chip != null and not chip.disabled, "%s is unlocked from the start" % weapon)
+	for restricted in ["LSW-6", "DM-7", "M870", "SG-12", "RL-4", "Flash ×1", "Laser"]:
+		_check(_chip(menu, restricted) == null, "%s is not offered" % restricted)
+	for restricted in ["Scavenger", "Two Primaries"]:
+		_check(_chip(menu, restricted) == null, "%s is not offered" % restricted)
 	var dot := _chip(menu, "Red Dot")
 	_check(dot != null and not dot.disabled, "so is the red dot")
 	menu.close_editor()
@@ -159,7 +171,7 @@ func _check_editor() -> void:
 	var extra := _chip(menu, "Extra Lethal")
 	_check(extra != null and not extra.disabled, "one point left for a wildcard")
 	_select(menu, "Extra Lethal")
-	var two := _chip(menu, "Two Primaries")
+	var two := _chip(menu, "Extra Perk 2")
 	_check(two != null and two.disabled, "nothing more fits in ten points")
 	# Taking the wildcard off drops the third attachment it allowed.
 	_select(menu, "Third Attachment")

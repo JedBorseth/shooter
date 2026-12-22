@@ -11,12 +11,13 @@ extends Node3D
 ##   it, and a ring filling round it with a capture under way, held at the
 ##   screen's edge when the flag is off screen (the flag we stand in has
 ##   none); a row of the three letters under the minimap, each with the same
-##   ring; and in a circle, a bar under the crosshair: CAPTURING, CONTESTED,
-##   LOSING (the enemy's capture of our flag, which we stop by standing on
-##   it), or SECURED.
+##   ring; and in a circle, a bar under the crosshair: NEUTRALISING (an
+##   enemy flag's first step), CAPTURING, CONTESTED, LOSING (the enemy's
+##   capture of our flag, which we stop by standing on it), or SECURED.
 ## - Calls in the middle of the screen with a short sting until there is an
-##   announcer: "WE'VE TAKEN B", "WE'VE LOST B", and "ENEMY TOOK B". The
-##   match HUD calls halftime, when the teams swap sides (the second half).
+##   announcer: "WE'VE TAKEN B", "WE'VE LOST B" (it went neutral), "ENEMY TOOK
+##   B", and "B NEUTRALISED".
+##   The match HUD calls halftime, when the teams swap sides (the second half).
 ##
 ## The server decides everything; this only draws what it says.
 
@@ -68,6 +69,7 @@ var _ring_texture: ImageTexture
 var _ring_glow: ImageTexture
 ## Owners as last seen, for the calls; empty until the first state.
 var _last_owners: Array = []
+var _last_swapped := false
 var _time := 0.0
 
 var _layer: CanvasLayer
@@ -305,16 +307,19 @@ func _announce(info: Dictionary) -> void:
 		for i in owners.size():
 			var was: String = _last_owners[i]
 			var now: String = owners[i]
-			if was == now or now == "neutral":
+			if was == now or info.swapped != _last_swapped:
 				continue
 			var letter: String = flags[i].name
 			if now == "ally":
 				_say("WE'VE TAKEN %s" % letter, "", TeamColours.ally)
+			elif now == "enemy":
+				_say("ENEMY TOOK %s" % letter, "", TeamColours.enemy, 0.85)
 			elif was == "ally":
 				_say("WE'VE LOST %s" % letter, "", TeamColours.enemy, 0.85)
 			else:
-				_say("ENEMY TOOK %s" % letter, "", TeamColours.enemy, 0.85)
+				_say("%s NEUTRALISED" % letter, "", TeamColours.ally)
 	_last_owners = owners
+	_last_swapped = info.swapped
 
 
 func _say(text: String, sub: String, colour: Color, pitch := 1.0) -> void:
@@ -421,7 +426,8 @@ func _draw_capture_bar(flag: Dictionary, size: Vector2, ui: float) -> void:
 	if flag.contested:
 		text = "CONTESTED"
 	elif flag.claim == "ally":
-		text = "CAPTURING %s" % letter
+		# An enemy's flag goes neutral first, then takes a whole capture.
+		text = ("NEUTRALISING %s" if flag.owner == "enemy" else "CAPTURING %s") % letter
 	elif flag.claim == "enemy":
 		text = "LOSING %s" % letter
 	elif flag.owner == "ally":
