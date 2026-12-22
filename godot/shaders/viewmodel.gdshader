@@ -40,6 +40,11 @@ const float GLOSS_REMAP = 0.5;
 // bare steel): they read by their colour, and a sky sheen on them reads as
 // varnished plastic or stainless.
 const float STUDIO_LIGHT_FINISH = 0.3;
+// How much of the renderer's own sky reflection a dark finish keeps. That
+// reflection has the sky's full blue, which on a near-black receiver outweighs
+// its colour and read as blue plastic; the weapon's own near-neutral lights
+// (viewmodel_key.gdshaderinc) draw its sheen instead.
+const float DARK_SKY_REFLECTION = 0.45;
 // How much of the weapon's own lights (the key and the studio specular,
 // viewmodel_key.gdshaderinc) the surface takes. The first-person view's fired
 // cases take none (`casing_mesh` in rust/game/src/viewmodel.rs).
@@ -71,6 +76,7 @@ void fragment() {
 	float occlusion = 1.0;
 	float studio_share = 1.0;
 	float open_face = 1.0;
+	float sky_share = 1.0;
 	float metal = metallic;
 	if (use_maps) {
 		vec3 orm = texture(orm_texture, UV).rgb;
@@ -106,6 +112,7 @@ void fragment() {
 				* (1.0 - smoothstep(0.35, 0.6, chroma));
 		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * ROUGHNESS * 1.1, GLOSS_REMAP * dark);
 		studio_share = mix(STUDIO_LIGHT_FINISH, 1.0, dark);
+		sky_share = mix(1.0, DARK_SKY_REFLECTION, dark);
 		// Under a roof the renderer still mirrors the open sky (no
 		// reflection probes), and SPECULAR (VIEWMODEL_ROOF_SPECULAR) only
 		// dims it on paint and wood. A metal's Fresnel takes that sky to
@@ -124,7 +131,7 @@ void fragment() {
 		METALLIC = metallic;
 		metal = metallic;
 	}
-	SPECULAR = 0.5 * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a) * mix(0.1, 1.0, open_face);
+	SPECULAR = 0.5 * sky_share * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a) * mix(0.1, 1.0, open_face);
 	EMISSION = glow;
 	if (viewmodel_key.w > 0.0 && own_lights > 0.0) {
 		EMISSION += own_lights * viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);

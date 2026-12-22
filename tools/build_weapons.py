@@ -104,6 +104,7 @@ TEXTURE_SIZE = 2048
 #                  texture's own density, onto the atlas patch centred at
 #                  (u, v), for a part the source paints in a finish that does
 #                  not match the gun (the AK's near-white charging handle)
+#   warm           the dark finish near black with a warm cast (`warm_finish`)
 #   thin           node -> share: squeezes that part across the gun toward
 #                  the receiver, keeping this share of its thickness (the
 #                  source's AK selector lever stands 7.5 mm proud; the real
@@ -488,6 +489,10 @@ WEAPONS = {
         "normal_dx": True,
         # An M1911 is 216 mm long with a 165 mm sight radius.
         "scale": 0.93,
+        # Near-black steel with a warm cast; its worn edges mid-grey, not
+        # white chips.
+        "warm": {},
+        "bare_max": 0.42,
         "sight": {"rear": (0.0106, 0.0895), "front": (-0.1667, 0.0878)},
         "cartridge": 1,
         "parts": {
@@ -542,6 +547,10 @@ WEAPONS = {
         "normal_dx": True,
         # An MP5A5 is 700 mm long with its stock out; 9x19 mm rounds.
         "scale": 0.98,
+        # Near-black steel with a warm cast; its worn edges mid-grey, not
+        # white chips.
+        "warm": {},
+        "bare_max": 0.42,
         "cartridge": 1,
         # It carries a reflex sight on the claw mount (the scene's IronSights
         # node): the sight line runs 18 mm over the mount's top, level.
@@ -590,6 +599,10 @@ WEAPONS = {
         ],
         "normal_dx": True,
         "scale": 1.08,
+        # Near-black steel with a warm cast; its worn edges mid-grey, not
+        # white chips.
+        "warm": {},
+        "bare_max": 0.42,
         "cartridge": 1,
         # A reflex sight on the cage's top rail (the scene's IronSights
         # node): the sight line runs 18 mm over the rail, level, from over
@@ -2518,6 +2531,29 @@ def even_out(color: np.ndarray, share: float) -> np.ndarray:
     return (color * scale[..., None]).astype(np.float32)
 
 
+# The dark finish's cast (a multiplier on its colour) and tone (sRGB mean).
+# The packs paint their steel a dead neutral grey, which the open sky turns
+# into blue plastic; phosphated and blacked steel is near black with a warm
+# cast.
+FINISH_CAST = (1.035, 1.0, 0.95)
+FINISH_TONE = 0.135
+
+
+def warm_finish(color: np.ndarray, orm: np.ndarray, info: dict):
+    """Brings a pack's dark steel and polymer to one near-black finish with a
+    warm cast (`info["tone"]`, its sRGB mean), keeping `info["vary"]` of its
+    painted variation. Markings, wood and worn steel keep their own colour."""
+    lum = color @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    chroma = color.max(axis=2) - color.min(axis=2)
+    dark = np.clip((0.40 - lum) / 0.12, 0.0, 1.0) * np.clip((0.09 - chroma) / 0.04, 0.0, 1.0)
+    dark *= orm[..., 2] < 0.5
+    solid = (dark > 0.9) & (lum > 0.04)
+    mean = float(lum[solid].mean())
+    target = info.get("tone", FINISH_TONE) + (lum - mean) * info.get("vary", 0.6)
+    warm = np.maximum(target, 0.03)[..., None] * np.asarray(FINISH_CAST, np.float32)
+    return (color * (1.0 - dark[..., None]) + warm * dark[..., None]).astype(np.float32)
+
+
 def spot(spec: dict, source: Source, objects: dict, name) -> tuple:
     """A point in the placed parts' space: a marker's name, a source point
     or bone, or "part:<node>" for that part's centre (the top centre with
@@ -2568,6 +2604,8 @@ def build_textures(key: str, spec: dict, out: Path, mask=None, hands=None):
         save_png(out / f"{key}_orm.png", orm, srgb=False)
         return
     color, normal, orm = pack_maps(spec)
+    if "warm" in spec:
+        color = warm_finish(color, orm, spec["warm"])
     if hands is not None:
         furniture = None
         if "wood_to" in spec:
