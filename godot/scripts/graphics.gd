@@ -52,7 +52,7 @@ const PRESETS := [
 		"msaa": Viewport.MSAA_DISABLED,
 		"screen_aa": Viewport.SCREEN_SPACE_AA_SMAA,
 		"taa": false,
-		"ssao": true,
+		"ssao": false,
 		"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW,
 		"glow": true,
 		"volumetric_fog": false,
