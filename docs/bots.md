@@ -300,6 +300,15 @@ Maps: `breakwater`, `arena`. Each match runs to its end or for
 and each match adds its index; use the same seed before and after a change
 to compare like for like.
 
+Three matches a mode of eight Normal bots on Breakwater with ranked rules
+(2026-12-21, seeds 1 to 3), as a baseline to compare with:
+
+| | Result |
+| --- | --- |
+| Hardpoint | 115 to 102, 120 to 124, 109 to 78, all to the end of the clock. Each hill stood empty 2 to 16% of its time (15 to 57% before the bots learned to rotate). A knife made 8% of kills, a frag 2%, a teammate 1.8% |
+| Search and Destroy | 6 to 2, 3 to 6, 2 to 6. Of 25 rounds, 16 ended by elimination, 8 by a defuse, and 1 by the charge; 16 plants |
+| Domination | 159 to 219, 188 to 196, 210 to 178. Bots now also take the enemy's home flag, 4 times in the three |
+
 Bot matches also drive the bandwidth bench (`godot/tests/bandwidth_test.gd`,
 see [netcode.md](netcode.md)) and the CPU bench (`just cpu-bench --map
 breakwater --bots 7`, see [performance.md](performance.md)).
