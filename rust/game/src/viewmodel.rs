@@ -4416,7 +4416,7 @@ enum BeatClip {
 }
 
 /// Walk speed (m/s) the bob is scaled to; the movement rules' walk speed.
-const WALK_SPEED: f32 = 5.0;
+const WALK_SPEED: f32 = 4.7;
 /// Look sway follows the turn with a short lag and a small overshoot.
 const SWAY_STIFFNESS: f32 = 150.0;
 /// Movement inertia: a heavier, slower spring.

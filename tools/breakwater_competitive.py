@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import breakwater_layout as L  # noqa: E402
 
 CELL = 0.25
-SPRINT = 6.9  # MoveParams::sprint_speed (m/s), an M4A1's move scale of 1
+SPRINT = 6.2  # MoveParams::sprint_speed (m/s), an M4A1's move scale of 1
 RADIUS = 0.35  # the body
 FOOT = 0.1  # a floor's edge still holds a foot this far past it (it closes seams between a stair and its landing)
 STEP = 0.45  # body::STEP_HEIGHT

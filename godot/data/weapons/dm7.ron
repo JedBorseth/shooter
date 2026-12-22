@@ -26,7 +26,7 @@
     spread: (hip: 4.5, hip_moving: 6.5, air: 9.0, ads: 0.0, bloom: 0.6, bloom_max: 2.0, ads_sway: 0.13),
     // A 2.5x scope: 0.45 of a 70 degree view.
     ads_fov_scale: 0.45,
-    ads_move_scale: 0.5,
+    ads_move_scale: 0.45,
     move_scale: 0.95,
     recoil: (
         pattern: [(1.25, 0.12)],

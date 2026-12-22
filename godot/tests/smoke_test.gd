@@ -165,8 +165,8 @@ func _movement(player: FpsPlayer) -> void:
 		"toggle sprint stays on after release, got %s" % player.movement_state()
 	)
 	_check(
-		player.horizontal_speed() > 6.5,
-		"sprint speed > 6.5 m/s, got %.2f" % player.horizontal_speed()
+		player.horizontal_speed() > 6.1,
+		"sprint speed > 6.1 m/s, got %.2f" % player.horizontal_speed()
 	)
 	_check(player.global_position.z < start.z - 5.0, "player moved toward -Z")
 
@@ -212,7 +212,7 @@ func _movement(player: FpsPlayer) -> void:
 		"jump cancels the slide into a sprint, got %s" % player.movement_state()
 	)
 	_check(
-		player.horizontal_speed() > 6.5,
+		player.horizontal_speed() > 6.1,
 		"the slide-cancel keeps its speed, got %.2f" % player.horizontal_speed()
 	)
 	_check(player.is_on_floor(), "the slide-cancel does not leave the floor")

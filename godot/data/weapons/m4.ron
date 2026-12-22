@@ -22,7 +22,7 @@
     lower_time: 0.28,
     spread: (hip: 2.2, hip_moving: 4.0, air: 6.0, ads: 0.0, bloom: 0.25, bloom_max: 2.0, ads_sway: 0.12),
     ads_fov_scale: 0.8,
-    ads_move_scale: 0.6,
+    ads_move_scale: 0.53,
     move_scale: 1.0,
     recoil: (
         pattern: [

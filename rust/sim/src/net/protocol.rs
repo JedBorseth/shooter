@@ -231,7 +231,9 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // `ClientMessage::SkipKillcam`.
 // Version 102 changed the numbers of every weapon to recent ranked play's, which
 // the client predicts its shots with; the messages are the same.
-pub const PROTOCOL_VERSION: u16 = 102;
+// Version 103 slowed the walk, strafe, aimed walk, and sprint, which the
+// client predicts; the messages are the same.
+pub const PROTOCOL_VERSION: u16 = 103;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).

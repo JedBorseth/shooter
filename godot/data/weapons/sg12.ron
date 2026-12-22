@@ -25,7 +25,7 @@
     lower_time: 0.3,
     spread: (hip: 1.2, hip_moving: 1.7, air: 3.2, ads: 0.0, ads_sway: 0.13),
     ads_fov_scale: 0.88,
-    ads_move_scale: 0.65,
+    ads_move_scale: 0.58,
     move_scale: 0.97,
     // A lighter kick than the pump's, but every pull lands it.
     recoil: (
