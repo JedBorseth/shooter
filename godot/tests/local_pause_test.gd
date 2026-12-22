@@ -59,6 +59,10 @@ func _run() -> void:
 	await process_frame
 	_check(net.is_online(), "Leave Match asks before it leaves")
 	(menu.get_node("%Confirm").get("yes_button") as Button).pressed.emit()
+	var sounds := root.get_children().filter(
+		func(n: Node) -> bool: return n is AudioStreamPlayer and n.playing
+	)
+	_check(sounds.size() == 1, "Leave Match's confirm sound outlives its menu")
 	await process_frame
 	await process_frame
 	_check(

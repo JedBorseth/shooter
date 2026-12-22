@@ -75,7 +75,7 @@ var _choices: Dictionary[StringName, OptionButton] = {}
 var _scale_option: OptionButton
 ## The rows a section is building into, while `_build_settings` runs.
 var _collect: Array[OptionRow] = []
-var _sounds := MenuSounds.new()
+var _sounds: MenuSounds
 var _owns_pause := false
 var _footer: HBoxContainer
 var _select_prompt: Control
@@ -102,6 +102,7 @@ func _ready() -> void:
 	_player = _find_player()
 	_build_settings()
 	_build_footer()
+	_sounds = MenuSounds.new()
 	_sounds.name = "Sounds"
 	add_child(_sounds)
 	_sounds.attach(_root, _sliders.values())
@@ -571,7 +572,8 @@ func _scale_name(scale: float) -> String:
 
 ## A group's name over its rows ("Controller"), with a gap above it unless
 ## it opens the tab. Returns the grey tag beside the name, which says
-## "LOCKED" while that device is out of play.
+## "LOCKED" while that device is out of play (none for a group that is never
+## locked).
 func _add_heading(section: VBoxContainer, title: String, lockable := true) -> Label:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
@@ -581,13 +583,14 @@ func _add_heading(section: VBoxContainer, title: String, lockable := true) -> La
 	heading.theme_type_variation = &"OptionHeading"
 	heading.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(heading)
+	section.add_child(row)
+	if not lockable:
+		return null
 	var tag := Label.new()
 	tag.theme_type_variation = &"OptionLock"
 	tag.size_flags_vertical = Control.SIZE_SHRINK_END
 	tag.visible = false
-	if lockable:
-		row.add_child(tag)
-	section.add_child(row)
+	row.add_child(tag)
 	return tag
 
 

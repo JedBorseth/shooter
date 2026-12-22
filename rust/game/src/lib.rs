@@ -62,7 +62,7 @@ mod entry {
 
         fn on_stage_deinit(stage: InitStage) {
             if stage == InitStage::MainLoop {
-                crate::audio::stop_mixer_fence();
+                crate::audio::stop_mixer();
             }
             if matches!(stage, InitStage::MainLoop | InitStage::Scene) {
                 crate::engine_cache::clear_all();

@@ -115,8 +115,8 @@ on that retry depends on the wall clock: fix it rather than living with the
 warning.
 
 A run fails, whatever its exit status and with no second try, when its output
-holds a GDScript error (`SCRIPT ERROR`), a Rust panic, or a crash, its own or
-that of a server it started. A script error ends the function it happens in, so
+holds a GDScript error (`SCRIPT ERROR`), a Rust panic, a crash, or anything left
+in memory at exit, its own or that of a server it started. A script error ends the function it happens in, so
 the checks after it never run, and a test that only counts failed checks would
 still pass. A test that causes a script error on purpose names it in its own
 file, one line for each, with text from the error's line:
@@ -127,6 +127,14 @@ file, one line for each, with text from the error's line:
 
 The run then fails if that error does not appear. There is no list of errors to
 ignore.
+
+Left in memory means Godot's own lines at exit: "ObjectDB instances were
+leaked", "RIDs of type … were leaked", "resources still in use". Run the test
+with `--verbose` to see each object. The usual cause is a node made in a member's
+initial value or a helper and added to the tree only sometimes: when it is not,
+nothing frees it, and it leaks again on every map load. Make it in `_ready`,
+where it is added. Where the engine itself is at fault, a test says so with the
+reason and `## Allows error: <text>`; only `join_server_test` has one.
 
 CI builds the library for these tests with
 `--config 'profile.dev.package.godot-ffi.debug-assertions=false'`. Without it, a

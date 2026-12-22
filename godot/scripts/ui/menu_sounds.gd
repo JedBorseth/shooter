@@ -48,6 +48,14 @@ func _on_focus() -> void:
 
 
 func _play(player: AudioStreamPlayer) -> void:
-	# A press can take its own screen away (Leave Match).
-	if player != null and player.is_inside_tree():
+	if player == null:
+		return
+	if player.is_inside_tree():
 		player.play()
+		return
+	# The button took its own menu away (Leave Match changes the scene), so its
+	# sound plays out from the root.
+	var last := player.duplicate() as AudioStreamPlayer
+	(Engine.get_main_loop() as SceneTree).root.add_child(last)
+	last.finished.connect(last.queue_free)
+	last.play()
