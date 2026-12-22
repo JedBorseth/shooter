@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fetch;
 use crate::manifest::{self, Build};
+use crate::self_update;
 
 /// An unzipped build.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -50,6 +51,7 @@ impl Store {
             .open(dir.join("lock"))?;
         match lock.try_lock() {
             Ok(()) => {}
+            Err(TryLockError::WouldBlock) if self_update::parent_holds_store() => {}
             Err(TryLockError::WouldBlock) => {
                 bail!(
                     "another Shooter launcher is already updating {}",

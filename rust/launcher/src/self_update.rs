@@ -12,6 +12,11 @@ use crate::manifest::{self, Manifest};
 
 /// Set on the restarted launcher, so a bad manifest cannot cause a loop.
 const RESTARTED: &str = "SHOOTER_LAUNCHER_RESTARTED";
+/// The value of [`RESTARTED`] from a launcher that let go of the store first.
+/// Launchers from before that fix set "1" and, on Windows, keep it locked.
+const STORE_RELEASED: &str = "2";
+/// Lets a debug build update itself, for the test of the whole restart.
+const DEBUG_UPDATE: &str = "SHOOTER_LAUNCHER_DEBUG_SELF_UPDATE";
 /// Set to anything to keep the launcher as it is.
 const DISABLED: &str = "SHOOTER_LAUNCHER_NO_SELF_UPDATE";
 
@@ -20,7 +25,9 @@ const DISABLED: &str = "SHOOTER_LAUNCHER_NO_SELF_UPDATE";
 /// reported and skipped: an old launcher still starts the game.
 pub fn update(manifest: &Manifest, manifest_source: &str, platform: &str, scratch: &Path) -> bool {
     // Debug builds come from `cargo run`, not from a release.
-    if cfg!(debug_assertions) || env::var_os(DISABLED).is_some() || env::var_os(RESTARTED).is_some()
+    if (cfg!(debug_assertions) && env::var_os(DEBUG_UPDATE).is_none())
+        || env::var_os(DISABLED).is_some()
+        || env::var_os(RESTARTED).is_some()
     {
         return false;
     }
@@ -51,12 +58,22 @@ fn try_update(wanted: &manifest::Asset, manifest_source: &str, scratch: &Path) -
     Ok(true)
 }
 
+/// Whether an older launcher started this one and holds the store's lock while
+/// it waits. It does nothing else until this process ends, so its lock keeps
+/// other launchers out on this one's behalf.
+pub fn parent_holds_store() -> bool {
+    cfg!(windows) && env::var_os(RESTARTED).is_some_and(|value| value != STORE_RELEASED)
+}
+
 /// Starts the updated launcher with the same arguments. On Unix it takes over
 /// this process; on Windows this process waits for it and passes on its exit
-/// code.
+/// code, so the caller must drop its [`Store`](crate::store::Store) first or
+/// the new launcher finds it locked.
 pub fn restart(exe: &Path) -> Result<()> {
     let mut command = std::process::Command::new(exe);
-    command.args(env::args_os().skip(1)).env(RESTARTED, "1");
+    command
+        .args(env::args_os().skip(1))
+        .env(RESTARTED, STORE_RELEASED);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

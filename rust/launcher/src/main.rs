@@ -125,12 +125,23 @@ fn run(cli: Cli) -> Result<()> {
 
 fn play(dir: &Path, manifest_source: &str, args: PlayArgs, launcher_exe: &Path) -> Result<()> {
     let platform = platform::client().context("there is no Shooter build for this machine")?;
-    let store = Store::open(&dir.join(platform))?;
+    let mut store = Store::open(&dir.join(platform))?;
 
-    if !args.offline
-        && !args.previous
-        && let Err(error) = update(&store, manifest_source, platform, launcher_exe)
-    {
+    let mut updated = Ok(Updated::Game);
+    if !args.offline && !args.previous {
+        updated = update(&store, manifest_source, platform);
+    }
+    if let Ok(Updated::Launcher) = updated {
+        // The new launcher needs the store, and on Windows this process stays
+        // alive while it runs.
+        drop(store);
+        let Err(error) = self_update::restart(launcher_exe) else {
+            return Ok(());
+        };
+        store = Store::open(&dir.join(platform))?;
+        updated = Err(error);
+    }
+    if let Err(error) = updated {
         if store.current().is_none() {
             return Err(error);
         }
@@ -161,17 +172,25 @@ fn play(dir: &Path, manifest_source: &str, args: PlayArgs, launcher_exe: &Path) 
     )
 }
 
-/// Installs the newest build (and launcher) if this machine does not have them.
-fn update(store: &Store, manifest_source: &str, platform: &str, launcher_exe: &Path) -> Result<()> {
+enum Updated {
+    /// The newest build is installed.
+    Game,
+    /// The launcher was replaced; the new one has to install the build.
+    Launcher,
+}
+
+/// Installs the newest launcher, or else the newest build, if this machine
+/// does not have them.
+fn update(store: &Store, manifest_source: &str, platform: &str) -> Result<Updated> {
     println!("Checking for a new build...");
     let manifest = fetch::manifest(manifest_source)?;
     if self_update::update(&manifest, manifest_source, platform, &store.downloads_dir()) {
-        return self_update::restart(launcher_exe);
+        return Ok(Updated::Launcher);
     }
     let build = manifest.build_for(platform)?;
     if store.current().is_some_and(|c| c.build == manifest.build) {
         println!("Build {} is up to date.", manifest.build);
-        return Ok(());
+        return Ok(Updated::Game);
     }
     println!(
         "Downloading build {} ({} MB)...",
@@ -179,7 +198,8 @@ fn update(store: &Store, manifest_source: &str, platform: &str, launcher_exe: &P
         build.asset.size.div_ceil(1 << 20)
     );
     let installed = store.install(&manifest.build, build, manifest_source)?;
-    store.set_current(&installed)
+    store.set_current(&installed)?;
+    Ok(Updated::Game)
 }
 
 fn launch(
