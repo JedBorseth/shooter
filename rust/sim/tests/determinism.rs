@@ -251,10 +251,11 @@ fn press_aim_changes_no_state() {
 // only a trace of variation (protocol 102).
 // Movement, round 4: Modern Warfare 4's ground speeds (protocol 103).
 // Trigger: a pull waits for the weapon to be ready (protocol 104).
-const REFERENCE_HASH: u64 = 0xbd57_b231_3706_633e;
+// Movement: an aimed strafe starts and turns as fast as one from the hip (105).
+const REFERENCE_HASH: u64 = 0x568d_89de_f7d5_1daa;
 /// The same for every shot's view angles and aim offset (sub-tick press aims
 /// included).
-const SHOT_REFERENCE_HASH: u64 = 0x258f_f162_426e_a888;
+const SHOT_REFERENCE_HASH: u64 = 0x9a72_c424_bb5f_2fd3;
 
 #[test]
 fn state_matches_the_reference_on_every_platform() {
