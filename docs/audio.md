@@ -738,12 +738,18 @@ A frag is heard from pin to blast, layered from real recordings
   (`ambience/explosion_far`) between 22 and 55 m, and arrives at the speed of
   sound. The blast used to be the distant takes at every range, 3 dB apart
   between 5 and 40 m, so it did not say how near it was; now those are 14 dB
-  apart.
+  apart. The distant takes are recordings too (`tools/sound_design/blasts.scd`):
+  a real blast with its top taken off, 4 kg of TNT under it, and a city and open
+  ground answering. They carry 9 dB more in 300 to 1000 Hz than the synthesized
+  rumble did, which is what says where a far blast was. Nobody had listened to
+  them when they merged.
 
 A smoke grenade (`equipment/smoke_hiss`, `tools/sound_design/smoke.scd`) is a
 fire extinguisher's first burst, then an air hose dying away. Hiss covers steps,
-so it is kept dark and quiet. A flashbang plays a distant
-explosion as its bang; it has no recording of its own. Scavenger pickups play
+so it is kept dark and quiet. A flashbang (`equipment/flash_bang`,
+`tools/sound_design/blasts.scd`) is a firecracker's hard crack off concrete with a
+bigger charge's shove under it, shorter and brighter than a frag. Scavenger
+pickups play
 the pouch sound.
 
 The Testing Area's training sentry (`scenes/props/sentry.tscn`) fires a light

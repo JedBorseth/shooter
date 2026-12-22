@@ -15,7 +15,7 @@ const CLOSE := "res://assets/audio/equipment/frag_close_%d.ogg"
 const INDOOR := "res://assets/audio/equipment/frag_indoor_%d.ogg"
 const FAR := "res://assets/audio/ambience/explosion_far_%d.ogg"
 const CLOSE_TAKES := 4
-const FAR_TAKES := 3
+const FAR_TAKES := 4
 ## Between these distances (metres) the close blast gives way to the far one.
 const CLOSE_UNTIL := 22.0
 const FAR_FROM := 55.0
