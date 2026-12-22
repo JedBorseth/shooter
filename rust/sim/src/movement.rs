@@ -277,6 +277,12 @@ pub struct MoveParams {
     pub friction: f32,
     /// Below this speed friction acts as if moving at this speed, so the player stops crisply.
     pub stop_speed: f32,
+    /// The same floor for a player pushing the way they already move, as a share
+    /// of the speed they push for (see `low_speed_friction`).
+    pub stop_speed_scale: f32,
+    /// Ground acceleration never drops below that of this speed, so a crawl still
+    /// gets going, m/s.
+    pub min_accel_speed: f32,
     pub gravity: f32,
     pub jump_velocity: f32,
     /// A jump pressed up to this long before landing still happens on landing.
@@ -410,6 +416,9 @@ impl Default for MoveParams {
             air_wish_speed: 2.5,
             friction: 6.0,
             stop_speed: 2.5,
+            // 2.5 over the hip strafe's 3.62 m/s: aiming takes as long as that.
+            stop_speed_scale: 0.69,
+            min_accel_speed: 1.3,
             gravity: 19.0,
             jump_velocity: 6.2,
             jump_buffer_time: 0.1,
@@ -818,15 +827,15 @@ fn step_rules(
             slide_on_slope(state, input, params, along, dt);
             steer_slide(state, wish, right, params, dt);
         } else {
-            apply_friction(&mut state.velocity, friction, params.stop_speed, dt);
             let wish_speed = wish_amount * max_speed(state, params) * input.speed_multiplier;
-            // Scale acceleration by at least `stop_speed`, so slow stances (crouch,
-            // aiming) still reach their speed against the stronger low-speed friction.
+            let stop = low_speed_friction(horizontal(state.velocity), wish_dir, wish_speed, params);
+            apply_friction(&mut state.velocity, friction, stop, dt);
+            // The floor keeps a crawl from starting slower than its friction allows.
             accelerate(
                 &mut state.velocity,
                 wish_dir,
                 wish_speed,
-                params.ground_accel * (params.stop_speed / wish_speed.max(1e-3)).max(1.0),
+                params.ground_accel * (params.min_accel_speed / wish_speed.max(1e-3)).max(1.0),
                 dt,
             );
         }
@@ -1256,6 +1265,21 @@ fn accelerate(velocity: &mut Vec3, wish_dir: Vec3, wish_speed: f32, accel: f32, 
 }
 
 /// Ground friction on the horizontal component only.
+/// The speed below which ground friction stops falling with speed.
+///
+/// At a fixed `stop_speed` (2.5 m/s) that friction takes three quarters of the
+/// acceleration of anyone whose top speed is near it, which is exactly a player
+/// strafing while aiming (1.9 to 2.4 m/s): an aimed SMG took 0.4 s to get going
+/// against 0.23 s from the hip. So it scales down with the wished speed for a
+/// player already moving the way they push, and every strafe takes the same
+/// time. Braking keeps the full friction: letting go, pushing the other way, and
+/// the part of a turn that goes across the push.
+fn low_speed_friction(velocity: Vec3, wish_dir: Vec3, wish_speed: f32, params: &MoveParams) -> f32 {
+    let along = velocity.normalize_or_zero().dot(wish_dir).max(0.0);
+    let easy = (params.stop_speed_scale * wish_speed).min(params.stop_speed);
+    params.stop_speed + (easy - params.stop_speed) * along
+}
+
 fn apply_friction(velocity: &mut Vec3, friction: f32, stop_speed: f32, dt: f32) {
     let h = horizontal(*velocity);
     let speed = h.length();
@@ -1741,6 +1765,59 @@ mod tests {
             t += crate::TICK_DT;
         }
         t
+    }
+
+    /// Seconds to reach 90% of a strafe's speed, from still and from the same
+    /// speed the other way, for a weapon that scales the walk by `multiplier`.
+    fn strafe_times(multiplier: f32) -> (f32, f32) {
+        let params = MoveParams::default();
+        let side = |x: f32| MoveInput {
+            wish: Vec2::new(x, 0.0),
+            speed_multiplier: multiplier,
+            ..Default::default()
+        };
+        let top = params.walk_speed * params.strafe_scale * multiplier;
+        let mut times = [0.0; 2];
+        for (time, start) in times.iter_mut().zip([0.0, -1.0]) {
+            let mut s = MoveState::default();
+            run_at(&mut s, side(start), MoveEnv::default(), 1.5);
+            while s.velocity.x < top * 0.9 {
+                step(&mut s, &side(1.0), MoveEnv::default(), &params, TICK);
+                *time += TICK;
+                assert!(*time < 1.0, "never got going at {top} m/s");
+            }
+        }
+        (times[0], times[1])
+    }
+
+    #[test]
+    fn a_strafe_starts_and_reverses_as_fast_aimed_as_from_the_hip() {
+        let (start, reverse) = strafe_times(1.0);
+        assert!((0.2..=0.25).contains(&start), "hip start {start}");
+        assert!((0.28..=0.33).contains(&reverse), "hip reverse {reverse}");
+        // From an SMG aimed (2.4 m/s) down to a machine gun aimed (1.5 m/s).
+        for multiplier in [0.67, 0.6, 0.53, 0.42] {
+            let (s, r) = strafe_times(multiplier);
+            assert!(
+                s <= start + 0.01,
+                "x{multiplier}: start {s} against {start}"
+            );
+            assert!(r <= reverse + 0.01, "x{multiplier}: reverse {r}");
+            assert!(s > 0.18, "x{multiplier}: still has weight, {s}");
+        }
+    }
+
+    #[test]
+    fn letting_go_stops_an_aimed_strafe_as_crisply_as_before() {
+        let mut s = MoveState::default();
+        let aimed = MoveInput {
+            wish: Vec2::X,
+            speed_multiplier: 0.53,
+            ..Default::default()
+        };
+        run_at(&mut s, aimed, MoveEnv::default(), 1.0);
+        run_at(&mut s, MoveInput::default(), MoveEnv::default(), 0.14);
+        assert_eq!(speed(&s), 0.0);
     }
 
     #[test]

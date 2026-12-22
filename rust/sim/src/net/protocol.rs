@@ -235,7 +235,9 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // client predicts; the messages are the same.
 // Version 104 added the trigger pull waiting to be fired (`CombatState::pull`)
 // to a player's own state.
-pub const PROTOCOL_VERSION: u16 = 104;
+// Version 105 starts and turns an aimed strafe faster, which the client
+// predicts; the messages are the same.
+pub const PROTOCOL_VERSION: u16 = 105;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
