@@ -476,36 +476,10 @@ def impact_layers(surface: str, base: np.ndarray | None, rng: np.random.Generato
     if base is not None:
         b = pitched_48(base, rng.uniform(0.9, 1.1))[:n]
         hit[: len(b)] += normalized(b, 1.0)
-    if surface == "concrete":
-        hit += 0.5 * normalized(grains(rng, n, 15, 0.08, 2_000, 9_000, 0.004), 1)
-        hit += 0.3 * normalized(bandpass(rng.standard_normal(n), 300, 2_000) * env_decay(n, 0.01), 1)
-        hit += room_tail(hit, rng, 0.3, -20, 5_000)
-    elif surface == "tile":
+    if surface == "tile":
         hit += 0.5 * normalized(modal(rng, n, [2_600, 3_900, 5_300], 0.03), 1)
         hit += 0.5 * normalized(grains(rng, n, 10, 0.06, 2_500, 10_000, 0.003), 1)
         hit += room_tail(hit, rng, 0.35, -18, 6_000)
-    elif surface == "metal":
-        hit += 0.7 * normalized(
-            modal(
-                rng,
-                n,
-                [
-                    rng.uniform(900, 1_400),
-                    rng.uniform(2_300, 3_000),
-                    rng.uniform(4_200, 5_200),
-                ],
-                0.15,
-            ),
-            1,
-        )
-        hit += room_tail(hit, rng, 0.5, -16, 6_000)
-    elif surface == "wood":
-        hit += 0.45 * normalized(grains(rng, n, 10, 0.07, 800, 4_000, 0.006), 1)
-        hit += 0.4 * normalized(modal(rng, n, [rng.uniform(250, 400), rng.uniform(700, 900)], 0.03), 1)
-        hit += room_tail(hit, rng, 0.35, -20, 3_000)
-    elif surface == "dirt":
-        hit += 0.6 * normalized(lowpass(rng.standard_normal(n), 1_200) * env_decay(n, 0.03), 1)
-        hit += 0.5 * normalized(grains(rng, n, 18, 0.18, 500, 3_500, 0.008), 1)
     elif surface == "grass":
         hit = lowpass(hit, 3_500)
         hit += 0.6 * normalized(lowpass(rng.standard_normal(n), 900) * env_decay(n, 0.025), 1)
@@ -535,11 +509,7 @@ def pitched_48(x: np.ndarray, ratio: float) -> np.ndarray:
 
 # Which recorded set a new surface starts from.
 IMPACT_BASE = {
-    "concrete": "concrete",
     "tile": "concrete",
-    "metal": "metal",
-    "wood": "wood",
-    "dirt": "dirt",
     "grass": "dirt",
     "gravel": "dirt",
     "carpet": "dirt",
@@ -553,8 +523,9 @@ def write_ogg(path: Path, x: np.ndarray) -> None:
 
 
 def bullets() -> None:
-    """Cracks, whizzes, and ricochets in audio/bullets/, and impact takes 4-8
-    (and new grass, tile, gravel, and carpet sets) in audio/impacts/."""
+    """Cracks, whizzes, and ricochets in audio/bullets/, and in audio/impacts/
+    glass takes 4-8 and the grass, tile, gravel, and carpet sets. Concrete,
+    metal, dirt, and wood are recordings (build_sound_design.py)."""
     BULLETS.mkdir(parents=True, exist_ok=True)
     for i in range(1, 7):
         rng = np.random.default_rng(7_000 + i)

@@ -504,10 +504,18 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   pool.
 
 `tools/build_world_audio.py bullets` synthesizes the cracks, whizzes, and
-ricochets, and impact takes 4 to 8 for every surface over the recorded takes 1
-to 3. The flesh set is real: `tools/build_steps_and_hits.py` layers a punch's
-slap, a fist into dough (the wet part), and a low punch's thud, lined up on
-their onsets, into a short thwack (-22 LUFS).
+ricochets.
+
+Metal, concrete, dirt, and wood impacts are recordings
+(`tools/sound_design/impacts.scd`): a snap a few milliseconds long, the body of
+what was hit, and what falls off it. Metal starts from real rounds into a
+shooting gallery's steel targets. Its ring sits about 15 dB under the strike, so
+a burst into a container is a row of hits and not one held note. Nobody had
+listened to these four when they merged. Tile, glass, grass, gravel, and carpet
+still put synthesized debris over a recorded hit. The flesh set is real:
+`tools/build_steps_and_hits.py` layers a punch's slap, a fist into dough (the
+wet part), and a low punch's thud, lined up on their onsets, into a short thwack
+(-22 LUFS).
 
 ## Room sound, occlusion, and direction
 
