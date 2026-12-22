@@ -157,6 +157,35 @@ impl Director {
         self.goal = Some(goal);
     }
 
+    /// Where [`ANCHORS`] players of `team` (playing from `side`) could wait to
+    /// take the other side's spawn by `hill` when it goes live: the nearest
+    /// area there that counts, unless the enemy spawns in it now.
+    pub fn to_take(
+        &self,
+        points: &[SpawnPoint],
+        team: Team,
+        side: Team,
+        hill: Vec3,
+    ) -> Option<Vec3> {
+        let theirs = self.held(1 - team.min(1));
+        let near = |a: &Area| a.center.distance(hill);
+        let (_, area) = self
+            .areas
+            .iter()
+            .enumerate()
+            .filter(|(i, a)| {
+                a.side.is_some_and(|s| s != side) && theirs != Some(*i) && near(a) <= ANCHOR_REACH
+            })
+            .min_by(|(_, a), (_, b)| near(a).total_cmp(&near(b)))?;
+        area.points
+            .iter()
+            .map(|i| points[*i].position)
+            .min_by(|a, b| {
+                let off = |p: &Vec3| p.distance_squared(area.center);
+                off(a).total_cmp(&off(b))
+            })
+    }
+
     /// A point for a player of `team` to respawn at. `seen_by_enemies(i)`
     /// counts the enemies who can see point `i`. The team keeps its area while
     /// it has a safe point there; otherwise it moves to the next best one.
@@ -467,6 +496,23 @@ mod tests {
         let fought = [two[0], two[1], in_area(0, WEST_GATE)];
         let [blue, red] = game.hill(BLEND_SHED, &fought);
         assert_eq!([blue, red], [Some(WEST_SOUTH), Some(EAST_SOUTH)]);
+    }
+
+    #[test]
+    fn a_team_is_told_which_spawn_it_could_take() {
+        let mut game = Match::new();
+        game.hill(PUMP_HOUSE, &[]);
+        let take = |game: &Match, team, hill| game.director.to_take(&game.points, team, team, hill);
+        let gap = |at: Vec3, area: usize| at.distance(Vec3::new(AREAS[area].0, 0.0, AREAS[area].1));
+        // The Blend Shed next, on the west side: the east team can wait in the
+        // west's south corner. Nothing of the east's is near enough for the
+        // west team.
+        assert!(gap(take(&game, 1, BLEND_SHED).unwrap(), WEST_SOUTH) < 1.0);
+        assert_eq!(take(&game, 0, BLEND_SHED), None);
+        // Not where the enemy is spawning: the gate then.
+        game.hill(-PUMP_HOUSE, &[]);
+        assert_eq!(game.director.held(0), Some(WEST_SOUTH));
+        assert!(gap(take(&game, 1, BLEND_SHED).unwrap(), WEST_GATE) < 1.0);
     }
 
     #[test]

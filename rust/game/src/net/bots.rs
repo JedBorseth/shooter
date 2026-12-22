@@ -33,7 +33,7 @@
 use godot::classes::{ClassDb, Engine, Node, Node3D, Object, PhysicsDirectSpaceState3D, Resource};
 use godot::prelude::*;
 use shooter_sim::bot::{self, EmptyGun, Engagement, Skill, SkillParams};
-use shooter_sim::equipment::{self, Collide, Grenade, Kind};
+use shooter_sim::equipment::{self, Collide, Grenade, Kind, SmokeCloud};
 use shooter_sim::fmath;
 use shooter_sim::look;
 use shooter_sim::melee;
@@ -209,6 +209,17 @@ const COVER_NEAR: f32 = 2.5;
 /// How far from a watched point someone at it may stand, in metres (the
 /// charge's defuser).
 const AROUND_REACH: f32 = 1.3;
+
+/// Overlooks ([`BotNavigation::overlooks`]): how far out they are looked for
+/// and on what grid, how high over the ground watched to probe and at least to
+/// be, the least share of it to see, how far apart, and how many, in metres.
+const OVERLOOK_REACH: f32 = 34.0;
+const OVERLOOK_STEP: f32 = 3.0;
+const OVERLOOK_PROBE: f32 = 4.0;
+const OVERLOOK_RISE: f32 = 2.0;
+const OVERLOOK_VIEW: f32 = 0.2;
+const OVERLOOK_APART: f32 = 3.0;
+const OVERLOOKS: usize = 4;
 
 /// The points `reach` metres from `from` in [`COVER_WAYS`] level directions.
 fn ways_out(from: Vector3, reach: f32) -> impl Iterator<Item = Vector3> {
@@ -589,6 +600,65 @@ impl BotNavigation {
             .collect()
     }
 
+    /// The best places to watch some ground from above: raised spots within
+    /// [`OVERLOOK_REACH`] metres of `center` that a player walking from
+    /// `from` can stand on and see a good share of `marks` from (places on the
+    /// ground watched), best first and [`OVERLOOK_APART`] metres apart.
+    pub fn overlooks(
+        &mut self,
+        center: Vec3,
+        marks: &[Vec3],
+        from: Vec3,
+        space: &mut Gd<PhysicsDirectSpaceState3D>,
+    ) -> Vec<Vec3> {
+        let steps = (OVERLOOK_REACH / OVERLOOK_STEP) as i32;
+        let mut spots: Vec<(Vec3, f32)> = Vec::new();
+        for (ix, iz) in (-steps..=steps).flat_map(|x| (-steps..=steps).map(move |z| (x, z))) {
+            let off = Vec3::new(ix as f32, 0.0, iz as f32) * OVERLOOK_STEP;
+            if off.length() > OVERLOOK_REACH {
+                continue;
+            }
+            let probe = center + off + Vec3::Y * OVERLOOK_PROBE;
+            let spot = to_sim(self.closest_point(to_godot(probe)));
+            if spot.y - center.y < OVERLOOK_RISE
+                || spots.iter().any(|(s, _)| s.distance(spot) < 1.0)
+            {
+                continue;
+            }
+            let eye = to_godot(spot + Vec3::Y * 1.6);
+            let seen = marks
+                .iter()
+                .filter(|m| clear_line(space, eye, to_godot(**m + Vec3::Y)))
+                .count() as f32
+                / marks.len().max(1) as f32;
+            if seen < OVERLOOK_VIEW {
+                continue;
+            }
+            let chest = to_godot(spot + Vec3::Y * 1.1);
+            let covered = ways_out(chest, COVER_NEAR)
+                .filter(|out| !clear_line(space, chest, *out))
+                .count() as f32
+                / COVER_WAYS as f32;
+            spots.push((spot, seen + covered));
+        }
+        spots.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut out: Vec<Vec3> = Vec::new();
+        for (spot, _) in spots {
+            if out.len() >= OVERLOOKS {
+                break;
+            }
+            if out.iter().all(|o| o.distance(spot) >= OVERLOOK_APART)
+                && self
+                    .path(to_godot(from), to_godot(spot))
+                    .last()
+                    .is_some_and(|end| end.distance_to(to_godot(spot)) < 0.6)
+            {
+                out.push(spot);
+            }
+        }
+        out
+    }
+
     /// A random point on the mesh.
     pub fn random_point(&mut self) -> Vector3 {
         let args = [self.map.to_variant(), 1.to_variant(), false.to_variant()];
@@ -676,7 +746,7 @@ pub struct BotWorld<'a> {
     /// keep clear of.
     pub frags_out: &'a mut Vec<FragOut>,
     /// Every smoke cloud.
-    pub smokes: &'a [BotSmoke],
+    pub smokes: &'a [SmokeCloud],
     /// Throw checks left this tick ([`THROW_CHECKS_PER_TICK`]), shared by
     /// every bot.
     pub throw_checks: &'a mut u32,
@@ -703,13 +773,6 @@ enum FakeUse {
 pub struct BotGrenade {
     pub kind: Kind,
     pub position: Vector3,
-}
-
-/// A smoke cloud, as bots know it: its centre and seconds since it popped.
-#[derive(Clone, Copy, Debug)]
-pub struct BotSmoke {
-    pub center: Vec3,
-    pub age: f32,
 }
 
 /// A frag a bot is throwing: where it means it to go off, and by when. Its
@@ -746,12 +809,10 @@ impl BotWorld<'_> {
         self.tick >= self.smoke_from[usize::from(team.min(1))]
     }
 
-    /// Whether smoke hides `to` from `from`.
+    /// Whether smoke hides `to` from `from`, by the rule for everyone.
     fn smoke_between(&self, from: Vector3, to: Vector3) -> bool {
         let (from, to) = (to_sim(from), to_sim(to));
-        self.smokes
-            .iter()
-            .any(|s| equipment::smoke_blocks(s.center, s.age, from, to))
+        equipment::smoke_hides(self.smokes.iter().copied(), from, to)
     }
 }
 
@@ -779,7 +840,7 @@ struct Blind {
 }
 
 pub struct BotBrain {
-    skill: Skill,
+    pub skill: Skill,
     seed: u32,
     /// View yaw and pitch.
     look: Vec2,
@@ -1293,7 +1354,11 @@ impl BotBrain {
             + Vector3::UP * state.state.movement.eye_height(&world.params.movement);
         let yaw = look::bearing(to_sim(eye), to_sim(target)).x;
         let hand = grenades::hand_point(world.space, eye, yaw);
-        let margin = skill.cook_margin;
+        // Not cooked beside a teammate: shot with a short fuse in hand, the bot
+        // would drop it on them.
+        let margin = skill.cook_margin.filter(|_| {
+            teammates(world.players, me).all(|p| p.feet.distance_to(feet) > equipment::FRAG_RADIUS)
+        });
         let plans = bot::plan_throw(kind, to_sim(hand), to_sim(target), margin);
         let mut rays = CountingCollide {
             inner: SpaceCollide {

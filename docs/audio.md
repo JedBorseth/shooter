@@ -121,7 +121,7 @@ clearest third of an octave, at the median and at the worst tenth of moments
 | Hit, headshot, kill | +25, +22, +22 dB | +10, +13, +13 dB |
 | Low ammo (the last rounds' ring) | +18 dB | +7 dB |
 | Next hill | +24 dB | +14 dB |
-| Bomb planted | +18 dB | +5 dB |
+| Bomb planted | +21 dB | +10 dB |
 | Bomb beep at 5 m, 15 m | +40, +30 dB | +31, +21 dB |
 | Grenade bounce at 4 m, 8 m | +26, +20 dB | +15, +9 dB |
 
@@ -408,8 +408,12 @@ frame. Events with no contact (`draw`, `holster`, `ads_in`, `ads_out`,
 library's 3.3 GB archive with HTTP range requests, checks each against a pinned
 SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
-no two weapons share a voice (`FOLEY` in the tool). The held breath is
-synthesized into `assets/audio/foley/`.
+no two weapons share a voice (`FOLEY` in the tool).
+
+The breath held to steady a scope, and let go after, is people breathing
+(`tools/sound_design/breath.scd`). It carries no more of the 1 to 8 kHz step
+band than the synthesized breath it replaced, because it plays while you hold
+still and listen.
 
 Drawing, holstering, turning a gun over, and reaching for a magazine are
 recorded (`tools/sound_design/handling.scd`), and each kind of gun has its own
@@ -522,7 +526,7 @@ overall loudness, level with concrete.
 
 `tools/build_sound_design.py` builds the sounds that need several recordings
 shaped into one: the frag from pin to blast, boots on steel, the weapon going
-down as you sprint, and your breath, winded or hurt. The designs are
+down as you sprint, and your breath, winded, hurt, or held. The designs are
 SuperCollider code in `tools/sound_design/`: `<name>.scd` says what each sound is
 made of, `<name>.toml` which recordings it cuts from and how its takes are
 finished, and `engine.scd` renders it offline. A design only cuts, filters,
@@ -819,7 +823,8 @@ sounds.
 
 Search and Destroy's charge (`scripts/net/snd_view.gd`, synthesized by
 `tools/build_world_audio.py charge`): a tense sting when it is planted (two
-drum hits under an unresolved brass cluster, the charge's beep on top); its
+drum hits under an unresolved brass cluster, the charge's beep on top, which is
+what stands over a firefight); its
 beep from where it stands, a dry 2.6 kHz piezo chirp every second, then faster
 as the fuse runs down (the fuse left divided by 25 s, between 1 s and 0.12 s,
 as Call of Duty's bomb ticks faster to the end), heard by everyone within

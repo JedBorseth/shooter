@@ -61,7 +61,7 @@ use shooter_sim::bot::Skill;
 use shooter_sim::chat::{self, ChatLimiter};
 use shooter_sim::class::{self, Class};
 use shooter_sim::domination::{self, BotGoal, DominationRules, DominationState, FlagPoint};
-use shooter_sim::equipment;
+use shooter_sim::equipment::{self, SmokeCloud};
 use shooter_sim::hardpoint::{
     self, HardpointRules, HardpointState, HillGoal, HillTime, Holder, Zone,
 };
@@ -101,8 +101,8 @@ use shooter_sim::weapon::{self, CombatEvent, CombatState, WeaponId};
 use shooter_sim::{Vec2, Vec3, rng};
 
 use super::bots::{
-    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotSmoke, BotWorld, FragOut,
-    ObjectiveKind, RadarDot, THROW_CHECKS_PER_TICK, bake_area,
+    BotBrain, BotGrenade, BotNavigation, BotObjective, BotPlayer, BotWorld, FragOut, ObjectiveKind,
+    RadarDot, THROW_CHECKS_PER_TICK, bake_area,
 };
 use super::match_log::{MatchLog, RoundLog};
 use super::query::QueryResponder;
@@ -148,8 +148,12 @@ const TRADE_RANGE: f32 = 18.0;
 /// Metres outside the hill from which a bot runs straight in, shooting as it
 /// goes; farther off it stops to fight what it meets.
 const HILL_RUSH: f32 = 14.0;
+/// How far from its overlook a bot chases an enemy it lost sight of, in metres.
+const OVERLOOK_LEASH: f32 = 6.0;
 /// Seconds a Hardpoint bot holds one spot in the zone.
 const ZONE_SPOT_SECONDS: u32 = 4;
+/// And while both teams are in it: it sweeps the zone for them instead.
+const CONTESTED_SPOT_SECONDS: u32 = 2;
 /// How far out from a charge being planted or defused a bot pops its smoke,
 /// toward the other side, in metres.
 const COVER_SMOKE_OUT: f32 = 5.0;
@@ -348,6 +352,9 @@ pub struct NetServer {
     /// walk to and stand on (`find_standing_spots`).
     zone_spots: Vec<Vec<Vec3>>,
     site_spots: Vec<Vec<Vec3>>,
+    /// Raised places that look onto each Hardpoint zone, or each Domination
+    /// flag (`find_overlooks`).
+    overlooks: Vec<Vec<Vec3>>,
     /// The attackers' posts round the planted charge, and who holds each
     /// (`post_guards`).
     guard_posts: Vec<(u8, Vec3)>,
@@ -700,6 +707,8 @@ impl INode3D for NetServer {
         if self.spots_pending && self.navigation.as_mut().is_some_and(|n| n.joined()) {
             self.spots_pending = false;
             self.find_standing_spots();
+        } else if self.navigation.is_some() && !self.spots_pending {
+            self.find_overlooks();
         }
         {
             let _simulate = profile::scope("server/simulate");
@@ -926,6 +935,13 @@ impl NetServer {
     #[func]
     fn bot_zone_spots(&self) -> PackedInt32Array {
         self.zone_spots.iter().map(|s| s.len() as i32).collect()
+    }
+
+    /// How many raised places the bots found to watch each Hardpoint zone or
+    /// Domination flag from (tests); short until they have looked at them all.
+    #[func]
+    fn bot_overlooks(&self) -> PackedInt32Array {
+        self.overlooks.iter().map(|s| s.len() as i32).collect()
     }
 
     /// Kills a player has scored this match (tests), or -1 if absent.
@@ -1390,6 +1406,21 @@ impl NetServer {
             .and_then(|a| a.brain.as_mut())
         {
             brain.always_throw = always;
+        }
+    }
+
+    /// Debug: a bot plays at `skill` from now on, to set one team against
+    /// another (tests).
+    #[func]
+    fn debug_bot_skill(&mut self, id: i32, skill: GString) {
+        if let Some(skill) = Skill::parse(&skill.to_string())
+            && let Some(brain) = self
+                .avatars
+                .iter_mut()
+                .find(|a| i32::from(a.id) == id)
+                .and_then(|a| a.brain.as_mut())
+        {
+            brain.skill = skill;
         }
     }
 
@@ -2254,6 +2285,54 @@ impl NetServer {
         }
     }
 
+    /// Finds the raised places that look onto the next zone or flag that has
+    /// not been done: one a tick, since each takes thousands of rays.
+    fn find_overlooks(&mut self) {
+        let done = self.overlooks.len();
+        let (center, marks): (Vec3, Vec<Vec3>) = if let Some(zone) = self.zones.get(done) {
+            // The ways in: the ground round the zone, since most are indoors.
+            let floor = Vec3::new(zone.center.x, zone.floor(), zone.center.z);
+            let ring = (0..12).map(|i| {
+                let (sin, cos) =
+                    shooter_sim::fmath::sin_cos(i as f32 / 12.0 * std::f32::consts::TAU);
+                let (x, z) = (zone.half_extents.x + 5.0, zone.half_extents.z + 5.0);
+                floor + Vec3::new(cos * x, 0.0, sin * z)
+            });
+            (floor, ring.collect())
+        } else if let Some(flag) = self.dom_points.get(done) {
+            let floor = Vec3::new(flag.center.x, flag.floor(), flag.center.z);
+            let ring = (0..8).map(|i| {
+                let (sin, cos) =
+                    shooter_sim::fmath::sin_cos(i as f32 / 8.0 * std::f32::consts::TAU);
+                floor + Vec3::new(cos, 0.0, sin) * flag.radius * 0.7
+            });
+            (floor, std::iter::once(floor).chain(ring).collect())
+        } else {
+            return;
+        };
+        let from = tdm::start_spawn(&self.spawn_points, 0, 0)
+            .and_then(|i| self.spawn_points.get(i))
+            .map_or(to_sim(self.spawn), |p| p.position);
+        let space = self
+            .base()
+            .get_world_3d()
+            .and_then(|world| world.get_direct_space_state());
+        let (Some(navigation), Some(mut space)) = (&mut self.navigation, space) else {
+            return;
+        };
+        let _scope = profile::scope("server/overlooks");
+        let found = navigation.overlooks(center, &marks, from, &mut space);
+        self.overlooks.push(found);
+    }
+
+    /// The raised place bot `id` watches zone or flag `index` from, if there
+    /// is one: the same one for as long as it watches.
+    fn overlook(&self, index: usize, id: u8) -> Option<Vec3> {
+        let places = self.overlooks.get(index)?;
+        let pick = rng::hash(u32::from(id), index as u32) as usize % places.len().max(1);
+        places.get(pick).copied()
+    }
+
     fn despawn_avatar(&mut self, id: u8) {
         self.radar.forget(id);
         if let Some(index) = self.avatars.iter().position(|a| a.id == id) {
@@ -2315,12 +2394,12 @@ impl NetServer {
         let smoke_ticks = (equipment::SMOKE_SECONDS * TICK_RATE as f32) as Tick;
         self.smokes
             .retain(|smoke| tick.saturating_sub(smoke.popped) < smoke_ticks);
-        let smokes: Vec<BotSmoke> = self
+        let smokes: Vec<SmokeCloud> = self
             .smokes
             .iter()
-            .map(|smoke| BotSmoke {
-                center: smoke.at + Vec3::Y * equipment::SMOKE_HEIGHT,
-                age: tick.saturating_sub(smoke.popped) as f32 * TICK_DT,
+            .map(|smoke| {
+                let age = tick.saturating_sub(smoke.popped) as f32 * TICK_DT;
+                SmokeCloud::popped(smoke.at, age)
             })
             .collect();
         let bot_grenades: Vec<BotGrenade> = self
@@ -4620,7 +4699,7 @@ impl NetServer {
                 .position(|s| s.center == site.center)
                 .and_then(|i| self.site_spots.get(i))
                 .map_or(&[][..], Vec::as_slice);
-            to_godot(self.spot_in(site.center, site.half_extents, spots, id))
+            to_godot(self.spot_in(site.center, site.half_extents, spots, id, ZONE_SPOT_SECONDS))
         };
         let bots: Vec<&Avatar> = self
             .avatars
@@ -4913,7 +4992,38 @@ impl NetServer {
                     .min_by(|(a, _), (b, _)| near(a).total_cmp(&near(b)))
                     .map(|(a, _)| a.id)
             });
-            for (id, goal) in hardpoint::bot_goals(&self.hardpoint, self.zones.len(), team, &ids) {
+            let goals = hardpoint::bot_goals(&self.hardpoint, self.zones.len(), team, &ids);
+            // Of those going ahead, two wait in the enemy's spawn by the next
+            // zone if they can, which takes it when the zone goes live, then
+            // walk in.
+            let ahead: Vec<u8> = goals
+                .iter()
+                .filter(|(_, g)| *g == HillGoal::Next)
+                .map(|(id, _)| *id)
+                .take(spawn_area::ANCHORS)
+                .collect();
+            let take = self
+                .zones
+                .get(next)
+                .filter(|_| ahead.len() == spawn_area::ANCHORS)
+                .and_then(|zone| {
+                    self.spawn_areas.to_take(
+                        &self.spawn_points,
+                        team,
+                        self.side_of(team),
+                        zone.center,
+                    )
+                });
+            for (id, goal) in goals {
+                if let Some(spawn) = take
+                    && ahead.contains(&id)
+                {
+                    out.push((
+                        id,
+                        Some(BotObjective::hold(to_godot(spawn)).with_leash(8.0)),
+                    ));
+                    continue;
+                }
                 let index = if goal == HillGoal::Next { next } else { live };
                 let (Some(zone), Some(feet)) = (
                     self.zones.get(index),
@@ -4926,7 +5036,14 @@ impl NetServer {
                 let reach = zone.half_extents.x.max(zone.half_extents.z);
                 let floor = zone.floor() + 0.3;
                 let center = to_godot(Vec3::new(zone.center.x, floor, zone.center.z));
-                let objective = if goal == HillGoal::Watch {
+                let objective = if goal == HillGoal::Watch
+                    && let Some(spot) = self.overlook(index, id)
+                {
+                    // From above, where the map has such a place.
+                    BotObjective::hold(to_godot(spot))
+                        .watching(center + Vector3::UP)
+                        .with_leash(OVERLOOK_LEASH)
+                } else if goal == HillGoal::Watch {
                     // A spot just outside the zone, on a random side.
                     let angle = rng::unit(u32::from(id), period / 2) * std::f32::consts::TAU;
                     let out = reach + 5.0;
@@ -4938,7 +5055,14 @@ impl NetServer {
                     .with_leash(reach + 8.0)
                 } else {
                     let spots = self.zone_spots.get(index).map_or(&[][..], Vec::as_slice);
-                    let spot = to_godot(self.spot_in(zone.center, zone.half_extents, spots, id));
+                    let contested = index == live && self.hardpoint.holder == Holder::Contested;
+                    let seconds = if contested {
+                        CONTESTED_SPOT_SECONDS
+                    } else {
+                        ZONE_SPOT_SECONDS
+                    };
+                    let spot = self.spot_in(zone.center, zone.half_extents, spots, id, seconds);
+                    let spot = to_godot(spot);
                     if zone.contains(feet) {
                         // On the hill: stay on it, whoever runs past.
                         BotObjective::hold(spot).with_leash(reach)
@@ -4974,10 +5098,10 @@ impl NetServer {
     }
 
     /// Where in a box (a zone or a charge site) bot `id` should stand, changing
-    /// every [`ZONE_SPOT_SECONDS`]: one of the places known to be good, or any
+    /// every `seconds`: one of the places known to be good, or any
     /// point of it when none are known.
-    fn spot_in(&self, center: Vec3, half: Vec3, spots: &[Vec3], id: u8) -> Vec3 {
-        let period = self.tick / (ZONE_SPOT_SECONDS * TICK_RATE);
+    fn spot_in(&self, center: Vec3, half: Vec3, spots: &[Vec3], id: u8, seconds: u32) -> Vec3 {
+        let period = self.tick / (seconds * TICK_RATE);
         let (a, b) = (
             rng::unit(u32::from(id), period * 2),
             rng::unit(u32::from(id), period * 2 + 1),
@@ -5028,7 +5152,18 @@ impl NetServer {
                     .map_or(point.center, |(_, f)| *f);
                 let across = Vec2::new(feet.x - point.center.x, feet.z - point.center.z).length();
                 let floor = point.floor() + 0.3;
-                let objective = if across <= point.radius + DOM_HOLD_REACH {
+                // A flag nobody is taking is guarded from above, where the
+                // map has such a place.
+                let quiet = goal == BotGoal::Defend(flag) && self.dom.flags[flag].claim.is_none();
+                let objective = if quiet && let Some(spot) = self.overlook(flag, id) {
+                    BotObjective::hold(to_godot(spot))
+                        .watching(to_godot(Vec3::new(
+                            point.center.x,
+                            floor + 1.0,
+                            point.center.z,
+                        )))
+                        .with_leash(OVERLOOK_LEASH)
+                } else if across <= point.radius + DOM_HOLD_REACH {
                     let angle = rng::unit(u32::from(id), period * 2) * std::f32::consts::TAU;
                     let reach = rng::unit(u32::from(id), period * 2 + 1).sqrt()
                         * (point.radius - 0.8).max(0.3);

@@ -1998,7 +1998,7 @@ impl NetClient {
 
     /// Finds the enemy under the crosshair, as Black Ops 2 shows them: the
     /// nearest living enemy body the view's centre line meets within reach,
-    /// with no wall in front, and not Cold-Blooded. Their name shows over
+    /// with no wall or smoke in front, and not Cold-Blooded. Their name shows over
     /// them in red, and the crosshair turns red (`aiming_at_enemy`).
     fn update_aimed(&mut self) {
         const REACH: f32 = 120.0;
@@ -2036,7 +2036,11 @@ impl NetClient {
                     .collision_mask(crate::target::WORLD_LAYER)
                     .done();
                 let blocked = query.is_some_and(|q| !space.intersect_ray(&q).is_empty());
-                if !blocked {
+                let smoked = self
+                    .player
+                    .as_ref()
+                    .is_some_and(|p| p.bind().smoke_between(eye, eye + dir * distance));
+                if !blocked && !smoked {
                     aimed = Some(id);
                 }
             }

@@ -10,6 +10,7 @@ use godot::classes::{
 use godot::prelude::*;
 use shooter_sim::rng;
 
+use crate::player::FpsPlayer;
 use crate::target::{HITBOX_LAYER, WORLD_LAYER};
 
 /// Collision layer 2 ("players"), as a bit mask.
@@ -237,7 +238,11 @@ impl Sentry {
                 .as_ref()
                 .and_then(|(_, _, collider)| collider.clone())
                 .is_some_and(|c| c.instance_id() == player.instance_id());
-            if sees {
+            let smoked = player
+                .clone()
+                .try_cast::<FpsPlayer>()
+                .is_ok_and(|p| p.bind().smoke_between(from, chest));
+            if sees && !smoked {
                 best = Some((player, chest, distance));
             }
         }

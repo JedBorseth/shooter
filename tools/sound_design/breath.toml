@@ -1,0 +1,38 @@
+# The held breath on a scope, and the breath let go.
+# tools/build_sound_design.py says what every field means.
+
+[sources.man]
+id = 567267
+user = "D4XX"
+title = "Deep Breath (Male)"
+file = "567267_887696"
+sha256 = "0762a329dd4eb5ac52c5ffe558fbe97373e47a747489c9b3d6cf8eadcc48209e"
+
+[sources.diver]
+id = 547906
+user = "abrmy"
+title = "Quick deep breath"
+file = "547906_4920550"
+sha256 = "ae1bb6fe7d7e236ce6dbe50c84af08ed516f36326db0ad84a6011e71d8b0df21"
+
+[sources.actor]
+id = 850702
+user = "IENBA"
+title = "Male Inhale And Sigh"
+file = "850702_9616576"
+sha256 = "27f36f0ffb94f246a3b1cbd4e143dd51068fa8822757c7e3a1f623e13228a0a0"
+[sets.breath_hold]
+path = "foley/breath_hold"
+lufs = -21.8
+longest = 0.62
+fade = 0.08
+play_db = -12.0
+gap = 0.8
+
+[sets.breath_release]
+path = "foley/breath_release"
+lufs = -22.8
+longest = 1.0
+fade = 0.25
+play_db = -11.0
+gap = 0.8

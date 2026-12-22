@@ -77,7 +77,8 @@ aims round corners, knifes, or throws smoke.
 ## Awareness
 
 - **Sight**: an enemy within 90 m, inside the field of view, with a clear
-  line from the bot's eye. Smoke blocks it; glass (colliders tagged
+  line from the bot's eye. Smoke blocks it, several clouds counted together
+  ([weapons.md](weapons.md)); glass (colliders tagged
   `surface = "glass"`) does not, up to three panes, and is no cover.
   Perception runs every 6 ticks, spread over the bots. The current target
   wins near ties, so bots do not flick between targets.
@@ -119,8 +120,10 @@ aims round corners, knifes, or throws smoke.
   it. It throws no frag that would catch a teammate where they stand or where
   they are running (`bot::blast_spares`). It calls the frag to its team as it
   pulls the pin (`FragOut`): they leave the blast, or stop short of it. A
-  cooked frag goes off as it lands, too late to run from. On the bench this
-  took six hard matches from 29 teamkills to 10.
+  cooked frag goes off as it lands, too late to run from. It does not cook
+  with a teammate within the blast's reach: shot with the frag in hand, it
+  drops it there. On the bench the first two took six hard matches from 29
+  teamkills to 10.
 - **Room**: players do not stop each other, so bots within 1 m of a teammate
   step apart (`bot::make_room`).
 - **Trades**: a teammate killed within 18 m turns a bot on the killer: it
@@ -236,8 +239,10 @@ something.
 - With no flag, one bot takes the nearest and the rest go on to B. With one,
   three in four go for the nearest other flag and one goes behind the enemy.
   With two, half guard them and half push the enemy's last flag, or all but
-  one with two more players alive than the enemy (`PUSH_AHEAD`). With all
+  one with more players alive than the enemy (`PUSH_AHEAD`). With all
   three, everyone guards.
+- A flag nobody is taking is guarded from above, where a raised floor sees it
+  (Overlooks, below).
 - Near its flag a bot holds spots inside the circle so it captures or
   contests. Bots screen an enemy-owned flag they go for from the enemy's
   side with smoke, if an enemy is about, and frag a contested one
@@ -245,13 +250,23 @@ something.
 
 See [domination.md](domination.md).
 
+**Overlooks** (`BotNavigation::overlooks`): once the navigation mesh is up, the
+server looks for raised places (2 m or more over the ground, up to 34 m away)
+that see at least a fifth of a flag's circle or of the ground 5 m outside a
+zone, and keeps the four with the best view and cover. It does one flag or
+zone a tick. On Breakwater that gives A and C the control house's upper floor
+and the rack deck, and the Pump House and Fire Pumps the rack deck. The other
+zones are indoors, with no raised place that sees their ways in.
+
 **Hardpoint**:
 
 - `hardpoint::bot_goals` gives each bot a place. The whole team goes for a zone
   it does not hold (the first zone before it is live, too), straight there and
   running the last 14 m; with none of its team on a live zone, the nearest bot
-  runs the whole way. Inside, each holds a spot and moves every 4 s. While
-  the team holds the zone, one bot of three or more watches the ways in. Bots
+  runs the whole way. Inside, each holds a spot and moves every 4 s, or every
+  2 s while the enemy is in it too, to find them. While
+  the team holds or contests the zone, one bot of three or more watches the
+  ways in, from above where a raised floor sees them (Overlooks, below). Bots
   frag the enemy nearest a contested zone (`bot_hill_grenade`), and smoke
   their way onto one the enemy holds.
 - The spots are places the bots can walk to: once the engine has put the
@@ -262,6 +277,11 @@ See [domination.md](domination.md).
   all but one of a team that is not; for the last 5 s that one goes too
   (`hardpoint::bots_rotating`). Black Ops 2's bots only know the live zone
   (`bot_koth_think`); players rotate early, and so do ours.
+- The first two to go ahead wait in the enemy's spawn by the next zone, when
+  one is near enough and the enemy is not spawning in it
+  (`spawn_area::Director::to_take`). If they are there when the zone goes live
+  that spawn is theirs, and the enemy comes from the far side
+  ([spawns.md](spawns.md#respawns)). Then they walk in.
 
 **Search and Destroy** (`charge_objectives`, `snd::bots`), after
 `_bot_sd.gsc`:
@@ -329,14 +349,24 @@ Maps: `breakwater`, `arena`. Each match runs to its end or for
 and each match adds its index; use the same seed before and after a change
 to compare like for like.
 
-Three matches a mode of eight Normal bots on Breakwater with ranked rules
-(2026-12-21, seeds 1 to 3), as a baseline to compare with:
+Four full matches a mode and skill on Breakwater with ranked rules
+(2026-12-22, seeds 1 to 4, both teams at the same skill), to compare with:
 
-| | Result |
-| --- | --- |
-| Hardpoint | 115 to 102, 120 to 124, 109 to 78, all to the end of the clock. Each hill stood empty 2 to 16% of its time (15 to 57% before the bots learned to rotate). A knife made 8% of kills, a frag 2%, a teammate 1.8% |
-| Search and Destroy | 6 to 2, 3 to 6, 2 to 6. Of 25 rounds, 16 ended by elimination, 8 by a defuse, and 1 by the charge; 16 plants |
-| Domination | 159 to 219, 188 to 196, 210 to 178. Bots now also take the enemy's home flag, 4 times in the three |
+| | Normal | Hard |
+| --- | --- | --- |
+| Hardpoint, scores | 231-236, 213-197, 213-247, 199-250 | 135-233, 174-250, 84-250, 216-250 |
+| Hardpoint, each hill empty / contested | 7 to 23% / 14 to 39% | 9 to 27% / 9 to 40% |
+| Search and Destroy, scores | 6-1, 5-6, 3-6, 6-2 | 6-5, 3-6, 6-5, 2-6 |
+| Search and Destroy, plants: attackers eliminate, defused, detonated | 25: 9, 12, 4 | 22: 9, 9, 4 |
+| Domination, scores | 190-194, 202-201, 170-228, 189-197 | 177-216, 170-228, 172-200, 259-145 |
+| Teamkills in all twelve | 4 | 7 |
+| Knife kills, Hardpoint / Domination | 3% / 2% | 5% / 3% |
+| Smokes a minute, Hardpoint / Domination | 2.9 / 2.8 | 3.1 / 2.7 |
+| Time upstairs, Hardpoint / Domination | 1.4% / 8.5% | 1.3% / 9.0% |
+
+With one team Hard and the other Normal (`debug_bot_skill`), Hard won all six
+Hardpoint matches (1,481 points to 486) and all six of Search and Destroy (36
+rounds to 8), with 1.8 to 1.9 kills a death.
 
 Bot matches also drive the bandwidth bench (`godot/tests/bandwidth_test.gd`,
 see [netcode.md](netcode.md)) and the CPU bench (`just cpu-bench --map

@@ -1,9 +1,9 @@
 extends SceneTree
 ## Respawns in a bot match on Breakwater (rust/sim/src/spawn_area.rs), on the
 ## running server: nobody comes back in an enemy's sight or beside one, each
-## team spawns in one area at a time, the areas follow the hill when it moves,
-## and in Domination they flip when the teams have traded home flags. The
-## spawns once never moved in 2,285 of them.
+## team spawns in one area at a time, the areas follow the hill when it moves
+## unless an enemy waits in the next one, and in Domination they flip when the
+## teams have traded home flags. The spawns once never moved in 2,285 of them.
 ## godot --headless --path godot --script res://tests/spawn_areas_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
@@ -13,6 +13,12 @@ const BOTS := 8
 ## Two hills and most of a third.
 const HARDPOINT_SECONDS := 165
 const MIN_ENEMY_DISTANCE := 8.0
+## The area by the second hill (the Pump House) on each team's own side, and
+## how near one of its points an enemy keeps the team out of it, across and up
+## (`spawn_area::CONTEST_DISTANCE`, `CONTEST_HEIGHT`).
+const SECOND_HILL_AREAS := ["west quay", "east tank farm"]
+const CONTEST_DISTANCE := 10.0
+const CONTEST_HEIGHT := 2.5
 ## A standing player's eyes, and the chest and head an enemy could see.
 const EYE := 1.62
 const BODY: Array[float] = [1.0, 1.6]
@@ -77,8 +83,23 @@ func _hardpoint() -> void:
 	var off_area := 0
 	# For each team, each spawn's hill and area, in order.
 	var history := [[], []]
+	# Whether an enemy waited in each team's area when the second hill went live.
+	var denied := [false, false]
+	# And whether one got there after that, before the team's first respawn.
+	var pushed := [false, false]
+	var zone := server.active_zone()
 	for i in HARDPOINT_SECONDS * Engine.physics_ticks_per_second:
 		await physics_frame
+		if server.active_zone() != zone:
+			zone = server.active_zone()
+			if zone == 1:
+				for team in 2:
+					denied[team] = _enemy_in(server, team, SECOND_HILL_AREAS[team])
+		if zone == 1:
+			for team in 2:
+				if not pushed[team] and (not history[team] or history[team][-1][0] == 0):
+					var there := _enemy_in(server, team, SECOND_HILL_AREAS[team])
+					pushed[team] = there and not denied[team]
 		for id: int in server.player_ids():
 			var now := server.player_alive(id)
 			if now and alive.get(id, true) == false:
@@ -101,16 +122,24 @@ func _hardpoint() -> void:
 	_check(close == 0, "nobody respawns within 8 m of an enemy, %d did" % close)
 	_check(seen == 0, "nobody respawns in an enemy's sight, %d did" % seen)
 	for team in 2:
-		var areas := {}
+		var first_on_second := ""
 		var moves := 0
 		var last: Array = []
 		for spawn: Array in history[team]:
-			areas[spawn[1]] = true
+			if first_on_second.is_empty() and spawn[0] == 1:
+				first_on_second = spawn[1]
 			# On one hill a team moves only when pushed out.
 			if last and last[0] == spawn[0] and last[1] != spawn[1]:
 				moves += 1
 			last = spawn
-		_check(areas.size() >= 2, "team %d's spawns follow the hill: %s" % [team, areas.keys()])
+		# They follow the hill, unless an enemy got to its spawn first.
+		_check(
+			pushed[team] or (first_on_second == SECOND_HILL_AREAS[team]) != denied[team],
+			(
+				"team %d spawns at the %s for the second hill (an enemy waited by it: %s)"
+				% [team, first_on_second, denied[team]]
+			)
+		)
 		_check(
 			moves <= maxi(2, history[team].size() / 5),
 			(
@@ -120,6 +149,19 @@ func _hardpoint() -> void:
 		)
 	server.queue_free()
 	await physics_frame
+
+
+## Whether an enemy of `team` stands in the area named `area`.
+func _enemy_in(server: NetServer, team: int, area: String) -> bool:
+	for id: int in server.player_ids():
+		if server.player_team(id) == team or not server.player_alive(id):
+			continue
+		var feet := server.player_position(id)
+		for at: Vector3 in _areas:
+			var near := feet.distance_to(at) < CONTEST_DISTANCE
+			if _areas[at] == area and near and absf(feet.y - at.y) < CONTEST_HEIGHT:
+				return true
+	return false
 
 
 ## Whether a player with their feet at `from` can see one at `at`.
