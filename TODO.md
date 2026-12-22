@@ -33,7 +33,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Awaiting the owner
 
-- [ ] Breakwater (7.3 ms) is over the 6.5 ms Medium GPU gate at its worst view because of Medium's own passes (SSAO's normal prepass about 1.4 ms, glow 0.75, SMAA 0.7). Turn one down on Medium (for example SSAO off where the lightmap already darkens corners, or FXAA in place of SMAA), or keep the allowances in `docs/perf/budgets.json` ([docs/performance.md](docs/performance.md)).
+- [ ] Breakwater (6.6 to 6.8 ms) is a little over the 6.5 ms Medium GPU gate at its worst view because of Medium's own passes (SMAA 0.8 ms, glow 0.75, fog 0.2). Get the last 0.1 to 0.3 ms from the map's art pass, then remove its limit from `docs/perf/budgets.json` ([docs/performance.md](docs/performance.md)).
 - [ ] Inputs at 60 Hz, two ticks a packet: halves packet headers (about 19 kbps up) for up to 8 ms more input delay on every other tick ([docs/netcode.md](docs/netcode.md)).
 - [ ] The SG-12 rebuilt with the reproducible shape helpers (`tools/weapon_shapes.py` `canonical`) has a coarser atlas: `weapon_models_test`'s colour-detail proxy reads 0.064 against its 0.08 threshold. Settle the unwrap or the threshold before committing the rebuilt model; until then it keeps its old, non-reproducible files.
 - [ ] Pistol attachments: the BP-9's file lists Red Dot, Suppressor, and Ext. Mag, but the class rules give a sidearm none (`rust/sim/src/class.rs`), so the editor greys them out. Allow them (Black Ops 2 lets pistols take attachments) or drop them from the file.

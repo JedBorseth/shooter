@@ -448,7 +448,8 @@ func _check_graphics(settings: Node) -> void:
 	sun.directional_shadow_max_distance = 100.0
 	root.add_child(world)
 	root.add_child(sun)
-	_check(env.ssao_enabled and env.glow_enabled, "Medium keeps the map's SSAO and glow")
+	_check(env.glow_enabled, "Medium keeps the map's glow")
+	_check(not env.ssao_enabled, "Medium leaves out the map's SSAO")
 	_check(is_equal_approx(sun.directional_shadow_max_distance, 80.0), "Medium shadows reach 80%")
 
 	_check(is_equal_approx(env.adjustment_brightness, 1.0), "brightness 50 is as authored")
