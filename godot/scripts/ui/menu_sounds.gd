@@ -48,5 +48,6 @@ func _on_focus() -> void:
 
 
 func _play(player: AudioStreamPlayer) -> void:
-	if player != null:
+	# A press can take its own screen away (Leave Match).
+	if player != null and player.is_inside_tree():
 		player.play()

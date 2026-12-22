@@ -76,7 +76,8 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    from the title screen readies its one player at once.
 2. **Countdown.** 5 s. The banner reads MATCH STARTS IN N with the mode and
    its limit ("Hardpoint", "first to 250"). The score, the scoreboard, and the
-   kill feed start from nothing.
+   kill feed start from nothing, the clock shows the time the match (or half,
+   or round) will run, and in Hardpoint the bar names the first hill.
 3. **Playing.** Scores and clocks count. The first to the limit
    wins; when the clock runs out the leader wins, and level is a draw.
 4. **Ended.** 15 s of results: VICTORY, DEFEAT, or DRAW, and the final
@@ -141,7 +142,7 @@ Black Ops 2, with bonuses on top:
 Each mode adds its own awards: Hardpoint's are below, Domination's and Search
 and Destroy's on their pages.
 
-Points show as one "+N" just above the crosshair that adds up awards coming
+Points show as one "+N" well under the crosshair that adds up awards coming
 close together, with headshots, distance bonuses, and objective ticks as
 small lines under it; the rarer awards are medals along the top centre with
 their own drawn emblem, their name, and a chime (`Award::is_medal`, `godot/scripts/score_feed.gd`). A suicide, a fall,

@@ -192,7 +192,8 @@ func _process(delta: float) -> void:
 		var left := _player.respawn_time_left()
 		_respawn_total = maxf(_respawn_total, left)
 		_centre.respawn_left = left
-		_centre.respawn_total = _respawn_total
+		# One life a round in Search and Destroy: nothing to count down to.
+		_centre.respawn_total = _respawn_total if _player.auto_respawn else 0.0
 	else:
 		_respawn_total = 0.0
 	_health.visible = alive

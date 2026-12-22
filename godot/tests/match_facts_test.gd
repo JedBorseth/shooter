@@ -8,10 +8,14 @@ extends SceneTree
 ## - Domination: the half and our home flag, before and after halftime;
 ## - Search and Destroy: attack or defend, switched each round, and how many a
 ##   side are alive.
+##
+## And in each, before the match: a full clock, no score, and nothing held,
+## whoever stands on the first hill or a flag.
 ## godot --headless --path godot --script res://tests/match_facts_test.gd
 
 const REMOTE_PLAYER_SCENE := preload("res://scenes/remote_player.tscn")
 const ScoreBlock := preload("res://scripts/net/score_block.gd")
+const MatchState := preload("res://scripts/net/match_state.gd")
 const BOTS := 3
 const BOT_IDS := [200, 201, 202]
 
@@ -57,6 +61,30 @@ func _pause_mark() -> void:
 	await process_frame
 	_check(block.get("_redraw").get("_drawn") != running, "a paused clock is drawn again")
 	block.queue_free()
+
+
+## What the match bar says before the start, with a bot on the first hill.
+func _countdown(mode: String) -> void:
+	var clocks := {"hardpoint": "5:00", "dom": "6:00", "snd": "1:30"}
+	if mode == "hardpoint":
+		var hill: Vector3 = _server.zone_floors()[_server.active_zone()]
+		_server.debug_teleport(BOT_IDS[0], hill + Vector3(0, 0.1, 0))
+		await _seconds(0.5)
+	var bar := MatchState.bar(_client, null)
+	_check(_client.match_info().phase == "countdown", "%s: before the match" % mode)
+	_check(bar.clock == clocks[mode], "%s: the clock is full, got %s" % [mode, bar.clock])
+	_check(bar.ours == 0 and bar.theirs == 0, "%s: nobody has scored" % mode)
+	var objective: Dictionary = bar.objective
+	match mode:
+		"hardpoint":
+			_check(
+				String(objective.words).begins_with("FIRST: ") and objective.time == "",
+				"the first hill is named, got %s" % objective.words
+			)
+			_check(MatchState.hardpoint(_client).holder == "neutral", "and nobody holds it")
+		"dom":
+			for flag: Dictionary in MatchState.domination(_client).flags:
+				_check(flag.owner == "neutral", "flag %s is nobody's" % flag.name)
 
 
 func _hardpoint() -> void:
@@ -150,6 +178,8 @@ func _start(mode: String, map: String, map_name: String) -> bool:
 	if not _client.is_joined():
 		return false
 	_client.set_ready(true)
+	await _until(func() -> bool: return _client.match_info().phase == "countdown", 20.0)
+	await _countdown(mode)
 	await _until(func() -> bool: return _client.match_info().phase == "playing", 20.0)
 	var info := _client.match_info()
 	_check(info.phase == "playing", "%s: the match starts" % mode)

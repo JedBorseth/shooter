@@ -5,8 +5,9 @@ extends Node
 ## `apply_to_player`.
 ##
 ## The input device (`input_device`) picks keyboard and mouse or a controller
-## for play. The other device's bindings are taken off every gameplay action,
-## so it cannot move, aim, or fire; menus (`ui_*`) and SHARED_ACTIONS take both.
+## for play, or follows the one being used (Automatic, `ui/input_notice.gd`).
+## The other device's bindings are taken off every gameplay action, so it
+## cannot move, aim, or fire; menus (`ui_*`) and SHARED_ACTIONS take both.
 ##
 ## Read values as properties (`Settings.fov`). Change them through `set_setting`,
 ## which validates the value, applies it, emits `changed`, and saves shortly after.
@@ -18,7 +19,7 @@ signal changed
 signal prompts_changed
 
 ## What plays the game, by index into INPUT_DEVICES.
-enum InputDevice { KEYBOARD_MOUSE, CONTROLLER }
+enum InputDevice { KEYBOARD_MOUSE, CONTROLLER, AUTO }
 ## How sprint, crouch, and aim work: the button is pressed to start and again
 ## to stop, or held.
 enum ButtonMode { TOGGLE, HOLD }
@@ -102,7 +103,7 @@ const BUTTON_MODES: Array[String] = ["Toggle", "Hold"]
 const AIMED_FOVS: Array[String] = ["Affected", "Independent"]
 const AIMED_FOV_BASE := 80.0
 
-const INPUT_DEVICES: Array[String] = ["Keyboard & mouse", "Controller"]
+const INPUT_DEVICES: Array[String] = ["Keyboard & mouse", "Controller", "Automatic"]
 ## Aim response curve types, as Call of Duty names them (`look::StickResponse`).
 const STICK_RESPONSES: Array[String] = ["Standard", "Linear", "Dynamic"]
 ## Actions the left stick and trigger deadzone settings set, with the
@@ -143,7 +144,7 @@ const REBINDABLE := {
 }
 
 const DEFAULTS := {
-	&"input_device": InputDevice.KEYBOARD_MOUSE,
+	&"input_device": InputDevice.AUTO,
 	&"mouse_sensitivity": 1.0,
 	&"ads_sensitivity": 1.0,
 	&"scope_sensitivity": 1.0,
@@ -273,7 +274,7 @@ const REMEMBERED: Array[StringName] = [&"last_mode", &"bot_skill"]
 
 ## Allowed values of each int setting.
 const INT_OPTIONS := {
-	&"input_device": [InputDevice.KEYBOARD_MOUSE, InputDevice.CONTROLLER],
+	&"input_device": [InputDevice.KEYBOARD_MOUSE, InputDevice.CONTROLLER, InputDevice.AUTO],
 	&"stick_sensitivity_level": SENSITIVITY_LEVEL_OPTIONS,
 	&"max_fps": MAX_FPS_OPTIONS,
 	&"graphics_quality": [0, 1, 2],
@@ -433,6 +434,8 @@ var bot_skill: int = DEFAULTS[&"bot_skill"]
 ## serialized event (see `_event_to_value`).
 var key_bindings := {}
 
+## Automatic: the controller plays for now (`play_with`).
+var _auto_controller := false
 ## Every binding of each locked gameplay action, both devices', before the
 ## unused device's were taken off the input map. Labels and rebinding read it.
 var _all_events: Dictionary[StringName, Array] = {}
@@ -583,7 +586,23 @@ func _update_glyphs() -> void:
 
 ## True when a controller plays and keyboard and mouse are locked out.
 func uses_controller() -> bool:
+	if input_device == InputDevice.AUTO:
+		return _auto_controller
 	return input_device == InputDevice.CONTROLLER
+
+
+## Automatic: hands play to the device being used (`ui/input_notice.gd`
+## decides when). Does nothing when the player picked a device.
+func play_with(controller: bool) -> void:
+	if input_device != InputDevice.AUTO or controller == _auto_controller:
+		return
+	_auto_controller = controller
+	# The other device's keys go off the map, so letting go of one that is
+	# held now would never reach its action.
+	for action in _all_events:
+		Input.action_release(action)
+	_rebuild_input_map()
+	changed.emit()
 
 
 ## True if `event` comes from a controller (a button or a stick or trigger).
@@ -770,13 +789,6 @@ func load_settings() -> void:
 				config.get_value(section, key, DEFAULTS[key]) if err == OK else DEFAULTS[key]
 			)
 			set(key, _sanitize(key, stored))
-	# First launch with a controller plugged in: play with it.
-	if (
-		not (err == OK and config.has_section_key("controls", "input_device"))
-		and not _headless()
-		and not Input.get_connected_joypads().is_empty()
-	):
-		input_device = InputDevice.CONTROLLER
 	if err == OK:
 		SettingsUpgrade.apply(self, config)
 	key_bindings.clear()

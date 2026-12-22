@@ -1,5 +1,5 @@
 extends Control
-## The little that shows in the middle of the screen: the reload prompt when
+## The little that shows low in the middle of the screen: the reload prompt when
 ## the magazine runs low, and under it what the interact key does here, each on
 ## a dark plate that hugs it; and the death card while dead. `hud.gd` sets what
 ## to show; this draws it when it changes.
@@ -15,9 +15,10 @@ const Redraw := preload("res://scripts/ui/redraw.gd")
 
 const PLATE := Color(0.02, 0.026, 0.034, 0.66)
 const TEXT_SIZE := 20
-## How far under the crosshair the two prompts sit.
-const WARNING_Y := 104.0
-const PROMPT_Y := 146.0
+## How far under the crosshair the two prompts sit: under the score as well
+## (`score_feed.gd`), so the middle of the screen stays clear to fight in.
+const WARNING_Y := 250.0
+const PROMPT_Y := 290.0
 
 ## Under the crosshair: {"text", "key", "colour"} or empty.
 var warning := {}

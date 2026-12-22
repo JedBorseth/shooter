@@ -1,5 +1,5 @@
 extends Control
-## Score feedback, as Black Ops 3 gives it: a "+N" just above the crosshair
+## Score feedback, as Black Ops 3 gives it: a "+N" well under the crosshair
 ## that adds up points coming within a moment of each other and pops with each,
 ## the bonus awards under it in small type (an award with a medal has only
 ## the medal), and medals under the match bar at the top centre,
@@ -28,16 +28,21 @@ const MAX_LINES := 3
 ## Medals on screen at once; a fourth pushes the oldest off.
 const MAX_MEDALS := 3
 ## Pixels between medals in a row (base pixels).
-const MEDAL_PITCH := 124.0
+const MEDAL_PITCH := 112.0
 
 ## Layout is authored for a 900 px tall viewport and scaled from there.
 const BASE_HEIGHT := 900.0
 ## The medals' centre height in their own slot (base pixels).
-const MEDAL_Y := 194.0
+const MEDAL_Y := 176.0
+## Where the "+N" stands: far enough under the crosshair that a ranked player
+## has the whole middle of the screen to fight in, and over the death card
+## while dead.
+const POINTS_Y := 592.0
+const POINTS_Y_DEAD := 500.0
 ## Emblem radius in base pixels, as it is drawn, and the share of that it
 ## shows at: enough to read in passing without covering the lane ahead.
 const EMBLEM_R := 55.0
-const EMBLEM_SCALE := 0.68
+const EMBLEM_SCALE := 0.5
 const SHOWN_R := EMBLEM_R * EMBLEM_SCALE
 
 const INK := Color(0.03, 0.035, 0.05)
@@ -88,7 +93,7 @@ func popup_box() -> Rect2:
 	if _total_left <= 0.0:
 		return Rect2()
 	var ui := get_viewport_rect().size.y / BASE_HEIGHT
-	var at := Vector2(size.x / 2.0, size.y * 0.34)
+	var at := _points_at()
 	var box := Rect2(
 		at + Vector2(-95.0, -30.0) * ui, Vector2(190.0, 34.0 + 22.0 * _lines.size()) * ui
 	)
@@ -169,11 +174,17 @@ func _draw() -> void:
 	_draw_medals(ui)
 
 
-# --- Points over the crosshair --------------------------------------------
+# --- Points under the crosshair -------------------------------------------
+
+
+## The foot of the "+N", in the middle of the screen.
+func _points_at() -> Vector2:
+	var dead := player != null and is_instance_valid(player) and not player.is_alive()
+	return Vector2(size.x / 2.0, size.y * (POINTS_Y_DEAD if dead else POINTS_Y) / BASE_HEIGHT)
 
 
 func _draw_points(ui: float) -> void:
-	var at := Vector2(size.x / 2.0, size.y * 0.34)
+	var at := _points_at()
 	if _total_left > 0.0:
 		var alpha := clampf(_total_left / TOTAL_FADE, 0.0, 1.0)
 		var pop := lerpf(1.0, 1.25, _ease_out_cubic(_total_pop))

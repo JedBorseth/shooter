@@ -173,7 +173,7 @@ func _draw_flags(row: Rect2, objective: Dictionary) -> void:
 	var pitch := 58.0
 	var x := row.get_center().x - pitch * (flags.size() - 1) / 2.0
 	for flag: Dictionary in flags:
-		Marks.badge(self, Vector2(x, row.get_center().y), flag, 13.0, 1.0)
+		Marks.badge(self, Vector2(x, row.get_center().y), flag, 14.0, 1.0)
 		x += pitch
 	Paint.text(
 		self,

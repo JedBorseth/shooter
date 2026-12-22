@@ -15,6 +15,8 @@ const FooterKeys := preload("res://scripts/ui/footer_keys.gd")
 const BLUR: Shader = preload("res://shaders/menu_blur.gdshader")
 
 const TITLE := "Classes"
+## Milliseconds after opening in which the same button closes it again.
+const DOUBLE_TAP := 600
 
 ## The match being played; null on the title screen.
 var client: NetClient
@@ -36,6 +38,7 @@ var class_menu: VBoxContainer
 var ready_button: Button
 var lobby_teams: Control
 
+var _opened_at := 0
 var _frame: ScreenFrame
 var _status_label: Label
 var _select: Button
@@ -80,6 +83,7 @@ func _ready() -> void:
 	_back.pressed.connect(back)
 	_status_label = footer.note(status)
 	class_menu.view_changed.connect(_refresh)
+	visibility_changed.connect(func() -> void: _opened_at = Time.get_ticks_msec())
 	_refresh()
 	if client == null:
 		class_menu.focus_first()
@@ -93,6 +97,20 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		back()
+	elif client != null and event is InputEventJoypadButton and _closes(event):
+		get_viewport().set_input_as_handled()
+		closed.emit()
+
+
+## Whether the controller's class button puts the screen away again. It is
+## D-pad up, which also moves up the list, so it closes the screen when it has
+## nowhere to move (the top class) or comes straight after opening it.
+func _closes(event: InputEvent) -> bool:
+	if not event.is_action_pressed(&"loadout") or class_menu.editing():
+		return false
+	if not event.is_action(&"ui_up") or class_menu.at_top():
+		return true
+	return Time.get_ticks_msec() - _opened_at < DOUBLE_TAP
 
 
 func back() -> void:

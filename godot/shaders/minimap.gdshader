@@ -17,6 +17,11 @@ uniform float turn = 0.0;
 uniform float opacity = 1.0;
 uniform vec3 floor_colour : source_color = vec3(0.33, 0.365, 0.405);
 uniform vec3 room_colour : source_color = vec3(0.255, 0.285, 0.32);
+// The plate under the plan, and how much of it is left outside the map, where
+// there is nothing to read and the world shows through.
+uniform vec3 ground_colour : source_color = vec3(0.03, 0.037, 0.047);
+uniform float ground = 0.86;
+uniform float outside = 0.24;
 uniform vec3 block_colour : source_color = vec3(0.085, 0.1, 0.12);
 
 void fragment() {
@@ -38,5 +43,7 @@ void fragment() {
 	// Quieten the plan towards the window's edge.
 	float rim = max(abs(UV.x - 0.5), abs(UV.y - 0.5)) * 2.0;
 	plan_colour.a *= opacity * mix(1.0, 0.7, smoothstep(0.75, 1.0, rim));
-	COLOR = plan_colour;
+	float under = mix(outside, ground, source.a) * opacity;
+	float alpha = plan_colour.a + under * (1.0 - plan_colour.a);
+	COLOR = vec4(mix(ground_colour, plan_colour.rgb, plan_colour.a / alpha), alpha);
 }

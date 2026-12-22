@@ -42,6 +42,7 @@ func _run() -> void:
 	_check_graphics(settings)
 	_check_bindings(settings)
 	_check_input_device(settings)
+	await _check_automatic_device(settings)
 	_check_controller_layouts(settings)
 	await _check_menu(settings)
 
@@ -532,14 +533,26 @@ func _check_menu(settings: Node) -> void:
 	_check(menu._tab_sections[0].visible, "Controls opens first")
 	var device: OptionButton = menu._input_option
 	_check(device.is_visible_in_tree(), "Controls starts with the input device")
-	_check(device.selected == 0, "the menu shows keyboard and mouse")
+	_check(device.get_item_text(device.selected) == "Automatic", "the menu shows Automatic")
+	_check(
+		not (
+			menu._controller_heading.text.ends_with("LOCKED")
+			or menu._mouse_heading.text.ends_with("LOCKED")
+		),
+		"with neither device's section locked"
+	)
+	settings.set_setting(&"input_device", settings.InputDevice.KEYBOARD_MOUSE)
 	_check(menu._controller_heading.text.ends_with("LOCKED"), "the controller section says locked")
-	device.select(1)
-	device.item_selected.emit(1)
+	var pad_item := device.get_item_index(settings.InputDevice.CONTROLLER)
+	device.select(pad_item)
+	device.item_selected.emit(pad_item)
 	_check(settings.uses_controller(), "picking Controller in the menu sets it")
 	_check(menu._mouse_heading.text.ends_with("LOCKED"), "then the mouse section says locked")
 	settings.set_setting(&"input_device", 0)
-	_check(device.selected == 0, "the menu follows outside changes")
+	_check(
+		device.get_selected_id() == settings.InputDevice.KEYBOARD_MOUSE,
+		"the menu follows outside changes"
+	)
 	tabs.current_tab = 2
 	_check(
 		menu._tab_sections[2].visible and not menu._tab_sections[0].visible,
@@ -755,6 +768,89 @@ func _check_input_device(settings: Node) -> void:
 	player.free()
 	settings.reset_to_defaults()
 	_check(_bound(&"jump") == KEY_SPACE, "reset puts Space back")
+
+
+## Automatic hands play to the device in use: at once in a menu, and in a match
+## only on a press while the other device is idle, never on a stick alone.
+func _check_automatic_device(settings: Node) -> void:
+	_check(settings.input_device == settings.InputDevice.AUTO, "Automatic is the default")
+	var notice: Node = load("res://scripts/ui/input_notice.gd").new()
+	notice.settings = settings
+	root.add_child(notice)
+	var player := _FakePlayer.new()
+	await _use(_joy(JOY_BUTTON_A))
+	_check(settings.uses_controller(), "in a menu, a controller's button picks it")
+	_check(_bound(&"jump") == KEY_NONE, "and takes the keyboard off")
+	settings.apply_to_player(player)
+	_check(player.controller_input, "the player gets the controller's aim assist")
+	await _use(_key(KEY_ENTER))
+	_check(not settings.uses_controller(), "a key picks the keyboard back")
+	settings.apply_to_player(player)
+	_check(not player.controller_input, "and the aim assist goes")
+
+	notice.pretend_play = true
+	await _use(_stick(JOY_AXIS_RIGHT_X, 1.0))
+	OS.delay_msec(1100)
+	await _use(_stick(JOY_AXIS_RIGHT_X, 0.3))
+	await _use(_stick(JOY_AXIS_RIGHT_X, 1.0))
+	_check(
+		not settings.uses_controller(), "in a match, a stick never takes the mouse player's place"
+	)
+	var nudge := InputEventMouseMotion.new()
+	nudge.relative = Vector2(12, 0)
+	await _use(nudge)
+	await _use(_joy(JOY_BUTTON_X))
+	_check(not settings.uses_controller(), "nor a button while the mouse is moving")
+	var held := _key(KEY_SPACE)
+	held.pressed = true
+	Input.parse_input_event(held)
+	OS.delay_msec(1100)
+	await _use(_joy(JOY_BUTTON_X))
+	_check(not settings.uses_controller(), "nor while a key is held")
+	held = held.duplicate()
+	held.pressed = false
+	Input.parse_input_event(held)
+	OS.delay_msec(1100)
+	Input.parse_input_event(_pressed(_joy(JOY_BUTTON_A)))
+	await process_frame
+	await process_frame
+	_check(settings.uses_controller(), "a button does once the keyboard and mouse are idle")
+	_check(Input.is_action_pressed(&"jump"), "and that press counts")
+	var away := _joy(JOY_BUTTON_A)
+	Input.parse_input_event(away)
+	OS.delay_msec(1100)
+	await _use(nudge)
+	_check(settings.uses_controller(), "a nudged mouse does not take the controller's place")
+	await _use(_key(KEY_W))
+	_check(not settings.uses_controller(), "a key does")
+	notice.queue_free()
+	player.free()
+	settings.play_with(false)
+
+
+func _stick(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	return event
+
+
+func _pressed(event: InputEvent) -> InputEvent:
+	var down := event.duplicate()
+	down.pressed = true
+	return down
+
+
+## Sends an event as a device would: a button or key goes down and up.
+func _use(event: InputEvent) -> void:
+	var button := event is InputEventKey or event is InputEventJoypadButton
+	Input.parse_input_event(_pressed(event) if button else event)
+	await process_frame
+	if button:
+		var up := event.duplicate()
+		up.pressed = false
+		Input.parse_input_event(up)
+		await process_frame
 
 
 ## Button layouts, stick layouts, and the trigger flip move the controller half

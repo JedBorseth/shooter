@@ -20,9 +20,9 @@ const HudPaint := preload("res://scripts/ui/hud_paint.gd")
 const Stamps := preload("res://scripts/ui/stamps.gd")
 
 ## A world marker's hexagon, centre to corner, at 900 px tall.
-const RADIUS := 15.0
+const RADIUS := 18.0
 ## The least distance between two markers' centres.
-const PITCH := 34.0
+const PITCH := 40.0
 ## The rounded path off-screen markers hold to: its centre's height as a share of
 ## the screen's, and its insets from the left and right edges and from the
 ## top, with its bottom kept above the HUD's bottom clusters (900 px units).
@@ -41,11 +41,14 @@ const KEEP_CLEAR: Array[Rect2] = [
 ]
 ## The marker's words, and how far from the crosshair (900 px units) markers
 ## start to fade and are gone: from the hip, and while aiming.
-const WORDS := 16
-const FADE_HIP := Vector2(110.0, 30.0)
-const FADE_AIM := Vector2(260.0, 110.0)
+const WORDS := 20
+## The smallest the words are drawn, in screen pixels: a 720p screen would
+## otherwise have them at 16.
+const WORDS_LEAST := 17
+const FADE_HIP := Vector2(170.0, 60.0)
+const FADE_AIM := Vector2(300.0, 140.0)
 ## What is left of a marker right on the crosshair from the hip.
-const FADE_LEFT := 0.18
+const FADE_LEFT := 0.12
 const DISTANCE_INK := Color("d8dce0")
 ## While dead: the death card from its KILLED BY tab down to the prompt under
 ## it, with room for a marker's pointer (1600 x 900 units, centred on the
@@ -61,6 +64,22 @@ static var _top_taken := 0.0
 ## Boxes of the centre pieces up this frame that markers keep off too: the
 ## points popup and the READY plate (screen pixels).
 static var _boxes: Array[Rect2] = []
+## Where the markers were last drawn (screen pixels), nearest first, and in
+## which frame: teammates' names keep off them (`name_tag.gd`).
+static var _shown: Array[Rect2] = []
+static var _shown_in := -1
+
+
+## Whether a marker drawn this frame or the last crosses `rect`.
+static func covers(rect: Rect2) -> bool:
+	if Engine.get_process_frames() - _shown_in > 1:
+		return false
+	return _shown.any(func(box: Rect2) -> bool: return box.intersects(rect))
+
+
+## The markers' words in screen pixels.
+static func words_size(ui: float) -> int:
+	return maxi(roundi(WORDS * ui), WORDS_LEAST)
 
 
 ## Draws a mode's markers. Each entry holds "world" (Vector3, the point the
@@ -92,19 +111,16 @@ static func draw_world(
 		entry.range = eye.distance_to(mark.world)
 		placed.append(entry)
 	placed.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.range < b.range)
-	# Gone from round the crosshair, and quiet by the points popup over it.
+	# Gone from round the crosshair.
 	var middle := screen / 2.0
-	var popup := Rect2(middle.x - 90.0 * ui, screen.y * 0.34 - 36.0 * ui, 180.0 * ui, 70.0 * ui)
 	for entry: Dictionary in placed:
 		var point: Vector2 = entry.point
-		# From the marker's whole outline (its words reach 25 px above and
+		# From the marker's whole outline (its words reach 30 px above and
 		# below the hexagon), not only its middle.
-		var gap := (point - middle).abs() - Vector2(18.0, 40.0) * ui
+		var gap := (point - middle).abs() - Vector2(21.0, 48.0) * ui
 		var reach := FADE_HIP.lerp(FADE_AIM, aim) * ui
 		var near := smoothstep(reach.y, reach.x, maxf(gap.x, gap.y))
 		var fade := lerpf(FADE_LEFT * (1.0 - aim), 1.0, near)
-		if popup.has_point(point):
-			fade = minf(fade, 0.5)
 		# Under a centre piece that is up (the points, the READY plate), an
 		# on-screen marker stays where its spot is but steps right back.
 		for box in _boxes:
@@ -117,25 +133,38 @@ static func draw_world(
 		if entry.edge:
 			# Spreading can slide a held marker back onto a cluster.
 			entry.point = _keep_clear(entry.point, screen, dead, true)
-	# Words: none on held markers; a farther marker drops its words when they
-	# would cross a nearer marker or its words.
-	var taken: Array[Rect2] = []
+	# Words: none on held markers, nor on one faded near the crosshair; and a
+	# marker drops those that would cross another marker, or a nearer one's.
+	var hexes: Array[Rect2] = []
 	for entry: Dictionary in placed:
-		var hex := Rect2(entry.point - Vector2.ONE * RADIUS * ui, Vector2.ONE * RADIUS * 2.0 * ui)
+		var corner := Vector2.ONE * RADIUS * ui
+		hexes.append(Rect2(entry.point - corner, corner * 2.0))
+	var taken: Array[Rect2] = []
+	_shown.clear()
+	_shown_in = Engine.get_process_frames()
+	for i in placed.size():
+		var entry := placed[i]
+		var others := hexes.duplicate()
+		others.remove_at(i)
+		others.append_array(taken)
 		var words := _word_rects(entry, ui)
-		# Faded near the crosshair, a marker keeps quiet too.
-		var clear: bool = not entry.edge and not entry.quiet
-		for rect in words:
-			for other in taken:
-				if rect.intersects(other):
-					clear = false
-		if not clear:
-			entry.action = ""
-			entry.distance = -1
-			entry.under = ""
-		taken.append(hex)
-		if clear:
-			taken.append_array(words)
+		for part: String in ["action", "under"]:
+			var rect: Rect2 = words.get(part, Rect2())
+			if (
+				not (entry.edge or entry.quiet)
+				and not others.any(func(other: Rect2) -> bool: return rect.intersects(other))
+			):
+				if words.has(part):
+					taken.append(rect)
+				continue
+			if part == "action":
+				entry.action = ""
+			else:
+				entry.distance = -1
+				entry.under = ""
+		if float(entry.alpha) > 0.3:
+			_shown.append(hexes[i])
+	_shown.append_array(taken)
 	var stamps: Stamps = Stamps.on(item)
 	stamps.start()
 	for i in range(placed.size() - 1, -1, -1):
@@ -228,7 +257,7 @@ static func badge(
 	var ink := Color(UiTheme.READY_INK if neutral else UiTheme.TEXT, alpha)
 	var letter := String(marker.get("letter", ""))
 	if letter != "":
-		var size := int(radius * 1.05)
+		var size := int(radius * 1.25)
 		HudPaint.text_centred(
 			item,
 			HudPaint.DISPLAY,
@@ -325,26 +354,26 @@ static func _draw_one(item: CanvasItem, entry: Dictionary, ui: float) -> void:
 			item,
 			HudPaint.LABEL,
 			action,
-			Vector2(at.x, plate.end.y - 4.5 * ui),
-			int(WORDS * ui),
+			Vector2(at.x, plate.end.y - plate.size.y * 0.23),
+			words_size(ui),
 			white,
 			0.0,
 			false
 		)
 	var under := String(entry.get("under", ""))
 	var distance := int(entry.get("distance", -1))
-	var baseline := at + Vector2(0, r + 27.0 * ui)
+	var baseline := at + Vector2(0, r + 11.0 * ui + words_size(ui))
 	if under != "":
 		HudPaint.text_centred(
 			item,
 			HudPaint.DISPLAY,
 			under,
 			baseline + Vector2(0, 2.0 * ui),
-			int(18 * ui),
+			words_size(ui) + 2,
 			Color(UiTheme.HARM.lerp(Color.WHITE, 0.25), alpha)
 		)
 	elif distance >= 0:
-		_shadowed(item, "%dm" % distance, baseline, int(WORDS * ui), Color(DISTANCE_INK, alpha), ui)
+		_shadowed(item, "%dm" % distance, baseline, words_size(ui), Color(DISTANCE_INK, alpha), ui)
 
 
 ## Text with a 2 px dark shadow, so small words hold over a bright sky.
@@ -360,21 +389,23 @@ static func _shadowed(
 
 
 static func _action_rect(action: String, at: Vector2, ui: float) -> Rect2:
-	var width := HudPaint.text_width(HudPaint.LABEL, action, int(WORDS * ui))
-	return Rect2(
-		at.x - width / 2.0 - 6.0 * ui, at.y - RADIUS * ui - 29.0 * ui, width + 12.0 * ui, 21.0 * ui
-	)
+	var size := words_size(ui)
+	var width := HudPaint.text_width(HudPaint.LABEL, action, size) + 12.0 * ui
+	var height := size * 1.3
+	return Rect2(at.x - width / 2.0, at.y - (RADIUS + 8.0) * ui - height, width, height)
 
 
-## The boxes a marker's words take: the action plate and the distance.
-static func _word_rects(entry: Dictionary, ui: float) -> Array[Rect2]:
-	var rects: Array[Rect2] = []
+## The boxes a marker's words take: the "action" plate, and the distance or
+## timer "under" it.
+static func _word_rects(entry: Dictionary, ui: float) -> Dictionary:
+	var rects := {}
 	var at: Vector2 = entry.point
 	var action := String(entry.get("action", ""))
 	if action != "":
-		rects.append(_action_rect(action, at, ui))
+		rects.action = _action_rect(action, at, ui)
 	if int(entry.get("distance", -1)) >= 0 or String(entry.get("under", "")) != "":
-		rects.append(Rect2(at.x - 20.0 * ui, at.y + RADIUS * ui + 12.0 * ui, 40.0 * ui, 16.0 * ui))
+		var size := words_size(ui)
+		rects.under = Rect2(at.x - size * 1.25, at.y + (RADIUS + 12.0) * ui, size * 2.5, size)
 	return rects
 
 
