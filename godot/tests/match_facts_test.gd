@@ -43,15 +43,16 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
-## The score block draws again when only the pause changes.
+## The match bar draws again when only the pause changes.
 func _pause_mark() -> void:
 	var block: Control = ScoreBlock.new()
-	block.set("clock", "3:12")
+	var state := {"clock": "3:12", "paused": false, "ours": 0, "theirs": 0}
 	root.add_child(block)
+	block.show_match(state)
 	await process_frame
 	await process_frame
 	var running: int = block.get("_redraw").get("_drawn")
-	block.set("paused", true)
+	block.show_match(state.merged({"paused": true}, true))
 	await process_frame
 	await process_frame
 	_check(block.get("_redraw").get("_drawn") != running, "a paused clock is drawn again")

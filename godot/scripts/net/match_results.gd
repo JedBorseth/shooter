@@ -11,9 +11,9 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 ## What to do in each mode, under the countdown (a "%d" is the score limit).
 const OBJECTIVES := {
-	"hardpoint": "Hold the zone to score  ·  first to %d",
+	"hardpoint": "Hold the hill to score  ·  first to %d",
 	"dom": "Capture and hold the flags  ·  most points after two halves",
-	"snd": "Plant or defuse the charge  ·  first to %d rounds",
+	"snd": "Plant or defuse the bomb  ·  first to %d rounds",
 	"tdm": "Eliminate the enemy team  ·  first to %d kills",
 }
 
@@ -59,7 +59,7 @@ static func reason(info: Dictionary) -> String:
 
 
 ## The team strip after a match: our side left, theirs right, and the goal
-## under the VS chip.
+## under them.
 static func strip(info: Dictionary) -> Dictionary:
 	var scores: PackedInt32Array = info.scores
 	var mine: int = info.my_team

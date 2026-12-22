@@ -1242,7 +1242,6 @@ floor_snap_length = 0.45
 [node name="HUD" type="CanvasLayer" parent="." unique_id=935833737 instance=ExtResource("19_hud")]
 script = ExtResource("52_t5ykj")
 player_path = NodePath("../Player")
-controls = PackedStringArray()
 
 [node name="PauseMenu" type="CanvasLayer" parent="." unique_id=101402265 instance=ExtResource("5_pause")]
 process_mode = 3

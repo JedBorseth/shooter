@@ -1,22 +1,14 @@
 extends Control
-## Centre-screen match announcements, in Black Ops 3's grammar and our own
-## art. Mode HUDs set the fields each frame:
+## Match announcements in the upper middle, over the world. Mode HUDs set the
+## fields each frame, and it draws only when one changes or moves:
 ##
-## - the countdown before a match or round: the mode (or round) in small
-##   tracked caps, the objective under it, and the seconds as a big squared
-##   number with the colour split, each popping in from 1.3x and fading out
-##   over its last 150 ms;
-## - the title banner: a long plate with pointed ends that opens from the
-##   middle, gapped leader lines drawn out from its points, and the word in big
-##   caps with the colour split settling as it appears. VICTORY sits on green,
-##   DEFEAT on crimson, round results and draws on steel grey. The detail
-##   ("Score limit reached") sits under it on a grey reason plate;
-## - after a round or match, the team strip across the middle, built as the
-##   loading screen's VS band (each side's name plate, mark, and score either
-##   side of the hexagon VS chip, the goal under it, the halves sliding in as
-##   the scores count up);
-## - smaller calls (halftime) on a smaller grey plate in the
-##   result's slot (under the result while one shows);
+## - the countdown before a match or round: the mode (or round and side), the
+##   objective, and the seconds as one big number;
+## - the title: VICTORY on green, DEFEAT on crimson, round results in their
+##   side's colour, with why ("Time limit reached") on a plate under it;
+## - after a round or match, the score across the middle: our side's name and
+##   score, theirs, and the goal under them;
+## - calls (halftime) under the match bar, or under the title while one shows;
 ## - a prompt hint in the lower third ("[L] Pick a class").
 ##
 ## Drawn at the 1600x900 design size and scaled to the screen.
@@ -24,24 +16,32 @@ extends Control
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
-const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const Redraw := preload("res://scripts/ui/redraw.gd")
 
-## The word on VICTORY's green plate: white, a little green.
-const VICTORY_WORD := Color("ecf8c0")
-## The team strip's band, at the design size.
-const STRIP_LEFT := 300.0
+## The team strip, at the design size: two halves either side of the middle.
 const STRIP_TOP := 410.0
-const STRIP_H := 80.0
+const STRIP_H := 88.0
+const HALF_W := 330.0
+## Where the title's middle sits: the match bar's place, as the bar steps
+## aside for every result.
+const TITLE_Y := 82.0
+## Under the death card and its respawn count, at any HUD size.
+const HINT_Y := 756.0
+## Where a call's plate sits, under the match bar and its objective row.
+const CALL_Y := 160.0
+## Seconds a title, a call, or the strip takes to arrive, and how long the
+## scores take to count up.
+const ARRIVE := 0.12
+const COUNT := 0.5
 
-## The main banner, and a smaller callout below it.
+## The main banner, and a smaller call below it.
 var title := ""
 var detail := ""
-## The leader lines' colour on a grey plate.
+## The rule along the foot of the title's plate.
 var colour := UiTheme.TEXT
-## The title plate's fill; clear for the steel-grey plate.
+## The title plate's fill; clear for the dark plate.
 var plate := Color.TRANSPARENT
-## A small line under the detail ("Next match in 12").
+## A small line at the foot of the screen ("Next match in 12").
 var footnote := ""
 var callout := ""
 var callout_detail := ""
@@ -51,16 +51,13 @@ var callout_alpha := 1.0
 ## A prompt in the lower third: "[KEY] text", or empty.
 var hint := ""
 var hint_colour := UiTheme.TEXT
-## Where the title banner's middle sits, as a share of the screen height
-## (one slot at the top for every result).
-var banner_y := 0.09
 ## Seconds left on a countdown (0 for none), with the mode or round above
 ## the number and the objective under it.
 var countdown := 0.0
 var countdown_mode := ""
 var countdown_objective := ""
 ## The team strip after a match: {"left": side, "right": side, "goal"
-## ("First to 75", optional)}, each side {"name", "score": int, "team": int,
+## ("First to 250", optional)}, each side {"name", "score": int, "team": int,
 ## "colour"}; empty for none.
 var strip := {}
 
@@ -72,6 +69,7 @@ var _strip_age := 0.0
 ## The foot of the title and the call at the top (design units; 0 with
 ## neither), for the medals and markers that keep clear of them.
 var _foot := 0.0
+## Everything the last picture was drawn from.
 var _redraw := Redraw.new()
 
 
@@ -99,22 +97,25 @@ func _process(delta: float) -> void:
 		_callout_age = 0.0
 	_callout_age += delta
 	_strip_age = _strip_age + delta if not strip.is_empty() else 0.0
-	# Most of a match nothing is up here: the key is then the same every frame.
-	var shown := []
-	if countdown > 0.0:
-		shown.append([countdown, countdown_mode, countdown_objective])
-	if title != "":
-		shown.append([title, detail, colour, plate, footnote, banner_y, minf(_title_age, 2.0)])
-	if callout != "":
-		shown.append([callout, callout_detail, callout_colour, callout_alpha, banner_y])
-		shown.append(minf(_callout_age, 2.0))
-	if not strip.is_empty():
-		shown.append([strip, minf(_strip_age, 2.0)])
-	if hint != "":
-		shown.append([hint, hint_colour])
-	if not shown.is_empty():
-		shown.append(_under_board())
-	_redraw.when_changed(self, shown)
+	_redraw.when_changed(self, _state())
+
+
+## What the picture depends on, with each clock held once its part has
+## arrived, so a still banner is not redrawn.
+func _state() -> Array:
+	return [
+		size,
+		_under_board(),
+		[title, detail, colour, plate, footnote],
+		minf(_title_age, ARRIVE) if title != "" else 0.0,
+		[callout, callout_detail, callout_colour, callout_alpha],
+		minf(_callout_age, ARRIVE) if callout != "" else 0.0,
+		[hint, hint_colour, countdown_mode, countdown_objective],
+		# The number holds still between its arrival and its last 150 ms.
+		_count_look() if countdown > 0.0 else Vector3.ZERO,
+		strip.hash(),
+		minf(_strip_age, ARRIVE + COUNT),
+	]
 
 
 func _draw() -> void:
@@ -134,7 +135,7 @@ func _draw() -> void:
 	if callout != "":
 		_draw_callout()
 	if hint != "":
-		Paint.prompt(self, Paint.split_key(hint, hint_colour), 800.0, 704.0, 16)
+		Paint.prompt(self, Paint.split_key(hint, hint_colour), 800.0, HINT_Y, 20)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -148,206 +149,131 @@ func _under_board() -> bool:
 
 
 func _draw_title() -> void:
-	var y := MatchPaint.DESIGN.y * banner_y
-	var fill := plate if plate.a > 0.0 else UiTheme.BANNER
-	var word := VICTORY_WORD if plate == UiTheme.VICTORY else UiTheme.TEXT
-	var rect := MatchPaint.result_banner(
-		self, Vector2(800, y), title, fill, _lines(fill), _title_age, 46, word
-	)
-	var below := rect.end.y + 10.0
+	var alpha := clampf(_title_age / ARRIVE, 0.0, 1.0)
+	var fill := plate if plate.a > 0.0 else MatchPaint.PLATE
+	var rule := colour if plate.a <= 0.0 else fill.lightened(0.3)
+	var centre := Vector2(800, TITLE_Y)
+	var rect := MatchPaint.banner(self, centre, title, fill, rule, alpha, 54)
+	var below := rect.end.y + 8.0
 	if detail != "":
-		var alpha := clampf((_title_age - 0.37) / 0.15, 0.0, 1.0)
-		MatchPaint.reason_plate(self, Vector2(800, below), detail, alpha, colour)
-		below += 46.0
+		MatchPaint.reason_plate(self, Vector2(800, below), detail, alpha)
+		below += 44.0
 	_foot = maxf(_foot, below)
 	if footnote != "":
-		var alpha := clampf((_title_age - 0.5) / 0.15, 0.0, 1.0)
-		var text := footnote.to_upper()
 		# A fixed width, so the plate holds still as the seconds tick.
-		var width := maxf(Paint.text_width(Paint.LABEL, text, 16, 2.0) + 28.0, 200.0)
-		draw_rect(Rect2(800.0 - width / 2.0, 860.0, width, 28.0), Color(0, 0, 0, 0.9 * alpha))
-		Paint.text_centred(
-			self, Paint.LABEL, text, Vector2(801, 880.0), 16, Color(UiTheme.TEXT, 0.9 * alpha), 2.0
+		var width := maxf(Paint.text_width(Paint.LABEL, footnote, 20) + 32.0, 200.0)
+		draw_rect(
+			Rect2(800.0 - width / 2.0, 852.0, width, 34.0),
+			Color(MatchPaint.PLATE, MatchPaint.PLATE.a * alpha)
 		)
-
-
-## Leader lines take the plate's colour, lighter.
-func _lines(fill: Color) -> Color:
-	return Color(fill.lightened(0.3), 0.9)
+		Paint.text_centred(
+			self,
+			Paint.LABEL,
+			footnote,
+			Vector2(800, 876.0),
+			20,
+			Color(UiTheme.TEXT, alpha),
+			0.0,
+			false
+		)
 
 
 func _draw_callout() -> void:
-	var alpha := callout_alpha
+	var alpha := callout_alpha * clampf(_callout_age / ARRIVE, 0.0, 1.0)
 	if alpha <= 0.0:
 		return
-	var fill := Color(UiTheme.BANNER, alpha)
-	# The result banner's slot at the top; under the banner when one shows.
-	var y := MatchPaint.DESIGN.y * banner_y if title == "" else 214.0
-	var rect := MatchPaint.result_banner(
-		self,
-		Vector2(800, y),
-		callout,
-		fill,
-		Color(_lines(UiTheme.BANNER), 0.9 * alpha),
-		_callout_age,
-		32,
-		Color(UiTheme.TEXT, alpha),
-		260.0
+	var y := maxf(CALL_Y, _foot + 34.0)
+	var rect := MatchPaint.banner(
+		self, Vector2(800, y), callout, MatchPaint.PLATE, callout_colour, alpha, 34
 	)
-	_foot = maxf(_foot, rect.end.y + (56.0 if callout_detail != "" else 10.0))
+	_foot = rect.end.y + 8.0
 	if callout_detail != "":
-		MatchPaint.reason_plate(
-			self,
-			Vector2(800, rect.end.y + 10.0),
-			callout_detail,
-			alpha * clampf((_callout_age - 0.3) / 0.15, 0.0, 1.0),
-			callout_colour
-		)
+		MatchPaint.reason_plate(self, Vector2(800, rect.end.y), callout_detail, alpha)
+		_foot += 36.0
+
+
+## The countdown's number, its size, and its alpha: each second lands a little
+## large, settles, and fades as the next is due.
+func _count_look() -> Vector3:
+	var number := ceilf(countdown)
+	var shown := number - countdown
+	var pop := lerpf(1.25, 1.0, 1.0 - pow(1.0 - clampf(shown / 0.2, 0.0, 1.0), 3.0))
+	return Vector3(number, pop, clampf((1.0 - shown) / 0.15, 0.0, 1.0))
 
 
 func _draw_countdown() -> void:
-	var number := int(ceil(countdown))
-	# Time since this number came up, and how long it has left.
-	var shown := float(number) - countdown
-	var left := countdown - float(number - 1)
-	var alpha := clampf(left / 0.15, 0.0, 1.0)
-	var centre := Vector2(800, 270)
-	# The mode or round over the objective; in a round, the side ("Attack")
-	# after the dot in full white, the rest dim.
-	var parts := countdown_mode.to_upper().split("  ·  ", true, 1)
-	var lead: String = parts[0]
-	var side := "  ·  " + parts[1] if parts.size() > 1 else ""
-	var lead_w := Paint.text_width(Paint.LABEL, lead, 22, 3.0)
-	var side_w := Paint.text_width(Paint.LABEL, side, 22, 3.0) if side != "" else 0.0
-	# A dark plate hugging the mode and the objective.
-	var words := maxf(lead_w + side_w, Paint.text_width(Paint.LABEL_LIGHT, countdown_objective, 21))
-	draw_rect(
-		Rect2(centre.x - words / 2.0 - 24.0, centre.y - 72.0, words + 48.0, 66.0),
-		Color(0.04, 0.05, 0.067, 0.97)
+	var look := _count_look()
+	var centre := Vector2(800, 236)
+	# The mode or round over the objective, on one plate.
+	var width := maxf(
+		Paint.text_width(Paint.DISPLAY, countdown_mode.to_upper(), 30),
+		Paint.text_width(Paint.LABEL_LIGHT, countdown_objective, 22)
 	)
-	if countdown_mode != "":
-		var x := centre.x - (lead_w + side_w) / 2.0
-		x += Paint.text(
-			self, Paint.LABEL, lead, Vector2(x, centre.y - 46.0), 22, UiTheme.TEXT_DIM, 3.0
-		)
-		if side != "":
-			Paint.text(self, Paint.LABEL, side, Vector2(x, centre.y - 46.0), 22, UiTheme.TEXT, 3.0)
-	if countdown_objective != "":
-		Paint.text_centred(
-			self,
-			Paint.LABEL_LIGHT,
-			countdown_objective,
-			Vector2(centre.x, centre.y - 18.0),
-			21,
-			UiTheme.TEXT
-		)
-	var pop := lerpf(1.3, 1.0, 1.0 - pow(1.0 - clampf(shown / 0.2, 0.0, 1.0), 3.0))
-	var pivot := centre + Vector2(0, 62)
-	var base := Transform2D(
-		0.0, Vector2.ONE * MatchPaint.design_scale(size), 0.0, MatchPaint.design_origin(size)
+	var rect := Rect2(centre.x - width / 2.0 - 28.0, centre.y - 46.0, width + 56.0, 88.0)
+	draw_rect(rect, MatchPaint.PLATE)
+	Paint.text_centred(
+		self,
+		Paint.DISPLAY,
+		countdown_mode.to_upper(),
+		centre - Vector2(0, 10),
+		30,
+		UiTheme.TEXT,
+		0.0,
+		false
 	)
-	var local := Transform2D.IDENTITY.translated(-pivot).scaled(Vector2(pop, pop)).translated(pivot)
-	draw_set_transform_matrix(base * local)
+	Paint.text_centred(
+		self,
+		Paint.LABEL_LIGHT,
+		countdown_objective,
+		centre + Vector2(0, 24),
+		22,
+		UiTheme.TEXT_DIM,
+		0.0,
+		false
+	)
 	MatchPaint.big_word(
 		self,
-		str(number),
-		Vector2(centre.x, pivot.y + Paint.DISPLAY.get_ascent(124) * 0.36),
-		124,
-		Color(UiTheme.TEXT, alpha),
-		lerpf(5.0, 1.2, clampf(shown / 0.2, 0.0, 1.0))
+		str(int(look.x)),
+		Vector2(centre.x, rect.end.y + 74.0),
+		int(roundf(112.0 * look.y)),
+		Color(UiTheme.TEXT, look.z),
+		true
 	)
-	draw_set_transform_matrix(base)
 
 
-## The team strip, built as the loading screen's VS band so the two agree:
-## a band with pointed ends across the middle, each half tinted its team's
-## colour with a team rule along its top; each side's name plate outermost,
-## then its mark, then its score against the hexagon VS chip; the goal under
-## the chip; gapped leader lines off the band's ends. The halves slide in
-## from the sides as the scores count up.
+## The score across the middle: our name and score on the left half, theirs
+## on the right, each half with its side's colour along its top, and the goal
+## under them.
 func _draw_strip() -> void:
-	var slide := 1.0 - pow(1.0 - clampf(_strip_age / 0.25, 0.0, 1.0), 3.0)
-	var count := 1.0 - pow(1.0 - clampf((_strip_age - 0.15) / 0.6, 0.0, 1.0), 3.0)
-	var band := Rect2(STRIP_LEFT, STRIP_TOP, 1600.0 - STRIP_LEFT * 2.0, STRIP_H)
-	var middle := band.get_center().y
-	var depth := 30.0
-	Shapes.banner(self, band, Color(0, 0, 0, 0.72 * slide), depth)
-	var dash := Color(1, 1, 1, 0.35 * slide)
-	Shapes.leader_lines(self, Vector2(band.position.x - 4.0, middle), -1.0, dash)
-	Shapes.leader_lines(self, Vector2(band.end.x + 4.0, middle), 1.0, dash)
+	var alpha := clampf(_strip_age / ARRIVE, 0.0, 1.0)
+	var count := 1.0 - pow(1.0 - clampf((_strip_age - ARRIVE) / COUNT, 0.0, 1.0), 3.0)
+	var middle := STRIP_TOP + STRIP_H / 2.0
 	for side: float in [-1.0, 1.0]:
 		var entry: Dictionary = strip.get("left" if side < 0.0 else "right", {})
 		if entry.is_empty():
 			continue
-		var shift := side * (1.0 - slide) * 200.0
 		var team_colour: Color = entry.get("colour", UiTheme.TEXT)
-		# The half's tint, and its team rule along the top.
-		var outer := 800.0 + side * band.size.x / 2.0
-		var inner := 800.0 + side * 2.0
-		var bend := outer - side * depth
-		var half := PackedVector2Array(
-			[
-				Vector2(outer, middle),
-				Vector2(bend, band.position.y),
-				Vector2(inner, band.position.y),
-				Vector2(inner, band.end.y),
-				Vector2(bend, band.end.y),
-			]
-		)
-		draw_colored_polygon(half, Color(team_colour.darkened(0.78), 0.7 * slide))
-		var rule_from := minf(bend, 800.0 + side * 30.0)
-		var rule_to := maxf(bend, 800.0 + side * 30.0)
+		var half := Rect2(800.0 if side > 0.0 else 800.0 - HALF_W, STRIP_TOP, HALF_W, STRIP_H)
+		half = half.grow_side(SIDE_LEFT if side > 0.0 else SIDE_RIGHT, -1.0)
+		draw_rect(half, Color(MatchPaint.PLATE, MatchPaint.PLATE.a * alpha))
 		draw_rect(
-			Rect2(rule_from, band.position.y, rule_to - rule_from, 3.0),
-			Color(team_colour, 0.95 * slide)
-		)
-		# Name plate outermost, as on the loading band.
-		var name := String(entry.get("name", "")).to_upper()
-		var plate_w := Paint.text_width(Paint.LABEL, name, 19, 3.0) + 16.0
-		var plate_x := 800.0 + side * 360.0 + shift - plate_w / 2.0
-		var plate := Rect2(plate_x, middle - 14.0, plate_w, 28.0)
-		draw_rect(plate, Color(UiTheme.LABEL_BOX, slide))
-		Paint.text(
-			self,
-			Paint.LABEL,
-			name,
-			Vector2(plate.position.x + 8.0, middle + 7.0),
-			19,
-			Color(UiTheme.LABEL_INK, slide),
-			3.0,
-			false
-		)
-		MatchPaint.team_mark(
-			self,
-			Vector2(800.0 + side * 240.0 + shift, middle),
-			64.0,
-			int(entry.get("team", 0)),
-			Color(team_colour, slide)
+			Rect2(half.position, Vector2(half.size.x, 4.0)),
+			Color(team_colour, team_colour.a * alpha)
 		)
 		var score := MatchPaint.number(roundi(float(entry.get("score", 0)) * count))
-		var width := Paint.text_width(Paint.DISPLAY, score, 56, 56 * 0.06)
-		# Scores sit against the VS chip: ours right-aligned, theirs left.
-		var edge := 740.0 - width / 2.0 if side < 0.0 else 860.0 + width / 2.0
 		MatchPaint.big_word(
-			self,
-			score,
-			Vector2(edge + shift, middle + Paint.DISPLAY.get_ascent(56) * 0.36),
-			56,
-			Color(UiTheme.TEXT, slide)
+			self, score, Vector2(800.0 + side * 72.0, middle + 2.0), 60, Color(UiTheme.TEXT, alpha)
 		)
-	MatchPaint.vs_hex(self, Vector2(800, middle), slide)
-	var goal := String(strip.get("goal", ""))
-	if goal != "":
-		# On a small dark tab hanging under the chip, so it reads on any scene.
-		var text := goal.to_upper()
-		var tab_w := Paint.text_width(Paint.LABEL, text, 14, 2.5) + 28.0
-		draw_rect(Rect2(800.0 - tab_w / 2.0, band.end.y, tab_w, 26.0), Color(0, 0, 0, 0.82 * slide))
 		Paint.text_centred(
 			self,
 			Paint.LABEL,
-			text,
-			Vector2(801, band.end.y + 18.0),
-			14,
-			Color(UiTheme.TEXT_DIM, slide),
-			2.5
+			String(entry.get("name", "")),
+			Vector2(800.0 + side * 226.0, middle + 11.0),
+			28,
+			Color(team_colour, alpha),
+			0.0,
+			false
 		)
+	var goal := String(strip.get("goal", ""))
+	if goal != "":
+		MatchPaint.reason_plate(self, Vector2(800, STRIP_TOP + STRIP_H + 2.0), goal, alpha)

@@ -1,15 +1,13 @@
 extends Control
-## The minimap, top left: a wide window onto the map's plan
+## The minimap, top left: a window onto the map's plan
 ## (`assets/minimaps/<map>.png`, from `tools/build_minimaps.gd`), centred on
-## us, with a compass strip under it.
+## us.
 ##
 ## Call of Duty's minimap (Black Ops 2 and every game since): it turns with
 ## the player so they always face up (Settings `minimap_rotates`; off holds
 ## north up and turns our arrow instead, as Modern Warfare 2019's option
-## does). Drawn as Black Ops 3 draws its: a wide window on a plane turned a
-## little toward the screen's centre (its far edge dips toward the middle), a
-## thin light frame, thin red contour lines round the map's edge, and a ticked
-## compass strip under it with the heading at its centre. On it:
+## does). The plan is dark, with the ground a shade lighter than what blocks
+## it, so the marks are the brightest things on it. On it:
 ##
 ## - us, a yellow arrow in the middle;
 ## - teammates, cyan chevrons pointing where they look;
@@ -26,36 +24,31 @@ extends Control
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
+const MatchState := preload("res://scripts/net/match_state.gd")
 const MinimapData := preload("res://scripts/net/minimap_data.gd")
 const SHADER := preload("res://shaders/minimap.gdshader")
 const PLANS := "res://assets/minimaps/%s.png"
 
 ## The map window's size in pixels, and the whole piece's top-left corner.
-const WINDOW := Vector2(320.0, 182.0)
-const CORNER := Vector2(44.0, 34.0)
-## The compass strip under the window.
-const COMPASS_H := 20.0
-## Degrees across the compass strip.
-const COMPASS_SPAN := 180.0
-## Scale: pixels per metre (the window shows about 73 by 41 metres).
+const WINDOW := Vector2(280.0, 212.0)
+const CORNER := Vector2(40.0, 40.0)
+## Scale: pixels per metre (the window shows about 64 by 48 metres).
 const PIXELS_PER_METRE := 4.4
 ## Our arrow's half length; teammates' chevrons are smaller.
 const ARROW := 9.5
 ## Your arrow: the game's one "you" yellow.
 const SELF_ARROW := UiTheme.SELF
-const FRAME := Color(0.78, 0.82, 0.84, 0.42)
+const FRAME := Color(1, 1, 1, 0.22)
+const GROUND := Color(0.03, 0.037, 0.047, 0.86)
+## An objective's hexagon, centre to corner.
+const MARK_R := 15.0
 
 var client: NetClient
 var player: FpsPlayer
-## Unused since the score block moved to the bottom left; kept so `Net`'s
-## setup still sets it.
-var score_block: Control
 
 var _map_key := ""
 var _plan: Control
-var _frame: Control
 var _icons: Control
 var _material: ShaderMaterial
 ## Centre (x, z) and width in metres of the plan.
@@ -64,8 +57,6 @@ var _width := 1.0
 ## Where we stand (x, z), and the turn applied to the world (our yaw, or 0).
 var _here := Vector2.ZERO
 var _turn := 0.0
-## Our heading for the compass, degrees clockwise from north (-Z).
-var _heading := 0.0
 ## Our yaw, or the watched teammate's while spectating.
 var _yaw := 0.0
 var _watching := false
@@ -77,7 +68,7 @@ var _ring_mark: Array = []
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = CORNER
-	size = WINDOW + Vector2(0.0, COMPASS_H)
+	size = WINDOW
 	_plan = Control.new()
 	_plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plan.size = WINDOW
@@ -87,12 +78,6 @@ func _ready() -> void:
 	_plan.material = _material
 	_plan.draw.connect(_draw_plan)
 	add_child(_plan)
-	# The frame never changes, so it is an item of its own, drawn once.
-	_frame = Control.new()
-	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frame.size = size
-	_frame.draw.connect(_draw_frame)
-	add_child(_frame)
 	_icons = Control.new()
 	_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_icons.size = size
@@ -131,14 +116,13 @@ func _process(_delta: float) -> void:
 		yaw = atan2(-ahead.x, -ahead.z)
 	_here = Vector2(feet.x, feet.z)
 	_yaw = yaw
-	_heading = fposmod(rad_to_deg(-yaw), 360.0)
 	var settings := get_node_or_null(^"/root/Settings")
 	var rotates: bool = settings == null or bool(settings.get(&"minimap_rotates"))
 	_turn = yaw if rotates else 0.0
 	_material.set_shader_parameter(&"centre", (_here - _centre) / _width + Vector2(0.5, 0.5))
 	_material.set_shader_parameter(&"span", WINDOW.x / PIXELS_PER_METRE / _width)
-	_material.set_shader_parameter(&"metre", 1.0 / _width)
 	_material.set_shader_parameter(&"turn", -_turn)
+	# The plan moves by its shader alone; only the marks are drawn again.
 	_icons.queue_redraw()
 
 
@@ -157,13 +141,6 @@ func _find_plan() -> void:
 	_width = entry.width
 	var plan := load(PLANS % key) as Texture2D
 	_material.set_shader_parameter(&"plan", plan)
-	# The ground's bounding box, for the contour lines round it.
-	var image := plan.get_image()
-	if image != null:
-		var used := Rect2(image.get_used_rect())
-		var whole := Vector2(image.get_size())
-		_material.set_shader_parameter(&"ground_min", used.position / whole)
-		_material.set_shader_parameter(&"ground_max", used.end / whole)
 	_map_key = key
 
 
@@ -176,22 +153,12 @@ static func key_for(scene_path: String) -> String:
 
 
 func _draw() -> void:
-	draw_set_transform_matrix(_tilt())
 	# The plate behind the plan (the ground outside the map shows as this).
-	Shapes.smooth_rect(self, Rect2(Vector2.ZERO, WINDOW), Color(0.118, 0.137, 0.157, 0.9))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-## The cluster's turn toward the screen's centre (`hud_shapes.gd` `tilt`):
-## above the middle of the screen, its far edge dips.
-func _tilt() -> Transform2D:
-	return Shapes.tilt(0.0, -Shapes.TILT)
+	draw_rect(Rect2(Vector2.ZERO, WINDOW), GROUND)
 
 
 func _draw_plan() -> void:
-	_plan.draw_set_transform_matrix(_tilt())
 	_plan.draw_rect(Rect2(Vector2.ZERO, WINDOW), Color.WHITE)
-	_plan.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## A world point (x, z) as a point in the window.
@@ -210,7 +177,6 @@ func window_angle(yaw: float) -> float:
 func _draw_icons() -> void:
 	if not visible:
 		return
-	_icons.draw_set_transform_matrix(_tilt())
 	var my_team := client.team_of(client.player_id())
 	for blip: Dictionary in client.radar_blips():
 		var p: Vector3 = blip.position
@@ -235,68 +201,7 @@ func _draw_icons() -> void:
 	if _arrow_shown():
 		_arrow(WINDOW / 2.0, window_angle(_yaw), SELF_ARROW)
 	_draw_ring()
-	_draw_compass()
-	_icons.draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-## The window's thin light frame, brighter along the top, with small corner
-## ticks, and the compass strip's plate under it.
-func _draw_frame() -> void:
-	_frame.draw_set_transform_matrix(_tilt())
-	var rect := Rect2(Vector2.ZERO, WINDOW + Vector2(0, COMPASS_H))
-	Shapes.smooth_rect(_frame, rect, FRAME, false, 1.0)
-	_frame.draw_line(Vector2(0, 1), Vector2(WINDOW.x, 1), Color(1, 1, 1, 0.5), 2.0, true)
-	for x: float in [0.0, WINDOW.x]:
-		var inward := 1.0 if x == 0.0 else -1.0
-		_frame.draw_line(
-			Vector2(x, 3.5), Vector2(x + inward * 12.0, 3.5), Color(1, 1, 1, 0.75), 2.0, true
-		)
-	var strip := Rect2(0.0, WINDOW.y, WINDOW.x, COMPASS_H)
-	Shapes.smooth_rect(_frame, strip, Color(0, 0, 0, 0.62))
-	_frame.draw_line(
-		strip.position, strip.position + Vector2(strip.size.x, 0), Color(1, 1, 1, 0.22), 1.0, true
-	)
-	_frame.draw_set_transform_matrix(Transform2D.IDENTITY)
-
-
-## The compass strip under the window: a tick every 15 degrees, a longer one
-## every 45, the cardinal letters, and our heading marked at its centre.
-func _draw_compass() -> void:
-	var strip := Rect2(0.0, WINDOW.y, WINDOW.x, COMPASS_H)
-	var per_degree := WINDOW.x / COMPASS_SPAN
-	var middle := WINDOW.x / 2.0
-	var first := ceili((_heading - COMPASS_SPAN / 2.0) / 15.0) * 15
-	var last := floori((_heading + COMPASS_SPAN / 2.0) / 15.0) * 15
-	var bottom := strip.end.y - 2.0
-	for degrees in range(first, last + 1, 15):
-		var x := middle + (degrees - _heading) * per_degree
-		# Fade toward the strip's ends.
-		var fade := 1.0 - smoothstep(0.62, 1.0, absf(x - middle) / middle)
-		var bearing := posmod(degrees, 360)
-		var letter: String = (
-			{0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
-			. get(bearing, "")
-		)
-		if letter != "":
-			var cardinal := letter.length() == 1
-			Paint.text_centred(
-				_icons,
-				Paint.LABEL,
-				letter,
-				Vector2(x, bottom - (2.0 if cardinal else 3.0)),
-				14 if cardinal else 12,
-				Color(UiTheme.TEXT, (1.0 if cardinal else 0.88) * fade)
-			)
-			continue
-		_icons.draw_line(
-			Vector2(x, bottom - 8.0),
-			Vector2(x, bottom - 2.0),
-			Color(UiTheme.TEXT, 0.8 * fade),
-			1.0,
-			true
-		)
-	# Our heading: a short bright tick at the top of the strip, pointing in.
-	Shapes.pointer(_icons, Vector2(middle, strip.position.y + 3.0), 6.0, Vector2.DOWN, SELF_ARROW)
+	_icons.draw_rect(Rect2(Vector2.ZERO, WINDOW), FRAME, false, 1.0)
 
 
 ## The objective under our arrow: a hollow ring round the arrow in its
@@ -306,15 +211,15 @@ func _draw_ring() -> void:
 	if _ring_mark.is_empty():
 		return
 	var mark := _ring_mark
-	var ring := Marks.hex_points(WINDOW / 2.0, 15.0)
+	var ring := Marks.hex_points(WINDOW / 2.0, 16.0)
 	ring.append(ring[0])
 	_icons.draw_polyline(ring, Color(0, 0, 0, 0.6), 4.5, true)
 	_icons.draw_polyline(ring, mark[2], 2.2, true)
-	var tag := WINDOW / 2.0 + Vector2(14.0, -14.0)
-	_icons.draw_circle(tag, 7.0, Color(0, 0, 0, 0.8), true, -1.0, true)
+	var tag := WINDOW / 2.0 + Vector2(18.0, -18.0)
+	_icons.draw_circle(tag, 10.0, Color(0, 0, 0, 0.8), true, -1.0, true)
 	if mark[1] != "":
 		Paint.text_centred(
-			_icons, Paint.LABEL, mark[1], tag + Vector2(0, 4.0), 11, mark[2], 0.0, false
+			_icons, Paint.LABEL, mark[1], tag + Vector2(0, 6.0), 16, mark[2], 0.0, false
 		)
 	else:
 		Marks.glyph(_icons, "zone", tag, 0.55, mark[2])
@@ -330,9 +235,8 @@ func _inside(at: Vector2) -> bool:
 
 ## A point held inside the window's edge, for objectives out of view.
 func _held(at: Vector2) -> Vector2:
-	# A little more room at the foot, so a held hexagon clears the compass.
-	var margin := 16.0
-	return at.clamp(Vector2(margin, margin), WINDOW - Vector2(margin, margin + 5.0))
+	var margin := Vector2.ONE * (MARK_R + 4.0)
+	return at.clamp(margin, WINDOW - margin)
 
 
 ## Our arrow: a solid notched arrowhead with a dark rim.
@@ -393,13 +297,19 @@ func _draw_objectives() -> void:
 				[
 					_held(to_window(Vector2(c.x, c.z))),
 					"",
-					_holder_colour(String(hardpoint.holder)),
+					MatchState.hill_colour(String(hardpoint.holder)),
 				]
 			)
 		)
 	for flag: Dictionary in client.domination_info().get("flags", []):
 		var c: Vector3 = flag.center
-		marks.append([_held(to_window(Vector2(c.x, c.z))), String(flag.name), _flag_colour(flag)])
+		marks.append(
+			[
+				_held(to_window(Vector2(c.x, c.z))),
+				String(flag.name),
+				MatchState.flag_marker(flag).fill
+			]
+		)
 	var charge := client.charge_info()
 	for site: Dictionary in charge.get("sites", []):
 		var c: Vector3 = site.center
@@ -423,7 +333,7 @@ func _draw_objectives() -> void:
 ## Pushes markers apart until none overlaps another (those held at the
 ## window's edge pile up there), keeping them inside the window.
 func _spread(marks: Array) -> void:
-	var spacing := 24.0
+	var spacing := MARK_R * 2.0 + 2.0
 	for _pass in 4:
 		for i in marks.size():
 			for j in range(i + 1, marks.size()):
@@ -438,32 +348,6 @@ func _spread(marks: Array) -> void:
 				marks[j][0] = _held(b + move)
 
 
-func _holder_colour(holder: String) -> Color:
-	match holder:
-		"ally":
-			return TeamColours.ally
-		"enemy":
-			return TeamColours.enemy
-	return UiTheme.NEUTRAL
-
-
-## A Domination flag's colour, as its marker and row show it: flashing
-## between the sides twice a second while contested.
-func _flag_colour(flag: Dictionary) -> Color:
-	if flag.get("contested", false):
-		var flash := fmod(Time.get_ticks_msec() / 500.0, 1.0) < 0.5
-		return TeamColours.ally if flash else TeamColours.enemy
-	return _side_colour(flag.owner)
-
-
-func _side_colour(side: String) -> Color:
-	return (
-		TeamColours.ally
-		if side == "ally"
-		else (TeamColours.enemy if side == "enemy" else UiTheme.NEUTRAL)
-	)
-
-
 ## An objective: a pointy-topped hexagon in its holder's colour with a light
 ## rim, and its letter (or a zone's chevrons).
 func _hex(at: Vector2, letter: String, colour: Color) -> void:
@@ -472,4 +356,4 @@ func _hex(at: Vector2, letter: String, colour: Color) -> void:
 		marker.letter = letter
 	else:
 		marker.glyph = "zone"
-	Marks.badge(_icons, at, marker, 10.5, 0.7)
+	Marks.badge(_icons, at, marker, MARK_R, 0.8)

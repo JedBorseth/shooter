@@ -1,21 +1,22 @@
 extends SceneTree
 ## Captures the screens around the action in a match, filled with made-up
-## data over a still of the game, for design review: the scoreboard in team,
-## round, and free-for-all modes, the countdown, the result banners with the
-## team strip and match bonus, the results board with the match report, and
-## the round and call banners. Fast: no match runs.
+## data over a still of the game, for design review: the match bar in each
+## mode, the scoreboard in team and round modes, the countdown, the result
+## banners with the team strip, the results board, the calls, the medals, the
+## death card, and the killcams. Fast: no match runs.
 ## Needs a GPU and a display (or Xvfb). BACKDROP is a 1600x900 still (a
 ## `clean` capture from `capture_ui.gd`); without it a dark fill stands in.
 ##   CAPTURE_DIR=/path/to/out BACKDROP=/path/to/still.png godot --path godot \
 ##     --resolution 1600x900 --audio-driver Dummy --script res://tests/capture_match_flow.gd
 
 const Scoreboard := preload("res://scripts/net/scoreboard.gd")
+const ScoreBlock := preload("res://scripts/net/score_block.gd")
 const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
-const NAMES := ["Hollis", "Bot 2", "Player", "Bot 4", "Marlow", "Bot 6"]
-const ENEMIES := ["Bot 1", "Okafor", "Bot 3", "Reyes", "Bot 5", "Lindqvist"]
+const NAMES := ["Hollis", "Bot 2", "Player", "Marlow"]
+const ENEMIES := ["Bot 1", "Okafor", "Lindqvist", "Reyes"]
 
 var _out := OS.get_environment("CAPTURE_DIR")
 var _layer: CanvasLayer
@@ -34,6 +35,7 @@ func _run() -> void:
 	_layer = CanvasLayer.new()
 	root.add_child(_layer)
 	_backdrop()
+	await _bars()
 	await _boards()
 	await _banners()
 	await _results()
@@ -61,54 +63,105 @@ func _piece(script: GDScript) -> Control:
 	return piece
 
 
-func _team_rows(names: Array, me: int, out: Array, wide := false) -> Array:
+func _team_rows(names: Array, me: int, out: Array, wide: bool) -> Array:
 	var rows := []
 	for i in names.size():
 		var bot := String(names[i]).begins_with("Bot")
-		var score := 1450 - i * 210
-		var cells := [names[i], str(score), str(12 - i * 2), str(4 + i)]
+		var cells := [names[i], str(3450 - i * 610), str(24 - i * 4), str(11 + i)]
 		if wide:
 			cells.append(str((7 - i) % 3))
 			cells.append(str(i % 2))
-		cells.append("—" if bot else str([24, 61, 142, 33, 230, 18][i]))
-		rows.append({"cells": cells, "me": i == me, "faint": i in out, "tag": "BOT" if bot else ""})
+		else:
+			cells.append("1:%02d" % (48 - i * 11))
+		cells.append("—" if bot else str([24, 61, 142, 230][i]))
+		rows.append({"cells": cells, "me": i == me, "faint": i in out, "tag": ""})
 	return rows
 
 
 func _sections(wide: bool, out_ours: Array, out_theirs: Array) -> Array:
-	var headings := ["Name", "Score", "Kills", "Deaths", "Ping"]
+	var headings := ["Name", "Score", "Kills", "Deaths", "Time", "Ping"]
 	if wide:
 		headings = ["Name", "Score", "Kills", "Deaths", "Plants", "Defuses", "Ping"]
 	return [
 		{
 			"name": "Your team",
-			"score": "4" if wide else "62",
+			"score": "4" if wide else "212",
 			"colour": TeamColours.ally,
-			"team": 0,
 			"headings": headings,
 			"rows": _team_rows(NAMES, 2, out_ours, wide),
 		},
 		{
 			"name": "Enemy",
-			"score": "3" if wide else "57",
+			"score": "3" if wide else "187",
 			"colour": TeamColours.enemy,
-			"team": 1,
 			"headings": headings,
 			"rows": _team_rows(ENEMIES, -1, out_theirs, wide),
 		},
 	]
 
 
+## The match bar in each mode's states.
+func _bars() -> void:
+	var bar: Control = _piece(ScoreBlock)
+	var state := {
+		"clock": "3:12",
+		"urgent": false,
+		"quiet": false,
+		"paused": false,
+		"ours": 148,
+		"theirs": 121,
+		"limit": 250,
+		"objective": {},
+	}
+	var mine := TeamColours.ally
+	var theirs := TeamColours.enemy
+	var hills := {
+		"bar_01_hill_open": ["Open", Color(1, 1, 1, 0.2), "0:48", false],
+		"bar_02_hill_held": ["Holding", mine, "0:33", false],
+		"bar_03_hill_next": ["Next: Tank Farm", theirs, "0:08", true],
+	}
+	for name: String in hills:
+		var hill: Array = hills[name]
+		state.objective = {
+			"kind": "hill", "words": hill[0], "fill": hill[1], "time": hill[2], "warn": hill[3]
+		}
+		state.paused = name == "bar_02_hill_held"
+		bar.show_match(state.duplicate(true))
+		await _shot(name)
+	state.objective = {
+		"kind": "round",
+		"ours": [3, 4],
+		"theirs": [2, 4],
+		"words": "Attack",
+		"colour": UiTheme.TEXT,
+		"site": "",
+	}
+	state.ours = 4
+	state.theirs = 3
+	state.limit = 6
+	state.clock = "1:07"
+	bar.show_match(state.duplicate(true))
+	await _shot("bar_04_round")
+	state.clock = "0:21"
+	state.urgent = true
+	state.objective.words = "Bomb"
+	state.objective.site = "B"
+	state.objective.colour = theirs
+	bar.show_match(state.duplicate(true))
+	await _shot("bar_05_round_planted")
+	bar.queue_free()
+
+
 func _boards() -> void:
 	var board: Control = _piece(Scoreboard)
-	board.title = "TEAM DEATHMATCH  ·  FIRST TO 75 KILLS"
-	board.clock = "6:48"
+	board.title = "HARDPOINT  ·  First to 250 points"
+	board.clock = "3:12"
 	board.sections = _sections(false, [], [])
 	await _seconds(0.6)
-	await _shot("board_01_tdm")
-	board.title = "SEARCH AND DESTROY  ·  ROUND 8"
-	board.clock = "1:48"
-	board.sections = _sections(true, [1, 4], [0, 2, 3])
+	await _shot("board_01_hardpoint")
+	board.title = "SEARCH AND DESTROY  ·  Round 8"
+	board.clock = "1:07"
+	board.sections = _sections(true, [1], [0, 2])
 	await _frames(3)
 	await _shot("board_02_snd")
 	board.queue_free()
@@ -117,16 +170,13 @@ func _boards() -> void:
 func _banners() -> void:
 	var banner: Control = _piece(MatchBanner)
 	banner.countdown = 2.6
-	banner.countdown_mode = "Team Deathmatch"
-	banner.countdown_objective = "Eliminate the enemy team  ·  first to 75 kills"
+	banner.countdown_mode = "Hardpoint"
+	banner.countdown_objective = "Hold the hill to score  ·  first to 250"
 	await _frames(3)
 	await _shot("banner_01_countdown")
-	banner.countdown = 2.93
-	await _frames(2)
-	await _shot("banner_01b_countdown_pop")
 	banner.countdown = 4.4
-	banner.countdown_mode = "Round 3  ·  Attacking"
-	banner.countdown_objective = "Plant the charge at a site"
+	banner.countdown_mode = "Round 3  ·  Attack"
+	banner.countdown_objective = "Plant the bomb at A or B"
 	await _frames(2)
 	await _shot("banner_02_round_countdown")
 	banner.countdown = 0.0
@@ -134,14 +184,14 @@ func _banners() -> void:
 	banner.detail = "Enemies eliminated"
 	banner.colour = TeamColours.ally
 	banner.strip = {
-		"goal": "First to 4 rounds",
-		"left": {"name": "Your team", "score": 3, "team": 0, "colour": TeamColours.ally},
-		"right": {"name": "Enemy", "score": 2, "team": 1, "colour": TeamColours.enemy},
+		"goal": "First to 6 rounds",
+		"left": {"name": "Your team", "score": 3, "colour": TeamColours.ally},
+		"right": {"name": "Enemy", "score": 2, "colour": TeamColours.enemy},
 	}
 	await _seconds(1.0)
 	await _shot("banner_03_round_won")
 	banner.title = "ROUND LOST"
-	banner.detail = "The charge went off"
+	banner.detail = "The bomb went off"
 	banner.colour = TeamColours.enemy
 	await _seconds(1.0)
 	await _shot("banner_04_round_lost")
@@ -150,68 +200,55 @@ func _banners() -> void:
 	banner.callout = "HALFTIME"
 	banner.callout_detail = "Switching sides"
 	banner.callout_colour = UiTheme.TEXT
-	await _seconds(1.0)
-	await _shot("banner_05_callout")
-	banner.callout = "OVERTIME"
-	banner.callout_detail = "Break the tie"
-	banner.callout_colour = UiTheme.ACCENT
-	await _seconds(0.12)
-	await _shot("banner_06_callout_intro")
+	await _seconds(0.6)
+	await _shot("banner_05_halftime")
 	banner.queue_free()
+	# A medal, its name, and the points by the crosshair.
+	var feed: Control = _piece(load("res://scripts/score_feed.gd"))
+	var sound := AudioStreamPlayer.new()
+	sound.name = "MedalSound"
+	feed.add_child(sound)
+	await _frames(2)
+	feed.call("add_award", 100, "Kill", false)
+	feed.call("add_award", 50, "Double Kill", true)
+	await _seconds(0.5)
+	await _shot("medal_01_double_kill")
+	feed.queue_free()
 
 
 func _results() -> void:
-	var board: Control = _piece(Scoreboard)
-	board.visible = false
 	var banner: Control = _piece(MatchBanner)
 	var strip := {
-		"goal": "First to 75",
-		"left": {"name": "Your team", "score": 75, "team": 0, "colour": TeamColours.ally},
-		"right": {"name": "Enemy", "score": 61, "team": 1, "colour": TeamColours.enemy},
+		"goal": "First to 250",
+		"left": {"name": "Your team", "score": 250, "colour": TeamColours.ally},
+		"right": {"name": "Enemy", "score": 187, "colour": TeamColours.enemy},
 	}
-	banner.banner_y = 0.09
 	banner.title = "VICTORY"
 	banner.plate = UiTheme.VICTORY
 	banner.colour = TeamColours.ally
 	banner.detail = "Score limit reached"
 	banner.footnote = "Next match  0:24"
 	banner.strip = strip
-	await _seconds(0.16)
-	await _shot("result_01_victory_intro")
 	await _seconds(1.4)
-	await _shot("result_02_victory_strip")
+	await _shot("result_01_victory")
 	banner.title = "DEFEAT"
 	banner.plate = UiTheme.DEFEAT
 	banner.colour = TeamColours.enemy
 	banner.detail = "Time limit reached"
-	strip.left.score = 37
-	strip.right.score = 52
-	banner.strip = {}
-	await _frames(2)
+	strip = strip.duplicate(true)
+	strip.left.score = 137
+	strip.right.score = 152
 	banner.strip = strip
-	await _seconds(1.6)
-	await _shot("result_03_defeat_strip")
-	banner.title = "DRAW"
-	banner.plate = Color.TRANSPARENT
-	banner.colour = UiTheme.TEXT
-	banner.detail = "Time limit reached"
-	strip.left.score = 40
-	strip.right.score = 40
-	await _seconds(1.2)
-	await _shot("result_04_draw")
-	# The results board under the banner, with the match report.
-	banner.title = "VICTORY"
-	banner.plate = UiTheme.VICTORY
-	banner.colour = TeamColours.ally
-	banner.detail = "Score limit reached"
+	await _seconds(1.0)
+	await _shot("result_02_defeat")
+	# The results board under the banner.
+	var board: Control = _piece(Scoreboard)
 	banner.strip = {}
-	board.visible = true
-	board.top = 214.0
-	board.title = "TEAM DEATHMATCH  ·  FIRST TO 75 KILLS"
+	board.top = 196.0
+	board.title = "HARDPOINT  ·  First to 250 points"
 	board.sections = _sections(false, [], [])
-	await _frames(2)
 	await _seconds(0.9)
-	await _shot("result_05_board")
+	await _shot("result_03_board")
 
 
 ## The death card, then the killcams: the match's last kill, and a round's.
@@ -224,7 +261,6 @@ func _deaths() -> void:
 	card.dead = true
 	card.killer = "Okafor"
 	card.killer_colour = TeamColours.enemy
-	card.killer_team = 1
 	card.killer_weapon = "ak47"
 	card.respawn_total = 5.0
 	card.respawn_left = 2.4
@@ -254,10 +290,8 @@ func _deaths() -> void:
 			}
 		)
 	)
-	await _frames(1)
-	await _shot("killcam_01_cut")
 	await _seconds(0.8)
-	await _shot("killcam_02_final")
+	await _shot("killcam_01_final")
 	cam.set("preview", {})
 	await _frames(2)
 	(
@@ -281,7 +315,7 @@ func _deaths() -> void:
 		)
 	)
 	await _seconds(0.8)
-	await _shot("killcam_03_round")
+	await _shot("killcam_02_round")
 	cam.queue_free()
 
 

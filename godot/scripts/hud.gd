@@ -1,56 +1,24 @@
 extends CanvasLayer
-## Heads-up display: crosshair, hit markers and sounds, score popups and
-## medals, the weapon and ammo cluster with low-ammo warnings, health, damage
-## feedback, the scope overlay, pickup prompts, the death card, the controls
-## legend, and the frame-rate counter.
+## Heads-up display: crosshair, hit markers and sounds, points and medals, the
+## weapon cluster, health, damage feedback, the scope overlay, prompts, the
+## death card, and the frame-rate counter.
 ##
 ## Layout: health bottom left (`hud_vitals.gd`), the weapon cluster bottom
 ## right (`hud_weapon.gd`), prompts under the crosshair and the death card in
-## the lower third (`hud_centre.gd`), your score top left (`score_feed.gd`),
-## and the frame rate top right. Match HUDs add their own pieces on top and
-## tell this one who killed us (`set_killer`).
+## the lower third (`hud_centre.gd`), and the frame rate top right. Match HUDs
+## add their own pieces and tell this one who killed us (`set_killer`).
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-
-## Seconds the controls legend stays up after the first spawn; F1 toggles it.
-const CONTROLS_TIME := 14.0
-
-## The controls legend by default: "action:Label" pairs. `move` shows the four
-## movement keys; `weapon_1` shows both weapon keys.
-const DEFAULT_CONTROLS := [
-	"move:Move",
-	"sprint:Sprint",
-	"crouch:Crouch / slide",
-	"prone:Prone",
-	"jump:Jump",
-	"fire:Fire",
-	"aim:Aim",
-	"reload:Reload",
-	"melee:Knife",
-	"lethal:Frag",
-	"tactical:Tactical",
-	"weapon_1:Switch weapon",
-	"interact:Interact",
-	"refill_ammo:Refill ammo",
-	"pause:Menu",
-	"toggle_controls:Hide controls",
-]
 
 ## Seconds the death card shows in a mode without respawns, before its
 ## spectating takes over (`net/snd_hud.gd` waits 1.5 s).
 const SND_CARD_SECONDS := 1.45
 
 @export var player_path: NodePath
-## Replaces the controls legend ("action:Label" pairs), for levels whose
-## controls differ.
-@export var controls: PackedStringArray = []
-
-var _controls_left := CONTROLS_TIME
 ## Seconds since we died (0 while alive).
 var _dead_time := 0.0
-var _controls_forced := false
 ## The longest respawn wait seen this death, to fill the respawn bar.
 var _respawn_total := 0.0
 ## The layer the crosshair draws on, over objective markers.
@@ -90,13 +58,10 @@ func _ready() -> void:
 	_health.player = _player
 	_weapon.player = _player
 	_add_grenade_danger()
-	Settings.fit_hud(_health, true)
+	Settings.fit_hud(_health)
 	Settings.fit_hud(_weapon)
 	Settings.fit_hud(_centre)
 	Settings.fit_hud(_score_feed)
-	# The health ring draws after the weapon cluster, so the cluster's corner
-	# shade does not dim its number.
-	move_child(_health, _weapon.get_index())
 	# The crosshair and hit markers sit above everything else drawn over the
 	# world, objective markers included (they are on layer 4). The damage
 	# overlay stays under the HUD, so its tint never dims the numbers.
@@ -126,12 +91,6 @@ func _make_head_sound() -> AudioStreamPlayer:
 	return player
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_controls"):
-		_controls_forced = not _legend_showing()
-		_controls_left = 0.0
-
-
 ## Names who killed us on the death card, with their colour, weapon key, and
 ## the kill feed's name for what did it ("Knife", "Frag", …); `self_kill`
 ## when we killed ourselves (match HUDs call this when the kill is reported).
@@ -145,14 +104,7 @@ func set_killer(
 	_centre.killer_self = self_kill
 
 
-## Names the player we just killed on the "Killed" plate (match HUDs call
-## this when they see our kill).
-func show_victim(victim_name: String, colour: Color) -> void:
-	_centre.show_victim(victim_name, colour)
-
-
 func _on_respawned() -> void:
-	_controls_left = 0.0
 	set_killer("", TeamColours.enemy)
 	_centre.fell = false
 
@@ -183,22 +135,12 @@ func _marker(marker: String) -> AudioStream:
 	return _markers[marker]
 
 
-func _legend_showing() -> bool:
-	return _controls_forced or _controls_left > 0.0
-
-
 func _process(delta: float) -> void:
 	if _player == null:
 		return
 	_readout.visible = Settings.show_fps
 	if _readout.visible:
 		_readout.text = "%d FPS" % Engine.get_frames_per_second()
-
-	_controls_left = maxf(_controls_left - delta, 0.0)
-	var legend_target := 1.0 if _legend_showing() else 0.0
-	_centre.legend_alpha = move_toward(_centre.legend_alpha, legend_target, delta * 3.0)
-	if _centre.legend_alpha > 0.0:
-		_centre.legend = _legend(_player.using_gamepad())
 
 	# A killcam draws its own overlay: the HUD steps aside (the killer's
 	# scope still shows, from `scope_amount`).
@@ -221,16 +163,14 @@ func _process(delta: float) -> void:
 	var reserve := _player.reserve()
 	var low := magazine <= _player.low_ammo_threshold()
 
+	# Only what the player can act on: the plate dims while reloading, which is
+	# all that needs saying.
 	var warning := {}
-	if alive and not scoped:
-		if _player.is_reloading():
-			warning = {"text": "RELOADING", "colour": UiTheme.TEXT_DIM, "steady": true}
-		elif magazine == 0 and reserve == 0:
-			warning = {"text": "NO AMMO", "colour": UiTheme.HARM}
+	if alive and not scoped and not _player.is_reloading():
+		if magazine == 0 and reserve == 0:
+			warning = {"text": "NO AMMO", "colour": UiTheme.HARM.lightened(0.25)}
 		elif low and reserve > 0:
-			warning = Paint.split_key("[%s] RELOAD" % Settings.prompt_key(&"reload"), UiTheme.TEXT)
-		elif low:
-			warning = {"text": "LOW AMMO", "colour": UiTheme.READY}
+			warning = Paint.split_key("[%s] Reload" % Settings.prompt_key(&"reload"), UiTheme.TEXT)
 	_centre.warning = warning
 
 	var prompt := _player.interact_prompt()
@@ -283,43 +223,3 @@ func _match_ended() -> bool:
 		return false
 	var info: Dictionary = client.call(&"match_info")
 	return String(info.get("phase", "")) == "ended"
-
-
-## The legend's [key, label] pairs for the current device.
-func _legend(gamepad: bool) -> Array:
-	var pairs := []
-	for entry in controls if not controls.is_empty() else PackedStringArray(DEFAULT_CONTROLS):
-		var action := entry.get_slice(":", 0)
-		var label := entry.get_slice(":", 1)
-		# The ammo refill is the Testing Area's alone (off online).
-		if action == "refill_ammo" and not _player.get(&"allow_refill"):
-			continue
-		var key := ""
-		match action:
-			"move":
-				key = (
-					"pad:stick_l"
-					if gamepad
-					else _keys([&"move_forward", &"move_left", &"move_back", &"move_right"], "")
-				)
-			"weapon_1":
-				key = (
-					Settings.key_label(&"weapon_next", true)
-					if gamepad
-					else _keys([&"weapon_1", &"weapon_2"], "/")
-				)
-			_:
-				key = Settings.key_label(StringName(action), gamepad)
-		if key == "?":
-			continue
-		pairs.append([key, label])
-	if gamepad:
-		pairs.insert(1, ["pad:stick_r", "Look"])
-	return pairs
-
-
-func _keys(actions: Array, separator: String) -> String:
-	var keys := PackedStringArray()
-	for action: StringName in actions:
-		keys.append(Settings.key_label(action))
-	return separator.join(keys)

@@ -1,17 +1,12 @@
 extends CanvasLayer
-## Search and Destroy HUD, added by `Net` beside the Team Deathmatch HUD
-## (which keeps the score bar, kill feed, scoreboard, and loadout menu). It
-## stays hidden in other modes. It shows:
+## Search and Destroy HUD, added by `Net` beside the match HUD (which keeps
+## the match bar with who is alive, the kill feed, the scoreboard, and the class
+## menu). It stays hidden in other modes. It shows:
 ##
-## - who is still alive on each team, as Black Ops 3 shows it: a row per
-##   team under the minimap (ours first), a square in the team's colour with
-##   a figure, the count, and ALIVE, and under them whether we attack or
-##   defend (the round number is beside the clock, in the score block);
 ## - the round banners: the freeze before each round, and the round's result;
 ## - spectating: once we die, a camera follows a living teammate over the
-##   shoulder until the next round, and the lower centre says so: SPECTATING
-##   over their name on a dark plate, and the key for the next teammate under
-##   it. Fire switches to the next teammate.
+##   shoulder until the next round, with their name and the key for the next
+##   teammate in the lower centre. Fire switches to the next teammate.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const MenuStyle := preload("res://scripts/ui/menu_style.gd")
@@ -19,7 +14,6 @@ const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const HudCentre := preload("res://scripts/hud_centre.gd")
-const Marks := preload("res://scripts/ui/objective_marks.gd")
 const MatchResults := preload("res://scripts/net/match_results.gd")
 
 ## Seconds after dying before the camera moves to a teammate.
@@ -36,12 +30,8 @@ var player: FpsPlayer
 var _root: Control
 ## Round banners (`match_banner.gd`).
 var _overlay: Control
-## The alive rows and the spectating plate, drawn.
-var _rows: Control
-## [alive, total] for our team and theirs.
-var _alive := [[0, 0], [0, 0]]
-## "ATTACKING" or "DEFENDING" under the rows; empty outside a round.
-var _side := ""
+## The spectating plate, drawn.
+var _plate: Control
 ## Who we watch, and the line under their name ("" while not spectating).
 var _watching := ""
 var _watch_hint := ""
@@ -80,11 +70,11 @@ func _process(delta: float) -> void:
 	var round := client.round_info()
 	var playing: bool = info.phase == "playing"
 	var has_round: bool = round.number > 0
-	_side = {"attack": "ATTACKING", "defend": "DEFENDING"}.get(info.side, "")
-	_count_alive(info)
 	_update_banner(round, playing)
+	var shown := [_watching, _watch_hint]
 	_update_spectating(delta, playing and has_round)
-	_rows.queue_redraw()
+	if shown != [_watching, _watch_hint]:
+		_plate.queue_redraw()
 
 
 func _active() -> bool:
@@ -111,9 +101,9 @@ func _update_banner(round: Dictionary, playing: bool) -> void:
 					"Round %d  ·  %s" % [round.number, "Attack" if round.attacking else "Defend"]
 				)
 				_overlay.countdown_objective = (
-					"Plant the charge at a site"
+					"Plant the bomb at A or B"
 					if round.attacking
-					else "Stop the plant, or defuse the charge"
+					else "Stop the plant, or defuse the bomb"
 				)
 			"over":
 				var won: bool = round.winner == client.match_info().my_team
@@ -129,144 +119,48 @@ func _reason_text(round: Dictionary, won: bool) -> String:
 		"time":
 			return "Time ran out" + ("" if won else " on the attack")
 		"detonated":
-			return "The charge went off"
+			return "The bomb went off"
 		"defused":
-			return "The charge was defused"
+			return "The bomb was defused"
 	return "Enemies eliminated" if won else "Your team was eliminated"
 
 
-# --- Alive pips ---------------------------------------------------------------
+# --- The spectating plate ------------------------------------------------------
 
 
-func _count_alive(info: Dictionary) -> void:
-	_alive = [[0, 0], [0, 0]]
-	# No team yet (my_team -1) leaves both rows at nothing.
-	if info.my_team < 0 or info.my_team > 1:
+## In the lower centre, clear of the watched player's fight: who we watch, and
+## the key for the next one.
+func _draw_plate() -> void:
+	if _watching == "" and _watch_hint == "":
 		return
-	for i in 2:
-		var team: int = info.my_team if i == 0 else 1 - info.my_team
-		_alive[i] = [info.alive[team], info.players[team]]
-
-
-## Under the minimap: a row per team, ours first, and whether we attack or
-## defend under them; and while spectating, the plate in the lower centre.
-func _draw_rows() -> void:
-	var ui := _rows.size.y / 900.0
-	_rows.draw_set_transform_matrix(Marks.row_slope(ui))
-	if _alive[0][1] + _alive[1][1] > 0 and Marks.rows_shown(_rows):
-		for i in 2:
-			var at := Vector2(44.0, 246.0 + i * 30.0) * ui
-			_draw_alive_row(at, i == 0, int(_alive[i][0]), ui)
-		if _side != "":
-			var side_w := Paint.text_width(Paint.LABEL, _side, int(14 * ui), 1.5 * ui)
-			Marks.row_plate(
-				_rows,
-				Rect2(Vector2(44.0, 307.0) * ui, Vector2(0.0, 23.0 * ui)),
-				48.0 * ui + side_w,
-				ui
-			)
-			Paint.text(
-				_rows,
-				Paint.LABEL,
-				_side,
-				Vector2(48.0, 324.0) * ui,
-				int(14 * ui),
-				Color(UiTheme.TEXT, 0.85),
-				1.5 * ui
-			)
-	_rows.draw_set_transform_matrix(Transform2D.IDENTITY)
-	if _watching != "" or _watch_hint != "":
-		_draw_spectating(ui)
-
-
-func _draw_alive_row(at: Vector2, ours: bool, alive: int, ui: float) -> void:
-	var colour := TeamColours.of(ours)
-	var row_h := 26.0 * ui
-	var words := Paint.text_width(Paint.LABEL, "ALIVE", int(15 * ui), 1.0)
-	Marks.row_plate(_rows, Rect2(at, Vector2(0.0, row_h)), at.x + 58.0 * ui + words, ui)
-	var square := Rect2(at + Vector2(2.0, 2.0) * ui, Vector2(22.0, 22.0) * ui)
-	_rows.draw_rect(square, colour if alive > 0 else Color(colour.darkened(0.5), 0.8))
-	# A figure: head and shoulders.
-	var c := square.get_center()
-	_rows.draw_circle(c + Vector2(0, -3.5) * ui, 3.6 * ui, UiTheme.INK, true, -1.0, true)
-	(
-		_rows
-		. draw_colored_polygon(
-			PackedVector2Array(
-				[
-					c + Vector2(-6.5, 8.0) * ui,
-					c + Vector2(-4.0, 1.5) * ui,
-					c + Vector2(4.0, 1.5) * ui,
-					c + Vector2(6.5, 8.0) * ui,
-				]
-			),
-			UiTheme.INK
-		)
-	)
-	var baseline := at.y + row_h / 2.0 + 6.5 * ui
-	Paint.text(
-		_rows,
-		Paint.DISPLAY,
-		str(alive),
-		Vector2(square.end.x + 10.0 * ui, baseline),
-		int(18 * ui),
-		UiTheme.TEXT
-	)
-	Paint.text(
-		_rows,
-		Paint.LABEL,
-		"ALIVE",
-		Vector2(square.end.x + 34.0 * ui, baseline - 1.0 * ui),
-		int(15 * ui),
-		Color(UiTheme.TEXT, 0.9),
-		1.0
-	)
-
-
-## Spectating, in the lower centre: SPECTATING, the teammate's name on a dark
-## plate, and the key for the next one under it.
-func _draw_spectating(ui: float) -> void:
-	var centre_x := _rows.size.x / 2.0
-	var top := _rows.size.y * 0.74
-	# SPECTATING on a tab atop the name plate, so it holds over the watched
-	# soldier behind it.
-	var label_w := Paint.text_width(Paint.LABEL, "SPECTATING", int(16 * ui), 1.5 * ui)
-	_rows.draw_rect(
-		Rect2(
-			centre_x - label_w / 2.0 - 12.0 * ui, top - 18.0 * ui, label_w + 24.0 * ui, 28.0 * ui
-		),
-		Color(0, 0, 0, 0.72)
-	)
+	var centre_x := roundf(_plate.size.x / 2.0)
+	var top := _plate.size.y - 132.0
+	var name := _watching if _watching != "" else "Back next round"
+	var width := maxf(260.0, Paint.text_width(Paint.LABEL, name, 26) + 48.0)
+	var plate := Rect2(centre_x - width / 2.0, top, width, 64.0)
+	_plate.draw_rect(plate, Color(0.02, 0.026, 0.034, 0.8))
 	Paint.text_centred(
-		_rows,
+		_plate,
 		Paint.LABEL,
 		"SPECTATING",
-		Vector2(centre_x, top),
-		int(16 * ui),
-		UiTheme.TEXT,
-		1.5 * ui
+		Vector2(centre_x, top + 22.0),
+		17,
+		UiTheme.TEXT_DIM,
+		0.0,
+		false
 	)
-	var name := _watching if _watching != "" else "Back next round"
-	var name_w := Paint.text_width(Paint.LABEL, name, int(21 * ui))
-	var plate := Rect2(
-		centre_x - maxf(260.0 * ui, name_w + 40.0 * ui) / 2.0,
-		top + 10.0 * ui,
-		maxf(260.0 * ui, name_w + 40.0 * ui),
-		34.0 * ui
-	)
-	_rows.draw_rect(plate, Color(0, 0, 0, 0.72))
 	Paint.text_centred(
-		_rows,
+		_plate,
 		Paint.LABEL,
 		name,
-		Vector2(centre_x, plate.end.y - 10.0 * ui),
-		int(21 * ui),
-		UiTheme.TEXT if _watching != "" else Color(UiTheme.TEXT, 0.75)
+		Vector2(centre_x, top + 51.0),
+		26,
+		TeamColours.ally if _watching != "" else UiTheme.TEXT,
+		0.0,
+		false
 	)
 	if _watch_hint.strip_edges() != "":
-		HudCentre.draw_prompt(
-			_rows, {"text": _watch_hint}, centre_x, plate.end.y + 34.0 * ui, int(16 * ui)
-		)
+		HudCentre.draw_prompt(_plate, {"text": _watch_hint}, centre_x, plate.end.y + 32.0, 18)
 
 
 # --- Spectating -----------------------------------------------------------------
@@ -390,12 +284,11 @@ func _build() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# Who is alive on each side, under the minimap, and the spectating plate.
-	_rows = Control.new()
-	_rows.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rows.draw.connect(_draw_rows)
-	_root.add_child(_rows)
+	_plate = Control.new()
+	_plate.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.draw.connect(_draw_plate)
+	_root.add_child(_plate)
 
 	_overlay = Control.new()
 	_overlay.set_script(MatchBanner)

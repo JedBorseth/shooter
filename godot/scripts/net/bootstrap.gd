@@ -403,19 +403,17 @@ func _attach_client(
 	tdm_hud.set("client", client)
 	tdm_hud.set("player", player)
 	main.add_child(tdm_hud)
-	# The minimap, top left; it moves the score block down under itself.
+	# The minimap, top left.
 	var minimap := Control.new()
 	minimap.name = "Minimap"
 	minimap.set_script(load(MINIMAP_SCRIPT))
 	minimap.set("client", client)
 	minimap.set("player", player)
-	minimap.set("score_block", tdm_hud.find_child("ScoreBlock", true, false))
 	tdm_hud.add_child(minimap)
 	# The corner pieces follow the HUD size and opacity settings.
-	for piece: Control in [
-		minimap, tdm_hud.find_child("ScoreBlock", true, false), tdm_hud.get("_feed")
-	]:
-		Settings.fit_hud(piece)
+	Settings.fit_hud(minimap)
+	Settings.fit_hud(tdm_hud.get("_feed"))
+	Settings.fit_hud(tdm_hud.find_child("ScoreBlock", true, false))
 	# Under the match HUD's own pieces, so its menus and scoreboard cover it.
 	tdm_hud.move_child(minimap, 0)
 	# Match stings: start, result, time warning, and rounds.

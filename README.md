@@ -160,7 +160,7 @@ The server also ships as a Linux zip, as `shooter-launcher serve`, and as a Dock
 | Scoreboard (hold) | Tab |
 | Chat / team chat | Enter / Y |
 | Pause menu | Esc |
-| Controls legend / netcode overlay / hitbox overlay (debug builds) | F1 / F3 / F4 |
+| Netcode overlay / hitbox overlay (debug builds) | F3 / F4 |
 | Refill ammo (Testing Area) | T |
 
 On a ladder, walk into it to climb, W and S to go up and down, crouch to slide down, and jump to let go.

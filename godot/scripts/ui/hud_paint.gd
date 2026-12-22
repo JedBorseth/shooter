@@ -371,11 +371,7 @@ static func prompt(
 	var widths: Array[float] = []
 	var total := 0.0
 	for part: Array in parts:
-		var width := (
-			cap_width(part[1], cap_h)
-			if part[0]
-			else text_width(LABEL, part[1], text_size, _tracking(part[1]))
-		)
+		var width := cap_width(part[1], cap_h) if part[0] else text_width(LABEL, part[1], text_size)
 		widths.append(width)
 		total += width
 	total += gap * maxi(parts.size() - 1, 0)
@@ -390,15 +386,7 @@ static func prompt(
 		if parts[i][0]:
 			key_cap(item, parts[i][1], Vector2(left, baseline - cap_h + 5.0), cap_h, alpha)
 		else:
-			text(
-				item,
-				LABEL,
-				parts[i][1],
-				Vector2(left, baseline),
-				text_size,
-				colour,
-				_tracking(parts[i][1])
-			)
+			text(item, LABEL, parts[i][1], Vector2(left, baseline), text_size, colour)
 		left += widths[i] + gap
 
 
@@ -458,9 +446,3 @@ static func canister(item: CanvasItem, at: Vector2, size: float, colour: Color, 
 		maxf(size * 0.05, 1.2),
 		true
 	)
-
-
-## Letter-spacing for a prompt's words: caps are tracked a pixel, mixed-case
-## sentences are not (Black Ops 3 tracks only its caps).
-static func _tracking(words: String) -> float:
-	return 1.0 if words == words.to_upper() else 0.0

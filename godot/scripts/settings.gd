@@ -102,9 +102,7 @@ const BUTTON_PROMPTS: Array[String] = ["Auto", "Xbox", "PlayStation"]
 ## Actions that keep both devices' bindings whichever is chosen: a way back to
 ## the menu from either, and typing, which needs the keyboard. `ui_*` actions
 ## (menu navigation) also keep both.
-const SHARED_ACTIONS: Array[StringName] = [
-	&"pause", &"chat", &"team_chat", &"toggle_controls", &"debug_hitboxes"
-]
+const SHARED_ACTIONS: Array[StringName] = [&"pause", &"chat", &"team_chat", &"debug_hitboxes"]
 
 ## Actions the player can rebind, with their names in the menu. Only keyboard
 ## and mouse bindings change; gamepad bindings stay as they are.
@@ -131,7 +129,6 @@ const REBINDABLE := {
 	&"scoreboard": "Scoreboard",
 	&"chat": "Chat",
 	&"team_chat": "Team chat",
-	&"toggle_controls": "Show controls",
 	&"refill_ammo": "Refill ammo (Testing Area)",
 }
 

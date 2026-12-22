@@ -2,75 +2,46 @@ extends Node3D
 ## Domination on the client, added by `Net` when joining a server. It shows
 ## nothing unless the server plays Domination (`NetClient.domination_info`).
 ##
-## - In the world: each flag's circle as a glowing ring on the ground (a
-##   decal, so it follows ramps and steps) and a low wall of light around it
-##   that fades upward, both in the owner's colour (white while neutral).
-## - On screen, as Black Ops 3 marks its flags: a lettered hexagon over each
-##   flag in its owner's colour (sand while neutral; flashing between the two
-##   sides while contested) with CAPTURE or DEFEND over it, its distance under
-##   it, and a ring filling round it with a capture under way, held at the
-##   screen's edge when the flag is off screen (the flag we stand in has
-##   none); a row of the three letters under the minimap, each with the same
-##   ring; and in a circle, a bar under the crosshair: NEUTRALISING (an
-##   enemy flag's first step), CAPTURING, CONTESTED, LOSING (the enemy's
-##   capture of our flag, which we stop by standing on it), or SECURED.
+## - In the world: each flag's circle as a line on the ground in the owner's
+##   colour (white while neutral), and nothing standing up from it.
+## - On screen: a lettered hexagon over each flag in its owner's colour (sand
+##   while neutral; flashing between the two sides while contested) with
+##   CAPTURE or DEFEND over it, its distance under it, and a ring filling round
+##   it with a capture under way, held at the screen's edge when the flag is
+##   off screen (the flag we stand in has none). The match bar has the three
+##   flags and the capture we are in (`match_state.gd`).
 ## - Calls in the middle of the screen with a short sting until there is an
-##   announcer: "WE'VE TAKEN B", "WE'VE LOST B" (it went neutral), "ENEMY TOOK
-##   B", and "B NEUTRALISED".
-##   The match HUD calls halftime, when the teams swap sides (the second half).
+##   announcer: "WE TOOK B", "WE LOST B" (it went neutral), "ENEMY TOOK B",
+##   and "B NEUTRALISED". The match HUD calls halftime, when the teams swap
+##   sides (the second half).
 ##
 ## The server decides everything; this only draws what it says.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const Paint := preload("res://scripts/ui/hud_paint.gd")
-const Shapes := preload("res://scripts/ui/hud_shapes.gd")
+const GroundMark := preload("res://scripts/net/ground_mark.gd")
+const MatchState := preload("res://scripts/net/match_state.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
 const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
-const CONTESTED := UiTheme.ACCENT
+const CONTESTED := Color("ffd34d")
 const NEUTRAL := UiTheme.TEXT
-## Height of the wall of light around a circle, in metres.
-const WALL_HEIGHT := 1.1
 ## How high over a flag's floor its marker floats, in metres.
 const MARKER_LIFT := 2.6
 const CALL_SECONDS := 2.6
-## Segments in each circle's wall.
-const WALL_SEGMENTS := 48
-
-const WALL_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform float pulse = 0.0;
-void fragment() {
-	// UV.y runs from the ground (0) to the top of the wall (1).
-	float fade = pow(1.0 - UV.y, 2.4);
-	float base = smoothstep(0.07, 0.0, UV.y);
-	float bands = 0.5 + 0.5 * sin(UV.x * 3.0 - TIME * 1.6);
-	float strength = fade * (0.32 + 0.1 * bands) + base * 0.8;
-	ALBEDO = tint.rgb * strength * (1.0 + pulse * 0.7);
-	ALPHA = 1.0;
-}
-"""
-
 var client: NetClient
 var player: FpsPlayer
 ## Calls made, in order (tests).
 var calls: PackedStringArray = []
 
 var _was_running := false
-## Per flag: {wall: MeshInstance3D, material: ShaderMaterial, decal: Decal,
-## colour: Color, pulse: float}.
-var _flags: Array[Dictionary] = []
+## Each flag's line on the ground.
+var _lines: Array[Decal] = []
 ## The flags' circles the world pieces were built for.
 var _built_for: Array = []
-var _ring_texture: ImageTexture
-var _ring_glow: ImageTexture
 ## Owners as last seen, for the calls; empty until the first state.
 var _last_owners: Array = []
 var _last_swapped := false
-var _time := 0.0
 
 var _layer: CanvasLayer
 var _overlay: Control
@@ -104,7 +75,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
 	var info := _info()
 	var running := not info.is_empty()
 	if running != _was_running:
@@ -115,11 +85,13 @@ func _process(delta: float) -> void:
 			_last_owners = []
 	if not running:
 		return
+	# A killcam has the screen to itself.
+	_layer.visible = not client.in_killcam()
 	var flags: Array = info.flags
 	if flags.map(func(f: Dictionary) -> Vector3: return f.center) != _built_for:
 		_build_world(flags)
 	for i in flags.size():
-		_tint(i, flags[i], delta)
+		_lines[i].modulate = flag_colour(flags[i])
 	_announce(info)
 	_call_left = maxf(_call_left - delta, 0.0)
 	_call.callout_alpha = clampf(_call_left / 0.5, 0.0, 1.0)
@@ -145,9 +117,8 @@ func _info() -> Dictionary:
 
 func _set_shown(on: bool) -> void:
 	_layer.visible = on
-	for flag: Dictionary in _flags:
-		(flag.wall as Node3D).visible = on
-		(flag.decal as Node3D).visible = on
+	for line in _lines:
+		line.visible = on
 
 
 ## The colour a flag shows: its owner's, or the contest's yellow.
@@ -170,130 +141,29 @@ static func side_colour(side: String) -> Color:
 
 
 func _clear_world() -> void:
-	for flag: Dictionary in _flags:
-		(flag.wall as Node).queue_free()
-		(flag.decal as Node).queue_free()
-	_flags.clear()
+	for line in _lines:
+		line.queue_free()
+	_lines.clear()
 	_built_for = []
 
 
 func _build_world(flags: Array) -> void:
 	_clear_world()
 	_built_for = flags.map(func(f: Dictionary) -> Vector3: return f.center)
-	if _ring_texture == null:
-		var textures := _ring_textures()
-		_ring_texture = textures[0]
-		_ring_glow = textures[1]
-	var shader := Shader.new()
-	shader.code = WALL_SHADER
 	for flag: Dictionary in flags:
 		var center: Vector3 = flag.center
 		var radius: float = flag.radius
-		var floor_y: float = flag.floor
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		var wall := MeshInstance3D.new()
-		wall.name = "FlagWall%s" % flag.name
-		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wall.material_override = material
-		wall.mesh = _wall_mesh(Vector3(center.x, floor_y, center.z), radius)
-		add_child(wall)
-		# The ring decal covers the floor and steps up to a couple of metres,
-		# so ramps inside the circle are ringed too.
-		var decal := Decal.new()
-		decal.name = "FlagRing%s" % flag.name
-		var height := 3.0
-		decal.position = Vector3(center.x, floor_y - 0.5 + height / 2.0, center.z)
-		decal.size = Vector3(radius * 2.0, height, radius * 2.0)
-		decal.texture_albedo = _ring_texture
-		decal.texture_emission = _ring_glow
-		decal.emission_energy = 1.5
-		decal.albedo_mix = 0.8
-		decal.normal_fade = 0.35
-		decal.upper_fade = 0.05
-		decal.lower_fade = 0.05
-		add_child(decal)
-		(
-			_flags
-			. append(
-				{
-					"wall": wall,
-					"material": material,
-					"decal": decal,
-					"colour": Color.TRANSPARENT,
-					"pulse": 0.0,
-				}
-			)
+		# Tall enough for ramps and steps inside the circle.
+		var line := GroundMark.decal(
+			"FlagLine%s" % flag.name,
+			Vector3(center.x, float(flag.floor), center.z),
+			Vector2.ONE * radius * 2.0,
+			3.0,
+			GroundMark.ring(radius)
 		)
+		add_child(line)
+		_lines.append(line)
 	_set_shown(_was_running)
-
-
-func _tint(index: int, flag: Dictionary, delta: float) -> void:
-	if index >= _flags.size():
-		return
-	var piece: Dictionary = _flags[index]
-	var colour := flag_colour(flag)
-	if colour != piece.colour:
-		piece.colour = colour
-		piece.pulse = 1.0
-		(piece.material as ShaderMaterial).set_shader_parameter("tint", colour)
-		(piece.decal as Decal).modulate = colour
-	piece.pulse = maxf(float(piece.pulse) - delta * 1.5, 0.0)
-	(piece.material as ShaderMaterial).set_shader_parameter("pulse", piece.pulse)
-
-
-## A ring of quads facing inward around the circle's floor.
-func _wall_mesh(floor_center: Vector3, radius: float) -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var up := Vector3.UP * WALL_HEIGHT
-	var circumference := TAU * radius
-	for i in WALL_SEGMENTS:
-		var a0 := TAU * i / WALL_SEGMENTS
-		var a1 := TAU * (i + 1) / WALL_SEGMENTS
-		var p0 := floor_center + Vector3(cos(a0), 0, sin(a0)) * radius
-		var p1 := floor_center + Vector3(cos(a1), 0, sin(a1)) * radius
-		var u0 := circumference * i / WALL_SEGMENTS
-		var u1 := circumference * (i + 1) / WALL_SEGMENTS
-		var quad := [
-			[p0, Vector2(u0, 0)],
-			[p1, Vector2(u1, 0)],
-			[p1 + up, Vector2(u1, 1)],
-			[p0 + up, Vector2(u0, 1)],
-		]
-		for corner: int in [0, 1, 2, 0, 2, 3]:
-			tool.set_uv(quad[corner][1])
-			tool.add_vertex(quad[corner][0])
-	return tool.commit()
-
-
-## A white ring at the circle's edge with a soft glow inside it and a faint
-## fill, so the floor reads as inside: an albedo texture and an emission
-## texture that lights only the ring (decal emission ignores the albedo's
-## alpha, so it is black elsewhere).
-func _ring_textures() -> Array[ImageTexture]:
-	var size := 192
-	var albedo := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var emission := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var half := size / 2.0
-	for y in size:
-		for x in size:
-			# Distance from the centre, 1 at the circle's edge.
-			var r := Vector2(x + 0.5 - half, y + 0.5 - half).length() / half
-			var alpha := 0.0
-			var light := 0.0
-			if r <= 1.0:
-				alpha = 0.05
-				if r > 0.94:
-					alpha = 0.95
-					light = 1.0
-				elif r > 0.8:
-					var t := (r - 0.8) / 0.14
-					alpha = lerpf(0.05, 0.35, t)
-					light = lerpf(0.0, 0.3, t)
-			albedo.set_pixel(x, y, Color(1, 1, 1, alpha))
-			emission.set_pixel(x, y, Color(light, light, light, 1.0))
-	return [ImageTexture.create_from_image(albedo), ImageTexture.create_from_image(emission)]
 
 
 # --- Calls --------------------------------------------------------------------------
@@ -311,11 +181,11 @@ func _announce(info: Dictionary) -> void:
 				continue
 			var letter: String = flags[i].name
 			if now == "ally":
-				_say("WE'VE TAKEN %s" % letter, "", TeamColours.ally)
+				_say("WE TOOK %s" % letter, "", TeamColours.ally)
 			elif now == "enemy":
 				_say("ENEMY TOOK %s" % letter, "", TeamColours.enemy, 0.85)
 			elif was == "ally":
-				_say("WE'VE LOST %s" % letter, "", TeamColours.enemy, 0.85)
+				_say("WE LOST %s" % letter, "", TeamColours.enemy, 0.85)
 			else:
 				_say("%s NEUTRALISED" % letter, "", TeamColours.ally)
 	_last_owners = owners
@@ -336,29 +206,13 @@ func _say(text: String, sub: String, colour: Color, pitch := 1.0) -> void:
 # --- The overlay ----------------------------------------------------------------
 
 
-## The flag the local player stands in, or -1.
-func _standing_in(flags: Array) -> int:
-	if player == null or not is_instance_valid(player) or not player.is_alive():
-		return -1
-	var feet := player.global_position
-	for i in flags.size():
-		var flag: Dictionary = flags[i]
-		var center: Vector3 = flag.center
-		var height := feet.y - float(flag.floor)
-		var across := Vector2(feet.x - center.x, feet.z - center.z).length()
-		if height >= -0.5 and height <= 4.0 and across <= float(flag.radius):
-			return i
-	return -1
-
-
 func _draw_overlay() -> void:
 	var info := _info()
 	if info.is_empty():
 		return
 	var flags: Array = info.flags
-	var here := _standing_in(flags)
+	var here := MatchState.standing_in(flags, player)
 	var size := _overlay.size
-	var ui := size.y / 900.0
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
 		var marks: Array = []
@@ -368,16 +222,14 @@ func _draw_overlay() -> void:
 			var flag: Dictionary = flags[i]
 			var center: Vector3 = flag.center
 			var world := Vector3(center.x, float(flag.floor) + MARKER_LIFT, center.z)
-			var mark := _marker(flag)
+			var mark := MatchState.flag_marker(flag)
 			mark.world = world
 			mark.action = "DEFEND" if flag.owner == "ally" else "CAPTURE"
 			mark.distance = int(round(_eye(camera).distance_to(world)))
 			marks.append(mark)
-		Marks.draw_world(_overlay, camera, marks, size, _eye(camera), _dead())
-	if Marks.rows_shown(_overlay):
-		_draw_row(flags, size, ui)
-	if here >= 0:
-		_draw_capture_bar(flags[here], size, ui)
+		Marks.draw_world(
+			_overlay, camera, marks, size, _eye(camera), _dead(), MatchState.aim(player)
+		)
 
 
 func _dead() -> bool:
@@ -389,75 +241,3 @@ func _eye(camera: Camera3D) -> Vector3:
 	if player != null and is_instance_valid(player):
 		return player.global_position
 	return camera.global_position
-
-
-## A flag's hexagon: its letter, its owner's colour (sand while neutral,
-## flashing between the sides twice a second while contested), and a ring
-## for a capture under way in the capturing side's colour.
-func _marker(flag: Dictionary) -> Dictionary:
-	var fill := side_colour(flag.owner) if flag.owner != "neutral" else UiTheme.NEUTRAL
-	if flag.contested:
-		# On the wall clock, so the minimap's flash keeps in step.
-		var flash := fmod(Time.get_ticks_msec() / 500.0, 1.0) < 0.5
-		fill = TeamColours.ally if flash else TeamColours.enemy
-	var marker := {"fill": fill, "letter": String(flag.name)}
-	var progress: float = flag.progress
-	if progress > 0.0 and flag.claim != "neutral":
-		marker.progress = progress
-		marker.progress_colour = side_colour(flag.claim)
-	return marker
-
-
-## The three letters side by side under the minimap, on the minimap's slope.
-func _draw_row(flags: Array, _size: Vector2, ui: float) -> void:
-	var x := 60.0 * ui
-	var y := 264.0 * ui
-	for flag: Dictionary in flags:
-		var drop := (x - 60.0 * ui) * Shapes.TILT
-		Marks.badge(_overlay, Vector2(x, y + drop), _marker(flag), 14.0 * ui, ui)
-		x += 38.0 * ui
-
-
-## In a circle: what is happening to it, over a bar filling with the capture.
-func _draw_capture_bar(flag: Dictionary, size: Vector2, ui: float) -> void:
-	var letter := String(flag.name)
-	var text := ""
-	var progress: float = flag.progress
-	if flag.contested:
-		text = "CONTESTED"
-	elif flag.claim == "ally":
-		# An enemy's flag goes neutral first, then takes a whole capture.
-		text = ("NEUTRALISING %s" if flag.owner == "enemy" else "CAPTURING %s") % letter
-	elif flag.claim == "enemy":
-		text = "LOSING %s" % letter
-	elif flag.owner == "ally":
-		text = "%s SECURED" % letter
-		progress = 1.0
-	else:
-		return
-	var width := 260.0 * ui
-	var top := size.y * 0.667
-	var bar := Rect2(size.x / 2.0 - width / 2.0, top, width, 8.0 * ui)
-	# The words on a dark tab over the bar, so they hold over the gun and a
-	# bright floor.
-	var words := Paint.text_width(Paint.LABEL, text, int(17 * ui), 1.5 * ui)
-	_overlay.draw_rect(
-		Rect2(
-			size.x / 2.0 - words / 2.0 - 12.0 * ui, top - 29.0 * ui, words + 24.0 * ui, 26.0 * ui
-		),
-		Color(0, 0, 0, 0.6)
-	)
-	Paint.text_centred(
-		_overlay,
-		Paint.LABEL,
-		text,
-		Vector2(size.x / 2.0, top - 9.0 * ui),
-		int(17 * ui),
-		UiTheme.TEXT,
-		1.5 * ui
-	)
-	_overlay.draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.5))
-	_overlay.draw_rect(bar, Color(1, 1, 1, 0.15))
-	if flag.claim != "neutral" or flag.owner == "ally":
-		var fill_colour := side_colour(flag.claim) if flag.claim != "neutral" else TeamColours.ally
-		_overlay.draw_rect(Rect2(bar.position, Vector2(width * progress, bar.size.y)), fill_colour)

@@ -17,14 +17,14 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 
 const DEATHS := [
-	["death_01_gun", "Okafor", 1, "ak47", "AK-47", false, false],
-	["death_02_knife", "Okafor", 1, "", "Knife", false, false],
-	["death_03_frag", "Lindqvist", 1, "", "Frag", false, false],
-	["death_04_rocket", "Reyes", 1, "", "Rocket", false, false],
-	["death_05_charge", "Okafor", 1, "", "Charge", false, false],
-	["death_06_own_frag", "Player", 0, "", "Frag", true, false],
-	["death_07_fall", "", -1, "", "", false, true],
-	["death_08_unknown", "", -1, "", "", false, false],
+	["death_01_gun", "Okafor", "ak47", "AK-47", false, false],
+	["death_02_knife", "Okafor", "", "Knife", false, false],
+	["death_03_frag", "Lindqvist", "", "Frag", false, false],
+	["death_04_rocket", "Reyes", "", "Rocket", false, false],
+	["death_05_charge", "Okafor", "", "Charge", false, false],
+	["death_06_own_frag", "Player", "", "Frag", true, false],
+	["death_07_fall", "", "", "", false, true],
+	["death_08_unknown", "", "", "", false, false],
 ]
 
 var _out := OS.get_environment("CAPTURE_DIR")
@@ -100,13 +100,12 @@ func _deaths() -> void:
 		var card: Control = _piece(load("res://scripts/hud_centre.gd"))
 		card.dead = true
 		card.killer = death[1]
-		var own: bool = death[5]
+		var own: bool = death[4]
 		card.killer_colour = TeamColours.ally if own else TeamColours.enemy
-		card.killer_team = death[2]
-		card.killer_weapon = death[3]
-		card.killer_cause = death[4]
+		card.killer_weapon = death[2]
+		card.killer_cause = death[3]
 		card.killer_self = own
-		card.fell = death[6]
+		card.fell = death[5]
 		card.respawn_total = 5.0
 		card.respawn_left = 2.4
 		await _seconds(0.6)
@@ -235,7 +234,6 @@ func _board() -> void:
 					"name": "Your team" if side == 0 else "Enemy",
 					"score": MatchPaint.number([1030, 940][side]),
 					"colour": TeamColours.of(side == 0),
-					"team": side,
 					"headings": ["Name", "Score", "Kills", "Deaths", "Ping"],
 					"rows": rows,
 				}

@@ -1,15 +1,16 @@
 extends Control
-## Damage feedback, as Black Ops 3 gives it: a red vignette that deepens as
-## health drops, flashes darker on each hit, and beats with the heart when
-## health is low, and a thin red arc round the crosshair for each hit,
-## pointing toward whoever fired, fading over 1.2 seconds.
+## Damage feedback: a red edge that comes in as health drops, flashes on each
+## hit, and beats with the heart when health is low; and a red arc round the
+## crosshair for each hit, pointing toward whoever fired, fading over 1.2
+## seconds. The edge stays at the edge: at one health the middle of the picture,
+## where the fight is, is as clear as at full.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const INDICATOR_TIME := 1.2
 const INDICATOR_RADIUS := 118.0
 const INDICATOR_WIDTH := deg_to_rad(32.0)
 ## Thickness at the middle of each arc.
-const INDICATOR_THICKNESS := 5.0
+const INDICATOR_THICKNESS := 7.0
 ## Health, as a fraction, below which the vignette starts to show.
 const HURT_START := 0.7
 ## Health below which the vignette beats with the heart.
@@ -31,8 +32,6 @@ var _alive := true
 var _watch := 0.0
 ## Each entry: {"from": Vector3, "left": float}.
 var _indicators: Array[Dictionary] = []
-## Whether the last draw had an indicator to show.
-var _drawn := false
 
 @onready var _vignette: ColorRect = $Vignette
 
@@ -45,6 +44,9 @@ func on_damaged(amount: float, from: Vector3, fall: bool) -> void:
 
 func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta * FLASH_DECAY, 0.0)
+	# Redrawn while an arc shows, and once more to clear the last.
+	if not _indicators.is_empty():
+		queue_redraw()
 	for indicator in _indicators:
 		indicator["left"] -= delta
 	_indicators = _indicators.filter(func(i: Dictionary) -> bool: return i["left"] > 0.0)
@@ -72,9 +74,6 @@ func _process(delta: float) -> void:
 	_alive = alive
 	# A full-screen blend costs about 0.13 ms even when it changes nothing.
 	_vignette.visible = intensity > 0.002 or hit > 0.002
-	if _drawn or not _indicators.is_empty():
-		queue_redraw()
-	_drawn = not _indicators.is_empty()
 
 
 ## Whether the dead player watches through a camera other than their own.

@@ -59,7 +59,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Settings and HUD
 
-- [ ] The mode views' top-centre strips under HUD size and opacity (they draw world markers on the same layer, so they need splitting first; `Settings.fit_hud`).
 - [ ] Custom team colours by hue, as Black Ops 6 offers, and the colour-blind palettes on the soldiers' 3D team bands.
 - [ ] Controller button remapping (Call of Duty's custom layouts and presets such as Tactical and Bumper Jumper). Only keyboard and mouse rebind today.
 

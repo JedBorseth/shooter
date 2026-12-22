@@ -91,8 +91,7 @@ func _arena() -> void:
 	pause.call("close")
 	await _frames(10)
 
-	# Controls line off, then a near-empty magazine for the low-ammo warning.
-	await _tap("toggle_controls")
+	# A near-empty magazine for the low-ammo warning.
 	Input.action_press("fire")
 	await _seconds(2.2)
 	Input.action_release("fire")

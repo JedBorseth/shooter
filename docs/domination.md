@@ -83,22 +83,21 @@ between events (`NetClient::domination_info`).
 
 ## On screen
 
-`godot/scripts/net/domination_view.gd`, as Black Ops 3 marks its flags:
+`godot/scripts/net/domination_view.gd` and the match bar
+(`godot/scripts/net/match_state.gd`):
 
 | Piece | Where | What |
 | --- | --- | --- |
-| Flag row | Under the minimap, on its slope (hidden with it) | A, B, C as lettered hexagons in the owner's colour (sand while neutral, flashing between the two sides twice a second while contested), with a ring filling round each in the capturing side's colour |
-| Markers | Over each flag | The same hexagon with CAPTURE or DEFEND over it and the distance under it; off screen, held to a rounded path just inside the screen's edges with an arrow toward the flag; close together, spread apart with the nearer flag's words kept (`ui/objective_marks.gd`); none for the flag you stand in |
-| Capture bar | Below the crosshair, in a circle | CAPTURING B (NEUTRALISING B for the first step on an enemy flag), CONTESTED, LOSING B (the enemy's capture of your flag; standing on it alone stops it), or B SECURED, over a 260 px bar filling with the capture |
-| World | Each flag | A ring decal at the circle's edge and a low wall of light around it, in the owner's colour (a pulse when it changes) |
-| Calls | Upper third | WE'VE TAKEN B, WE'VE LOST B (neutralised), ENEMY TOOK B, and B NEUTRALISED, each with a short chime (there is no announcer); the match HUD calls HALFTIME ("Switching sides") for the second half ([modes.md](modes.md)) |
-| Scoreboard | Tab | CAPS and DEF columns |
+| Flags | Under the clock, in the match bar | A, B, C as lettered hexagons in the owner's colour (sand while neutral, flashing between the two sides while contested), with a ring filling round each in the capturing side's colour |
+| Your capture | Under the flags | In a circle: CAPTURING B (NEUTRALISING B for the first step on an enemy flag), B CONTESTED, or LOSING B, over a bar filling with the capture |
+| Markers | Over each flag | The same hexagon with CAPTURE or DEFEND over it and the distance under it; off screen, held just inside the screen's edges with an arrow toward the flag (`ui/objective_marks.gd`); none for the flag you stand in |
+| World | Each flag | The circle as a flat line on the ground in the owner's colour |
+| Calls | Under the match bar | WE TOOK B, WE LOST B (neutralised), ENEMY TOOK B, and B NEUTRALISED, each with a short chime (there is no announcer); the match HUD calls HALFTIME ("Switching sides") for the second half ([modes.md](modes.md)) |
+| Scoreboard | Tab | Captures and Defends columns |
 
-Black Ops 2 and 3 show the same pieces: the flags' state near the minimap,
-a world icon over each flag (Black Ops 3's are hexagons with the action word
-over them), a capture bar in the middle while you capture, and the
-announcer's "we've taken / we've lost" lines. The hexagons are drawn in
-code, not Black Ops 3's icons.
+Call of Duty shows the same pieces: the flags' state by the score, a world
+icon over each flag, a bar while you capture, and the announcer's "we've
+taken / we've lost" lines. The hexagons are drawn in code, not its icons.
 
 ## Maps
 

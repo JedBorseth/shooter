@@ -186,14 +186,14 @@ down, and a close explosion, indoors or out by where the charge is: see
 
 `godot/scripts/net/snd_hud.gd` and `snd_view.gd`:
 
-- Pips for who is alive on each team at the top centre, with the round
-  number and ATTACKING or DEFENDING under them.
+- A figure for each player alive on each side in the match bar, under the
+  round's clock, and between them your job or the bomb's site and state.
 - The freeze banner (ROUND N, with ATTACK or DEFEND and the goal) and the
   result (ROUND WON or ROUND LOST).
 - A marker over each site (PLANT or DEFEND; once planted, DEFUSE or DEFEND
   on that site only), the attackers' PICK UP and ESCORT markers, a line
   under the crosshair saying what holding interact does where you stand, and
   a bar while you plant or defuse (a smaller one for a teammate).
-- Calls: CHARGE PLANTED (with the site), CHARGE DEFUSED, CHARGE DROPPED,
-  CHARGE PICKED UP, YOU HAVE THE CHARGE.
+- Calls: BOMB PLANTED (with the site), BOMB DEFUSED, BOMB DROPPED, BOMB
+  PICKED UP, YOU HAVE THE BOMB. The rules and code call it the charge.
 - The planted charge's lamp blinks once a second.

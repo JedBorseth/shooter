@@ -42,7 +42,7 @@ is connected.
 
 The device that plays has the gameplay actions; the other device's bindings
 are taken off them, so it cannot move, aim, or fire. Menus (`ui_*`) and a few
-shared actions (pause, chat, team chat, the controls legend) take both, so
+shared actions (pause, chat, team chat) take both, so
 either device can always reach the menu. A short notice at the top of the
 screen says when a controller connects or disconnects, and when someone plays
 with the locked-out device (`godot/scripts/ui/input_notice.gd`). In play,
@@ -85,7 +85,7 @@ The defaults are in `godot/project.godot` and the list in
 With a controller it is **Button layout**: Call of Duty's controller presets
 instead of free remapping, over a read-only map of every button (what it
 does, its name, its glyph) that updates as the presets change. Gameplay
-prompts and the controls legend follow the layout, because they read the
+prompts follow the layout, because they read the
 input map. The presets are in `godot/scripts/controller_layouts.gd`; they move
 only the face buttons, bumpers, triggers, and stick clicks, as Call of Duty's
 do; the D-pad, View, and Menu stay put.
@@ -124,7 +124,6 @@ The table below is the default layout.
 | Scoreboard | Tab | Back |
 | Pause | Esc | Start |
 | Chat, team chat | Enter, Y | |
-| Show controls | F1 | |
 | Refill ammo (Testing Area) | T | |
 
 The movement and weapon rules behind each are in [movement.md](movement.md)
@@ -159,8 +158,6 @@ already shows: the 30-second time warning (`MatchStings.CAPTIONS`). A voice
 line captions itself with `Settings.caption(speaker, text)`; the line shows
 only while Subtitles is on. The buses are in [audio.md](audio.md).
 
-![A subtitle line above the controls legend](media/subtitles.jpg)
-
 ## General
 
 | Setting | Values (default) | What it does | Call of Duty |
@@ -168,8 +165,8 @@ only while Subtitles is on. The buses are in [audio.md](audio.md).
 | Player name | text (Player) | The name in the kill feed and on the scoreboard | Display name |
 | Camera motion | on | Head bob and strafe tilt while moving | Camera Movement |
 | Show FPS counter | off | Frame rate, top right | Telemetry, FPS Counter (off by default) |
-| Team colours | Default, Protanopia, Deuteranopia, Tritanopia (Default) | Your side's and the enemy's colour everywhere they appear: score block, kill feed, scoreboard, minimap, objective markers, mode HUDs, chat (`godot/scripts/ui/team_colours.gd`) | Color Customization, HUD Color Palette (protanopia, deuteranopia, tritanopia) |
-| HUD size | 80 to 125% (100%) | Scales the corner pieces (health, ammo, score block, minimap, kill feed, points, prompts) about the screen corner each is anchored to, margins included (`Settings.fit_hud`) | HUD size / Magnified HUD preset (Black Ops 6) |
+| Team colours | Default, Protanopia, Deuteranopia, Tritanopia (Default) | Your side's and the enemy's colour everywhere they appear: match bar, kill feed, scoreboard, minimap, objective markers, mode HUDs, chat (`godot/scripts/ui/team_colours.gd`) | Color Customization, HUD Color Palette (protanopia, deuteranopia, tritanopia) |
+| HUD size | 80 to 125% (100%) | Scales the corner pieces (health, ammo, match bar, minimap, kill feed, points, prompts) about the screen corner each is anchored to, margins included (`Settings.fit_hud`) | HUD size / Magnified HUD preset (Black Ops 6) |
 | HUD opacity | 30 to 100% (100%) | Fades the same pieces; the crosshair, hit markers, and damage indicators keep theirs | Black Ops 6 has crosshair and minimap opacity; one slider here |
 | Rotate minimap | on | The minimap turns with the player, who always faces up; off keeps north at the top | Minimap Shape and Rotation |
 
@@ -179,10 +176,6 @@ set (a lighter orange for protanopia, which sees red light as dim).
 Tritanopia, which confuses blue with green, uses teal against a pinkish red.
 Black Ops 6 also lets players pick each colour by hue and adds a world colour
 filter; neither is offered.
-
-![Default, protanopia, deuteranopia, and tritanopia palettes on the Domination HUD](media/team-colour-palettes.jpg)
-
-![HUD size at 80% and 125%](media/hud-size.jpg)
 
 A new HUD piece joins the size and opacity settings with
 `Settings.fit_hud(piece)` once it is in the tree. Pass `own_fade = true` if
