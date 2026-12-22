@@ -19,6 +19,12 @@ signal prompts_changed
 
 ## What plays the game, by index into INPUT_DEVICES.
 enum InputDevice { KEYBOARD_MOUSE, CONTROLLER }
+## How sprint, crouch, and aim work: the button is pressed to start and again
+## to stop, or held.
+enum ButtonMode { TOGGLE, HOLD }
+## What the view narrows from when aiming: the player's own field of view, or
+## the game's narrowest, the same for everyone (AIMED_FOV_BASE).
+enum AimedFov { AFFECTED, INDEPENDENT }
 
 const GraphicsQuality := preload("res://scripts/graphics.gd")
 const Lens := preload("res://scripts/lens.gd")
@@ -31,6 +37,9 @@ const Glyphs := preload("res://scripts/ui/glyphs.gd")
 const KeyNames := preload("res://scripts/ui/key_names.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const ControllerLayouts := preload("res://scripts/controller_layouts.gd")
+const Crosshair := preload("res://scripts/crosshair.gd")
+const HudFit := preload("res://scripts/ui/hud_fit.gd")
+const SettingsUpgrade := preload("res://scripts/settings_upgrade.gd")
 
 ## Radians of view rotation per screen pixel at 1× sensitivity.
 const BASE_MOUSE_SENSITIVITY := 0.0022
@@ -89,9 +98,11 @@ const MIX_COMPRESSION: Array[bool] = [false, false, true, true]
 const STICK_YAW_SPEED := 200.0
 const STICK_PITCH_SPEED := 150.0
 
+const BUTTON_MODES: Array[String] = ["Toggle", "Hold"]
+const AIMED_FOVS: Array[String] = ["Affected", "Independent"]
+const AIMED_FOV_BASE := 80.0
+
 const INPUT_DEVICES: Array[String] = ["Keyboard & mouse", "Controller"]
-## HUD pieces that follow the HUD size and opacity settings (see `fit_hud`).
-const HUD_GROUP := &"hud_piece"
 ## Aim response curve types, as Call of Duty names them (`look::StickResponse`).
 const STICK_RESPONSES: Array[String] = ["Standard", "Linear", "Dynamic"]
 ## Actions the left stick and trigger deadzone settings set, with the
@@ -113,7 +124,7 @@ const REBINDABLE := {
 	&"move_right": "Move right",
 	&"jump": "Jump",
 	&"sprint": "Sprint",
-	&"crouch": "Crouch / slide (hold: prone)",
+	&"crouch": "Crouch / slide",
 	&"prone": "Prone",
 	&"fire": "Fire",
 	&"aim": "Aim",
@@ -129,16 +140,21 @@ const REBINDABLE := {
 	&"scoreboard": "Scoreboard",
 	&"chat": "Chat",
 	&"team_chat": "Team chat",
-	&"refill_ammo": "Refill ammo (Testing Area)",
 }
 
 const DEFAULTS := {
 	&"input_device": InputDevice.KEYBOARD_MOUSE,
 	&"mouse_sensitivity": 1.0,
 	&"ads_sensitivity": 1.0,
+	&"scope_sensitivity": 1.0,
 	&"invert_mouse_y": false,
+	&"sprint_mode": ButtonMode.TOGGLE,
+	&"crouch_mode": ButtonMode.TOGGLE,
+	&"aim_mode": ButtonMode.HOLD,
 	&"invert_stick_y": false,
 	&"stick_sensitivity_level": 7,
+	&"stick_ads_sensitivity": 1.0,
+	&"stick_scope_sensitivity": 1.0,
 	&"stick_deadzone": 0.1,
 	&"stick_curve": 2.0,
 	&"stick_response": 0,
@@ -151,9 +167,11 @@ const DEFAULTS := {
 	&"stick_layout": 0,
 	&"trigger_flip": false,
 	&"fov": 102.0,
+	&"aimed_fov": AimedFov.AFFECTED,
+	&"brightness": 50.0,
 	&"camera_motion": true,
-	&"fullscreen": false,
-	&"vsync": true,
+	&"fullscreen": true,
+	&"vsync": false,
 	&"max_fps": 0,
 	&"show_fps": false,
 	&"graphics_quality": GraphicsQuality.Preset.MEDIUM,
@@ -173,17 +191,32 @@ const DEFAULTS := {
 	&"team_colours": 0,
 	&"hud_scale": 1.0,
 	&"hud_opacity": 1.0,
+	&"crosshair_style": Crosshair.Style.DYNAMIC,
+	&"crosshair_colour": 0,
+	&"crosshair_size": 1.0,
 	&"last_mode": "hardpoint",
 	&"bot_skill": 1,
 }
 
 ## Config file section for each setting.
 const SECTIONS := {
-	"controls": [&"input_device", &"mouse_sensitivity", &"ads_sensitivity", &"invert_mouse_y"],
+	"controls":
+	[
+		&"input_device",
+		&"mouse_sensitivity",
+		&"ads_sensitivity",
+		&"scope_sensitivity",
+		&"invert_mouse_y",
+		&"sprint_mode",
+		&"crouch_mode",
+		&"aim_mode",
+	],
 	"gamepad":
 	[
 		&"invert_stick_y",
 		&"stick_sensitivity_level",
+		&"stick_ads_sensitivity",
+		&"stick_scope_sensitivity",
 		&"stick_deadzone",
 		&"stick_curve",
 		&"stick_response",
@@ -199,6 +232,8 @@ const SECTIONS := {
 	"video":
 	[
 		&"fov",
+		&"aimed_fov",
+		&"brightness",
 		&"camera_motion",
 		&"fullscreen",
 		&"vsync",
@@ -221,7 +256,15 @@ const SECTIONS := {
 		&"subtitles",
 	],
 	"multiplayer": [&"player_name", &"minimap_rotates"],
-	"interface": [&"team_colours", &"hud_scale", &"hud_opacity"],
+	"interface":
+	[
+		&"team_colours",
+		&"hud_scale",
+		&"hud_opacity",
+		&"crosshair_style",
+		&"crosshair_colour",
+		&"crosshair_size",
+	],
 	"last_match": [&"last_mode", &"bot_skill"],
 }
 ## What the title screen remembers rather than the player sets: resetting the
@@ -238,23 +281,28 @@ const INT_OPTIONS := {
 	&"button_prompts": [0, 1, 2],
 	&"stick_response": [0, 1, 2],
 	&"team_colours": [0, 1, 2, 3],
+	&"sprint_mode": [0, 1],
+	&"crouch_mode": [0, 1],
+	&"aim_mode": [0, 1],
+	&"aimed_fov": [0, 1],
+	&"crosshair_style": [0, 1, 2],
+	&"crosshair_colour": [0, 1, 2, 3, 4],
 	&"bot_skill": [0, 1, 2],
 }
-
-## Look speed saved by builds before it became a level, as a multiplier.
-const LEGACY_STICK_SENSITIVITY := &"stick_sensitivity"
-## Mouse sensitivity saved by builds that briefly made it a level too.
-const LEGACY_MOUSE_LEVEL := &"mouse_sensitivity_level"
 
 ## Allowed range of each float setting.
 const RANGES := {
 	&"mouse_sensitivity": Vector2(0.1, 5.0),
 	&"ads_sensitivity": Vector2(0.3, 2.0),
+	&"scope_sensitivity": Vector2(0.3, 2.0),
+	&"stick_ads_sensitivity": Vector2(0.3, 2.0),
+	&"stick_scope_sensitivity": Vector2(0.3, 2.0),
 	&"stick_deadzone": Vector2(0.02, 0.3),
 	&"stick_curve": Vector2(1.0, 3.0),
 	&"move_deadzone": Vector2(0.02, 0.4),
 	&"trigger_deadzone": Vector2(0.0, 0.6),
 	&"fov": Vector2(80.0, 120.0),
+	&"brightness": Vector2(0.0, 100.0),
 	&"master_volume": Vector2(0.0, 1.0),
 	&"weapons_volume": Vector2(0.0, 1.0),
 	&"effects_volume": Vector2(0.0, 1.0),
@@ -264,6 +312,7 @@ const RANGES := {
 	&"render_scale": Vector2(0.5, 1.0),
 	&"hud_scale": Vector2(0.8, 1.25),
 	&"hud_opacity": Vector2(0.3, 1.0),
+	&"crosshair_size": Vector2(0.5, 2.0),
 }
 
 ## Audio bus driven by each volume setting.
@@ -283,13 +332,22 @@ var path := "user://settings.cfg"
 var input_device: int = DEFAULTS[&"input_device"]
 ## Multiplier on BASE_MOUSE_SENSITIVITY.
 var mouse_sensitivity: float = DEFAULTS[&"mouse_sensitivity"]
-## Sensitivity multiplier while aiming down sights.
+## Sensitivity multipliers while aiming: through sights that do not magnify,
+## and through those that do.
 var ads_sensitivity: float = DEFAULTS[&"ads_sensitivity"]
+var scope_sensitivity: float = DEFAULTS[&"scope_sensitivity"]
 var invert_mouse_y: bool = DEFAULTS[&"invert_mouse_y"]
+## Each a ButtonMode, for either device.
+var sprint_mode: int = DEFAULTS[&"sprint_mode"]
+var crouch_mode: int = DEFAULTS[&"crouch_mode"]
+var aim_mode: int = DEFAULTS[&"aim_mode"]
 ## Gamepad look: inversion, look speed level, inner deadzone, response curve
 ## exponent, aim assist, and vibration.
 var invert_stick_y: bool = DEFAULTS[&"invert_stick_y"]
 var stick_sensitivity_level: int = DEFAULTS[&"stick_sensitivity_level"]
+## As the mouse's aiming multipliers, for the look stick.
+var stick_ads_sensitivity: float = DEFAULTS[&"stick_ads_sensitivity"]
+var stick_scope_sensitivity: float = DEFAULTS[&"stick_scope_sensitivity"]
 var stick_deadzone: float = DEFAULTS[&"stick_deadzone"]
 var stick_curve: float = DEFAULTS[&"stick_curve"]
 ## An index into STICK_RESPONSES: the look stick's curve type.
@@ -315,6 +373,10 @@ var trigger_flip: bool = DEFAULTS[&"trigger_flip"]
 var menu_controller := false
 ## Horizontal field of view in degrees at 16:9. See `vertical_fov`.
 var fov: float = DEFAULTS[&"fov"]
+## An AimedFov.
+var aimed_fov: int = DEFAULTS[&"aimed_fov"]
+## The world's brightness from 0 to 100; 50 is as the maps were lit.
+var brightness: float = DEFAULTS[&"brightness"]
 ## Head bob and strafe tilt.
 var camera_motion: bool = DEFAULTS[&"camera_motion"]
 var fullscreen: bool = DEFAULTS[&"fullscreen"]
@@ -356,6 +418,11 @@ var team_colours: int = DEFAULTS[&"team_colours"]
 ## opacity. The crosshair, hit markers, and damage indicators keep theirs.
 var hud_scale: float = DEFAULTS[&"hud_scale"]
 var hud_opacity: float = DEFAULTS[&"hud_opacity"]
+## The crosshair's shape (`Crosshair.Style`), its colour (an index into
+## `Crosshair.COLOURS`), and its size. The HUD reads them.
+var crosshair_style: int = DEFAULTS[&"crosshair_style"]
+var crosshair_colour: int = DEFAULTS[&"crosshair_colour"]
+var crosshair_size: float = DEFAULTS[&"crosshair_size"]
 
 ## The mode the last local match was, and how well its bots played (an index
 ## into `MatchOptions.BOT_SKILLS`), for the title screen to offer again.
@@ -439,8 +506,8 @@ static func sensitivity_level(scale: float) -> int:
 
 
 ## Converts the horizontal FOV at 16:9 to the vertical FOV the camera uses.
-func vertical_fov() -> float:
-	var half := deg_to_rad(fov) * 0.5
+func vertical_fov(horizontal := fov) -> float:
+	var half := deg_to_rad(horizontal) * 0.5
 	return rad_to_deg(2.0 * atan(tan(half) * 9.0 / 16.0))
 
 
@@ -450,8 +517,15 @@ func apply_to_player(player: Node) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	player.set(&"mouse_sensitivity", BASE_MOUSE_SENSITIVITY * mouse_sensitivity)
-	player.set(&"ads_sensitivity_scale", ads_sensitivity)
+	var pad := uses_controller()
+	player.set(&"ads_sensitivity_scale", stick_ads_sensitivity if pad else ads_sensitivity)
+	player.set(&"scope_sensitivity_scale", stick_scope_sensitivity if pad else scope_sensitivity)
+	player.set(&"hold_sprint", sprint_mode == ButtonMode.HOLD)
+	player.set(&"hold_crouch", crouch_mode == ButtonMode.HOLD)
+	player.set(&"toggle_aim", aim_mode == ButtonMode.TOGGLE)
 	player.set(&"base_fov", vertical_fov())
+	var own_fov := aimed_fov == AimedFov.AFFECTED
+	player.set(&"aimed_base_fov", 0.0 if own_fov else vertical_fov(AIMED_FOV_BASE))
 	player.set(&"camera_motion", camera_motion)
 	player.set(&"mouse_invert_y", invert_mouse_y)
 	player.set(&"stick_invert_y", invert_stick_y)
@@ -704,7 +778,7 @@ func load_settings() -> void:
 	):
 		input_device = InputDevice.CONTROLLER
 	if err == OK:
-		_migrate_sensitivity(config)
+		SettingsUpgrade.apply(self, config)
 	key_bindings.clear()
 	if err == OK and config.has_section("keys"):
 		for action: String in config.get_section_keys("keys"):
@@ -715,36 +789,9 @@ func load_settings() -> void:
 	changed.emit()
 
 
-## Reads sensitivity saved by older builds. Look speed saved as a multiplier
-## becomes the nearest level, and mouse sensitivity saved as a level becomes its
-## multiplier. Either old default becomes the current default.
-func _migrate_sensitivity(config: ConfigFile) -> void:
-	# `get_value` with a null default errors when the key is missing, so
-	# each old key is read only when it is there.
-	if (
-		not config.has_section_key("gamepad", &"stick_sensitivity_level")
-		and config.has_section_key("gamepad", LEGACY_STICK_SENSITIVITY)
-	):
-		var old: Variant = config.get_value("gamepad", LEGACY_STICK_SENSITIVITY)
-		if (old is int or old is float) and not is_nan(float(old)):
-			stick_sensitivity_level = (
-				DEFAULTS[&"stick_sensitivity_level"]
-				if is_equal_approx(float(old), 1.0)
-				else sensitivity_level(float(old))
-			)
-	if (
-		not config.has_section_key("controls", &"mouse_sensitivity")
-		and config.has_section_key("controls", LEGACY_MOUSE_LEVEL)
-	):
-		var level: Variant = config.get_value("controls", LEGACY_MOUSE_LEVEL)
-		if level is int and level in SENSITIVITY_LEVEL_OPTIONS:
-			mouse_sensitivity = (
-				DEFAULTS[&"mouse_sensitivity"] if level == 7 else sensitivity_scale(level)
-			)
-
-
 func save_settings() -> Error:
 	var config := ConfigFile.new()
+	SettingsUpgrade.stamp(config)
 	for section: String in SECTIONS:
 		for key: StringName in SECTIONS[section]:
 			config.set_value(section, key, get(key))
@@ -796,8 +843,8 @@ func _apply(key: StringName) -> void:
 			TeamColours.use(team_colours)
 		&"hud_scale", &"hud_opacity":
 			if is_inside_tree():
-				for piece: Node in get_tree().get_nodes_in_group(HUD_GROUP):
-					_fit_hud(piece as Control)
+				for piece: Node in get_tree().get_nodes_in_group(HudFit.GROUP):
+					HudFit.fit(piece as Control, hud_scale, hud_opacity)
 		&"audio_mix":
 			for volume_key: StringName in BUSES:
 				_apply(volume_key)
@@ -811,6 +858,9 @@ func _apply(key: StringName) -> void:
 				GraphicsQuality.apply(get_tree(), graphics_quality, render_scale, motion_blur)
 			if _lens != null:
 				_lens.configure(graphics_quality, lens_effects)
+		&"brightness":
+			if is_inside_tree():
+				GraphicsQuality.set_brightness(get_tree(), brightness)
 		&"max_fps":
 			Engine.max_fps = max_fps
 		&"fullscreen":
@@ -825,44 +875,10 @@ func _apply(key: StringName) -> void:
 				)
 
 
-## Puts a HUD piece under the HUD size and opacity settings. A piece that
-## fills the screen (and draws its corners itself) keeps its corners on the
-## screen's; a smaller piece scales about the screen point it is anchored to,
-## so its margin scales with it. `own_fade`: the piece fades itself with
-## `modulate`, so opacity goes on `self_modulate` (it must draw itself).
+## Puts a HUD piece under the HUD size and opacity settings (`HudFit.add`).
 func fit_hud(piece: Control, own_fade := false) -> void:
-	if not piece.is_in_group(HUD_GROUP):
-		piece.add_to_group(HUD_GROUP)
-		var full := (
-			piece.anchor_left == 0.0
-			and piece.anchor_top == 0.0
-			and piece.anchor_right == 1.0
-			and piece.anchor_bottom == 1.0
-		)
-		piece.set_meta(&"hud_full", full)
-		piece.set_meta(&"hud_own_fade", own_fade)
-		if not full:
-			piece.item_rect_changed.connect(_pivot_hud.bind(piece))
-	_fit_hud(piece)
-
-
-func _fit_hud(piece: Control) -> void:
-	piece.scale = Vector2.ONE * hud_scale
-	if piece.get_meta(&"hud_full", false):
-		piece.pivot_offset = Vector2.ZERO
-		piece.anchor_right = 1.0 / hud_scale
-		piece.anchor_bottom = 1.0 / hud_scale
-	else:
-		_pivot_hud(piece)
-	if piece.get_meta(&"hud_own_fade", false):
-		piece.self_modulate.a = hud_opacity
-	else:
-		piece.modulate.a = hud_opacity
-
-
-func _pivot_hud(piece: Control) -> void:
-	var anchor := piece.get_parent_area_size() * Vector2(piece.anchor_left, piece.anchor_top)
-	piece.pivot_offset = anchor - piece.position
+	HudFit.add(piece, own_fade)
+	HudFit.fit(piece, hud_scale, hud_opacity)
 
 
 ## Turns the Master bus's mix compressor on for mixes that use it.
@@ -873,7 +889,8 @@ func _apply_mix_compression() -> void:
 
 
 func _apply_window_mode() -> void:
-	if _headless():
+	# A tool or capture (--script) runs at the size it was started with.
+	if _headless() or (is_inside_tree() and get_tree().get_script() != null):
 		return
 	var mode := DisplayServer.window_get_mode()
 	var is_fullscreen := (

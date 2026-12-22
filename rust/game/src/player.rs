@@ -61,6 +61,7 @@ use crate::aim_assist::{AIM_ASSIST_GROUP, AimAssistTarget};
 use crate::audio;
 use crate::body::{self, BodyParts};
 use crate::bullets::ShotTracer;
+use crate::button_modes::{ButtonModes, Buttons, Doing, Modes};
 use crate::character::corpses::{self, CorpseYard};
 use crate::character::rig::{SoldierFrame, SoldierRig, push_of};
 use crate::convert::{to_godot, to_sim};
@@ -136,12 +137,13 @@ const DEATH_CAMERA_CLEAR: f32 = 0.45;
 
 /// Actions whose presses are remembered until the next physics tick, so a tap
 /// shorter than one tick (or a mouse-wheel step) is never lost.
-const LATCHED_ACTIONS: [&str; 13] = [
+const LATCHED_ACTIONS: [&str; 14] = [
     "jump",
     "crouch",
     "prone",
     "sprint",
     "fire",
+    "aim",
     "reload",
     "melee",
     "lethal",
@@ -167,6 +169,10 @@ const SPENT_GRENADE_HOLD: f32 = 0.5;
 
 /// Online: seconds between the server's grenade positions (its snapshots).
 const SNAPSHOT_GRENADE_INTERVAL: f32 = 2.0 * TICK_DT;
+
+/// Sights that show less of the field of view than this are magnified (the
+/// ACOG and scopes) and take the second aim sensitivity.
+const MAGNIFIED_BELOW: f32 = 0.6;
 
 /// After a mouse-wheel step swaps weapons, further wheel input is ignored for
 /// this long, so one flick (several notches, or a high-resolution wheel's
@@ -232,15 +238,33 @@ pub struct FpsPlayer {
     #[export]
     #[init(val = 0.0022)]
     mouse_sensitivity: f32,
-    /// Extra sensitivity multiplier while aiming down sights (on top of the
-    /// automatic FOV scaling).
+    /// Extra sensitivity multiplier while aiming down unmagnified sights (on
+    /// top of the automatic FOV scaling), for the mouse and the look stick.
     #[export]
     #[init(val = 1.0)]
     ads_sensitivity_scale: f32,
+    /// The same through magnified sights: the ACOG and scopes.
+    #[export]
+    #[init(val = 1.0)]
+    scope_sensitivity_scale: f32,
     /// Vertical field of view in degrees at the hip.
     #[export]
     #[init(val = 70.0)]
     base_fov: f32,
+    /// The vertical field of view the sights zoom from. 0 zooms from
+    /// `base_fov`, so a wide view aims wide too; a fixed value makes every
+    /// player's sights show the same.
+    #[export]
+    aimed_base_fov: f32,
+    /// Sprint lasts while its button is held, instead of a press starting it.
+    #[export]
+    hold_sprint: bool,
+    /// Crouch lasts while its button is held, instead of a press changing it.
+    #[export]
+    hold_crouch: bool,
+    /// Each aim press raises or lowers the sights, instead of holding them up.
+    #[export]
+    toggle_aim: bool,
     /// FOV multiplier while sprinting or sliding.
     #[export]
     #[init(val = 1.08)]
@@ -361,6 +385,7 @@ pub struct FpsPlayer {
     /// toggles, so it fires once per press, never per tick held.
     next_pressed: bool,
     wheel_swap: WheelSwap,
+    button_modes: ButtonModes,
     input_enabled: bool,
     /// Online, while a killcam plays: the killer's view, drawn instead of
     /// ours, and devices are ignored (`net::killcam`).
@@ -596,9 +621,9 @@ impl ICharacterBody3D for FpsPlayer {
                     // aim zoom keeps aim speed consistent through sights and
                     // scopes. Sprint and slide FOV changes and kill pulses do
                     // not change it.
-                    let ads = self.state.combat.ads;
-                    let zoom = self.aim_zoom() * (1.0 + (self.ads_sensitivity_scale - 1.0) * ads);
-                    let delta = motion.get_screen_relative() * self.mouse_sensitivity * zoom;
+                    let delta = motion.get_screen_relative()
+                        * self.mouse_sensitivity
+                        * self.aim_sensitivity();
                     let dy = if self.mouse_invert_y {
                         -delta.y
                     } else {
@@ -755,9 +780,9 @@ impl ICharacterBody3D for FpsPlayer {
         let sprint_target = if fast { self.sprint_fov_scale } else { 1.0 };
         self.fov_sprint += (sprint_target - self.fov_sprint) * smoothing(8.0, dt);
         // The zoom eases in and out with the weapon (see `viewmodel::ads_ease`).
-        let ads_zoom = 1.0 + (combat.def().ads_fov_scale - 1.0) * crate::viewmodel::ads_ease(ads);
+        let aimed_fov = self.world_fov(combat.def().ads_fov_scale, ads);
         self.fov_kick.step(FOV_KICK_STIFFNESS, FOV_KICK_DAMPING, dt);
-        let fov = self.base_fov * self.fov_sprint * ads_zoom * (1.0 + self.fov_kick.value);
+        let fov = aimed_fov * self.fov_sprint * (1.0 + self.fov_kick.value);
 
         self.punch.step(PUNCH_STIFFNESS, PUNCH_DAMPING, dt);
         self.climb_step = Vec2::ZERO;
@@ -1579,6 +1604,7 @@ impl FpsPlayer {
         let next = std::mem::take(&mut self.next_pressed);
         if !self.devices_on() {
             self.wish = Vector2::ZERO;
+            self.button_modes = ButtonModes::default();
             return PlayerInput {
                 yaw: self.yaw,
                 pitch: self.pitch,
@@ -1594,8 +1620,9 @@ impl FpsPlayer {
         let mut held = |action: &str| input.is_action_pressed(action) | self.take_latched(action);
 
         let jump = held("jump");
-        let sprint = held("sprint");
-        let crouch = held("crouch");
+        let sprint_down = held("sprint");
+        let crouch_down = held("crouch");
+        let aim_down = held("aim");
         let prone = held("prone");
         let fire = held("fire");
         let melee = held("melee");
@@ -1629,6 +1656,35 @@ impl FpsPlayer {
             None
         };
 
+        let movement = &self.state.movement;
+        let Buttons {
+            sprint,
+            crouch,
+            aim,
+            forward,
+        } = self.button_modes.step(
+            Modes {
+                hold_sprint: self.hold_sprint,
+                hold_crouch: self.hold_crouch,
+                toggle_aim: self.toggle_aim,
+            },
+            Buttons {
+                sprint: sprint_down,
+                crouch: crouch_down,
+                aim: aim_down,
+                forward: wish.y,
+            },
+            Doing {
+                alive: self.state.alive(),
+                stance: movement.stance,
+                sprinting: movement.sprinting,
+                scoped: self.state.combat.scope_amount() > 0.5,
+                swapping: switch_to.is_some()
+                    || matches!(self.state.combat.action, Action::Lowering { .. }),
+                sprint_min_forward: self.params.movement.sprint_min_forward,
+            },
+        );
+
         // A melee press that will start a strike lunges at the enemy in
         // front, if one is close enough.
         let melee_press = melee
@@ -1645,7 +1701,7 @@ impl FpsPlayer {
         let attacking = fire || melee || self.state.combat.meleeing();
 
         let input = PlayerInput {
-            wish: Vec2::new(wish.x, wish.y),
+            wish: Vec2::new(wish.x, forward),
             yaw: self.yaw,
             pitch: self.pitch,
             jump,
@@ -1653,7 +1709,7 @@ impl FpsPlayer {
             crouch,
             prone,
             fire,
-            aim: input.is_action_pressed("aim"),
+            aim,
             reload,
             switch_to,
             pickup: if interact { self.look_target } else { None },
@@ -1788,7 +1844,7 @@ impl FpsPlayer {
         }
         let params = self.stick_params();
         let stick = look::shape_stick(raw, &params);
-        let mut rates = self.stick_look.rates(stick, &params, delta) * self.aim_zoom();
+        let mut rates = self.stick_look.rates(stick, &params, delta) * self.aim_sensitivity();
 
         let assist = self
             .assist_params()
@@ -1818,12 +1874,34 @@ impl FpsPlayer {
         self.hold_view();
     }
 
+    /// The vertical field of view `ads` of the way into sights that show
+    /// `scale` of it, before sprint and kicks.
+    fn world_fov(&self, scale: f32, ads: f32) -> f32 {
+        let from = if self.aimed_base_fov > 0.0 {
+            self.aimed_base_fov
+        } else {
+            self.base_fov
+        };
+        self.base_fov + (from * scale - self.base_fov) * crate::viewmodel::ads_ease(ads)
+    }
+
+    /// What aiming down sights does to look speed: the zoom, and the player's
+    /// own multiplier for that kind of sight.
+    fn aim_sensitivity(&self) -> f32 {
+        let combat = &self.state.combat;
+        let own = if combat.def().ads_fov_scale < MAGNIFIED_BELOW {
+            self.scope_sensitivity_scale
+        } else {
+            self.ads_sensitivity_scale
+        };
+        self.aim_zoom() * (1.0 + (own - 1.0) * combat.ads)
+    }
+
     /// The world FOV multiplier from aiming down sights alone (1 at the hip),
     /// which look sensitivity follows.
     fn aim_zoom(&self) -> f32 {
         let combat = &self.state.combat;
-        let ads = crate::viewmodel::ads_ease(combat.ads);
-        let aimed_fov = self.base_fov * (1.0 + (combat.def().ads_fov_scale - 1.0) * ads);
+        let aimed_fov = self.world_fov(combat.def().ads_fov_scale, combat.ads);
         // The ratio of the screen's half-widths, so a pixel of mouse travel
         // covers the same share of the screen at any zoom.
         let half = |fov: f32| (fov.to_radians() * 0.5).tan();

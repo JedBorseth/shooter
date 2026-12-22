@@ -29,7 +29,8 @@ Numbers are approximate; the aim is the feel, not a copy.
 | Sprint to walk | the weapon's `sprint_out_time` (0.12 s pistols to 0.38 s LSW-6 and RL-4) | heavier guns are slower out |
 | 45-degree diagonal sprint | 0.88 x sprint, turned mostly forward | no full speed on diagonals |
 
-Sprint and crouch are toggles: a press starts a sprint, and it lasts until the
+Sprint and crouch are toggles (Settings can make either a hold, or aiming a
+toggle; [settings.md](settings.md)): a press starts a sprint, and it lasts until the
 player stops pushing forward, crouches, fires, aims, starts a reload, or
 knifes. Sprint is unlimited (no stamina): a recorded project decision, which
 is also why there is no Extreme Conditioning perk. The speed cap follows

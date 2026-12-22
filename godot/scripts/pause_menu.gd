@@ -18,7 +18,6 @@ const OptionRow := preload("res://scripts/ui/option_row.gd")
 const OptionText := preload("res://scripts/ui/option_text.gd")
 const BindCells := preload("res://scripts/ui/bind_cells.gd")
 const KeyNames := preload("res://scripts/ui/key_names.gd")
-const ControllerLayouts := preload("res://scripts/controller_layouts.gd")
 const PadMap := preload("res://scripts/ui/pad_map.gd")
 const MenuSounds := preload("res://scripts/ui/menu_sounds.gd")
 
@@ -455,16 +454,15 @@ func _build_settings() -> void:
 	var controls := _add_section("Controls")
 	_add_heading(controls, "Input", false)
 	_add_input_option(controls)
+	_add_heading(controls, "Hold or toggle", false)
+	_add_choice(controls, &"sprint_mode", "Sprint", Settings.BUTTON_MODES)
+	_add_choice(controls, &"crouch_mode", "Crouch", Settings.BUTTON_MODES)
+	_add_choice(controls, &"aim_mode", "Aim down sights", Settings.BUTTON_MODES)
 	_collect.clear()
 	_mouse_heading = _add_heading(controls, "Mouse")
 	_add_slider(controls, &"mouse_sensitivity", "Mouse sensitivity", 0.05, decimal)
-	_add_slider(
-		controls,
-		&"ads_sensitivity",
-		"Aim sensitivity",
-		0.05,
-		func(v: float) -> String: return "%.2f" % v
-	)
+	_add_slider(controls, &"ads_sensitivity", "Aim sensitivity", 0.05, decimal)
+	_add_slider(controls, &"scope_sensitivity", "Scope sensitivity", 0.05, decimal)
 	_add_toggle(controls, &"invert_mouse_y", "Invert mouse Y")
 	_mouse_rows.assign(_collect)
 	_collect.clear()
@@ -472,6 +470,8 @@ func _build_settings() -> void:
 	_controller_status = _add_note(controls)
 	_show_controller_status()
 	_add_level_slider(controls, &"stick_sensitivity_level", "Look speed")
+	_add_slider(controls, &"stick_ads_sensitivity", "Aim sensitivity", 0.05, decimal)
+	_add_slider(controls, &"stick_scope_sensitivity", "Scope sensitivity", 0.05, decimal)
 	_add_choice(controls, &"stick_response", "Aim response curve", Settings.STICK_RESPONSES)
 	_add_slider(controls, &"stick_curve", "Curve strength", 0.1, decimal)
 	_add_slider(controls, &"stick_deadzone", "Right stick deadzone", 0.01, percent)
@@ -500,6 +500,10 @@ func _build_settings() -> void:
 	_add_heading(video, "Display", false)
 	_add_slider(
 		video, &"fov", "Field of view", 1.0, func(v: float) -> String: return "%d°" % roundi(v)
+	)
+	_add_choice(video, &"aimed_fov", "Aimed field of view", Settings.AIMED_FOVS)
+	_add_slider(
+		video, &"brightness", "Brightness", 1.0, func(v: float) -> String: return str(roundi(v))
 	)
 	_add_toggle(video, &"fullscreen", "Fullscreen")
 	_add_toggle(video, &"vsync", "VSync")
@@ -532,6 +536,10 @@ func _build_settings() -> void:
 	_add_choice(general, &"team_colours", "Team colours", TeamColours.NAMES)
 	_add_slider(general, &"hud_scale", "HUD size", 0.05, percent)
 	_add_slider(general, &"hud_opacity", "HUD opacity", 0.05, percent)
+	_add_heading(general, "Crosshair", false)
+	_add_choice(general, &"crosshair_style", "Crosshair", Settings.Crosshair.STYLES)
+	_add_choice(general, &"crosshair_colour", "Crosshair colour", Settings.Crosshair.COLOUR_NAMES)
+	_add_slider(general, &"crosshair_size", "Crosshair size", 0.05, percent)
 	_add_heading(general, "Multiplayer", false)
 	_add_toggle(general, &"minimap_rotates", "Rotate minimap")
 	_collect.clear()
@@ -547,16 +555,14 @@ func _record_defaults() -> void:
 		_defaults[key] = _value_formats[key].call(Settings.DEFAULTS[key])
 	for key: StringName in _toggles:
 		_defaults[key] = "On" if Settings.DEFAULTS[key] else "Off"
+	for key: StringName in _choices:
+		var option := _choices[key]
+		_defaults[key] = option.get_item_text(option.get_item_index(Settings.DEFAULTS[key]))
 	var fps: int = Settings.DEFAULTS[&"max_fps"]
 	_defaults[&"max_fps"] = "Unlimited" if fps == 0 else "%d FPS" % fps
 	_defaults[&"graphics_quality"] = GraphicsQuality.NAMES[Settings.DEFAULTS[&"graphics_quality"]]
 	_defaults[&"render_scale"] = _scale_name(Settings.DEFAULTS[&"render_scale"])
-	_defaults[&"audio_mix"] = Settings.AUDIO_MIXES[Settings.DEFAULTS[&"audio_mix"]]
 	_defaults[&"input_device"] = Settings.INPUT_DEVICES[Settings.DEFAULTS[&"input_device"]]
-	_defaults[&"button_layout"] = ControllerLayouts.layout_names()[
-		Settings.DEFAULTS[&"button_layout"]
-	]
-	_defaults[&"stick_layout"] = ControllerLayouts.STICK_LAYOUTS[Settings.DEFAULTS[&"stick_layout"]]
 
 
 func _scale_name(scale: float) -> String:

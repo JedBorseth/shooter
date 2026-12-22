@@ -1,7 +1,8 @@
 extends Control
-## Dynamic crosshair and hit marker, drawn at the centre of the screen. The
-## crosshair is four short white ticks whose gap tracks the weapon's real
-## spread cone; it fades out when aiming. Every stroke has a thin dark edge so
+## Crosshair and hit marker, drawn at the centre of the screen. The crosshair
+## is four short ticks whose gap tracks the weapon's real spread cone, or, by
+## the player's choice (`restyle`), ticks that hold still or a single dot; it
+## fades out when aiming. Every stroke has a thin dark edge so
 ## it reads on a bright sky as well as a dark wall.
 ##
 ## The hit marker is an X of four short diagonal strokes round the crosshair,
@@ -11,7 +12,20 @@ extends Control
 ## - a headshot is yellow, heavier, and has a dot over it;
 ## - a kill is red and longer, with the dot over it when it was a headshot.
 
+## What the crosshair is: ticks that open with the spread, ticks that hold
+## still, or a dot.
+enum Style { DYNAMIC, STATIC, DOT }
+
 const Redraw := preload("res://scripts/ui/redraw.gd")
+const STYLES: Array[String] = ["Dynamic", "Static", "Dot"]
+## The colours offered: none near the red of an enemy under the crosshair.
+const COLOUR_NAMES: Array[String] = ["White", "Green", "Cyan", "Yellow", "Pink"]
+const COLOURS: Array[Color] = [
+	Color(1, 1, 1, 0.88), Color("4dff5c"), Color("35e8ff"), Color("ffe83d"), Color("ff6fe0")
+]
+## A static crosshair's gap: about a rifle's standing spread.
+const STATIC_GAP := 9.0
+const DOT_RADIUS := 2.4
 const EDGE := Color(0, 0, 0, 0.55)
 const HIT := Color.WHITE
 const HEADSHOT := Color("ffd028")
@@ -40,12 +54,21 @@ var gap: float = 8.0
 var enemy := false
 var alpha: float = 1.0
 
+var _style := Style.DYNAMIC
+var _scale := 1.0
 var _killed := false
 var _headshot := false
 var _hit_left := 0.0
 ## How long ago the last hit landed, for its brief grow.
 var _hit_age := 1.0
 var _redraw := Redraw.new()
+
+
+## Takes on the player's crosshair settings.
+func restyle(style: Style, colour: int, scale: float) -> void:
+	_style = style
+	_scale = scale
+	color = COLOURS[colour]
 
 
 func show_hit(killed: bool, headshot: bool) -> void:
@@ -58,7 +81,9 @@ func show_hit(killed: bool, headshot: bool) -> void:
 func _process(delta: float) -> void:
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_hit_age += delta
-	var cross := [snappedf(gap, 0.25), enemy, snappedf(alpha, 0.01)] if alpha > 0.01 else []
+	var cross := []
+	if alpha > 0.01:
+		cross = [snappedf(gap, 0.25), enemy, snappedf(alpha, 0.01), _style, _scale, color]
 	var hit := [_hit_left, _hit_age, _killed, _headshot] if _hit_left > 0.0 else []
 	_redraw.when_changed(self, [cross, hit])
 
@@ -68,12 +93,20 @@ func _draw() -> void:
 	if alpha > 0.01:
 		var c := Color(ENEMY if enemy else color, color.a * alpha)
 		var edge := Color(EDGE, EDGE.a * alpha)
-		var reach := maxf(gap, min_gap)
-		for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			var from := centre + direction * reach
-			_stroke(from, from + direction * length, c, edge, thickness)
+		if _style == Style.DOT:
+			draw_circle(centre, DOT_RADIUS * _scale + 1.0, edge, true, -1.0, true)
+			draw_circle(centre, DOT_RADIUS * _scale, c, true, -1.0, true)
+		else:
+			_draw_ticks(centre, c, edge)
 	if _hit_left > 0.0:
 		_draw_marker(centre)
+
+
+func _draw_ticks(centre: Vector2, colour: Color, edge: Color) -> void:
+	var reach := maxf(gap, min_gap) if _style == Style.DYNAMIC else STATIC_GAP * _scale
+	for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var from := centre + direction * reach
+		_stroke(from, from + direction * length * _scale, colour, edge, thickness * _scale)
 
 
 func _draw_marker(centre: Vector2) -> void:

@@ -161,7 +161,6 @@ The server also ships as a Linux zip, as `shooter-launcher serve`, and as a Dock
 | Chat / team chat | Enter / Y |
 | Pause menu | Esc |
 | Netcode overlay / hitbox overlay (debug builds) | F3 / F4 |
-| Refill ammo (Testing Area) | T |
 
 On a ladder, walk into it to climb, W and S to go up and down, crouch to slide down, and jump to let go.
 
@@ -179,7 +178,7 @@ On a ladder, walk into it to climb, W and S to go up and down, crouch to slide d
 | Class menu / inspect | D-pad up / D-pad down |
 | Scoreboard / pause | View / Menu |
 
-Keyboard and mouse bindings can be changed under Settings, Keybinds. **Input device** (Keyboard & mouse or Controller) locks the other device out of play, and aim assist works on controllers only. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
+Keyboard and mouse bindings can be changed under Settings, Keybinds. **Input device** (Keyboard & mouse or Controller) locks the other device out of play, and aim assist works on controllers only. Sprint, crouch, and aim can each be a hold or a toggle. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
 
 ## Weapons
 

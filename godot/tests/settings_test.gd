@@ -36,6 +36,9 @@ func _run() -> void:
 	_check_controller_tuning(settings)
 	_check_interface(settings)
 	_check_round_trip(settings)
+	_check_competitive_defaults(settings)
+	_check_buttons_and_aim(settings)
+	_check_crosshair(settings)
 	_check_graphics(settings)
 	_check_bindings(settings)
 	_check_input_device(settings)
@@ -116,7 +119,7 @@ func _check_validation(settings: Node) -> void:
 	config.save(TEST_PATH)
 	settings.load_settings()
 	_check(settings.fov == 80.0, "loaded fov clamps to 80, got %s" % settings.fov)
-	_check(settings.vsync == true, "loaded non-bool vsync falls back to true")
+	_check(settings.vsync == false, "loaded non-bool vsync falls back to off")
 	_check(settings.master_volume == 1.0, "loaded NaN volume falls back to 1.0")
 	_check(
 		settings.ads_sensitivity == 1.5,
@@ -360,6 +363,76 @@ func _check_round_trip(settings: Node) -> void:
 	settings.reset_to_defaults()
 
 
+## Out of the box: nothing between the player and the picture. A file from
+## before these were the defaults moves to them; one saved since keeps what it
+## says.
+func _check_competitive_defaults(settings: Node) -> void:
+	_check(settings.fullscreen, "fullscreen is on by default")
+	for key: StringName in [&"vsync", &"motion_blur", &"lens_effects"]:
+		_check(not settings.get(key), "%s is off by default" % key)
+	var config := ConfigFile.new()
+	config.set_value("video", "vsync", true)
+	config.set_value("video", "fullscreen", false)
+	config.set_value("video", "fov", 95.0)
+	config.save(TEST_PATH)
+	settings.load_settings()
+	_check(settings.fullscreen and not settings.vsync, "an old file takes the new defaults")
+	_check(settings.fov == 95.0, "and keeps everything else")
+	settings.set_setting(&"vsync", true)
+	settings.set_setting(&"fullscreen", false)
+	settings.save_settings()
+	settings.load_settings()
+	_check(settings.vsync and not settings.fullscreen, "a choice made since then stays")
+	settings.reset_to_defaults()
+
+
+## Hold or toggle, the aimed field of view, and sensitivity by kind of sight
+## reach the player.
+func _check_buttons_and_aim(settings: Node) -> void:
+	var player := FpsPlayer.new()
+	settings.apply_to_player(player)
+	_check(
+		not (player.hold_sprint or player.hold_crouch or player.toggle_aim),
+		"sprint and crouch toggle and aim is held by default"
+	)
+	_check(player.aimed_base_fov == 0.0, "sights zoom from the player's own view by default")
+	settings.set_setting(&"sprint_mode", settings.ButtonMode.HOLD)
+	settings.set_setting(&"crouch_mode", settings.ButtonMode.HOLD)
+	settings.set_setting(&"aim_mode", settings.ButtonMode.TOGGLE)
+	settings.set_setting(&"aimed_fov", settings.AimedFov.INDEPENDENT)
+	settings.set_setting(&"scope_sensitivity", 0.7)
+	settings.set_setting(&"stick_scope_sensitivity", 0.8)
+	settings.apply_to_player(player)
+	_check(
+		player.hold_sprint and player.hold_crouch and player.toggle_aim,
+		"the other way round reaches the player"
+	)
+	_check(
+		is_equal_approx(player.aimed_base_fov, settings.vertical_fov(80.0)),
+		"independent sights zoom from 80 degrees"
+	)
+	_check(is_equal_approx(player.ads_sensitivity_scale, 1.0), "sights keep their sensitivity")
+	_check(is_equal_approx(player.scope_sensitivity_scale, 0.7), "scopes have their own")
+	settings.set_setting(&"input_device", settings.InputDevice.CONTROLLER)
+	settings.apply_to_player(player)
+	_check(is_equal_approx(player.scope_sensitivity_scale, 0.8), "and the stick its own again")
+	player.free()
+	settings.reset_to_defaults()
+
+
+func _check_crosshair(settings: Node) -> void:
+	var hud: Node = (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate()
+	root.add_child(hud)
+	var crosshair: Control = hud.find_child("Crosshair", true, false)
+	_check(crosshair.color == settings.Crosshair.COLOURS[0], "the crosshair starts white")
+	settings.set_setting(&"crosshair_colour", 1)
+	_check(crosshair.color == settings.Crosshair.COLOURS[1], "and follows its colour")
+	settings.set_setting(&"crosshair_style", 9)
+	_check(settings.crosshair_style == 0, "an unknown shape falls back to Dynamic")
+	hud.free()
+	settings.reset_to_defaults()
+
+
 func _check_graphics(settings: Node) -> void:
 	_check(settings.graphics_quality == 1, "graphics default to Medium")
 	settings.set_setting(&"graphics_quality", 7)
@@ -377,6 +450,11 @@ func _check_graphics(settings: Node) -> void:
 	root.add_child(sun)
 	_check(env.ssao_enabled and env.glow_enabled, "Medium keeps the map's SSAO and glow")
 	_check(is_equal_approx(sun.directional_shadow_max_distance, 80.0), "Medium shadows reach 80%")
+
+	_check(is_equal_approx(env.adjustment_brightness, 1.0), "brightness 50 is as authored")
+	settings.set_setting(&"brightness", 100.0)
+	_check(is_equal_approx(env.adjustment_brightness, sqrt(2.0)), "100 is half a stop up")
+	settings.set_setting(&"brightness", 50.0)
 
 	settings.set_graphics_preset(0)
 	_check(settings.graphics_quality == 0, "Low selected")
@@ -503,7 +581,7 @@ func _check_menu(settings: Node) -> void:
 	_check(tabs.get_tab_title(1) == "KEYBINDS", "back on keyboard the tab is Keybinds")
 	tabs.current_tab = 0
 	var sliders: Array[Node] = menu.find_children("*", "HSlider", true, false)
-	_check(sliders.size() == 16, "sixteen sliders, got %d" % sliders.size())
+	_check(sliders.size() == 21, "twenty-one sliders, got %d" % sliders.size())
 	var toggle_count := menu.find_children("*", "CheckButton", true, false).size()
 	_check(toggle_count == 13, "thirteen toggles, got %d" % toggle_count)
 

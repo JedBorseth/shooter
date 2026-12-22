@@ -42,6 +42,8 @@ var _markers := {}
 
 
 func _ready() -> void:
+	_restyle_crosshair()
+	Settings.changed.connect(_restyle_crosshair)
 	if _player == null:
 		return
 	_player.hit_confirmed.connect(_on_hit)
@@ -70,6 +72,10 @@ func _ready() -> void:
 	_top.layer = 5
 	add_child(_top)
 	_crosshair.reparent(_top)
+
+
+func _restyle_crosshair() -> void:
+	_crosshair.restyle(Settings.crosshair_style, Settings.crosshair_colour, Settings.crosshair_size)
 
 
 ## The grenade danger indicator round the crosshair (`ui/grenade_danger.gd`).

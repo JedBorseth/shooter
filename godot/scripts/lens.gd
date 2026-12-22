@@ -48,8 +48,9 @@ const DRAIN_END := 0.1
 const ALIVE_KEEP := 0.8
 ## How fast the colour follows health, per second.
 const VITALITY_RATE := 3.0
-## How much colour a full suppression takes away for a moment.
-const SUPPRESSION_DRAIN := 0.5
+## How much colour a full suppression takes away for a moment: a cue that
+## rounds are close, too little to lose the shooter in.
+const SUPPRESSION_DRAIN := 0.15
 ## How fast the picture fades down after death, per second.
 const DEATH_RATE := 0.8
 ## The sun is tested for cover with rays from the camera: one at its centre and
