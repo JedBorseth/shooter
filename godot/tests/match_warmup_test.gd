@@ -14,8 +14,8 @@ const REMOTE := preload("res://scenes/remote_player.tscn")
 ## `SPARES_PER_WEAPON` of each weapon scene.
 const BODIES := 12
 const GUNS_EACH := 2
-## A body lies 30 s, then sinks over 1.5 s.
-const LIES_SECONDS := 33
+## A body lies 10 s and a dropped gun 15 s, then they sink over 1.5 s.
+const LIES_SECONDS := 18
 
 var _failures: PackedStringArray = []
 var _warmup: MatchWarmup

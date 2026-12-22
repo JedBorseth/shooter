@@ -43,10 +43,11 @@ const MAX_SPARE_WEAPONS: usize = 32;
 /// Guns of each kind built ahead of a match ([`CorpseYard::prepare`]).
 const SPARES_PER_WEAPON: usize = 2;
 
-/// Bodies lying at once; the oldest sinks to make room.
-pub const MAX_CORPSES: usize = 10;
+/// Bodies lying at once; the oldest sinks to make room. Few and short: on a
+/// hill, bodies read as players lying prone.
+pub const MAX_CORPSES: usize = 5;
 /// Seconds a soldier's body lies before it sinks away.
-pub const SOLDIER_SECONDS: f32 = 30.0;
+pub const SOLDIER_SECONDS: f32 = 10.0;
 /// A body sinks this far over this long, then is freed.
 const SINK_DEPTH: f32 = 0.6;
 const SINK_SECONDS: f32 = 1.5;

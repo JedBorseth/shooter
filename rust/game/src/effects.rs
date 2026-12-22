@@ -42,8 +42,8 @@ pub const GROUP: &str = "combat_effects";
 /// The visual layer characters and first-person models draw on. Decals
 /// project onto every other layer.
 pub const NO_DECALS_LAYER: u32 = 1 << 1;
-/// The visual layer fired cases draw on. No decal projects onto them, and a
-/// gun's muzzle flash light leaves them out: a case leaving the port is a few
+/// The visual layer fired cases and first-person sights draw on. No decal
+/// projects onto them, and a gun's muzzle flash light leaves them out: a case leaving the port is a few
 /// centimetres from the flash light, whose inverse-square falloff lit it
 /// thirty times brighter than a wall a metre away, so the case nearest the
 /// camera blew out into a white ball (Call of Duty's brass catches the flash
@@ -74,9 +74,9 @@ pub const CHARGE_SHAKE_SIZE: f32 = 5.2;
 const FLASHES: usize = 2;
 /// Explosions playing at once; a fifth reuses the oldest.
 const EXPLOSIONS: usize = 4;
-/// Seconds an explosion's particles last (its lingering haze the longest:
-/// a frag's dust hangs over the spot for a good while, as in Call of Duty).
-const EXPLOSION_LIFETIME: f32 = 14.5;
+/// Seconds an explosion's particles last (its chips the longest: the dust
+/// clears in a few seconds, so a frag does not hide a lane).
+const EXPLOSION_LIFETIME: f32 = 6.5;
 /// A frag's scorch mark across (metres), and how deep it projects.
 const SCORCH_SIZE: f32 = 3.4;
 /// Within this distance (metres) an explosion shakes the camera, hardest
@@ -349,6 +349,18 @@ pub fn keep_decals_off(root: &Gd<Node>) {
     }
     for child in root.get_children().iter_shared() {
         keep_decals_off(&child);
+    }
+}
+
+/// Puts every visual under `root` (a first-person weapon's sights) on
+/// [`CASE_LAYER`], out of the muzzle flash's light: it lit the inside of a red
+/// dot's tube and its glass amber, over the target. Decals stay off it too.
+pub fn keep_flash_off(root: &Gd<Node>) {
+    if let Ok(mut visual) = root.clone().try_cast::<VisualInstance3D>() {
+        visual.set_layer_mask(CASE_LAYER);
+    }
+    for child in root.get_children().iter_shared() {
+        keep_flash_off(&child);
     }
 }
 

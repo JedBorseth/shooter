@@ -132,18 +132,21 @@ const PIN_LEAD: f32 = 0.03;
 /// `kick_strength`, and `ads` blends from the hip to the aimed kick.
 ///
 /// At the hip the gun shoves back, tips its muzzle up, and twists a little.
-/// Aimed it shoves back hard and the front sight kicks up a fraction of a
-/// degree about the rear sight, back on the bullet path within about 70 ms,
-/// before the next round of any automatic: the view's own climb is the
-/// simulation's recoil.
+/// Aimed the sight picture stays whole: the weapon turns about the eye, so
+/// the front sight never leaves the rear one, by a fraction of a degree that
+/// is back on the bullet path within about 70 ms, before the next round of
+/// any automatic. The shove back is a few millimetres, as the rear sight is
+/// only some 8 cm from the eye and would swell over the target. The view's
+/// own climb is the simulation's recoil.
 fn shot_kick(shot: u32, strength: f32, ads: f32, feel: &KickFeel) -> (Vector3, Vector3) {
     let hip_pos = Vector3::new(
         0.0,
         0.002 * strength,
         (0.013 * strength * feel.hip_back).min(0.06),
     );
-    // Aimed the gun shoves back into the eye and rises a few millimetres.
-    let aim_pos = Vector3::new(0.0, 0.004 * strength, (0.017 * strength).min(0.05));
+    // No rise when aimed: 5 mm at the rear sight is 4 degrees to the eye, and
+    // under one at the front sight, which put the post out of the ring.
+    let aim_pos = Vector3::new(0.0, 0.0, (AIM_SHOVE * strength).min(0.012));
     let lift = 0.75 + 0.25 * rng::unit(shot, 31);
     let hip_rot = Vector3::new(
         (feel.hip_lift * strength * lift).min(9.0),
@@ -191,7 +194,7 @@ const CAMERA_NEAR: f32 = 0.03;
 /// Warfare's AK, and the receiver under the eye drops out of the frame.
 const IRON_NEAR: f32 = 0.004;
 /// Share of an aimed shot's shove toward the eye kept with an ACOG.
-const ACOG_AIM_SHOVE: f32 = 0.35;
+const ACOG_AIM_SHOVE: f32 = 0.7;
 /// How much higher than a red dot an ACOG's mount stands, in metres.
 const ACOG_RISER: f32 = 0.012;
 /// From this aimed amount, the ACOG's body ahead of the eyepiece is hidden:
@@ -224,11 +227,12 @@ fn scope_raise_lens(glass: f32, scope: f32) -> f32 {
     glass + (SCOPE_OVERLAY_TAN - glass).max(0.0) * scope_open(scope)
 }
 
-/// How far behind the rear sight the aimed weapon turns, in metres.
-const AIM_PIVOT_BACK: f32 = 0.12;
+/// How far an aimed shot shoves the weapon back, in metres per unit of
+/// `kick_strength`.
+const AIM_SHOVE: f32 = 0.004;
 
-/// The most an aimed shot tips the front sight, in degrees.
-const AIM_LIFT_MAX: f32 = 1.8;
+/// The most an aimed shot lifts the sights, in degrees.
+const AIM_LIFT_MAX: f32 = 0.8;
 
 /// How one weapon's kick looks, on top of its `kick_strength`: the hip lift
 /// and shove, the aimed lift, yaw, and roll (degrees per unit of strength),
@@ -251,15 +255,15 @@ impl KickFeel {
         let rifle = Self {
             hip_lift: 1.2,
             hip_back: 1.0,
-            aim_lift: 0.42,
-            aim_yaw: 0.1,
+            aim_lift: 0.21,
+            aim_yaw: 0.05,
             aim_roll: 0.7,
             zeta: KICK_ROT_ZETA,
         };
         match base_weapon(weapon).def().key.as_str() {
             "ak47" => Self {
-                aim_lift: 0.5,
-                aim_yaw: 0.22,
+                aim_lift: 0.25,
+                aim_yaw: 0.11,
                 aim_roll: 0.9,
                 zeta: 0.5,
                 ..rifle
@@ -268,23 +272,23 @@ impl KickFeel {
             // sideways wander.
             "kr12" => Self {
                 hip_back: 1.15,
-                aim_lift: 0.56,
-                aim_yaw: 0.14,
+                aim_lift: 0.28,
+                aim_yaw: 0.07,
                 aim_roll: 0.95,
                 zeta: 0.55,
                 ..rifle
             },
             "lsw6" => Self {
                 hip_back: 1.2,
-                aim_lift: 0.45,
-                aim_yaw: 0.25,
+                aim_lift: 0.225,
+                aim_yaw: 0.125,
                 aim_roll: 1.0,
                 zeta: 0.55,
                 ..rifle
             },
             "pdw9" => Self {
-                aim_lift: 0.42,
-                aim_yaw: 0.18,
+                aim_lift: 0.21,
+                aim_yaw: 0.09,
                 aim_roll: 0.5,
                 zeta: 0.8,
                 ..rifle
@@ -292,15 +296,15 @@ impl KickFeel {
             // Faster and jumpier than the PDW-9: more roll and sideways hop,
             // settling quickly between rounds.
             "cq10" => Self {
-                aim_lift: 0.46,
-                aim_yaw: 0.24,
+                aim_lift: 0.23,
+                aim_yaw: 0.12,
                 aim_roll: 0.65,
                 zeta: 0.8,
                 ..rifle
             },
             "br3" => Self {
-                aim_lift: 0.4,
-                aim_yaw: 0.08,
+                aim_lift: 0.2,
+                aim_yaw: 0.04,
                 aim_roll: 0.6,
                 ..rifle
             },
@@ -309,8 +313,8 @@ impl KickFeel {
             "dm7" => Self {
                 hip_lift: 2.0,
                 hip_back: 1.3,
-                aim_lift: 0.5,
-                aim_yaw: 0.08,
+                aim_lift: 0.25,
+                aim_yaw: 0.04,
                 aim_roll: 0.7,
                 zeta: 0.65,
             },
@@ -319,8 +323,8 @@ impl KickFeel {
             "sg12" => Self {
                 hip_lift: 2.2,
                 hip_back: 1.4,
-                aim_lift: 0.54,
-                aim_yaw: 0.12,
+                aim_lift: 0.27,
+                aim_yaw: 0.06,
                 aim_roll: 0.8,
                 zeta: 0.62,
             },
@@ -328,32 +332,32 @@ impl KickFeel {
             "rl4" => Self {
                 hip_lift: 1.6,
                 hip_back: 2.0,
-                aim_lift: 0.45,
-                aim_yaw: 0.1,
+                aim_lift: 0.225,
+                aim_yaw: 0.05,
                 aim_roll: 0.6,
                 zeta: 0.7,
             },
             "m870" | "m40" => Self {
                 hip_lift: 2.6,
                 hip_back: 1.5,
-                aim_lift: 0.58,
-                aim_yaw: 0.1,
+                aim_lift: 0.29,
+                aim_yaw: 0.05,
                 aim_roll: 0.8,
                 zeta: 0.6,
             },
             // A burst's three rounds stack up and the pause lets it fall back.
             "bp9" => Self {
                 hip_lift: 1.8,
-                aim_lift: 0.6,
-                aim_yaw: 0.16,
+                aim_lift: 0.3,
+                aim_yaw: 0.08,
                 aim_roll: 0.75,
                 zeta: 0.65,
                 ..rifle
             },
             "m1911" => Self {
                 hip_lift: 2.4,
-                aim_lift: 0.85,
-                aim_yaw: 0.12,
+                aim_lift: 0.425,
+                aim_yaw: 0.06,
                 aim_roll: 0.8,
                 zeta: 0.6,
                 ..rifle
@@ -918,6 +922,12 @@ impl INode3D for WeaponView {
         self.find_parts();
         self.add_foley();
         crate::effects::keep_decals_off(&self.base().clone().upcast());
+        for sights in ["Sights", "Optic"] {
+            let node = self.base().find_child_ex(sights).owned(false).done();
+            if let Some(node) = node {
+                crate::effects::keep_flash_off(&node);
+            }
+        }
     }
 
     fn process(&mut self, delta: f64) {
@@ -1547,7 +1557,12 @@ impl WeaponView {
             convert_to_viewmodel_materials(&parts.clone().upcast(), &shader, self.albedo_boost);
             self.set_lens_clip(self.eyepiece_z.is_some() || self.scope_eyepiece.y > 0.0);
         }
-        crate::effects::keep_decals_off(&parts.upcast());
+        crate::effects::keep_decals_off(&parts.clone().upcast());
+        if !self.world_model
+            && let Some(optic) = parts.try_get_node_as::<Node>("Optic")
+        {
+            crate::effects::keep_flash_off(&optic);
+        }
     }
 
     /// Draws this first-person weapon with the shader that cuts a magnified
@@ -2028,21 +2043,21 @@ impl WeaponView {
     }
 
     /// A shot left `rounds_left` in a magazine of `magazine`, `ads` of the
-    /// way to aimed. Aimed, the flash and its light are smaller, so they do
-    /// not wash out the sights.
+    /// way to aimed. Aimed, the flash is smaller and its light faint, so they do
+    /// not wash out the sights or the target.
     pub fn on_fired(&mut self, rounds_left: u16, magazine: u16, ads: f32) {
         // Cheap variation without a random generator: rotate by a golden-angle step.
         let next = self.flash_count.wrapping_add(1);
         let roll = (next as f32 * 2.399_963) % (2.0 * PI);
-        // Aimed the flash still blooms round the front sight.
-        let scale = (0.85 + 0.3 * ((next * 7 % 10) as f32 / 10.0)) * (1.0 - 0.25 * ads);
+        // Aimed the flash still shows round the front sight.
+        let scale = (0.85 + 0.3 * ((next * 7 % 10) as f32 / 10.0)) * (1.0 - 0.4 * ads);
         self.flash.set_rotation(Vector3::new(0.0, 0.0, roll));
         self.flash.set_scale(Vector3::splat(scale));
         if self.flash_energy == 0.0 {
             self.flash_energy = self.flash_light.get_param(Param::ENERGY);
         }
         self.flash_light
-            .set_param(Param::ENERGY, self.flash_energy * (1.0 - 0.4 * ads));
+            .set_param(Param::ENERGY, self.flash_energy * (1.0 - 0.8 * ads));
         // Aimed, the flash draws from the atlas's smaller, tighter frames,
         // except a shotgun's, whose blast stays big round the bead.
         let shotgun = self
@@ -3167,20 +3182,25 @@ impl ViewmodelRig {
         let seed = self.shells_ejected;
 
         // Cases fly in the world, not with the view: thrown out to the
-        // right, a little up and forward, so they clear the sight picture
-        // within a few frames instead of arcing up across it. Handed to the
+        // right, a little up and forward. Aimed, the port is a hand's width
+        // from the eye and a case is a sixth of the screen wide, so they go
+        // flat and fast instead: out of the lower right of the frame within
+        // about 60 ms, never up beside the target. Handed to the
         // world (`effects::viewmodel_to_world`) the speed grows by the ratio
         // of the two fields of view (about 1.5), so this lands them 1.5 to
         // 2.5 m to the right, as a rifle throws its brass.
         let rig = self.base().get_global_transform();
+        let aimed = ads_ease(self.last_ads);
+        let side = 1.7 + rng::unit(seed, 1) * 0.5;
+        let up = 0.6 + rng::unit(seed, 2) * 0.45;
         let shell = &mut self.shells[index];
         shell.mesh.set_mesh(&mesh);
         shell.mesh.set_visible(true);
         shell.position = rig * start;
         shell.velocity = rig.basis
             * Vector3::new(
-                1.7 + rng::unit(seed, 1) * 0.5,
-                0.6 + rng::unit(seed, 2) * 0.45,
+                side * (1.0 + 0.7 * aimed),
+                up * (1.0 - 0.9 * aimed),
                 -0.05 + rng::signed(seed, 3) * 0.15,
             );
         shell.spin = Vector3::new(
@@ -4033,10 +4053,9 @@ impl ViewmodelRig {
             + deg(damage_rot.z);
 
         // Rotate around the pivot (the firing hand) at the hip. Aimed, turn
-        // about a point just behind the rear sight (the cheek on the stock),
-        // so a kick tips the front sight up and lifts the rear a hair,
-        // without taking the sight picture off the eye.
-        let pivot = pivot * hip_amount + Vector3::new(0.0, 0.0, AIM_PIVOT_BACK) * ads;
+        // about the eye (the rig's origin), so the rear and front sights move
+        // as one and the sight picture stays whole through every kick.
+        let pivot = pivot * hip_amount - position * ads;
         let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, yaw, roll));
         let mut origin = position + pivot - basis * pivot;
         // A clip turns the weapon about its own focus (the magazine well),
@@ -4541,12 +4560,13 @@ mod tests {
         // The M4's kick strength.
         let (pos, rot) = kick_peak(7, 1.35, 1.0);
         assert!(
-            (0.015..=0.025).contains(&pos.z),
+            (0.004..=0.007).contains(&pos.z),
             "aimed push back {}",
             pos.z
         );
-        // Aimed the front sight tips up visibly, about half a degree.
-        assert!((0.35..=0.75).contains(&rot.x), "aimed sight tip {}", rot.x);
+        assert_eq!(pos.y, 0.0, "aimed the rear sight stays at eye height");
+        // Aimed the sights lift about a quarter of a degree.
+        assert!((0.15..=0.35).contains(&rot.x), "aimed sight lift {}", rot.x);
         // The shove peaks within two frames at 60 FPS and is gone in ~120 ms.
         let (p, _) = shot_kick(7, 1.35, 1.0, &KickFeel::of(WeaponId::expect("m4")));
         let mut spring = Spring {
@@ -4561,13 +4581,14 @@ mod tests {
     }
 
     #[test]
-    fn aimed_kick_tips_the_front_sight_up_and_is_back_before_the_next_round() {
+    fn aimed_kick_lifts_the_sights_and_is_back_before_the_next_round() {
         let m4 = KickFeel::of(WeaponId::expect("m4"));
-        // Aimed the front sight always kicks up visibly, about half a degree
-        // on a rifle, and never past the cap even on the heaviest weapons.
+        // Aimed the sights always kick up a little, about a quarter of a
+        // degree on a rifle, and never past the cap even on the heaviest
+        // weapons.
         for i in 0..200 {
             let (_, rot) = shot_kick(i, 1.35, 1.0, &m4);
-            assert!(rot.x > 0.4 && rot.x <= 0.6, "{rot:?}");
+            assert!(rot.x > 0.2 && rot.x <= 0.3, "{rot:?}");
         }
         assert!(shot_kick(3, 9.0, 1.0, &m4).1.x <= AIM_LIFT_MAX + 1e-4);
         // Within 0.05 degrees of the sight line by the next round at 750 rpm.
@@ -4587,10 +4608,10 @@ mod tests {
         let m870 = KickFeel::of(WeaponId::expect("m870"));
         let pump = shot_kick(2, 2.75, 0.0, &m870);
         assert!(pump.1.x > 5.0 && pump.0.z > 0.04, "{pump:?}");
-        assert!(shot_kick(2, 2.75, 1.0, &m870).1.x > 1.1);
+        assert!(shot_kick(2, 2.75, 1.0, &m870).1.x > 0.55);
         let m1911 = KickFeel::of(WeaponId::expect("m1911"));
         let pistol = shot_kick(2, 1.15, 1.0, &m1911);
-        assert!(pistol.1.x > 0.7, "{pistol:?}");
+        assert!(pistol.1.x > 0.35, "{pistol:?}");
         // At the hip the muzzle always tips up, and the roll changes side
         // from shot to shot without a fixed alternation.
         let hip: Vec<Vector3> = (0..32).map(|i| shot_kick(i, 1.35, 0.0, &m4).1).collect();

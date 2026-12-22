@@ -12,14 +12,13 @@
 // instance; its heat runs from `color` at the edges to `core_color` in the
 // middle.
 //
-// Aimed down iron sights the rear sight sits between the eye and the
-// muzzle and hid most of the flash. The flash tests depth itself (against
-// the depth buffer) instead of letting the hardware do it, so where the
-// sight covers it a share still shows: brightest along the sight's edges,
-// as the flash's light wraps round them, fainter over the metal (the eye's
-// glare round a bright light just behind the sight), the way Call of Duty's
-// aimed flashes burn round the irons. Anything else in front of a flash
-// (a wall in front of another player's) hides it completely.
+// Aimed, the flash must not hide the target: it is dimmed round the middle of
+// the screen (`clear_inner`, `clear_outer`), so it burns round the point of
+// aim, not over it. The flash tests depth itself (against the depth buffer)
+// instead of letting the hardware do it, so a little of it wraps round the
+// edges of a sight in front of it; none shows through the sight's metal.
+// Anything else in front of a flash (a wall in front of another player's)
+// hides it completely.
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled;
 
@@ -37,19 +36,23 @@ uniform sampler2D flipbook : hint_default_black, filter_linear, repeat_disable;
 /// plume grows from the muzzle, not about its middle).
 uniform float viewmodel_size = 1.5;
 /// Aimed, the flash seen down the barrel draws this much bigger again: the
-/// aimed frames are small and tight, and the rear sight hides the middle of
-/// the flash, so drawn at their own size they showed only as a faint glow
-/// in the aperture. Bigger, their prongs reach out past the sights, as Call
-/// of Duty's aimed flashes do round the front post.
+/// aimed frames are small and tight, so at their own size they showed only
+/// as a dot behind the front sight.
 uniform float aimed_size = 2.2;
 /// Aimed, a soft glow under the flash (its peak; it falls off well inside
-/// the quad): it lights the aperture and the air round the front sight
-/// without the wide halo that blew the hip flash into a round blob.
-uniform float aimed_glow = 0.14;
-/// Aimed, the share of the flash that shows over the sight in front of it
-/// (`glare`), and along its edges (`edge`), within `edge_pixels` of them.
-uniform float bleed_glare = 0.07;
-uniform float bleed_edge = 0.6;
+/// the quad).
+uniform float aimed_glow = 0.12;
+/// Aimed, the share of the first-person flash left on the point of aim, and
+/// the distances from it (in screen heights) where it starts to brighten and
+/// is whole again. The inner one covers a soldier's chest from 10 m.
+uniform float clear_share = 0.12;
+uniform float clear_inner = 0.02;
+uniform float clear_outer = 0.1;
+/// The share of the flash left inside a magnified optic's lens.
+uniform float lens_share = 0.02;
+/// Aimed, the share of the flash that shows along the edges of a sight in
+/// front of it, within `edge_pixels` of them.
+uniform float bleed_edge = 0.4;
 uniform float edge_pixels = 9.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 instance uniform float seed = 0.0;
@@ -110,7 +113,19 @@ void fragment() {
 			float a = float(i) * 1.0472;
 			open += step(texture(depth_tex, SCREEN_UV + vec2(cos(a), sin(a)) * ring).r, front);
 		}
-		shown = bleed_glare + bleed_edge * open / 6.0;
+		shown = bleed_edge * open / 6.0;
+	}
+	if (viewmodel && aimed > 0.5) {
+		vec2 off = (SCREEN_UV - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+		shown *= mix(clear_share, 1.0, smoothstep(clear_inner, clear_outer, length(off)));
+		// Through a magnified optic the eye sees only the zoomed world and the
+		// reticle, as the weapon behind the lens is cut away: a hint of light
+		// is all that is left of the flash in there.
+		if (viewmodel_scope_lens.w > 0.0) {
+			vec2 seen = vec2(off.x, -off.y) * 2.0 * tan(radians(viewmodel_fov) * 0.5);
+			float edge = length(seen - viewmodel_scope_lens.xy) / viewmodel_scope_lens.w;
+			shown *= mix(lens_share, 1.0, smoothstep(0.97, 1.03, edge));
+		}
 	}
 	vec3 tint = mix(color.rgb, core_color.rgb, smoothstep(0.45, 0.95, heat));
 	ALBEDO = tint * energy * heat * 3.2 * shown;
