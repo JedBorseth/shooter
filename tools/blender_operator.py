@@ -790,6 +790,24 @@ def magazines(front_y, z0: float) -> list:
     return out
 
 
+def hanger(front_y, z0: float) -> list:
+    """A pouch hung under the front plate, for what the soldier wants in one
+    hand: it covers the belly between the carrier and the belt."""
+    y = front_y(0.0, z0 + 0.02)
+    c = Vector((0.0, y - 0.020, z0 - 0.050))
+    tilt = Matrix.Rotation(math.radians(-7), 3, "X")
+    out = [soft_box("hanger_pouch", c, (0.186, 0.052, 0.102), 0.017, "webbing", "cordura", frame=tilt, shape=sagged(0.006, 0.004, 74),
+                    detail=nylon(74, amount=0.0017, zip_top=True), cuts=(4, 1, 2), seed=74, fixed=PLATES)]
+    for sx in (-1, 1):
+        def strap(t, sx=sx):
+            top = Vector((sx * 0.058, y - 0.003, z0 + 0.022))
+            end = c + tilt @ Vector((sx * 0.058, -0.034, 0.004))
+            return top.lerp(end, t) + Vector((0, -0.005 * math.sin(math.pi * t), 0)), Vector((0, -1, 0.12))
+
+        out.append(sweep(f"hanger_strap_{sx}", strap, 0.024, 0.0028, "webbing", "strap", detail=webbing(0.02), low=3, seed=76, fixed=PLATES))
+    return out
+
+
 def chest_kit(body, front_y, z0: float) -> list:
     """What sits above the magazines: a flat admin pouch with a hook-and-loop
     field and the team's patch, a light stick, and a pen."""
@@ -1060,6 +1078,7 @@ def carrier(body, human) -> list:
         out.append(cummerbund(body, f"cummerbund_{side}", cz, sx, 43 + (sx > 0)))
         out.append(shoulder_strap(body, sx, 47 + (sx > 0)))
     out += magazines(front_y, z0 + 0.006)
+    out += hanger(front_y, z0)
     out += chest_kit(body, front_y, z0)
     dressed = gear.Body([human])
     out += radio(dressed, z0)
@@ -1165,8 +1184,11 @@ def holster(body, hip: Vector, knee: Vector) -> list:
         a = 2 * math.pi * t
         o = hip + down * 0.115
         d = side * math.cos(a) + u * math.sin(a)
-        q = body.surface(o, d, o + d * 0.09, distance=0.13)
-        return q + d * 0.002, d
+        if math.cos(a) > -0.35:
+            q = body.surface(o + d * 0.17, -d, o + d * 0.09, distance=0.17)
+        else:  # from inside, clear of the other leg
+            q = body.surface(o, d, o + d * 0.09, distance=0.13)
+        return q + d * 0.004, d
 
     out.append(sweep("leg_strap", smoothed(leg_strap, 28, closed=True), 0.031, 0.0032, "webbing", "strap", detail=webbing(), low=18, seed=126,
                      closed=True, rigid=rigid))
@@ -1225,7 +1247,8 @@ def knee_pads(body, knees: dict) -> list:
                 g[:, 1:-1] = 0.5 * g[:, 1:-1] + 0.25 * (g[:, :-2] + g[:, 2:])
 
             def fn(U, V):
-                a = U / 0.07
+                # Narrower over the top, where the thigh folds away from it.
+                a = U / 0.07 * (1.0 - 0.42 * smoothstep(lo + 0.45 * (hi - lo), hi, V))
                 fu = np.clip((a + half_arc) / (2 * half_arc) * 12, 0, 11.999)
                 fv = np.clip((V - lo) / (hi - lo) * 10, 0, 9.999)
                 iu, iv = fu.astype(int), fv.astype(int)
@@ -1236,7 +1259,7 @@ def knee_pads(body, knees: dict) -> list:
 
             return fn
 
-        lo, hi, arc = -0.085, 0.066, 1.12
+        lo, hi, arc = -0.098, 0.046, 1.06
         fn = grid(arc, lo, hi, 0.004, 0.004)
 
         def wing(p, n, u, v, edge, rows, seed=130):
@@ -1246,9 +1269,9 @@ def knee_pads(body, knees: dict) -> list:
             worn(rows, p, edge, seed, grime=0.25)
             return 0.0009 * tape - 0.0013 * quilt
 
-        out.append(vest.shell(f"knee_wing_{s}", fn, (-arc * 0.07, arc * 0.07), (lo, hi), 0.026, (8, 6), 0.007, 0.002, "webbing", "cordura",
+        out.append(vest.shell(f"knee_wing_{s}", fn, (-arc * 0.07, arc * 0.07), (lo, hi), 0.036, (8, 6), 0.007, 0.002, "webbing", "cordura",
                               lambda q, c=centre: q - c, detail=wing, seed=130, offset=1.0, rigid=f"DEF-shin.{s}"))
-        lo, hi, arc2 = -0.062, 0.046, 0.74
+        lo, hi, arc2 = -0.074, 0.030, 0.74
         fn2 = grid(arc2, lo, hi, 0.0105, 0.009)
 
         def cap(p, n, u, v, edge, rows, seed=133):
@@ -1256,8 +1279,8 @@ def knee_pads(body, knees: dict) -> list:
             rows[:, ALBEDO] = 0.4
             rows[:, ROUGH] = 0.55
             # Three overlapping plates, a ridge down the middle, scuffed.
-            groove = sum(smoothstep(0.0018, 0.0, np.abs(v - q - 0.008 * (u / 0.05) ** 2)) for q in (-0.03, 0.014))
-            step = sum(smoothstep(q, q + 0.012, v) - smoothstep(q + 0.012, q + 0.03, v) for q in (-0.03, 0.014))
+            groove = sum(smoothstep(0.0018, 0.0, np.abs(v - q - 0.008 * (u / 0.05) ** 2)) for q in (-0.040, 0.002))
+            step = sum(smoothstep(q, q + 0.012, v) - smoothstep(q + 0.012, q + 0.03, v) for q in (-0.040, 0.002))
             scuffs = smoothstep(0.55, 0.8, noise(p * np.array([1.0, 1.0, 2.5]), 150.0, seed)) * np.exp(-((v + 0.005) / 0.035) ** 2)
             rows[:, ALBEDO] += 0.16 * scuffs - 0.1 * groove
             rows[:, ROUGH] += 0.2 * scuffs
@@ -1269,7 +1292,7 @@ def knee_pads(body, knees: dict) -> list:
         for k, h in enumerate((0.05, -0.07)):
             def strap(t, h=h):
                 a = 1.0 + (2 * math.pi - 2.0) * t
-                return cast(h, a, 0.0015), (front * math.cos(a) + side * math.sin(a)).normalized()
+                return cast(h, a, 0.005), (front * math.cos(a) + side * math.sin(a)).normalized()
 
             if k == 0:
                 continue  # one strap: the upper one would cross the knee's bend

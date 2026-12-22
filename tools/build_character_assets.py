@@ -567,7 +567,7 @@ KITS = {
             # The shirt and trousers settle as cloth while the soldier raises
             # their weapon (tools/blender_garments.py); the boots, gloves, and
             # gear are baked from dense sources too.
-            "garments": {"shirt": {"triangles": 6000}, "trousers": {"triangles": 5600}},
+            "garments": {"shirt": {"triangles": 8000}, "trousers": {"triangles": 7500}},
             "hilo": {"boots": {"faces": 1700, "top": 0.105}, "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
         },
         "density": {"helmet": 1.5, "accent": 1.3, "uniform": 1.25, "gloves": 1.4, "metal": 1.2},
