@@ -570,6 +570,11 @@ impl RemotePlayer {
         self.hitboxes.bind_mut().set_pose(pose);
     }
 
+    /// Nothing hits this player until it is next drawn.
+    pub fn clear_hitboxes(&mut self) {
+        self.hitboxes.bind_mut().set_pose(None);
+    }
+
     /// The server says this player died. They are drawn alive until the
     /// picture catches up with the kill, but nothing hits them any more: a
     /// shot into them would show a marker the server never counts.

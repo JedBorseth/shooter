@@ -978,17 +978,26 @@ impl WeaponView {
         self.set_attachments(set);
     }
 
-    /// Does the slow first-time work of each attachment and of measuring the
-    /// weapon for the hands, which this weapon's other copies then share, and
-    /// leaves the weapon plain. For the match warm-up: call it with `step` 0,
+    /// Does the slow first-time work of each attachment, of the smoke off a hot
+    /// barrel, and of measuring the weapon for the hands, which this weapon's
+    /// other copies then share, and leaves the weapon plain. For the match warm-up: call it with `step` 0,
     /// 1, 2... on frames of its own (an optic taken off in the frame it was
     /// fitted leaves the renderer holding freed materials) until it returns
     /// false.
     #[func]
     fn rehearse(&mut self, step: u32) -> bool {
+        if step == 0 {
+            // Smoke off a hot barrel, for as long as the attachments take.
+            self.heat = BARREL_HOT_ROUNDS;
+        }
         if let Some(attachment) = Attachment::ALL.get(step as usize) {
             self.set_attachments(Attachments::NONE.with(*attachment));
             return true;
+        }
+        self.heat = 0.0;
+        self.wisp_left = 0.0;
+        if let Some(wisp) = &mut self.wisp {
+            wisp.set_visible(false);
         }
         self.set_attachments(Attachments::NONE);
         self.grips();
