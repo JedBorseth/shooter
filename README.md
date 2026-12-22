@@ -178,7 +178,7 @@ On a ladder, walk into it to climb, W and S to go up and down, crouch to slide d
 | Class menu / inspect | D-pad up / D-pad down |
 | Scoreboard / pause | View / Menu |
 
-Keyboard and mouse bindings can be changed under Settings, Keybinds. **Input device** (Keyboard & mouse or Controller) locks the other device out of play, and aim assist works on controllers only. Sprint, crouch, and aim can each be a hold or a toggle. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
+Keyboard and mouse bindings can be changed under Settings, Keybinds. **Input device** follows whichever of keyboard and mouse or controller you use, or locks one in, and aim assist works on controllers only. Sprint, crouch, and aim can each be a hold or a toggle. Every setting is in [docs/settings.md](docs/settings.md); movement rules are in [docs/movement.md](docs/movement.md).
 
 ## Weapons
 

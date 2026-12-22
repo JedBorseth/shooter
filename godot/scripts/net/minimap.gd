@@ -6,8 +6,10 @@ extends Control
 ## Call of Duty's minimap (Black Ops 2 and every game since): it turns with
 ## the player so they always face up (Settings `minimap_rotates`; off holds
 ## north up and turns our arrow instead, as Modern Warfare 2019's option
-## does). The plan is dark, with the ground a shade lighter than what blocks
-## it, so the marks are the brightest things on it. On it:
+## does). Past the edge of the map there is no plan, only a faint shade over
+## the world, so a spawn by the edge is not half a black box. The plan is
+## dark, with the ground a shade lighter than what blocks it, so the marks are
+## the brightest things on it. On it:
 ##
 ## - us, a yellow arrow in the middle;
 ## - teammates, cyan chevrons pointing where they look;
@@ -41,9 +43,8 @@ const ARROW := 9.5
 ## Your arrow: the game's one "you" yellow.
 const SELF_ARROW := UiTheme.SELF
 const FRAME := Color(1, 1, 1, 0.22)
-const GROUND := Color(0.03, 0.037, 0.047, 0.86)
 ## An objective's hexagon, centre to corner.
-const MARK_R := 15.0
+const MARK_R := 17.0
 
 var client: NetClient
 var player: FpsPlayer
@@ -167,11 +168,6 @@ static func key_for(scene_path: String) -> String:
 		if MinimapData.MAPS[key].scene == scene_path:
 			return key
 	return ""
-
-
-func _draw() -> void:
-	# The plate behind the plan (the ground outside the map shows as this).
-	draw_rect(Rect2(Vector2.ZERO, WINDOW), GROUND)
 
 
 func _draw_plan() -> void:
@@ -306,7 +302,7 @@ func _place_objectives() -> void:
 	# Each: [point, letter, colour]; drawn after spreading any held at
 	# the edge so none sits on another.
 	var marks: Array = []
-	var hardpoint := client.hardpoint_info()
+	var hardpoint := MatchState.hardpoint(client)
 	var zones: Array = hardpoint.get("zones", [])
 	if not zones.is_empty():
 		var zone: Dictionary = zones[int(hardpoint.active)]
@@ -321,7 +317,7 @@ func _place_objectives() -> void:
 				]
 			)
 		)
-	for flag: Dictionary in client.domination_info().get("flags", []):
+	for flag: Dictionary in MatchState.domination(client).get("flags", []):
 		var c: Vector3 = flag.center
 		marks.append(
 			[

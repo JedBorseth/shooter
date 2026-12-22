@@ -115,7 +115,7 @@ func _info() -> Dictionary:
 	var match_info := client.match_info()
 	if match_info.mode != "hardpoint":
 		return {}
-	var info := client.hardpoint_info()
+	var info := MatchState.hardpoint(client)
 	var zones: Array = info.zones
 	if zones.is_empty() or int(info.active) >= zones.size():
 		return {}

@@ -59,7 +59,7 @@ use shooter_sim::snd::{
     Charge, ChargeContext, ChargePlayer, ChargeState, ChargeUse, RoundEnd, RoundPhase, Site,
     SndRules, UseKind,
 };
-use shooter_sim::tdm::{Mode, Period, Phase, TEAM_COUNT, Team};
+use shooter_sim::tdm::{MatchRules, Mode, Period, Phase, TEAM_COUNT, Team};
 use shooter_sim::weapon::{Slot, WeaponId};
 
 use super::class_dict::{class_from_dict, class_to_dict, error_text};
@@ -566,6 +566,12 @@ impl NetClient {
             .ticks_left(self.newest.unwrap_or_default())
             .unwrap_or_default();
         d.set("seconds_left", f64::from(left) / f64::from(TICK_RATE));
+        // What the clock starts from, by the mode's rules: a half, or a round.
+        let length = MatchRules::for_mode(self.mode).time_limit;
+        d.set(
+            "length",
+            f64::from(length.unwrap_or(SndRules::default().round_time)),
+        );
         d.set("paused", matches!(self.match_clock, MatchClock::Paused(_)));
         let period = match self.match_period {
             Period::Regulation => "regulation",

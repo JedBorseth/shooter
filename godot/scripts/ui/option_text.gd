@@ -7,12 +7,12 @@ extends RefCounted
 ## What each tab holds, shown before a setting is picked.
 const TAB_INTROS: Array[String] = [
 	(
-		"What you play with, and how it aims. The device you don't pick is locked out"
-		+ " of play until you pick it here."
+		"What you play with, and how it aims. Automatic follows the device you use;"
+		+ " picking one locks the other out of play."
 	),
 	(
 		"Every action's key or mouse button. The controller column follows the button"
-		+ " layout, which you pick here while Input device is Controller."
+		+ " layout, which you pick here while you play with a controller."
 	),
 	"Display and quality. Every change applies right away.",
 	"Volume for each kind of sound, and how it is mixed.",
@@ -45,9 +45,10 @@ const DESCRIPTIONS := {
 	),
 	&"input_device":
 	(
-		"Play with keyboard and mouse or with a controller. The other one is locked out"
-		+ " while you play, so nothing switches by accident and aim assist stays with"
-		+ " controllers. Menus and pause work with both."
+		"Automatic plays with the device you used last. In a match a button press on the"
+		+ " other one takes over once this one has been still for a second; a stick or a"
+		+ " mouse that only moves never does. Pick one to lock the other out. Aim assist is"
+		+ " only ever for controllers."
 	),
 	&"mouse_sensitivity": "How far the view turns for each movement of the mouse.",
 	&"sprint_mode":
