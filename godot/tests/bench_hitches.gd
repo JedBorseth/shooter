@@ -149,7 +149,12 @@ func summary() -> Dictionary:
 	var compiled := {}
 	for kind: String in _compiles:
 		compiled[kind] = _compiles[kind] - _first_compiles[kind]
+	var parts := {}
+	for record in _records:
+		for part: String in record.parts:
+			parts[part] = parts.get(part, 0.0) + record.parts[part] / _records.size()
 	return {
+		"parts": parts,
 		"frames": _ms.size(),
 		"median_ms": at.call(0.5),
 		"p95_ms": at.call(0.95),
@@ -192,6 +197,7 @@ func print_report() -> void:
 		)
 	)
 	print("  pipelines compiled while playing: ", s.pipelines_compiled)
+	print("  mean frame by part: ", _largest(s.parts, 9, 0.0))
 	print("Main thread's CPU time per frame, ms")
 	print(
 		(

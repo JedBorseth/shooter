@@ -25,6 +25,7 @@ const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
+const Stamps := preload("res://scripts/ui/stamps.gd")
 const MatchState := preload("res://scripts/net/match_state.gd")
 const MinimapData := preload("res://scripts/net/minimap_data.gd")
 const SHADER := preload("res://shaders/minimap.gdshader")
@@ -50,6 +51,12 @@ var player: FpsPlayer
 var _map_key := ""
 var _plan: Control
 var _icons: Control
+## What moves on the map, bottom to top: enemies, teammates, objectives, and
+## us with the ring round us.
+var _blips: Stamps
+var _mates: Stamps
+var _marks: Stamps
+var _us: Stamps
 var _material: ShaderMaterial
 ## Centre (x, z) and width in metres of the plan.
 var _centre := Vector2.ZERO
@@ -81,9 +88,19 @@ func _ready() -> void:
 	_icons = Control.new()
 	_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_icons.size = size
-	_icons.draw.connect(_draw_icons)
+	_icons.draw.connect(_place_icons)
 	add_child(_icons)
+	_blips = _layer()
+	_mates = _layer()
+	_marks = _layer()
+	_us = _layer()
 	visible = false
+
+
+func _layer() -> Stamps:
+	var layer := Node2D.new()
+	_icons.add_child(layer)
+	return Stamps.new(layer)
 
 
 ## Whether the current map has a plan to show.
@@ -122,7 +139,7 @@ func _process(_delta: float) -> void:
 	_material.set_shader_parameter(&"centre", (_here - _centre) / _width + Vector2(0.5, 0.5))
 	_material.set_shader_parameter(&"span", WINDOW.x / PIXELS_PER_METRE / _width)
 	_material.set_shader_parameter(&"turn", -_turn)
-	# The plan moves by its shader alone; only the marks are drawn again.
+	# The plan moves by its shader alone, and the marks by their place.
 	_icons.queue_redraw()
 
 
@@ -174,15 +191,21 @@ func window_angle(yaw: float) -> float:
 	return _turn - yaw
 
 
-func _draw_icons() -> void:
+## Puts everything that moves in its place, as `_icons` draws: once the whole
+## frame has moved.
+func _place_icons() -> void:
 	if not visible:
 		return
+	_icons.draw_rect(Rect2(Vector2.ZERO, WINDOW), FRAME, false, 1.0)
 	var my_team := client.team_of(client.player_id())
+	_blips.start()
 	for blip: Dictionary in client.radar_blips():
 		var p: Vector3 = blip.position
 		var dot := to_window(Vector2(p.x, p.z))
 		if _inside(dot):
-			_diamond(dot, float(blip.alpha))
+			_blips.put([TeamColours.enemy], Transform2D(0.0, dot), float(blip.alpha), _diamond)
+	_blips.finish()
+	_mates.start()
 	for id in client.remote_ids():
 		var remote := client.remote_player(id)
 		if remote == null or not remote.is_alive():
@@ -194,35 +217,36 @@ func _draw_icons() -> void:
 		if _inside(at):
 			# Dimmed by our arrow, so a crowd at the spawn stays one arrow.
 			var by_us := at.distance_to(WINDOW / 2.0) < 20.0
-			var colour := Color(TeamColours.ally, 0.5 if by_us else 1.0)
-			_chevron(at, window_angle(remote.view_angles().x), colour)
+			var turned := Transform2D(window_angle(remote.view_angles().x), at)
+			_mates.put([TeamColours.ally], turned, 0.5 if by_us else 1.0, _chevron)
+	_mates.finish()
 	# Objectives over the player marks, so no dot covers a letter.
-	_draw_objectives()
+	_marks.start()
+	_place_objectives()
+	_marks.finish()
+	_us.start()
 	if _arrow_shown():
-		_arrow(WINDOW / 2.0, window_angle(_yaw), SELF_ARROW)
-	_draw_ring()
-	_icons.draw_rect(Rect2(Vector2.ZERO, WINDOW), FRAME, false, 1.0)
+		_us.put(["arrow"], Transform2D(window_angle(_yaw), WINDOW / 2.0), 1.0, _arrow)
+	if not _ring_mark.is_empty():
+		var look := _ring_mark.slice(1)
+		_us.put(look, Transform2D(0.0, WINDOW / 2.0), 1.0, _ring.bindv(look))
+	_us.finish()
 
 
 ## The objective under our arrow: a hollow ring round the arrow in its
 ## colour, so the arrow does not erase it, and what it is in a small tag at
 ## the ring's top right (its letter, or a zone's glyph).
-func _draw_ring() -> void:
-	if _ring_mark.is_empty():
-		return
-	var mark := _ring_mark
-	var ring := Marks.hex_points(WINDOW / 2.0, 16.0)
+func _ring(item: CanvasItem, letter: String, colour: Color) -> void:
+	var ring := Marks.hex_points(Vector2.ZERO, 16.0)
 	ring.append(ring[0])
-	_icons.draw_polyline(ring, Color(0, 0, 0, 0.6), 4.5, true)
-	_icons.draw_polyline(ring, mark[2], 2.2, true)
-	var tag := WINDOW / 2.0 + Vector2(18.0, -18.0)
-	_icons.draw_circle(tag, 10.0, Color(0, 0, 0, 0.8), true, -1.0, true)
-	if mark[1] != "":
-		Paint.text_centred(
-			_icons, Paint.LABEL, mark[1], tag + Vector2(0, 6.0), 16, mark[2], 0.0, false
-		)
+	item.draw_polyline(ring, Color(0, 0, 0, 0.6), 4.5, true)
+	item.draw_polyline(ring, colour, 2.2, true)
+	var tag := Vector2(18.0, -18.0)
+	item.draw_circle(tag, 10.0, Color(0, 0, 0, 0.8), true, -1.0, true)
+	if letter != "":
+		Paint.text_centred(item, Paint.LABEL, letter, tag + Vector2(0, 6.0), 16, colour, 0.0, false)
 	else:
-		Marks.glyph(_icons, "zone", tag, 0.55, mark[2])
+		Marks.glyph(item, "zone", tag, 0.55, colour)
 
 
 func _arrow_shown() -> bool:
@@ -240,48 +264,44 @@ func _held(at: Vector2) -> Vector2:
 
 
 ## Our arrow: a solid notched arrowhead with a dark rim.
-func _arrow(at: Vector2, angle: float, colour: Color) -> void:
-	var points := _arrow_points(at, angle, ARROW)
-	var rim := _arrow_points(at, angle, ARROW + 2.0)
-	_icons.draw_colored_polygon(rim, Color(0, 0, 0, 0.7))
-	_icons.draw_colored_polygon(points, colour)
+func _arrow(item: CanvasItem) -> void:
+	item.draw_colored_polygon(_arrow_points(ARROW + 2.0), Color(0, 0, 0, 0.7))
+	item.draw_colored_polygon(_arrow_points(ARROW), SELF_ARROW)
 
 
 ## A teammate: an open chevron in their colour, with a dark rim.
-func _chevron(at: Vector2, angle: float, colour: Color) -> void:
-	var points := _arrow_points(at, angle, ARROW - 3.5)
-	_icons.draw_colored_polygon(points, Color(0, 0, 0, 0.45 * colour.a))
+func _chevron(item: CanvasItem) -> void:
+	var points := _arrow_points(ARROW - 3.5)
+	item.draw_colored_polygon(points, Color(0, 0, 0, 0.45))
 	points.append(points[0])
-	_icons.draw_polyline(points, Color(0, 0, 0, 0.6 * colour.a), 3.6, true)
-	_icons.draw_polyline(points, colour, 1.8, true)
+	item.draw_polyline(points, Color(0, 0, 0, 0.6), 3.6, true)
+	item.draw_polyline(points, TeamColours.ally, 1.8, true)
 
 
-func _arrow_points(at: Vector2, angle: float, length: float) -> PackedVector2Array:
-	var turned := PackedVector2Array()
-	for p: Vector2 in [
-		Vector2(0, -length),
-		Vector2(length * 0.78, length * 0.82),
-		Vector2(0, length * 0.3),
-		Vector2(-length * 0.78, length * 0.82),
-	]:
-		turned.append(at + p.rotated(angle))
-	return turned
+## An arrowhead round the origin, pointing up.
+func _arrow_points(length: float) -> PackedVector2Array:
+	return PackedVector2Array(
+		[
+			Vector2(0, -length),
+			Vector2(length * 0.78, length * 0.82),
+			Vector2(0, length * 0.3),
+			Vector2(-length * 0.78, length * 0.82),
+		]
+	)
 
 
 ## An enemy the radar shows: a small red diamond.
-func _diamond(at: Vector2, fade: float) -> void:
-	var r := 5.0
-	var points := PackedVector2Array(
-		[at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]
+func _diamond(item: CanvasItem) -> void:
+	var points := PackedVector2Array([Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT])
+	item.draw_colored_polygon(
+		Transform2D.IDENTITY.scaled(Vector2.ONE * 7.0) * points, Color(0, 0, 0, 0.7)
 	)
-	var rim := PackedVector2Array()
-	for p in points:
-		rim.append(at + (p - at) * 1.4)
-	_icons.draw_colored_polygon(rim, Color(0, 0, 0, 0.7 * fade))
-	_icons.draw_colored_polygon(points, Color(TeamColours.enemy, fade))
+	item.draw_colored_polygon(
+		Transform2D.IDENTITY.scaled(Vector2.ONE * 5.0) * points, TeamColours.enemy
+	)
 
 
-func _draw_objectives() -> void:
+func _place_objectives() -> void:
 	_ring_mark = []
 	# Each: [point, letter, colour]; drawn after spreading any held at
 	# the edge so none sits on another.
@@ -319,15 +339,22 @@ func _draw_objectives() -> void:
 		var at: Vector2 = mark[0]
 		if _arrow_shown() and at.distance_to(WINDOW / 2.0) < 12.0:
 			# Under our arrow: drawn as a hollow ring over the arrow and the
-			# teammates by it (`_draw_ring`), so it reads clearly.
+			# teammates by it (`_ring`), so it reads clearly.
 			_ring_mark = mark
 			continue
-		_hex(mark[0], mark[1], mark[2])
+		var look := mark.slice(1)
+		_marks.put(look, Transform2D(0.0, at), 1.0, _hex.bindv(look))
 	if charge.get("has_position", false) and String(charge.status) != "carried":
 		var c: Vector3 = charge.position
 		var at := _held(to_window(Vector2(c.x, c.z)))
-		_icons.draw_rect(Rect2(at - Vector2(5, 3.5), Vector2(10, 7)).grow(1.0), Color(0, 0, 0, 0.6))
-		_icons.draw_rect(Rect2(at - Vector2(5, 3.5), Vector2(10, 7)), UiTheme.NEUTRAL)
+		_marks.put(["charge"], Transform2D(0.0, at), 1.0, _charge)
+
+
+## The charge, lying or planted: a small bright box with a dark rim.
+func _charge(item: CanvasItem) -> void:
+	var box := Rect2(-5.0, -3.5, 10.0, 7.0)
+	item.draw_rect(box.grow(1.0), Color(0, 0, 0, 0.6))
+	item.draw_rect(box, UiTheme.NEUTRAL)
 
 
 ## Pushes markers apart until none overlaps another (those held at the
@@ -350,10 +377,10 @@ func _spread(marks: Array) -> void:
 
 ## An objective: a pointy-topped hexagon in its holder's colour with a light
 ## rim, and its letter (or a zone's chevrons).
-func _hex(at: Vector2, letter: String, colour: Color) -> void:
+func _hex(item: CanvasItem, letter: String, colour: Color) -> void:
 	var marker := {"fill": colour}
 	if letter != "":
 		marker.letter = letter
 	else:
 		marker.glyph = "zone"
-	Marks.badge(_icons, at, marker, MARK_R, 0.8)
+	Marks.badge(item, Vector2.ZERO, marker, MARK_R, 0.8)
