@@ -477,12 +477,18 @@ impl DefaultClass {
                 [FlakJacket, Toughness, Dexterity],
             ),
         };
+        // Smoke for the all-round class and the ones that hold; the others
+        // go without, so a team has a cloud or two, not one each.
+        let smokes = matches!(
+            self,
+            DefaultClass::Assault | DefaultClass::Support | DefaultClass::Marksman
+        );
         Class {
             primary: Some(Gun::with(WeaponId::expect(primary), attachments)),
             secondary: pistol,
             lethals: 1,
             tactical: Smoke,
-            tacticals: 1,
+            tacticals: u8::from(smokes),
             perks: Perks::of(&perks),
             wildcards: Wildcards::NONE,
         }
@@ -579,6 +585,8 @@ mod tests {
             assert!(class.cost() <= PICKS, "{}", default.name());
             assert!(class.weapons()[0].is_some(), "{}", default.name());
         }
+        let smokes = DefaultClass::ALL.map(|d| d.class().tacticals);
+        assert_eq!(smokes.iter().sum::<u8>(), 3, "half of them carry smoke");
     }
 
     /// The server's check: a class built by hand with any restricted item is

@@ -132,7 +132,7 @@ aims round corners, knifes, or throws smoke.
   a bot (not one planting) runs to the nearest reachable
   spot 3.5 to 9 m away, not toward the threat, where a standing chest is
   hidden from it, popping smoke between itself and the threat on the way if
-  it carries some. There it crouches and reloads, for 4 s at most or until
+  it carries some and the threat is across a lane (below). There it crouches and reloads, for 4 s at most or until
   back to 90 health. Once its magazine is half full and its health 60, it
   stands to look over its cover for 0.7 s in every 2 s; if the threat is in
   sight then, it fights from there.
@@ -149,10 +149,17 @@ each tick.
 - **Flashbangs** (7 to 18 m; restricted, so only if the list allows them
   again): the same objective and hiding chances, when
   the bot has no frag.
-- **Smoke**: once a life, onto an objective that asks for it (below), from
-  3 to 25 m, and not where a cloud already hangs (none within 6.5 m in the
-  last 12 s, as `bot_combat_throw_smoke`); and between itself and a threat
-  when breaking for cover.
+- **Smoke**: for a reason only, once a life, and one cloud a team at a time:
+  after a bot starts a throw its team's bots throw no more for 25 s
+  (`TEAM_SMOKE_GAP`; a cloud hangs 16 s). The reasons: a plant or a defuse
+  (5 m out, toward the other side); a hill or a flag the enemy owns, with an
+  enemy seen, heard, or on the minimap within 22 m of it lately; and
+  breaking for cover from a threat at least 14 m off, unless the cloud would
+  land on the objective's ground. On a hill or flag it goes 5 m beyond the
+  edge, on the side it screens, so the ground being fought over stays clear.
+  From 3 to 25 m, and not where a cloud already hangs (none within 6.5 m in
+  the last 12 s, as `bot_combat_throw_smoke`). Half the default classes carry
+  smoke ([create-a-class.md](create-a-class.md#default-classes)), so half the bots do.
 
 Each throw is planned over flat ground (`bot::plan_throw`: a flat throw and
 a lob, frags cooked by the skill's margin so they burst on time), then
@@ -225,8 +232,9 @@ something.
   one with two more players alive than the enemy (`PUSH_AHEAD`). With all
   three, everyone guards.
 - Near its flag a bot holds spots inside the circle so it captures or
-  contests. Bots smoke an enemy-owned flag on the way in and frag a
-  contested one (`bot_flag_grenade`).
+  contests. Bots screen an enemy-owned flag they go for from the enemy's
+  side with smoke, if an enemy is about, and frag a contested one
+  (`bot_flag_grenade`).
 
 See [domination.md](domination.md).
 
@@ -237,7 +245,8 @@ See [domination.md](domination.md).
   running the last 14 m; with none of its team on a live zone, the nearest bot
   runs the whole way. Inside, each holds a spot and moves every 4 s. While
   the team holds the zone, one bot of three or more watches the ways in. Bots
-  frag the enemy nearest a contested zone (`bot_hill_grenade`).
+  frag the enemy nearest a contested zone (`bot_hill_grenade`), and smoke
+  their way onto one the enemy holds.
 - The spots are places the bots can walk to: half a second into a match the
   server tries a grid over every zone against the navigation mesh
   (`BotNavigation::spots_in`) and warns about a zone with none.

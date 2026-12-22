@@ -178,8 +178,9 @@ perk of each tier (in-game perk names in brackets):
 | Breacher | CQ-10, grip and extended magazine | Lightweight, Fast Hands, Dead Silence (Light Load, Quick Hands, Soft Step) |
 | Marksman | M40, suppressor and extended magazine | Flak Jacket, Toughness, Dexterity (Blast Vest, Unshaken, Climber) |
 
-Each carries the M1911, one frag, and one smoke: nine points, as Black Ops
-2's defaults leave room. A player who has not picked a class spawns with Assault.
+Each carries the M1911 and one frag, and Assault, Support, and Marksman one
+smoke: eight or nine points, as Black Ops 2's defaults leave room. The others
+go without smoke, so a team has a cloud or two and not one each. A player who has not picked a class spawns with Assault.
 Bots take a random default class each life, as Call of Duty's bots use the
 default classes, with its primary swapped for any offered weapon of the same
 class and its sidearm for any offered secondary (`class::bot_class`).
