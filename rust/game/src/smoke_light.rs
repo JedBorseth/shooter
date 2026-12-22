@@ -135,6 +135,8 @@ fn shares(at: Vector3, [a, b, c, d]: [Vector3; 4]) -> [f32; 4] {
 #[class(base=RefCounted)]
 pub struct SmokeLight {
     texture: Gd<ImageTexture3D>,
+    /// Whether the texture has a size yet.
+    sized: bool,
     /// The texture's values, x fastest, then y, then z.
     values: Vec<f32>,
     corner: Vector3,
@@ -151,6 +153,7 @@ impl IRefCounted for SmokeLight {
     fn init(base: Base<RefCounted>) -> Self {
         Self {
             texture: ImageTexture3D::new_gd(),
+            sized: false,
             values: Vec::new(),
             corner: Vector3::ZERO,
             step: 0.0,
@@ -176,18 +179,15 @@ impl SmokeLight {
         let (toward_sun, probes) = with_map(&from, |map| {
             let sun = map.sun.as_ref();
             self.toward_sun = sun.map(|s| s.get_global_basis().col_c().normalized_or_zero());
-            let into_bake = map
-                .baked
-                .as_ref()
-                .map_or(Transform3D::IDENTITY, |b| {
-                    b.get_global_transform().affine_inverse()
-                });
+            let into_bake = map.baked.as_ref().map_or(Transform3D::IDENTITY, |b| {
+                b.get_global_transform().affine_inverse()
+            });
             let light = (0..SIDE * SIDE * SIDE)
                 .map(|i| {
                     let at = into_bake * self.point(i);
-                    map.probes.as_ref().map_or(UNBAKED, |p| {
-                        p.light(at).unwrap_or(Color::BLACK)
-                    })
+                    map.probes
+                        .as_ref()
+                        .map_or(UNBAKED, |p| p.light(at).unwrap_or(Color::BLACK))
                 })
                 .collect::<Vec<_>>();
             (self.toward_sun, light)
@@ -250,9 +250,9 @@ impl SmokeLight {
     fn middle(&self) -> Color {
         let half = SIDE / 2;
         let i = (half * SIDE * SIDE + half * SIDE + half) * 4;
-        self.values.get(i..i + 4).map_or(Color::BLACK, |v| {
-            Color::from_rgba(v[0], v[1], v[2], v[3])
-        })
+        self.values
+            .get(i..i + 4)
+            .map_or(Color::BLACK, |v| Color::from_rgba(v[0], v[1], v[2], v[3]))
     }
 }
 
@@ -270,19 +270,18 @@ impl SmokeLight {
             .values
             .chunks_exact(SIDE * SIDE * 4)
             .filter_map(|slice| {
-                let bytes: PackedByteArray =
-                    slice.iter().flat_map(|v| v.to_ne_bytes()).collect();
-                let mut image =
-                    Image::create_from_data(side, side, false, Format::RGBAF, &bytes)?;
+                let bytes: PackedByteArray = slice.iter().flat_map(|v| v.to_ne_bytes()).collect();
+                let mut image = Image::create_from_data(side, side, false, Format::RGBAF, &bytes)?;
                 image.convert(Format::RGBAH);
                 Some(image)
             })
             .collect();
-        if self.texture.get_width() == 0 {
+        if self.sized {
+            self.texture.update(&slices);
+        } else {
             self.texture
                 .create(Format::RGBAH, side, side, side, false, &slices);
-        } else {
-            self.texture.update(&slices);
+            self.sized = true;
         }
     }
 }
@@ -302,10 +301,14 @@ fn sees_sun(from: &Gd<Node3D>, at: Vector3, toward: Vector3) -> bool {
 
 /// The light on the map `from` is in, looked up once per map.
 fn with_map<R>(from: &Gd<Node3D>, read: impl FnOnce(&MapLight) -> R) -> R {
-    let scene = from.get_tree().get_root().map_or(from.instance_id(), |r| r.instance_id());
+    let root = from.get_tree().get_root();
+    let scene = root.instance_id();
     MAP.with_borrow_mut(|cached| {
         let current = cached.as_ref().is_some_and(|map| {
-            let sun = map.sun.as_ref().is_some_and(|s| s.is_instance_valid() && s.is_inside_tree());
+            let sun = map
+                .sun
+                .as_ref()
+                .is_some_and(|s| s.is_instance_valid() && s.is_inside_tree());
             let baked = map
                 .baked
                 .as_ref()
@@ -316,27 +319,27 @@ fn with_map<R>(from: &Gd<Node3D>, read: impl FnOnce(&MapLight) -> R) -> R {
             *cached = None;
         }
         let map = cached.get_or_insert_with(|| {
-            let root = from.get_tree().get_root();
             let find = |class: &str| {
-                root.as_ref().map(|r| {
-                    r.find_children_ex("*")
-                        .type_(class)
-                        .recursive(true)
-                        .owned(false)
-                        .done()
-                })
+                root.find_children_ex("*")
+                    .type_(class)
+                    .recursive(true)
+                    .owned(false)
+                    .done()
             };
-            let sun = find("DirectionalLight3D").and_then(|all| {
-                all.iter_shared()
-                    .filter_map(|n| n.try_cast::<DirectionalLight3D>().ok())
-                    .find(|light| light.is_visible())
-            });
-            let baked = find("LightmapGI").and_then(|all| {
-                all.iter_shared()
-                    .find_map(|n| n.try_cast::<LightmapGi>().ok())
-            });
+            let sun = find("DirectionalLight3D")
+                .iter_shared()
+                .filter_map(|n| n.try_cast::<DirectionalLight3D>().ok())
+                .find(|light| light.is_visible());
+            let baked = find("LightmapGI")
+                .iter_shared()
+                .find_map(|n| n.try_cast::<LightmapGi>().ok());
             let probes = baked.as_ref().and_then(Probes::of);
-            MapLight { sun, baked, probes, scene }
+            MapLight {
+                sun,
+                baked,
+                probes,
+                scene,
+            }
         });
         read(map)
     })

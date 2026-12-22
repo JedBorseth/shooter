@@ -1,23 +1,51 @@
-// The body of a smoke grenade's cloud: how much smoke lies between the camera
-// and whatever is behind it, worked out per pixel from the scene's depth. It
-// is what blocks sight; the billows (`smoke_screen.gdshader`) are drawn over
-// it for the look, and only where it already hides what is behind.
+// A smoke grenade's cloud: how much smoke lies between the camera and
+// whatever is behind it, worked out per pixel from the scene's depth, and how
+// the smoke in front looks.
 //
-// The amount of smoke along a line is the same from either end, so two
-// players see each other through a cloud equally well, or not at all, with one
-// of them inside it or both outside (`smoke_depth.gdshaderinc`).
+// What it hides (`ALPHA`) is a plain sum. The amount of smoke along a line is
+// the same from either end, so two players see each other through a cloud
+// equally well, or not at all, with one of them inside it or both outside
+// (`smoke_depth.gdshaderinc`). Nothing below that line may change it.
+//
+// How it looks comes from a cloud simulated in Blender
+// (`tools/build_smoke_volume.py`): a few steps into its density find how far
+// this pixel sees into the billows, and a second volume holds how much light
+// reaches that point through the smoke round it, from every side. The light
+// the cloud hangs in is a third, tiny volume, worked out once when it pops
+// (`rust/game/src/smoke_light.rs`): the sun, where a roof or a wall does not
+// shade it, and the map's baked light. Lit by the engine, pixel by pixel, a
+// cloud round the camera cost 2 ms more.
 //
 // Drawn on the back of a sphere without a depth test, so it covers the same
 // pixels from inside the cloud as from outside.
 shader_type spatial;
-render_mode blend_mix, cull_front, depth_draw_never, depth_test_disabled, shadows_disabled, vertex_lighting, diffuse_lambert_wrap;
+render_mode unshaded, blend_mix, cull_front, depth_draw_never, depth_test_disabled;
 
 #include "res://shaders/smoke_depth.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+/// How thick the simulated smoke is, and the light that reaches it: A from
+/// every side on average, RGB the way it leans.
+uniform sampler3D thickness : filter_linear_mipmap, repeat_disable;
+uniform sampler3D light_in : filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(0.82, 0.84, 0.86);
-/// Matches the billows' middle grey (`flatten`, `light_gain`).
-uniform float light_gain = 0.43;
+/// Steps into the smoke, and how far they go (a share of the radius).
+uniform int steps = 6;
+uniform float look_in = 0.5;
+/// How much light a radius of the thickest smoke stops, for the look alone.
+uniform float body = 10.0;
+/// How much of the sun's light comes back off the thickest smoke, and how
+/// much more with the sun behind it.
+uniform float sun_gain = 1.2;
+uniform float ahead_gain = 0.4;
+/// Light scattered on inside the smoke, which reaches where none gets directly.
+uniform float scattered = 0.35;
+/// The light the cloud hangs in: RGB from all round, A how much of the sun.
+/// It spans `lit_radius` (metres) each way from the middle.
+uniform sampler3D lit : filter_linear, repeat_disable;
+uniform float lit_radius = 5.0;
+uniform vec3 sun_colour = vec3(2.0);
+uniform vec3 toward_sun = vec3(0.0, 1.0, 0.0);
 /// How far the rim is eaten into lobes, as a share of the radius.
 uniform float ragged = 0.2;
 /// The cloud's middle (world), its radius (metres), and how much light a
@@ -31,16 +59,6 @@ varying vec3 world_at;
 
 void vertex() {
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Lit as the near side of the ball; from inside, by which way out is, held
-	// toward straight up so the light does not swing about its middle.
-	vec3 eye = CAMERA_POSITION_WORLD;
-	vec3 ray = normalize(world_at - eye);
-	float mid = dot(centre - eye, ray);
-	vec3 off = eye + ray * mid - centre;
-	float half_chord = sqrt(max(radius * radius - dot(off, off), 0.0));
-	vec3 near = eye + ray * max(mid - half_chord, 0.0);
-	vec3 out_dir = (near - centre) / max(radius, 0.01);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * (out_dir + vec3(0.0, 0.35, 0.0)));
 }
 
 float hash(vec3 p) {
@@ -76,8 +94,7 @@ void fragment() {
 	vec3 off = eye + ray * mid - centre;
 	float miss = length(off);
 	// Round lobes eaten into the rim, by where the line passes the middle,
-	// which is the same place whichever end it is looked along from. The
-	// billows cover the rest.
+	// which is the same place whichever end it is looked along from.
 	float rim = radius;
 	float lobes = 0.0;
 	if (miss > radius * 0.6) {
@@ -89,11 +106,49 @@ void fragment() {
 	if (smoke <= 0.0) {
 		discard;
 	}
-	// Creases are darker, and so is the inside, where less of the sky reaches.
-	float entry = max(mid - sqrt(max(radius * radius - miss * miss, 0.0)), 0.0);
-	float deep = 1.0 - clamp(length(eye + ray * entry - centre) / radius, 0.0, 1.0);
-	ALBEDO = tint * light_gain * (1.0 - 0.3 * lobes) * (1.0 - 0.25 * deep);
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
 	ALPHA = 1.0 - exp(-smoke);
+
+	// The look. The simulated cloud fills the ball, and turns slowly, its top
+	// ahead of its foot; clouds in different places start turned differently.
+	float half_chord = sqrt(radius * radius - miss * miss);
+	float from = max(mid - half_chord, 0.0);
+	float to = min(mid + half_chord, reach);
+	float far = min(to - from, radius * look_in);
+	float turn = dot(centre.xz, vec2(1.7, 2.3)) + age * 0.035 + (off.y / radius) * age * 0.02;
+	vec2 cs = vec2(cos(turn), sin(turn));
+	mat3 spin = mat3(vec3(cs.x, 0.0, cs.y), vec3(0.0, 1.0, 0.0), vec3(-cs.y, 0.0, cs.x));
+	vec3 start = spin * (eye + ray * from - centre) / radius * 0.5 + 0.5;
+	float stride = far / float(steps);
+	vec3 step_uvw = spin * ray * stride / radius * 0.5;
+	float lod = max(log2(length(step_uvw) * float(textureSize(thickness, 0).x)) - 0.5, 0.0);
+	float left = 1.0;
+	float seen = 0.0;
+	float depth_sum = 0.0;
+	for (int i = 0; i < steps; i++) {
+		float at = float(i) + 0.5;
+		float stops = 1.0 - exp(-textureLod(thickness, start + step_uvw * at, lod).r * body * stride / radius);
+		depth_sum += left * stops * at;
+		seen += left * stops;
+		left *= 1.0 - stops;
+	}
+	// What the steps saw through is as deep as they went.
+	depth_sum += left * float(steps);
+	seen += left;
+	float into = depth_sum / seen;
+	vec4 light = textureLod(light_in, start + step_uvw * into, 0.0);
+	vec3 side = (light.rgb * 2.0 - 1.0) * spin;
+
+	// 1 on an open lobe facing the sun; the creases between lobes, and
+	// everything deeper in, get less.
+	float through = max(light.a + dot(side, toward_sun), 0.0) * 0.8;
+	through *= sqrt(through);
+	// Smoke throws most light on ahead: brighter with the sun behind it.
+	float ahead = max(dot(ray, toward_sun), 0.0);
+	ahead *= ahead;
+	float sun = sun_gain * (through * (1.0 + ahead_gain * ahead * ahead) + 0.06);
+	// A shadow's edge across the smoke bends round its billows.
+	vec3 at = eye + ray * (from + into * stride) + side * radius * 0.12 - centre;
+	vec4 here = textureLod(lit, at / lit_radius * 0.5 + 0.5, 0.0);
+	float open = mix(scattered, 1.0, smoothstep(0.0, 0.5, light.a)) * (1.0 + 0.6 * side.y);
+	ALBEDO = tint * (here.rgb * open + sun_colour * (here.a * sun));
 }

@@ -191,8 +191,7 @@ func _run() -> void:
 	var late: Node3D = effects.smoke(Vector3(-4, 0, -8), 8.0)
 	_check(late != null and is_equal_approx(late.radius(), 5.0), "a late cloud starts full grown")
 	# One hidden for its first two seconds, as for a player looking away, is
-	# the cloud a player who watched it sees, billow for billow. The camera is
-	# far off, so both draw their billows.
+	# the cloud a player who watched it sees.
 	var watched: Node3D = effects.smoke(Vector3(40, 0, -60), 0.0)
 	var unwatched: Node3D = effects.smoke(Vector3(60, 0, -60), 0.0)
 	unwatched.visible = false
@@ -201,7 +200,22 @@ func _run() -> void:
 	unwatched.visible = true
 	await _frames(1)
 	_check(watched.radius() > 4.0, "a cloud grows, %.1f m" % watched.radius())
-	_check(_billows(watched) == _billows(unwatched), "seen or not, a cloud is the same")
+	_check(_drawn(watched) == _drawn(unwatched), "seen or not, a cloud is the same")
+	# It hangs in the light it popped in: sun in the open, none under a roof.
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees.x = -90.0
+	root.add_child(sun)
+	var roof := _solid(root, Vector3(100, 6, 0), Vector3(20, 0.5, 20))
+	await physics_frame
+	await physics_frame
+	for spot: Array in [[Vector3(140, 0, 0), 1.0], [Vector3(100, 0, 0), 0.0]]:
+		var light := SmokeLight.new()
+		light.begin(late, spot[0], 5.0, 0.0)
+		for i in 8:
+			light.advance(late)
+		_check(light.middle().a == spot[1], "sun at %s: %.1f" % [spot[0], light.middle().a])
+	sun.free()
+	roof.free()
 	# The server's age wins over the time since this game drew it.
 	unwatched.set_age(9.0)
 	_check(is_equal_approx(unwatched.age(), 9.0), "a cloud takes the simulation's age")
@@ -320,9 +334,10 @@ func _solid(parent: Node, position: Vector3, size: Vector3) -> StaticBody3D:
 	return body
 
 
-## Where a smoke cloud's billows are, about its foot.
-func _billows(cloud: Node3D) -> Array[Transform3D]:
-	var out: Array[Transform3D] = []
-	for i in 9:
-		out.append(cloud.billow(i))
+## How a smoke cloud is drawn, but for where it is.
+func _drawn(cloud: Node3D) -> Array:
+	var core := cloud.get_node("Core") as MeshInstance3D
+	var out: Array = [core.transform]
+	for key: StringName in [&"radius", &"density", &"age"]:
+		out.append(core.get_instance_shader_parameter(key))
 	return out
