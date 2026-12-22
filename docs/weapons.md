@@ -399,7 +399,9 @@ the predicted weapon state (`Action::Throwing`).
     as hidden (`equipment::smoke_blocks`).
   - The picture draws that same sum for every pixel, on every graphics preset
     (`shaders/smoke_core.gdshader`). Bots' sight and aim assist use it too, so
-    neither works through a cloud a player cannot see through.
+    neither works through a cloud a player cannot see through. How the smoke
+    looks (its billows and light) is drawn apart from that sum and cannot
+    change it.
   - The cloud is a function of its age, and the age is the server's: every
     snapshot lists each cloud still hanging, with its age. A player who was
     looking away when it popped, or who joined late, sees the cloud everyone

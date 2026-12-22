@@ -1,5 +1,6 @@
 // A billow of smoke or dust (a flashbang's puff, an explosion's column and
-// ring; a smoke grenade's cloud has its own shader, `smoke_core.gdshader`): a camera-facing particle that plays one of two billowing
+// ring; a smoke grenade's cloud has its own shader, `smoke_core.gdshader`): a
+// camera-facing particle that plays one of two billowing
 // loops of a ball of thick smoke rendered in Blender
 // (`assets/textures/effects/smoke_cloud_{a,b}.png`, `tools/build_flipbooks.py`:
 // two rows of eight 512-pixel cells per loop, each loop seamless), cross-fading
