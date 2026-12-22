@@ -527,8 +527,17 @@ Metal, concrete, dirt, and wood impacts are recordings
 what was hit, and what falls off it. Metal starts from real rounds into a
 shooting gallery's steel targets. Its ring sits about 15 dB under the strike, so
 a burst into a container is a row of hits and not one held note. Nobody had
-listened to these four when they merged. Tile, glass, grass, gravel, and carpet
-still put synthesized debris over a recorded hit. The flesh set is real:
+listened to these four when they merged.
+
+Tile, glass, grass, gravel, and carpet are recordings too
+(`tools/sound_design/surfaces.scd`), built the same way: ceramic smashed on the
+slab under it with shards skittering off, a hammer through glass with pieces
+landing, a thump into turf with stalks tearing, stones knocked into stones with
+a spray coming down, and a rug beaten on a hard floor. Carpet is 3 dB softer
+than the rest and nothing falls off it. Nobody had listened to these five when
+they merged.
+
+The flesh set is real:
 `tools/build_steps_and_hits.py` layers a punch's slap, a fist into dough (the
 wet part), and a low punch's thud, lined up on their onsets, into a short thwack
 (-22 LUFS).
