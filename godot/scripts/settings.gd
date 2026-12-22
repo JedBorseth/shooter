@@ -181,7 +181,7 @@ const DEFAULTS := {
 	&"graphics_quality": GraphicsQuality.Preset.MEDIUM,
 	&"render_scale": 1.0,
 	&"motion_blur": false,
-	&"lens_effects": true,
+	&"lens_effects": false,
 	&"master_volume": 1.0,
 	&"weapons_volume": 0.8,
 	&"effects_volume": 0.8,
