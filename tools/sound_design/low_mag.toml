@@ -1,0 +1,104 @@
+# What low_mag.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.m16]
+id = 725397
+user = "serøutōnin--deprivəd"
+title = "An M16 Rifle being reloaded while empty; full sequence"
+file = "725397_7157894"
+sha256 = "79360d6f37715ba4b8fe3d5d12eb3e23cc410e9c8a621d1fad9edb798acd2405"
+
+[sources.uzi]
+id = 677160
+user = "serøutōnin--deprivəd"
+title = "Uzi submachine gun being reloaded while empty. Full sequence"
+file = "677160_7157894"
+sha256 = "3e36a544524e9dc2b058447766aea4f66257a8693e69cc4f5a35ff6cc362dad7"
+
+[sources.hipower]
+id = 674569
+user = "serøutōnin--deprivəd"
+title = "Browning Hi-Power handgun being reloaded while empty. Full sequence"
+file = "674569_7157894"
+sha256 = "5be318e9374eb402b87db39307886b659f9bb6d8cddafff704a4d9fe62370e68"
+
+[sources.ruger]
+id = 674748
+user = "serøutōnin--deprivəd"
+title = "Ruger 10/22 rifle being reloaded while empty. Full sequence"
+file = "674748_7157894"
+sha256 = "0fadf837a22d092a3db9a17191809f4bb61382f07ec6edd5715608209c7621ec"
+
+[sources.clip]
+id = 725398
+user = "serøutōnin--deprivəd"
+title = "An M1 Garand clip being ejected w/ ping"
+file = "725398_7157894"
+sha256 = "df2d9131727a4f97df082a3bb864743063eca840dd3c43d16df1cbd5eaefd853"
+
+[sources.dry]
+id = 725402
+user = "serøutōnin--deprivəd"
+title = "A rifle being dry fired once"
+file = "725402_7157894"
+sha256 = "c739e2c831b73b4ab1afb46fadad16f59b2921b4ce4b94b6c1eede06e179b532"
+
+[sources.armorer]
+id = 393732
+user = "jackthemurray"
+title = "AR15 M4 Gun Hardware Magazine Movement Sounds"
+file = "393732_5618682"
+sha256 = "ed97e7f463b2d91c20ecaaf674d13554ac6e6966c6eac1c8134679d3105eb8a1"
+[sets.low_m4]
+path = "weapons/m4/hollow"
+lufs = -22.9
+longest = 0.32
+fade = 0.12
+play_db = 0.0
+gap = 0.4
+suffix = ".wav"
+
+[sets.low_br3]
+path = "weapons/br3/hollow"
+lufs = -22.3
+longest = 0.32
+fade = 0.12
+play_db = 0.0
+gap = 0.4
+suffix = ".wav"
+
+[sets.low_ak47]
+path = "weapons/ak47/hollow"
+lufs = -22.9
+longest = 0.32
+fade = 0.12
+play_db = 0.0
+gap = 0.4
+suffix = ".wav"
+
+[sets.low_lsw6]
+path = "weapons/lsw6/hollow"
+lufs = -22.4
+longest = 0.32
+fade = 0.12
+play_db = 0.0
+gap = 0.4
+suffix = ".wav"
+
+[sets.low_pdw9]
+path = "weapons/pdw9/hollow"
+lufs = -21.5
+longest = 0.32
+fade = 0.12
+play_db = 0.0
+gap = 0.4
+suffix = ".wav"
+
+[sets.low_m1911]
+path = "weapons/m1911/hollow"
+lufs = -21.1
+longest = 0.32
+fade = 0.12
+play_db = 0.0
+gap = 0.4
+suffix = ".wav"

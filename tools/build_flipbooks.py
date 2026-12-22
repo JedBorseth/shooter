@@ -1621,4 +1621,5 @@ def main() -> None:
             pack(fb, name)
 
 
-main()
+if __name__ == "__main__":
+    main()

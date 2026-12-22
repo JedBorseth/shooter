@@ -44,11 +44,11 @@
 	// One slice: band, tone, attack, drive.
 	SynthDef(\layer, { |buf, start, dur, speed = 1, gain = 1, hp = 20, lp = 20000,
 		att = 0.002, rel = 0.05, punch = 0, low = 0, lowHz = 150, high = 0, highHz = 3500,
-		drive = 0, wet = 0|
+		drive = 0, wet = 0, glide = 1|
 		var env = EnvGen.ar(
 			Env([0, 1, 1, 0], [att, (dur - att - rel).max(0.001), rel], [\sin, \lin, -3]),
 			doneAction: 2);
-		var sig = PlayBuf.ar(1, buf, BufRateScale.kr(buf) * speed,
+		var sig = PlayBuf.ar(1, buf, BufRateScale.kr(buf) * speed * Line.kr(1, glide, dur),
 			startPos: start * BufSampleRate.kr(buf));
 		var fast, slow;
 		sig = HPF.ar(HPF.ar(sig, hp), hp);
@@ -87,6 +87,8 @@
 //   src, start, dur  the slice, in seconds
 //   at, db           when its hit lands in the take, and its peak level
 //   speed            varispeed, as a tape
+//   glide            what the speed is multiplied by at the end (under 1, a pass's
+//                    pitch falls as it goes)
 //   hp, lp, low, lowHz, high, highHz, punch, drive, att, rel   shaping
 //   wet              its share sent to the space
 // `finish`: dur, space (an impulse response's key), spaceDb, and the \finish
@@ -124,7 +126,7 @@
 			\buf, buffers[l.src], \start, from, \dur, dur / speed, \speed, speed,
 			\gain, (l.db ? 0).dbamp / hit[1]
 		] ++ l.select { |v, k|
-			#[hp, lp, att, rel, punch, low, lowHz, high, highHz, drive, wet].includes(k) }.getPairs]);
+			#[hp, lp, att, rel, punch, low, lowHz, high, highHz, drive, wet, glide].includes(k) }.getPairs]);
 	};
 	score.add([end + lead, [\c_set, 0, 0]]);
 	score.sort;

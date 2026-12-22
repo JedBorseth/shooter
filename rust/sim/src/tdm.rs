@@ -9,11 +9,12 @@
 //!
 //! - [`Phase::Lobby`]: players join, pick a loadout, and can run around and
 //!   shoot, but nothing counts. It ends when every human player is ready.
-//! - [`Phase::Countdown`]: a few seconds to get ready. Everyone respawns at
-//!   their team's side when it ends.
+//! - [`Phase::Countdown`]: a few seconds to get ready. Everyone is held still
+//!   at their team's side, with nothing left of what came before.
 //! - [`Phase::Playing`]: points (or rounds) score for the team, in one or two
 //!   halves ([`Period`]).
-//! - [`Phase::Ended`]: the result screen, then the next match counts down.
+//! - [`Phase::Ended`]: the result screen, with everyone held still where the
+//!   match left them, then the next match counts down.
 //!
 //! The server runs this; clients only show what it sends
 //! (`net::protocol::GameEvent::Match`).
@@ -184,8 +185,9 @@ pub enum Transition {
     /// The clock or the score limit ended the match (`winner` as in
     /// [`Phase::Ended`]).
     Ended { winner: Option<u8> },
-    /// The results are over; the next match counts down.
-    NextCountdown,
+    /// A match counts down, from the lobby or after the last one's results:
+    /// a clean map, with everyone back at their side.
+    CountingDown,
 }
 
 /// Which part of the match is being played. Every match starts in
@@ -239,6 +241,12 @@ impl Default for MatchState {
 }
 
 impl MatchState {
+    /// Players are held still: while a match counts down, and once it is over
+    /// (they can look around, but not move or attack).
+    pub fn held(&self) -> bool {
+        matches!(self.phase, Phase::Countdown | Phase::Ended { .. })
+    }
+
     /// Kills count toward the score only while playing.
     pub fn scoring(&self) -> bool {
         self.phase == Phase::Playing
@@ -255,13 +263,11 @@ impl MatchState {
         leader: Option<u8>,
     ) -> Option<Transition> {
         match self.phase {
-            Phase::Lobby => {
-                if all_ready {
-                    self.phase = Phase::Countdown;
-                    self.time_left = rules.countdown;
-                }
-                None
-            }
+            Phase::Lobby => all_ready.then(|| {
+                self.phase = Phase::Countdown;
+                self.time_left = rules.countdown;
+                Transition::CountingDown
+            }),
             Phase::Countdown => {
                 self.time_left -= dt;
                 if self.time_left > 0.0 {
@@ -297,7 +303,7 @@ impl MatchState {
                 self.phase = Phase::Countdown;
                 self.time_left = rules.countdown;
                 self.new_match();
-                Some(Transition::NextCountdown)
+                Some(Transition::CountingDown)
             }
         }
     }
@@ -708,10 +714,7 @@ mod tests {
             run(&mut state, 1.05, false),
             vec![Transition::Ended { winner: None }]
         );
-        assert_eq!(
-            run(&mut state, 4.05, false),
-            vec![Transition::NextCountdown]
-        );
+        assert_eq!(run(&mut state, 4.05, false), vec![Transition::CountingDown]);
         assert_eq!(state.phase, Phase::Countdown);
         // The next match counts down from 0 to 0.
         assert_eq!(state.scores, [0, 0]);
@@ -804,7 +807,7 @@ mod tests {
         );
         // The half shows on the results, and the next match starts afresh.
         assert_eq!(state.period, Period::SecondHalf);
-        assert_eq!(run(&mut state, 4.05), vec![Transition::NextCountdown]);
+        assert_eq!(run(&mut state, 4.05), vec![Transition::CountingDown]);
         assert_eq!(state.period, Period::Regulation);
         assert_eq!(state.scores, [0, 0]);
     }
