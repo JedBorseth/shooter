@@ -498,9 +498,8 @@ def bullets() -> None:
         print(f"  impacts/{surface}: takes {first}-{IMPACT_TAKES}")
 
 
-# --- Player and feedback: hits, health, breath, body --------------------------
+# --- Feedback: hits and kills --------------------------
 
-PLAYER = AUDIO / "player"
 UI = AUDIO / "ui"
 WORLD = AUDIO / "world"
 
@@ -560,47 +559,20 @@ def kill_marker(rng: np.random.Generator) -> np.ndarray:
     return normalized(out, 0.9)
 
 
-def death_sound(rng: np.random.Generator) -> np.ndarray:
-    """Going down: a body and its kit hitting the ground, under a low falling
-    pressure swell."""
-    n = int(1.4 * RATE)
-    out = np.zeros(n)
-    for at, gain in ((0.32, 1.0), (0.46, 0.55)):
-        a = int(at * RATE)
-        m = n - a
-        fall = sine_sweep(m, 95, 55, 0.04) * env_decay(m, 0.08)
-        fall += 0.6 * lowpass(rng.standard_normal(m), 500) * env_decay(m, 0.05)
-        fall += 0.3 * grains(rng, m, 8, 0.15, 2_000, 6_000, 0.008)
-        out[a:] += gain * normalized(fall, 1)
-    t = np.arange(n) / RATE
-    swell = sine_sweep(n, 70, 30, 0.6) * np.sin(np.pi * np.minimum(t / 1.4, 1)) ** 2
-    out += 0.4 * normalized(swell, 1)
-    fade = int(0.1 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.9)
-
-
 def write_wav(path: Path, x: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(path, np.clip(x, -1, 1).astype(np.float32), RATE, subtype="PCM_16")
 
 
 def player() -> None:
-    """Hit, headshot, and kill markers (audio/ui/), and death
-    (audio/player/). The heartbeat is a recording (build_sound_design.py)."""
-    makers = (
-        (UI, "hit", hit_marker, 4, True),
-        (UI, "hit_head", head_marker, 3, True),
-        (UI, "kill", kill_marker, 3, True),
-        (PLAYER, "death", death_sound, 2, False),
-    )
-    for folder, name, make, takes, wav in makers:
+    """Hit, headshot, and kill markers (audio/ui/). The heartbeat and death are
+    recordings (build_sound_design.py)."""
+    makers = (("hit", hit_marker, 4), ("hit_head", head_marker, 3), ("kill", kill_marker, 3))
+    for name, make, takes in makers:
         for i in range(1, takes + 1):
             rng = np.random.default_rng(sum(map(ord, name)) * 101 + i)
-            x = make(rng)
-            path = folder / f"{name}_{i}.{'wav' if wav else 'ogg'}"
-            (write_wav if wav else write_ogg)(path, x)
-        print(f"  {folder.relative_to(REPO)}/{name}: {takes}")
+            write_wav(UI / f"{name}_{i}.wav", make(rng))
+        print(f"  {UI.relative_to(REPO)}/{name}: {takes}")
 
 
 # --- Match stings and world one-shots ----------------------------------------
@@ -855,7 +827,7 @@ def main() -> None:
     )
     sub.add_parser("ambience")
     sub.add_parser("bullets", help="bullet cracks and layered impacts")
-    sub.add_parser("player", help="hit and kill markers, health, and body sounds")
+    sub.add_parser("player", help="hit, headshot, and kill markers")
     sub.add_parser("stings", help="match stings and world one-shots")
     sub.add_parser("mode-stings", help="halftime sting")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")

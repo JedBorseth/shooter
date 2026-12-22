@@ -1,0 +1,59 @@
+# The player going down; death.scd builds it.
+# tools/build_sound_design.py says what every field means.
+
+[sources.jacket]
+id = 837948
+user = "MainQND"
+title = "Jacket Clothing movements"
+file = "837948_15708273"
+sha256 = "71005b2a6974be4c9cc9e5586ca7e3cf9d7299307555379f03c609cbbdaa97ec"
+
+[sources.floor]
+id = 235702
+user = "speedygonzo"
+title = "Bodyfall_wood surface.wav"
+file = "235702_3865966"
+sha256 = "d7d18e0342945ad4e9eb85f9e7caad21fc7f3134bb67e6257f48bb8f35284906"
+
+[sources.tiles]
+id = 235701
+user = "speedygonzo"
+title = "Bodyfall_tile floor.wav"
+file = "235701_3865966"
+sha256 = "9687c4685ff57a05bbd547d92a65e9b6d5c8862fe71e7b51293285a4920e9cf9"
+
+[sources.pack]
+id = 392008
+user = "burbujafilms"
+title = "HEAVY BAG DROP DIRT.wav"
+file = "392008_917043"
+sha256 = "8b339cbe003f0d23a825ac5ce5ddf2aafed11df4b0a5070842c153937d5a8b9d"
+
+[sources.rattle]
+id = 719241
+user = "serøutōnin--deprivəd"
+title = "A rifle being moved around and rattled constantly. Bright sounding"
+file = "719241_7157894"
+sha256 = "12f09d93f09b00e2c58519e6489e06c0b6bdc1f1f72d2190cff40467bd6037b5"
+
+[sources.rifle]
+id = 755987
+user = "serøutōnin--deprivəd"
+title = "A heavy battle rifle being dropped on the floor; 4 takes"
+file = "755987_7157894"
+sha256 = "7d191c89da8a7c3cb89468701089e6f68c304ff961d7ac1971fc994f25a63647"
+
+[sources.metal]
+id = 675009
+user = "serøutōnin--deprivəd"
+title = "Rifle dropped on floor 3x"
+file = "675009_7157894"
+sha256 = "9b429d69e4de0e462d6737df2f75544f00f3d8cb1e298c9803b560f6ae895ebb"
+
+[sets.death]
+path = "player/death"
+lufs = -18.0
+longest = 1.15
+fade = 0.25
+play_db = -3.0
+gap = 1.0

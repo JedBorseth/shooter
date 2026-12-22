@@ -597,7 +597,9 @@ can give each space its own response in the same files' place.
   a punch's slap on top, and a fist into dough under it, layered from real
   recordings by `tools/build_steps_and_hits.py`, cut to 0.18 s and softly
   clipped so it lands as one tight punch with no boom or ring (-18 LUFS);
-- a body fall on death;
+- death: cloth as the knees give, a body and a full pack hitting the floor
+  0.3 s later, then an arm or a leg, then the rifle; four different falls, all
+  recordings (`tools/sound_design/death.scd`);
 - a jump's push-off, hands on a ledge when mantling, or one hand on the
   cover when vaulting;
 - the kit under each step (sprint and walk, none crouched or quiet) and cloth
@@ -640,8 +642,7 @@ listening clip with the old and new takes at the same loudness.
 The HUD (`godot/scripts/hud.gd`) plays a dry tick for a hit, a struck-helmet
 ring for a headshot, and a thump with a short ding for a kill; a headshot kill
 plays the ring under the kill, so neither is lost. Medals chime
-(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers
-and death.
+(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers.
 
 ## Equipment and the training sentry
 
