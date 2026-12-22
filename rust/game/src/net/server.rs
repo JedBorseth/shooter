@@ -90,6 +90,7 @@ use shooter_sim::snd::{
     Charge, ChargeContext, ChargeEvent, ChargePlayer, ChargeState, Headcount, RoundEnd, RoundPhase,
     RoundRecord, RoundState, RoundTransition, Site, SndRules, UseKind,
 };
+use shooter_sim::spawn_area;
 use shooter_sim::tdm::{
     self, MatchRules, MatchState, Mode, Period, Phase, SpawnPoint, SpawnRules, Team, Threat,
     Transition,
@@ -129,8 +130,9 @@ const FIRST_BOT_ID: u8 = 200;
 const RECENT_DEATH_SECONDS: u32 = 5;
 /// Ticks between scoreboard updates when nothing scored.
 const SCOREBOARD_INTERVAL: Tick = TICK_RATE;
-/// Height of the point enemies must see for a spawn to count as watched.
-const SPAWN_CHECK_HEIGHT: f32 = 1.5;
+/// Heights over a spawn's floor (chest and head) that count as watched when
+/// an enemy can see either.
+const SPAWN_CHECK_HEIGHTS: [f32; 2] = [1.0, 1.6];
 /// Farthest below a carrier's feet a dropped charge looks for the floor.
 const CHARGE_DROP_FALL: f32 = 12.0;
 /// In Hardpoint, the live zone counts as this many enemies standing at its
@@ -303,6 +305,8 @@ pub struct NetServer {
     forced_fire: Vec<u8>,
     spawn_points: Vec<SpawnPoint>,
     spawn_rules: SpawnRules,
+    /// Which part of the map each team respawns in (Hardpoint, Domination).
+    spawn_areas: spawn_area::Director,
     /// Where players died recently, and when.
     recent_deaths: VecDeque<(Tick, Vec3)>,
     /// Scavenger's packs on the ground (`shooter_sim::scavenger`).
@@ -672,6 +676,7 @@ impl INode3D for NetServer {
         self.update_charge();
         self.update_hardpoint();
         self.update_domination();
+        self.update_spawn_areas();
         self.update_scavenger();
         self.update_match();
         drop(modes);
@@ -1450,6 +1455,7 @@ impl NetServer {
             self.spawn = player.get_position();
         }
         self.spawn_points = map_spawns(&map);
+        self.spawn_areas = spawn_area::Director::new(&self.spawn_points);
         self.bot_lanes = map_lanes(&map);
         self.zones = map_zones(&map);
         self.dom_points = map_dom_points(&map);
@@ -1885,6 +1891,7 @@ impl NetServer {
     /// the start of a match or a round.
     fn respawn_all_at_start(&mut self) {
         self.recent_deaths.clear();
+        self.spawn_areas.reset();
         // And no Scavenger packs.
         for pack in self.scavenger.clear() {
             self.broadcast_event(&GameEvent::Scavenger(ScavengerEvent::Gone { id: pack.id }));
@@ -1952,8 +1959,48 @@ impl NetServer {
         self.send_event(id, GameEvent::Spawned { yaw: point.yaw });
     }
 
-    /// The spawn point furthest from trouble for the player at `index`.
-    fn safest_spawn(&self, index: usize) -> Option<usize> {
+    /// The living players, for the spawn areas.
+    fn spawn_area_men(&self) -> Vec<spawn_area::Man> {
+        self.avatars
+            .iter()
+            .filter(|a| a.predicted.state.alive())
+            .map(|a| spawn_area::Man {
+                position: a.predicted.position,
+                team: a.team,
+            })
+            .collect()
+    }
+
+    /// Tells the spawn areas what the teams fight over: the live hill or the
+    /// flags. When it has just changed, both teams get their areas for it.
+    fn update_spawn_areas(&mut self) {
+        let goal = match self.game {
+            Mode::Hardpoint => match self.zones.get(self.hardpoint.active) {
+                Some(zone) => spawn_area::Goal::Hill(zone.center),
+                None => return,
+            },
+            Mode::Domination => spawn_area::Goal::Flags(
+                self.dom_points
+                    .iter()
+                    .zip(&self.dom.flags)
+                    .map(|(point, flag)| (point.center, flag.owner))
+                    .collect(),
+            ),
+            _ => return,
+        };
+        let men = self.spawn_area_men();
+        let sides = [self.side_of(0), self.side_of(1)];
+        self.spawn_areas
+            .set_goal(&self.spawn_points, goal, &men, |team| {
+                sides[usize::from(team.min(1))]
+            });
+    }
+
+    /// The spawn point for the player at `index`: in their team's area where
+    /// the map and mode have them, otherwise the one furthest from trouble.
+    fn safest_spawn(&mut self, index: usize) -> Option<usize> {
+        self.update_spawn_areas();
+        let men = self.spawn_area_men();
         let me = &self.avatars[index];
         let mut threats: Vec<Threat> = self
             .avatars
@@ -1989,17 +2036,34 @@ impl NetServer {
             .get_world_3d()
             .and_then(|world| world.get_direct_space_state());
         let points = &self.spawn_points;
-        let seen = |i: usize| -> u32 {
+        let mut seen = |i: usize| -> u32 {
             let Some(space) = &mut space else { return 0 };
-            let target = to_godot(points[i].position) + Vector3::UP * SPAWN_CHECK_HEIGHT;
+            let feet = to_godot(points[i].position);
             eyes.iter()
-                .filter(|eye| world_hit(space, **eye, target).is_none())
+                .filter(|eye| {
+                    SPAWN_CHECK_HEIGHTS
+                        .iter()
+                        .any(|h| world_hit(space, **eye, feet + Vector3::UP * *h).is_none())
+                })
                 .count() as u32
         };
         let seed = rng::hash(u32::from(me.id), self.tick);
+        let side = self.side_of(me.team);
+        if let Some(point) = self.spawn_areas.pick(
+            points,
+            me.team,
+            side,
+            &men,
+            &deaths,
+            &self.spawn_rules,
+            &mut seen,
+            seed,
+        ) {
+            return Some(point);
+        }
         tdm::choose_spawn(
             points,
-            self.side_of(me.team),
+            side,
             &threats,
             &deaths,
             &self.spawn_rules,
@@ -5110,9 +5174,6 @@ fn loadout_for(class: &Class) -> [WeaponId; 2] {
     [primary.unwrap_or(fallback), secondary.unwrap_or(fallback)]
 }
 
-/// The map's spawn points: `Node3D` children of a `SpawnPoints` node, each
-/// facing the way players should, with an optional `team` metadata (0 or 1;
-/// none or -1 for either team).
 /// The lanes under the map's `BotLanes` node: each child is a lane, and its
 /// children are points (in map space) from one team's side to the other's.
 fn map_lanes(map: &Gd<Node>) -> Vec<Vec<Vector3>> {
@@ -5139,6 +5200,10 @@ fn map_lanes(map: &Gd<Node>) -> Vec<Vec<Vector3>> {
         .collect()
 }
 
+/// The map's spawn points: `Node3D` children of a `SpawnPoints` node, each
+/// facing the way players should, with an optional `team` metadata (0 or 1;
+/// none or -1 for either team) and an optional `area`, the name of the part of
+/// the map it belongs to ([`shooter_sim::spawn_area`]).
 fn map_spawns(map: &Gd<Node>) -> Vec<SpawnPoint> {
     let Some(parent) = map
         .get_node_or_null("SpawnPoints")
@@ -5147,6 +5212,7 @@ fn map_spawns(map: &Gd<Node>) -> Vec<SpawnPoint> {
         return Vec::new();
     };
     let base = parent.get_transform();
+    let mut areas: Vec<String> = Vec::new();
     parent
         .get_children()
         .iter_shared()
@@ -5161,10 +5227,19 @@ fn map_spawns(map: &Gd<Node>) -> Vec<SpawnPoint> {
                 .ok()
                 .and_then(|t| Team::try_from(t).ok())
                 .filter(|t| usize::from(*t) < tdm::TEAM_COUNT);
+            let area = point.get_meta_ex("area").default(&"".to_variant()).done();
+            let area = area.to_string();
+            let area = (!area.is_empty()).then(|| {
+                areas.iter().position(|a| *a == area).unwrap_or_else(|| {
+                    areas.push(area);
+                    areas.len() - 1
+                })
+            });
             SpawnPoint {
                 position: to_sim(transform.origin),
                 yaw: transform.basis.get_euler().y,
                 team,
+                area,
             }
         })
         .collect()
@@ -5183,11 +5258,13 @@ fn fallback_spawns(start: Vector3) -> Vec<SpawnPoint> {
                     position: to_sim(start + Vector3::new(x, 0.0, 0.0)),
                     yaw: 0.0,
                     team: Some(0),
+                    area: None,
                 },
                 SpawnPoint {
                     position: to_sim(start + Vector3::new(x * 1.5, 0.0, -14.0)),
                     yaw: PI,
                     team: Some(1),
+                    area: None,
                 },
             ]
         })

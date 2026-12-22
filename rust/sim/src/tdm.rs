@@ -351,6 +351,9 @@ pub struct SpawnPoint {
     /// Direction the player faces, in radians (yaw, as in `PlayerInput`).
     pub yaw: f32,
     pub team: Option<Team>,
+    /// The part of the map it belongs to, on maps that name them
+    /// ([`crate::spawn_area`]).
+    pub area: Option<usize>,
 }
 
 /// Someone a spawn should keep away from.
@@ -746,6 +749,7 @@ mod tests {
             position: Vec3::new(x, 0.0, 0.0),
             yaw: 0.0,
             team,
+            area: None,
         }
     }
 

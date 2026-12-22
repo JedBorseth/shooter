@@ -127,11 +127,11 @@ one's, and most of each footprint standable.
 | Map | Rotation |
 | --- | --- |
 | Testing Area | Crossroads, The Platform, Tunnel, Target Range |
-| Breakwater | Loading Rack, Pump House, Rack Deck, Fire Pumps |
+| Breakwater | Loading Rack, Pump House, Blend Shed, Compressors, Fire Pumps |
 
 A map without `Hardpoints` gets one zone halfway between the teams' spawns.
-The live zone counts as two enemies at its centre when choosing spawns, so
-nobody spawns on the hill.
+When a zone goes live both teams' spawns move to the area nearest it on their
+side ([spawns.md](spawns.md)).
 
 **Overtime.** This is the project's rule ("overtime when the trailing team
 is in the zone at the buzzer"). Call of Duty's public Hardpoint ends at the

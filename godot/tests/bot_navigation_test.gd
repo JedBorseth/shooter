@@ -4,7 +4,9 @@ extends SceneTree
 ## doorways join the rest of the mesh, on both halves of the half-turn map.
 ## With 0.25 m voxels and a 0.4 m agent the bake once shut one mirrored room's
 ## inner door and not its twin's, so bots that wandered into that room never
-## found a way out, and one team lost every objective mode.
+## found a way out, and one team lost every objective mode. Every raised floor
+## must join it too: the rack deck's stair once ended inside a booth, and a
+## plan chest shut the control house's stair head.
 ## godot --headless --path godot --script res://tests/bot_navigation_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
@@ -17,6 +19,18 @@ const ROOMS := [
 	Vector3(27.0, 0.2, 20.5),
 	Vector3(-27.0, 0.2, -8.0),
 	Vector3(27.0, 0.2, 8.0),
+]
+## Raised floors a player can hold: both ends of the rack deck, the control
+## house's two upper rooms, and the workshop's roof deck, with their twins.
+const RAISED := [
+	Vector3(-4.9, 3.7, 3.5),
+	Vector3(4.9, 3.7, -3.5),
+	Vector3(-27.0, 3.9, -7.0),
+	Vector3(27.0, 3.9, 7.0),
+	Vector3(-24.5, 3.9, -22.0),
+	Vector3(24.5, 3.9, 22.0),
+	Vector3(-28.0, 4.5, 15.0),
+	Vector3(28.0, 4.5, -15.0),
 ]
 const MIDDLE := Vector3(0.0, 0.3, 0.0)
 
@@ -49,12 +63,12 @@ func _run() -> void:
 			await physics_frame
 			if NavigationServer3D.map_get_path(map, ROOMS[0], MIDDLE, true).size() > 0:
 				break
-		for room in ROOMS:
+		for room: Vector3 in ROOMS + RAISED:
 			var path := NavigationServer3D.map_get_path(map, room, MIDDLE, true)
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else room
 			_check(
 				end.distance_to(MIDDLE) < 1.0,
-				"a path leads from the room at %s to the middle (ends at %s)" % [room, end]
+				"a path leads from the floor at %s to the middle (ends at %s)" % [room, end]
 			)
 	server.queue_free()
 	print("bot navigation test: %d failure(s)" % _failures)

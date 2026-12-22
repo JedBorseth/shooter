@@ -14,8 +14,8 @@ const MIN_HOP := 16.0
 ## Share of a zone's footprint where a player's feet on the floor are inside
 ## the box (the rest is walls, furniture, or a step outside its height).
 const MIN_STANDING := 0.6
-# The existing tanker and pipework occupy more of these two Breakwater hills.
-# Their measured clearance is 57–59%; still require a clear majority there.
+# The island and the tankers' ends occupy more of Breakwater's middle hill;
+# still require a clear majority there.
 const BREAKWATER_RACK_MIN_STANDING := 0.55
 
 var _failures := 0
@@ -74,7 +74,7 @@ func _check_map(map_name: String, path: String) -> void:
 	for zone in zones:
 		var share := _standing_share(space, zone.centre, zone.size)
 		var minimum := MIN_STANDING
-		if map_name == "Breakwater" and zone.name in ["Loading Rack", "Rack Deck"]:
+		if map_name == "Breakwater" and zone.name == "Loading Rack":
 			minimum = BREAKWATER_RACK_MIN_STANDING
 		_check(
 			share >= minimum,

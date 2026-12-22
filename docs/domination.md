@@ -45,12 +45,10 @@ the Flag scale (a kill is 100).
 
 ## Spawns
 
-After the first spawn at each side, spawns follow the flags
-(`DominationState::spawn_threats`): each flag a team owns counts as three
-teammates at its circle, each enemy flag as an enemy there, and the side of
-the map only breaks ties (`SpawnRules::for_mode`). A team that takes the
-enemy's home flag and loses its own flips the spawns, as in Call of Duty.
-The general spawn rules are in [spawns.md](spawns.md).
+A team spawns in the area nearest the flags it owns: behind its home flag at
+the start, and still there when it holds only B or nothing. A team that takes
+the enemy's home flag and loses its own flips the spawns, as in Call of Duty.
+The rules are in [spawns.md](spawns.md).
 
 ## Bots
 
