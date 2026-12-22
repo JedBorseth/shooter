@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1"]
 # ///
-"""Builds the bullet cracks, player feedback, and ambience.
+"""Builds player feedback and ambience.
 
 Footsteps, the kit and cloth under them, being hit, and rounds into a body
 are built from real recordings by tools/build_steps_and_hits.py.
@@ -17,15 +17,10 @@ from events placed modulo the loop length, so it repeats without a seam:
 - ``buzz``: a lamp or transformer's 120 Hz buzz with a faint crackle, mono.
 
     uv run tools/build_world_audio.py ambience
-    uv run tools/build_world_audio.py bullets
     uv run tools/build_world_audio.py player
     uv run tools/build_world_audio.py stings
     uv run tools/build_world_audio.py mode-stings
     uv run tools/build_world_audio.py charge
-
-``bullets`` synthesizes, seeded, the supersonic cracks (an N-wave shock and its
-reflections). Whizzes, ricochets, and impacts are recordings
-(``tools/sound_design``).
 
 ``player`` synthesizes the feedback sounds, seeded: hit, headshot, and kill
 markers (a dry tick, a struck-helmet ring, a thump and short ding). The body's
@@ -219,9 +214,8 @@ def ambience() -> None:
         write_loop(name, build(np.random.default_rng(seed), seconds))
 
 
-# --- Bullets: cracks ----------------------------------------------------------
+# --- Shaping ------------------------------------------------------------------
 
-BULLETS = AUDIO / "bullets"
 
 
 def env_decay(n: int, tau: float, rate: int = RATE) -> np.ndarray:
@@ -244,43 +238,6 @@ def normalized(x: np.ndarray, peak: float) -> np.ndarray:
     return x / (np.abs(x).max() + 1e-12) * peak
 
 
-def crack(rng: np.random.Generator) -> np.ndarray:
-    """A supersonic bullet passing close: its shock wave is an N-wave, a jump
-    up, a straight fall through zero, and a jump back, lasting a fraction of
-    a millisecond (longer for a bigger round or a nearer pass). Heard, that is
-    a dry, very loud whip-crack; behind it the shock's grazing reflection off
-    the ground and a short scatter of air. The muzzle report arrives later, by
-    the speed of sound, from the gunfire module."""
-    n = int(0.32 * RATE)
-    out = np.zeros(n)
-    length = int(rng.uniform(0.00028, 0.00055) * RATE) + 2
-    at = int(0.002 * RATE)
-    wave = np.linspace(1.0, -1.0, length)
-    out[at : at + length] += wave
-    # The shock front is not a perfect step: a few tens of microseconds of rise.
-    out = lowpass(out, rng.uniform(14_000, 18_000), 2)
-    body = bandpass(rng.standard_normal(n), 900, 4_000) * env_decay(n, 0.004)
-    body[:at] = 0
-    out = normalized(out, 1.0) + 0.35 * normalized(body, 1.0)
-    # Air scatter: bright noise dying in ~10 ms.
-    hiss = highpass(rng.standard_normal(n), 2_000) * env_decay(n, rng.uniform(0.007, 0.012))
-    hiss[:at] = 0
-    out += 0.25 * normalized(hiss, 1.0)
-    # The shock off the ground or a wall, a little later and darker.
-    delay = int(rng.uniform(0.006, 0.02) * RATE)
-    reflection = lowpass(np.roll(out, delay), 5_000) * 10 ** (rng.uniform(-10, -6) / 20)
-    reflection[:delay] = 0
-    out += reflection
-    # A distant slap from the far side of the space.
-    late = int(rng.uniform(0.11, 0.18) * RATE)
-    slap = lowpass(np.roll(out, late), 3_500) * 10 ** (-16 / 20)
-    slap[:late] = 0
-    out += slap
-    fade = int(0.04 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.95)
-
-
 def modal(rng: np.random.Generator, n: int, freqs: list[float], tau: float) -> np.ndarray:
     t = np.arange(n) / RATE
     out = np.zeros(n)
@@ -296,22 +253,6 @@ def modal(rng: np.random.Generator, n: int, freqs: list[float], tau: float) -> n
 def write_ogg(path: Path, x: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(path, np.clip(x, -1, 1).astype(np.float32), RATE, format="OGG", subtype="VORBIS")
-
-
-def bullets() -> None:
-    """Cracks in audio/bullets/. Whizzes, ricochets, and every impact are
-    recordings (build_sound_design.py)."""
-    BULLETS.mkdir(parents=True, exist_ok=True)
-    for i in range(1, 7):
-        rng = np.random.default_rng(7_000 + i)
-        # PCM: Vorbis would smear the shock front.
-        sf.write(
-            BULLETS / f"crack_{i}.wav",
-            crack(rng).astype(np.float32),
-            RATE,
-            subtype="PCM_16",
-        )
-    print(f"  {BULLETS.relative_to(REPO)}: 6 cracks")
 
 
 # --- Feedback: hits and kills --------------------------
@@ -635,15 +576,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("ambience")
-    sub.add_parser("bullets", help="supersonic bullet cracks")
     sub.add_parser("player", help="hit, headshot, and kill markers")
     sub.add_parser("stings", help="match stings and world one-shots")
     sub.add_parser("mode-stings", help="halftime sting")
     sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")
     args = parser.parse_args()
-    if args.command == "bullets":
-        bullets()
-    elif args.command == "player":
+    if args.command == "player":
         player()
     elif args.command == "stings":
         stings_and_world()

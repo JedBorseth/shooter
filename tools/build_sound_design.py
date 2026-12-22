@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1"]
+# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1", "remotezip>=0.12"]
 # ///
 """Builds the sounds designed in SuperCollider (``tools/sound_design/``).
 
@@ -40,11 +40,13 @@ import soundfile as sf
 from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_weapon_audio as weapons  # noqa: E402
 import recorded_audio as ra  # noqa: E402
 from recorded_audio import AUDIO, RATE, freesound  # noqa: E402
 
 DESIGNS = Path(__file__).resolve().parent / "sound_design"
 CACHE = Path.home() / ".cache/shooter-sound-design"
+RAW_CACHE = Path.home() / ".cache/shooter-weapon-foley"
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,9 @@ class Design:
     name: str
     sources: dict[str, ra.Source]
     sets: dict[str, Set]
+    # The Free Firearm Library's raw tracks it cuts from, and which of a
+    # track's two microphones: `[tracks.x]`, `name = "D_25"`, `mic = 0`.
+    tracks: dict[str, dict]
 
 
 def preview_url(sid: int, file: str) -> str:
@@ -94,7 +99,8 @@ def designs() -> list[Design]:
             )
             for key, s in told["sources"].items()
         }
-        found.append(Design(path.stem, sources, {k: Set(**v) for k, v in told["sets"].items()}))
+        sets = {k: Set(**v) for k, v in told["sets"].items()}
+        found.append(Design(path.stem, sources, sets, told.get("tracks", {})))
     names = [n for d in found for n in d.sets]
     if twice := {n for n in names if names.count(n) > 1}:
         raise SystemExit(f"set in two designs: {', '.join(sorted(twice))}")
@@ -111,6 +117,10 @@ def prepare(design: Design, folder: Path) -> None:
     (`recorded_audio.ROOM_IR`), scaled to unit energy."""
     for key in design.sources:
         x = ra.fetch(key, design.sources, CACHE, None).mean(axis=1)
+        sf.write(folder / f"{key}.wav", x.astype(np.float32), RATE, subtype="FLOAT")
+    raw = weapons.fetch_raw(RAW_CACHE, {t["name"] for t in design.tracks.values()})
+    for key, track in design.tracks.items():
+        x = ra.read48(raw[track["name"]])[:, track["mic"]]
         sf.write(folder / f"{key}.wav", x.astype(np.float32), RATE, subtype="FLOAT")
     x = ra.room_ir(CACHE).mean(axis=1)
     x /= np.linalg.norm(x)

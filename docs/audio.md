@@ -541,7 +541,7 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
 - **Near miss.** A round whose path passes within 3.5 m of the camera, and more
   than 2 m from the shooter, plays at the closest point when the bullet gets
   there (850 m/s for rifle rounds, 330 m/s otherwise): a crack for supersonic
-  rounds (an N-wave shock, its reflections, and a late slap), a whiz for
+  rounds (its shock wave, then the air behind it), a whiz for
   pistols, the 9 mm SMGs, and buckshot, louder the
   closer it passes. It calls `suppress(strength)` on group `lens`, weaker for
   subsonic rounds, so the picture closes in with the sound.
@@ -552,8 +552,14 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   without that, a burst into steel 2 m away was 10 dB louder than the gun, and
   Effects, not Weapons, was the loudest thing in a match.
 
-`tools/build_world_audio.py bullets` synthesizes the cracks: a shock wave is
-simple enough to draw. Whizzes and ricochets are recordings
+The cracks are real bullets (`tools/sound_design/crack.scd`): eight rounds from
+an AR-15, an SKS, a Mosin-Nagant and a Tikka, heard from down the range, where
+the shock reaches the microphone 11 to 32 ms before the gun does and can be cut
+out alone. A steel whip's crack, a sonic boom of its own, fills the 15 ms after
+it, and the woods answering another whip end it. Its onset, which is what places
+it, is as loud as the synthesized one's in 1 to 8 kHz (-0.6 dB) and stronger above
+(+2.4 dB), and it costs steps under fire the same. Whizzes and ricochets are
+recordings
 (`tools/sound_design/bullets.scd`): a whip's tip passing a microphone with a
 fly-by or a fishing rod's edge on it, and real rifle ricochets with a closer
 one's strike on the front. Both fall in pitch as they go. Nobody had listened to
