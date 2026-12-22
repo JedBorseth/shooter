@@ -5,7 +5,8 @@ extends SceneTree
 ## without a ready-up, and checks that the bots go for the flags: they take
 ## flags, most of them stand in a circle for a capture, the teams score by
 ## owning flags (never more than three points every five seconds between
-## them), kills alone score nothing, and no team has two smoke clouds up. CI
+## them), kills alone score nothing, no team has two smoke clouds up, and
+## the bots call out the flags, their kills, and their hits. CI
 ## runs it on Breakwater. The
 ## testing arena is left out: its fallback spawns
 ## stand 14 m apart on one open floor, so its bots fight far more than they
@@ -90,6 +91,17 @@ func _run() -> void:
 	)
 	_check(scores[0] + scores[1] >= 5, "owning flags scores, scores %s" % [scores])
 	_check(clouds <= 2, "each team has one smoke cloud up at most, saw %d" % clouds)
+	# Battle chatter: the bots call the flags, their kills, and the hits they
+	# take, each line held back by its cooldown (`chatter.rs`).
+	var said: Dictionary = server.lines_said()
+	print("domination bots: said %s" % [said])
+	_check(said.get("on_me", 0) >= 1, "a bot first onto a flag calls the team on")
+	_check(said.get("enemy_down", 0) >= 1 or kills == 0, "a bot calls its kill (%d kills)" % kills)
+	_check(said.get("taking_fire", 0) + said.get("hit_hard", 0) >= 1, "a bot shot calls it out")
+	var lines := 0
+	for count: int in said.values():
+		lines += count
+	_check(lines <= bots * SECONDS / 4, "chatter stays a callout, not a stream (%d lines)" % lines)
 	# Three flags at a point every five seconds at most.
 	_check(
 		scores[0] + scores[1] <= (SECONDS / 5 + 2) * 3,

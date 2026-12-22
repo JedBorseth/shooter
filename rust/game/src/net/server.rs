@@ -48,7 +48,7 @@
 //! Started by `scripts/net/bootstrap.gd` with `-- --server`, or automatically
 //! in a dedicated server export.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::f32::consts::PI;
 
 use godot::classes::{
@@ -59,6 +59,7 @@ use godot::global::Error;
 use godot::prelude::*;
 use shooter_sim::bot::Skill;
 use shooter_sim::chat::{self, ChatLimiter};
+use shooter_sim::chatter::{self, Chatter, Line};
 use shooter_sim::class::{self, Class};
 use shooter_sim::domination::{self, BotGoal, DominationRules, DominationState, FlagPoint};
 use shooter_sim::equipment::{self, SmokeCloud};
@@ -371,6 +372,8 @@ pub struct NetServer {
     /// The latest kill of the match (or the Search and Destroy round), for
     /// the killcam that ends it.
     last_kill: Option<KillRecord>,
+    /// Battle chatter lines said this game, by line (tests).
+    lines_said: HashMap<&'static str, u32>,
 }
 
 /// A smoke cloud still hanging.
@@ -442,6 +445,8 @@ struct Avatar {
     interact: bool,
     /// Aim, view tick, and input flow heuristics (`integrity`).
     watch: Watch,
+    /// What they say in a fight, and when (`chatter`).
+    chatter: Chatter,
 }
 
 /// A shot fired this tick, waiting to be checked.
@@ -1024,6 +1029,16 @@ impl NetServer {
     #[func]
     fn dom_flag_count(&self) -> i32 {
         self.dom_points.len() as i32
+    }
+
+    /// Battle chatter said so far, as line name to times (tests).
+    #[func]
+    fn lines_said(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        for (line, count) in &self.lines_said {
+            d.set(*line, *count);
+        }
+        d
     }
 
     /// Domination (tests): the team that owns flag `index`, or -1.
@@ -1938,6 +1953,7 @@ impl NetServer {
             hill: HillTime::default(),
             interact: false,
             watch: Watch::default(),
+            chatter: Chatter::default(),
         });
         let event = joined_event(self.avatars.last().expect("just pushed"));
         self.broadcast_event(&event);
@@ -2090,6 +2106,7 @@ impl NetServer {
         avatar.pitch = 0.0;
         avatar.spawned_at = tick;
         avatar.respawn_in = self.respawn_delay;
+        avatar.chatter.respawned();
         body::place(&mut avatar.parts, &self.params.movement, &avatar.predicted);
         self.send_event(id, GameEvent::Spawned { yaw: point.yaw });
     }
@@ -2351,6 +2368,8 @@ impl NetServer {
         let mut shots = Vec::new();
         let mut strikes = Vec::new();
         let mut throws: Vec<Throw> = Vec::new();
+        // Battle chatter from what players did this tick.
+        let mut lines: Vec<(u8, Line)> = Vec::new();
         let mut fall_deaths = Vec::new();
         let mut respawns = Vec::new();
         let tick = self.tick;
@@ -2666,6 +2685,13 @@ impl NetServer {
                             fuse,
                             shot,
                         }) => {
+                            match kind {
+                                equipment::Kind::Frag => lines.push((avatar.id, Line::FragOut)),
+                                equipment::Kind::Flash => {
+                                    lines.push((avatar.id, Line::FlashbangOut))
+                                }
+                                _ => {}
+                            }
                             let p = &avatar.predicted;
                             let eye = to_godot(p.position)
                                 + Vector3::UP * p.state.movement.eye_height(&self.params.movement);
@@ -2696,6 +2722,9 @@ impl NetServer {
                                 dropped: true,
                                 launcher: None,
                             });
+                        }
+                        PlayerEvent::Combat(CombatEvent::ReloadStarted { .. }) => {
+                            lines.push((avatar.id, Line::Reloading));
                         }
                         // Only falls kill inside the step; shots are resolved below.
                         PlayerEvent::Died => fall_deaths.push(avatar.id),
@@ -2745,6 +2774,10 @@ impl NetServer {
         }
         self.update_grenades(throws);
         drop(rest);
+        for (id, line) in lines {
+            self.say(id, line);
+        }
+        self.warn_of_grenades();
         for (id, flag) in flags {
             self.log_flag(id, flag);
         }
@@ -4143,6 +4176,20 @@ impl NetServer {
                 presence[*flag][usize::from(avatar.team.min(1))] += 1;
             }
         }
+        // "On me!" from the first of a team onto a flag it does not own.
+        let first: Vec<bool> = self
+            .avatars
+            .iter()
+            .zip(&on_flag)
+            .map(|(a, f)| f.is_some_and(|f| presence[f][usize::from(a.team.min(1))] == 1))
+            .collect();
+        let held: Vec<bool> = self
+            .avatars
+            .iter()
+            .zip(&on_flag)
+            .map(|(a, f)| f.is_some_and(|f| self.dom.flags[f].owner == Some(a.team)))
+            .collect();
+        self.call_objective(&on_flag, &first, &held);
         let step = self.dom.tick(&self.dom_rules, TICK_DT, &presence, scoring);
         for capture in &step.captures {
             godot_print!(
@@ -4255,6 +4302,21 @@ impl NetServer {
                 presence[usize::from(avatar.team.min(1))] += 1;
             }
         }
+        // "On me!" from the first of a team into a hill it does not hold.
+        let on: Vec<Option<usize>> = inside.iter().map(|i| i.then_some(usize::MAX)).collect();
+        let first: Vec<bool> = self
+            .avatars
+            .iter()
+            .zip(&inside)
+            .map(|(a, i)| *i && presence[usize::from(a.team.min(1))] == 1)
+            .collect();
+        let holder = self.hardpoint.holder.team();
+        let held: Vec<bool> = self
+            .avatars
+            .iter()
+            .map(|a| holder == Some(a.team))
+            .collect();
+        self.call_objective(&on, &first, &held);
         let step = self
             .hardpoint
             .tick(&self.hardpoint_rules, self.zones.len(), TICK_DT, presence);
@@ -5204,6 +5266,7 @@ impl NetServer {
 
     /// Queues an event for one player's client (bots have none).
     fn send_event(&mut self, id: u8, event: GameEvent) {
+        self.chatter_after(id, &event);
         if let Some(client) = self.clients.iter_mut().find(|c| c.player == Some(id)) {
             client.outbox.push(event);
         }
@@ -5214,6 +5277,124 @@ impl NetServer {
             if client.player.is_some() {
                 client.outbox.push(event.clone());
             }
+        }
+        if let GameEvent::Kill { killer, victim, .. } = *event
+            && killer != victim
+            && !self.teammates(killer, victim)
+        {
+            self.say(killer, Line::EnemyDown);
+        }
+    }
+
+    /// Battle chatter that follows from what player `id` is told: a hit
+    /// they took. Every hit reaches its victim as `Hurt`, so this hears all
+    /// of them, bots' included.
+    fn chatter_after(&mut self, id: u8, event: &GameEvent) {
+        let GameEvent::Hurt {
+            attacker, killed, ..
+        } = *event
+        else {
+            return;
+        };
+        // A blast with no thrower behind it is nobody to call out.
+        if attacker == u8::MAX {
+            return;
+        }
+        let Some(victim) = self.avatars.iter().find(|a| a.id == id) else {
+            return;
+        };
+        let health = victim.predicted.state.health / self.params.health.max_health;
+        let line =
+            chatter::line_for_hurt(attacker == id, self.teammates(attacker, id), killed, health);
+        if let Some(line) = line {
+            self.say(id, line);
+        }
+    }
+
+    /// Player `id` says `line`, if they are alive and it is not too soon
+    /// (`Chatter::say`). Their team hears it wherever they are; an enemy only
+    /// within `chatter::HEARD_BY_ENEMIES`.
+    fn say(&mut self, id: u8, line: Line) {
+        let tick = self.tick;
+        let Some(speaker) = self.avatars.iter_mut().find(|a| a.id == id) else {
+            return;
+        };
+        if !speaker.predicted.state.alive() || !speaker.chatter.say(line, tick) {
+            return;
+        }
+        *self.lines_said.entry(line.key()).or_default() += 1;
+        let (team, at) = (speaker.team, speaker.predicted.position);
+        let reach = chatter::HEARD_BY_ENEMIES * chatter::HEARD_BY_ENEMIES;
+        let event = GameEvent::Said { by: id, line };
+        for client in &mut self.clients {
+            let Some(listener) = client.player else {
+                continue;
+            };
+            let hears = self
+                .avatars
+                .iter()
+                .find(|a| a.id == listener)
+                .is_some_and(|a| {
+                    a.id == id
+                        || a.team == team
+                        || a.predicted.position.distance_squared(at) <= reach
+                });
+            if hears {
+                client.outbox.push(event.clone());
+            }
+        }
+    }
+
+    /// "Grenade!": a living player near an enemy's live frag calls it out.
+    /// Once per grenade, by the line's cooldown, which outlasts a fuse.
+    fn warn_of_grenades(&mut self) {
+        let reach = chatter::GRENADE_WARNING_RANGE * chatter::GRENADE_WARNING_RANGE;
+        let mut warned = Vec::new();
+        for live in &self.grenades.live {
+            if live.grenade.kind != equipment::Kind::Frag {
+                continue;
+            }
+            let owner_team = live
+                .owner
+                .and_then(|o| self.avatars.iter().find(|a| a.id == o))
+                .map(|a| a.team);
+            for avatar in &self.avatars {
+                let enemy = owner_team.is_some_and(|t| t != avatar.team);
+                if enemy
+                    && avatar.predicted.state.alive()
+                    && avatar
+                        .predicted
+                        .position
+                        .distance_squared(live.grenade.position)
+                        <= reach
+                {
+                    warned.push(avatar.id);
+                }
+            }
+        }
+        for id in warned {
+            self.say(id, Line::GrenadeWarning);
+        }
+    }
+
+    /// "On me!": a player who steps onto `objective` (a flag's index, or the
+    /// hardpoint's `usize::MAX`) their team does not hold, first of their team
+    /// there. `on` is where each avatar stands, `first` whether they are
+    /// their team's only one on it.
+    fn call_objective(&mut self, on: &[Option<usize>], first: &[bool], held: &[bool]) {
+        if self.match_state.phase != Phase::Playing {
+            return;
+        }
+        let mut calls = Vec::new();
+        for (i, avatar) in self.avatars.iter_mut().enumerate() {
+            let now = on.get(i).copied().flatten();
+            let was = std::mem::replace(&mut avatar.chatter.objective, now);
+            if now.is_some() && now != was && first[i] && !held[i] {
+                calls.push(avatar.id);
+            }
+        }
+        for id in calls {
+            self.say(id, Line::OnMe);
         }
     }
 

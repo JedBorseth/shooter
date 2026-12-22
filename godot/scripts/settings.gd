@@ -185,6 +185,7 @@ const DEFAULTS := {
 	&"footsteps_volume": 0.9,
 	&"ambience_volume": 0.6,
 	&"ui_volume": 0.7,
+	&"voice_volume": 0.8,
 	&"audio_mix": 0,
 	&"subtitles": false,
 	&"player_name": "Player",
@@ -253,6 +254,7 @@ const SECTIONS := {
 		&"footsteps_volume",
 		&"ambience_volume",
 		&"ui_volume",
+		&"voice_volume",
 		&"audio_mix",
 		&"subtitles",
 	],
@@ -310,6 +312,7 @@ const RANGES := {
 	&"footsteps_volume": Vector2(0.0, 1.0),
 	&"ambience_volume": Vector2(0.0, 1.0),
 	&"ui_volume": Vector2(0.0, 1.0),
+	&"voice_volume": Vector2(0.0, 1.0),
 	&"render_scale": Vector2(0.5, 1.0),
 	&"hud_scale": Vector2(0.8, 1.25),
 	&"hud_opacity": Vector2(0.3, 1.0),
@@ -324,6 +327,7 @@ const BUSES := {
 	&"footsteps_volume": &"Footsteps",
 	&"ambience_volume": &"Ambience",
 	&"ui_volume": &"UI",
+	&"voice_volume": &"Voice",
 }
 
 ## File the settings load from and save to. Tests point this elsewhere.
@@ -402,6 +406,7 @@ var effects_volume: float = DEFAULTS[&"effects_volume"]
 var footsteps_volume: float = DEFAULTS[&"footsteps_volume"]
 var ambience_volume: float = DEFAULTS[&"ambience_volume"]
 var ui_volume: float = DEFAULTS[&"ui_volume"]
+var voice_volume: float = DEFAULTS[&"voice_volume"]
 ## An index into AUDIO_MIXES.
 var audio_mix: int = DEFAULTS[&"audio_mix"]
 ## Captions for calls and audio cues (`captions.gd`).

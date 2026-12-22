@@ -140,7 +140,7 @@ Domination's half shows beside its flags there and in the scoreboard's header.
 `godot/scripts/net/match_stings.gd` plays a sting when a match goes live,
 its result (win, loss, or draw), a warning at 30 s left (not in Search and
 Destroy), and in Search and Destroy each round's start and result.
-Halftime has its own. There is no announcer.
+Halftime has its own. Command speaks over the radio at 30 s left in a match, when your team holds every flag, and on a 10-kill streak; players call out the fight themselves ([audio.md](audio.md#voice-and-battle-chatter)).
 
 ## Score and medals
 

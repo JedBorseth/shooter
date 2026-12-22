@@ -184,14 +184,14 @@ What each preset changes, and the frame budget it is held to, is in
 
 | Setting | Values (default) | What it does | Call of Duty |
 | --- | --- | --- | --- |
-| Master, Weapons, Effects, Footsteps, Ambience, Interface | 0 to 100% (100, 80, 80, 90, 60, 70) | Bus volumes | Master, Music, Dialogue, Effects volumes |
+| Master, Weapons, Effects, Footsteps, Voice, Ambience, Interface | 0 to 100% (100, 80, 80, 90, 80, 60, 70) | Bus volumes. Voice is battle chatter, the squad radio, command, and a jump's grunt | Master, Music, Dialogue, Effects volumes (Voice is Dialogue) |
 | Audio mix | Headphones, Speakers, Competitive, Night (Headphones) | Panning width, bus offsets, and Master compression per mix (`Settings.AUDIO_MIXES`). Speakers narrows the stereo; Competitive widens it, brings footsteps up 4 dB, turns ambience down 9 dB and weapons 3 dB, and compresses; Night turns gunfire and explosions down 6 dB and compresses everything, for playing quietly | Audio Mix presets (Home Theater, Headphones, Night Mode, ...) |
 | Subtitles | off | Caption lines bottom centre for calls and sound cues (`godot/scripts/ui/captions.gd`) | Subtitles |
 
-There are no voice lines, so subtitles caption the audio cues that no banner
-already shows: the 30-second time warning (`MatchStings.CAPTIONS`). A voice
-line captions itself with `Settings.caption(speaker, text)`; the line shows
-only while Subtitles is on. The buses are in [audio.md](audio.md).
+Subtitles caption every voice line with its speaker (a player's name, or
+Command; `VoiceLines.TEXT`), and the audio cues that no banner already shows:
+the 30-second time warning (`MatchStings.CAPTIONS`). A line captions itself
+with `Settings.caption(speaker, text)`; it shows only while Subtitles is on. The buses are in [audio.md](audio.md).
 
 ## General
 

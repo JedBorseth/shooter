@@ -8,7 +8,7 @@ extends RefCounted
 ## mixer does mid-match, and a recording would start again from nothing.
 
 const BUSES: Array[StringName] = [
-	&"Master", &"Weapons", &"Effects", &"Footsteps", &"Ambience", &"UI", &"Player"
+	&"Master", &"Weapons", &"Effects", &"Footsteps", &"Ambience", &"UI", &"Player", &"Voice"
 ]
 
 var _captures := {}

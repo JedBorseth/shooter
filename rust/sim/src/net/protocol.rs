@@ -22,6 +22,7 @@ use super::bits::{BitReader, BitSink, BitSource, BitWriter, DecodeError, DecodeR
 use super::delta::{self, DeltaReader, DeltaWriter};
 use super::subtick;
 use crate::chat;
+use crate::chatter;
 use crate::class::{Attachments, Class, Gun, Wildcards};
 use crate::domination;
 use crate::equipment;
@@ -239,7 +240,8 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // predicts; the messages are the same.
 // Version 106 slows a player who fires from the hip and quickens the CQ-10,
 // which the client predicts; the messages are the same.
-pub const PROTOCOL_VERSION: u16 = 106;
+// Version 107 adds battle chatter (`GameEvent::Said`).
+pub const PROTOCOL_VERSION: u16 = 107;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -448,6 +450,9 @@ pub enum GameEvent {
     /// To everyone: Scavenger's packs dropped, taken, and gone
     /// (`crate::scavenger`). Clients draw them only for a Scavenger player.
     Scavenger(ScavengerEvent),
+    /// Player `by` said a battle chatter line (`crate::chatter`): to their
+    /// team, and to enemies near enough to hear it.
+    Said { by: u8, line: chatter::Line },
 }
 
 /// A Scavenger pack's comings and goings.
@@ -1862,6 +1867,11 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
                 }
             }
         }
+        GameEvent::Said { by, line } => {
+            w.bits(24, EVENT_TAG_BITS);
+            w.u8(*by);
+            w.bits(u32::from(line.index()), chatter::Line::BITS);
+        }
     }
 }
 
@@ -2258,6 +2268,12 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
             2 => ScavengerEvent::Gone { id: r.u16()? },
             _ => return Err(DecodeError::Invalid("scavenger event")),
         })),
+        24 => {
+            let by = r.u8()?;
+            let line = chatter::Line::from_index(r.bits(chatter::Line::BITS)? as u8)
+                .ok_or(DecodeError::Invalid("chatter line"))?;
+            Ok(GameEvent::Said { by, line })
+        }
         _ => Err(DecodeError::Invalid("event tag")),
     }
 }
@@ -3443,6 +3459,14 @@ mod tests {
             }),
             GameEvent::Scavenger(ScavengerEvent::Taken { id: 65_000, by: 2 }),
             GameEvent::Scavenger(ScavengerEvent::Gone { id: 4 }),
+            GameEvent::Said {
+                by: 5,
+                line: chatter::Line::GrenadeWarning,
+            },
+            GameEvent::Said {
+                by: 250,
+                line: chatter::Line::EnemyDown,
+            },
         ]);
         assert_eq!(
             ServerMessage::decode(&msg.encode(&[]), |_| None).unwrap(),

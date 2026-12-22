@@ -171,8 +171,10 @@ Toggle sprint and toggle crouch are this project's defaults.
 - Distinct cues for hit, headshot, kill, medals, objective events, match start
   and end, low health. A clear mix priority: enemy footsteps and gunfire above
   ambience and your own handling.
-- Announcer lines for objective events (TODO.md: once good CC0
-  recordings exist). Write our own lines; never reuse Call of Duty's.
+- Battle chatter, the squad radio, and command lines, in the owner's own
+  voice (docs/audio.md, Voice and battle chatter); more announcer lines for
+  objective events in TODO.md. Write our own lines; never reuse Call of
+  Duty's.
 - Write-up: docs/audio.md. Audio changes are reviewed by the user from clips
   before they merge.
 

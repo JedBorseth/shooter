@@ -28,6 +28,7 @@ const FOLDERS: Array[String] = [
 	"res://assets/audio/impacts",
 	"res://assets/audio/player",
 	"res://assets/audio/ui",
+	"res://assets/audio/voice",
 	"res://assets/audio/weapons",
 	"res://assets/audio/world",
 	"res://assets/characters/animations",

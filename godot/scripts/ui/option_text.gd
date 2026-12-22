@@ -145,6 +145,7 @@ const DESCRIPTIONS := {
 	&"footsteps_volume": "Footsteps, yours and everyone else's.",
 	&"ambience_volume": "Wind, city noise, and other background sound.",
 	&"ui_volume": "Menu clicks and HUD sounds.",
+	&"voice_volume": "Callouts from your squad and the enemy, and the radio.",
 	&"audio_mix":
 	(
 		"Headphones keeps full stereo. Speakers narrows it. Competitive also evens out loud"

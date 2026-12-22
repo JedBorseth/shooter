@@ -6,6 +6,7 @@
 
 pub mod bot;
 pub mod chat;
+pub mod chatter;
 pub mod class;
 pub mod domination;
 pub mod equipment;

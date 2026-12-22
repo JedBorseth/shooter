@@ -99,13 +99,6 @@ title = "Male_Breath_Fast_Loop_Stereo.wav"
 file = "554907_9250976"
 sha256 = "cdd17a4317a5ba265325cc2a01784b380e18b3328c17cf2f265dd6b57bc423c5"
 
-[sources.gasp]
-id = 163383
-user = "Under7dude"
-title = "Heavy Breathing"
-file = "163383_2943714"
-sha256 = "58a22d1013cf25c52bcc68e62a5e2f9d7b8c15b8aa7460a7dc3a1e4986e0ea82"
-
 [sources.nylon]
 id = 658410
 user = "IENBA"
@@ -294,22 +287,6 @@ longest = 0.5
 fade = 0.08
 play_db = -23.0
 gap = 0.42
-
-[sets.breath_hurt_in]
-path = "player/breath_hurt_in"
-lufs = -16.8
-longest = 0.5
-fade = 0.08
-play_db = -20.0
-gap = 0.9
-
-[sets.breath_hurt_out]
-path = "player/breath_hurt_out"
-lufs = -16.0
-longest = 0.5
-fade = 0.08
-play_db = -20.0
-gap = 0.9
 
 [sets.sprint_in]
 path = "foley/sprint_in"

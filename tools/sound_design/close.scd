@@ -114,17 +114,7 @@ thisProcess.argv[0].load;
 	], (thresh: 0.4, ratio: 0.6));
 };
 
-// Badly hurt: someone gasping. Again in and out alternate in the recording.
-[0.94, 1.78, 2.62, 3.48].do { |t, i|
-	~render.("breath_hurt_in_%".format(i + 1), [
-		(src: \gasp, start: t, dur: 0.38, at: 0.05, db: 0, hp: 150, att: 0.04, rel: 0.14)
-	], (thresh: 0.4, ratio: 0.6));
-};
-[0.52, 1.37, 2.21, 3.06].do { |t, i|
-	~render.("breath_hurt_out_%".format(i + 1), [
-		(src: \gasp, start: t, dur: 0.40, at: 0.05, db: 0, hp: 150, att: 0.02, rel: 0.18)
-	], (thresh: 0.4, ratio: 0.6));
-};
+// Badly hurt breathing is the player's own voice now (`tools/build_voice_lines.py`).
 
 // --- Weapon in the hands ----------------------------------------------------------
 

@@ -530,6 +530,11 @@ impl NetClient {
     #[signal]
     fn scavenger_changed(taken_by: i32);
 
+    /// Player `by` said battle chatter `line` (`chatter::Line::key`, the
+    /// recording's name). `voice_lines.gd` plays it.
+    #[signal]
+    fn voice_said(by: i32, line: GString);
+
     /// Every player, ourselves included, as dictionaries with `id`, `name`,
     /// `team`, `bot`, `me`, `score`, `kills`, `deaths`, `ping`, `ready`,
     /// `alive`, `captures` (Domination: flags taken; Search and Destroy:
@@ -1681,6 +1686,11 @@ impl NetClient {
                     }
                 };
                 self.signals().scavenger_changed().emit(taken_by);
+            }
+            GameEvent::Said { by, line } => {
+                self.signals()
+                    .voice_said()
+                    .emit(i32::from(by), &GString::from(line.key()));
             }
             GameEvent::Charge(view) => {
                 let was_planted = self
