@@ -71,8 +71,17 @@ def posed(co: np.ndarray, m: np.ndarray) -> np.ndarray:
     return np.einsum("vij,vj->vi", m[:, :3, :3], co) + m[:, :3, 3]
 
 
-def unposed(co: np.ndarray, m: np.ndarray) -> np.ndarray:
-    return np.einsum("vij,vj->vi", np.linalg.inv(m[:, :3, :3]), co - m[:, :3, 3])
+def unposed(co: np.ndarray, m: np.ndarray, near: np.ndarray, hold: float = 0.05, reach: float = 0.045) -> np.ndarray:
+    """Where the posed points `co` stand in the rest pose. Where two bones at
+    a right angle share a vertex (the armpit), their blended transform is all
+    but flat and has no inverse, so the answer is held to `near`, the garment
+    before it was draped, and never strays further than `reach` from it."""
+    a = m[:, :3, :3]
+    at = np.transpose(a, (0, 2, 1))
+    miss = co - posed(near, m)
+    move = np.linalg.solve(at @ a + hold * np.eye(3), (at @ miss[..., None]))[..., 0]
+    far = np.linalg.norm(move, axis=1)
+    return near + move * np.minimum(1.0, reach / np.maximum(far, 1e-9))[:, None]
 
 
 # --- The solver ----------------------------------------------------------------------
@@ -179,16 +188,19 @@ def drape(obj, collider, arm, pal, start: np.ndarray, goal: np.ndarray, pin: np.
 
 
 def settled(obj, collider, arm, pal, start, goal, pin, fabric, sim: np.ndarray | None = None, **run) -> np.ndarray:
-    """drape(), kept in CACHE under a hash of everything that goes in. With
-    `sim` (a mask) only those vertices are cloth; the rest follow the goal."""
+    """drape(), kept in CACHE with everything that went in, and used again
+    when that is the same to a tenth of a millimetre. With `sim` (a mask) only
+    those vertices are cloth; the rest follow the goal."""
     m = blended(obj, pal)
-    key = hashlib.sha256()
-    for a in (start, goal, pin, hl.coords(collider), m, *(sorted(fabric.items()), sorted(run.items()))):
-        key.update(np.round(a, 4).tobytes() if isinstance(a, np.ndarray) else repr(a).encode())
-    file = CACHE / f"drape_{obj.name}_{key.hexdigest()[:16]}.npy" if CACHE else None
-    if file and file.exists():
-        log(f"{obj.name}: settled cloth from {file.name}")
-        return np.load(file)
+    inputs = {"start": start, "goal": goal, "pin": pin, "collider": hl.coords(collider), "carried": posed(goal, m)}
+    settings = repr((sorted(fabric.items()), sorted(run.items())))
+    for file in sorted(CACHE.glob(f"{obj.name}_*.npz")) if CACHE else ():
+        kept = np.load(file)
+        if str(kept["settings"]) == settings and all(kept[k].shape == a.shape and np.abs(kept[k] - a).max() < 1e-4 for k, a in inputs.items()):
+            log(f"{obj.name}: settled cloth from {file.name}")
+            return kept["out"]
+        log("not", file.name, str(kept["settings"]) == settings,
+            {k: float(np.abs(kept[k] - a).max()) if kept[k].shape == a.shape else (kept[k].shape, a.shape) for k, a in inputs.items()})
     if sim is None:
         out = drape(obj, collider, arm, pal, start, goal, pin, fabric, **run)
     else:
@@ -201,8 +213,9 @@ def settled(obj, collider, arm, pal, start, goal, pin, fabric, sim: np.ndarray |
         out = posed(goal, m)
         out[index] = drape(part, collider, arm, pal, start[index], goal[index], pin[index], fabric, **run)
         bpy.data.objects.remove(part)
-    if file:
-        np.save(file, out)
+    if CACHE:
+        name = hashlib.sha256(settings.encode() + np.round(goal, 3).tobytes()).hexdigest()[:12]
+        np.savez(CACHE / f"{obj.name}_{name}.npz", out=out, settings=settings, **inputs)
     return out
 
 
@@ -323,8 +336,8 @@ def finish(base, rest: np.ndarray, pattern: np.ndarray, relief: np.ndarray, shap
 # --- Trousers ---------------------------------------------------------------------------
 
 # Mid-weight ripstop twill, cut loose.
-TWILL = {"mass": 0.35, "tension": 25.0, "shear": 5.0, "bending": 1.2, "slack": 0.06, "gap": 0.003, "friction": 6.0, "quality": 7}
-RIPSTOP = {"mass": 0.3, "tension": 20.0, "shear": 5.0, "bending": 0.9, "slack": 0.05, "gap": 0.003, "friction": 6.0, "quality": 9}
+TWILL = {"mass": 0.35, "tension": 25.0, "shear": 5.0, "bending": 1.2, "slack": 0.045, "gap": 0.003, "friction": 6.0, "quality": 7}
+RIPSTOP = {"mass": 0.3, "tension": 20.0, "shear": 5.0, "bending": 0.9, "slack": 0.05, "gap": 0.003, "friction": 6.0, "quality": 7}
 # The hem, over the boot's shaft: its height and radius.
 HEM_Z = 0.142
 HEM_RADIUS = 0.063
@@ -354,9 +367,9 @@ def trousers(human, collider, arm, pal, frames: dict, weights, waist: float = 1.
     for leg in legs:
         t, theta, rho, axis, d = limb_grid(shell, leg, leg.hip)
         mine = (p[:, 0] * leg.sign) > 0
-        want = np.interp(t, [0, 0.12, 0.25, 0.40, 0.55, 0.70, length], [0.0, 0.095, 0.099, 0.092, 0.087, 0.084, 0.078])
+        want = np.interp(t, [0, 0.12, 0.25, 0.40, 0.55, 0.70, length], [0.0, 0.089, 0.090, 0.084, 0.080, 0.080, 0.076])
         inner = smoothstep(0.2, 0.9, -np.sin(theta)) * smoothstep(0.45, 0.2, t)
-        r = np.minimum(np.maximum(rho, want * (1 - 0.18 * inner)), rho + 0.037)
+        r = np.minimum(np.maximum(rho, want * (1 - 0.18 * inner)), rho + 0.030)
         k = smoothstep(0.02, 0.14, t) * mine
         shell = np.where((k > 0)[:, None], axis + d * (rho + (r - rho) * k)[:, None], shell)
     low = p[:, 2] < 0.86
@@ -370,20 +383,28 @@ def trousers(human, collider, arm, pal, frames: dict, weights, waist: float = 1.
         t, theta, rho, axis, d = limb_grid(shell, leg, leg.hip)
         mine = (p[:, 0] * leg.sign) > 0
         goal = np.where((mine & (hem > 0))[:, None], axis + d * (rho + (HEM_RADIUS - rho) * hem)[:, None], goal)
-        # Cut long: a little in the thigh, and a hand's width below the knee,
-        # which blouses over the boot as the hem is drawn up.
-        extra = 0.05 * np.clip(t - 0.08, 0, leg.knee - 0.08) + 0.30 * np.clip(t - leg.knee - 0.04, 0, None)
+        # Cut long, most of it below the knee.
+        extra = 0.05 * np.clip(t - 0.08, 0, leg.knee - 0.08) + 0.16 * np.clip(t - leg.knee - 0.04, 0, None)
         start = np.where(mine[:, None], start + np.outer(extra, leg.axis), start)
     pin = np.maximum(smoothstep(waist - 0.075, waist - 0.045, z), smoothstep(HEM_Z + 0.012, HEM_Z + 0.002, z))
-    # The cloth over the thigh and shin is held to the leg very lightly, so
-    # nothing slides round it.
-    pin = np.maximum(pin, 0.02)
     cloth = settled(base, collider, arm, pal, start, goal, pin, TWILL)
     m = blended(base, pal)
     relief = fold_relief(base, cloth)
 
     def shape(q, dense):
-        return wear.trouser_shape(q, None, legs, waist, detail=dense, parts=("features",))
+        disp, rows = wear.trouser_shape(q, None, legs, waist, detail=dense, parts=("features",))
+        # Bloused over the boot: the leg swells above the hem and hangs over
+        # it in stacked rolls, which thin out toward the knee.
+        for leg in legs:
+            t, theta, rho = leg.coords(q)
+            mine = (q[:, 0] * leg.sign) > 0
+            up = q[:, 2] - HEM_Z
+            around = rho * wear.wrap(theta - math.pi / 2)
+            roll = hl.folds(np.column_stack([up + 0.012 * np.sin(theta * 2 + leg.sign), around * 0.5, up * 0]), (34.0, 13.0, 1.0), 500 + (leg.sign > 0))
+            swell = smoothstep(0.004, 0.030, up) * smoothstep(0.17, 0.05, up)
+            stack = smoothstep(0.004, 0.030, up) * smoothstep(0.32, 0.10, up)
+            disp += mine * (0.011 * swell + 0.0105 * stack * (roll - 0.5))
+        return disp, rows
 
     def dirt(q):
         """Dust ground into the knees and round the hems, dirt on the seat."""
@@ -398,11 +419,10 @@ def trousers(human, collider, arm, pal, frames: dict, weights, waist: float = 1.
         k -= 0.10 * smoothstep(0.03, 0.10, q[:, 1]) * smoothstep(0.80, 0.88, q[:, 2]) * smoothstep(1.02, 0.95, q[:, 2]) * grain
         return np.clip(k, 0.45, 1.0)
 
-    lo, hi = finish(base, unposed(cloth, m), goal, relief, shape, "trousers", triangles, 0.004, dirt)
+    lo, hi = finish(base, unposed(cloth, m, goal), goal, relief, shape, "trousers", triangles, 0.004, dirt)
     bpy.data.objects.remove(base)
     for o in (lo, hi):
         o["role"] = o["material"] = "pants"
-    lo["unwrap"] = lo["modelled"] = True
     hi["kind"], hi["contact"], hi["cage"], hi["ray"] = "trousers", 1.3, 0.006, 0.014
     hi["ao_floor"], hi["ao_floor_region"] = 0.6, (0.1, 0.3, 0.97)
     return lo, hi
@@ -475,7 +495,7 @@ def shirt(human, collider, arm, pal, frames: dict, weights, hem: float = 1.02, w
             k -= mine * (0.2 * np.clip(elbow, 0, 1) + 0.16 * smoothstep(0.09, 0.0, a.cut - t)) * grain
         return np.clip(k, 0.5, 1.0)
 
-    lo, hi = finish(base, unposed(cloth, m), goal, relief, shape, "shirt", triangles, 0.009, dirt)
+    lo, hi = finish(base, unposed(cloth, m, goal), goal, relief, shape, "shirt", triangles, 0.009, dirt)
     bpy.data.objects.remove(base)
     for o in (lo, hi):
         o["role"] = o["material"] = "uniform"

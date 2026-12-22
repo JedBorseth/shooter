@@ -166,11 +166,11 @@ def strip_uvs(obj, rings: int, sec: int, length: float, width: float, thick: flo
 
 
 def patch(name: str, fn, low: tuple[int, int], size: tuple[float, float], role: str, material: str, inside: Vector, detail=None, seed: int = 0,
-          closed: bool = True, cap: bool = False, crease: float = 50.0, step: float = 0.0016, cage: float = 0.004, ray: float = 0.01, **props):
+          closed: bool = True, cap: bool = False, crease: float = 50.0, step: float = 0.0016, cage: float = 0.004, ray: float = 0.01, unroll: bool = True, **props):
     """A surface `fn(u, v)` over 0..1 by 0..1 (arrays), as a game mesh with
     `low` cells and a dense mesh about `step` metres a cell over its `size`.
     `closed` joins u = 1 to u = 0, `cap` closes v = 1 in one point. It faces
-    away from `inside`."""
+    away from `inside`. With `unroll` its map is the flat sheet."""
     made = []
     for dense in (False, True):
         nu, nv = (max(8, int(size[0] / step)), max(6, int(size[1] / step))) if dense else low
@@ -196,6 +196,16 @@ def patch(name: str, fn, low: tuple[int, int], size: tuple[float, float], role: 
             if detail is not None:
                 vest.set_coords(obj, co + n * detail(co, n, u, v, rows)[:, None])
             vest.paint(obj, rows)
+        if not dense and unroll:
+            uv = obj.data.uv_layers.new(name="UVMap")
+            at_u = np.r_[U.reshape(-1), np.zeros(int(cap))]
+            at_v = np.r_[V.reshape(-1), np.ones(int(cap))]
+            for poly in obj.data.polygons:
+                around = [float(at_u[i]) for i in poly.vertices]
+                over = closed and max(around) - min(around) > 0.5
+                for li, i, a in zip(poly.loop_indices, poly.vertices, around):
+                    uv.data[li].uv = ((a + 1.0 if over and a < 0.5 else a) * size[0], float(at_v[i]) * size[1])
+            obj["uv_done"] = True
         gear.smooth(obj, 180 if dense else crease)
         made.append(obj)
     vest.pair(made[0], made[1], cage=cage, ray=ray)
@@ -379,7 +389,7 @@ def helmet() -> list:
         worn(rows, p, np.abs(above) + 0.001, 4, grime=0.18)
         return off
 
-    out.append(patch("helmet_shell", surface, (28, 9), (0.74, 0.22), "helmet", "helmet", SHELL_C, detail=detail, cap=True, rigid=HEAD))
+    out.append(patch("helmet_shell", surface, (28, 9), (0.74, 0.22), "helmet", "helmet", SHELL_C, detail=detail, cap=True, unroll=False, rigid=HEAD))
 
     # The team's band: an elastic round the cover just above the rim.
     def band(t):
@@ -545,7 +555,7 @@ def goggles() -> list:
         k = np.sin(V * math.pi / 2)
         return surface(a * (1 - k), v * (1 - k), -0.0005 + 0.0015 * k)
 
-    lens = patch("goggle_lens", pane, (20, 3), (0.36, 0.08), "visor", "lens", c + Vector((0, 0.02, EYE_Z)), cap=True, crease=180, step=0.004, rigid=HEAD)
+    lens = patch("goggle_lens", pane, (20, 3), (0.36, 0.08), "visor", "lens", c + Vector((0, 0.02, EYE_Z)), cap=True, crease=180, step=0.004, unroll=False, rigid=HEAD)
     out.append(lens)
     for sx in (-1, 1):
         def strap(t, sx=sx):
@@ -982,6 +992,57 @@ def shoulder_strap(body, sx: int, seed: int):
                  bones=["DEF-spine.003", "DEF-shoulder"])
 
 
+def cummerbund(body, name: str, z: float, sx: int, seed: int):
+    """One side of the elastic cummerbund, from inside the front plate bag's
+    edge round the ribs to inside the back's, with a bungee-laced ladder of
+    webbing over it."""
+    height, columns = 0.118, 17
+    grid = np.zeros((7, columns, 3))
+    for r in range(7):
+        h = z - height / 2 + height * r / 6
+        knots = [Vector((sx * 0.112, -0.166, h)), Vector((sx * 0.134, -0.146, h))]
+        for deg in (68, 82, 96, 110, 122):
+            a = math.radians(deg)
+            d = Vector((sx * math.sin(a), -math.cos(a), 0))
+            o = Vector((0, -0.025, h))
+            knots.append(body.surface(o + d * 0.4, -d, o + d * 0.15) + d * 0.008)
+        knots += [Vector((sx * 0.138, 0.082, h)), Vector((sx * 0.118, 0.102, h))]
+        pts = np.array([tuple(k) for k in knots])
+        seg = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+        ts = np.linspace(0, seg[-1], columns)
+        grid[r] = np.column_stack([np.interp(ts, seg, pts[:, i]) for i in range(3)])
+    for _ in range(3):
+        grid[:, 1:-1] = 0.5 * grid[:, 1:-1] + 0.25 * (grid[:, :-2] + grid[:, 2:])
+        grid[1:-1] = 0.5 * grid[1:-1] + 0.25 * (grid[:-2] + grid[2:])
+    length = float(np.linalg.norm(np.diff(grid[3], axis=0), axis=1).sum())
+
+    def at(U, V):
+        # v goes up the outside; its first and last tenth turn in over the edge.
+        w = np.clip((V - 0.08) / 0.84, 0, 1)
+        fu, fv = np.clip(U, 0, 1) * (columns - 1.001), w * 5.999
+        iu, iv = fu.astype(int), fv.astype(int)
+        tu, tv = (fu - iu)[..., None], (fv - iv)[..., None]
+        q = (grid[iv, iu] * (1 - tu) * (1 - tv) + grid[iv, iu + 1] * tu * (1 - tv) + grid[iv + 1, iu] * (1 - tu) * tv + grid[iv + 1, iu + 1] * tu * tv)
+        over = np.maximum(np.clip((0.08 - V) / 0.08, 0, 1), np.clip((V - 0.92) / 0.08, 0, 1))
+        inward = np.array([0.0, -0.025, 0.0]) - q
+        inward[..., 2] = 0
+        inward /= np.linalg.norm(inward, axis=-1, keepdims=True)
+        return q + inward * (0.012 * over)[..., None]
+
+    def detail(p, n, u, v, rows):
+        edge = np.minimum(v - 0.08, 0.92 - v) * height
+        tape = smoothstep(0.0068, 0.0056, edge)
+        off = 0.0008 * tape
+        off += vest.pals(u * length, p[:, 2], rows, smoothstep(0.006, 0.010, edge), v0=z - height / 2 + 0.012, count=2)
+        crease = ridged(p, (0.05, 0.05, 0.03), seed) - 0.5
+        rows[:, ALBEDO] += 0.04 * crease - 0.03 * tape
+        worn(rows, p, np.maximum(edge, 0), seed, grime=0.15)
+        return off + 0.0014 * crease
+
+    return patch(name, at, (10, 5), (length, height * 1.2), "vest", "molle", Vector((0, -0.025, z)), detail=detail, seed=seed, closed=False,
+                 step=0.0018, cage=0.006, ray=0.014, fixed=PLATES)
+
+
 def carrier(body, human) -> list:
     """The plate carrier and everything on it."""
     z0, z1 = PLATE_Z
@@ -994,10 +1055,9 @@ def carrier(body, human) -> list:
     def front_y(x, z):
         return on_front.surface(Vector((x, -0.6, z)), Vector((0, 1, 0)), Vector((x, -0.2, z))).y
 
-    back_x = max(abs(v.co.x) for v in back.data.vertices) - 0.025
     cz = z0 + 0.078
     for sx, side in ((1, "l"), (-1, "r")):
-        out.append(vest.cummerbund(body, f"cummerbund_{side}", cz, sx, 43 + (sx > 0), back_x=back_x, fixed=PLATES))
+        out.append(cummerbund(body, f"cummerbund_{side}", cz, sx, 43 + (sx > 0)))
         out.append(shoulder_strap(body, sx, 47 + (sx > 0)))
     out += magazines(front_y, z0 + 0.006)
     out += chest_kit(body, front_y, z0)

@@ -266,6 +266,13 @@ pub fn material_for(name: &str, team: Team, viewmodel: bool) -> Option<Gd<Shader
 const SKIN_DETAIL: &str = "res://assets/characters/skin_detail.png";
 const SKIN_DETAIL_SCALE: f32 = 30.0;
 
+/// The tiling cloth micro-detail (tools/build_cloth_detail.py) and how many of
+/// its tiles fit across the soldier atlas: its cloth is packed at about 3 m
+/// per atlas unit, so 34 lay each 6 cm tile over 9 cm, half again life size,
+/// so the weave still breaks up the light at two or three metres.
+const CLOTH_DETAIL: &str = "res://assets/characters/cloth_detail.png";
+const CLOTH_DETAIL_SCALE: f32 = 34.0;
+
 /// How deep the first-person arms' normal map is drawn (1 is as baked).
 const ARMS_NORMAL_STRENGTH: f32 = 2.2;
 
@@ -327,6 +334,12 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
     {
         m.set_shader_parameter("skin_detail", &detail.to_variant());
         m.set_shader_parameter("skin_detail_scale", &SKIN_DETAIL_SCALE.to_variant());
+    }
+    if kit == Kit::Soldier
+        && let Ok(detail) = try_load::<Texture2D>(CLOTH_DETAIL)
+    {
+        m.set_shader_parameter("cloth_detail", &detail.to_variant());
+        m.set_shader_parameter("cloth_detail_scale", &CLOTH_DETAIL_SCALE.to_variant());
     }
     let dir = kit.dir();
     for (param, map) in [

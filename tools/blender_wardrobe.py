@@ -586,7 +586,9 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
 
 
 def bisect(bm: bmesh.types.BMesh, co, no, faces, clear_outer: bool):
-    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + list(faces)
+    # In the mesh's own order: a set's order changes from run to run, and with
+    # it the order of the vertices the cut makes.
+    geom = [*dict.fromkeys(v for f in faces for v in f.verts), *dict.fromkeys(e for f in faces for e in f.edges), *faces]
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector(co), plane_no=Vector(no), clear_outer=clear_outer,
                            clear_inner=not clear_outer, dist=1e-5)
 

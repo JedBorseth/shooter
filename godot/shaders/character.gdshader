@@ -64,6 +64,15 @@ uniform sampler2D skin_detail : hint_default_white, filter_linear_mipmap_anisotr
 uniform float skin_detail_scale = 0.0;
 uniform float skin_detail_strength = 1.2;
 
+// Cloth micro-detail (tools/build_cloth_detail.py): a tiling map of worn
+// ripstop (normal X and Y in red and green, shade in blue, neutral at 0.5)
+// laid over the tinted cloth and gear, whose atlas is too coarse for weave.
+// `cloth_detail_scale` is tiles per atlas unit; 0 turns it off. Mipmaps fade
+// it out with distance.
+uniform sampler2D cloth_detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float cloth_detail_scale = 0.0;
+uniform float cloth_detail_strength = 0.4;
+
 // Per character, so a crowd does not look cloned.
 instance uniform float variant = 0.0;
 // Bit g set: part group g is not drawn (heads, masks, and kit variants).
@@ -123,17 +132,26 @@ void fragment() {
 	vec3 tex = texture(albedo_texture, UV).rgb;
 	vec3 orm = texture(orm_texture, UV).rgb;
 	vec3 base;
+	vec3 cloth = vec3(0.5);
 	if (((tinted_roles >> role) & 1) != 0) {
-		// Detail centred on 0.5 times the team colour, a little faded or darkened
-		// per character so a squad's kit is not uniform.
-		float wear = noise(UV * 24.0 + variant * 5.3);
-		base = palette[role].rgb * tex * 2.0 * (0.92 + 0.16 * wear);
+		base = palette[role].rgb * tex * 2.0;
+		if (cloth_detail_scale > 0.0) {
+			// Slid by the character's seed, so no two wear the same creases.
+			cloth = texture(cloth_detail, UV * cloth_detail_scale + variant * 0.37).rgb;
+			base *= 0.55 + 0.9 * cloth.b;
+		} else {
+			// A little faded or darkened per character.
+			base *= 0.92 + 0.16 * noise(UV * 24.0 + variant * 5.3);
+		}
 	} else {
 		base = tex;
 	}
 	float rough = orm.g;
 	float metal = orm.b;
 	vec3 nm = texture(normal_texture, UV).rgb;
+	if (cloth_detail_scale > 0.0) {
+		nm.xy += (cloth.rg - 0.5) * cloth_detail_strength;
+	}
 	bool skin = ((skin_roles >> role) & 1) != 0;
 	if (skin) {
 		// Per character: darker or lighter, warmer or cooler.

@@ -99,7 +99,7 @@ ROLES = [
     "scarf",
 ]
 # Roles whose albedo is shading detail only; the game colours them per team.
-TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent"}
+TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent", "scarf"}
 # The baked luminance that takes the palette's own colour, for tinted roles
 # whose median is not it: half a glove is black rubber and leather, and its
 # median would land between them and the cloth (PANELS in blender_hilo.py).
