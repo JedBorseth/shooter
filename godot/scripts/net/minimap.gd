@@ -55,6 +55,7 @@ var score_block: Control
 
 var _map_key := ""
 var _plan: Control
+var _frame: Control
 var _icons: Control
 var _material: ShaderMaterial
 ## Centre (x, z) and width in metres of the plan.
@@ -86,6 +87,12 @@ func _ready() -> void:
 	_plan.material = _material
 	_plan.draw.connect(_draw_plan)
 	add_child(_plan)
+	# The frame never changes, so it is an item of its own, drawn once.
+	_frame = Control.new()
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.size = size
+	_frame.draw.connect(_draw_frame)
+	add_child(_frame)
 	_icons = Control.new()
 	_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_icons.size = size
@@ -132,8 +139,6 @@ func _process(_delta: float) -> void:
 	_material.set_shader_parameter(&"span", WINDOW.x / PIXELS_PER_METRE / _width)
 	_material.set_shader_parameter(&"metre", 1.0 / _width)
 	_material.set_shader_parameter(&"turn", -_turn)
-	queue_redraw()
-	_plan.queue_redraw()
 	_icons.queue_redraw()
 
 
@@ -230,32 +235,34 @@ func _draw_icons() -> void:
 	if _arrow_shown():
 		_arrow(WINDOW / 2.0, window_angle(_yaw), SELF_ARROW)
 	_draw_ring()
-	_draw_frame()
 	_draw_compass()
 	_icons.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## The window's thin light frame, brighter along the top, with small corner
-## ticks.
+## ticks, and the compass strip's plate under it.
 func _draw_frame() -> void:
+	_frame.draw_set_transform_matrix(_tilt())
 	var rect := Rect2(Vector2.ZERO, WINDOW + Vector2(0, COMPASS_H))
-	Shapes.smooth_rect(_icons, rect, FRAME, false, 1.0)
-	_icons.draw_line(Vector2(0, 1), Vector2(WINDOW.x, 1), Color(1, 1, 1, 0.5), 2.0, true)
+	Shapes.smooth_rect(_frame, rect, FRAME, false, 1.0)
+	_frame.draw_line(Vector2(0, 1), Vector2(WINDOW.x, 1), Color(1, 1, 1, 0.5), 2.0, true)
 	for x: float in [0.0, WINDOW.x]:
 		var inward := 1.0 if x == 0.0 else -1.0
-		_icons.draw_line(
+		_frame.draw_line(
 			Vector2(x, 3.5), Vector2(x + inward * 12.0, 3.5), Color(1, 1, 1, 0.75), 2.0, true
 		)
+	var strip := Rect2(0.0, WINDOW.y, WINDOW.x, COMPASS_H)
+	Shapes.smooth_rect(_frame, strip, Color(0, 0, 0, 0.62))
+	_frame.draw_line(
+		strip.position, strip.position + Vector2(strip.size.x, 0), Color(1, 1, 1, 0.22), 1.0, true
+	)
+	_frame.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## The compass strip under the window: a tick every 15 degrees, a longer one
 ## every 45, the cardinal letters, and our heading marked at its centre.
 func _draw_compass() -> void:
 	var strip := Rect2(0.0, WINDOW.y, WINDOW.x, COMPASS_H)
-	Shapes.smooth_rect(_icons, strip, Color(0, 0, 0, 0.62))
-	_icons.draw_line(
-		strip.position, strip.position + Vector2(strip.size.x, 0), Color(1, 1, 1, 0.22), 1.0, true
-	)
 	var per_degree := WINDOW.x / COMPASS_SPAN
 	var middle := WINDOW.x / 2.0
 	var first := ceili((_heading - COMPASS_SPAN / 2.0) / 15.0) * 15

@@ -74,6 +74,8 @@ var _block: Control
 ## The medals' centre height (base pixels): their slot at the top, or under a
 ## match banner while one shows there.
 var _medal_y := MEDAL_Y
+## Whether the last draw had anything to show.
+var _drawn := false
 
 @onready var _chime: AudioStreamPlayer = $MedalSound
 
@@ -158,7 +160,12 @@ func _process(delta: float) -> void:
 	for medal in _medals:
 		medal.age += delta
 	_medals = _medals.filter(func(medal: Dictionary) -> bool: return medal.age < MEDAL_TIME)
-	queue_redraw()
+	# Points or medals up (or just gone, to clear them) draw every frame; most
+	# of the time there are none.
+	var up := _total_left > 0.0 or not _lines.is_empty() or not _medals.is_empty()
+	if up or _drawn:
+		queue_redraw()
+	_drawn = up
 
 
 func _draw() -> void:

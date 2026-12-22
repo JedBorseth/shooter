@@ -12,6 +12,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
+const Redraw := preload("res://scripts/ui/redraw.gd")
 
 ## Left margin, and the disk's centre above the screen's bottom edge.
 const MARGIN := 40.0
@@ -44,11 +45,15 @@ var calm := false
 var top := 24.0
 
 var _pulse := 0.0
+var _team := -1
+var _redraw := Redraw.new()
 
 
 func _process(delta: float) -> void:
 	_pulse = fmod(_pulse + delta, 1.0)
-	queue_redraw()
+	_team = _my_team()
+	var beat := _pulse if _urgent() else 0.0
+	_redraw.when_changed(self, [mode, clock, rows, state, footer, min_digits, _team, beat])
 
 
 func _draw() -> void:
@@ -121,9 +126,8 @@ func _draw_disk(centre: Vector2) -> void:
 		)
 	draw_arc(centre, DISK_R, 0.0, TAU, 72, Color(0.62, 0.68, 0.74, 0.6), 2.0, true)
 	draw_arc(centre, DISK_R - 6.0, 0.0, TAU, 64, Color(1, 1, 1, 0.12), 1.0, true)
-	var team := _my_team()
-	var colour := TeamColours.ally if team >= 0 else UiTheme.TEXT
-	_draw_mark(centre, DISK_R * 0.66, team, colour)
+	var colour := TeamColours.ally if _team >= 0 else UiTheme.TEXT
+	_draw_mark(centre, DISK_R * 0.66, _team, colour)
 
 
 ## Our own simple team marks, drawn in code: a stack of chevrons for one side,
@@ -178,11 +182,16 @@ func _draw_mark(at: Vector2, r: float, team: int, colour: Color) -> void:
 				draw_line(at + d * r * 0.36, at + d * r, colour, 2.5, true)
 
 
+## Whether the match is running out: the last 30 seconds of its clock.
+func _urgent() -> bool:
+	var seconds := _clock_seconds()
+	return seconds >= 0 and seconds < 30 and not calm
+
+
 ## The clock in a capsule sitting on the disk's rim, red and beating in the
 ## last 30 seconds.
 func _draw_clock(disk: Vector2) -> void:
-	var seconds := _clock_seconds()
-	var urgent := seconds >= 0 and seconds < 30 and not calm
+	var urgent := _urgent()
 	var colour := UiTheme.ENEMY if urgent else UiTheme.TEXT
 	var text_size := 19
 	var width := maxf(70.0, Paint.text_width(Paint.DISPLAY, clock, text_size) + 22.0)

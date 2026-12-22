@@ -28,6 +28,7 @@ const Grounding := preload("res://scripts/grounding.gd")
 const InputNotice := preload("res://scripts/ui/input_notice.gd")
 const Captions := preload("res://scripts/ui/captions.gd")
 const Glyphs := preload("res://scripts/ui/glyphs.gd")
+const KeyNames := preload("res://scripts/ui/key_names.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const ControllerLayouts := preload("res://scripts/controller_layouts.gd")
 
@@ -132,26 +133,6 @@ const REBINDABLE := {
 	&"team_chat": "Team chat",
 	&"toggle_controls": "Show controls",
 	&"refill_ammo": "Refill ammo (Testing Area)",
-}
-
-## Keys whose full names crowd a key cap, shortened as keyboards print them.
-const KEY_SHORT_NAMES := {
-	"Escape": "Esc",
-	"Control": "Ctrl",
-	"PageUp": "PgUp",
-	"PageDown": "PgDn",
-	"BackSpace": "Backspace",
-	"CapsLock": "Caps",
-}
-
-const MOUSE_BUTTON_NAMES := {
-	MOUSE_BUTTON_LEFT: "LMB",
-	MOUSE_BUTTON_RIGHT: "RMB",
-	MOUSE_BUTTON_MIDDLE: "MMB",
-	MOUSE_BUTTON_WHEEL_UP: "Wheel up",
-	MOUSE_BUTTON_WHEEL_DOWN: "Wheel down",
-	MOUSE_BUTTON_XBUTTON1: "Mouse 4",
-	MOUSE_BUTTON_XBUTTON2: "Mouse 5",
 }
 
 const DEFAULTS := {
@@ -562,27 +543,15 @@ func key_label(action: StringName, gamepad := false) -> String:
 				return token
 		elif event is InputEventMouseButton:
 			var mouse := Glyphs.mouse_token((event as InputEventMouseButton).button_index)
-			return mouse if mouse != "" else event_label(event)
+			return mouse if mouse != "" else KeyNames.of(event)
 		elif event is InputEventKey:
-			return event_label(event)
+			return KeyNames.of(event)
 	return "?"
 
 
-## A keyboard or mouse event's name, as the menu shows it.
-func event_label(event: InputEvent) -> String:
-	if event is InputEventMouseButton:
-		var button := (event as InputEventMouseButton).button_index
-		return MOUSE_BUTTON_NAMES.get(button, "Mouse %d" % button)
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
-		if not _headless() and key.physical_keycode != KEY_NONE:
-			var label := DisplayServer.keyboard_get_label_from_physical(key.physical_keycode)
-			if label != KEY_NONE:
-				code = label
-		var name := OS.get_keycode_string(code)
-		return KEY_SHORT_NAMES.get(name, name)
-	return "?"
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		KeyNames.forget()
 
 
 ## The keyboard or mouse event bound to `action`, or null, even while the

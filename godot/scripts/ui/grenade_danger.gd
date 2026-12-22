@@ -17,11 +17,17 @@ const RANGE := 8.0
 
 var player: FpsPlayer
 var _time := 0.0
+## Whether the last draw had a warning to show.
+var _drawn := false
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	queue_redraw()
+	# With no grenade out there is nothing to draw, nor to clear.
+	var live := player != null and player.is_alive() and not player.danger_grenades().is_empty()
+	if live or _drawn:
+		queue_redraw()
+	_drawn = live
 
 
 func _draw() -> void:

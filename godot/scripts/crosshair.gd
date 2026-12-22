@@ -7,6 +7,7 @@ extends Control
 ## crosshair: white for a hit, held 160 ms then fading over 80 ms, each new hit
 ## restarting it a touch bigger for a moment; red for a kill, held 260 ms.
 
+const Redraw := preload("res://scripts/ui/redraw.gd")
 const EDGE := Color(0, 0, 0, 0.5)
 const KILL := Color("ff3a2c")
 const ENEMY := Color(1.0, 0.3, 0.25)
@@ -35,6 +36,7 @@ var _hit_color: Color = Color.WHITE
 var _hit_age: float = 1.0
 var _hit_rest: float = 1.0
 var _hit_width: float = 2.0
+var _redraw := Redraw.new()
 
 
 func show_hit(killed: bool, headshot: bool) -> void:
@@ -49,7 +51,9 @@ func show_hit(killed: bool, headshot: bool) -> void:
 func _process(delta: float) -> void:
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_hit_age += delta
-	queue_redraw()
+	var cross := [gap, alpha, enemy] if alpha > 0.01 else []
+	var hit := [_hit_left, _hit_age, _hit_rest, _hit_color] if _hit_left > 0.0 else []
+	_redraw.when_changed(self, [cross, hit])
 
 
 func _draw() -> void:
