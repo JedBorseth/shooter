@@ -17,6 +17,7 @@ extends RefCounted
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const HudPaint := preload("res://scripts/ui/hud_paint.gd")
+const Stamps := preload("res://scripts/ui/stamps.gd")
 
 ## A world marker's hexagon, centre to corner, at 900 px tall.
 const RADIUS := 15.0
@@ -135,8 +136,34 @@ static func draw_world(
 		taken.append(hex)
 		if clear:
 			taken.append_array(words)
+	var stamps: Stamps = Stamps.on(item)
+	stamps.start()
 	for i in range(placed.size() - 1, -1, -1):
-		_draw_one(item, placed[i], ui)
+		_stamp(stamps, placed[i], ui)
+	stamps.finish()
+
+
+## Puts a marker in its place: drawn again only when its look changes, moved
+## and faded otherwise.
+static func _stamp(stamps: Stamps, entry: Dictionary, ui: float) -> void:
+	var look := entry.duplicate()
+	look.point = Vector2.ZERO
+	look.alpha = 1.0
+	look.out = _side(entry.out) if entry.edge else Vector2.ZERO
+	for moving: String in ["world", "range", "quiet"]:
+		look.erase(moving)
+	stamps.put(
+		[look, ui],
+		Transform2D(0.0, entry.point),
+		float(entry.get("alpha", 1.0)),
+		_draw_one.bind(look, ui)
+	)
+
+
+## The side of a held marker its arrow is on: straight out toward the spot (a
+## diagonal arrow reads as a mouse pointer).
+static func _side(out: Vector2) -> Vector2:
+	return Vector2(signf(out.x), 0.0) if absf(out.x) > absf(out.y) else Vector2(0.0, signf(out.y))
 
 
 ## Where a world point's marker goes: {"point", "edge" (held on the path),
@@ -270,12 +297,8 @@ static func _draw_one(item: CanvasItem, entry: Dictionary, ui: float) -> void:
 	var r := RADIUS * ui
 	badge(item, at, entry, r, ui)
 	if entry.edge:
-		# An arrow on the hexagon's side facing the spot, pointing straight
-		# out (a diagonal one reads as a mouse pointer).
+		# An arrow on the hexagon's side facing the spot.
 		var out: Vector2 = entry.out
-		out = (
-			Vector2(signf(out.x), 0.0) if absf(out.x) > absf(out.y) else Vector2(0.0, signf(out.y))
-		)
 		_arrow(item, at + out * (r + 9.0 * ui), 8.0 * ui, out, white)
 	else:
 		_arrow(item, at + Vector2(0, r + 6.0 * ui), 6.0 * ui, Vector2.DOWN, white)

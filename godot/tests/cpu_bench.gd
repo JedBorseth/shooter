@@ -19,6 +19,10 @@ extends SceneTree
 ##              to start measuring the moment the match does, so the hitches of
 ##              every first shot, kill, blast, and respawn are in the numbers.
 ##   --preset   0 low, 1 medium (default), 2 high.
+##   --scale    3D render scale (default 1). A small one takes the graphics
+##              card out of the way, to see what the CPU alone allows.
+##   --ablate   parts to take out in turn, to see what each costs
+##              (bench_ablation.gd), such as shadows,hud,bodies.
 ##   --out      JSON results file (optional; a table always prints).
 ##
 ## It also reports frame pacing: percentiles of the frame time and each hitch,
@@ -47,11 +51,14 @@ const PHYSICS_SYSTEMS := [
 	"sentry",
 ]
 
+const DEFERRED := "(deferred calls and skeleton updates)"
+
 ## Longest wait for the map to load and the match to start.
 const JOIN_SECONDS := 180
 
 const Autoplay := preload("res://tests/bench_autoplay.gd")
 const Hitches := preload("res://tests/bench_hitches.gd")
+const Ablation := preload("res://tests/bench_ablation.gd")
 
 var _options := {
 	"map": "breakwater",
@@ -61,6 +68,8 @@ var _options := {
 	"warmup": "5",
 	"play": "0",
 	"preset": "1",
+	"scale": "1",
+	"ablate": "",
 	"out": "",
 }
 var _port := 32000 + OS.get_process_id() % 20000
@@ -88,6 +97,7 @@ var _process_start := 0.0
 var _physics_start := 0.0
 var _draw_start := 0.0
 var _hitches: Hitches
+var _ablation: Ablation
 var _frame_subtrees := {}
 
 
@@ -125,6 +135,8 @@ func _on_process_frame() -> void:
 			"other": cpu_ms - _last_process_ms - _last_draw_ms - _last_physics_ms,
 			"waiting": ms - cpu_ms,
 		}
+		if _ablation != null:
+			_ablation.frame(parts, _frame_subtrees.get(DEFERRED, 0.0))
 		_hitches.frame(ms, cpu_ms, parts, CpuProfile.last_frame(), _frame_subtrees)
 		_frame_subtrees = {}
 	_frame_start = Time.get_ticks_usec()
@@ -203,7 +215,7 @@ func _insert_markers() -> void:
 	# updates (the message queue), until drawing begins.
 	var after := Marker.new()
 	after.bench = self
-	after.label = "(deferred calls and skeleton updates)"
+	after.label = DEFERRED
 	after.process_priority = 1 << 30
 	root.add_child(after)
 
@@ -280,6 +292,7 @@ func _run() -> void:
 	settings.set_setting(&"max_fps", 0)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	settings.set_graphics_preset(int(_options.preset))
+	root.scaling_3d_scale = float(_options.scale)
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 
 	var map := String(_options.map)
@@ -343,6 +356,8 @@ func _run() -> void:
 		await _seconds(0.5)
 	_watch_drawing()
 	_drawn.clear()
+	if not String(_options.ablate).is_empty():
+		_ablation = Ablation.new(String(_options.ablate).split(","), self)
 	_hitches = Hitches.new()
 	_hitches.begin(self)
 	_subtree_ms.clear()
@@ -414,6 +429,8 @@ func _run() -> void:
 	_print_subtrees(frames)
 	_print_drawing(frames)
 	_hitches.print_report()
+	if _ablation != null:
+		_ablation.print_report()
 	var out := String(_options.out)
 	if not out.is_empty():
 		var file := FileAccess.open(out, FileAccess.WRITE)
@@ -436,6 +453,7 @@ func _run() -> void:
 							"subtrees": _subtree_rows(frames),
 							"drawing": _drawn,
 							"pacing": _hitches.summary(),
+							"ablation": _ablation.report() if _ablation != null else {},
 							"hitches": _hitches.hitches(),
 						},
 						"  "
