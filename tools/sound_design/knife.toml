@@ -1,0 +1,64 @@
+# What knife.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.whip]
+id = 254871
+user = "blukotek"
+title = "swish whip.wav"
+file = "254871_4451798"
+sha256 = "8dc48e3c0c705ca5867fb7049ce1aeddbeacb58e7c5516fa4d60f3b20aa1116a"
+
+[sources.whoosh]
+id = 427979
+user = "Kinoton"
+title = "Short Whoosh, 13x"
+file = "427979_2247456"
+sha256 = "ca1106a6ea73e4cb19da78df6469f0384dc390faf980dffdd9abbdc29b7c52a6"
+
+[sources.golf]
+id = 813403
+user = "Luisa_Sanchez"
+title = "Golf swing"
+file = "813403_17552599"
+sha256 = "693738c38ebfcf603f39ba901a9021a1542f59d9be512f8b9bdca3ed009190a1"
+
+[sources.jacket]
+id = 658410
+user = "IENBA"
+title = "Nylon Jacket or Raincoat"
+file = "658410_9616576"
+sha256 = "e020d697f0491f7f29fc242b188ca590d9e593749a9c9d983f4d410cc492b6c0"
+
+[sources.stab]
+id = 411743
+user = "neilsher"
+title = "Knife Stab.wav"
+file = "411743_921610"
+sha256 = "426ea27274e6cc115b086c49c9e36cca5a550b3dfe4ca40c7ea26ccd8d49ea97"
+
+[sources.leek]
+id = 403532
+user = "LamaMakesMusic"
+title = "Porre_Stabbing_Knife_Various.wav"
+file = "403532_3012788"
+sha256 = "820c259a8fb04685ed1f00894dc58df84c8ba21c42d409f0ac9d1960537387ce"
+
+[sources.blow]
+id = 365574
+user = "TheFilmLook"
+title = "Blunt Force Trauma (Clean and Juicy)"
+file = "365574_5463915"
+sha256 = "ade2f1b13a7255183e43dfe9b59e0cb22d81c8f762ee426ff7f2c5817416b2b0"
+[sets.knife_swing]
+path = "foley/knife_swing"
+lufs = -19.2
+longest = 0.3
+fade = 0.08
+play_db = -4.0
+
+[sets.knife_hit]
+path = "foley/knife_hit"
+lufs = -22.0
+longest = 0.35
+fade = 0.1
+play_db = -1.0
