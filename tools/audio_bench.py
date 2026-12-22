@@ -14,12 +14,17 @@ for each case, the bus that carries it: loudest 100 ms (dBFS, after the bus's
 fader), peak, spectral centroid, the share of energy above 5 kHz, how far left
 or right it sits (right minus left, dB), and how many separate hits it has.
 
+``guns DIR`` reads its `gun_*` and `mine_*` cases and prints one table: each gun's
+loudness (LUFS over the loudest 400 ms, the mean of its shots) at each range, and
+in your own hands. The M40 should top every column.
+
 ``match DIR`` reads the one `godot/tests/record_match_audio.gd` made of a real
 match and prints each bus's loudness and peak, how much of the match the final
 mix spends near the limiter, and how far the footsteps sit above everything
 else at the moments they sound.
 
     uv run tools/audio_bench.py bench DIR [--against OLD_DIR]
+    uv run tools/audio_bench.py guns DIR
     uv run tools/audio_bench.py match DIR
 """
 
@@ -114,23 +119,31 @@ def bench(folder: Path) -> dict[str, dict]:
             )
         out[case] = {"bus": judged} | measure(stems[judged], rate)
         if "under_fire" in case:
-            out[case]["over"] = over_the_rest(stems, rate)
+            out[case]["over"], out[case]["gaps"] = over_the_rest(stems, rate)
     return out
 
 
-def over_the_rest(stems: dict[str, np.ndarray], rate: int) -> float:
+def over_the_rest(stems: dict[str, np.ndarray], rate: int) -> tuple[float, float]:
     """How far (dB) the footsteps stand over everything else in their own band
-    (`STEP_BAND`), at the moments they sound: the median over the loudest
-    tenth of 50 ms windows."""
+    (`STEP_BAND`), at the moments they sound (the loudest tenth of 50 ms windows,
+    median): over the whole of each moment, then in its gaps, the quietest third
+    of the rest's 5 ms slices. Under automatic fire the ear picks a step out in
+    the gaps between rounds."""
     sos = signal.butter(4, STEP_BAND, "bandpass", fs=rate, output="sos")
     n = min(len(x) for x in stems.values())
     steps = signal.sosfilt(sos, stems["Footsteps"][:n], axis=0)
     rest = signal.sosfilt(
         sos, sum(x[:n] for b, x in stems.items() if b != "Footsteps"), axis=0
     )
-    a, b = frames(steps, rate, 0.05), frames(rest, rate, 0.05)
-    loud = a >= np.quantile(a, 0.9)
-    return float(np.median(20 * np.log10((a[loud] + 1e-7) / (b[loud] + 1e-7))))
+    a, b = (frames(x, rate, 0.005) for x in (steps, rest))
+    count = len(a) // 10
+    a, b = (x[: count * 10].reshape(count, 10) ** 2 for x in (a, b))
+    loud = a.mean(axis=1) >= np.quantile(a.mean(axis=1), 0.9)
+    a, b = a[loud], b[loud]
+    whole = a.mean(axis=1) / (b.mean(axis=1) + 1e-14)
+    quiet = np.sort(b, axis=1)[:, :3].mean(axis=1)
+    gaps = a.mean(axis=1) / (quiet + 1e-14)
+    return tuple(float(10 * np.log10(np.median(x) + 1e-14)) for x in (whole, gaps))
 
 
 def print_bench(new: dict[str, dict], old: dict[str, dict] | None) -> None:
@@ -150,10 +163,42 @@ def print_bench(new: dict[str, dict], old: dict[str, dict] | None) -> None:
                 f" {m['side'] - o['side']:+6.1f} {m['hits'] - o['hits']:+4d}"
             )
         if "over" in m:
-            line += f"   steps over the rest {m['over']:+.1f} dB"
+            line += f"   steps over the rest {m['over']:+.1f} dB, in the gaps {m['gaps']:+.1f}"
             if old and "over" in old.get(case, {}):
-                line += f" (was {old[case]['over']:+.1f})"
+                line += f" (was {old[case]['over']:+.1f}, {old[case]['gaps']:+.1f})"
         print(line)
+
+
+def shot_loudness(x: np.ndarray, rate: int, rounds: int) -> float:
+    """Mean over the `rounds` loudest shots, a second or more apart, of each one's
+    loudest 400 ms (K-weighted, LUFS)."""
+    for stage in pyloudnorm.Meter(rate)._filters.values():
+        x = signal.lfilter(stage.b, stage.a, x, axis=0)
+    power = np.concatenate([[0.0], np.cumsum((x**2).sum(axis=1))])
+    window = int(0.4 * rate)
+    momentary = (power[window:] - power[:-window]) / window
+    loudest = []
+    for _ in range(rounds):
+        at = int(momentary.argmax())
+        loudest.append(-0.691 + 10 * np.log10(momentary[at] + 1e-12))
+        momentary[max(0, at - int(0.9 * rate)) : at + int(0.9 * rate)] = 0.0
+    return float(np.mean(loudest))
+
+
+def guns(folder: Path) -> None:
+    fader = json.loads((folder / "levels.json").read_text())["Weapons"]
+    table: dict[str, dict[str, float]] = {}
+    for path in sorted(folder.glob("*.Weapons.wav")):
+        kind, _, rest = path.name.removesuffix(".Weapons.wav").partition("_")
+        if kind not in ("gun", "mine"):
+            continue
+        gun, _, distance = rest.partition("_")
+        x, rate = read(path, fader)
+        table.setdefault(gun, {})[distance or "mine"] = shot_loudness(x, rate, 4 if kind == "gun" else 3)
+    columns = sorted({c for row in table.values() for c in row})
+    print(f"{'gun':8}" + "".join(f"{c:>8}" for c in columns))
+    for gun, row in sorted(table.items(), key=lambda kv: -max(kv[1].values())):
+        print(f"{gun:8}" + "".join(f"{row.get(c, np.nan):8.1f}" for c in columns))
 
 
 def match(folder: Path) -> None:
@@ -175,7 +220,8 @@ def match(folder: Path) -> None:
     print(f"samples within 0.5 dB of the limiter's ceiling: {100 * near.mean():.3f} %")
     steps = frames(stems["Footsteps"], rate, 0.05)
     if (steps > 10 ** (-60 / 20)).any():
-        print(f"footsteps over everything else (1-8 kHz): {over_the_rest(stems, rate):+.1f} dB")
+        over, gaps = over_the_rest(stems, rate)
+        print(f"footsteps over everything else (1-8 kHz): {over:+.1f} dB, in the gaps {gaps:+.1f}")
 
 
 def main() -> None:
@@ -184,11 +230,15 @@ def main() -> None:
     b = commands.add_parser("bench")
     b.add_argument("dir", type=Path)
     b.add_argument("--against", type=Path)
+    g = commands.add_parser("guns")
+    g.add_argument("dir", type=Path)
     m = commands.add_parser("match")
     m.add_argument("dir", type=Path)
     args = parser.parse_args()
     if args.command == "bench":
         print_bench(bench(args.dir), bench(args.against) if args.against else None)
+    elif args.command == "guns":
+        guns(args.dir)
     else:
         match(args.dir)
 

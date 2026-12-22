@@ -50,9 +50,11 @@ const REMOTE_DB: f32 = 1.0;
 /// Where the mid and far layers start falling 6 dB per doubling (metres).
 const MID_REFERENCE: f32 = 40.0;
 const FAR_REFERENCE: f32 = 120.0;
-/// Level of the mid and far layers against the near ones at the reference.
-const MID_DB: f32 = -1.0;
-const FAR_DB: f32 = 2.0;
+/// Level of the mid and far layers at the reference, before each gun's own trim
+/// (`mid_db`, `far_db` in its view scene), so a shot only ever gets quieter with
+/// distance: about 6 dB down at 50 m, 10 at 100, 13 at 150.
+const MID_DB: f32 = 2.3;
+const FAR_DB: f32 = -10.0;
 /// The bus distant layers play on; it sends into Weapons.
 const DISTANT_BUS: &str = "WeaponsDistant";
 /// What a suppressor takes off the close layer (snap), the body, and the
@@ -132,9 +134,11 @@ struct GunSounds {
     spaces: [Option<Gd<AudioStreamRandomizer>>; 4],
     mid: Option<Gd<AudioStreamRandomizer>>,
     far: Option<Gd<AudioStreamRandomizer>>,
-    /// Snap, body, and tail levels in dB, and the shot's overall level.
+    /// Snap, body, and tail levels in dB, then those of the shot from down the
+    /// range.
     levels: [f32; 3],
-    volume: f32,
+    mid_level: f32,
+    far_level: f32,
     pitch: f32,
 }
 
@@ -285,7 +289,8 @@ impl Gunfire {
         };
         if friendly {
             gun.levels = gun.levels.map(|level| level + TEAMMATE_DB);
-            gun.volume += TEAMMATE_DB;
+            gun.mid_level += TEAMMATE_DB;
+            gun.far_level += TEAMMATE_DB;
         }
         let suppressed = weapon.def().fitted.has(Attachment::Suppressor);
         let pitch = randf_range(0.97, 1.03) as f32 * gun.pitch;
@@ -332,14 +337,14 @@ impl Gunfire {
             (
                 &mut self.mid,
                 gun.mid.as_ref(),
-                gun.volume + MID_DB + distance_db(distance, MID_REFERENCE),
+                gun.mid_level + MID_DB + distance_db(distance, MID_REFERENCE),
                 mid,
                 false,
             ),
             (
                 &mut self.far,
                 gun.far.as_ref(),
-                gun.volume + FAR_DB + distance_db(distance, FAR_REFERENCE),
+                gun.far_level + FAR_DB + distance_db(distance, FAR_REFERENCE),
                 far,
                 false,
             ),
@@ -448,7 +453,8 @@ fn load(weapon: WeaponId) -> Option<GunSounds> {
             volume + float("body_db", 0.0),
             volume + float("tail_db", -3.0),
         ],
-        volume,
+        mid_level: volume + float("mid_db", 0.0),
+        far_level: volume + float("far_db", 0.0),
         pitch: float("fire_pitch", 1.0),
     })
 }
@@ -456,6 +462,37 @@ fn load(weapon: WeaponId) -> Option<GunSounds> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A shot's level by distance, up to a constant, from layers as loud as the
+    /// M4's own recordings (`gun_levels_test.gd` holds every gun to them).
+    fn shot_db(distance: f32) -> f32 {
+        // Near (at its view's levels), mid, and far, LUFS through the mixer.
+        const M4: [f32; 3] = [-23.2, -27.5, -26.1];
+        let (near, mid, far) = layer_weights(distance);
+        // The crack carries about a fifth of it, the tail the rest.
+        let crack_db = M4[0] - 7.0 - 12.0 * (distance / NEAR_UNIT).max(1.0).log2();
+        let tail_db = M4[0] - 1.0 - 6.0 * (distance / FAR_UNIT).max(1.0).log2();
+        let mid_db = M4[1] + MID_DB + distance_db(distance, MID_REFERENCE);
+        let far_db = M4[2] + FAR_DB + distance_db(distance, FAR_REFERENCE);
+        let power = |db: f32, weight: f32| weight * weight * 10f32.powf(db / 10.0);
+        let near = power(crack_db, near) + power(tail_db, near);
+        10.0 * (near + power(mid_db, mid) + power(far_db, far)).log10()
+    }
+
+    #[test]
+    fn a_shot_only_gets_quieter_with_distance() {
+        // Within a dB: two layers playing at once add up a little.
+        let mut quietest = f32::INFINITY;
+        for metres in (5..=300).step_by(5) {
+            let now = shot_db(metres as f32);
+            assert!(now < quietest + 1.0, "{metres} m: {now} after {quietest}");
+            quietest = quietest.min(now);
+        }
+        let fall = |d: f32| shot_db(5.0) - shot_db(d);
+        assert!((3.0..8.0).contains(&fall(50.0)), "{}", fall(50.0));
+        assert!((8.0..14.0).contains(&fall(100.0)), "{}", fall(100.0));
+        assert!((11.0..18.0).contains(&fall(200.0)), "{}", fall(200.0));
+    }
 
     #[test]
     fn layers_cross_fade_with_distance() {
