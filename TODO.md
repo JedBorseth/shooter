@@ -94,7 +94,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Performance
 
-- [ ] Client CPU: deferred calls and skeleton updates are 2.4 ms of a 6v6 frame; the server's character movement (`move_and_slide` and probes) is 1.4 of its 1.8 ms tick.
+- [ ] Client CPU: a 4v4 frame takes about 7 ms of the main thread in the median and 13 at the 99th percentile. The largest single part left is drawing the map, 1.9 ms for some 600 surfaces of 60 materials: merge materials and chunks in the map build. The server's character movement (`move_and_slide` and probes) is most of its tick.
 
 ## Tooling and CI
 - [ ] `tools/build_weapons.py`'s docstring names `tools/build_weapon_shared.py`, which does not exist; say where the shared glow material in `godot/assets/weapons/shared/` comes from.

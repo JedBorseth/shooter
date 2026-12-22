@@ -325,6 +325,10 @@ func _run() -> void:
 			"--auto-start",
 		]
 	)
+	if not OS.has_feature("editor"):
+		# An exported game holds its own project, and refuses `--path`.
+		server_args.remove_at(server_args.find("--path") + 1)
+		server_args.remove_at(server_args.find("--path"))
 	_server_pid = OS.create_process(OS.get_executable_path(), server_args)
 	OS.unset_environment("SHOOTER_CPU_PROFILE")
 	var net := root.get_node("Net")
