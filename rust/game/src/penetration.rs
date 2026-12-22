@@ -4,6 +4,7 @@
 
 use godot::classes::{Node, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
+use shooter_sim::hitbox::HitZone;
 use shooter_sim::penetration::{Material, Penetration};
 
 use crate::player::{find_damageable, surface_of};
@@ -82,6 +83,54 @@ pub fn trace(
             ..exit
         });
     }
+}
+
+/// What a round that arms do not stop (`WeaponDef::through_arms`) meets behind
+/// the arm of `target` it struck at `from`: the head or torso, or `None`. Goes
+/// with the server's `hitbox::raycast_through_arms`.
+pub fn behind_arm(
+    space: &mut Gd<PhysicsDirectSpaceState3D>,
+    from: Vector3,
+    direction: Vector3,
+    range: f32,
+    mask: u32,
+    exclude: &Array<Rid>,
+    target: &Gd<Node>,
+) -> Option<TraceHit> {
+    let mut exclude = exclude.duplicate_shallow();
+    // From just short of the surface, so the arm is met and left out; both
+    // arms and a leg may be in the way.
+    let start = from - direction * 0.01;
+    for _ in 0..6 {
+        let (hit, rid) = cast(
+            space,
+            start,
+            from + direction * range,
+            mask,
+            &exclude,
+            false,
+        )?;
+        let collider = hit.collider.as_ref()?;
+        if find_damageable(collider).as_ref() != Some(target) {
+            return None;
+        }
+        if hit_zone(collider).vital() {
+            return Some(hit);
+        }
+        exclude.push(rid);
+    }
+    None
+}
+
+/// The zone a damageable collider stands for. Untagged ones (the sentry) count
+/// as the chest.
+pub fn hit_zone(collider: &Gd<Node>) -> HitZone {
+    let name = collider
+        .get_meta_ex("hit_zone")
+        .default(&"chest".to_variant())
+        .done()
+        .to_string();
+    HitZone::from_name(&name).unwrap_or(HitZone::Chest)
 }
 
 /// The far side of the wall (collider `wall`) entered at `entry`, within

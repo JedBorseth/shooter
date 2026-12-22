@@ -1,5 +1,6 @@
 // M40 bolt-action sniper rifle: one shot kills to the head or chest at any
-// range; a hit lower down or on a limb needs a second. A 4x scope (0.28 of a
+// range, even with an arm in front of them; a hit lower down or on a limb
+// alone needs a second. A 4x scope (0.28 of a
 // 70 degree view) with sway that hold-breath (Shift while scoped) steadies.
 (
     name: "M40",
@@ -12,6 +13,7 @@
     reserve: 25,
     damage: (near: 100, far: 100, falloff_start: 100, falloff_end: 200, headshot: 1.5),
     zones: (stomach: 0.9, arm: 0.75, leg: 0.7),
+    through_arms: true,
     range: 600,
     penetration: 0.6,
     reload: Magazine(time: 3.0, empty_time: 3.6, mag_in: Some(1.95)),
