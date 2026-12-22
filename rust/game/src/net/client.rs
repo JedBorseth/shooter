@@ -1504,6 +1504,7 @@ impl NetClient {
                 self.team_scores = scores;
                 self.score_limit = score_limit;
                 self.match_period = period;
+                self.hold_player();
                 self.signals().match_changed().emit();
             }
             GameEvent::Scoreboard { rows } => {
@@ -1705,16 +1706,26 @@ impl NetClient {
         )
     }
 
-    /// Keeps the round, and holds the local player still during its freeze.
-    /// The server lets go when the freeze ends, before this event arrives,
-    /// so the first inputs after it are never held back there.
-    fn set_round(&mut self, round: Option<Round>) {
-        let changed = self.round.map(|r| (r.number, r.phase)) != round.map(|r| (r.number, r.phase));
-        self.round = round;
-        let frozen = round.is_some_and(|r| r.phase == RoundPhase::Freeze);
+    /// Holds the local player still when the server does: a match's countdown
+    /// and results, and a round's freeze. The server lets go before the event
+    /// that ends it arrives here, so the first inputs after it are never held
+    /// back there.
+    fn hold_player(&mut self) {
+        let frozen = self.round.is_some_and(|r| r.phase == RoundPhase::Freeze)
+            || matches!(
+                self.match_phase,
+                Some(Phase::Countdown | Phase::Ended { .. })
+            );
         if let Some(player) = &mut self.player {
             player.bind_mut().set_movement_locked(frozen);
         }
+    }
+
+    /// Keeps the round.
+    fn set_round(&mut self, round: Option<Round>) {
+        let changed = self.round.map(|r| (r.number, r.phase)) != round.map(|r| (r.number, r.phase));
+        self.round = round;
+        self.hold_player();
         if changed {
             self.signals().round_changed().emit();
         }

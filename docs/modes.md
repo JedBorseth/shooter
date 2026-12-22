@@ -75,13 +75,20 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    human is ready. `--auto-start` skips the ready-up, and a match started
    from the title screen readies its one player at once.
 2. **Countdown.** 5 s. The banner reads MATCH STARTS IN N with the mode and
-   its limit ("Hardpoint", "first to 250"). The score, the scoreboard, and the
-   kill feed start from nothing, the clock shows the time the match (or half,
-   or round) will run, and in Hardpoint the bar names the first hill.
+   its limit ("Hardpoint", "first to 250"). Everyone stands at their side's
+   start spawns with full health and ammo and is held still, as in Call of
+   Duty's pre-match timer: you can look around, aim, reload, switch weapons,
+   and change class, which applies at once. The score, the scoreboard, the
+   kill feed, and the objectives start from nothing, and no grenade or smoke
+   is left from the warm-up or the last match. The clock shows the time the
+   match (or half, or round) will run, and in Hardpoint the bar names the
+   first hill.
 3. **Playing.** Scores and clocks count. The first to the limit
    wins; when the clock runs out the leader wins, and level is a draw.
 4. **Ended.** 15 s of results: VICTORY, DEFEAT, or DRAW, and the final
-   killcam first. Then the next match counts down by itself; only a server's first
+   killcam first. The match stops with the result, as Call of Duty freezes
+   players at game end: everyone is held still, nothing hurts, bots stand as
+   they were, and the dead stay dead. Then the next match counts down by itself; only a server's first
    match waits for ready-ups.
 
 When every human leaves, the server goes back to the lobby and resets the
