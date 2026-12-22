@@ -46,8 +46,6 @@
 //! The volume and bus a sound has when it starts playing are what it goes
 //! back to, and a change made while it plays (a new footstep's level) is kept.
 
-use std::collections::HashMap;
-
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
     AudioEffectAmplify, AudioEffectHighShelfFilter, AudioEffectLowPassFilter,
@@ -225,6 +223,8 @@ pub fn shot_space(tree: &Gd<SceneTree>, muzzle: Vector3) -> SpaceMix {
 const REVERB_NAME: &str = "ZoneReverb";
 /// How fast the reverb follows the listener between zones, per second.
 const REVERB_BLEND_RATE: f32 = 4.0;
+/// Seconds between looking up which zone the listener is in.
+const ZONE_INTERVAL: f32 = 0.03;
 
 /// Seconds between occlusion checks of one playing source.
 const OCCLUSION_INTERVAL: f32 = 0.1;
@@ -412,7 +412,12 @@ impl Reverb {
     }
 
     fn approach(self, target: Reverb, t: f32) -> Reverb {
-        let lerp = |a: f32, b: f32| a + (b - a) * t;
+        // The last of the way in one step: too little to hear, and a reverb
+        // that has arrived is not set again.
+        let lerp = |a: f32, b: f32| {
+            let next = a + (b - a) * t;
+            if (b - next).abs() < 1e-3 { b } else { next }
+        };
         Reverb {
             room_size: lerp(self.room_size, target.room_size),
             damping: lerp(self.damping, target.damping),
@@ -425,8 +430,13 @@ impl Reverb {
 /// What one tracked source sounded like before occlusion, and how occluded it
 /// is now.
 struct Source {
+    id: InstanceId,
     player: Gd<AudioStreamPlayer3D>,
     bus: StringName,
+    /// Whether that bus carries footsteps, and whether a sound on it is
+    /// filtered by its level (read off its name, so worked out once).
+    step: bool,
+    levelled: bool,
     volume_db: f32,
     occlusion: f32,
     /// Seconds until the next ray; negative means check now.
@@ -439,6 +449,73 @@ struct Source {
     /// The volume and bus this module last set, to notice outside changes.
     applied_db: f32,
     applied_bus: StringName,
+    /// The volume asked for and the filter chosen last, to leave a player
+    /// alone while neither changes.
+    asked_db: f32,
+    filter: Option<Filter>,
+}
+
+impl Source {
+    fn new(player: Gd<AudioStreamPlayer3D>) -> Source {
+        let bus = player.get_bus();
+        let volume_db = player.get_volume_db();
+        let mut source = Source {
+            id: player.instance_id(),
+            volume_db,
+            applied_db: volume_db,
+            asked_db: volume_db,
+            applied_bus: bus.clone(),
+            filter: None,
+            bus: StringName::default(),
+            step: false,
+            levelled: false,
+            player,
+            occlusion: 0.0,
+            next_check: -1.0,
+            blocked: false,
+            playing: false,
+            behind: false,
+            level: Level::Same,
+        };
+        source.meant_for(bus);
+        source
+    }
+
+    /// Notes the bus the game plays the sound on.
+    fn meant_for(&mut self, bus: StringName) {
+        self.step = is_step_bus(&bus);
+        self.levelled = LEVEL_BUSES.iter().any(|level| bus == *level);
+        self.bus = bus;
+    }
+
+    /// Notes that the game put the player on `bus`: off the filtered copy it
+    /// may have been left on, until this module picks one again.
+    fn put_on(&mut self, bus: StringName) {
+        self.meant_for(authored_bus(&bus));
+        if self.bus != bus {
+            self.player.set_bus(&self.bus);
+        }
+        self.applied_bus = self.bus.clone();
+        self.filter = None;
+    }
+
+    /// Notes that the game set the player's volume.
+    fn play_at(&mut self, volume_db: f32) {
+        self.volume_db = volume_db;
+        self.applied_db = volume_db;
+        self.asked_db = volume_db;
+    }
+
+    /// Puts the player back as the game set it, but keeps a bus or volume the
+    /// game has set since (a player who changed teams as their step ended).
+    fn restore(&mut self) {
+        if self.player.get_bus() == self.applied_bus {
+            self.player.set_bus(&self.bus);
+        }
+        if self.player.get_volume_db() == self.applied_db {
+            self.player.set_volume_db(self.volume_db);
+        }
+    }
 }
 
 /// Whether a sound comes from the listener's own floor or another.
@@ -481,7 +558,10 @@ impl Level {
 #[class(init, base = Node)]
 pub struct AudioEnvironment {
     reverb: Option<Reverb>,
-    sources: HashMap<InstanceId, Source>,
+    /// The zone the listener is in, and seconds until it is looked up again.
+    zone: Option<Gd<ReverbZone>>,
+    next_zone: f32,
+    sources: Vec<Source>,
     /// Panning strength every source gets (the audio mix).
     #[init(val = 1.0)]
     panning: f32,
@@ -533,6 +613,8 @@ impl INode for AudioEnvironment {
         let mut tree = self.base().get_tree();
         let callable = self.base().callable("track");
         tree.connect("node_added", &callable);
+        let callable = self.base().callable("untrack");
+        tree.connect("node_removed", &callable);
         let root = tree.get_root();
         for node in root
             .find_children_ex("*")
@@ -564,13 +646,11 @@ impl INode for AudioEnvironment {
         LISTENER_INDOORS.with(|c| c.set(0.0));
         LISTENER_SPACE.with(|c| c.set(space_mix(0.0, 0.0, 0.0)));
         set_ducks(0.0, 0.0);
-        for source in self.sources.values_mut() {
+        for mut source in std::mem::take(&mut self.sources) {
             if source.player.is_instance_valid() {
-                source.player.set_bus(&source.bus);
-                source.player.set_volume_db(source.volume_db);
+                source.restore();
             }
         }
-        self.sources.clear();
     }
 }
 
@@ -583,19 +663,21 @@ impl AudioEnvironment {
             return;
         };
         let id = player.instance_id();
-        self.sources.entry(id).or_insert_with(|| Source {
-            bus: player.get_bus(),
-            volume_db: player.get_volume_db(),
-            applied_db: player.get_volume_db(),
-            applied_bus: player.get_bus(),
-            player,
-            occlusion: 0.0,
-            next_check: -1.0,
-            blocked: false,
-            playing: false,
-            behind: false,
-            level: Level::Same,
-        });
+        if self.sources.iter().all(|s| s.id != id) {
+            self.sources.push(Source::new(player));
+        }
+    }
+
+    /// Forgets a sound that leaves the tree, before it can be freed.
+    #[func]
+    fn untrack(&mut self, node: Gd<Node>) {
+        let id = node.instance_id();
+        if let Some(at) = self.sources.iter().position(|s| s.id == id) {
+            let mut source = self.sources.swap_remove(at);
+            if source.playing {
+                source.restore();
+            }
+        }
     }
 
     /// Panning strength for every positional sound, a multiplier on the
@@ -604,27 +686,21 @@ impl AudioEnvironment {
     #[func]
     pub fn set_panning_strength(&mut self, strength: f32) {
         self.panning = strength.clamp(0.0, 3.0);
-        for source in self.sources.values_mut() {
-            if source.player.is_instance_valid() {
-                source.player.set_panning_strength(self.panning);
-            }
+        for source in &mut self.sources {
+            source.player.set_panning_strength(self.panning);
         }
     }
 
     /// Whether a tracked sound is playing through its rear filter (tests).
     #[func]
     fn is_behind(&self, player: Gd<AudioStreamPlayer3D>) -> bool {
-        self.sources
-            .get(&player.instance_id())
-            .is_some_and(|s| s.behind)
+        self.source_of(&player).is_some_and(|s| s.behind)
     }
 
     /// How occluded a tracked sound is now, 0 (clear) to 1 (tests).
     #[func]
     fn occlusion_of(&self, player: Gd<AudioStreamPlayer3D>) -> f32 {
-        self.sources
-            .get(&player.instance_id())
-            .map_or(0.0, |s| s.occlusion)
+        self.source_of(&player).map_or(0.0, |s| s.occlusion)
     }
 
     /// How far indoors the listener is, 0 to 1 (tests).
@@ -790,8 +866,18 @@ impl AudioEnvironment {
         Some((transform.origin, -transform.basis.col_c()))
     }
 
+    fn source_of(&self, player: &Gd<AudioStreamPlayer3D>) -> Option<&Source> {
+        self.sources.iter().find(|s| s.id == player.instance_id())
+    }
+
     fn update_reverb(&mut self, listener: Vector3, delta: f32) {
-        let zone = zone_at(&self.base().get_tree(), listener);
+        self.next_zone -= delta;
+        let gone = |z: &Gd<ReverbZone>| !z.is_instance_valid();
+        if self.next_zone <= 0.0 || self.zone.as_ref().is_some_and(gone) {
+            self.next_zone = ZONE_INTERVAL;
+            self.zone = zone_at(&self.base().get_tree(), listener);
+        }
+        let zone = self.zone.clone();
         let inside = if zone.as_ref().is_some_and(|z| z.bind().is_indoor()) {
             1.0
         } else {
@@ -828,14 +914,13 @@ impl AudioEnvironment {
         if target.wet <= 0.0 && next.wet < 0.005 {
             self.reverb = None;
             set_reverb(None);
-        } else {
+        } else if self.reverb != Some(next) {
             self.reverb = Some(next);
             set_reverb(Some(next));
         }
     }
 
     fn update_occlusion(&mut self, listener: Vector3, forward: Vector3, delta: f32) {
-        self.sources.retain(|_, s| s.player.is_instance_valid());
         let Some(mut space) = self
             .base()
             .get_viewport()
@@ -845,28 +930,17 @@ impl AudioEnvironment {
             return;
         };
 
-        let ids: Vec<InstanceId> = self.sources.keys().copied().collect();
         let mut budget = OCCLUSION_RAYS_PER_FRAME;
         let mut fresh_budget = OCCLUSION_FRESH_RAYS;
         let mut verdicts: Vec<(Vector3, bool)> = Vec::new();
-        let count = ids.len().max(1);
-        for step in 0..ids.len() {
-            let id = ids[(self.cursor + step) % count];
-            let Some(source) = self.sources.get_mut(&id) else {
-                continue;
-            };
+        let count = self.sources.len().max(1);
+        for step in 0..self.sources.len() {
+            let source = &mut self.sources[(self.cursor + step) % count];
             let playing = source.player.is_playing();
             if !playing {
                 if source.playing {
-                    // Restore it, so the next play starts as authored, but keep
-                    // a bus or volume the game has set since (a player who
-                    // changed teams as their step ended).
-                    if source.player.get_bus() == source.applied_bus {
-                        source.player.set_bus(&source.bus);
-                    }
-                    if source.player.get_volume_db() == source.applied_db {
-                        source.player.set_volume_db(source.volume_db);
-                    }
+                    // Restore it, so the next play starts as authored.
+                    source.restore();
                     source.occlusion = 0.0;
                     source.next_check = -1.0;
                     source.behind = false;
@@ -879,17 +953,17 @@ impl AudioEnvironment {
             source.playing = true;
             if just_started {
                 // Whatever the game set before playing is the sound as meant.
-                source.bus = authored_bus(&source.player.get_bus());
-                source.volume_db = source.player.get_volume_db();
+                source.put_on(source.player.get_bus());
+                source.play_at(source.player.get_volume_db());
                 source.player.set_panning_strength(self.panning);
             } else {
                 let volume = source.player.get_volume_db();
                 if volume != source.applied_db {
-                    source.volume_db = volume;
+                    source.play_at(volume);
                 }
                 let bus = source.player.get_bus();
                 if bus != source.applied_bus {
-                    source.bus = authored_bus(&bus);
+                    source.put_on(bus);
                 }
             }
             let position = source.player.get_global_position();
@@ -932,7 +1006,7 @@ impl AudioEnvironment {
                     }
                     source.next_check = OCCLUSION_INTERVAL;
                     source.blocked = blocked(&mut space, listener, position)
-                        && (!is_step_bus(&source.bus)
+                        && (!source.step
                             || blocked(&mut space, listener, position + Vector3::UP * STEP_CHEST));
                     if just_started && verdicts.len() < 8 {
                         verdicts.push((position, source.blocked));
@@ -985,12 +1059,19 @@ fn blocked(
 fn apply_occlusion(source: &mut Source) {
     let occlusion = source.occlusion.clamp(0.0, 1.0);
     let rear_db = if source.behind { BEHIND_DB } else { 0.0 };
-    let step = is_step_bus(&source.bus);
-    let through_wall = if step { STEP_OCCLUDED_DB } else { OCCLUDED_DB };
+    let through_wall = if source.step {
+        STEP_OCCLUDED_DB
+    } else {
+        OCCLUDED_DB
+    };
     let volume = source.volume_db - through_wall * occlusion - rear_db;
-    source.player.set_volume_db(volume);
-    source.applied_db = source.player.get_volume_db();
-    let level = if LEVEL_BUSES.iter().any(|bus| source.bus == *bus) {
+    // Fades end on a value they never quite reach.
+    if (volume - source.asked_db).abs() > 0.01 {
+        source.asked_db = volume;
+        source.player.set_volume_db(volume);
+        source.applied_db = source.player.get_volume_db();
+    }
+    let level = if source.levelled {
         source.level
     } else {
         Level::Same
@@ -1003,14 +1084,15 @@ fn apply_occlusion(source: &mut Source) {
         (false, Level::Below) => Some(Filter::Below),
         (false, Level::Same) => source.behind.then_some(Filter::Behind),
     };
-    let bus = match filter {
+    if filter == source.filter {
+        return;
+    }
+    source.filter = filter;
+    source.applied_bus = match filter {
         Some(filter) => filtered_bus(&source.bus, filter),
         None => source.bus.clone(),
     };
-    if source.player.get_bus() != bus {
-        source.player.set_bus(&bus);
-    }
-    source.applied_bus = bus;
+    source.player.set_bus(&source.applied_bus);
 }
 
 /// Whether `bus` carries footsteps (`footsteps::ENEMY_BUS`, `TEAM_BUS`).
@@ -1019,7 +1101,7 @@ fn is_step_bus(bus: &StringName) -> bool {
 }
 
 /// The filtered copies of a bus this module makes.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Filter {
     Occluded,
     OccludedAbove,
