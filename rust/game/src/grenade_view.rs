@@ -24,9 +24,11 @@
 
 use godot::classes::{AudioStreamRandomizer, Node3D, PackedScene, ResourceLoader};
 use godot::prelude::*;
+use shooter_sim::Vec3;
 use shooter_sim::equipment::{self, Kind};
 
 use crate::audio::{self, Voices3D};
+use crate::convert::to_sim;
 
 /// How a grenade's bounces carry: full level within this many metres, and
 /// gone by this far. A frag landing near you is a warning; one across the map
@@ -308,6 +310,7 @@ impl GrenadeShow {
         for smoke in hanging {
             if let Some(cloud) = self.clouds.iter_mut().find(|c| c.key == smoke.key) {
                 cloud.listed = true;
+                cloud.node.call("set_age", &[smoke.age.to_variant()]);
                 continue;
             }
             if smoke.age >= equipment::SMOKE_SECONDS {
@@ -332,6 +335,24 @@ impl GrenadeShow {
             }
             keep
         });
+    }
+
+    /// Whether smoke hides `to` from `from`, by the rule the clouds are drawn
+    /// and bots see by.
+    pub fn smoke_between(&self, from: Vector3, to: Vector3) -> bool {
+        let (from, to) = (to_sim(from), to_sim(to));
+        let depth: f32 = self
+            .clouds
+            .iter()
+            .filter(|cloud| cloud.node.is_instance_valid())
+            .map(|cloud| {
+                let mut node = cloud.node.clone();
+                let age: f32 = node.call("age", &[]).try_to().unwrap_or(f32::MAX);
+                let center = to_sim(node.get_global_position()) + Vec3::Y * equipment::SMOKE_HEIGHT;
+                equipment::smoke_depth(center, age, from, to)
+            })
+            .sum();
+        depth >= equipment::SMOKE_OPAQUE
     }
 
     /// Instances `kind`'s blast at `at`, `age` seconds into it (only smoke

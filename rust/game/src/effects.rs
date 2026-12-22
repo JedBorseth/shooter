@@ -107,14 +107,16 @@ pub struct Budget {
     pub scorches: usize,
     /// Fires burning at once.
     pub fires: usize,
-    /// Smoke grenade clouds hanging at once.
-    pub smokes: usize,
     /// Fired cases in the world at once, flying or lying where they fell.
     pub cases: usize,
     /// Whether a tracer's round burns as a glowing point at the head of its
     /// streak (`shaders/tracer_head.gdshader`).
     pub tracer_heads: bool,
 }
+
+/// Smoke clouds that can hang at once, on every preset: all a snapshot can
+/// list. Smoke blocks sight, so no preset may drop a cloud others still see.
+const SMOKES: usize = shooter_sim::net::protocol::MAX_SMOKES;
 
 /// Low, Medium, High. Holes follow the audit's starting point (16, 48, 96);
 /// decals cost per pixel they cover, so the small ones are cheap to keep.
@@ -126,7 +128,6 @@ pub const BUDGETS: [Budget; 3] = [
         tracers: 8,
         scorches: 4,
         fires: 2,
-        smokes: 2,
         cases: 12,
         tracer_heads: true,
     },
@@ -137,7 +138,6 @@ pub const BUDGETS: [Budget; 3] = [
         tracers: 16,
         scorches: 8,
         fires: 4,
-        smokes: 3,
         cases: 24,
         tracer_heads: true,
     },
@@ -148,7 +148,6 @@ pub const BUDGETS: [Budget; 3] = [
         tracers: 24,
         scorches: 12,
         fires: 6,
-        smokes: 4,
         cases: 40,
         tracer_heads: true,
     },
@@ -835,18 +834,12 @@ impl CombatEffects {
     /// is now): billows that pour out, hang, and thin away, with a fog over
     /// the screen from inside. Returns the cloud, whose `dissipate()` fades
     /// it early and whose `serial` changes if the pool hands it to another
-    /// grenade. When every cloud in the preset's pool hangs, the oldest is
+    /// grenade. When every cloud in the pool hangs, the oldest is
     /// moved here.
     #[func]
     pub fn smoke(&mut self, position: Vector3, age: f32) -> Option<Gd<Node3D>> {
-        let budget = self.current_budget().smokes;
-        while self.smokes.len() > budget {
-            if let Some(mut old) = self.smokes.pop() {
-                old.queue_free();
-            }
-        }
         let scene = self.smoke_scene.clone()?;
-        let index = pool_slot(&mut self.smokes, &mut self.next_smoke, budget, "hanging")?;
+        let index = pool_slot(&mut self.smokes, &mut self.next_smoke, SMOKES, "hanging")?;
         if index == self.smokes.len() {
             let node = scene.instantiate()?.try_cast::<Node3D>().ok()?;
             self.base_mut().add_child(&node);
@@ -1264,7 +1257,7 @@ impl CombatEffects {
             "tracers" => b.tracers as i64,
             "scorches" => b.scorches as i64,
             "fires" => b.fires as i64,
-            "smokes" => b.smokes as i64,
+            "smokes" => SMOKES as i64,
             "cases" => b.cases as i64,
         }
     }
@@ -1695,10 +1688,7 @@ mod tests {
             assert!(pair[0].impacts <= pair[1].impacts);
             assert!(pair[0].holes <= pair[1].holes);
             assert!(pair[0].splats <= pair[1].splats);
-            assert!(pair[0].smokes <= pair[1].smokes);
         }
-        // Every preset can show a smoke from each side at once.
-        assert!(BUDGETS.iter().all(|b| b.smokes >= 2));
         assert_eq!(BUDGETS.map(|b| b.holes), [16, 48, 96]);
     }
 

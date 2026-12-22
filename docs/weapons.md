@@ -317,11 +317,22 @@ the predicted weapon state (`Action::Throwing`).
   7 m, nothing at 20 m, and only about a third of it with the flash straight
   behind. A wall in between stops it. Tactical Mask halves it; bots are
   blinded for 75% of a player's time.
-- **Smoke.** Pops into a cloud that grows to 5 m across over 2 s, hangs for
-  16 s, and thins away over the last 3 (`equipment::smoke_radius`). It blocks
-  bots' sight (`equipment::smoke_blocks`), and inside it a grey fog covers the
-  screen. Snapshots list every cloud still hanging, with its age, so a player
-  who joins late sees it as it is.
+- **Smoke.** Pops into a cloud that grows to 5 m across the middle over 2 s,
+  hangs for 16 s, and thins away over the last 3 (`equipment::smoke_radius`).
+  It hides the same thing from everyone:
+  - What blocks sight is how much smoke lies on the line between two points
+    (`equipment::smoke_depth`), which is the same from either end. A player
+    inside the cloud sees out exactly as well as others see in: at arm's
+    length players make each other out, and three metres from the middle
+    nobody sees in or out. Under a tenth of the light getting through counts
+    as hidden (`equipment::smoke_blocks`).
+  - The picture draws that same sum for every pixel, on every graphics preset
+    (`shaders/smoke_core.gdshader`). Bots' sight and aim assist use it too, so
+    neither works through a cloud a player cannot see through.
+  - The cloud is a function of its age, and the age is the server's: every
+    snapshot lists each cloud still hanging, with its age. A player who was
+    looking away when it popped, or who joined late, sees the cloud everyone
+    else sees. All clouds are drawn on every preset.
 - **Feel.** A blast rattles the camera (`FpsPlayer.blast_shake`), vibrates a
   controller out to 25 m, and within 9 m rings in the ears for up to 2 s
   (`godot/scripts/equipment/ear_ring.gd`). The HUD shows the grenades carried,

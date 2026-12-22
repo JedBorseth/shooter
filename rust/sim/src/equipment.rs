@@ -154,6 +154,12 @@ pub const SMOKE_RADIUS: f32 = 5.0;
 pub const SMOKE_BLOOM: f32 = 2.0;
 pub const SMOKE_SECONDS: f32 = 16.0;
 pub const SMOKE_THIN: f32 = 3.0;
+/// Seconds over which the last of a cloud clears.
+pub const SMOKE_CLEAR: f32 = 1.0;
+/// Optical depth of a metre of the thickest smoke (98% of the light gone).
+pub const SMOKE_DENSITY: f32 = 4.0;
+/// Optical depth that hides a player: a tenth of the light gets through.
+pub const SMOKE_OPAQUE: f32 = 2.3;
 /// The cloud's centre sits this far above where the grenade lies.
 pub const SMOKE_HEIGHT: f32 = 1.6;
 
@@ -194,25 +200,53 @@ pub fn smoke_radius(age: f32) -> f32 {
     SMOKE_RADIUS * grow * (0.4 + 0.6 * thin)
 }
 
-/// Whether a smoke cloud at `center`, `age` seconds old, blocks the line
-/// from `from` to `to`: the line passes through its thick middle, or either
-/// end is inside it.
-pub fn smoke_blocks(center: Vec3, age: f32, from: Vec3, to: Vec3) -> bool {
+/// How much light a metre of a cloud's thickest smoke stops (optical depth)
+/// `age` seconds after it popped: even, then clearing over the last
+/// [`SMOKE_CLEAR`] seconds.
+pub fn smoke_density(age: f32) -> f32 {
+    SMOKE_DENSITY * ((SMOKE_SECONDS - age) / SMOKE_CLEAR).clamp(0.0, 1.0)
+}
+
+/// The smoke of a cloud at `center`, `age` seconds old, between two points,
+/// as optical depth: `exp(-depth)` of the light gets through. The same from
+/// either end, so a player inside sees out exactly as well as others see in.
+///
+/// The smoke is thick through the middle and soft toward the rim (`1 -
+/// (r / radius)^4`). `shaders/smoke_core.gdshader` draws this same sum for
+/// every pixel; keep the two the same.
+pub fn smoke_depth(center: Vec3, age: f32, from: Vec3, to: Vec3) -> f32 {
     let radius = smoke_radius(age);
-    if radius <= 0.5 {
-        return false;
-    }
-    let thick = radius * 0.8;
-    if from.distance(center) < thick || to.distance(center) < thick {
-        return true;
-    }
     let line = to - from;
     let length = line.length();
-    if length < 1e-4 {
-        return false;
+    if radius <= 0.0 || length < 1e-4 {
+        return 0.0;
     }
-    let along = ((center - from).dot(line) / (length * length)).clamp(0.0, 1.0);
-    (from + line * along).distance(center) < thick
+    let ray = line / length;
+    // Along the line, measured from its point nearest the middle.
+    let middle = (center - from).dot(ray);
+    let miss = (from + ray * middle - center).length_squared();
+    let r2 = radius * radius;
+    if miss >= r2 {
+        return 0.0;
+    }
+    let half_chord = (r2 - miss).sqrt();
+    let start = (-middle).max(-half_chord);
+    let end = (length - middle).min(half_chord);
+    if end <= start {
+        return 0.0;
+    }
+    // The integral of the density from the middle out to `t`.
+    let gathered = |t: f32| {
+        let t2 = t * t;
+        t - t * (miss * miss + t2 * (miss * 2.0 / 3.0 + t2 * 0.2)) / (r2 * r2)
+    };
+    smoke_density(age) * (gathered(end) - gathered(start))
+}
+
+/// Whether a smoke cloud at `center`, `age` seconds old, blocks the line
+/// from `from` to `to`: less than a tenth of the light gets through.
+pub fn smoke_blocks(center: Vec3, age: f32, from: Vec3, to: Vec3) -> bool {
+    smoke_depth(center, age, from, to) >= SMOKE_OPAQUE
 }
 
 /// Seconds from the pin to the blast. Modern Call of Duty frags run about
@@ -897,6 +931,50 @@ mod tests {
             Vec3::new(-6.0, 1.6, 0.0),
         );
         assert!(!short, "a line that stops short of it");
+    }
+
+    #[test]
+    fn smoke_hides_as_much_from_either_end() {
+        let c = Vec3::new(2.0, 1.6, -3.0);
+        let spots = [
+            c,
+            c + Vec3::new(3.0, 0.0, 0.0),
+            c + Vec3::new(4.5, -1.0, 0.0),
+            c + Vec3::new(-2.0, 0.2, 3.0),
+            c + Vec3::new(9.0, 0.1, 1.0),
+            c + Vec3::new(-12.0, 0.1, -2.0),
+        ];
+        for age in [0.4, 1.0, 8.0, 14.0, 15.6] {
+            for a in spots {
+                for b in spots {
+                    let out = smoke_depth(c, age, a, b);
+                    let back = smoke_depth(c, age, b, a);
+                    assert!((out - back).abs() < 1e-3, "{out} {back}");
+                }
+            }
+        }
+        // Three metres from the middle, nobody outside is seen, nor sees in.
+        assert!(smoke_blocks(c, 8.0, spots[1], spots[4]));
+        // At arm's length inside, players still see each other.
+        assert!(!smoke_blocks(c, 8.0, c, c + Vec3::X * 0.5));
+        // The rim hides little.
+        assert!(!smoke_blocks(c, 8.0, spots[2], spots[4]));
+        // It clears before it goes, not all at once.
+        assert!(!smoke_blocks(c, SMOKE_SECONDS - 0.1, spots[4], spots[5]));
+    }
+
+    #[test]
+    fn smoke_depth_matches_a_sum_along_the_line() {
+        let (c, age) = (Vec3::ZERO, 8.0);
+        let (a, b) = (Vec3::new(-7.0, 1.0, 2.0), Vec3::new(3.0, 0.5, -1.0));
+        let steps = 20_000;
+        let mut sum = 0.0_f64;
+        for i in 0..steps {
+            let r = a.lerp(b, (i as f32 + 0.5) / steps as f32).distance(c) / smoke_radius(age);
+            sum += f64::from((1.0 - r.powi(4)).max(0.0));
+        }
+        let sum = sum as f32 * a.distance(b) / steps as f32 * SMOKE_DENSITY;
+        assert!((smoke_depth(c, age, a, b) - sum).abs() < 0.01, "{sum}");
     }
 
     #[test]

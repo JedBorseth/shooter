@@ -2017,7 +2017,9 @@ impl FpsPlayer {
                     return None;
                 }
                 let visible = [target.center(), target.top].into_iter().any(|point| {
-                    line_of_sight(&mut space, eye, to_godot(point), &exclude, &marker)
+                    let point = to_godot(point);
+                    line_of_sight(&mut space, eye, point, &exclude, &marker)
+                        && !self.grenade_show.smoke_between(eye, point)
                 });
                 visible.then_some(target)
             })

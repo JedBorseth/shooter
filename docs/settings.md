@@ -72,6 +72,9 @@ it. It works on enemies within 80 m, fading from 55 m.
   the enemy's motion relative to the camera, toward the upper chest, so
   strafing past an enemy, or an enemy strafing, keeps the crosshair with them.
 - **No snap.** Starting to aim never pulls the view onto an enemy.
+- **Smoke.** An enemy hidden by a smoke grenade's cloud gets no assist, so
+  the stick never gives away a player the eye cannot see. Modern Warfare 4
+  turned its aim assist off through smoke for the same reason.
 - The assist stays on one enemy until another is 40% nearer the crosshair.
 
 Targets are marked by an `AimAssistTarget` node on each body
