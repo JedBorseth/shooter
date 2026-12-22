@@ -441,7 +441,7 @@ impl Foley {
         if drawn {
             self.cycle = None;
             if let Some(db) = gear_level(DRAW_DB, RELOAD_RANGE) {
-                self.play_shared_gear("res://assets/audio/foley/draw", motion.feet, db);
+                self.play_shared_gear(&weapon_foley::draw_set(hands.weapon), motion.feet, db);
             }
         }
         match hands.reload.filter(|_| motion.reloading) {

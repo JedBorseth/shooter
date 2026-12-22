@@ -232,9 +232,9 @@ The tails carry their level against the close layer, so the view scene plays
 them at the snap's level (`tail_db` = `snap_db`). Each tail has 8 voices
 (`audio::TAIL_VOICES`): a burst builds up its space instead of each shot
 cutting the last one's ring, and the space fills the gaps between rounds the
-way it does in Black Ops. A four-space gun has no body, single tail or mech
-layer (the library has no separate recording of the action; it is inside the
-close mix). Its `mid`, `far`, `hollow` and foley are as before.
+way it does in Black Ops. A four-space gun has no body or single tail. The
+close layer ends before the bolt has moved, so its action is a layer of its own
+(`mech`, below). Its `mid`, `far`, `hollow` and foley are as before.
 
 Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMix`):
 
@@ -296,16 +296,21 @@ Another player's shot then only gets quieter with distance (LUFS over its loudes
 | M40 before | -33.4 | -33.8 | -36.3 | -42.1 | -43.4 | -33.3 |
 | AK-47 before | -30.2 | -33.2 | -40.4 | -47.8 | -50.4 | -39.9 |
 
-### Distance and the last rounds (`tools/build_weapon_audio.py`)
+### Distance, the action, and the last rounds
 
 | Layer | What it is |
 | --- | --- |
-| `mid`, `far` | Real recordings from down the range, for other players' fire at distance (`layers`). |
+| `mid`, `far` | Real recordings from down the range, for other players' fire at distance (`tools/build_weapon_audio.py layers`). |
+| `mech` | The gun's own action under each shot, in your hands only: the bolt or slide going back and coming home 32 to 66 ms later, at that gun's speed. Recordings of real guns worked by hand (`tools/sound_design/mech.scd`), six takes for each of the eleven guns that load themselves. The M40 and M870 are worked by hand, and the RL-4 has no action. |
 | `hollow` | A nearly empty magazine: a real empty gun's bolt or slide running (an M16, an Uzi, a Browning Hi-Power, a Ruger 10/22, at each gun's own speed), over the faint real ring of an empty steel clip (`tools/sound_design/low_mag.scd`; nobody had listened to it when it merged). It plays over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
 
+The action plays 22 dB under full level (`mech_db` in `viewmodel.rs`, -16). It
+adds 0.01 dB to the M4 and costs another player's steps under automatic M4 fire
+0.7 dB at 5 m, 0.6 at 10 m and 0.2 at 20 m, which is why it is no louder: at -19
+the worst case passes 1 dB. Nobody had listened to it when it merged.
+
 `layers` skips the near layers of a four-space gun and keeps its close layer and
-tails; `mech` writes no mechanical layer for one (the action is in its
-recording). Each layer picks from up to eight numbered takes and never plays the
+tails. Each layer picks from up to eight numbered takes and never plays the
 same take twice running (`audio::variations`). Your gun, and each player's steps
 and handling, remember their own last take; other players' shots share one memory
 for each gun. Older layered guns (`snap`,
@@ -382,7 +387,9 @@ the sound (`weapon_foley::EVENTS`):
 `mag_out`, `mag_in`, `bolt_release`, `charge`, `shell_in`, `pump_back`,
 `pump_forward`, `bolt_up`, `bolt_back`, `bolt_forward`, `bolt_down`, `draw`,
 `holster`, `ads_in`, `ads_out`, `inspect`, `dry`, `pickup`, `sprint_in`,
-`sprint_out`, `pin`, `spoon`.
+`sprint_out`, `pin`, `spoon`; and an inspect's contacts, `check_mag_in`,
+`check_bolt_release`, `check_pump_back`, `check_pump_forward`, `check_bolt_up`,
+`check_bolt_down`, `check_tube`.
 
 Every first-person view has a `WeaponFoley` child connected to that signal. The
 animation decides *when*; the sound module decides *what*. To move a beat, move
@@ -401,9 +408,19 @@ frame. Events with no contact (`draw`, `holster`, `ads_in`, `ads_out`,
 library's 3.3 GB archive with HTTP range requests, checks each against a pinned
 SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
-no two weapons share a voice (`FOLEY` in the tool). The shared layers (draw,
-holster, inspect, pouch, held breath) are synthesized into
-`assets/audio/foley/`.
+no two weapons share a voice (`FOLEY` in the tool). The held breath is
+synthesized into `assets/audio/foley/`.
+
+Drawing, holstering, turning a gun over, and reaching for a magazine are
+recorded (`tools/sound_design/handling.scd`), and each kind of gun has its own
+(`weapon_foley::kind_set`): a rifle's sling and handguard, an SMG's lighter
+rattle, an LMG's belt and pack, a pistol out of its holster, a launcher's tube
+on the shoulder. A draw moves cloth first and the hands close on the gun as it
+comes up. An inspect also plays the gun's own parts where the animation works
+them (`weapon_clips::inspect_beats`): the magazine checked and seated, the bolt
+let go, the pump or bolt cracked, 8 dB quieter than in a reload. They sit 2 to 3
+dB lower than the synthesized ones did. Nobody had listened to them when they
+merged.
 
 Aiming in and out is recorded (`tools/sound_design/aim.scd`): a jacket sleeve
 moving and a rifle settling into the hands, six takes each way. Up, the hands

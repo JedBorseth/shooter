@@ -10,7 +10,8 @@
 //!
 //! The recordings (`tools/build_weapon_audio.py foley`) live per weapon in
 //! `assets/audio/weapons/<key>/foley/<event>_N.ogg`, and the layers every
-//! weapon shares (cloth, kit rattle, breath) in `assets/audio/foley/`. Each
+//! weapon shares (cloth, breath, a grenade's pin) in `assets/audio/foley/`, some
+//! once for each kind of gun (`draw_rifle_N.ogg`, `draw_pistol_N.ogg`). Each
 //! take is cut so its loudest hit sits [`lead`] seconds in: an emitter that
 //! knows when the part makes contact fires the event that long before, and
 //! the hit lands on the frame.
@@ -24,7 +25,7 @@ use std::collections::HashMap;
 use godot::classes::{AudioStreamPlayer, AudioStreamRandomizer, INode, Node};
 use godot::prelude::*;
 
-use shooter_sim::weapon::WeaponId;
+use shooter_sim::weapon::{WeaponClass, WeaponId};
 
 use crate::audio;
 use crate::viewmodel::view_scene_property;
@@ -38,7 +39,7 @@ const VOICES: usize = 4;
 
 /// Every event `WeaponView::foley_event` emits, as the contract with the
 /// reload animation names them, plus `dry` (dry fire) and `pickup`.
-pub const EVENTS: [&str; 22] = [
+pub const EVENTS: [&str; 29] = [
     "mag_out",
     "mag_in",
     "bolt_release",
@@ -55,6 +56,13 @@ pub const EVENTS: [&str; 22] = [
     "ads_in",
     "ads_out",
     "inspect",
+    "check_mag_in",
+    "check_bolt_release",
+    "check_pump_back",
+    "check_pump_forward",
+    "check_bolt_up",
+    "check_bolt_down",
+    "check_tube",
     "sprint_in",
     "sprint_out",
     "dry",
@@ -68,7 +76,7 @@ pub const EVENTS: [&str; 22] = [
 /// them (`FOLEY_ALIGN`). An emitter fires the event this long before the
 /// contact it animates. Events without a hit (cloth, draw) start at once.
 pub fn lead(event: &str) -> f32 {
-    match event {
+    match event.strip_prefix(CHECK).unwrap_or(event) {
         "mag_out" => 0.06,
         "mag_in" => 0.14,
         "bolt_release" => 0.02,
@@ -80,6 +88,11 @@ pub fn lead(event: &str) -> f32 {
         _ => 0.0,
     }
 }
+
+/// An inspect's contacts are the gun's own (`check_mag_in` is its `mag_in`),
+/// worked gently: this much quieter than in a reload.
+const CHECK: &str = "check_";
+const CHECK_DB: f32 = -8.0;
 
 /// One sound an event plays: a file set, its level, and a delay.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,6 +108,30 @@ enum Source {
     /// This weapon's recording of the event, or of the fallback event.
     Weapon(&'static str, Option<&'static str>),
     Shared(&'static str),
+    /// One set for each kind of gun.
+    Kind(&'static str),
+}
+
+/// The kind of gun `weapon` handles as, whose `<name>_<kind>` sounds it plays.
+/// A pouch holds one of four sorts of magazine, so some kinds share one.
+fn kind_set(name: &str, class: WeaponClass) -> String {
+    let kind = match class {
+        WeaponClass::AssaultRifle | WeaponClass::Marksman => "rifle",
+        WeaponClass::Smg => "smg",
+        WeaponClass::Lmg => "lmg",
+        WeaponClass::Shotgun | WeaponClass::Sniper if name == "pouch" => "rifle",
+        WeaponClass::Shotgun => "shotgun",
+        WeaponClass::Sniper => "sniper",
+        WeaponClass::Pistol => "pistol",
+        WeaponClass::Launcher if name == "pouch" => "lmg",
+        WeaponClass::Launcher => "launcher",
+    };
+    path("", &format!("{name}_{kind}"), true)
+}
+
+/// The path of `weapon`'s draw, before `_N` (another player's hands).
+pub fn draw_set(weapon: WeaponId) -> String {
+    kind_set("draw", weapon.def().class)
 }
 
 /// Level of the handling sounds against the gun (whose own layers sit around
@@ -117,9 +154,26 @@ fn layers(event: &str) -> Vec<Layer> {
             delay,
         }
     }
+    const fn k(name: &'static str, level_db: f32, delay: f32) -> Layer {
+        Layer {
+            source: Source::Kind(name),
+            level_db,
+            delay,
+        }
+    }
+    if event == "check_tube" {
+        return vec![k("holster", -6.0, 0.0)];
+    }
+    if let Some(contact) = event.strip_prefix(CHECK) {
+        let quieter = |layer: Layer| Layer {
+            level_db: layer.level_db + CHECK_DB,
+            ..layer
+        };
+        return layers(contact).into_iter().map(quieter).collect();
+    }
     match event {
         // The magazine out, then the hand to the pouch for the next one.
-        "mag_out" => vec![w("mag_out", 0.0), s("pouch", -9.0, 0.32)],
+        "mag_out" => vec![w("mag_out", 0.0), k("pouch", -9.0, 0.32)],
         "mag_in" => vec![w("mag_in", 1.0)],
         // Guns without a bolt release are charged instead, and the other way round.
         "bolt_release" => vec![Layer {
@@ -139,16 +193,16 @@ fn layers(event: &str) -> Vec<Layer> {
         "bolt_back" => vec![w("bolt_back", 1.0)],
         "bolt_forward" => vec![w("bolt_forward", 2.0)],
         "bolt_down" => vec![w("bolt_down", 0.0)],
-        "draw" => vec![s("draw", -4.0, 0.0)],
-        "holster" => vec![s("holster", -6.0, 0.0)],
+        "draw" => vec![k("draw", -4.0, 0.0)],
+        "holster" => vec![k("holster", -6.0, 0.0)],
         "ads_in" => vec![s("ads_in", -10.0, 0.0)],
         "ads_out" => vec![s("ads_out", -13.0, 0.0)],
-        "inspect" => vec![s("inspect", -6.0, 0.0)],
+        "inspect" => vec![k("inspect", -6.0, 0.0)],
         // The weapon back up out of a sprint: cloth settling and a clack.
         "sprint_in" => vec![s("sprint_in", -6.0, 0.0)],
         "sprint_out" => vec![s("sprint_out", -6.0, 0.0)],
         "dry" => vec![w("dry", 0.0)],
-        "pickup" => vec![s("pouch", -4.0, 0.0), s("pouch", -8.0, 0.12)],
+        "pickup" => vec![k("pouch", -4.0, 0.0), k("pouch", -8.0, 0.12)],
         // A grenade's pin pulled, and its lever flying off as it leaves the hand.
         "pin" => vec![s("pin", 7.0, 0.0)],
         "spoon" => vec![s("spoon", 3.0, 0.0)],
@@ -251,6 +305,8 @@ impl WeaponFoley {
                     .weapon_sound(own)
                     .or_else(|| fallback.and_then(|f| self.weapon_sound(f))),
                 Source::Shared(shared) => self.sound(&path("", shared, true)),
+                Source::Kind(name) => WeaponId::by_key(&self.weapon.to_string())
+                    .and_then(|weapon| self.sound(&kind_set(name, weapon.def().class))),
             };
             let Some(stream) = stream else { continue };
             let level = BASE_DB + layer.level_db;
@@ -362,9 +418,14 @@ pub fn remote_sound(weapon: WeaponId, event: &str) -> Option<Gd<AudioStreamRando
 /// reload or bolt in a fight waits for the disk.
 pub fn precache(weapon: WeaponId) {
     for event in EVENTS {
-        let own = |layer: &Layer| matches!(layer.source, Source::Weapon(..));
-        if layers(event).iter().any(own) {
-            let _ = remote_sound(weapon, event);
+        for layer in layers(event) {
+            match layer.source {
+                Source::Weapon(name, _) => drop(remote_sound(weapon, name)),
+                Source::Kind(name) => {
+                    drop(audio::variations(&kind_set(name, weapon.def().class), 1.04));
+                }
+                Source::Shared(_) => {}
+            }
         }
     }
 }
@@ -378,6 +439,17 @@ mod tests {
         for event in EVENTS {
             assert!(!layers(event).is_empty(), "{event} plays nothing");
         }
+    }
+
+    #[test]
+    fn an_inspect_plays_the_guns_own_parts_gently() {
+        assert_eq!(
+            layers("check_mag_in")[0].source,
+            Source::Weapon("mag_in", None)
+        );
+        assert!(layers("check_mag_in")[0].level_db < layers("mag_in")[0].level_db);
+        // Its hit still lands on the contact.
+        assert_eq!(lead("check_mag_in"), lead("mag_in"));
     }
 
     #[test]

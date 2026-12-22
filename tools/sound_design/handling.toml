@@ -1,0 +1,279 @@
+# What handling.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.jacket]
+id = 837948
+user = "MainQND"
+title = "Jacket Clothing movements"
+file = "837948_15708273"
+sha256 = "71005b2a6974be4c9cc9e5586ca7e3cf9d7299307555379f03c609cbbdaa97ec"
+
+[sources.nylon]
+id = 788366
+user = "guidofm"
+title = "OBJBag_Backpack_NylonBag_MidSize_Empty_Movements_Cinematis_Vol1_Freebie"
+file = "788366_4290180"
+sha256 = "bf37fcbca786cdf8cf01d5e6185f69b340bf99d21700e923652231cbb5a0e213"
+
+[sources.sling]
+id = 719241
+user = "serøutōnin--deprivəd"
+title = "A rifle being moved around and rattled constantly. Bright sounding"
+file = "719241_7157894"
+sha256 = "12f09d93f09b00e2c58519e6489e06c0b6bdc1f1f72d2190cff40467bd6037b5"
+
+[sources.buckles]
+id = 380701
+user = "vckhaze"
+title = "canvas bag metal buckels moved around.wav"
+file = "380701_167075"
+sha256 = "63c46d089469810bd90262fba39a6258f86ac4f9374ac8ee25292ff470e24da8"
+
+[sources.holster]
+id = 52195
+user = "sentryx86"
+title = "Gun Unholstered-Holstered.wav"
+file = "52195_626508"
+sha256 = "b7e476ed277815d7ffab549285b29b7552de24d0703a9da7dedf86e07b5e16f4"
+
+[sources.frame]
+id = 646927
+user = "Joblez"
+title = "Assault Rifle AR-15 Airsoft Handling"
+file = "646927_6401282"
+sha256 = "5099321af244b10ebd8c6911ae95e7123db59b48285b947500717e83bdd00b59"
+
+[sources.polymer]
+id = 427505
+user = "AnthonyChan0"
+title = "S&W M&P®9 M2.0™ handling (actual: room)"
+file = "427505_2886479"
+sha256 = "f1f438a445a84c4f2a0cbb7a5d1ee22766d3af6ea3124941ca0abba7930358ef"
+
+[sources.garand]
+id = 460850
+user = "MPierluissi"
+title = "GUNMech_M1 GARAND HANDLING_MP.wav"
+file = "460850_4986614"
+sha256 = "e6a3c56341f337d3ac70efb1bb9744361b0b8d4ee8ad6f254228fc07712afedf"
+
+[sources.range]
+id = 486075
+user = "craigsmith"
+title = "R28-36-Handling and Rattling Rifle.wav"
+file = "486075_2524442"
+sha256 = "f56c7952fab9cdff2430c98c181e6997e156969d2ea14745428fc0d6fb992298"
+
+[sources.armorer]
+id = 393732
+user = "jackthemurray"
+title = "AR15 M4 Gun Hardware Magazine Movement Sounds"
+file = "393732_5618682"
+sha256 = "ed97e7f463b2d91c20ecaaf674d13554ac6e6966c6eac1c8134679d3105eb8a1"
+
+[sources.uzi]
+id = 677160
+user = "serøutōnin--deprivəd"
+title = "Uzi submachine gun being reloaded while empty. Full sequence"
+file = "677160_7157894"
+sha256 = "3e36a544524e9dc2b058447766aea4f66257a8693e69cc4f5a35ff6cc362dad7"
+[sets.draw_rifle]
+path = "foley/draw_rifle"
+lufs = -23.5
+longest = 0.52
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_rifle]
+path = "foley/holster_rifle"
+lufs = -24.0
+longest = 0.34
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_rifle]
+path = "foley/inspect_rifle"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.draw_smg]
+path = "foley/draw_smg"
+lufs = -23.5
+longest = 0.42
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_smg]
+path = "foley/holster_smg"
+lufs = -24.0
+longest = 0.28
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_smg]
+path = "foley/inspect_smg"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.draw_lmg]
+path = "foley/draw_lmg"
+lufs = -23.5
+longest = 0.8
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_lmg]
+path = "foley/holster_lmg"
+lufs = -24.0
+longest = 0.46
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_lmg]
+path = "foley/inspect_lmg"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.draw_shotgun]
+path = "foley/draw_shotgun"
+lufs = -23.5
+longest = 0.53
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_shotgun]
+path = "foley/holster_shotgun"
+lufs = -24.0
+longest = 0.34
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_shotgun]
+path = "foley/inspect_shotgun"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.draw_sniper]
+path = "foley/draw_sniper"
+lufs = -23.5
+longest = 0.7
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_sniper]
+path = "foley/holster_sniper"
+lufs = -24.0
+longest = 0.44
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_sniper]
+path = "foley/inspect_sniper"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.draw_pistol]
+path = "foley/draw_pistol"
+lufs = -23.5
+longest = 0.38
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_pistol]
+path = "foley/holster_pistol"
+lufs = -24.0
+longest = 0.26
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_pistol]
+path = "foley/inspect_pistol"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.draw_launcher]
+path = "foley/draw_launcher"
+lufs = -23.5
+longest = 0.7
+fade = 0.06
+play_db = -15.0
+gap = 0.6
+
+[sets.holster_launcher]
+path = "foley/holster_launcher"
+lufs = -24.0
+longest = 0.46
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.inspect_launcher]
+path = "foley/inspect_launcher"
+lufs = -25.0
+longest = 3.2
+fade = 0.06
+play_db = -17.0
+gap = 0.6
+
+[sets.pouch_rifle]
+path = "foley/pouch_rifle"
+lufs = -23.5
+longest = 0.32
+fade = 0.06
+play_db = -20.0
+gap = 0.6
+
+[sets.pouch_smg]
+path = "foley/pouch_smg"
+lufs = -23.5
+longest = 0.32
+fade = 0.06
+play_db = -20.0
+gap = 0.6
+
+[sets.pouch_lmg]
+path = "foley/pouch_lmg"
+lufs = -23.5
+longest = 0.32
+fade = 0.06
+play_db = -20.0
+gap = 0.6
+
+[sets.pouch_pistol]
+path = "foley/pouch_pistol"
+lufs = -23.5
+longest = 0.32
+fade = 0.06
+play_db = -20.0
+gap = 0.6
+

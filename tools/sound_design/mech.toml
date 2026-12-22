@@ -1,0 +1,153 @@
+# What mech.scd is made of, and how each of its sets is finished.
+# tools/build_sound_design.py says what every field means.
+
+[sources.m16]
+id = 725397
+user = "serøutōnin--deprivəd"
+title = "An M16 Rifle being reloaded while empty; full sequence"
+file = "725397_7157894"
+sha256 = "79360d6f37715ba4b8fe3d5d12eb3e23cc410e9c8a621d1fad9edb798acd2405"
+
+[sources.armorer]
+id = 393732
+user = "jackthemurray"
+title = "AR15 M4 Gun Hardware Magazine Movement Sounds"
+file = "393732_5618682"
+sha256 = "ed97e7f463b2d91c20ecaaf674d13554ac6e6966c6eac1c8134679d3105eb8a1"
+
+[sources.garand]
+id = 460850
+user = "MPierluissi"
+title = "GUNMech_M1 GARAND HANDLING_MP.wav"
+file = "460850_4986614"
+sha256 = "e6a3c56341f337d3ac70efb1bb9744361b0b8d4ee8ad6f254228fc07712afedf"
+
+[sources.garandb]
+id = 725399
+user = "serøutōnin--deprivəd"
+title = "An M1 Garand being reloaded while empty; full sequence"
+file = "725399_7157894"
+sha256 = "ba546079b6acabad34e4fae2ef0005d8fbb51a05908dbe0cf6a3c5549c84261c"
+
+[sources.kalash]
+id = 675008
+user = "serøutōnin--deprivəd"
+title = "AK-47 assault rifle being cocked 3x"
+file = "675008_7157894"
+sha256 = "6cb145887319e8a3535930bf9c88cca6be70aac30962c9d2935006f54630f9c8"
+
+[sources.range]
+id = 486075
+user = "craigsmith"
+title = "R28-36-Handling and Rattling Rifle.wav"
+file = "486075_2524442"
+sha256 = "f56c7952fab9cdff2430c98c181e6997e156969d2ea14745428fc0d6fb992298"
+
+[sources.uzi]
+id = 677160
+user = "serøutōnin--deprivəd"
+title = "Uzi submachine gun being reloaded while empty. Full sequence"
+file = "677160_7157894"
+sha256 = "3e36a544524e9dc2b058447766aea4f66257a8693e69cc4f5a35ff6cc362dad7"
+
+[sources.slide]
+id = 589849
+user = "NoonerBear"
+title = "Taurus G2c Slide Racking"
+file = "589849_3670066"
+sha256 = "8b20286bdb98e867aa8c96c29137e98010b23087e565849f84319b3e8e87c974"
+
+[sources.steel]
+id = 170827
+user = "AnthonyChan0"
+title = "Various S&W Model 39 handling sounds"
+file = "170827_2886479"
+sha256 = "b7851ebeee91625747ab40a0852a993ba30017cf8863590a2401b4692e6b6878"
+[sets.mech_m4]
+path = "weapons/m4/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_br3]
+path = "weapons/br3/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_dm7]
+path = "weapons/dm7/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_ak47]
+path = "weapons/ak47/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_kr12]
+path = "weapons/kr12/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_sg12]
+path = "weapons/sg12/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_lsw6]
+path = "weapons/lsw6/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.05
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_pdw9]
+path = "weapons/pdw9/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_cq10]
+path = "weapons/cq10/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_m1911]
+path = "weapons/m1911/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+
+[sets.mech_bp9]
+path = "weapons/bp9/mech"
+lufs = -26.0
+longest = 0.13
+fade = 0.03
+play_db = -22.0
+gap = 0.5
+

@@ -129,8 +129,9 @@ func _gunshots(player: FpsPlayer) -> void:
 					layers.has("GunshotBody") and layers.has("GunshotTail"),
 					"%s gunshot has body and tail layers" % view.name
 				)
-		# Every gun has an action; magazine-fed guns ring when nearly empty.
-		if not whole and not launcher and not spaced:
+		# A gun that loads itself has an action; magazine-fed guns ring when nearly
+		# empty.
+		if not launcher and key not in ["m40", "m870"]:
 			var mech := view.get_node_or_null("GunshotMech") as AudioStreamPlayer
 			_check(mech != null and mech.stream != null, "%s has a mechanical layer" % view.name)
 		# A gun borrowing another's sound until its own is approved

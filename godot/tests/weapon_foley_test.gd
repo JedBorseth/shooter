@@ -64,21 +64,17 @@ func _check_files() -> void:
 		for event: String in need[weapon]:
 			var path := "res://assets/audio/weapons/%s/foley/%s_1.ogg" % [weapon, event]
 			_check(ResourceLoader.exists(path), "%s has a %s recording" % [weapon, event])
-	for shared in [
-		"ads_in",
-		"ads_out",
-		"draw",
-		"holster",
-		"inspect",
-		"pouch",
-		"breath_hold",
-		"sprint_in",
-		"sprint_out",
-		"pin",
-		"spoon"
-	]:
+	for shared in ["ads_in", "ads_out", "breath_hold", "sprint_in", "sprint_out", "pin", "spoon"]:
 		var path := "res://assets/audio/foley/%s_1.ogg" % shared
 		_check(ResourceLoader.exists(path), "the shared %s layer exists" % shared)
+	# Drawing, holstering and turning over a gun sound like that kind of gun.
+	for kind in ["rifle", "smg", "lmg", "shotgun", "sniper", "pistol", "launcher"]:
+		for event in ["draw", "holster", "inspect"]:
+			var path := "res://assets/audio/foley/%s_%s_1.ogg" % [event, kind]
+			_check(ResourceLoader.exists(path), "a %s has its own %s" % [kind, event])
+	for kind in ["rifle", "smg", "lmg", "pistol"]:
+		var path := "res://assets/audio/foley/pouch_%s_1.ogg" % kind
+		_check(ResourceLoader.exists(path), "a %s magazine has its own pouch" % kind)
 
 
 func _reload_case(weapon: String, empty: bool) -> void:
