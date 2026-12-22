@@ -1,9 +1,11 @@
 //! Small helpers for building sound variations from numbered files.
 
 use godot::classes::audio_stream_player_3d::AttenuationModel;
+use std::cell::RefCell;
+
 use godot::classes::{
-    AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer, Node,
-    Node3D, ResourceLoader,
+    AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, AudioStreamRandomizer,
+    Engine, GDScript, Node, Node3D, ResourceLoader,
 };
 use godot::prelude::*;
 
@@ -21,20 +23,44 @@ pub const TAIL_VOICES: i32 = 8;
 /// Voices for the close layer of a four-space gun (its first ~50 ms).
 pub const CLOSE_VOICES: i32 = 6;
 
-/// Waits for the sound being mixed right now, if any. Called once a frame, just
-/// before the engine frees what the mixer may have been reading.
-///
-/// Godot 4.7 replaces a playing sound's bus and volume while it mixes, and
-/// frees the old ones two frames later without asking whether the mixing
-/// thread is done with them (godotengine/godot#124217). A mixing thread held up
-/// for those two frames reads freed memory, and the game dies in
-/// `AudioServer::_mix_step`. Every audio driver mixes with this lock held, so
-/// once a frame has had the lock, no mix that began before it is still running.
-/// Remove this when the engine waits by itself.
-pub fn wait_for_mixer() {
-    let mut server = AudioServer::singleton();
-    server.lock();
-    server.unlock();
+/// The script that waits for the mixer on a thread of its own. It is GDScript
+/// because this library only calls the engine from the main thread.
+const FENCE_SCRIPT: &str = "res://scripts/mixer_fence.gd";
+
+thread_local! {
+    static FENCE: RefCell<Option<Gd<RefCounted>>> = const { RefCell::new(None) };
+}
+
+/// Keeps the engine from freeing what the audio mixer is still reading
+/// (`godot/scripts/mixer_fence.gd` says why and how). Called once a frame, just
+/// before the engine's cleanup.
+pub fn fence_mixer() {
+    if Engine::singleton().is_editor_hint() {
+        return;
+    }
+    let fence = FENCE.with_borrow_mut(|fence| {
+        if fence.is_none() {
+            *fence = try_load::<GDScript>(FENCE_SCRIPT)
+                .ok()
+                .and_then(|mut script| script.try_instantiate(&[]).ok())
+                .and_then(|made| made.try_to().ok());
+        }
+        fence.clone()
+    });
+    match fence {
+        Some(mut fence) => {
+            fence.call("frame", &[]);
+        }
+        // Without the script, wait here: dearer, and as safe.
+        None => with_mixer_held(|_| ()),
+    }
+}
+
+/// Ends the fence's thread, before the audio server goes.
+pub fn stop_mixer_fence() {
+    if let Some(mut fence) = FENCE.take() {
+        fence.call("stop", &[]);
+    }
 }
 
 /// Runs `change` with the mixer kept out: for adding a bus, which the engine

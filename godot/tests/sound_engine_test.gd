@@ -258,9 +258,9 @@ func _check_information(level: Node3D, player: FpsPlayer, env: AudioEnvironment)
 	remote.queue_free()
 
 
-## No frame passes while a mix is in progress: the engine frees a sound's old
-## bus and volumes two frames after replacing them, whether or not the mixer is
-## done reading them (`audio::wait_for_mixer`). A thread holds the lock every
+## A mix never spans a whole frame: the engine frees a sound's old bus and
+## volumes at the end of the frame after it replaces them, whether or not the
+## mixer is done reading them (`MixerFence`). A thread holds the lock every
 ## driver mixes under, for as long as a mixer the system will not run.
 func _check_mixer_wait() -> void:
 	var held := Semaphore.new()
@@ -280,8 +280,9 @@ func _check_mixer_wait() -> void:
 		await process_frame
 		frames += 1
 	thread.wait_to_finish()
-	# The frame the lock is taken in may still finish.
-	_check(frames <= 1, "frames wait for the mixer: %d passed while it was held" % frames)
+	# The frame the lock is taken in ends, and the next one waits before the
+	# engine's cleanup.
+	_check(frames <= 2, "frames wait for the mixer: %d passed while it was held" % frames)
 
 
 ## `remote` sprints past, 8 m away: the buses its steps play on, each with their
