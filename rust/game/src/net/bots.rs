@@ -124,7 +124,7 @@ const DEFEND_CHASE: f32 = 18.0;
 /// above the floor, in metres, and seconds of each burst and of the pause
 /// after it.
 const SUPPRESS_HEIGHT: f32 = 1.0;
-const SUPPRESS_BURST: (f32, f32) = (0.45, 0.8);
+const SUPPRESS_BURST: (f32, f32) = (0.7, 0.4);
 /// An attacker chases an enemy it lost sight of only this close to itself.
 const ATTACK_CHASE: f32 = 12.0;
 /// Objectives farther than this get a detour through the middle of the map,
@@ -192,6 +192,17 @@ const SPOT_EDGE: f32 = 0.6;
 /// looked along, and how near something in the way counts, in metres.
 const COVER_WAYS: usize = 8;
 const COVER_NEAR: f32 = 2.5;
+/// How far from a watched point someone at it may stand, in metres (the
+/// charge's defuser).
+const AROUND_REACH: f32 = 1.3;
+
+/// The points `reach` metres from `from` in [`COVER_WAYS`] level directions.
+fn ways_out(from: Vector3, reach: f32) -> impl Iterator<Item = Vector3> {
+    (0..COVER_WAYS).map(move |i| {
+        let (sin, cos) = fmath::sin_cos(i as f32 / COVER_WAYS as f32 * std::f32::consts::TAU);
+        from + Vector3::new(cos, 0.0, sin) * reach
+    })
+}
 
 /// What the server wants a bot to go for (Hardpoint, Domination, and
 /// Search and Destroy).
@@ -484,15 +495,19 @@ impl BotNavigation {
 
     /// Which of `points` a player walking from `at` can get to and see a
     /// chest-high mark at `at` from, moved onto the mesh, and how much cover
-    /// each has: the share of the ways out from it that something chest high
-    /// blocks within [`COVER_NEAR`] metres.
+    /// each has (the share of the ways out from it that something chest high
+    /// blocks within [`COVER_NEAR`] metres) and how much it sees of the places
+    /// round `at` someone could stand at it, [`AROUND_REACH`] metres out.
     pub fn watching_spots(
         &mut self,
         points: &[Vec3],
         at: Vec3,
         space: &mut Gd<PhysicsDirectSpaceState3D>,
-    ) -> Vec<(Vec3, f32)> {
+    ) -> Vec<(Vec3, f32, f32)> {
         let mark = to_godot(at + Vec3::Y);
+        let around: Vec<Vector3> = ways_out(mark, AROUND_REACH)
+            .filter(|p| clear_line(space, mark, *p))
+            .collect();
         points
             .iter()
             .map(|p| self.closest_point(to_godot(*p)))
@@ -506,16 +521,14 @@ impl BotNavigation {
                     .is_some_and(|end| end.distance_to(*spot) < 0.6)
             })
             .map(|spot| {
+                let eye = spot + Vector3::UP * 1.5;
                 let chest = spot + Vector3::UP * 1.1;
-                let blocked = (0..COVER_WAYS)
-                    .filter(|i| {
-                        let (sin, cos) =
-                            fmath::sin_cos(*i as f32 / COVER_WAYS as f32 * std::f32::consts::TAU);
-                        let out = chest + Vector3::new(cos, 0.0, sin) * COVER_NEAR;
-                        !clear_line(space, chest, out)
-                    })
+                let blocked = ways_out(chest, COVER_NEAR)
+                    .filter(|out| !clear_line(space, chest, *out))
                     .count();
-                (to_sim(spot), blocked as f32 / COVER_WAYS as f32)
+                let seen = around.iter().filter(|p| clear_line(space, eye, **p));
+                let seen = seen.count() as f32 / around.len().max(1) as f32;
+                (to_sim(spot), blocked as f32 / COVER_WAYS as f32, seen)
             })
             .collect()
     }
@@ -2121,8 +2134,8 @@ impl BotBrain {
         {
             return;
         }
-        // A sweep across the charge, as wide as the player round it.
-        let sway = fmath::sin_cos(world.tick as f32 * TICK_DT * 5.0).0 * 0.6;
+        // A sweep across the charge and whoever stands at either side of it.
+        let sway = fmath::sin_cos(world.tick as f32 * TICK_DT * 4.0).0 * AROUND_REACH;
         let distance = eye.distance_to(mark).max(1.0);
         let view = look::bearing(to_sim(eye), to_sim(mark)) + Vec2::new(sway / distance, 0.0);
         self.look = bot::turn_toward(look_before, view, skill.turn_rate, TICK_DT);
@@ -2142,7 +2155,8 @@ impl BotBrain {
         want.fire = tick < self.burst_until;
     }
 
-    /// Stands guard at a held spot: crouched now and then, turning toward a
+    /// Stands guard at a held spot: crouched now and then (never while it has
+    /// something to watch, which it might not see from there), turning toward a
     /// shot, a teammate's killer, or something heard, and otherwise looking
     /// around slowly: at what the spot is there to watch and the way in to it,
     /// if the objective says. Reloads while nothing happens.
@@ -2193,7 +2207,8 @@ impl BotBrain {
                 && u32::from(weapon.magazine) * 2 < u32::from(weapon.id.def().magazine);
         }
         self.look = bot::turn_toward(self.look, goal_view, skill.turn_rate * 0.4, TICK_DT);
-        want.crouch = rng::unit(self.seed, tick / (TICK_RATE * 6)) < 0.4;
+        // Not where crouching would lose sight of what it is there to watch.
+        want.crouch = watch.is_none() && rng::unit(self.seed, tick / (TICK_RATE * 6)) < 0.4;
     }
 
     /// Somewhere to go: the enemy's side half the time, anywhere otherwise.

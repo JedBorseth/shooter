@@ -254,31 +254,38 @@ pub fn guard_ring(at: Vec3) -> Vec<Vec3> {
 
 const GUARD_WAYS: usize = 16;
 
-/// What a spot's angle on the charge is worth next to its cover
+/// What a spot's angle on the charge is worth next to its cover and its view
 /// ([`guard_posts`]): crossed angles matter more than a wall at your back.
 const CROSSED_WEIGHT: f32 = 1.5;
 
 /// The `count` spots the attackers hold a charge at `at` from, best first.
-/// `spots` are places that see it, each with how much cover it has (0 to 1).
-/// Each one taken is well covered and looks at the charge across the ones
-/// before it, so an enemy facing one shows their side to another.
+/// `spots` are places that see it, each with how much cover it has and how
+/// much it sees of the places a defuser could stand (0 to 1 each). Each one
+/// taken is well covered, leaves a defuser little to hide behind, and looks at
+/// the charge across the ones before it, so an enemy facing one shows their
+/// side to another.
 /// `round_seed` varies the picks from round to round.
-pub fn guard_posts(at: Vec3, spots: &[(Vec3, f32)], count: usize, round_seed: u32) -> Vec<Vec3> {
+pub fn guard_posts(
+    at: Vec3,
+    spots: &[(Vec3, f32, f32)],
+    count: usize,
+    round_seed: u32,
+) -> Vec<Vec3> {
     let way = |p: Vec3| Vec3::new(p.x - at.x, 0.0, p.z - at.z).normalize_or_zero();
     let mut posts: Vec<Vec3> = Vec::new();
     while posts.len() < count {
         let best = spots
             .iter()
             .enumerate()
-            .filter(|(_, (p, _))| !posts.contains(p))
-            .map(|(i, (p, cover))| {
+            .filter(|(_, (p, ..))| !posts.contains(p))
+            .map(|(i, (p, cover, view))| {
                 // 1 at a right angle or more to every post taken, 0 beside one.
                 let crossed = posts
                     .iter()
                     .map(|q| (1.0 - way(*q).dot(way(*p))).min(1.0))
                     .fold(1.0, f32::min);
                 let luck = rng::unit(round_seed, 70 + i as u32) * 0.3;
-                (*p, cover + crossed * CROSSED_WEIGHT + luck)
+                (*p, cover + view + crossed * CROSSED_WEIGHT + luck)
             })
             .max_by(|a, b| a.1.total_cmp(&b.1));
         let Some((spot, _)) = best else {
@@ -415,7 +422,10 @@ mod tests {
         let spots: Vec<Vec3> = (0..4).map(|id| guard_point(at, id, 9)).collect();
         for spot in &spots {
             let d = spot.distance(at);
-            assert!((GUARD_RING.0 - 1e-3..=GUARD_RING.1 + 1e-3).contains(&d), "{d}");
+            assert!(
+                (GUARD_RING.0 - 1e-3..=GUARD_RING.1 + 1e-3).contains(&d),
+                "{d}"
+            );
         }
         assert!(spots[0].distance(spots[1]) > 0.5, "each has its own");
         assert_eq!(guard_point(at, 2, 9), spots[2], "and keeps it");
@@ -427,9 +437,12 @@ mod tests {
         let ring = guard_ring(at);
         for p in &ring {
             let d = p.distance(at);
-            assert!((GUARD_RING.0 - 1e-3..=GUARD_RING.1 + 1e-3).contains(&d), "{d}");
+            assert!(
+                (GUARD_RING.0 - 1e-3..=GUARD_RING.1 + 1e-3).contains(&d),
+                "{d}"
+            );
         }
-        let open: Vec<(Vec3, f32)> = ring.iter().map(|p| (*p, 0.0)).collect();
+        let open: Vec<(Vec3, f32, f32)> = ring.iter().map(|p| (*p, 0.0, 1.0)).collect();
         for seed in 0..20 {
             let posts = guard_posts(at, &open, 3, seed);
             assert_eq!(posts.len(), 3);
@@ -441,8 +454,14 @@ mod tests {
             }
         }
         // Of two on the same side, the one behind cover.
-        let spots = [(at + Vec3::X * 8.0, 0.1), (at + Vec3::X * 9.0, 0.8)];
+        let spots = [
+            (at + Vec3::X * 8.0, 0.1, 1.0),
+            (at + Vec3::X * 9.0, 0.8, 1.0),
+        ];
         assert_eq!(guard_posts(at, &spots, 1, 4), vec![spots[1].0]);
+        // And not one a defuser could hide from.
+        let blind = [(spots[0].0, 0.5, 1.0), (spots[1].0, 0.5, 0.2)];
+        assert_eq!(guard_posts(at, &blind, 1, 4), vec![blind[0].0]);
         assert_eq!(guard_posts(at, &spots, 4, 4).len(), 2, "no spot twice");
         assert!(guard_posts(at, &[], 2, 4).is_empty());
     }

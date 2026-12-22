@@ -265,13 +265,15 @@ See [domination.md](domination.md).
   They frag enemies within 9.75 m of their site (`bot_sd_grenade`).
 - The nearest attacker fetches a dropped charge.
 - Once it is planted each living attacker holds its own post 6 to 18 m from
-  it (`guard_ring`, `guard_posts`): a spot that sees the charge, with cover
-  near it, on a different angle from the others' posts, so whoever faces one
-  shows their side to another. It looks at the charge and at the way the
+  it (`guard_ring`, `guard_posts`): a spot that sees the charge and the
+  places round it a defuser could stand, with cover near it, on a different
+  angle from the others' posts, so whoever faces one shows their side to
+  another. It looks at the charge and at the way the
   defenders come by turns, turns to where a teammate was just killed from,
   reloads when nothing happens, and leaves the post by 5 m at most
-  (`GUARD_LEASH`). When smoke hides the charge it fires bursts into it at
-  chest height, as players check for a defuse they cannot see.
+  (`GUARD_LEASH`). When smoke hides the charge it sweeps bursts through it at
+  chest height, as players do for a defuse they cannot see. Once no time is
+  left to defuse, the attackers leave the blast.
 - The defenders gather 14 m short of a planted charge and go in together, or
   with whoever is there once 19.5 s of fuse are left (`retake_now`): the
   nearest runs to defuse it and the others hunt round it. Two or more down

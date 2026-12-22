@@ -1108,6 +1108,12 @@ impl NetServer {
         d
     }
 
+    /// Where smoke hangs now, oldest first (tests, the bot bench).
+    #[func]
+    fn smoke_positions(&self) -> PackedVector3Array {
+        self.smokes.iter().map(|s| to_godot(s.at)).collect()
+    }
+
     /// Debug: moves a player's feet to `position` (tests).
     #[func]
     fn debug_teleport(&mut self, id: i32, position: Vector3) {
@@ -4724,6 +4730,17 @@ impl NetServer {
                     }
                     ChargeState::Dropped { at } if fetcher == Some(id) => {
                         BotObjective::run(to_godot(at))
+                    }
+                    // Nobody has time left to defuse it: out of the blast.
+                    ChargeState::Planted { .. }
+                        if charge.using.is_none()
+                            && !snd_bots::can_defuse(
+                                0.0,
+                                round.time_left,
+                                self.snd_rules.defuse_time,
+                            ) =>
+                    {
+                        BotObjective::run(to_godot(attack_side))
                     }
                     // After the plant: hold a post off the charge that sees
                     // it, eyes on it and on the way the defenders come, and
