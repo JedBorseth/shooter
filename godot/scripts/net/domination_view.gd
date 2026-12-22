@@ -108,7 +108,7 @@ func _info() -> Dictionary:
 	var match_info := client.match_info()
 	if match_info.mode != "dom":
 		return {}
-	var info := client.domination_info()
+	var info := MatchState.domination(client)
 	if (info.flags as Array).is_empty():
 		return {}
 	info["phase"] = match_info.phase

@@ -680,6 +680,8 @@ func _show_controller_status() -> void:
 	elif Settings.uses_controller():
 		_controller_status.text = (
 			"No controller connected. Connect one, or set Input device" + " to Keyboard & mouse."
+			if Settings.input_device == Settings.InputDevice.CONTROLLER
+			else "No controller connected. Connect one, or press a key to play with the keyboard."
 		)
 	else:
 		_controller_status.text = "No controller connected. Connect one anytime."
@@ -688,7 +690,11 @@ func _show_controller_status() -> void:
 func _add_input_option(section: VBoxContainer) -> void:
 	_input_option = OptionButton.new()
 	_input_option.name = "InputDevice"
-	for i in Settings.INPUT_DEVICES.size():
+	for i: int in [
+		Settings.InputDevice.AUTO,
+		Settings.InputDevice.KEYBOARD_MOUSE,
+		Settings.InputDevice.CONTROLLER
+	]:
 		_input_option.add_item(Settings.INPUT_DEVICES[i], i)
 	_input_option.item_selected.connect(
 		func(index: int) -> void:
@@ -952,8 +958,10 @@ func _sync_controls() -> void:
 	_input_option.select(_input_option.get_item_index(Settings.input_device))
 	_sync_bindings_face()
 	var controller := Settings.uses_controller()
-	_show_lock(_mouse_heading, _mouse_rows, controller)
-	_show_lock(_controller_heading, _controller_rows, not controller)
+	# Under Automatic either can play next, so both can be set up.
+	var picked := Settings.input_device != Settings.InputDevice.AUTO
+	_show_lock(_mouse_heading, _mouse_rows, picked and controller)
+	_show_lock(_controller_heading, _controller_rows, picked and not controller)
 	_show_controller_status()
 	_fps_option.select(_fps_option.get_item_index(Settings.max_fps))
 	_quality_option.select(_quality_option.get_item_index(Settings.graphics_quality))

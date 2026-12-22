@@ -8,7 +8,9 @@ extends SceneTree
 ##   seconds, instead of making every later shot arrive late;
 ## - the player is not pulled back: every input the client played is run.
 ##
-## A client that freezes instead must recover the same way.
+## A client that freezes instead must recover the same way, and a network that
+## drops everything for a moment must not leave the other players drawn further
+## in the past than the server rewinds.
 ## Freezing a process takes `kill`, so Windows skips the test.
 ## Run from the repo root: godot --headless --path godot --script res://tests/server_stall_test.gd
 
@@ -19,6 +21,10 @@ const JOIN_SECONDS := 90.0
 ## then be.
 const DRAIN_SECONDS := 2.0
 const DRAIN_SLACK := 6
+## The furthest in the past other players may be drawn (ms, `MAX_DELAY`), and
+## the furthest two seconds after an outage on this link.
+const LONGEST_VIEW_DELAY := 121.0
+const SETTLED_VIEW_DELAY := 100.0
 
 ## A port per process, so test runs in parallel on one machine don't meet.
 var _port := 30000 + OS.get_process_id() % 20000
@@ -79,7 +85,37 @@ func _run() -> void:
 	var after := await _standing(0.5)
 	_check(after <= usual + DRAIN_SLACK, "a frozen game leaves no backlog, %d inputs" % after)
 	await _long_freeze()
+	for outage: float in [0.2, 0.4, 1.0]:
+		await _outage(outage)
 	_finish()
+
+
+## The network drops every packet for `seconds`.
+func _outage(seconds: float) -> void:
+	var loss := _client.loss_percent
+	_client.loss_percent = 100.0
+	await _seconds(seconds)
+	_client.loss_percent = loss
+	var longest := 0.0
+	var settled := INF
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 2500:
+		await physics_frame
+		var delay := float(_client.stats().interp_delay_ms)
+		longest = maxf(longest, delay)
+		if Time.get_ticks_msec() - from > 2000:
+			settled = minf(settled, delay)
+	print(
+		"server stall: %.1f s outage, view delay %.0f, then %.0f ms" % [seconds, longest, settled]
+	)
+	_check(
+		longest < LONGEST_VIEW_DELAY,
+		"%.1f s outage: others stay inside the rewind, %.0f ms back" % [seconds, longest]
+	)
+	_check(
+		settled < SETTLED_VIEW_DELAY,
+		"%.1f s outage: and are back within two seconds, %.0f ms back" % [seconds, settled]
+	)
 
 
 ## This game freezes for longer than the second of snapshots both ends keep,

@@ -3,9 +3,9 @@ extends RefCounted
 ## Load it with `preload`; everything here is static.
 
 ## The file's version, under [file]. A file without one is from before 2.
-const VERSION := 2
+const VERSION := 3
 
-## Defaults that have changed, with the old one: a file from before the change
+## Defaults that changed in version 2, with the old one: a file from before the change
 ## holds the old default whether or not the player ever looked at it, so it
 ## moves to the new one.
 const OLD_DEFAULTS := {
@@ -28,7 +28,12 @@ static func stamp(config: ConfigFile) -> void:
 static func apply(settings: Node, config: ConfigFile) -> void:
 	_sensitivity(settings, config)
 	var version: Variant = config.get_value("file", "version", 0)
-	if version is int and version >= VERSION:
+	var from: int = version if version is int else 0
+	if from < 3:
+		# Before Automatic, a controller found plugged in at the first launch
+		# was saved as if the player had picked it.
+		settings.input_device = settings.InputDevice.AUTO
+	if from >= 2:
 		return
 	for key: StringName in OLD_DEFAULTS:
 		if settings.get(key) == OLD_DEFAULTS[key]:

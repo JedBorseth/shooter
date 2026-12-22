@@ -220,9 +220,12 @@ pub fn staging_point(site: &Site, from: Vec3) -> Vec3 {
 }
 
 /// How far from the planted charge attackers hold their spots, in metres:
-/// off it, so one grenade or push does not take them all, and close enough
-/// to stop a defuse.
-pub const GUARD_RING: (f32, f32) = (5.0, 10.0);
+/// off it, so one grenade or push does not take them all, behind the cover
+/// round the site, and close enough to stop a defuse.
+pub const GUARD_RING: (f32, f32) = (6.0, 18.0);
+/// How far from its spot an attacker holding the charge follows an enemy it
+/// lost sight of, in metres: it holds its angle and lets them come.
+pub const GUARD_LEASH: f32 = 5.0;
 
 /// Where attacker `id` holds after the plant: its own spot on the ring around
 /// the charge at `at`, the same one for the whole fuse.
@@ -233,32 +236,64 @@ pub fn guard_point(at: Vec3, id: u8, round_seed: u32) -> Vec3 {
     at + Vec3::new(cos * reach, 0.0, sin * reach)
 }
 
-/// Points on the ring round a charge planted at `at` to try as spots to hold
-/// it from: [`GUARD_TRIES`] of them, going round it twice, near and far.
+/// Points round a charge planted at `at` to try as spots to hold it from:
+/// [`GUARD_WAYS`] ways out from it at three distances.
 pub fn guard_ring(at: Vec3) -> Vec<Vec3> {
-    let turns = GUARD_TRIES / 2;
-    (0..GUARD_TRIES)
-        .map(|i| {
-            let angle = i as f32 / turns as f32 * std::f32::consts::TAU;
-            let (sin, cos) = fmath::sin_cos(angle);
-            let reach = if i < turns {
-                GUARD_RING.1
-            } else {
-                GUARD_RING.0 + 1.0
-            };
-            at + Vec3::new(cos * reach, 0.0, sin * reach)
+    let middle = (GUARD_RING.0 + GUARD_RING.1) * 0.5;
+    [GUARD_RING.1, middle, GUARD_RING.0]
+        .into_iter()
+        .flat_map(|reach| {
+            (0..GUARD_WAYS).map(move |i| {
+                let angle = i as f32 / GUARD_WAYS as f32 * std::f32::consts::TAU;
+                let (sin, cos) = fmath::sin_cos(angle);
+                at + Vec3::new(cos * reach, 0.0, sin * reach)
+            })
         })
         .collect()
 }
 
-const GUARD_TRIES: usize = 24;
+const GUARD_WAYS: usize = 16;
 
-/// Which of `count` guard spots, in order round the charge, the attackers'
-/// `index`th of `team` players holds: spread evenly round it, so they watch
-/// it from several sides, from a random start each round.
-pub fn guard_share(count: usize, index: usize, team: usize, round_seed: u32) -> usize {
-    let start = rng::hash(round_seed, 61) as usize % count.max(1);
-    (start + index * count / team.max(1)) % count.max(1)
+/// What a spot's angle on the charge is worth next to its cover and its view
+/// ([`guard_posts`]): crossed angles matter more than a wall at your back.
+const CROSSED_WEIGHT: f32 = 1.5;
+
+/// The `count` spots the attackers hold a charge at `at` from, best first.
+/// `spots` are places that see it, each with how much cover it has and how
+/// much it sees of the places a defuser could stand (0 to 1 each). Each one
+/// taken is well covered, leaves a defuser little to hide behind, and looks at
+/// the charge across the ones before it, so an enemy facing one shows their
+/// side to another.
+/// `round_seed` varies the picks from round to round.
+pub fn guard_posts(
+    at: Vec3,
+    spots: &[(Vec3, f32, f32)],
+    count: usize,
+    round_seed: u32,
+) -> Vec<Vec3> {
+    let way = |p: Vec3| Vec3::new(p.x - at.x, 0.0, p.z - at.z).normalize_or_zero();
+    let mut posts: Vec<Vec3> = Vec::new();
+    while posts.len() < count {
+        let best = spots
+            .iter()
+            .enumerate()
+            .filter(|(_, (p, ..))| !posts.contains(p))
+            .map(|(i, (p, cover, view))| {
+                // 1 at a right angle or more to every post taken, 0 beside one.
+                let crossed = posts
+                    .iter()
+                    .map(|q| (1.0 - way(*q).dot(way(*p))).min(1.0))
+                    .fold(1.0, f32::min);
+                let luck = rng::unit(round_seed, 70 + i as u32) * 0.3;
+                (*p, cover + view + crossed * CROSSED_WEIGHT + luck)
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((spot, _)) = best else {
+            break;
+        };
+        posts.push(spot);
+    }
+    posts
 }
 
 /// A bot's pace across the map, in metres a second, for telling whether it
@@ -285,6 +320,19 @@ pub const RETAKE_SPARE: f32 = 12.0;
 /// leaves no time to wait. One at a time they only feed the attackers.
 pub fn retake_now(distances: &[f32], fuse: f32, defuse_time: f32) -> bool {
     fuse <= defuse_time + RETAKE_SPARE || distances.iter().all(|d| *d <= RETAKE_GATHER)
+}
+
+/// The chance the defenders give a planted charge up rather than retake it,
+/// for how many of the attackers they are short: nearly never when level, and
+/// usually when two or more down (players then keep what they have left out of
+/// the blast).
+pub const SAVE_CHANCE: [f32; 4] = [0.0, 0.1, 0.55, 0.85];
+
+/// Whether `defenders` alive leave a charge held by `attackers` alone and
+/// save themselves, with `roll` uniform in `[0, 1)`.
+pub fn saves(defenders: usize, attackers: usize, roll: f32) -> bool {
+    let short = attackers.saturating_sub(defenders);
+    defenders > 0 && roll < SAVE_CHANCE[short.min(SAVE_CHANCE.len() - 1)]
 }
 
 #[cfg(test)]
@@ -374,28 +422,61 @@ mod tests {
         let spots: Vec<Vec3> = (0..4).map(|id| guard_point(at, id, 9)).collect();
         for spot in &spots {
             let d = spot.distance(at);
-            assert!((GUARD_RING.0..=GUARD_RING.1 + 1e-3).contains(&d), "{d}");
+            assert!(
+                (GUARD_RING.0 - 1e-3..=GUARD_RING.1 + 1e-3).contains(&d),
+                "{d}"
+            );
         }
         assert!(spots[0].distance(spots[1]) > 0.5, "each has its own");
         assert_eq!(guard_point(at, 2, 9), spots[2], "and keeps it");
     }
 
     #[test]
-    fn attackers_share_the_spots_round_the_charge() {
+    fn attackers_hold_the_charge_from_cover_on_crossed_angles() {
         let at = Vec3::new(3.0, 1.0, -2.0);
-        for p in guard_ring(at) {
+        let ring = guard_ring(at);
+        for p in &ring {
             let d = p.distance(at);
-            assert!((GUARD_RING.0..=GUARD_RING.1 + 1e-3).contains(&d), "{d}");
-        }
-        let held: Vec<usize> = (0..4).map(|i| guard_share(12, i, 4, 9)).collect();
-        for (i, a) in held.iter().enumerate() {
-            assert!(*a < 12);
             assert!(
-                held[i + 1..].iter().all(|b| a.abs_diff(*b) >= 3),
-                "{held:?}"
+                (GUARD_RING.0 - 1e-3..=GUARD_RING.1 + 1e-3).contains(&d),
+                "{d}"
             );
         }
-        assert_eq!(guard_share(1, 3, 4, 9), 0);
+        let open: Vec<(Vec3, f32, f32)> = ring.iter().map(|p| (*p, 0.0, 1.0)).collect();
+        for seed in 0..20 {
+            let posts = guard_posts(at, &open, 3, seed);
+            assert_eq!(posts.len(), 3);
+            for (i, a) in posts.iter().enumerate() {
+                for b in &posts[i + 1..] {
+                    let across = (*a - at).normalize().dot((*b - at).normalize());
+                    assert!(across < 0.4, "two posts look the same way: {across}");
+                }
+            }
+        }
+        // Of two on the same side, the one behind cover.
+        let spots = [
+            (at + Vec3::X * 8.0, 0.1, 1.0),
+            (at + Vec3::X * 9.0, 0.8, 1.0),
+        ];
+        assert_eq!(guard_posts(at, &spots, 1, 4), vec![spots[1].0]);
+        // And not one a defuser could hide from.
+        let blind = [(spots[0].0, 0.5, 1.0), (spots[1].0, 0.5, 0.2)];
+        assert_eq!(guard_posts(at, &blind, 1, 4), vec![blind[0].0]);
+        assert_eq!(guard_posts(at, &spots, 4, 4).len(), 2, "no spot twice");
+        assert!(guard_posts(at, &[], 2, 4).is_empty());
+    }
+
+    #[test]
+    fn defenders_save_only_when_outnumbered() {
+        for roll in [0.0, 0.5, 0.99] {
+            assert!(!saves(3, 3, roll), "level");
+            assert!(!saves(2, 1, roll), "ahead");
+            assert!(!saves(0, 2, roll), "nobody left to save");
+        }
+        assert!(!saves(1, 2, 0.5), "one short is a fair retake");
+        assert!(saves(1, 3, 0.5));
+        assert!(!saves(1, 3, 0.9), "now and then they try it");
+        assert!(saves(1, 4, 0.8));
     }
 
     #[test]

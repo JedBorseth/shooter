@@ -253,6 +253,12 @@ func focus_first() -> void:
 		_focus_later(button)
 
 
+## Whether the list's first class has focus, with nothing over it.
+func at_top() -> bool:
+	var first := _class_buttons.values().front() as Button
+	return first != null and first.has_focus()
+
+
 # --- Class list ------------------------------------------------------------------
 
 

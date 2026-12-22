@@ -37,7 +37,7 @@ use crate::penetration::MAX_WALLS;
 use crate::weapon::{WeaponDef, WeaponId};
 
 /// The furthest back a shot is checked, in seconds. Covers the interpolation
-/// delay (about 50 ms on a clean link, up to about 150 ms while snapshots go
+/// delay (about 50 ms on a clean link, up to 120 ms while snapshots go
 /// missing) plus a round trip of 150 to 250 ms. Shooters with a worse
 /// connection have to lead their targets by the excess, so a high ping
 /// cannot shoot players who are long gone behind cover on their own screens.
@@ -47,7 +47,7 @@ pub const MAX_REWIND_TICKS: u32 = TICK_RATE * 3 / 10;
 
 /// Seconds, beyond the round trip, that a client may draw remote players in
 /// the past: the interpolation delay (about 0.05 s on a clean link, up to
-/// about 0.15 s while snapshots go missing) and time queued before the server
+/// 0.12 s while snapshots go missing) and time queued before the server
 /// runs the input.
 pub const VIEW_SLACK: f32 = 0.25;
 /// What the shooter's connection explains about how old their view is.

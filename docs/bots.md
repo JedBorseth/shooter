@@ -263,12 +263,24 @@ See [domination.md](domination.md).
 - Defenders split over the sites. When one is clearly under attack, every
   defender guarding another site rotates to it except one anchor per site.
   They frag enemies within 9.75 m of their site (`bot_sd_grenade`).
-- The nearest attacker fetches a dropped charge. Once it is planted the
-  attackers hold spots 6 to 10 m round it that see it (`guard_ring`,
-  `guard_share`). The defenders gather 14 m short and go in together, or with
-  whoever is there once 19.5 s of fuse are left (`retake_now`): the nearest
-  runs to defuse it and the others hunt round it. With too little fuse left
-  for anyone to defuse they back off (`can_defuse`).
+- The nearest attacker fetches a dropped charge.
+- Once it is planted each living attacker holds its own post 6 to 18 m from
+  it (`guard_ring`, `guard_posts`): a spot that sees the charge and the
+  places round it a defuser could stand, with cover near it, on a different
+  angle from the others' posts, so whoever faces one shows their side to
+  another. It looks at the charge and at the way the
+  defenders come by turns, turns to where a teammate was just killed from,
+  reloads when nothing happens, and leaves the post by 5 m at most
+  (`GUARD_LEASH`). When smoke hides the charge it sweeps bursts through it at
+  chest height, as players do for a defuse they cannot see. Once no time is
+  left to defuse, the attackers leave the blast.
+- The defenders gather 14 m short of a planted charge and go in together, or
+  with whoever is there once 19.5 s of fuse are left (`retake_now`): the
+  nearest runs to defuse it and the others hunt round it. Two or more down
+  they usually save instead and stay out of the blast (`saves`: 10% one
+  down, 55% two, 85% three; settled again after each death, and never while
+  a player on their team is alive). With too little fuse left for anyone to
+  defuse they back off (`can_defuse`).
 - A bot planting or defusing pops smoke 5 m out toward the other side first.
   With an enemy about (seen in the last 5 s, or heard or on the minimap
   within 25 m), a Hard bot first fakes the plant (one time in five) or the

@@ -4,6 +4,10 @@ extends RefCounted
 ## their colours from here too, so the bar, the world, and the minimap always
 ## agree.
 ##
+## Before a match starts nobody holds anything and the clock is full, whatever
+## the server's bodies are standing on: `hardpoint` and `domination` say so for
+## every piece that shows them.
+##
 ## Load it with `preload`; everything here is static.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
@@ -22,19 +26,24 @@ static func bar(client: NetClient, player: FpsPlayer) -> Dictionary:
 	var mine := int(info.my_team)
 	if mine < 0 or scores.size() != 2:
 		return {}
-	var clock := clock_text(phase, float(info.seconds_left))
+	var clock := clock_text(
+		phase, float(info["length" if phase == "countdown" else "seconds_left"])
+	)
 	var urgent := phase == "playing" and float(info.seconds_left) < ScoreBlock.URGENT_SECONDS
 	var quiet := false
 	var objective := {}
-	if phase == "playing":
+	var before := not started(phase)
+	if before:
+		scores = PackedInt32Array([0, 0])
+	if phase in ["playing", "countdown"]:
 		match String(info.mode):
 			"hardpoint":
-				objective = _hill(client.hardpoint_info())
+				objective = _hill(hardpoint(client), before)
 			"dom":
-				objective = _flags(client.domination_info(), player)
+				objective = _flags(domination(client), player)
 				if not objective.is_empty():
 					objective.half = int(info.half)
-			"snd":
+			"snd" when not before:
 				var round := client.round_info()
 				# The round's own clock, and red only while it can run out.
 				if String(round.phase) != "":
@@ -65,8 +74,6 @@ static func clock_text(phase: String, seconds_left: float) -> String:
 	match phase:
 		"lobby":
 			return "WARM-UP"
-		"countdown":
-			return "0:00"
 		"ended":
 			return ""
 	return minutes(seconds_left)
@@ -77,17 +84,35 @@ static func minutes(seconds_left: float) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
+## Whether the match is under way, or over: only then does anyone hold
+## anything.
+static func started(phase: String) -> bool:
+	return phase in ["playing", "ended"]
+
+
 # --- Hardpoint -------------------------------------------------------------------
 
 
-static func _hill(info: Dictionary) -> Dictionary:
+## `NetClient.hardpoint_info`, with the hill nobody's before the match.
+static func hardpoint(client: NetClient) -> Dictionary:
+	var info := client.hardpoint_info()
+	if not started(String(client.match_info().phase)):
+		info.holder = "neutral"
+		info.live = false
+		info.seconds_to_move = -1.0
+	return info
+
+
+static func _hill(info: Dictionary, before: bool) -> Dictionary:
 	var zones: Array = info.get("zones", [])
 	if zones.is_empty() or int(info.active) >= zones.size():
 		return {}
 	var left := float(info.seconds_to_move)
 	var live := bool(info.live)
 	var words := ""
-	if not live:
+	if before:
+		words = "FIRST: %s" % String((zones[int(info.active)] as Dictionary).name).to_upper()
+	elif not live:
 		words = "OPENS IN"
 	elif hill_moving(info):
 		words = "NEXT: %s" % String((zones[int(info.next)] as Dictionary).name).to_upper()
@@ -139,6 +164,18 @@ static func _flashing() -> Color:
 
 
 # --- Domination --------------------------------------------------------------------
+
+
+## `NetClient.domination_info`, with every flag nobody's before the match.
+static func domination(client: NetClient) -> Dictionary:
+	var info := client.domination_info()
+	if not started(String(client.match_info().phase)):
+		for flag: Dictionary in info.get("flags", []):
+			flag.owner = "neutral"
+			flag.claim = "neutral"
+			flag.contested = false
+			flag.progress = 0.0
+	return info
 
 
 static func _flags(info: Dictionary, player: FpsPlayer) -> Dictionary:

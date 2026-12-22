@@ -22,6 +22,7 @@ func _run() -> void:
 	await _lost_focus()
 	await _options()
 	await _classes()
+	await _classes_in_match()
 	await _join_server()
 	await _pause_menu()
 	await _captured_mouse()
@@ -196,6 +197,42 @@ func _classes() -> void:
 	await _frames(2)
 	_check(_title.get_node_or_null("Classes") == null, "B leaves Classes")
 	_check(_focused() == _link("classes"), "focus returns to Classes")
+
+
+## In a match D-pad up opens the class screen, so it closes it too: straight
+## after opening it, or with the top class focused.
+func _classes_in_match() -> void:
+	var settings := root.get_node("Settings")
+	settings.call("play_with", true)
+	var menu: Control = load("res://scripts/net/match_menu.gd").new()
+	menu.client = NetClient.new()
+	var closed := []
+	menu.closed.connect(func() -> void: closed.append(true))
+	var layer := CanvasLayer.new()
+	layer.layer = 9
+	root.add_child(layer)
+	layer.add_child(menu)
+	await _frames(2)
+	var list: Array = menu.class_menu.get("_class_buttons").values()
+	(list[2] as Button).grab_focus()
+	menu.hide()
+	menu.show()
+	(list[2] as Button).grab_focus()
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(closed.size() == 1, "a second D-pad up closes the class screen it opened")
+	OS.delay_msec(700)
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(closed.size() == 1 and _focused() == list[1], "later it moves up the list")
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(closed.size() == 1 and _focused() == list[0], "to the top class")
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(closed.size() == 2, "and from there it closes the screen")
+	var client: NetClient = menu.client
+	layer.queue_free()
+	await _frames(2)
+	client.free()
+	settings.call("play_with", false)
+	_link("classes").grab_focus()
 
 
 func _join_server() -> void:

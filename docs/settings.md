@@ -20,7 +20,7 @@ saving, and the ranges.
 
 | Setting | Values (default) | What it does | Call of Duty |
 | --- | --- | --- | --- |
-| Input device | Keyboard & mouse, Controller (the controller if one is connected at first launch) | The device that plays; the other is locked out of play | CoD takes both at once; locking is a project decision |
+| Input device | Automatic, Keyboard & mouse, Controller (Automatic) | The device that plays, one at a time. Automatic follows the one being used; picking one locks the other out of play | CoD on PC has one input device at a time, picked in the menus (Aiming Input Device in Black Ops 6). Following the one in use is ours |
 | Sprint | Toggle, Hold (Toggle) | Toggle: a press starts it. Hold: it lasts while the button is down, and picks up again by itself after a shot or a corner | Sprint/Tactical Sprint Behavior |
 | Crouch | Toggle, Hold (Toggle) | Hold: down while the button is, and it never drops to prone (prone has its own key) | Crouch Behavior |
 | Aim down sights | Hold, Toggle (Hold) | Toggle: each press raises or lowers the sights; a sprint, a weapon switch, and death lower them | Aim Down Sight Behavior |
@@ -53,12 +53,28 @@ server, prediction, and the movement rules are the same for everyone.
 The device that plays has the gameplay actions; the other device's bindings
 are taken off them, so it cannot move, aim, or fire. Menus (`ui_*`) and a few
 shared actions (pause, chat, team chat) take both, so
-either device can always reach the menu. A short notice at the top of the
-screen says when a controller connects or disconnects, and when someone plays
-with the locked-out device (`godot/scripts/ui/input_notice.gd`). In play,
-prompts follow the device that plays; menu footers follow the device used
-last. Locking one device out keeps aim assist with controllers and stops a
-bumped mouse or controller from taking over.
+either device can always reach the menu.
+
+Automatic, the default, follows the device being used
+(`godot/scripts/ui/input_notice.gd`):
+
+- **In a menu** any press hands play to that device: start a match with the
+  mouse and the mouse plays it, whatever else is plugged in.
+- **In a match** a button, trigger, key, or click hands play over once the
+  other device has been idle for a second with nothing held down, and that
+  first press counts. A stick never does, however far it leans, nor does
+  moving the mouse. So a drifting or knocked controller cannot take a mouse
+  player's fight, and a bumped mouse cannot take a controller player's.
+  Call of Duty is [reported](https://sportskeeda.com/esports/how-play-warzone-2-using-controller-pc)
+  to hold the device for the whole match; ours lets go of an idle one, so a
+  player who starts on the wrong device is never stuck with it.
+- **Aim assist** goes with the device that plays: on with the controller, off
+  the moment a key or click takes over.
+
+A short notice low in the middle of the screen, clear of the match bar and the
+crosshair, says when a controller connects or disconnects, and when someone
+plays with a device they locked out. In play, prompts follow the device that
+plays; menu footers follow the device used last.
 
 ### Aim assist
 
