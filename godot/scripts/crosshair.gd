@@ -1,23 +1,33 @@
 extends Control
-## Dynamic crosshair and hit marker, drawn at the centre of the screen, as
-## Black Ops 3 draws them. The crosshair is four short white ticks whose gap
-## tracks the weapon's real spread cone; it fades out when aiming. Every
-## stroke has a thin dark edge so it reads on a bright sky as well as a dark
-## wall. The hit marker is an X of four short diagonal strokes round the
-## crosshair: white for a hit, held 160 ms then fading over 80 ms, each new hit
-## restarting it a touch bigger for a moment; red for a kill, held 260 ms.
+## Dynamic crosshair and hit marker, drawn at the centre of the screen. The
+## crosshair is four short white ticks whose gap tracks the weapon's real
+## spread cone; it fades out when aiming. Every stroke has a thin dark edge so
+## it reads on a bright sky as well as a dark wall.
+##
+## The hit marker is an X of four short diagonal strokes round the crosshair,
+## and says three things apart from each other in colour and in shape, so it
+## reads without seeing colour too:
+## - a hit is thin and white;
+## - a headshot is yellow, heavier, and has a dot over it;
+## - a kill is red and longer, with the dot over it when it was a headshot.
 
 const Redraw := preload("res://scripts/ui/redraw.gd")
-const EDGE := Color(0, 0, 0, 0.5)
+const EDGE := Color(0, 0, 0, 0.55)
+const HIT := Color.WHITE
+const HEADSHOT := Color("ffd028")
 const KILL := Color("ff3a2c")
 const ENEMY := Color(1.0, 0.3, 0.25)
-## Hit marker: hold, fade, the kill's hold, and the strokes' inner radius and
-## length.
+## Seconds a marker holds, then fades; a kill's holds longer.
 const HIT_HOLD := 0.16
 const HIT_FADE := 0.08
-const KILL_HOLD := 0.26
+const KILL_HOLD := 0.3
+## Where the strokes start from the centre, and how long they are.
 const HIT_INNER := 8.0
 const HIT_LENGTH := 10.0
+const KILL_LENGTH := 14.0
+## The headshot's dot: how far over the centre, and its radius.
+const DOT_UP := 23.0
+const DOT_R := 3.2
 
 @export var length: float = 9.0
 @export var thickness: float = 2.0
@@ -29,30 +39,27 @@ var gap: float = 8.0
 ## turns red, as Black Ops 2's does. Cold-Blooded enemies never turn it.
 var enemy := false
 var alpha: float = 1.0
-var _hit_left: float = 0.0
-var _hit_hold: float = HIT_HOLD
-var _hit_color: Color = Color.WHITE
+
+var _killed := false
+var _headshot := false
+var _hit_left := 0.0
 ## How long ago the last hit landed, for its brief grow.
-var _hit_age: float = 1.0
-var _hit_rest: float = 1.0
-var _hit_width: float = 2.0
+var _hit_age := 1.0
 var _redraw := Redraw.new()
 
 
 func show_hit(killed: bool, headshot: bool) -> void:
-	_hit_hold = KILL_HOLD if killed else HIT_HOLD
-	_hit_left = _hit_hold + HIT_FADE
-	_hit_color = KILL if killed else Color.WHITE
-	_hit_rest = 1.15 if killed else (1.06 if headshot else 1.0)
+	_killed = killed
+	_headshot = headshot
+	_hit_left = (KILL_HOLD if killed else HIT_HOLD) + HIT_FADE
 	_hit_age = 0.0
-	_hit_width = 2.5 if killed else 2.0
 
 
 func _process(delta: float) -> void:
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	_hit_age += delta
-	var cross := [gap, alpha, enemy] if alpha > 0.01 else []
-	var hit := [_hit_left, _hit_age, _hit_rest, _hit_color] if _hit_left > 0.0 else []
+	var cross := [snappedf(gap, 0.25), enemy, snappedf(alpha, 0.01)] if alpha > 0.01 else []
+	var hit := [_hit_left, _hit_age, _killed, _headshot] if _hit_left > 0.0 else []
 	_redraw.when_changed(self, [cross, hit])
 
 
@@ -64,23 +71,26 @@ func _draw() -> void:
 		var reach := maxf(gap, min_gap)
 		for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			var from := centre + direction * reach
-			var to := from + direction * length
-			_stroke(from, to, c, edge, thickness)
+			_stroke(from, from + direction * length, c, edge, thickness)
 	if _hit_left > 0.0:
-		var fade := clampf(_hit_left / HIT_FADE, 0.0, 1.0)
-		var c := Color(_hit_color, fade)
-		var edge := Color(EDGE, EDGE.a * fade)
-		# Each new hit lands 10% bigger and settles in 60 ms.
-		var scale := _hit_rest * (1.0 + 0.1 * (1.0 - clampf(_hit_age / 0.06, 0.0, 1.0)))
-		for diagonal: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			var d := diagonal.normalized()
-			_stroke(
-				centre + d * HIT_INNER * scale,
-				centre + d * (HIT_INNER + HIT_LENGTH) * scale,
-				c,
-				edge,
-				_hit_width
-			)
+		_draw_marker(centre)
+
+
+func _draw_marker(centre: Vector2) -> void:
+	var fade := clampf(_hit_left / HIT_FADE, 0.0, 1.0)
+	var colour := KILL if _killed else (HEADSHOT if _headshot else HIT)
+	var edge := Color(EDGE, EDGE.a * fade)
+	var width := 3.0 if _killed or _headshot else 2.0
+	var reach := HIT_INNER + (KILL_LENGTH if _killed else HIT_LENGTH)
+	# Each new hit lands 10% bigger and settles in 60 ms.
+	var grow := 1.0 + 0.1 * (1.0 - clampf(_hit_age / 0.06, 0.0, 1.0))
+	for diagonal: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var d := diagonal.normalized() * grow
+		_stroke(centre + d * HIT_INNER, centre + d * reach, Color(colour, fade), edge, width)
+	if _headshot:
+		var dot := centre + Vector2(0.0, -DOT_UP * grow)
+		draw_circle(dot, DOT_R + 1.2, edge, true, -1.0, true)
+		draw_circle(dot, DOT_R, Color(HEADSHOT, fade), true, -1.0, true)
 
 
 ## A line with a one-pixel dark edge around it.

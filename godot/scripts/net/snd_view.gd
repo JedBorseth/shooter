@@ -11,7 +11,7 @@ extends Node3D
 ##   or DEFEND), held at the screen's edge when off screen; for the
 ##   attackers, a marker over the dropped charge (PICK UP) or over the
 ##   teammate carrying it (ESCORT); a line under the crosshair saying what
-##   holding interact does where we stand ("Hold [F] to plant the charge");
+##   holding interact does where we stand ("Hold [F] to plant the bomb");
 ##   and while we plant or defuse, a bar filling over the plant or defuse
 ##   time. A teammate planting or defusing shows as a smaller bar.
 ## - Calls in the middle of the screen: the charge planted, defused, dropped,
@@ -27,6 +27,7 @@ extends Node3D
 ## and reacts to `NetClient.charge_changed`.
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
+const MatchState := preload("res://scripts/net/match_state.gd")
 const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
@@ -143,6 +144,8 @@ func _process(delta: float) -> void:
 		_last_carrier = -1
 	if not running:
 		return
+	# A killcam has the screen to itself.
+	_layer.visible = not client.in_killcam()
 	var using := player != null and is_instance_valid(player) and player.is_using_charge()
 	_using_for = _using_for + delta if using else 0.0
 	_place_charge(info, delta)
@@ -219,19 +222,19 @@ func _on_charge_changed() -> void:
 				_play_sting(PLANTED_STING)
 				var site := _site_name(info, info.site)
 				_say(
-					"CHARGE PLANTED" + ("  ·  SITE %s" % site if site != "" else ""),
+					"BOMB PLANTED" + (" AT %s" % site if site != "" else ""),
 					TeamColours.enemy if not attacking else TeamColours.ally
 				)
 			"defused":
-				_say("CHARGE DEFUSED", TeamColours.of(not attacking))
+				_say("BOMB DEFUSED", TeamColours.of(not attacking))
 			"dropped":
 				if attacking and _last_status == "carried":
-					_say("CHARGE DROPPED", CHARGE)
+					_say("BOMB DROPPED", CHARGE)
 			"carried":
 				if attacking and _last_status == "dropped":
-					_say("YOU HAVE THE CHARGE" if info.carrying else "CHARGE PICKED UP", CHARGE)
+					_say("YOU HAVE THE BOMB" if info.carrying else "BOMB PICKED UP", CHARGE)
 	elif status == "carried" and carrier != _last_carrier and info.carrying and attacking:
-		_say("YOU HAVE THE CHARGE", CHARGE)
+		_say("YOU HAVE THE BOMB", CHARGE)
 	_last_status = status
 	_last_carrier = carrier
 
@@ -330,7 +333,9 @@ func _draw_overlay() -> void:
 				_mark(camera, info.position + Vector3.UP * 2.3, "", "ESCORT", TeamColours.ally)
 			)
 	var screen := get_viewport().get_visible_rect().size
-	Marks.draw_world(_overlay, camera, marks, screen, camera.global_position, not alive)
+	Marks.draw_world(
+		_overlay, camera, marks, screen, camera.global_position, not alive, MatchState.aim(player)
+	)
 	_draw_use(info, alive)
 
 
@@ -381,7 +386,7 @@ func _draw_use(info: Dictionary, alive: bool) -> void:
 		return
 	if alive and spot != "":
 		var key := Settings.prompt_key(&"interact")
-		var text := "Hold [%s] to %s the charge" % [key, "defuse" if spot == "defuse" else "plant"]
+		var text := "Hold [%s] to %s the bomb" % [key, "defuse" if spot == "defuse" else "plant"]
 		# Where and how every interact prompt draws (`hud_centre.gd`).
 		HudCentre.draw_prompt(
 			_overlay, {"text": text, "colour": UiTheme.TEXT}, centre.x, centre.y + 118.0 * ui, 19
@@ -401,34 +406,24 @@ func _draw_use(info: Dictionary, alive: bool) -> void:
 		)
 
 
-## A progress bar under the crosshair with what is happening over it, as
-## Black Ops 3's capture bar: 260 by 8 pixels on a dark rim.
+## A progress bar under the crosshair with what is happening written in it, on
+## a dark plate. Planting and defusing hold the player still, so it is the one
+## thing to watch and may sit here.
 func _draw_bar(
 	at: Vector2, label: String, progress: float, colour: Color, ui: float, scale: float
 ) -> void:
-	var size := Vector2(260, 8) * ui * scale
+	var size := Vector2(300, 32) * ui * scale
 	var rect := Rect2(at - Vector2(size.x / 2.0, 0), size)
-	_overlay.draw_rect(rect.grow(1.0), Color(0, 0, 0, 0.5))
-	_overlay.draw_rect(rect, Color(1, 1, 1, 0.15))
-	_overlay.draw_rect(Rect2(rect.position, Vector2(size.x * progress, size.y)), colour)
-	# The words on a dark tab over the bar, so they hold over the gun.
-	var words := Paint.text_width(Paint.LABEL, label, int(17 * ui * scale), 1.5 * ui)
-	var tab_h := 26.0 * ui * scale
+	_overlay.draw_rect(rect, Color(0.02, 0.026, 0.034, 0.8))
 	_overlay.draw_rect(
-		Rect2(
-			at.x - words / 2.0 - 12.0 * ui,
-			rect.position.y - 3.0 * ui - tab_h,
-			words + 24.0 * ui,
-			tab_h
-		),
-		Color(0, 0, 0, 0.6)
+		Rect2(rect.position, Vector2(size.x * progress, size.y)), Color(colour.darkened(0.45), 0.95)
 	)
+	var text_size := maxi(int(20 * ui * scale), int(16 * ui))
 	Paint.text_centred(
 		_overlay,
 		Paint.LABEL,
 		label,
-		Vector2(at.x, rect.position.y - 9.0 * ui),
-		int(17 * ui * scale),
-		UiTheme.TEXT,
-		1.5 * ui
+		Vector2(at.x, rect.get_center().y + text_size * 0.36),
+		text_size,
+		UiTheme.TEXT
 	)

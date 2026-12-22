@@ -83,20 +83,12 @@ func _run() -> void:
 	var ally := TeamColours.ally
 	var enemy := TeamColours.enemy
 	var self_colour := UiTheme.SELF
-	tdm_hud.call("add_feed_line", [[names[0], enemy], {"icon": "ak47"}, [names[1], ally]])
-	tdm_hud.call(
-		"add_feed_line", [[names[1], ally], {"icon": "", "name": "KNIFE"}, [names[0], enemy]]
-	)
-	tdm_hud.call(
-		"add_feed_line", [[names[2], ally], {"icon": "m4"}, {"headshot": true}, [names[3], enemy]]
-	)
-	tdm_hud.call(
-		"add_feed_line",
-		[[client.name_of(me), self_colour], {"icon": "m4"}, [names[3], enemy]],
-		true
-	)
+	var kills: Control = tdm_hud.get("_feed")
+	kills.add([[names[0], enemy], {"icon": "ak47"}, [names[1], ally]])
+	kills.add([[names[1], ally], {"icon": "", "name": "Knife"}, [names[0], enemy]])
+	kills.add([[names[2], ally], {"icon": "m4"}, {"headshot": true}, [names[3], enemy]])
+	kills.add([[client.name_of(me), self_colour], {"icon": "m4"}, [names[3], enemy]], true)
 	player.hit_confirmed.emit(true, false)
-	hud.show_victim(names[3], enemy)
 	feed.add_award(100, "Kill", false)
 	await _frames(10)
 	feed.add_award(100, "Kill", false)

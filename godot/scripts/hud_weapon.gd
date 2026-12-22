@@ -1,171 +1,106 @@
 extends Control
-## The weapon cluster, bottom right, as Black Ops 3 lays out its own (left of
-## the health ring, `hud_vitals.gd`): the ammo on a dark plate with a light
-## bracket edge, the magazine count big and the reserve smaller in two cells,
-## the weapon's name under it, and above it two small bordered slots for the
-## tactical and lethal grenades with their counts (a thin cross when empty).
-## The cluster is turned a little toward the screen's centre.
-##
-## Low on ammo, the magazine count turns red; with no reserve left, the
-## reserve does too; while reloading both dim.
+## The weapon cluster, bottom right: one dark plate with the tactical and lethal
+## grenades and their counts, the magazine big, and the reserve beside it, and
+## the weapon's name over it. Low on ammo the magazine turns red; with nothing
+## left in reserve, so does the reserve; both dim while reloading.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const Redraw := preload("res://scripts/ui/redraw.gd")
 
-## Room kept on the right for the health ring.
-const RING_SPACE := 146.0
-const MAG_W := 88.0
-const RESERVE_W := 78.0
-const PLATE_H := 56.0
-const SLOT := 42.0
+const PLATE := Color(0.02, 0.026, 0.034, 0.66)
+const PLATE_H := 64.0
+## Where the magazine's digits end and the reserve's start, from the right.
+const SPLIT := 74.0
+## The grenade slots, from the left.
+const SLOT_W := 52.0
 
 var player: FpsPlayer
 
-## Brightens briefly when the weapon changes, so the swap reads.
-var _flash := 0.0
-var _key := ""
+## What is drawn now: [name, magazine, reserve, low, reloading, lethals,
+## tacticals, whether the tactical is a smoke].
+var _shown: Array = []
 var _redraw := Redraw.new()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if player == null:
 		return
-	var key := player.weapon_key()
-	if key != _key:
-		_key = key
-		_flash = 1.0
-	_flash = maxf(_flash - delta * 2.5, 0.0)
-	var ammo := [player.magazine(), player.reserve(), player.low_ammo_threshold()]
-	var kit := [player.lethals(), player.tacticals(), player.tactical_key()]
-	_redraw.when_changed(
-		self, [key, player.weapon_name(), _flash, ammo, kit, player.is_reloading()]
-	)
+	var magazine := player.magazine()
+	_shown = [
+		Paint.split_weapon_name(player.weapon_key(), player.weapon_name())[0],
+		magazine,
+		player.reserve(),
+		magazine <= player.low_ammo_threshold(),
+		player.is_reloading(),
+		player.lethals(),
+		player.tacticals(),
+		player.tactical_key() == "smoke",
+	]
+	_redraw.when_changed(self, _shown)
 
 
 func _draw() -> void:
-	if player == null:
+	if _shown.is_empty():
 		return
-	var right := size.x - RING_SPACE
-	var bottom := size.y
-	# A soft shade from the screen's corner, so the name holds over a bright
-	# scene.
-	Paint.corner_shade(
-		self, Rect2(size.x - 560.0, bottom - 190.0, 600.0, 224.0), Vector2(1, 1), 0.4
+	var plate := Rect2(0.0, size.y - PLATE_H, size.x, PLATE_H)
+	draw_rect(plate, PLATE)
+	Paint.text_right(
+		self,
+		Paint.LABEL,
+		String(_shown[0]),
+		Vector2(size.x - 2.0, plate.position.y - 9.0),
+		21,
+		UiTheme.TEXT
 	)
-	draw_set_transform_matrix(Shapes.tilt(size.x, -Shapes.TILT))
-
-	var plate := Rect2(right - MAG_W - RESERVE_W, bottom - 112.0, MAG_W + RESERVE_W, PLATE_H)
-	_draw_plate(plate)
-	var magazine := player.magazine()
-	var reserve := player.reserve()
-	var low := magazine <= player.low_ammo_threshold()
-	var reloading := player.is_reloading()
-	var mag_colour := UiTheme.HARM if low else UiTheme.TEXT
-	var reserve_colour := UiTheme.HARM if reserve == 0 else Color(UiTheme.TEXT, 0.82)
-	if reloading:
-		mag_colour = Color(UiTheme.TEXT, 0.45)
-		reserve_colour = Color(UiTheme.TEXT, 0.4)
-	var baseline := plate.end.y - 12.0
-	Paint.text_centred(
+	var reserve: int = _shown[2]
+	var magazine_colour := UiTheme.HARM.lightened(0.15) if _shown[3] else UiTheme.TEXT
+	var reserve_colour := UiTheme.HARM.lightened(0.15) if reserve == 0 else UiTheme.TEXT_DIM
+	if _shown[4]:
+		magazine_colour = UiTheme.TEXT_FAINT
+		reserve_colour = UiTheme.TEXT_FAINT
+	var baseline := plate.end.y - 14.0
+	Paint.text_right(
 		self,
 		Paint.DISPLAY,
-		str(magazine),
-		Vector2(plate.position.x + MAG_W / 2.0 + 3.0, baseline + 2.0),
-		44,
-		mag_colour
+		str(_shown[1]),
+		Vector2(size.x - SPLIT, baseline),
+		50,
+		magazine_colour,
+		0.0,
+		false
 	)
-	Paint.text_centred(
+	Paint.text(
 		self,
 		Paint.DISPLAY,
 		str(reserve),
-		Vector2(plate.end.x - RESERVE_W / 2.0, baseline - 2.0),
+		Vector2(size.x - SPLIT + 12.0, baseline),
 		27,
-		reserve_colour
+		reserve_colour,
+		0.0,
+		false
 	)
-
-	_draw_name(Vector2(plate.end.x, plate.end.y + 24.0))
-	_draw_slots(Vector2(plate.end.x, plate.position.y - 6.0))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_draw_slot(Rect2(plate.position + Vector2(8, 0), Vector2(SLOT_W, PLATE_H)), true)
+	_draw_slot(Rect2(plate.position + Vector2(8 + SLOT_W, 0), Vector2(SLOT_W, PLATE_H)), false)
 
 
-## The ammo plate: dark, with its top-left corner cut, a light edge along the
-## top and the cut, and a thin divider between the two counts.
-func _draw_plate(rect: Rect2) -> void:
-	var cut := 12.0
-	var points := PackedVector2Array(
-		[
-			rect.position + Vector2(cut, 0),
-			Vector2(rect.end.x, rect.position.y),
-			rect.end,
-			Vector2(rect.position.x, rect.end.y),
-			rect.position + Vector2(0, cut),
-		]
-	)
-	draw_colored_polygon(points, Color(0, 0, 0, 0.55))
-	# A bracket: the cut and the top bright, the right side fainter.
-	var edge := PackedVector2Array(
-		[Vector2(rect.position.x, rect.end.y - 10.0), points[4], points[0], points[1]]
-	)
-	draw_polyline(edge, Color(1, 1, 1, 0.6), 1.0, true)
-	draw_line(points[1], points[2] - Vector2(0, 10.0), Color(1, 1, 1, 0.35), 1.0, true)
-	var divider := rect.position.x + MAG_W
-	draw_line(
-		Vector2(divider, rect.position.y + 9.0),
-		Vector2(divider, rect.end.y - 9.0),
-		Color(1, 1, 1, 0.35),
-		1.0,
-		true
-	)
-
-
-## The weapon's name under the plate, mixed case as Black Ops 3 writes it,
-## with its attachments after it in quieter type. It brightens on a swap.
-func _draw_name(right: Vector2) -> void:
-	var parts := Paint.split_weapon_name(_key, player.weapon_name())
-	var name := parts[0]
-	var attachment := parts[1]
-	var name_size := 19
-	var tag_size := 16
-	var tag := ("  " + attachment) if attachment != "" else ""
-	var name_w := Paint.text_width(Paint.LABEL, name, name_size)
-	var tag_w := Paint.text_width(Paint.LABEL_LIGHT, tag, tag_size)
-	var x := right.x - name_w - tag_w
-	var colour := UiTheme.TEXT.lerp(Color.WHITE, _flash)
-	Paint.text(self, Paint.LABEL, name, Vector2(x, right.y), name_size, colour)
-	if tag != "":
-		Paint.text(
-			self,
-			Paint.LABEL_LIGHT,
-			tag,
-			Vector2(x + name_w, right.y),
-			tag_size,
-			Color(UiTheme.TEXT, 0.75)
-		)
-
-
-## The tactical and lethal slots above the plate's right end: small dark
-## squares with a thin border, the grenade and its count, or a cross when
-## none are left.
-func _draw_slots(bottom_right: Vector2) -> void:
-	var lethal := Rect2(bottom_right - Vector2(SLOT, SLOT), Vector2(SLOT, SLOT))
-	var tactical := Rect2(lethal.position - Vector2(SLOT + 6.0, 0), lethal.size)
-	var frags := player.lethals()
-	var tacticals := player.tacticals()
-	for slot: Array in [[lethal, frags, false], [tactical, tacticals, true]]:
-		var rect: Rect2 = slot[0]
-		var count: int = slot[1]
-		Shapes.smooth_rect(self, rect, Color(0, 0, 0, 0.52))
-		Shapes.smooth_rect(self, rect, Color(1, 1, 1, 0.36), false, 1.0)
-		if count <= 0:
-			Shapes.empty_cross(self, rect.grow(-5.0), Color(1, 1, 1, 0.32))
-			continue
-		var centre := rect.get_center() + Vector2(-3.0, 1.0)
-		if slot[2]:
-			Paint.canister(self, centre, 26.0, UiTheme.TEXT, player.tactical_key() == "smoke")
-		else:
-			Paint.grenade(self, centre, 26.0, UiTheme.TEXT)
+## A grenade and how many are left; faint with none.
+func _draw_slot(slot: Rect2, tactical: bool) -> void:
+	var count: int = _shown[6] if tactical else _shown[5]
+	var colour := UiTheme.TEXT if count > 0 else Color(1, 1, 1, 0.2)
+	var centre := slot.get_center() + Vector2(-5.0, 0.0)
+	if tactical:
+		Paint.canister(self, centre, 27.0, colour, _shown[7])
+	else:
+		Paint.grenade(self, centre, 27.0, colour)
+	if count > 0:
 		Paint.text_right(
-			self, Paint.LABEL, str(count), rect.end - Vector2(3.0, 3.0), 13, UiTheme.TEXT
+			self,
+			Paint.LABEL,
+			str(count),
+			slot.end - Vector2(5.0, 11.0),
+			18,
+			UiTheme.TEXT,
+			0.0,
+			false
 		)

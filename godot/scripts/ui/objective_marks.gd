@@ -1,17 +1,17 @@
 extends RefCounted
-## Objective markers drawn over the world, as Black Ops 3 marks its flags,
-## zones, and bomb sites, in our own art: a pointy-topped hexagon in the
-## holder's colour with a light rim and its letter or glyph, a small pointer
-## under it toward the spot, the action word above it on a dark plate with a
-## notch, and the distance under it.
+## Objective markers drawn over the world, in Call of Duty's shape and our own
+## art: a pointy-topped hexagon in the holder's colour with its letter or
+## glyph, a small pointer under it toward the spot, the action word above it on
+## a dark plate, and the distance under it.
 ##
 ## `draw_world` places every marker of a mode together so they never pile up:
 ## off-screen markers (and ones that would sit on the HUD's corner clusters)
 ## hold to an inset rounded path with an arrow toward their spot and lose their
 ## words; markers closer than a hexagon's pitch slide apart; a farther
 ## marker whose words would cross a nearer one's drops them; and nearer
-## markers draw on top. `badge` draws the hexagon alone (the minimap and the
-## row of letters under it).
+## markers draw on top. Markers fade out round the crosshair, further out
+## while aiming, so none sits on the player being shot at. `badge` draws the
+## hexagon alone (the match bar and the minimap).
 ##
 ## Load it with `preload`; everything here is static.
 
@@ -31,18 +31,21 @@ const HOLD_BOTTOM := 670.0
 ## The hold path's squareness: 2 is an ellipse, higher hugs the edges.
 const HOLD_POWER := 4.0
 ## The HUD's corner clusters, kept clear of held markers (1600 x 900 units):
-## the minimap with its rows, the kill feed with the score block, and the
-## equipment and the ammo.
+## the minimap, the match bar, the kill feed over health, and the ammo.
 const KEEP_CLEAR: Array[Rect2] = [
-	Rect2(0, 0, 400, 262),
-	Rect2(0, 240, 250, 160),
-	Rect2(0, 560, 390, 340),
-	Rect2(1230, 520, 370, 380),
+	Rect2(0, 0, 336, 280),
+	Rect2(650, 0, 300, 138),
+	Rect2(0, 640, 380, 260),
+	Rect2(1290, 700, 310, 200),
 ]
+## The marker's words, and how far from the crosshair (900 px units) markers
+## start to fade and are gone: from the hip, and while aiming.
+const WORDS := 16
+const FADE_HIP := Vector2(110.0, 30.0)
+const FADE_AIM := Vector2(260.0, 110.0)
+## What is left of a marker right on the crosshair from the hip.
+const FADE_LEFT := 0.18
 const DISTANCE_INK := Color("d8dce0")
-## How much the minimap and the mode rows under it fall toward the screen's
-## centre (`hud_shapes.gd` TILT).
-const ROW_TILT := 0.045
 ## While dead: the death card from its KILLED BY tab down to the prompt under
 ## it, with room for a marker's pointer (1600 x 900 units, centred on the
 ## screen).
@@ -65,9 +68,16 @@ static var _boxes: Array[Rect2] = []
 ## "action" (String), "distance" (metres, -1 for none), "under" (String: a
 ## timer drawn under the hexagon in place of the distance), "progress" (0 to
 ## 1, a ring filling clockwise from the top), "progress_colour", and "alpha".
-## `eye` is where distances are measured from (sorting nearest on top).
+## `eye` is where distances are measured from (sorting nearest on top), `aim`
+## how far the player is into aiming (0 to 1).
 static func draw_world(
-	item: CanvasItem, camera: Camera3D, marks: Array, screen: Vector2, eye: Vector3, dead := false
+	item: CanvasItem,
+	camera: Camera3D,
+	marks: Array,
+	screen: Vector2,
+	eye: Vector3,
+	dead := false,
+	aim := 0.0
 ) -> void:
 	var ui := screen.y / 900.0
 	_top_taken = _top_band(item, ui)
@@ -81,8 +91,7 @@ static func draw_world(
 		entry.range = eye.distance_to(mark.world)
 		placed.append(entry)
 	placed.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.range < b.range)
-	# Quiet near the crosshair and the points popup over it, so neither is
-	# covered (Black Ops 3 fades its markers as the crosshair nears them).
+	# Gone from round the crosshair, and quiet by the points popup over it.
 	var middle := screen / 2.0
 	var popup := Rect2(middle.x - 90.0 * ui, screen.y * 0.34 - 36.0 * ui, 180.0 * ui, 70.0 * ui)
 	for entry: Dictionary in placed:
@@ -90,8 +99,9 @@ static func draw_world(
 		# From the marker's whole outline (its words reach 25 px above and
 		# below the hexagon), not only its middle.
 		var gap := (point - middle).abs() - Vector2(18.0, 40.0) * ui
-		var near := smoothstep(20.0 * ui, 70.0 * ui, maxf(gap.x, gap.y))
-		var fade := lerpf(0.35, 1.0, near)
+		var reach := FADE_HIP.lerp(FADE_AIM, aim) * ui
+		var near := smoothstep(reach.y, reach.x, maxf(gap.x, gap.y))
+		var fade := lerpf(FADE_LEFT * (1.0 - aim), 1.0, near)
 		if popup.has_point(point):
 			fade = minf(fade, 0.5)
 		# Under a centre piece that is up (the points, the READY plate), an
@@ -292,26 +302,26 @@ static func _draw_one(item: CanvasItem, entry: Dictionary, ui: float) -> void:
 			item,
 			HudPaint.LABEL,
 			action,
-			Vector2(at.x, plate.end.y - 4.0 * ui),
-			int(13 * ui),
+			Vector2(at.x, plate.end.y - 4.5 * ui),
+			int(WORDS * ui),
 			white,
-			1.0,
+			0.0,
 			false
 		)
 	var under := String(entry.get("under", ""))
 	var distance := int(entry.get("distance", -1))
-	var baseline := at + Vector2(0, r + 25.0 * ui)
+	var baseline := at + Vector2(0, r + 27.0 * ui)
 	if under != "":
 		HudPaint.text_centred(
 			item,
 			HudPaint.DISPLAY,
 			under,
 			baseline + Vector2(0, 2.0 * ui),
-			int(15 * ui),
+			int(18 * ui),
 			Color(UiTheme.HARM.lerp(Color.WHITE, 0.25), alpha)
 		)
 	elif distance >= 0:
-		_shadowed(item, "%dm" % distance, baseline, int(13 * ui), Color(DISTANCE_INK, alpha), ui)
+		_shadowed(item, "%dm" % distance, baseline, int(WORDS * ui), Color(DISTANCE_INK, alpha), ui)
 
 
 ## Text with a 2 px dark shadow, so small words hold over a bright sky.
@@ -327,9 +337,9 @@ static func _shadowed(
 
 
 static func _action_rect(action: String, at: Vector2, ui: float) -> Rect2:
-	var width := HudPaint.text_width(HudPaint.LABEL, action, int(13 * ui), 1.0)
+	var width := HudPaint.text_width(HudPaint.LABEL, action, int(WORDS * ui))
 	return Rect2(
-		at.x - width / 2.0 - 6.0 * ui, at.y - RADIUS * ui - 25.0 * ui, width + 12.0 * ui, 17.0 * ui
+		at.x - width / 2.0 - 6.0 * ui, at.y - RADIUS * ui - 29.0 * ui, width + 12.0 * ui, 21.0 * ui
 	)
 
 
@@ -455,18 +465,6 @@ static func _top_band(item: CanvasItem, ui: float) -> float:
 	return bottom
 
 
-## A mode row's plate under the minimap: solid behind its words up to
-## `text_end` (plus a margin), then a short fade, so the words hold over a
-## bright wall.
-static func row_plate(item: CanvasItem, rect: Rect2, text_end: float, ui: float) -> void:
-	var colour := Color(0, 0, 0, 0.6)
-	var solid := maxf(text_end + 8.0 * ui - rect.position.x, 0.0)
-	item.draw_rect(Rect2(rect.position, Vector2(solid, rect.size.y)), colour)
-	HudPaint.fade(
-		item, Rect2(rect.position.x + solid, rect.position.y, 28.0 * ui, rect.size.y), colour
-	)
-
-
 ## A small solid triangle pointing `direction`, centred on `at`.
 static func _arrow(
 	item: CanvasItem, at: Vector2, size: float, direction: Vector2, colour: Color
@@ -510,19 +508,3 @@ static func _ring(
 			drawn.append(path[i].lerp(path[i + 1], left / step))
 			break
 	item.draw_polyline(drawn, colour, width, true)
-
-
-## The slope the mode rows under the minimap share with it: they fall a
-## little toward the screen's centre from the minimap's left edge. Use it
-## with `draw_set_transform_matrix`, and reset after.
-static func row_slope(ui: float) -> Transform2D:
-	var pivot := 44.0 * ui
-	return Transform2D(Vector2(1, ROW_TILT), Vector2(0, 1), Vector2(0, -ROW_TILT * pivot))
-
-
-## Whether the mode rows under the minimap show: with the minimap, so a
-## killcam (which hides it) hides them too.
-static func rows_shown(item: CanvasItem) -> bool:
-	var scene := item.get_tree().current_scene if item.is_inside_tree() else null
-	var minimap := scene.get_node_or_null(^"TdmHud/Minimap") as CanvasItem if scene else null
-	return minimap == null or minimap.is_visible_in_tree()

@@ -1,16 +1,13 @@
 extends Control
-## The kill feed, bottom left above the score block, as Black Ops 3 runs its
-## own: a row per kill, the killer's name, the weapon's silhouette (and a
-## headshot mark), and the victim's name, on a dark plate that hugs the row.
-## Names are in their side's colour (enemies in a lighter salmon that reads
-## on any sky), and ours in yellow. The newest row sits at the bottom and the
-## others slide up to make room; each lives five seconds, then fades. Other
-## plays (flags, the final weapon) are plain text rows. The feed is turned a
-## little toward the screen's centre, with the score block under it.
+## The kill feed, bottom left over health: a row per kill with the killer's
+## name, the weapon's silhouette (and a headshot mark), and the victim's name,
+## on a dark plate that hugs the row. Names are in their side's colour (enemies
+## in a lighter shade that reads on any sky) and ours in yellow, and a kill of
+## ours or on us has a yellow edge. The newest row sits at the bottom and the
+## others slide up to make room; each lives five seconds, then fades.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
-const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const Redraw := preload("res://scripts/ui/redraw.gd")
 
@@ -19,11 +16,11 @@ const FADE := 0.4
 ## Seconds the rows take to slide up for a new one.
 const SHIFT := 0.12
 const LINES := 5
-const LINE_H := 22.0
+const LINE_H := 26.0
 ## The weapon silhouette's box: every gun fits the same 40 by 14.
-const ICON_BOX := Vector2(40.0, 14.0)
-const TEXT_SIZE := 17
-const SMALL_SIZE := 14
+const ICON_BOX := Vector2(48.0, 17.0)
+const TEXT_SIZE := 19
+const SMALL_SIZE := 17
 
 ## Each line: {"parts": Array, "mine": bool, "left": float, "age": float}.
 ## A part is [text, colour], [text, colour, true] for small print, or
@@ -42,10 +39,9 @@ func add(parts: Array, mine := false) -> void:
 		_lines.pop_front()
 
 
-## Drops every line (a new match).
+## Takes every row off (a new match starts clean).
 func clear() -> void:
 	_lines.clear()
-	queue_redraw()
 
 
 ## The text of each line on screen, oldest first (tests).
@@ -75,7 +71,6 @@ func _shown(line: Dictionary) -> Array:
 
 
 func _draw() -> void:
-	draw_set_transform_matrix(Shapes.tilt(0.0, Shapes.TILT))
 	var y := size.y + _shift
 	for i in range(_lines.size() - 1, -1, -1):
 		var line: Dictionary = _lines[i]
@@ -87,7 +82,6 @@ func _draw() -> void:
 		y -= LINE_H
 		_draw_line(line, Vector2(0.0, y - (_shift if newest else 0.0)), alpha)
 		y -= 2.0
-	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _draw_line(line: Dictionary, at: Vector2, alpha: float) -> void:
@@ -96,9 +90,11 @@ func _draw_line(line: Dictionary, at: Vector2, alpha: float) -> void:
 	for part: Variant in line.parts:
 		width += _part_width(part) + gap
 	width += 16.0 - gap
-	Shapes.smooth_rect(self, Rect2(at, Vector2(width, LINE_H)), Color(0, 0, 0, 0.8 * alpha))
+	draw_rect(Rect2(at, Vector2(width, LINE_H)), Color(0.02, 0.026, 0.034, 0.78 * alpha))
+	if line.mine:
+		draw_rect(Rect2(at, Vector2(3.0, LINE_H)), Color(UiTheme.SELF, alpha))
 	var x := at.x + 8.0
-	var baseline := at.y + LINE_H / 2.0 + 5.5
+	var baseline := at.y + LINE_H / 2.0 + 6.5
 	for part: Variant in line.parts:
 		if part is Dictionary:
 			if part.has("icon"):
@@ -128,13 +124,15 @@ func _draw_line(line: Dictionary, at: Vector2, alpha: float) -> void:
 				_words(part),
 				Vector2(x, baseline),
 				TEXT_SIZE,
-				Color(colour, colour.a * alpha)
+				Color(colour, colour.a * alpha),
+				0.0,
+				false
 			)
 		x += _part_width(part) + gap
 
 
 ## Enemy names in a lighter shade of the enemy's colour, which holds on a
-## bright sky where the full red goes dark (Black Ops 3's salmon).
+## dark plate where the full red goes dim.
 func _name_colour(colour: Color) -> Color:
 	if colour.is_equal_approx(TeamColours.enemy):
 		return TeamColours.enemy.lerp(Color.WHITE, 0.32)

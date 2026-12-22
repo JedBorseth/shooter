@@ -112,8 +112,8 @@ A client knows its match from these, and a HUD needs nothing else
 | Round | `round_info()`: `number`, `phase`, `seconds_left`, `winner`, `reason` |
 | Charge | `charge_info()`: `status`, the carrier, the site, and a plant's or defuse's progress |
 
-A clock standing still goes grey behind a pause mark in the score block, and
-Domination's half shows beside the mode's name.
+A clock standing still goes grey behind a pause mark in the match bar, and
+Domination's half shows beside its flags there and in the scoreboard's header.
 
 ### Stings
 
@@ -189,13 +189,12 @@ A map without `Hardpoints` gets one zone halfway between the teams' spawns.
 When a zone goes live both teams' spawns move to the area nearest it on their
 side ([spawns.md](spawns.md)).
 
-**On screen** (`godot/scripts/net/hardpoint_view.gd`): the zone's outline
-and a low wall of light in the holder's colour; a marker with its distance
-and CAPTURE, DEFEND, ATTACK, or CONTESTED; a strip under the score block
-with the zone's name, the time to the move, and who holds it; calls
-(HARDPOINT ONLINE, WE HAVE THE HARDPOINT, ENEMY HAS THE HARDPOINT,
-HARDPOINT CONTESTED, HARDPOINT LOST, HARDPOINT MOVING IN N); and in the last
-10 s a dim NEXT marker on the next zone.
+**On screen** (`godot/scripts/net/hardpoint_view.gd`): the hill's edge as a
+flat line on the ground in the holder's colour; a marker with its distance
+and CAPTURE, DEFEND, ATTACK, or CONTESTED; who holds the hill and the
+seconds it stays under the clock in the match bar; calls (NEW HARDPOINT,
+HARDPOINT OPEN, HARDPOINT SECURED, and when it is lost); and in the last
+10 s the next hill's name in the match bar and a dim NEXT marker on it.
 
 **Bots** play the hill first and rotate early (`hardpoint::bot_goals`): from
 15 s before the move, half a team that holds the zone heads for the next one,

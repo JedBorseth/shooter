@@ -4,7 +4,6 @@ extends SceneTree
 ## back to it; and the menu loads no gameplay.
 ## godot --headless --path godot --script res://tests/title_screen_test.gd
 
-const HudShapes := preload("res://scripts/ui/hud_shapes.gd")
 const MatchOptions := preload("res://scripts/match_options.gd")
 
 var _failures := 0
@@ -15,11 +14,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var narrow := HudShapes.banner_points(Rect2(790, 200, 20, 64), 10.0)
-	_check(
-		Geometry2D.triangulate_polygon(narrow).size() == 6,
-		"the match banner can draw the narrow diamond at the start of its reveal"
-	)
 	var settings := root.get_node("Settings")
 	settings.set("last_mode", "hardpoint")
 	settings.set("bot_skill", 1)

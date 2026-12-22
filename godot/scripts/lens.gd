@@ -43,6 +43,9 @@ const SUPPRESSION_DECAY := 1.4
 ## Health, as a fraction, where the colour starts to drain and where it is gone.
 const DRAIN_START := 0.7
 const DRAIN_END := 0.1
+## The least colour a living player's picture keeps, however hurt: enough of a
+## cue to notice, never enough to lose an enemy in.
+const ALIVE_KEEP := 0.8
 ## How fast the colour follows health, per second.
 const VITALITY_RATE := 3.0
 ## How much colour a full suppression takes away for a moment.
@@ -148,7 +151,8 @@ func _process(delta: float) -> void:
 		if killcam:
 			target = 1.0
 		elif alive:
-			target = vitality_at(player.health() / maxf(player.max_health(), 1.0))
+			var health: float = player.health() / maxf(player.max_health(), 1.0)
+			target = lerpf(ALIVE_KEEP, 1.0, vitality_at(health))
 		else:
 			target = 0.0
 	_vitality = move_toward(_vitality, target, delta * VITALITY_RATE)

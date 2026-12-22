@@ -2,10 +2,9 @@ extends Control
 ## Score feedback, as Black Ops 3 gives it: a "+N" just above the crosshair
 ## that adds up points coming within a moment of each other and pops with each,
 ## the bonus awards under it in small type (an award with a medal has only
-## the medal), and medals along the top centre,
+## the medal), and medals under the match bar at the top centre,
 ## each our own emblem with its name under it, up to three side by side, the
-## newest arriving on the right with a chime. Outside a match, your own score
-## sits bottom left. Driven by FpsPlayer.scored; the rules live in Rust
+## newest arriving on the right with a chime. Driven by FpsPlayer.scored; the rules live in Rust
 ## (rust/sim/src/score.rs).
 ##
 ## Medals are drawn here, not loaded as images: each family has its own emblem
@@ -29,14 +28,17 @@ const MAX_LINES := 3
 ## Medals on screen at once; a fourth pushes the oldest off.
 const MAX_MEDALS := 3
 ## Pixels between medals in a row (base pixels).
-const MEDAL_PITCH := 118.0
+const MEDAL_PITCH := 124.0
 
 ## Layout is authored for a 900 px tall viewport and scaled from there.
 const BASE_HEIGHT := 900.0
 ## The medals' centre height in their own slot (base pixels).
-const MEDAL_Y := 96.0
-## Emblem radius in base pixels.
+const MEDAL_Y := 194.0
+## Emblem radius in base pixels, as it is drawn, and the share of that it
+## shows at: enough to read in passing without covering the lane ahead.
 const EMBLEM_R := 55.0
+const EMBLEM_SCALE := 0.68
+const SHOWN_R := EMBLEM_R * EMBLEM_SCALE
 
 const INK := Color(0.03, 0.035, 0.05)
 ## The bonus lines under the "+N".
@@ -56,11 +58,8 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 ## The theme's display face for numerals on the emblems.
 const FONT_HEAVY := Paint.DISPLAY
-const ScoreBlock := preload("res://scripts/net/score_block.gd")
 
 var player: FpsPlayer
-## Draw your own score in the bottom left corner. Match HUDs turn it off.
-var show_score := true
 
 var _total := 0
 var _total_left := 0.0
@@ -69,13 +68,11 @@ var _total_pop := 0.0
 var _lines: Array[Dictionary] = []
 ## Medals on screen, oldest first: {"label", "points", "age", "count", "x"}.
 var _medals: Array[Dictionary] = []
-## Your own score outside a match (`_update_own_score`).
-var _block: Control
+## Whether the last frame drew anything, so the one after clears it.
+var _drawn := false
 ## The medals' centre height (base pixels): their slot at the top, or under a
 ## match banner while one shows there.
 var _medal_y := MEDAL_Y
-## Whether the last draw had anything to show.
-var _drawn := false
 
 @onready var _chime: AudioStreamPlayer = $MedalSound
 
@@ -104,7 +101,7 @@ func top_taken() -> float:
 	if _medals.is_empty():
 		return 0.0
 	var ui := get_viewport_rect().size.y / BASE_HEIGHT
-	var foot := Vector2(0.0, (_medal_y + EMBLEM_R + 40.0) * ui)
+	var foot := Vector2(0.0, (_medal_y + SHOWN_R + 34.0) * ui)
 	return (get_global_transform_with_canvas() * foot).y
 
 
@@ -151,7 +148,6 @@ func running_total() -> int:
 
 
 func _process(delta: float) -> void:
-	_update_own_score()
 	_total_left = maxf(_total_left - delta, 0.0)
 	_total_pop = maxf(_total_pop - delta / 0.12, 0.0)
 	for line in _lines:
@@ -160,12 +156,10 @@ func _process(delta: float) -> void:
 	for medal in _medals:
 		medal.age += delta
 	_medals = _medals.filter(func(medal: Dictionary) -> bool: return medal.age < MEDAL_TIME)
-	# Points or medals up (or just gone, to clear them) draw every frame; most
-	# of the time there are none.
-	var up := _total_left > 0.0 or not _lines.is_empty() or not _medals.is_empty()
-	if up or _drawn:
+	var showing := _total_left > 0.0 or not _lines.is_empty() or not _medals.is_empty()
+	if showing or _drawn:
 		queue_redraw()
-	_drawn = up
+	_drawn = showing
 
 
 func _draw() -> void:
@@ -206,21 +200,21 @@ func _draw_points(ui: float) -> void:
 		var fade_in := clampf(line.age / 0.12, 0.0, 1.0)
 		var fade_out := clampf((LINE_TIME - line.age) / 0.3, 0.0, 1.0)
 		var alpha: float = fade_in * fade_out
-		var words := "%s +%d" % [line.text, line.points]
+		var words := "%s +%d" % [_shown_name(line.text), line.points]
 		Paint.text_centred(
 			self,
 			Paint.LABEL,
 			words,
 			Vector2(at.x, y + 2.0 * ui),
-			int(16.0 * ui),
+			int(18.0 * ui),
 			Color(0, 0, 0, 0.7 * alpha),
 			0.0,
 			false
 		)
 		Paint.text_centred(
-			self, Paint.LABEL, words, Vector2(at.x, y), int(16.0 * ui), Color(BONUS_INK, alpha)
+			self, Paint.LABEL, words, Vector2(at.x, y), int(18.0 * ui), Color(BONUS_INK, alpha)
 		)
-		y += 19.0 * ui
+		y += 21.0 * ui
 
 
 # --- Medals ----------------------------------------------------------------
@@ -236,7 +230,7 @@ func _draw_medals(ui: float) -> void:
 	var banner := _banner_foot()
 	if banner > 0.0:
 		var local := get_global_transform_with_canvas().affine_inverse() * Vector2(0.0, banner)
-		target_y = maxf(MEDAL_Y, local.y / ui + EMBLEM_R + 12.0)
+		target_y = maxf(MEDAL_Y, local.y / ui + SHOWN_R + 12.0)
 	_medal_y = target_y if count == 0 else lerpf(_medal_y, target_y, 0.25)
 	for i in count:
 		var medal: Dictionary = _medals[i]
@@ -267,7 +261,7 @@ func _draw_medal(medal: Dictionary, at: Vector2, ui: float) -> void:
 	var intro := clampf(age / MEDAL_IN, 0.0, 1.0)
 	var alpha := clampf(age / 0.05, 0.0, 1.0) * clampf((MEDAL_TIME - age) / MEDAL_OUT, 0.0, 1.0)
 	# Lands from 1.6 times its size, with a white flash.
-	var scale := lerpf(1.6, 1.0, _ease_out_cubic(intro)) * ui
+	var scale := lerpf(1.6, 1.0, _ease_out_cubic(intro)) * EMBLEM_SCALE * ui
 	_with_transform(at, scale)
 	var outline := _emblem_shape(family, EMBLEM_R)
 	_draw_emblem(family, label, tier, outline, alpha)
@@ -276,15 +270,16 @@ func _draw_medal(medal: Dictionary, at: Vector2, ui: float) -> void:
 		draw_colored_polygon(outline, Color(1, 1, 1, 0.85 * flash * alpha))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	# Its name under it on a dark plate that hugs it, and how many times over.
-	var name_y := at.y + (EMBLEM_R + 30.0) * ui
+	var name := _shown_name(label)
+	var name_y := at.y + (SHOWN_R + 27.0) * ui
 	var name_size := int(19.0 * ui)
-	var name_w := Paint.text_width(Paint.LABEL, label, name_size)
+	var name_w := Paint.text_width(Paint.LABEL, name, name_size)
 	draw_rect(
 		Rect2(at.x - name_w / 2.0 - 8.0 * ui, name_y - 17.0 * ui, name_w + 16.0 * ui, 22.0 * ui),
 		Color(0, 0, 0, 0.45 * alpha)
 	)
 	Paint.text_centred(
-		self, Paint.LABEL, label, Vector2(at.x, name_y), name_size, Color(UiTheme.TEXT, alpha)
+		self, Paint.LABEL, name, Vector2(at.x, name_y), name_size, Color(UiTheme.TEXT, alpha)
 	)
 	if int(medal.count) > 1:
 		Paint.text_centred(
@@ -518,6 +513,12 @@ func _family(label: String) -> String:
 	return family
 
 
+## An award's name on screen. The rules call the bomb a charge; the HUD calls
+## it what players do.
+static func _shown_name(label: String) -> String:
+	return label.replace("Charge", "Bomb")
+
+
 func _multi_count(label: String) -> int:
 	match label:
 		"Double Kill":
@@ -547,48 +548,6 @@ func _tier_color(label: String) -> Color:
 		"charge":
 			colour = {"Ace": VIOLET, "Clutch": EMBER, "Wire Cutter": AMBER}.get(label, SILVER)
 	return colour
-
-
-# --- Scoreboard ------------------------------------------------------------
-
-
-## Your score outside a match, in the match score block's form, bottom left
-## (`net/score_block.gd`): your score big beside a plain disk, your kills under
-## it, and deaths and the current streak beneath. Match HUDs hide it
-## (`show_score`), since their own score block takes the corner.
-func _update_own_score() -> void:
-	if _block == null:
-		_block = Control.new()
-		_block.set_script(ScoreBlock)
-		_block.name = "OwnScore"
-		_block.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_block.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_block)
-	_block.visible = player != null and show_score
-	if not _block.visible:
-		return
-	(
-		_block
-		. set(
-			&"rows",
-			[
-				{
-					"value": str(player.score()),
-					"ours": true,
-					"self": true,
-					"label": "SCORE",
-					"bar": false
-				},
-				{"value": str(player.kills()), "label": "KILLS", "bar": false},
-			]
-		)
-	)
-	var footer := "DEATHS %d" % player.deaths()
-	if player.kill_streak() >= 2:
-		footer += "   STREAK %d" % player.kill_streak()
-	_block.set(&"footer", footer)
-	_block.set(&"mode", "Testing Area")
-	_block.set(&"min_digits", 4)
 
 
 # --- Drawing helpers -------------------------------------------------------

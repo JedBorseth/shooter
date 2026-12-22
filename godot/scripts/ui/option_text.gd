@@ -165,6 +165,5 @@ const BIND_DESCRIPTIONS := {
 	&"scoreboard": "Hold to show the scoreboard.",
 	&"chat": "Send a message to everyone in the match.",
 	&"team_chat": "Send a message to your team.",
-	&"toggle_controls": "Show or hide the list of controls on screen.",
 	&"refill_ammo": "Refill your ammo. Testing Area only.",
 }

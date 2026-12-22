@@ -1,10 +1,8 @@
 extends CanvasLayer
 ## Match HUD, added by `Net` when joining a server:
 ##
-## - the score block, top left under the minimap (`score_block.gd`): the
-##   mode and clock, a row per side with the score and a bar filling toward
-##   the limit, and whether we lead, trail, or are tied (in Search and Destroy, rounds won and the
-##   round's clock);
+## - the match bar, top centre (`score_block.gd`, from `match_state.gd`): both
+##   scores, the clock, and the mode's objective;
 ## - the kill feed, bottom left above health (`kill_feed.gd`): killer, the
 ##   weapon's silhouette, a headshot mark, and victim, in team colours. A kill
 ##   on us names the killer on the HUD's death card;
@@ -35,10 +33,14 @@ const MatchResults := preload("res://scripts/net/match_results.gd")
 const Scoreboard := preload("res://scripts/net/scoreboard.gd")
 const MatchMenu := preload("res://scripts/net/match_menu.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
+const MatchState := preload("res://scripts/net/match_state.gd")
 
 const CALLOUT_SECONDS := 2.2
 ## Seconds the result banner shows with the team strip before the scoreboard.
 const STRIP_SECONDS := 3.0
+## Seconds between reads of the match for the bar. Its clock counts whole
+## seconds, so ten a second is as fresh as it can look.
+const BAR_EVERY := 0.1
 ## Seconds a chat line stays up, and how many show at once.
 const CHAT_SECONDS := 10.0
 const CHAT_LINES := 6
@@ -47,9 +49,10 @@ var client: NetClient
 var player: FpsPlayer
 
 var _root: Control
-## The score block (top left), the banners and hint, the kill feed (bottom
+## The match bar (top centre), the banners and hint, the kill feed (bottom
 ## left), and the scoreboard: drawn pieces in `scripts/net/`.
 var _score: Control
+var _bar_in := 0.0
 var _overlay: Control
 var _feed: Control
 var _board: Control
@@ -123,29 +126,19 @@ func _process(delta: float) -> void:
 		if phase == "countdown" or phase == "playing":
 			_feed.clear()
 		_phase = phase
-	_hide_own_score()
 	var snd: bool = info.mode == "snd"
-	# The score block steps aside for the scoreboard and the results.
+	# The match bar steps aside for the scoreboard, the results, and a round's
+	# result, which all show the score themselves.
 	var board_up := (
 		phase == "ended" or (Input.is_action_pressed(&"scoreboard") and not _menu.visible)
 	)
-	_score.visible = not board_up
-	_score.mode = String(info.get("mode_name", "Team Deathmatch"))
-	_update_team_bar(info)
-	_score.clock = _clock_text(phase, info.seconds_left)
-	_score.calm = false
-	_score.paused = phase == "playing" and info.paused
-	if phase == "playing" and info.half > 0:
-		_score.mode += "  ·  %s HALF" % ["1ST" if info.half == 1 else "2ND"]
+	var round_over: bool = snd and phase == "playing" and client.round_info().phase == "over"
+	_score.visible = not board_up and not round_over
+	_bar_in -= delta
+	if _bar_in <= 0.0:
+		_bar_in = BAR_EVERY
+		_score.show_match(MatchState.bar(client, player))
 	_check_period(phase, info)
-	if snd and phase == "playing":
-		# The round's clock, while it runs.
-		var round := client.round_info()
-		# The capsule stays up through the round's start and end, as Black Ops
-		# 3's timer does.
-		_score.clock = _clock_text(phase, round.seconds_left) if round.phase != "" else ""
-		_score.calm = round.phase != "live"
-		_score.mode = "ROUND %d" % round.number if round.number > 0 else _score.mode
 	_update_banner(phase, info)
 	_age_callout(delta)
 	_age_chat(delta)
@@ -171,14 +164,17 @@ func _process(delta: float) -> void:
 	var strip_stage := results and _results_age < STRIP_SECONDS
 	var held := Input.is_action_pressed(&"scoreboard") and not _menu.visible
 	_board.visible = (results and not strip_stage) or held
-	# The header: the mode and its goal ("FIRST TO 75 KILLS"), or the round.
+	# The header: the mode and its goal ("First to 250 points"), or the round.
 	_board.title = String(info.get("mode_name", "")).to_upper()
 	if snd and phase == "playing":
-		_board.title += "  ·  ROUND %d" % int(client.round_info().get("number", 0))
-	elif _score.footer != "":
-		_board.title += "  ·  " + String(_score.footer)
-	_board.clock = _score.clock
-	_board.top = 214.0 if results else Scoreboard.TOP
+		_board.title += "  ·  Round %d" % int(client.round_info().get("number", 0))
+	elif phase == "playing" and int(info.half) > 0:
+		_board.title += "  ·  %s half" % ("First" if info.half == 1 else "Second")
+	elif int(info.score_limit) > 0:
+		var goal: String = {"snd": "rounds", "tdm": "kills"}.get(info.mode, "points")
+		_board.title += "  ·  First to %d %s" % [info.score_limit, goal]
+	_board.clock = "" if results else String(_score.shown().get("clock", ""))
+	_board.top = 196.0 if results else Scoreboard.TOP
 
 	_overlay.strip = MatchResults.strip(info) if strip_stage and not held else {}
 
@@ -204,69 +200,8 @@ func _process(delta: float) -> void:
 			_menu.status = "Applies from your next spawn."
 
 
-## Our own score plate (in the shared HUD) gives the corner to the match's.
-func _hide_own_score() -> void:
-	if player == null or not is_instance_valid(player):
-		return
-	var feed := player.get_parent().get_node_or_null("HUD/ScoreFeed")
-	if feed != null and feed.get("show_score") == true:
-		feed.set("show_score", false)
-
-
-## Our score and theirs, each filling toward the limit, and
-## whether we lead.
-func _update_team_bar(info: Dictionary) -> void:
-	var my_team: int = info.my_team
-	var scores: PackedInt32Array = info.scores
-	if my_team < 0 or scores.size() != 2:
-		_score.rows = []
-		return
-	var ours := scores[my_team]
-	var theirs := scores[1 - my_team]
-	# Without a limit (Domination) the bars compare the two scores.
-	var limit := float(info.score_limit)
-	if limit <= 0.0:
-		limit = float(maxi(maxi(ours, theirs), 1))
-	_score.rows = [
-		{"value": str(ours), "fill": ours / limit, "colour": TeamColours.ally, "ours": true},
-		{"value": str(theirs), "fill": theirs / limit, "colour": TeamColours.enemy},
-	]
-	_set_state(info.phase, ours, theirs)
-	_score.footer = ""
-	if info.score_limit > 0:
-		var goal: String = {"hardpoint": "POINTS", "dom": "POINTS", "snd": "ROUNDS"}.get(
-			info.mode, "KILLS"
-		)
-		_score.footer = "FIRST TO %d %s" % [info.score_limit, goal]
-
-
-## Leading, trailing, or tied, while the match is on.
-func _set_state(phase: String, ours: int, theirs: int) -> void:
-	if phase != "playing":
-		_score.state = ""
-	elif ours > theirs:
-		_score.state = "LEADING"
-		_score.state_colour = TeamColours.ally
-	elif ours < theirs:
-		_score.state = "TRAILING"
-		_score.state_colour = TeamColours.enemy
-	else:
-		_score.state = "TIED"
-		_score.state_colour = MenuStyle.TEXT
-
-
 func _joined() -> bool:
 	return client != null and is_instance_valid(client) and client.is_joined()
-
-
-func _clock_text(phase: String, seconds_left: float) -> String:
-	match phase:
-		"lobby":
-			return "WARM-UP"
-		"countdown", "ended":
-			return ""
-	var seconds := int(ceil(seconds_left))
-	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
 func _update_banner(phase: String, info: Dictionary) -> void:
@@ -291,7 +226,7 @@ func _on_kill(killer: int, victim: int, weapon: String, headshot: bool) -> void:
 	if killer != victim and killer >= 0:
 		parts.append([client.name_of(killer), _name_colour(killer)])
 	var key := _weapon_key(weapon)
-	parts.append({"icon": key, "name": weapon.to_upper()})
+	parts.append({"icon": key, "name": "Bomb" if weapon == "Charge" else weapon})
 	if headshot:
 		parts.append({"headshot": true})
 	parts.append([client.name_of(victim), _name_colour(victim)])
@@ -301,8 +236,6 @@ func _on_kill(killer: int, victim: int, weapon: String, headshot: bool) -> void:
 		# Killing yourself names you (the card writes it in your yellow) on
 		# your side's colour, as the killcam's card shows you.
 		_name_killer(killer, _team_colour(killer), key, weapon)
-	elif killer == me and victim != me:
-		_name_victim(client.name_of(victim), _team_colour(victim))
 
 
 ## Tells the shared HUD's death card who killed us.
@@ -313,19 +246,6 @@ func _name_killer(killer: int, colour: Color, weapon_key: String, cause: String)
 	if hud != null and hud.has_method("set_killer"):
 		var me := killer == client.player_id()
 		hud.set_killer(client.name_of(killer), colour, weapon_key, cause, me)
-		# The killer's team, for the death card's team mark.
-		var centre := hud.get_node_or_null("Centre")
-		if centre != null:
-			centre.set("killer_team", client.team_of(killer))
-
-
-## Tells the shared HUD whom we just killed, for its "Killed" plate.
-func _name_victim(victim_name: String, colour: Color) -> void:
-	if player == null or not is_instance_valid(player):
-		return
-	var hud := player.get_parent().get_node_or_null("HUD")
-	if hud != null and hud.has_method("show_victim"):
-		hud.show_victim(victim_name, colour)
 
 
 ## The HUD key for a weapon's display name ("AK-47 Ext. Mag" is `ak47`), or
@@ -431,7 +351,7 @@ func _refresh_board() -> void:
 						# In Search and Destroy the dead sit out the round.
 						"faint": snd and not entry.alive,
 						# "Bot 3" needs no tag saying so, as in the lobby.
-						"tag": "BOT" if entry.bot and not entry.name.begins_with("Bot") else "",
+						"tag": "Bot" if entry.bot and not entry.name.begins_with("Bot") else "",
 					}
 				)
 			)
@@ -442,7 +362,6 @@ func _refresh_board() -> void:
 					"name": "Your team" if team == my_team else "Enemy",
 					"score": MatchPaint.number(scores[team]) if scores.size() == 2 else "",
 					"colour": TeamColours.of(team == my_team),
-					"team": team,
 					"headings": headings,
 					"rows": rows,
 				}
@@ -509,11 +428,11 @@ func _build_banners() -> void:
 
 
 func _build_feed() -> void:
-	# Bottom left, above the score block.
+	# Bottom left, above health.
 	_feed = Control.new()
 	_feed.set_script(KillFeed)
 	_feed.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_feed.position = Vector2(40, -214 - 150)
+	_feed.position = Vector2(40, -112 - 150)
 	_feed.size = Vector2(560, 150)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_feed)
@@ -525,8 +444,8 @@ func _build_feed() -> void:
 func _build_chat() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	# Above the kill feed, under the minimap and the mode's rows.
-	box.position = Vector2(40, -540)
+	# Above the kill feed, under the minimap.
+	box.position = Vector2(40, -480)
 	box.custom_minimum_size = Vector2(520, 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(box)
@@ -598,7 +517,7 @@ func _on_chat(from: int, name: String, text: String, team: bool) -> void:
 	var ours := from == client.player_id() or team
 	var colour := TeamColours.ally if ours else Color.WHITE
 	line.add_theme_color_override("font_color", colour)
-	line.add_theme_font_size_override("font_size", 17)
+	line.add_theme_font_size_override("font_size", 18)
 	line.add_theme_constant_override("outline_size", 6)
 	line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	line.set_meta(&"left", CHAT_SECONDS)
