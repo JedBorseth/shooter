@@ -77,8 +77,14 @@ fn zone_colour(zone: HitZone) -> Color {
 struct Part {
     body: Gd<StaticBody3D>,
     shape: Option<Gd<CapsuleShape3D>>,
+    /// The debug drawing, made the first time it shows: Godot builds a
+    /// capsule mesh again, on the spot, each time its height changes.
+    drawing: Option<Drawing>,
+}
+
+struct Drawing {
     mesh: Gd<MeshInstance3D>,
-    capsule_mesh: Option<Gd<CapsuleMesh>>,
+    capsule: Option<Gd<CapsuleMesh>>,
 }
 
 #[derive(GodotClass)]
@@ -137,9 +143,7 @@ impl INode3D for HitboxRig {
         let draw = debug_draw() && self.pose.is_some();
         if draw != self.drawn {
             self.drawn = draw;
-            for part in &mut self.parts {
-                part.mesh.set_visible(draw);
-            }
+            self.show_drawing(draw);
         }
         if self.dirty
             && (self.drawn
@@ -247,6 +251,33 @@ impl HitboxRig {
         }
     }
 
+    /// Shows or hides the shapes' drawing, making it the first time.
+    fn show_drawing(&mut self, on: bool) {
+        let Some(pose) = self.pose.filter(|_| on) else {
+            for drawing in self.parts.iter_mut().filter_map(|p| p.drawing.as_mut()) {
+                drawing.mesh.set_visible(false);
+            }
+            return;
+        };
+        let tint = self.tint;
+        for (part, hb) in self.parts.iter_mut().zip(hitbox::hitboxes(&pose)) {
+            let colour = if tint.a > 0.0 {
+                tint
+            } else {
+                zone_colour(hb.zone)
+            };
+            let drawing = part.drawing.get_or_insert_with(|| {
+                let drawing = make_drawing(&hb, colour);
+                part.body.add_child(&drawing.mesh);
+                drawing
+            });
+            if let (Some(mesh), Some(shape)) = (&mut drawing.capsule, &part.shape) {
+                mesh.set_height(shape.get_height());
+            }
+            drawing.mesh.set_visible(true);
+        }
+    }
+
     fn make_part(&mut self, index: usize, hb: &Hitbox) -> Part {
         let mut body = StaticBody3D::new_alloc();
         body.set_name(&format!("{}_{index}", hb.zone.name()));
@@ -259,60 +290,58 @@ impl HitboxRig {
         body.set_meta("surface", &"flesh".to_variant());
 
         let mut collision = CollisionShape3D::new_alloc();
-        let mut mesh = MeshInstance3D::new_alloc();
-        let mut material = StandardMaterial3D::new_gd();
-        material.set_shading_mode(ShadingMode::UNSHADED);
-        material.set_transparency(Transparency::ALPHA);
-        material.set_flag(
-            godot::classes::base_material_3d::Flags::DISABLE_DEPTH_TEST,
-            true,
-        );
-        let colour = if self.tint.a > 0.0 {
-            self.tint
+        let shape = if hb.a == hb.b {
+            let mut sphere = SphereShape3D::new_gd();
+            sphere.set_radius(hb.radius);
+            collision.set_shape(&sphere);
+            None
         } else {
-            zone_colour(hb.zone)
-        };
-        material.set_albedo(colour);
-        mesh.set_cast_shadows_setting(
-            godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF,
-        );
-        mesh.set_visible(false);
-
-        let sphere = hb.a == hb.b;
-        let (shape, capsule_mesh) = if sphere {
-            let mut s = SphereShape3D::new_gd();
-            s.set_radius(hb.radius);
-            collision.set_shape(&s);
-            let mut m = SphereMesh::new_gd();
-            m.set_radius(hb.radius);
-            m.set_height(hb.radius * 2.0);
-            m.set_radial_segments(16);
-            m.set_rings(8);
-            m.set_material(&material);
-            mesh.set_mesh(&m);
-            (None, None)
-        } else {
-            let mut s = CapsuleShape3D::new_gd();
-            s.set_radius(hb.radius);
-            collision.set_shape(&s);
-            let mut m = CapsuleMesh::new_gd();
-            m.set_radius(hb.radius);
-            m.set_radial_segments(12);
-            m.set_rings(4);
-            m.set_material(&material);
-            mesh.set_mesh(&m);
-            (Some(s), Some(m))
+            let mut capsule = CapsuleShape3D::new_gd();
+            capsule.set_radius(hb.radius);
+            collision.set_shape(&capsule);
+            Some(capsule)
         };
         body.add_child(&collision);
-        body.add_child(&mesh);
         self.base_mut().add_child(&body);
         Part {
             body,
             shape,
-            mesh,
-            capsule_mesh,
+            drawing: None,
         }
     }
+}
+
+/// A shape's mesh for the F4 overlay.
+fn make_drawing(hb: &Hitbox, colour: Color) -> Drawing {
+    let mut material = StandardMaterial3D::new_gd();
+    material.set_shading_mode(ShadingMode::UNSHADED);
+    material.set_transparency(Transparency::ALPHA);
+    material.set_flag(
+        godot::classes::base_material_3d::Flags::DISABLE_DEPTH_TEST,
+        true,
+    );
+    material.set_albedo(colour);
+    let mut mesh = MeshInstance3D::new_alloc();
+    mesh.set_cast_shadows_setting(godot::classes::geometry_instance_3d::ShadowCastingSetting::OFF);
+    let capsule = if hb.a == hb.b {
+        let mut sphere = SphereMesh::new_gd();
+        sphere.set_radius(hb.radius);
+        sphere.set_height(hb.radius * 2.0);
+        sphere.set_radial_segments(16);
+        sphere.set_rings(8);
+        sphere.set_material(&material);
+        mesh.set_mesh(&sphere);
+        None
+    } else {
+        let mut capsule = CapsuleMesh::new_gd();
+        capsule.set_radius(hb.radius);
+        capsule.set_radial_segments(12);
+        capsule.set_rings(4);
+        capsule.set_material(&material);
+        mesh.set_mesh(&capsule);
+        Some(capsule)
+    };
+    Drawing { mesh, capsule }
 }
 
 fn place(part: &mut Part, hb: &Hitbox) {
@@ -329,8 +358,14 @@ fn place(part: &mut Part, hb: &Hitbox) {
         let height = length + 2.0 * hb.radius;
         if (shape.get_height() - height).abs() > 1e-4 {
             shape.set_height(height);
-            if let Some(m) = &mut part.capsule_mesh {
-                m.set_height(height);
+            // The overlay's mesh follows only while it shows.
+            if let Some(Drawing {
+                mesh,
+                capsule: Some(capsule),
+            }) = &mut part.drawing
+                && mesh.is_visible()
+            {
+                capsule.set_height(height);
             }
         }
     }

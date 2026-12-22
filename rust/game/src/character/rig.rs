@@ -1794,6 +1794,70 @@ impl SoldierRig {
         }
     }
 
+    /// Clears a body that lay its time for the next player to wear
+    /// ([`super::corpses::CorpseYard`]): its wounds, its fallen pose, and
+    /// everything the animation was easing. The next living frame revives it.
+    pub fn put_away(&mut self) {
+        self.freeze_ragdoll();
+        // Dropped as it fell: only a body that never fell still holds one.
+        if let Some((_, mut view)) = self.weapon.take() {
+            view.queue_free();
+        }
+        self.was_alive = false;
+        self.wounds.clear();
+        if let Some(mut skeleton) = self.skeleton() {
+            self.wounds.update(&skeleton, 0.0, false);
+            skeleton.reset_bone_poses();
+        }
+        self.set_manual_skeleton(false);
+        if let Some(poser) = &mut self.poser {
+            poser.set_active(false);
+            poser.bind_mut().feet_seen = [Vector3::ZERO; 2];
+        }
+        self.frame = SoldierFrame::default();
+        self.full_rate = false;
+        self.anim_pending = 0.0;
+        for eased in [
+            &mut self.direction,
+            &mut self.crouch,
+            &mut self.prone,
+            &mut self.lie,
+            &mut self.slide,
+            &mut self.air,
+            &mut self.air_time,
+            &mut self.sprint,
+            &mut self.reload_blend,
+            &mut self.reload_progress,
+            &mut self.switch_drop,
+            &mut self.stride,
+            &mut self.mantle_progress,
+            &mut self.climb,
+            &mut self.vault,
+            &mut self.turn,
+            &mut self.step,
+            &mut self.ladder,
+        ] {
+            *eased = 0.0;
+        }
+        self.ik = 1.0;
+        self.slide_for = None;
+        self.slide_exit = None;
+        self.takeoff = None;
+        self.landing = None;
+        self.was_sliding = false;
+        self.was_mantling = false;
+        self.last_local = None;
+        self.motion_lean = Spring::default();
+        self.kick = Spring::default();
+        self.feet_lift = [0.0; 2];
+        self.feet_on = false;
+        self.magazine_seen = None;
+        self.melee = None;
+        self.lowering = false;
+        self.own_turning = gait::Turning::default();
+        self.ladder_limbs = None;
+    }
+
     fn skeleton(&self) -> Option<Gd<Skeleton3D>> {
         self.model
             .find_child_ex("GeneralSkeleton")
@@ -1864,9 +1928,17 @@ impl SoldierRig {
         if self.weapon.as_ref().map(|(id, _)| *id) == weapon {
             return;
         }
+        let _profile = crate::profile::scope("gun into hands");
         let had_weapon = self.weapon.is_some();
-        if let Some((_, old)) = self.weapon.take() {
-            old.upcast::<Node>().queue_free();
+        let mut yard = self
+            .base()
+            .is_inside_tree()
+            .then(|| super::corpses::CorpseYard::of(&self.base().get_tree()));
+        if let Some((id, mut old)) = self.weapon.take() {
+            match &mut yard {
+                Some(yard) => yard.bind_mut().shelve_weapon(id, old),
+                None => old.queue_free(),
+            }
         }
         let Some(id) = weapon else {
             if let Some(poser) = &mut self.poser {
@@ -1874,7 +1946,11 @@ impl SoldierRig {
             }
             return;
         };
-        let Some(mut view) = viewmodel::instantiate_world_weapon(id) else {
+        let view = match &mut yard {
+            Some(yard) => yard.bind_mut().take_weapon(id),
+            None => viewmodel::instantiate_world_weapon(id),
+        };
+        let Some(mut view) = view else {
             godot_error!("SoldierRig: no weapon scene for `{}`", id.def().key);
             return;
         };
@@ -2270,15 +2346,26 @@ pub fn grips_of(view: &Gd<Node3D>, rake: f32) -> Grips {
     grips
 }
 
+const SECTION_META: &str = "support_section";
+
+/// Has a weapon view measured again: its attachments moved the support hand.
+pub fn forget_section(view: &mut Gd<Node3D>) {
+    if view.has_meta(SECTION_META) {
+        view.remove_meta(SECTION_META);
+    }
+}
+
 /// The weapon's cross-section around the support marker, as a centre and
 /// half extents (weapon space): every triangle of the weapon's shown parts is
 /// cut by the plane across the barrel at the marker, and the cut points within
 /// 45 mm of the marker across and 35 mm up or down count. Measured once per
-/// weapon view and kept as metadata.
+/// weapon view and kept as metadata ([`forget_section`]).
 fn support_section(view: &Gd<Node3D>, marker: Vector3) -> Option<Section> {
-    const META: &str = "support_section";
-    if view.has_meta(META) {
-        let v = view.get_meta(META).try_to::<PackedFloat32Array>().ok()?;
+    if view.has_meta(SECTION_META) {
+        let v = view
+            .get_meta(SECTION_META)
+            .try_to::<PackedFloat32Array>()
+            .ok()?;
         let v = v.as_slice();
         return (v.len() == 7 && v[5] > 0.0).then(|| Section {
             marker: Vector3::new(v[0], v[1], v[2]),
@@ -2287,8 +2374,8 @@ fn support_section(view: &Gd<Node3D>, marker: Vector3) -> Option<Section> {
         });
     }
     let mut points = Vec::new();
-    for tri in super::grasp::shown_triangles(view) {
-        section_points(&tri.corners, marker.z, &mut points);
+    for corners in super::grasp::shown_faces(view).iter().flatten() {
+        section_points(corners, marker.z, &mut points);
     }
     let section = section_bounds(&points, marker).map(|(centre, half)| Section {
         marker,
@@ -2299,8 +2386,10 @@ fn support_section(view: &Gd<Node3D>, marker: Vector3) -> Option<Section> {
         let (m, c, h) = (s.marker, s.centre, s.half);
         [m.x, m.y, m.z, c.x, c.y, h.x, h.y]
     });
-    view.clone()
-        .set_meta(META, &PackedFloat32Array::from(&packed[..]).to_variant());
+    view.clone().set_meta(
+        SECTION_META,
+        &PackedFloat32Array::from(&packed[..]).to_variant(),
+    );
     section
 }
 

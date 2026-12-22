@@ -656,6 +656,8 @@ pub struct WeaponView {
     ejection: Option<Gd<Node3D>>,
     /// Resolved from `weapon` once the table is loaded.
     id: Option<WeaponId>,
+    /// Third person: the weapon this was made for, attachments and all.
+    world_id: Option<WeaponId>,
     shell_mesh: Option<Gd<Mesh>>,
     /// The shell in the support hand while a shotgun loads.
     shell_in_hand: Option<Gd<MeshInstance3D>>,
@@ -963,6 +965,24 @@ impl WeaponView {
             .fold(Attachments::NONE, Attachments::with);
         self.set_attachments(set);
     }
+
+    /// Does the slow first-time work of each attachment and of measuring the
+    /// weapon for the hands, which this weapon's other copies then share, and
+    /// leaves the weapon plain. For the match warm-up: call it with `step` 0,
+    /// 1, 2... on frames of its own (an optic taken off in the frame it was
+    /// fitted leaves the renderer holding freed materials) until it returns
+    /// false.
+    #[func]
+    fn rehearse(&mut self, step: u32) -> bool {
+        if let Some(attachment) = Attachment::ALL.get(step as usize) {
+            self.set_attachments(Attachments::NONE.with(*attachment));
+            return true;
+        }
+        self.set_attachments(Attachments::NONE);
+        self.grips();
+        crate::character::rig::forget_section(&mut self.to_gd().upcast());
+        false
+    }
 }
 
 impl WeaponView {
@@ -979,6 +999,35 @@ impl WeaponView {
 
     pub fn weapon_id(&self) -> Option<WeaponId> {
         self.id
+    }
+
+    /// The weapon a third-person view was made for, attachments and all
+    /// (`instantiate_world_weapon`).
+    pub fn world_id(&self) -> Option<WeaponId> {
+        self.world_id
+    }
+
+    /// Turns a third-person gun into another variant of the same weapon (`id`
+    /// has the same [`base_weapon`]) with other attachments. Much
+    /// cheaper than building one.
+    pub fn refit_world(&mut self, id: WeaponId) {
+        self.world_id = Some(id);
+        if self.attachments != id.def().fitted {
+            self.set_attachments(id.def().fitted);
+            crate::character::rig::forget_section(&mut self.to_gd().upcast());
+        }
+    }
+
+    /// Ends the last shot's flash and seats the magazine, for a third-person
+    /// gun put away until someone draws it again (`CorpseYard`).
+    pub fn put_away(&mut self) {
+        self.flash_time = 0.0;
+        self.flash.set_visible(false);
+        self.flash_light.set_visible(false);
+        for plume in &mut self.plume {
+            plume.set_visible(false);
+        }
+        self.pose_world_magazine(None);
     }
 
     fn find_parts(&mut self) {
@@ -2756,6 +2805,7 @@ pub fn instantiate_world_weapon(id: WeaponId) -> Option<Gd<WeaponView>> {
         .ok()?;
     {
         let mut v = view.bind_mut();
+        v.world_id = Some(id);
         v.world_model = true;
         v.set_pending_attachments(id.def().fitted);
     }

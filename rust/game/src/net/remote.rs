@@ -413,9 +413,6 @@ const PREDICTED_FLINCH_SECONDS: f32 = 1.0;
 /// that confirms it.
 const PREDICTED_DEATH_SECONDS: f32 = 1.0;
 
-/// The body every player wears.
-const SOLDIER_SCENE: &str = "res://scenes/characters/soldier.tscn";
-
 /// A made-up mantle (tests) lasts this long, as a mantle up a metre does.
 const TEST_MANTLE_SECONDS: f32 = 0.42;
 
@@ -472,21 +469,17 @@ impl RemotePlayer {
         if !self.base().is_inside_tree() {
             return;
         }
-        let Some(mut fresh) = try_load::<PackedScene>(SOLDIER_SCENE)
-            .ok()
-            .and_then(|scene| scene.try_instantiate_as::<SoldierRig>())
-        else {
-            godot_error!("RemotePlayer: cannot make a new body from {SOLDIER_SCENE}");
+        let tree = self.base().get_tree();
+        let mut yard = CorpseYard::of(&tree);
+        let Some(mut fresh) = yard.bind_mut().take_body() else {
             return;
         };
-        let tree = self.base().get_tree();
         if self.replay {
             // A replay's body, and the gun it drops, go with the replay.
             self.rig.add_to_group(corpses::REPLAY_GROUP);
             self.left_bodies.push(self.rig.clone());
         }
-        CorpseYard::of(&tree)
-            .bind_mut()
+        yard.bind_mut()
             .adopt(self.rig.clone(), corpses::SOLDIER_SECONDS);
         fresh.set_name("Soldier");
         fresh.set_visible(false);

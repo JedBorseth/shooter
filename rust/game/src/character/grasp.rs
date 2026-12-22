@@ -315,6 +315,28 @@ impl WeaponFields {
 /// its fronts outward (a positive volume), whatever its import's winding,
 /// and knows its inside; an open one does not.
 pub fn shown_triangles(view: &Gd<Node3D>) -> Vec<Tri> {
+    let mut out = Vec::new();
+    for tris in shown_faces(view) {
+        if is_closed(&tris) {
+            let volume: f32 = tris.iter().map(|[a, b, c]| a.dot(b.cross(*c))).sum();
+            let outward: Vec<_> = if volume < 0.0 {
+                tris.iter().map(|[a, b, c]| [*a, *c, *b]).collect()
+            } else {
+                tris
+            };
+            out.extend(Tri::closed(&outward));
+        } else {
+            out.extend(tris.into_iter().map(Tri::open));
+        }
+    }
+    out
+}
+
+/// The faces of each mesh `view` shows, as [`shown_triangles`] places them but
+/// without working out which meshes are closed, which takes most of its time.
+/// The first call for a mesh reads it back from the graphics card (Godot
+/// keeps the faces after that): do it behind a loading screen.
+pub fn shown_faces(view: &Gd<Node3D>) -> Vec<Vec<[Vector3; 3]>> {
     let inverse = view.get_global_transform().affine_inverse();
     let mut out = Vec::new();
     for node in view
@@ -338,24 +360,8 @@ pub fn shown_triangles(view: &Gd<Node3D>) -> Vec<Tri> {
         // change the fit.
         let round = |p: Vector3| (p * 1.0e5).round() / 1.0e5;
         let faces = mesh.get_faces();
-        let tris: Vec<[Vector3; 3]> = faces
-            .as_slice()
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|t| t.map(|p| round(to_view * p)))
-            .collect();
-        if is_closed(&tris) {
-            let volume: f32 = tris.iter().map(|[a, b, c]| a.dot(b.cross(*c))).sum();
-            let outward: Vec<_> = if volume < 0.0 {
-                tris.iter().map(|[a, b, c]| [*a, *c, *b]).collect()
-            } else {
-                tris
-            };
-            out.extend(Tri::closed(&outward));
-        } else {
-            out.extend(tris.into_iter().map(Tri::open));
-        }
+        let tris = faces.as_slice().as_chunks::<3>().0.iter();
+        out.push(tris.map(|t| t.map(|p| round(to_view * p))).collect());
     }
     out
 }
