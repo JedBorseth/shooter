@@ -5,7 +5,8 @@ extends SceneTree
 ## without a ready-up, and checks that the bots go for the flags: they take
 ## flags, most of them stand in a circle for a capture, the teams score by
 ## owning flags (never more than three points every five seconds between
-## them), and kills alone score nothing. CI runs it on Breakwater. The
+## them), kills alone score nothing, and no team has two smoke clouds up. CI
+## runs it on Breakwater. The
 ## testing arena is left out: its fallback spawns
 ## stand 14 m apart on one open floor, so its bots fight far more than they
 ## capture (`domination_test` checks the arena's rules).
@@ -51,8 +52,10 @@ func _run() -> void:
 	var started := Time.get_ticks_usec()
 	var ticks := SECONDS * Engine.physics_ticks_per_second
 	var owned_at_some_point := {}
+	var clouds := 0
 	for i in ticks:
 		await physics_frame
+		clouds = maxi(clouds, server.smoke_positions().size())
 		if i % Engine.physics_ticks_per_second == 0:
 			for f in server.dom_flag_count():
 				if server.dom_flag_owner(f) >= 0:
@@ -86,6 +89,7 @@ func _run() -> void:
 		capturers >= 3, "most bots stand in a circle for a capture, %d of %d" % [capturers, bots]
 	)
 	_check(scores[0] + scores[1] >= 5, "owning flags scores, scores %s" % [scores])
+	_check(clouds <= 2, "each team has one smoke cloud up at most, saw %d" % clouds)
 	# Three flags at a point every five seconds at most.
 	_check(
 		scores[0] + scores[1] <= (SECONDS / 5 + 2) * 3,
