@@ -107,8 +107,9 @@ objectives, as in Hardpoint):
   bots one lurks at the other site; the rest gather with the carrier and
   push into the target site to clear it as the carrier goes to plant. The
   nearest attacker bot fetches a dropped charge; after the plant they hold
-  spots 5 to 10 m from it, watching it, so a defuser is seen and shot at
-  (`snd::bots::guard_point`).
+  posts 6 to 18 m from it on crossed angles, behind cover that still sees it,
+  so a defuser is seen and shot from more than one side, and fire into smoke
+  that hides it (`snd::bots::guard_posts`).
 - Switching sites: what the attackers' bots have seen in the last 4 seconds
   near each site (within 8 m), plus two for each attacker killed there in
   the last 20 seconds, is the site's threat. At 5 or more, with the other
@@ -118,10 +119,11 @@ objectives, as in Hardpoint):
 - Defenders: split between the sites, holding spots in each. When the
   defenders' bots see one site clearly under attack (threat 2 or more, and
   more than the other), all but the first defender of the other site rotate
-  to it; that one anchors. Once the charge is planted, the nearest runs to
-  defuse it and the rest clear round it. When nobody has time left to reach
-  the charge and defuse it (`snd::bots::can_defuse`), they back off to their
-  side, out of the blast.
+  to it; that one anchors. Once the charge is planted they retake together:
+  the nearest runs to defuse it and the rest clear round it. Two or more
+  players down they usually save (`snd::bots::saves`); then, and when nobody
+  has time left to reach the charge and defuse it (`snd::bots::can_defuse`),
+  they back off to their side, out of the blast.
 - Trades: a teammate killed within 18 m turns the bots near them on the
   killer.
 - Hard bots bait: arriving to plant or defuse with an enemy seen in the

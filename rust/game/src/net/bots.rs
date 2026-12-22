@@ -34,6 +34,7 @@ use godot::classes::{ClassDb, Engine, Node, Node3D, Object, PhysicsDirectSpaceSt
 use godot::prelude::*;
 use shooter_sim::bot::{self, EmptyGun, Engagement, Skill, SkillParams};
 use shooter_sim::equipment::{self, Collide, Grenade, Kind};
+use shooter_sim::fmath;
 use shooter_sim::look;
 use shooter_sim::melee;
 use shooter_sim::movement::Stance;
@@ -119,6 +120,11 @@ const HOLD_RADIUS: f32 = 1.5;
 const RUSH_RADIUS: f32 = 12.0;
 /// A defender chases an enemy it lost sight of only this close to its spot.
 const DEFEND_CHASE: f32 = 18.0;
+/// Firing into smoke over a charge ([`BotObjective::suppress`]): how high
+/// above the floor, in metres, and seconds of each burst and of the pause
+/// after it.
+const SUPPRESS_HEIGHT: f32 = 1.0;
+const SUPPRESS_BURST: (f32, f32) = (0.45, 0.8);
 /// An attacker chases an enemy it lost sight of only this close to itself.
 const ATTACK_CHASE: f32 = 12.0;
 /// Objectives farther than this get a detour through the middle of the map,
@@ -182,6 +188,11 @@ const CELL_HEIGHT: f32 = 0.1;
 const SPOT_STEP: f32 = 1.5;
 const SPOT_EDGE: f32 = 0.6;
 
+/// How much cover a spot has ([`BotNavigation::watching_spots`]): the ways out
+/// looked along, and how near something in the way counts, in metres.
+const COVER_WAYS: usize = 8;
+const COVER_NEAR: f32 = 2.5;
+
 /// What the server wants a bot to go for (Hardpoint, Domination, and
 /// Search and Destroy).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -204,8 +215,13 @@ pub struct BotObjective {
     pub leash: f32,
     /// Hunting: take the shortest way, with no detour through the middle.
     pub direct: bool,
-    /// Holding: what to keep an eye on.
+    /// Holding: what to keep an eye on, and the way in to look at in turn
+    /// with it.
     pub watch: Option<Vector3>,
+    pub approach: Option<Vector3>,
+    /// Holding: fire into the smoke here in bursts (a charge someone may be
+    /// defusing inside a cloud).
+    pub suppress: Option<Vector3>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -234,6 +250,8 @@ impl BotObjective {
             leash: DEFEND_CHASE,
             direct: false,
             watch: None,
+            approach: None,
+            suppress: None,
         }
     }
 
@@ -268,6 +286,18 @@ impl BotObjective {
     /// While holding, keep an eye on `at`.
     pub fn watching(mut self, at: Vector3) -> Self {
         self.watch = Some(at);
+        self
+    }
+
+    /// While holding, look at the way in from `at` between looks at the rest.
+    pub fn facing(mut self, at: Vector3) -> Self {
+        self.approach = Some(at);
+        self
+    }
+
+    /// While holding, fire into the smoke at `at`, if there is any.
+    pub fn suppressing(mut self, at: Option<Vector3>) -> Self {
+        self.suppress = at;
         self
     }
 
@@ -453,13 +483,15 @@ impl BotNavigation {
     }
 
     /// Which of `points` a player walking from `at` can get to and see a
-    /// chest-high mark at `at` from, moved onto the mesh.
+    /// chest-high mark at `at` from, moved onto the mesh, and how much cover
+    /// each has: the share of the ways out from it that something chest high
+    /// blocks within [`COVER_NEAR`] metres.
     pub fn watching_spots(
         &mut self,
         points: &[Vec3],
         at: Vec3,
         space: &mut Gd<PhysicsDirectSpaceState3D>,
-    ) -> Vec<Vec3> {
+    ) -> Vec<(Vec3, f32)> {
         let mark = to_godot(at + Vec3::Y);
         points
             .iter()
@@ -473,7 +505,18 @@ impl BotNavigation {
                     .last()
                     .is_some_and(|end| end.distance_to(*spot) < 0.6)
             })
-            .map(to_sim)
+            .map(|spot| {
+                let chest = spot + Vector3::UP * 1.1;
+                let blocked = (0..COVER_WAYS)
+                    .filter(|i| {
+                        let (sin, cos) =
+                            fmath::sin_cos(*i as f32 / COVER_WAYS as f32 * std::f32::consts::TAU);
+                        let out = chest + Vector3::new(cos, 0.0, sin) * COVER_NEAR;
+                        !clear_line(space, chest, out)
+                    })
+                    .count();
+                (to_sim(spot), blocked as f32 / COVER_WAYS as f32)
+            })
             .collect()
     }
 
@@ -979,8 +1022,9 @@ impl BotBrain {
             if target.is_none() {
                 self.engagement = None;
             }
-            self.guard(me, world, &skill, None, &mut want);
+            self.guard(me, state, world, &skill, None, &mut want);
             want.crouch = false;
+            want.reload = false;
             // Smoke first, if the objective asks for it, then plant or defuse.
             if self.throwing.is_none() {
                 self.consider_smoke(me, state, world, objective);
@@ -1030,6 +1074,9 @@ impl BotBrain {
                     self.engagement = None;
                 }
                 self.roam(me, state, world, &skill, objective, &mut want);
+                if let Some(at) = objective.and_then(|o| o.suppress) {
+                    self.suppress(me, state, world, &skill, look_before, at, &mut want);
+                }
             }
         }
         if self.throwing.is_none()
@@ -1795,7 +1842,7 @@ impl BotBrain {
                 if objective.kind == ObjectiveKind::Hold
                     && horizontal_distance(objective.goal, me.feet) < HOLD_RADIUS
                 {
-                    self.guard(me, world, skill, objective.watch, want);
+                    self.guard(me, state, world, skill, Some(objective), want);
                     return;
                 }
                 let goal = match objective.kind {
@@ -2050,39 +2097,100 @@ impl BotBrain {
             .min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// Stands guard at a held spot: crouched now and then, looking around
-    /// slowly (at `watch` most of the time, if there is something to), and
-    /// turning toward a shot.
+    /// Fires bursts into the smoke at `at` from a held spot, over the
+    /// charge's height: nobody sees who is defusing in there, and they have to
+    /// keep still. Not through a wall or a teammate.
+    #[allow(clippy::too_many_arguments)]
+    fn suppress(
+        &mut self,
+        me: &BotPlayer,
+        state: &Predicted,
+        world: &mut BotWorld,
+        skill: &SkillParams,
+        look_before: Vec2,
+        at: Vector3,
+        want: &mut Want,
+    ) {
+        let eye = me.eye(world.params);
+        let mark = at + Vector3::UP * SUPPRESS_HEIGHT;
+        let weapon = state.state.combat.weapon();
+        if want.wish.length() > 0.1
+            || weapon.magazine == 0
+            || !world.smoke_between(eye, mark)
+            || !clear_line(world.space, eye, mark)
+        {
+            return;
+        }
+        // A sweep across the charge, as wide as the player round it.
+        let sway = fmath::sin_cos(world.tick as f32 * TICK_DT * 5.0).0 * 0.6;
+        let distance = eye.distance_to(mark).max(1.0);
+        let view = look::bearing(to_sim(eye), to_sim(mark)) + Vec2::new(sway / distance, 0.0);
+        self.look = bot::turn_toward(look_before, view, skill.turn_rate, TICK_DT);
+        want.reload = false;
+        want.aim = distance > 8.0;
+        let mates = teammate_feet(world.players, me);
+        if bot::view_gap(self.look, view) > 0.06
+            || !bot::line_of_fire_clear(to_sim(eye), self.look, distance, &mates)
+        {
+            return;
+        }
+        let tick = world.tick;
+        if tick >= self.pause_until && tick >= self.burst_until {
+            self.burst_until = tick + (SUPPRESS_BURST.0 * TICK_RATE as f32) as Tick;
+            self.pause_until = self.burst_until + (SUPPRESS_BURST.1 * TICK_RATE as f32) as Tick;
+        }
+        want.fire = tick < self.burst_until;
+    }
+
+    /// Stands guard at a held spot: crouched now and then, turning toward a
+    /// shot, a teammate's killer, or something heard, and otherwise looking
+    /// around slowly: at what the spot is there to watch and the way in to it,
+    /// if the objective says. Reloads while nothing happens.
     fn guard(
         &mut self,
         me: &BotPlayer,
+        state: &Predicted,
         world: &BotWorld,
         skill: &SkillParams,
-        watch: Option<Vector3>,
+        objective: Option<BotObjective>,
         want: &mut Want,
     ) {
         let tick = world.tick;
+        let watch = objective.and_then(|o| o.watch);
+        let approach = objective.and_then(|o| o.approach);
+        let toward = |at: Vector3| look::bearing(to_sim(me.eye(world.params)), to_sim(at));
         if tick >= self.strafe_until {
             // A new direction to watch every couple of seconds: what the spot
             // is there to watch, two times in three.
             let seconds = 1.5 + self.random() * 2.0;
             self.strafe_until = tick + (seconds * TICK_RATE as f32) as Tick;
-            self.strafe = match watch {
-                Some(at) if self.random() < 0.67 => {
-                    look::bearing(to_sim(me.eye(world.params)), to_sim(at)).x
-                }
+            self.strafe = match (watch, approach) {
+                (Some(at), _) if self.random() < 0.67 => toward(at).x,
+                (_, Some(at)) => toward(at).x,
                 _ => (self.random() - 0.5) * std::f32::consts::TAU,
             };
         }
         let mut goal_view = Vec2::new(self.strafe, 0.0);
+        let seen = self
+            .last_seen
+            .filter(|(_, t)| tick.saturating_sub(*t) < (MEMORY_SECONDS * TICK_RATE as f32) as Tick)
+            .map(|(at, _)| at);
         if let Some((_, from, t)) = self.hurt_from
             && tick.saturating_sub(t) < TICK_RATE * 2
         {
             goal_view = look::bearing(to_sim(me.eye(world.params)), to_sim(from));
         } else if let Some(at) = self.alert(me, world, ALERT_GUARDING) {
             // Watch where the enemy was heard or shows on the minimap.
-            goal_view = look::bearing(to_sim(me.eye(world.params)), to_sim(at + Vector3::UP * 1.4));
+            goal_view = toward(at + Vector3::UP * 1.4);
             goal_view.y = goal_view.y.clamp(-0.3, 0.3);
+        } else if let Some(at) = seen {
+            // Where one just went out of sight, or killed a teammate from.
+            goal_view = toward(at + Vector3::UP * 1.4);
+            goal_view.y = goal_view.y.clamp(-0.3, 0.3);
+        } else {
+            let weapon = state.state.combat.weapon();
+            want.reload = weapon.reserve > 0
+                && u32::from(weapon.magazine) * 2 < u32::from(weapon.id.def().magazine);
         }
         self.look = bot::turn_toward(self.look, goal_view, skill.turn_rate * 0.4, TICK_DT);
         want.crouch = rng::unit(self.seed, tick / (TICK_RATE * 6)) < 0.4;
