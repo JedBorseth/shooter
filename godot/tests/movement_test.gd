@@ -28,6 +28,8 @@ const STAIR_RISE := 0.2
 const STAIR_TREAD := 0.3
 const STAIR_TOP_DEPTH := 3.0
 const HIGH_STEP := Vector3(-60, 0, 0)
+const KERB := Vector3(-90, 0, 0)
+const KERB_RISE := 0.15
 ## Traversal: each obstacle's face is 4 m ahead (-Z) of its start point.
 const LEDGE := Vector3(120, 0, 0)
 const THIN_WALL := Vector3(140, 0, 0)
@@ -112,6 +114,7 @@ func _run() -> void:
 	await _stairs(deg_to_rad(45.0), "stairs_45")
 	await _stairs(deg_to_rad(60.0), "stairs_60")
 	await _high_step()
+	await _stop_on_kerb()
 	await _hold_jump_mantle()
 	await _vault(THIN_WALL, "vault", false)
 	await _vault(WINDOW, "window", true)
@@ -154,6 +157,7 @@ func _build_course(world: Node3D) -> void:
 		Vector3(30, top, STAIR_TOP_DEPTH)
 	)
 	_box(body, HIGH_STEP + Vector3(0, 0.2, -3), Vector3(6, 0.4, 2))
+	_box(body, KERB + Vector3(0, KERB_RISE * 0.5, -3), Vector3(6, KERB_RISE, 2))
 	# A 1.6 m ledge, 3 m deep: out of reach from the ground.
 	_box(body, LEDGE + Vector3(0, 0.8, -FACE - 1.5), Vector3(6, 1.6, 3))
 	# Thin cover: 1 m high, 0.2 m thick.
@@ -241,6 +245,42 @@ func _high_step() -> void:
 	Input.action_release("move_forward")
 	await _record(30)
 	_check(absf(top - 0.4) < 0.03, "a 0.4 m step is walked up, feet at %.2f m" % top)
+	await _reset()
+
+
+## Steps onto a kerb and stops there, a tick later each time: wherever the
+## body ends over the lip, it rests on it and does not hang over it.
+func _stop_on_kerb() -> void:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _capsule
+	query.collision_mask = 1
+	query.exclude = [_player.get_rid()]
+	query.motion = Vector3.DOWN * 0.4
+	var worst := 0.0
+	var worst_at := 0.0
+	var on_lip := 0
+	for held in range(14, 40):
+		_player.teleport(KERB + Vector3(0, 0.02, -1.0), 0.0)
+		await _ticks(20)
+		Input.action_press("move_forward")
+		await _ticks(held)
+		Input.action_release("move_forward")
+		await _ticks(40)
+		var feet := _player.global_position
+		var past := KERB.z - 2.0 - feet.z
+		if feet.y > 0.02 and past < 0.0:
+			on_lip += 1
+		query.transform = Transform3D(Basis(), feet + Vector3.UP * (_capsule.height * 0.5 + 0.002))
+		var space := _player.get_world_3d().direct_space_state
+		var gap := space.cast_motion(query)[0] * 0.4 - 0.002
+		if feet.y > 0.02 and gap > worst:
+			worst = gap
+			worst_at = past
+	_check(on_lip > 0, "stopping on a kerb's lip, %d times" % on_lip)
+	_check(
+		worst < 0.006,
+		"the body rests on it, %.1f cm over it at %.2f m past the lip" % [worst * 100.0, worst_at]
+	)
 	await _reset()
 
 
