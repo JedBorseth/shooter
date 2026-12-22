@@ -135,6 +135,9 @@ func _show() -> void:
 	var middle := Vector3.UP * HEIGHT
 	# A little over the radius: the sphere's flat faces cut inside it.
 	_core.transform = Transform3D(Basis.from_scale(Vector3.ONE * r * 1.03), middle)
+	# Drawn over every see-through thing in it or behind it (a flash, a
+	# tracer), and under those in front of it.
+	_core.sorting_offset = r
 	_core.set_instance_shader_parameter(&"radius", r)
 	_core.set_instance_shader_parameter(&"density", DENSITY * thick)
 	_core.set_instance_shader_parameter(&"age", _age)

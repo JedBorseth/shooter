@@ -29,11 +29,12 @@ use godot::classes::{
     decal::DecalTexture,
 };
 use godot::prelude::*;
-use shooter_sim::rng;
 use shooter_sim::weapon::WeaponId;
+use shooter_sim::{equipment, rng};
 
 use crate::audio;
 use crate::bullets::ShotTracer;
+use crate::convert::to_sim;
 use crate::surfaces::{Surface, surface_at};
 use crate::target::WORLD_LAYER;
 
@@ -843,8 +844,7 @@ impl CombatEffects {
 
     /// A smoke grenade's cloud popping at `position` (on the ground),
     /// `age` seconds into its life (a player who joins late sees it as it
-    /// is now): billows that pour out, hang, and thin away, with a fog over
-    /// the screen from inside. Returns the cloud, whose `dissipate()` fades
+    /// is now). Returns the cloud, whose `dissipate()` fades
     /// it early and whose `serial` changes if the pool hands it to another
     /// grenade. When every cloud in the pool hangs, the oldest is
     /// moved here.
@@ -865,6 +865,20 @@ impl CombatEffects {
             &[age.to_variant(), ground.unwrap_or(-1000.0).to_variant()],
         );
         Some(cloud)
+    }
+
+    /// The smoke between two points through a cloud of `age` round `centre`,
+    /// by the simulation's rule (`equipment::smoke_depth`; tests hold the
+    /// shader that draws the cloud to it).
+    #[func]
+    fn smoke_depth(centre: Vector3, age: f32, from: Vector3, to: Vector3) -> f32 {
+        equipment::smoke_depth(to_sim(centre), age, to_sim(from), to_sim(to))
+    }
+
+    /// Whether that cloud blocks sight between them (`equipment::smoke_blocks`).
+    #[func]
+    fn smoke_blocks(centre: Vector3, age: f32, from: Vector3, to: Vector3) -> bool {
+        equipment::smoke_blocks(to_sim(centre), age, to_sim(from), to_sim(to))
     }
 
     /// Smoke clouds hanging now (tests).

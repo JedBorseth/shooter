@@ -28,3 +28,41 @@ float smoke_along(vec3 off, float mid, float reach, float radius, float density)
 	float r4 = r2 * r2;
 	return density * (smoke_gathered(to, b2, r4) - smoke_gathered(from, b2, r4));
 }
+
+// The depth that hides a player: `equipment::SMOKE_OPAQUE`.
+const float SMOKE_OPAQUE = 2.3;
+// The share of that depth from which the last of the light goes.
+const float SMOKE_CLOSING = 0.85;
+
+// How much of what is behind `smoke` (a depth) the cloud covers, 0 to 1. Where
+// the simulation says it blocks sight, all of it: exactly 1, so nothing is
+// left there for a monitor's contrast to bring out. Below that, the light that
+// gets through (`exp(-smoke)`), let down to nothing over the last of the way.
+// `lobes` (0 to 1) thins the smoke, only where it does not block sight.
+float smoke_cover(float smoke, float lobes) {
+	if (smoke >= SMOKE_OPAQUE) {
+		return 1.0;
+	}
+	float share = pow(max(smoke, 0.0) / SMOKE_OPAQUE, 1.0 + 5.0 * lobes);
+	return 1.0 - exp(-SMOKE_OPAQUE * share) * (1.0 - smoothstep(SMOKE_CLOSING, 1.0, share));
+}
+
+// How far from the camera the smoke blocks sight, just past the point (within
+// 3 mm at full size); below 0 where it never does.
+float smoke_reach(vec3 off, float mid, float radius, float density) {
+	float half_chord = sqrt(max(radius * radius - dot(off, off), 0.0));
+	float near = max(mid - half_chord, 0.0);
+	float far = mid + half_chord;
+	if (far <= near || smoke_along(off, mid, far, radius, density) < SMOKE_OPAQUE) {
+		return -1.0;
+	}
+	for (int i = 0; i < 12; i++) {
+		float between = (near + far) * 0.5;
+		if (smoke_along(off, mid, between, radius, density) < SMOKE_OPAQUE) {
+			near = between;
+		} else {
+			far = between;
+		}
+	}
+	return far;
+}

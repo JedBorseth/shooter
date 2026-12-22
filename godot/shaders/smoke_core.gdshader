@@ -2,10 +2,12 @@
 // whatever is behind it, worked out per pixel from the scene's depth, and how
 // the smoke in front looks.
 //
-// What it hides (`ALPHA`) is a plain sum. The amount of smoke along a line is
-// the same from either end, so two players see each other through a cloud
-// equally well, or not at all, with one of them inside it or both outside
-// (`smoke_depth.gdshaderinc`). Nothing below that line may change it.
+// What it hides (`ALPHA`) comes from a plain sum. The amount of smoke along a
+// line is the same from either end, so two players see each other through a
+// cloud equally well, or not at all, with one of them inside it or both outside
+// (`smoke_depth.gdshaderinc`). Where the simulation says it blocks sight, the
+// pixel is wholly smoke. Nothing below that line may change it, and no colour
+// may depend on what stands in the smoke or behind it.
 //
 // How it looks comes from a cloud simulated in Blender
 // (`tools/build_smoke_volume.py`): a few steps into its density find how far
@@ -52,8 +54,6 @@ uniform vec3 toward_sun = vec3(0.0, 1.0, 0.0);
 /// own: against dark smoke, players behind it showed.
 uniform float sunlit = 1.0;
 uniform float handed_on = 0.4;
-/// How far the rim is eaten into lobes, as a share of the radius.
-uniform float ragged = 0.2;
 /// The cloud's middle (world), its radius (metres), and how much light a
 /// metre of its thickest smoke stops (optical depth), now.
 instance uniform vec3 centre = vec3(0.0, -1000.0, 0.0);
@@ -99,20 +99,18 @@ void fragment() {
 	float mid = dot(centre - eye, ray);
 	vec3 off = eye + ray * mid - centre;
 	float miss = length(off);
-	// Round lobes eaten into the rim, by where the line passes the middle,
-	// which is the same place whichever end it is looked along from.
-	float rim = radius;
+	float smoke = smoke_along(off, mid, reach, radius, density);
+	if (smoke <= 0.0) {
+		discard;
+	}
+	// Round lobes eaten into the soft rim, by where the line passes the
+	// middle, which is the same place whichever end it is looked along from.
 	float lobes = 0.0;
 	if (miss > radius * 0.6) {
 		lobes = smoothstep(0.6, 0.85, miss / radius)
 				* creases(vec3(off.x, off.y - age * 0.12, off.z) * 0.8 + age * 0.03);
-		rim *= 1.0 - ragged * lobes;
 	}
-	float smoke = smoke_along(off, mid, reach, rim, density);
-	if (smoke <= 0.0) {
-		discard;
-	}
-	ALPHA = 1.0 - exp(-smoke);
+	ALPHA = smoke_cover(smoke, lobes);
 
 	// The look. The simulated cloud fills the ball, and turns slowly, its top
 	// ahead of its foot; clouds in different places start turned differently.
