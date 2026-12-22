@@ -408,8 +408,12 @@ frame. Events with no contact (`draw`, `holster`, `ads_in`, `ads_out`,
 library's 3.3 GB archive with HTTP range requests, checks each against a pinned
 SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
 library has no such gun, the nearest action stands in, pitched and coloured so
-no two weapons share a voice (`FOLEY` in the tool). The held breath is
-synthesized into `assets/audio/foley/`.
+no two weapons share a voice (`FOLEY` in the tool).
+
+The breath held to steady a scope, and let go after, is people breathing
+(`tools/sound_design/breath.scd`). It carries no more of the 1 to 8 kHz step
+band than the synthesized breath it replaced, because it plays while you hold
+still and listen.
 
 Drawing, holstering, turning a gun over, and reaching for a magazine are
 recorded (`tools/sound_design/handling.scd`), and each kind of gun has its own
@@ -522,7 +526,7 @@ overall loudness, level with concrete.
 
 `tools/build_sound_design.py` builds the sounds that need several recordings
 shaped into one: the frag from pin to blast, boots on steel, the weapon going
-down as you sprint, and your breath, winded or hurt. The designs are
+down as you sprint, and your breath, winded, hurt, or held. The designs are
 SuperCollider code in `tools/sound_design/`: `<name>.scd` says what each sound is
 made of, `<name>.toml` which recordings it cuts from and how its takes are
 finished, and `engine.scd` renders it offline. A design only cuts, filters,
