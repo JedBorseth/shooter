@@ -2448,7 +2448,7 @@ fn casing_mesh(name: &str, shader: &Gd<Shader>) -> Option<Gd<Mesh>> {
 /// its colour map, a softer polish, and the scene's light only, like the
 /// world's case it becomes 0.09 s later (`SHELL_HANDOFF`), which keeps its
 /// full polish and glints in the sun as it tumbles.
-const VIEW_CASE_TINT: Color = Color::from_rgb(0.5, 0.4, 0.23);
+const VIEW_CASE_TINT: Color = Color::from_rgb(0.6, 0.5, 0.29);
 const VIEW_CASE_ROUGHNESS: f32 = 0.5;
 /// The size a case is drawn at in the first-person view. The weapon is drawn
 /// through a narrower lens than the world (55 degrees against about 80), so
