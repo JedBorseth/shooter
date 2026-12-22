@@ -96,6 +96,7 @@ ROLES = [
     "accent",
     "eyes",
     "metal",
+    "scarf",
 ]
 # Roles whose albedo is shading detail only; the game colours them per team.
 TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent"}
@@ -555,58 +556,21 @@ KITS = {
                 **{f"{s}-upperleg-scale-horiz-incr": 0.2 for s in "lr"},
             },
             "skin": "skin_young_caucasian_male",
-            # Other faces on the same head, blended per soldier (blend shapes;
-            # add_head_shapes in blender_characters.py). SoldierRig picks one
-            # and a skin tone to go with it (HEAD_TONES in palette.rs).
-            "heads": [
-                {"age": 0.45, "weight": 0.6, "race": {"caucasian": 0.05, "african": 0.9, "asian": 0.05}},
-                {"age": 0.4, "weight": 0.5, "muscle": 0.6, "race": {"caucasian": 0.1, "african": 0.05, "asian": 0.85}},
-                {"age": 0.78, "weight": 0.7, "muscle": 0.55, "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
-                {"age": 0.32, "weight": 0.4, "muscle": 0.85, "race": {"caucasian": 0.45, "african": 0.3, "asian": 0.25}},
-            ],
+            # The body is only the pattern: the mask, the clothes, and the
+            # gloves cover all of it (operator_kit in blender_characters.py).
+            "operator": True,
             "parts": [
                 # Only the shape of the foot for the modelled boots.
                 {"asset": "boots", "role": "boots"},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
-            "keep_body": {"bones": ["DEF-head", "DEF-neck"], "threshold": 0.35},
-            # The neck skin's cut edge rides the chest with the collar, its
-            # sawtooth smoothed, and it goes on 18 mm down inside the collar
-            # (neck_edge_on_chest).
-            "neck_on_chest": {"band": 0.025, "tuck": 0.003, "skirt": 0.018},
-            # A modelled combat shirt and boots (tools/blender_wardrobe.py),
-            # and the first-person arms' gloves with fewer triangles
-            # (tools/blender_hilo.py), baked from their high-detail sources.
-            # The shirt and trousers are draped by Blender's cloth solver
-            # (tools/blender_cloth.py; fixed settings and seed). The shirt
-            # gives up a few triangles to the carrier's side flaps (the
-            # soldier's budget is 48,000).
-            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.155,
-                               "drape": {"level": 1, "frames": 60, "seed": 1}},
-                     "trousers": {"waist": 1.07, "ratio": 0.4, "drape": {"level": 1, "frames": 90, "seed": 1}},
-                     "boots": {"faces": 1150},
-                     "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
-            "body_decimate": 0.32,
-            # A close crop under the helmet and stubble on bare faces (paint_hair).
-            "hair": {"colour": (0.12, 0.085, 0.06), "front": 0.05, "nape": 0.055, "density": 0.85, "stubble": 0.65},
-            "gear": {
-                "helmet": 0,
-                "glasses": 0,
-                "balaclava": 0,
-                "gaiter": 0,
-                "cover_decimate": 0.75,
-                "plate_carrier": [1.1, 1.4],
-                "belt": 0.99,
-                "drop_holster": 0,
-                "knee_pads": 0,
-                "blouses": 0.19,
-                "boot_soles": 0,
-                "arm_bands": 0,
-            },
+            # The shirt and trousers settle as cloth while the soldier raises
+            # their weapon (tools/blender_garments.py); the boots, gloves, and
+            # gear are baked from dense sources too.
+            "garments": {"shirt": {"triangles": 6000}, "trousers": {"triangles": 5600}},
+            "hilo": {"boots": {"faces": 1700, "top": 0.105}, "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
         },
-        "density": {"skin": 3.0, "eyes": 2.0, "uniform": 1.6, "gloves": 1.6},
-        # Face coverings and the skin they replace never occlude each other.
-        "ao_rounds": [[[0, 3, 4], [0, 3, 4]], [[1], [0, 1]], [[2], [0, 2]]],
+        "density": {"helmet": 1.5, "accent": 1.3, "uniform": 1.25, "gloves": 1.4, "metal": 1.2},
         "size": 2048,
         "poses": [["Crouch_Idle_Loop", 10], ["Sprint_Loop", 6]],
         # BodyFar, past FAR_DISTANCE in rig.rs: about a fifth of the triangles.
@@ -678,6 +642,7 @@ def bake_kit(name: str, kit: dict, cache: Path, ual1: Path, assets: dict[str, st
         "ao_rounds": kit.get("ao_rounds"),
         "poses": kit.get("poses", []),
         "far_ratio": kit.get("far_ratio"),
+        "drape_cache": str(cache / "work" / "drape"),
     }
     (work / "config.json").write_text(json.dumps(config, indent=1))
     subprocess.run(

@@ -1462,9 +1462,11 @@ def tuck_trousers(pants, boot, foot: Foot, high=None):
     log(f"{pants.name}: tucked into the {foot.side} boot ({len(gone)} faces inside it removed)")
 
 
-def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=None):
+def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=None, top: float | None = None):
     """A combat boot per foot and its high-detail source, built over the
-    fitted shoe `template` and the trouser leg `pants`."""
+    fitted shoe `template` and the trouser leg `pants`. With `top` (metres
+    above the ankle joint) the shaft ends there, under trousers bloused over
+    it, and the trousers are left alone."""
     pts = np.array([tuple(template.matrix_world @ v.co) for v in template.data.vertices])
     leg = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Mannequin"))
     out = []
@@ -1472,7 +1474,14 @@ def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=No
         foot = Foot(pts, side, frames)
         base = boot_base(template, leg, foot, 0.004)
         foot.measure_lacing(hl.coords(base))
-        tuck_trousers(pants, base, foot, pants_high)
+        if top is None:
+            tuck_trousers(pants, base, foot, pants_high)
+        else:
+            bm = bmesh.new()
+            bm.from_mesh(base.data)
+            bisect(bm, tuple(foot.ankle + foot.up * top), tuple(foot.up), list(bm.faces), clear_outer=True)
+            bm.to_mesh(base.data)
+            bm.free()
         low = hl.duplicate(base, f"boot_{side}")
         p, n = hl.coords(low), hl.vertex_normals(low)
         disp, _ = boot_shape(p, n, foot, detail=False)

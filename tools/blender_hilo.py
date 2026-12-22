@@ -1341,10 +1341,11 @@ def composite(baked: dict[str, np.ndarray], images: dict[str, bpy.types.Image]):
         log(f"composited {name}: {mask.mean() * 100:.1f}% of the atlas from high-detail meshes")
 
 
-def build(spec: dict, human, frames: dict, clothes: list = ()):
+def build(spec: dict, human, frames: dict, clothes: list = (), garments: list = ()):
     """Every glove and sleeve the kit asks for. Returns (game meshes, (game
-    mesh, high-detail mesh) pairs)."""
-    lows, pairs = [], []
+    mesh, high-detail mesh) pairs). `garments` are pairs already made
+    (blender_garments.py)."""
+    lows, pairs = [lo for lo, _ in garments], list(garments)
     if spec.get("shirt"):
         import blender_wardrobe
 
@@ -1364,7 +1365,7 @@ def build(spec: dict, human, frames: dict, clothes: list = ()):
         # Boots over the fitted shoe, which is then dropped (see main in
         # blender_characters.py).
         template = next(o for o in clothes if o.get("source") == "boots")
-        pants = trousers or next(o for o in clothes if o.get("role") == "pants")
+        pants = None if garments else trousers or next(o for o in clothes if o.get("role") == "pants")
         for lo, hi in blender_wardrobe.combat_boots(template, pants, frames, pants_high=trousers_high, **spec["boots"]):
             lows.append(lo)
             pairs.append((lo, hi))
