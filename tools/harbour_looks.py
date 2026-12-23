@@ -235,7 +235,7 @@ BLEND: dict[str, float] = {
 #             the coat above it), and any of BLEND. It takes anti_tile's place.
 LOOKS: dict[str, dict] = {
     # Walls
-    "brick_warehouse": {"set": "brick_red", "variation": 0.22, "detail": 0.45,
+    "brick_warehouse": {"set": "brick_red", "tint": (1.35, 0.96, 0.80), "variation": 0.22, "detail": 0.45,
                         "b": {"set": "brick_dark", "amount": 0.3, "scale": 1.6, "ragged": 0.9, "soft": 0.25,
                               "edge": 0.0, "relief": 0.15, "low": 0.35, "top": 0.4}},
     "brick_painted": {"set": "brick_limewash", "normal": 0.8, "rough": 0.85, "variation": 0.14, "grime": 0.45,
@@ -257,14 +257,14 @@ LOOKS: dict[str, dict] = {
                                     "scale": 0.55, "stretch": 3.5, "ragged": 1.3, "soft": 0.2, "edge": 0.1, "vertex_tint": 0.0,
                                     "tint": rust,
                                     "low": 0.5, "low_height": 0.8, "top": 0.2}}
-       for colour, tint, rust in (("sage", (0.150, 0.180, 0.150), (1.0, 1.0, 1.0)),
-                                  ("oxide", (0.150, 0.046, 0.034), (0.95, 0.70, 0.62)),
+       for colour, tint, rust in (("sage", (0.095, 0.185, 0.125), (1.0, 1.0, 1.0)),
+                                  ("oxide", (0.235, 0.048, 0.030), (0.95, 0.70, 0.62)),
                             ("grey", (0.330, 0.345, 0.350), (1.0, 1.0, 1.0)))},
     "corrugated_rusty": {"set": "corrugated_rust", "variation": 0.2, "detail": 0.2,
                          "b": {"set": "roof_sheet", "tint": (0.86, 0.68, 0.55), "amount": 0.2, "scale": 0.8, "stretch": 2.5, "ragged": 1.2, "soft": 0.45,
                                "edge": 0.0}},
     # Ground
-    "quay_concrete": {"set": "quay", "variation": 0.18, "grime": 0.0, "detail": 0.9,
+    "quay_concrete": {"set": "quay", "tint": (1.08, 1.0, 0.86), "variation": 0.18, "grime": 0.0, "detail": 0.9,
                       "b": {"set": "concrete_cracked", "amount": 0.27, "scale": 2.4, "ragged": 0.8, "soft": 0.06,
                             "edge": 0.15}},
     "asphalt_worn": {"set": "asphalt", "variation": 0.2, "grime": 0.0, "detail": 0.9,
@@ -276,10 +276,10 @@ LOOKS: dict[str, dict] = {
     "gravel_yard": {"set": "gravel", "variation": 0.2, "grime": 0.0, "detail": 0.5,
                     "b": {"set": "soil_wet", "tint": (1.7, 1.7, 1.7), "amount": 0.27, "scale": 2.0, "ragged": 0.9,
                           "relief": -0.3, "soft": 0.3, "edge": 0.0}},
-    "slipway_concrete": {"set": "slipway", "tint": (0.54, 0.54, 0.53), "variation": 0.22, "grime": 0.0, "detail": 0.6,
+    "slipway_concrete": {"set": "slipway", "tint": (0.60, 0.545, 0.46), "variation": 0.22, "grime": 0.0, "detail": 0.6,
                          "b": {"set": "floor_worn", "rough": 0.55, "amount": 0.45, "scale": 1.8, "ragged": 1.0,
                                "relief": 0.3, "soft": 0.12, "edge": 0.0}},
-    "kerb_stone": {"set": "granite", "variation": 0.12, "grime": 0.2, "detail": 0.5},
+    "kerb_stone": {"set": "granite", "tint": (1.06, 1.0, 0.9), "variation": 0.12, "grime": 0.2, "detail": 0.5},
     # Craters and broken ground
     "crater_soil": {"set": "soil_wet", "variation": 0.2, "grime": 0.0, "detail": 0.5,
                     "b": {"set": "rubble", "tint": (0.42, 0.38, 0.34), "amount": 0.46, "scale": 0.5, "ragged": 1.5,
@@ -295,15 +295,15 @@ LOOKS: dict[str, dict] = {
                                "relief": -0.4, "soft": 0.05, "edge": 0.35}},
     # Bedrock and boulders: dry with lichen, wet with algae towards the ground, and
     # the loose stone between them (props to match: tag `rock` in the catalog).
-    "rock_shore": {"set": "rock", "variation": 0.22, "grime": 0.0, "detail": 0.8,
+    "rock_shore": {"set": "rock", "tint": (1.12, 1.0, 0.84), "variation": 0.22, "grime": 0.0, "detail": 0.8,
                    "b": {"set": "rock_lichen", "amount": 0.34, "scale": 1.4, "ragged": 1.1, "relief": 0.15,
                          "soft": 0.22, "edge": 0.0}},
     "rock_wet": {"set": "rock", "tint": (0.55, 0.56, 0.57), "rough": 0.52, "variation": 0.2, "grime": 0.0,
                  "detail": 0.5,
                  "b": {"set": "rock_lichen", "tint": (0.38, 0.45, 0.25), "rough": 0.6, "amount": 0.22, "scale": 1.1,
                        "ragged": 1.2, "relief": -0.1, "soft": 0.25, "edge": 0.0, "low": 0.55, "low_height": 1.4}},
-    "rock_rubble": {"set": "rock_broken", "variation": 0.2, "grime": 0.0, "detail": 0.5,
-                    "b": {"set": "rubble", "tint": (0.82, 0.86, 0.92), "amount": 0.42, "scale": 0.9, "ragged": 1.2,
+    "rock_rubble": {"set": "rock_broken", "tint": (1.15, 0.98, 0.78), "variation": 0.2, "grime": 0.0, "detail": 0.5,
+                    "b": {"set": "rubble", "tint": (0.95, 0.82, 0.66), "amount": 0.42, "scale": 0.9, "ragged": 1.2,
                           "relief": -0.3, "soft": 0.12, "edge": 0.15}},
     # Interior
     "floor_concrete_sealed": {"set": "floor_sealed", "variation": 0.12, "grime": 0.0, "detail": 0.2,
@@ -340,7 +340,7 @@ LOOKS: dict[str, dict] = {
     "rust_heavy": {"set": "rust", "variation": 0.2, "grime": 0.2, "detail": 0.6,
                    "b": {"set": "concrete_stained", "tint": (0.62, 0.40, 0.30), "amount": 0.4, "scale": 0.7,
                          "ragged": 1.2, "soft": 0.2, "edge": 0.0}},
-    "timber_weathered": {"set": "timber_grey", "variation": 0.2, "grime": 0.3, "detail": 0.3},
+    "timber_weathered": {"set": "timber_grey", "tint": (1.18, 1.0, 0.8), "variation": 0.2, "grime": 0.3, "detail": 0.3},
     "timber_painted_blue": {"set": "timber_blue", "variation": 0.16, "grime": 0.35, "detail": 0.3},
     **{f"roof_sheet{turned}": {"set": f"roof_sheet{turned}", "variation": 0.18, "grime": 0.0, "detail": 0.1,
                                "b": {"set": f"corrugated_rust{turned}", "amount": 0.16, "scale": 1.6, "ragged": 1.3,

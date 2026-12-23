@@ -29,7 +29,11 @@ keep=(project.godot default_bus_layout.tres)
 for file in "${keep[@]}"; do
 	cp "$file" "$repo/.bake-keep-$(basename "$file")"
 done
-BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | grep -E "lightmap baker" || true
+# Out of video memory the baker carries on for minutes and ends black: stop at
+# once. BAKE_LOG keeps the editor's whole output.
+BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | tee "${BAKE_LOG:-/dev/null}" |
+	awk '/lightmap baker/ { print; fflush() }
+		/VkResult error -2/ { print "out of video memory: close what else uses the GPU, or lower the LightmapGI texel_scale"; exit }' || true
 for file in "${keep[@]}"; do
 	mv "$repo/.bake-keep-$(basename "$file")" "$file"
 done

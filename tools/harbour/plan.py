@@ -52,9 +52,9 @@ COLD_STORE = (14.0, 34.0, -24.0, -4.0)
 NET_LOFT = (-33.0, -15.0, -2.0, 19.0)
 ANCHOR = (-10.0, 10.0, 10.0, 24.0)
 BOAT_SHED = (15.0, 34.0, 3.0, 18.0)
-BASIN = (-7.5, 7.5, -12.5, 3.2)  # the sunken dock
-RAMPS = [(7.5, 12.0, -3.5, -0.5, "E")]  # the one proper ramp down into it, and the side it starts on
-SHIP = (0.0, -4.7, 7.2, 2.4, 0.22)  # the trawler: centre x, z, half length, half beam, turn from north
+BASIN = (-7.5, 7.5, -11.3, 4.4)  # the sunken dock
+RAMPS = [(7.5, 11.2, -4.4, -1.4, "E")]  # the one proper ramp down into it, and the side it starts on
+SHIP = (0.0, -3.5, 7.2, 2.4, PI + 0.22)  # the trawler, bow to the south: centre x, z, half length, half beam, turn from north
 # Open ground: name -> (x0, x1, z0, z1), its look.
 GROUND = {
     "forecourt": ((-41.0, -33.0, -5.0, 11.0), "asphalt_worn"),
@@ -62,16 +62,17 @@ GROUND = {
     "quay_west": ((-41.0, -13.0, -33.0, -26.0), "quay_concrete"),
     "pier_head": ((-13.0, 13.0, -36.0, -28.0), "quay_concrete"),
     "quay_east": ((13.0, 41.0, -31.0, -24.0), "quay_concrete"),
-    "freight_road": ((36.0, 41.0, -24.0, -11.0), "asphalt_worn"),
+    "freight_road": ((34.0, 41.0, -24.0, -11.0), "asphalt_worn"),
     "freight_yard": ((34.0, 41.0, -11.0, 19.0), "asphalt_worn"),
     "ice_passage": ((-15.0, -10.0, -26.0, -15.0), "setts"),
     "kiosk_passage": ((10.0, 14.0, -28.0, -15.0), "setts"),
     "hard": ((-15.0, 14.0, -15.0, 10.0), "slipway_concrete"),
+    "shed_side": ((14.0, 15.0, 3.0, 10.0), "slipway_concrete"),
     "market_corner": ((-35.0, -33.0, -9.0, -5.0), "setts"),
     "market_lane": ((-33.0, -15.0, -9.0, -2.0), "setts"),
     "freight_lane": ((14.0, 34.0, -4.0, 3.0), "asphalt_worn"),
     "south_lane": ((-41.0, -36.0, 11.0, 26.0), "asphalt_worn"),
-    "south_lane_mouth": ((-36.0, -33.0, 11.0, 14.0), "asphalt_worn"),
+    "south_lane_mouth": ((-36.0, -33.0, 11.0, 19.0), "asphalt_worn"),
     "street_west": ((-36.0, -13.0, 19.0, 26.0), "setts"),
     "street": ((-13.0, 13.0, 24.0, 33.0), "setts"),
     "street_east": ((13.0, 41.0, 18.0, 25.0), "setts"),
@@ -82,11 +83,11 @@ GROUND = {
 # radius of the lip, depth. Players walk into them; none is wider than 3.2 m.
 CRATERS = [
     # The quay: a string walking in from the sea to the fish market's wall.
-    (-21.4, -30.6, 1.3, 0.5), (-19.2, -28.2, 1.6, 0.6), (-17.4, -30.2, 0.9, 0.3),
+    (-21.4, -30.6, 1.3, 0.5), (-19.4, -29.8, 1.2, 0.45), (-17.4, -30.2, 0.9, 0.3),
     # The pier head.
     (3.6, -32.6, 1.5, 0.55), (6.4, -30.6, 1.1, 0.4), (-5.6, -30.4, 1.2, 0.45),
     # The freight quay.
-    (32.4, -28.6, 1.5, 0.55), (34.2, -26.2, 1.0, 0.35), (24.8, -29.2, 1.1, 0.4),
+    (32.4, -28.6, 1.5, 0.55), (34.2, -26.2, 1.0, 0.35),
     # Harbour Street, by the memorial.
     (-1.8, 27.4, 1.6, 0.6), (0.9, 29.9, 1.2, 0.45), (-4.6, 30.3, 1.0, 0.35), (8.4, 28.8, 1.1, 0.4),
     # Harbour Street, under the net loft.
@@ -94,7 +95,7 @@ CRATERS = [
     # Smokehouse Row.
     (25.8, 22.4, 1.5, 0.55), (28.2, 20.2, 1.0, 0.35),
     # The lanes and the hard.
-    (-38.6, 17.4, 1.2, 0.45), (-27.6, -3.8, 1.1, 0.4), (20.6, -2.2, 1.1, 0.4), (4.6, 7.8, 1.3, 0.45),
+    (-38.6, 17.4, 1.2, 0.45), (-24.2, -4.4, 0.8, 0.3), (20.6, -2.2, 1.1, 0.4), (-10.6, 6.9, 1.2, 0.4),
 ]
 
 
@@ -360,10 +361,58 @@ def streak(x, y, z, yaw, width, length, look, m, color=RUST, w=0.55, rough=1.15,
     shaded(look, verts, faces, mix, (nx, 0.0, nz), m)
 
 
-def band(a, b, yaw, y0, y1, look, m, color=WEED, w=0.85, fade=0.4, rough=0.8, step=0.6, seed=0, out=0.004,
-         chunk=None):
+BANDS: list[tuple] = []  # what `band` was asked for, drawn by draw_bands once every wall stands
+
+
+def band(a, b, yaw, y0, y1, look, m, color=WEED, w=0.85, **kw):
     """A tide line or grime band along a wall's face from a to b ((x, z)
-    points on it, facing `yaw`): solid from y0 up to y1 - fade, then fading to
+    points on it, facing `yaw`), left out where a door or window is open."""
+    BANDS.append((a, b, yaw, y0, y1, look, m, {"color": color, "w": w, **kw}))
+
+
+def draw_bands():
+    """The bands, each in the runs that have wall behind them."""
+    boxes = [c[2] for c in COLLIDERS if c[0] == "box"]
+    for c in COLLIDERS:
+        if c[0] != "box":
+            boxes.append(tuple(f(p[i] for p in c[2]) for i in range(3) for f in (min, max)))
+    for a, b, yaw, y0, y1, look, m, kw in BANDS:
+        nx, nz = math.sin(yaw), math.cos(yaw)
+        long = math.dist(a, b)
+        n = max(1, math.ceil(long / 0.1))
+        low, high = min(y0, y1), max(y0, y1)
+        y = (max(low, STREET + 0.3) + high) / 2 if high > STREET + 0.3 else (low + high) / 2
+        near = [q for q in boxes if q[2] - 0.05 <= y <= q[3] + 0.05
+                and q[0] - 0.3 <= max(a[0], b[0]) and min(a[0], b[0]) <= q[1] + 0.3
+                and q[4] - 0.3 <= max(a[1], b[1]) and min(a[1], b[1]) <= q[5] + 0.3]
+
+        def wall(t, a=a, b=b, near=near, nx=nx, nz=nz):
+            x, z = a[0] + (b[0] - a[0]) * t - nx * 0.06, a[1] + (b[1] - a[1]) * t - nz * 0.06
+            return any(q[0] - 0.08 <= x <= q[1] + 0.08 and q[4] - 0.08 <= z <= q[5] + 0.08 for q in near)
+
+        runs, run = [], None
+        for i in range(n):
+            if wall((i + 0.5) / n):
+                run = [run[0], i + 1] if run else [i, i + 1]
+            elif run:
+                runs.append(run)
+                run = None
+        if run:
+            runs.append(run)
+        holes = [(p[1], q[0]) for p, q in zip(runs, runs[1:])]
+        for i, k in runs:
+            # Clear of the frame, where a hole and not the wall's end stops it.
+            i += any(i == h[1] for h in holes) * 1.2
+            k -= any(k == h[0] for h in holes) * 1.2
+            if k - i > 1:
+                at = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in (i / n, k / n)]
+                _band(*at, yaw, y0, y1, look, m, **kw)
+    BANDS.clear()
+
+
+def _band(a, b, yaw, y0, y1, look, m, color=WEED, w=0.85, fade=0.4, rough=0.8, step=0.6, seed=0, out=0.004,
+         chunk=None):
+    """One run of a band: solid from y0 up to y1 - fade, then fading to
     nothing by an uneven top edge round y1."""
     rng = random.Random(seed * 15485863 + round(a[0] * 3 + b[1] * 5))
     nx, nz = math.sin(yaw), math.cos(yaw)

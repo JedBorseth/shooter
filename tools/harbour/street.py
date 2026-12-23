@@ -1,8 +1,8 @@
-"""Harbour Street, the south lane, and the yards beside The Anchor.
+"""Harbour Street and the south lane.
 
-The street is not one plane: a stone culvert humps up where the west part joins
-the square, the high walk stands two steps over the square in front of the
-mission, and the smokehouse has its loading bank. Both spawn ends stay at 0.
+The street runs clear, 5 m or more, from end to end: what stands in it stands
+against a front. The high walk stands two steps over the square in front of the
+mission, and the smokehouse has its loading bank; the rest is level.
 The harbour tramway's rails run in the setts on either side of the square, cut
 where the shells fell (plan.CRATERS).
 """
@@ -13,8 +13,8 @@ import math
 import random
 
 from .containers import Local
-from .kit import Block, Face, chimney, pavement, pitched_roof, rubble
-from .plan import COLLIDERS, CRATERS, OIL, PARTS, PI, SIGHT, STREET, WALK, blocker, clip, cyl, deco, light, oriented, shaded, stain, text, tube
+from .kit import Face, pavement, pitched_roof, rubble
+from .plan import COLLIDERS, CRATERS, OIL, PARTS, PI, STREET, WALK, blocker, clip, cyl, deco, light, oriented, shaded, stain, tube
 from .terrain import _dirt
 
 STONE = "sandstone_trim"
@@ -66,27 +66,6 @@ def bicycle(x, z, yaw, look, lean=0.12, y=STREET, basket=False):
         PARTS.append({"kind": "hull", "look": "rope_tan", "detail": True, "points": [at((u * k, h, 0.5 + v * k)) for h, k in ((0.72, 0.8), (1.0, 1.0)) for u in (-0.19, 0.19) for v in (-0.14, 0.14)]})
 
 
-def creel(x, y, z, yaw, seed=0, plain=False):
-    """A lobster creel: a slatted base, three hazel bows, twine over them."""
-    at = Local(x, y, z, yaw)
-    rng = random.Random(seed)
-    l, w, h = 0.33, 0.22, 0.34
-    for u in (-w, -w / 3, w / 3, w):
-        at.box(u - 0.025, u + 0.025, 0.02, 0.05, -l, l, OLD, True)
-    for v in (-l + 0.03, 0.0, l - 0.03):
-        at.box(-w - 0.02, w + 0.02, 0.0, 0.025, v - 0.03, v + 0.03, OLD, True)
-        tube([at((w * math.cos(t), 0.05 + h * math.sin(t) ** 0.8 if 0 < t < PI else 0.05, v)) for t in [PI * k / 5 for k in range(6)]], 0.012, "rope_tan", sides=3)
-    net = rng.choice(("paint_teal", "paint_orange", "paint_navy", "paint_green"))
-    for t in (0.25, 0.42, 0.58, 0.75):
-        a = PI * t
-        tube([at((w * math.cos(a), 0.05 + h * math.sin(a) ** 0.8, v)) for v in (-l + 0.03, 0.0, l - 0.03)], 0.006, net, sides=3)
-    for s in (() if plain else (-1, 1)):
-        v0 = -l + 0.03 if s < 0 else 0.0
-        for k in (1, 2):
-            v = v0 + (l - 0.03) * k / 3
-            tube([at((w * 0.98 * math.cos(t), 0.05 + h * 0.98 * math.sin(t) ** 0.8 if 0 < t < PI else 0.05, v)) for t in [PI * j / 4 for j in range(5)]], 0.004, net, sides=3)
-
-
 def fish_box(at, x, y, z, along="x", look=OLD, full=False):
     """A wooden fish box, 0.75 x 0.42 x 0.2."""
     a, b = (0.375, 0.21) if along == "x" else (0.21, 0.375)
@@ -129,40 +108,6 @@ def lamp_post(x, z, y=STREET, lean=(0.0, 0.0), on=False, broken=False):
 # --- Ground ------------------------------------------------------------------------------
 def slab_hull(points, surface="concrete"):
     COLLIDERS.append(("convex", surface, [tuple(p) for p in points]))
-
-
-def culvert():
-    """The hump where the burn goes under the street: a stone bridge so low
-    that only the kerbs and the drain mouths tell."""
-    prof = ((-16.3, 0.0), (-14.6, 0.36), (-11.6, 0.38), (-9.7, 0.0))
-    for (xa, ya), (xb, yb) in zip(prof, prof[1:]):
-        for x0, x1, z1 in ((xa, xb, 26.0),) if xb <= -13.0 else ((xa, xb, 26.7),) if xa >= -13.0 else ((xa, -13.0, 26.0), (-13.0, xb, 26.7)):
-            h = lambda x: ya + (yb - ya) * (x - xa) / (xb - xa)  # noqa: B023,E731
-            z0 = 23.2 if x1 <= -10.0 else 24.05
-            pts = [(x, q, z) for x in (x0, x1) for z in (z0, z1) for q in (-0.2, max(h(x), 0.0))]
-            slab_hull(pts)
-            nx, nz = max(1, round((x1 - x0) / 0.6)), 5
-            verts = [(x0 + (x1 - x0) * i / nx, h(x0 + (x1 - x0) * i / nx) + 0.004, z0 + (z1 - z0) * k / nz) for k in range(nz + 1) for i in range(nx + 1)]
-            faces = [(k * (nx + 1) + i, (k + 1) * (nx + 1) + i, (k + 1) * (nx + 1) + i + 1, k * (nx + 1) + i + 1) for k in range(nz) for i in range(nx)]
-            shaded("setts", verts, faces, [_dirt(x, z) for x, _, z in verts], (0.0, 1.0, 0.0), False)
-
-    def top(x):
-        for (xa, ya), (xb, yb) in zip(prof, prof[1:]):
-            if xa <= x <= xb:
-                return ya + (yb - ya) * (x - xa) / (xb - xa)
-        return 0.0
-
-    rng = random.Random(3)
-    for z, a, b in ((26.7, -13.0, -9.8), (23.2, -16.2, -14.02)):  # its edge stones
-        n = round((b - a) / 0.8)
-        for i in range(n):
-            x0, x1 = a + (b - a) * i / n + 0.006, a + (b - a) * (i + 1) / n - 0.006
-            lift = rng.uniform(0.0, 0.02)
-            PARTS.append({"kind": "hull", "look": GRANITE, "points": [(x, y, q) for x in (x0, x1) for q in (z - 0.17, z + 0.13) for y in (-0.05, top(x) + 0.02 + lift)]})
-    # The arch on the square's side: a ring of voussoirs round a dark mouth, a trickle and weed below it.
-    f = Face("x", 26.83, 1)
-    f.hull([(-12.3 + 0.62 * math.cos(PI * k / 8), 0.02 + 0.27 * math.sin(PI * k / 8), d) for k in range(9) for d in (0.0, 0.004)], "paint_black")
-    stain(-12.0, 27.6, 0.8, "setts", False, color=(0.05, 0.06, 0.04), w=0.7, rough=0.3, seed=2, stretch=1.7, yaw=1.2)
 
 
 def rails():
@@ -237,10 +182,8 @@ def slumped(x0, x1, z0, z1, toward, seed=0):
 
 
 def pavements():
-    # West: a narrow walk under the fronts, broken where the crater took it, a wide one under the net loft.
-    pavement(-34.2, -26.6, 25.05, 26.0, "N", seed=1)
-    slumped(-26.6, -23.8, 25.0, 26.0, -1, seed=4)
-    pavement(-23.8, -19.3, 25.05, 26.0, "NE", seed=2)
+    # West: a walk under the fishmonger's, wide ones under the net loft; setts to the wall where the van stands.
+    pavement(-24.6, -18.4, 25.05, 26.0, "NEW", seed=2)
     pavement(-32.9, -24.05, 19.0, 20.05, "SW", seed=3)
     pavement(-21.45, -15.05, 19.0, 20.5, "SW", seed=4)
     # The square: The Anchor's side, and the far side in two levels: the high walk, then the shops'.
@@ -308,54 +251,6 @@ def broken_main():
 
 
 # --- The buildings that are mine ----------------------------------------------------------------
-def end_house():
-    """The terrace's last house: four metres wide, three floors up a gable, its
-    neighbour's fireplaces still on the wall it lost them from."""
-    x0, x1, z0, z1 = -14.0, -10.0, 19.0, 23.2
-    clip(x0, x1, STREET, 6.5, z0, z1)
-    b = Block(x0, x1, z0, z1, 6.5, "render_white", looks={"W": "brick_warehouse", "N": "brick_warehouse"})
-    for w in b.walls.values():
-        w.surface = None
-    s, w, n = b.face["S"], b.face["W"], b.face["N"]
-    # Front: a door up a step, a wide window with its geraniums dead, a sash on each floor over it.
-    b.walls["S"].holes.append((-13.6, -12.72, 0.55, 2.98, False))
-    s.box(-13.6, -12.72, 0.55, 2.6, -0.22, -0.17, "timber_painted_blue", detail=False)
-    for y0, y1 in ((0.75, 1.35), (1.5, 2.4)):
-        for a0, a1 in ((-13.5, -13.2), (-13.12, -12.82)):
-            s.box(a0, a1, y0, y1, -0.17, -0.15, "timber_painted_blue", bevel=0.01)
-    s.box(-13.25, -13.07, 1.4, 1.44, -0.17, -0.13, "paint_yellow")
-    s.box(-13.6, -12.72, 2.6, 2.66, -0.2, -0.13, WHITE)
-    s.box(-13.6, -12.72, 2.66, 2.98, -0.18, -0.17, "glass_dark")
-    s.frame(-13.6, -12.72, 0.55, 2.98, WHITE, w=0.07)
-    s.box(-13.72, -12.6, 0.38, 0.56, -0.2, 0.3, GRANITE, bevel=0.02, detail=False)
-    s.lintel(-13.6, -12.72, 2.98, GRANITE)
-    b.window("S", -12.15, -10.6, 1.25, 2.75, pane="window_curtain", frame=WHITE, panes=(3, 2), trim=GRANITE)
-    b.window("S", -13.45, -12.6, 3.75, 5.15, pane="window_curtain", frame=WHITE, panes=(2, 4), trim=GRANITE)
-    b.window("S", -11.4, -10.55, 3.75, 5.15, pane="window_room", frame=WHITE, panes=(2, 4), trim=GRANITE)
-    s.quoins(x0, 1, 0.4, 6.4, GRANITE, seed=12)
-    s.course(x0, x1, STREET, 0.42, 0.04, "render_grey", cuts=((-13.75, -12.58),))
-    s.box(-12.1, -10.65, 1.0, 1.16, 0.09, 0.27, "timber_painted_red", bevel=0.01)
-    # The west wall was a party wall: hearths, two wallpapers, the line of a stair.
-    w.box(19.35, 22.85, 0.35, 2.75, 0.0, 0.02, "plaster_dado", detail=False)
-    w.box(19.35, 22.3, 3.05, 5.2, 0.0, 0.02, "render_pink", detail=False)
-    w.hull([(22.3, 3.05, d) for d in (0.0, 0.02)] + [(22.85, 3.05, d) for d in (0.0, 0.02)] + [(22.3, 4.3, d) for d in (0.0, 0.02)], "render_pink")
-    for y in (0.3, 3.0):
-        w.box(20.4, 21.9, y, y + 2.1, 0.0, 0.1, "brick_warehouse", detail=False)
-        w.box(20.75, 21.55, y + 0.05, y + 0.85, 0.1, 0.105, "paint_black")
-        w.box(20.55, 21.75, y + 1.0, y + 1.07, 0.1, 0.2, WHITE, bevel=0.01)
-    for i in range(7):
-        w.box(19.6 + i * 0.5, 19.69 + i * 0.5, 2.8, 2.98, 0.0, 0.05 + 0.1 * (i % 3 == 0), TAR)
-    n.course(x0, x1, 3.2, 0.12, 0.05, "brick_warehouse")
-    b.window("N", -12.6, -11.7, 3.9, 5.2, pane="window_dark", frame=WHITE, lintel="arch")
-    n.downpipe(-10.4, STREET, 6.4)
-    b.emit()
-    pitched_roof(x0, x1, z0, z1, 6.5, 8.6, "z", gable="render_white", verge=WHITE, collide=False)
-    s.box(-12.3, -11.7, 6.65, 7.45, -0.01, 0.015, "glass_dark")
-    s.frame(-12.3, -11.7, 6.65, 7.45, WHITE, back=-0.01)
-    chimney(-13.6, 21.2, 6.4, 9.6, pots=3, l=1.5)
-    chimney(-11.0, 19.5, 7.0, 9.2, pots=2, l=0.9)
-
-
 def net_store():
     """The net-makers' store on the south lane: tarred base, blue boards, a
     crooked slate roof, its half-door and a lean of poles beside it."""
@@ -384,36 +279,36 @@ def net_store():
 def fuel_point():
     """The yard's gas oil: a riveted tank over a brick bund, its gauge and
     dip, and a hand pump at the front where the vans pull up."""
-    x0, x1, z0, z1 = 37.2, 41.0, 9.8, 13.0
+    x0, x1, z0, z1 = 38.0, 41.0, 9.8, 13.0
     clip(x0, x1, STREET, 2.8, z0, z1, "metal")
     deco(x0 + 0.05, x1, STREET, 1.05, z0 + 0.05, z1 - 0.05, "brick_blue")
     for a0, a1, b0, b1 in ((x0, x1, z0, z0 + 0.3), (x0, x1, z1 - 0.3, z1), (x0, x0 + 0.3, z0 + 0.3, z1 - 0.3)):
         deco(a0, a1, 1.05, 1.17, b0, b1, GRANITE, bevel=0.02)
     deco(x0 + 0.3, x1, 1.05, 1.08, z0 + 0.3, z1 - 0.3, "gravel_yard", faces="top")
-    for x in (38.4, 40.3):
+    for x in (39.1, 40.5):
         PARTS.append({"kind": "hull", "look": "concrete_wall", "points": [(x + u, y, 11.4 + v) for u in (-0.12, 0.12) for y, v in ((1.05, -0.95), (1.05, 0.95), (1.75, -0.95), (1.75, 0.95), (1.35, 0.0))]})
-    tube([(37.8, 2.1, 11.4), (41.2, 2.1, 11.4)], 0.92, "paint_green", sides=24, detail=False)
-    for x in (37.78, 38.6, 39.5, 40.4):
+    tube([(38.6, 2.1, 11.4), (41.2, 2.1, 11.4)], 0.92, "paint_green", sides=24, detail=False)
+    for x in (38.58, 39.25, 39.95, 40.65):
         tube([(x, 2.1, 11.4), (x + 0.05, 2.1, 11.4)], 0.945, "paint_green", sides=24, detail=False)
-    w = Face("z", 37.78, -1)
+    w = Face("z", 38.58, -1)
     w.text("GAS OIL", 11.4, 2.2, 0.014, 0.36, "paint_cream", depth=0.0)
     w.box(11.0, 11.8, 1.72, 1.86, 0.0, 0.012, "paint_red")
-    tube([(39.2, 3.0, 11.4), (39.2, 3.3, 11.4), (39.2, 3.36, 11.55), (39.2, 3.2, 11.62)], 0.035, "steel_galv", sides=8)
+    tube([(39.8, 3.0, 11.4), (39.8, 3.3, 11.4), (39.8, 3.36, 11.55), (39.8, 3.2, 11.62)], 0.035, "steel_galv", sides=8)
     # Pump against the bund's front.
-    at = Local(37.02, STREET, 10.7, -PI / 2)
+    at = Local(37.82, STREET, 10.7, -PI / 2)
     at.box(-0.22, 0.22, 0.0, 0.1, -0.17, 0.2, GRANITE)
     at.box(-0.19, 0.19, 0.1, 1.35, -0.14, 0.14, "paint_red")
     at.box(-0.15, 0.15, 0.95, 1.25, 0.14, 0.15, "paint_cream", True)
     tube([at((0, 1.1, 0.15)), at((0.08, 1.16, 0.155))], 0.006, "paint_black", sides=4)
     at.hull([(u, y, v) for u, v in ((-0.2, -0.15), (0.2, -0.15), (-0.2, 0.15), (0.2, 0.15)) for y in (1.35, 1.4)] + [(0.0, 1.55, 0.0)], "paint_cream")
     tube([at(q) for q in ((0.2, 1.0, 0.0), (0.3, 0.75, 0.05), (0.27, 0.25, 0.1), (0.24, 0.6, 0.12), (0.21, 0.92, 0.1))], 0.018, "paint_black", sides=6)
-    stain(36.5, 10.9, 0.9, "asphalt_worn", False, color=OIL, w=0.6, rough=0.4, seed=1)
+    stain(37.3, 10.9, 0.9, "asphalt_worn", False, color=OIL, w=0.6, rough=0.4, seed=1)
 
 
 def brick_kiln():
     """The smokehouse's old outside kiln, hard against the boat shed: iron
     doors, a tarred cap with slatted sides, soot down every course."""
-    x0, x1, z0, z1 = 20.0, 22.6, 18.0, 20.4
+    x0, x1, z0, z1 = 20.0, 22.6, 18.0, 19.45
     clip(x0, x1, STREET, 3.4, z0, z1)
     deco(x0, x1, STREET, 3.1, z0, z1, "brick_warehouse")
     s, w, e = Face("x", z1, 1), Face("z", x0, -1), Face("z", x1, 1)
@@ -433,132 +328,68 @@ def brick_kiln():
     smoke_stain(s, 21.3, 2.15, 1.5, 0.85, "brick_warehouse", 5)
     for y in (0.7, 1.3, 1.9, 2.5):  # rungs up its side
         w.tube([(18.7, y, 0.0), (18.7, y, 0.12), (19.05, y, 0.12), (19.05, y, 0.0)], 0.012, "rust_heavy", sides=5)
+    zc, hz = (z0 + z1) / 2, (z1 - z0) / 2
     for k in range(4):
         y = 3.22 + k * 0.17
-        PARTS.append({"kind": "hull", "look": TAR, "points": [(21.3 + sx * h, y + v, 19.2 + sz * (h - 0.1)) for sx in (-1, 1) for sz in (-1, 1) for h, v in ((0.95, 0.0), (0.82, 0.13))]})
-    PARTS.append({"kind": "hull", "look": "roof_slate", "points": [(21.3 + sx * 1.12, 3.92, 19.2 + sz * 1.05) for sx in (-1, 1) for sz in (-1, 1)] + [(21.3 + sx * 1.12, 3.98, 19.2 + sz * 1.05) for sx in (-1, 1) for sz in (-1, 1)] + [(21.3 + u, 4.65, 19.2) for u in (-0.4, 0.4)]})
-
-
-def coal_store():
-    """The pub's outhouse in the shed yard: whitewashed block, a lean-to of
-    rusted sheet, a coal hatch, the outside gents."""
-    x0, x1, z0, z1 = 12.5, 15.0, 13.5, 16.0
-    clip(x0, x1, STREET, 2.6, z0, z1)
-    deco(x0, x1, STREET, 2.3, z0, z1, "blockwork_painted")
-    PARTS.append({"kind": "hull", "look": "corrugated_rusty", "points": [(x, y + k, z) for x, y in ((x0 - 0.25, 2.35), (x1, 2.95)) for k in (0.0, 0.05) for z in (z0 - 0.15, z1 + 0.15)]})
-    PARTS.append({"kind": "hull", "look": "blockwork_painted", "points": [(x, y, z) for x, y in ((x0, 2.3), (x1, 2.3), (x1, 2.9), (x0, 2.36)) for z in (z0 + 0.01, z1 - 0.01)]})
-    w, s, n = Face("z", x0, -1), Face("x", z1, 1), Face("x", z0, -1)
-    w.boarded_door(14.0, 14.8, 0.08, 2.0, 0.02, "timber_painted_green")
-    w.frame(13.92, 14.88, 0.05, 2.08, OLD, back=-0.03)
-    w.text("GENTS", 14.4, 2.08, 0.014, 0.17, "paint_black", depth=0.0)
-    w.box(15.15, 15.6, 1.55, 1.85, 0.0, 0.02, "paint_black")
-    w.box(15.1, 15.65, 1.5, 1.55, 0.0, 0.07, GRANITE)
-    s.box(12.9, 13.9, 0.0, 0.85, 0.0, 0.03, "paint_black", detail=False)
-    for k in range(4):
-        s.box(12.85, 13.95, 0.02 + k * 0.17, 0.17 + k * 0.17, 0.03, 0.065, TAR)
-    s.frame(12.85, 13.95, 0.0, 0.95, OLD, back=-0.05)
-    n.downpipe(12.75, STREET, 2.3, look="rust_heavy")
-    rubble(13.35, 16.35, 0.42, 0.2, look="paint_black", seed=3, collide=False, chunks=26, dust="roof_felt")
-
-
-def bus_shelter():
-    """The stop on the bend: a council shelter in brick and concrete, open to
-    the square; its glass is over the bench and the floor."""
-    x0, x1, z0, z1 = 11.2, 13.4, 22.8, 25.0
-    t = 0.16
-    for a0, a1, b0, b1 in ((x0, x1, z0, z0 + t), (x1 - t, x1, z0 + t, z1), (x0, x1, z1 - t, z1)):
-        clip(a0, a1, STREET, 2.7, b0, b1)
-        deco(a0, a1, STREET, 0.95, b0, b1, "brick_warehouse")
-        deco(a0 - 0.02, a1 + 0.02, 0.95, 1.02, b0 - 0.02, b1 + 0.02, "concrete_wall", bevel=0.01)
-        deco(a0, a1, 1.02, 2.42, b0 + 0.04 * (b1 - b0 < 1), b1 - 0.04 * (b1 - b0 < 1), "render_grey")
-    clip(x0 - 0.15, x1 + 0.05, 2.42, 2.7, z0 - 0.05, z1, sight=False)
-    deco(x0 - 0.25, x1 + 0.06, 2.42, 2.58, z0 - 0.08, z1 + 0.02, "concrete_wall", bevel=0.03)
-    deco(x0 - 0.2, x1, 2.58, 2.61, z0 - 0.03, z1, "roof_felt", faces="top")
-    deco(x0, x1, STREET, 0.05, z0, z1, "quay_concrete", faces="top")
-    for z in (z0 + 0.06, z1 - 0.06):
-        deco(x0 - 0.03, x0 + 0.06, STREET, 2.42, z - 0.05, z + 0.05, "paint_green", bevel=0.01)
-    # A fin of wired glass either side of the opening, one of them mostly gone.
-    for z, k in ((z0 + 0.34, 1.0), (z1 - 0.34, 0.45)):
-        deco(x0, x0 + 0.03, 1.0, 1.04, z - 0.24, z + 0.24, "paint_green")
-        deco(x0, x0 + 0.03, 2.3, 2.34, z - 0.24, z + 0.24, "paint_green")
-        PARTS.append({"kind": "hull", "look": "glass_clear", "detail": True, "points": [(x0 + 0.012, y, z + u) for u, y in ((-0.23, 1.04), (0.23, 1.04), (-0.23, 1.04 + 1.26 * k), (0.23, 1.04 + 1.26 * k * k))] + [(x0 + 0.018, 1.04, z)]})
-    # Bench, timetable, stop flag, and the glass on the floor.
-    b = Face("z", x1 - t, -1)
-    for d in (0.16, 0.3, 0.44):
-        b.box(z0 + 0.25, z1 - 0.25, 0.44, 0.48, d - 0.055, d + 0.055, "timber_painted_green", bevel=0.008, detail=False)
-    for a in (z0 + 0.45, z1 - 0.5):
-        b.box(a, a + 0.07, 0.05, 0.44, 0.06, 0.48, "concrete_wall")
-    clip(x1 - t - 0.52, x1 - t, STREET, 0.48, z0 + t, z1 - t, "wood", sight=False)
-    s = Face("x", z0 + t, 1)
-    s.box(11.75, 12.45, 1.15, 2.1, 0.0, 0.03, "paint_green")
-    s.box(11.8, 12.4, 1.2, 2.05, 0.03, 0.034, "paint_cream")
-    s.text("HARBOUR ST", 12.1, 1.93, 0.045, 0.085, "paint_red", depth=0.0, detail=True)
-    for r in range(9):
-        for a0, a1 in ((11.84, 12.0), (12.04, 12.18), (12.22, 12.36)):
-            s.box(a0, a1 - 0.03 * ((r * 7 + round(a0 * 100)) % 3), 1.25 + r * 0.07, 1.27 + r * 0.07, 0.034, 0.0345, "paint_grey")
-    rng = random.Random(44)
-    for _ in range(46):
-        x, z, r = x0 + rng.uniform(-0.5, 1.5), z1 - 0.35 + rng.uniform(-1.0, 0.25), rng.uniform(0.015, 0.06)
-        PARTS.append({"kind": "hull", "look": "glass_shard", "detail": True, "points": [(x, 0.052 * (x > x0), z), (x + r, 0.052 * (x > x0) + r * 0.3, z + r * 0.4), (x + r * 0.3, 0.052 * (x > x0), z - r), (x + r * 0.4, 0.052 * (x > x0) + 0.005, z)]})
-    tube([(10.95, 0.0, 22.6), (10.95, 2.75, 22.6)], 0.035, "paint_green", sides=8, detail=False)
-    deco(10.62, 10.92, 2.35, 2.72, 22.585, 22.615, "paint_red")
-    text("BUS", 10.77, 2.48, 22.62, 0.0, 0.14, "paint_cream", depth=0.0)
-    text("BUS", 10.77, 2.48, 22.58, PI, 0.14, "paint_cream", depth=0.0)
+        PARTS.append({"kind": "hull", "look": TAR, "points": [(21.3 + sx * h, y + v, zc + sz * (hz - 1.3 + h)) for sx in (-1, 1) for sz in (-1, 1) for h, v in ((0.95, 0.0), (0.82, 0.13))]})
+    PARTS.append({"kind": "hull", "look": "roof_slate", "points": [(21.3 + sx * 1.12, 3.92, zc + sz * (hz - 0.15)) for sx in (-1, 1) for sz in (-1, 1)] + [(21.3 + sx * 1.12, 3.98, zc + sz * (hz - 0.15)) for sx in (-1, 1) for sz in (-1, 1)] + [(21.3 + u, 4.65, zc) for u in (-0.4, 0.4)]})
 
 
 # --- The memorial ------------------------------------------------------------------------
 def memorial():
     """To the men lost at sea: a granite block of names, and on it a man in
     oilskins with a line over his shoulder, looking out past the pier."""
-    cx, cz = 3.75, 29.75
-    clip(2.5, 5.0, STREET, 0.36, 28.5, 31.0)
-    clip(2.62, 4.88, 0.36, 2.2, 28.62, 30.88)
+    cx, cz, r = 3.75, 29.8, 0.74  # r: half the block's width
+    for q, y1 in ((r + 0.26, 0.18), (r + 0.17, 0.36)):
+        clip(cx - q, cx + q, STREET, y1, cz - q, cz + q, sight=False)
+    clip(cx - r - 0.05, cx + r + 0.05, 0.36, 2.2, cz - r - 0.05, cz + r + 0.05)
     clip(cx - 0.45, cx + 0.45, 2.2, 3.9, cz - 0.4, cz + 0.4)
-    for r, y0, y1 in ((1.25, 0.0, 0.18), (1.17, 0.18, 0.36)):
+    for q, y0, y1 in ((r + 0.26, 0.0, 0.18), (r + 0.17, 0.18, 0.36)):
         n = 3
         for i in range(n):  # steps in three stones a side
             for j in range(n):
                 if i == 1 and j == 1:
                     continue
-                a0, a1 = cx - r + 2 * r * i / n, cx - r + 2 * r * (i + 1) / n
-                b0, b1 = cz - r + 2 * r * j / n, cz - r + 2 * r * (j + 1) / n
+                a0, a1 = cx - q + 2 * q * i / n, cx - q + 2 * q * (i + 1) / n
+                b0, b1 = cz - q + 2 * q * j / n, cz - q + 2 * q * (j + 1) / n
                 deco(a0 + 0.004, a1 - 0.004, y0, y1, b0 + 0.004, b1 - 0.004, GRANITE, bevel=0.02)
-    for r, y0, y1, look, bv in ((1.13, 0.36, 0.62, GRANITE, 0.03), (1.0, 0.62, 1.92, STONE, 0.02), (1.06, 1.92, 2.0, GRANITE, 0.02), (1.14, 2.0, 2.16, GRANITE, 0.04), (0.72, 2.16, 2.3, GRANITE, 0.03)):
-        deco(cx - r, cx + r, y0, y1, cz - r, cz + r, look, bevel=bv)
+    for q, y0, y1, look, bv in ((r + 0.1, 0.36, 0.62, GRANITE, 0.03), (r, 0.62, 1.92, STONE, 0.02), (r + 0.05, 1.92, 2.0, GRANITE, 0.02),
+                                (r + 0.12, 2.0, 2.16, GRANITE, 0.04), (r - 0.2, 2.16, 2.3, GRANITE, 0.03)):
+        deco(cx - q, cx + q, y0, y1, cz - q, cz + q, look, bevel=bv)
     names = {"N": ("LOST AT SEA", ("J. PRYDE", "A. TAIT", "O. HARKER")),
              "S": ("1911  1934", ("R. MARLOW", "T. PRYDE"))}
-    for f, key, a in ((Face("x", cz - 1.0, -1), "N", cx), (Face("x", cz + 1.0, 1), "S", cx), (Face("z", cx - 1.0, -1), "W", cz), (Face("z", cx + 1.0, 1), "E", cz)):
-        f.box(a - 0.8, a + 0.8, 0.76, 1.78, 0.0, 0.025, GRANITE, bevel=0.012, detail=False)
+    for f, key, a in ((Face("x", cz - r, -1), "N", cx), (Face("x", cz + r, 1), "S", cx), (Face("z", cx - r, -1), "W", cz), (Face("z", cx + r, 1), "E", cz)):
+        f.box(a - r + 0.14, a + r - 0.14, 0.76, 1.78, 0.0, 0.025, GRANITE, bevel=0.012, detail=False)
         if key in names:
             head, rows = names[key]
-            f.text(head, a, 1.6, 0.036, 0.14, "paint_yellow", depth=0.0)
+            f.text(head, a, 1.6, 0.036, 0.12, "paint_yellow", depth=0.0)
             for i, row in enumerate(rows):
-                f.text(row, a, 1.36 - i * 0.2, 0.036, 0.13, "paint_cream", depth=0.0, detail=True)
+                f.text(row, a, 1.36 - i * 0.2, 0.036, 0.11, "paint_cream", depth=0.0, detail=True)
         else:  # an anchor and cable in relief on the other two
-            for pts, r in (([(a, 0.9, 0.04), (a, 1.62, 0.04)], 0.035), ([(a - 0.22, 1.5, 0.04), (a + 0.22, 1.5, 0.04)], 0.028),
+            for pts, w in (([(a, 0.9, 0.04), (a, 1.62, 0.04)], 0.035), ([(a - 0.22, 1.5, 0.04), (a + 0.22, 1.5, 0.04)], 0.028),
                            ([(a - 0.36, 1.12, 0.04), (a - 0.27, 0.95, 0.04), (a, 0.86, 0.04), (a + 0.27, 0.95, 0.04), (a + 0.36, 1.12, 0.04)], 0.04),
                            ([(a + 0.08 * math.cos(PI * k / 5), 1.68 + 0.06 * math.sin(PI * k / 5), 0.04) for k in range(11)], 0.018),
                            ([(a + 0.08, 1.66, 0.05), (a + 0.3, 1.36, 0.06), (a - 0.1, 1.22, 0.075), (a + 0.12, 1.0, 0.075), (a + 0.5, 0.9, 0.05)], 0.018)):
-                f.tube(pts, r, STONE, sides=7, detail=False)
+                f.tube(pts, w, STONE, sides=7, detail=False)
     fisherman(cx, 2.3, cz)
     # Shrapnel: one corner knocked off the block, scars across the names, the pieces on the steps.
     rng = random.Random(8)
-    for _ in range(26):
+    for _ in range(22):
         side = rng.random()
-        a, y, r = rng.uniform(-0.9, 0.95), rng.uniform(0.7, 1.85), rng.uniform(0.02, 0.055)
-        f = Face("x", cz - 1.0, -1) if side < 0.55 else Face("z", cx - 1.0, -1)
+        a, y, w = rng.uniform(0.1 - r, r - 0.05), rng.uniform(0.7, 1.85), rng.uniform(0.02, 0.055)
+        f = Face("x", cz - r, -1) if side < 0.55 else Face("z", cx - r, -1)
         q = (cx if side < 0.55 else cz) + a
-        f.hull([(q + r * math.cos(t) * rng.uniform(0.6, 1.2), y + r * math.sin(t) * rng.uniform(0.6, 1.2), 0.0275) for t in [PI * k / 3 for k in range(6)]] + [(q, y, 0.02)], "concrete_wall")
+        f.hull([(q + w * math.cos(t) * rng.uniform(0.6, 1.2), y + w * math.sin(t) * rng.uniform(0.6, 1.2), 0.0275) for t in [PI * k / 3 for k in range(6)]] + [(q, y, 0.02)], "concrete_wall")
     for k in range(7):
-        x, z, r = cx - 1.28 - rng.uniform(0.0, 0.5), cz - 1.2 - rng.uniform(-0.3, 0.45), rng.uniform(0.04, 0.12)
-        PARTS.append({"kind": "hull", "look": GRANITE if k % 2 else STONE, "detail": True, "points": [(x + r * rng.uniform(-1, 1), r * rng.uniform(0, 1.2), z + r * rng.uniform(-1, 1)) for _ in range(7)]})
+        x, z, w = cx - r - 0.3 - rng.uniform(0.0, 0.5), cz - r - 0.25 - rng.uniform(-0.3, 0.45), rng.uniform(0.04, 0.12)
+        PARTS.append({"kind": "hull", "look": GRANITE if k % 2 else STONE, "detail": True, "points": [(x + w * rng.uniform(-1, 1), w * rng.uniform(0, 1.2), z + w * rng.uniform(-1, 1)) for _ in range(7)]})
     # Wreaths: leaves round a hoop, a ribbon; one still fresh.
-    for (x, y, z, lean), look, card in (((cx - 0.45, 0.66, cz - 1.12, 0.3), "paint_green", "paint_red"), ((cx + 0.42, 0.62, cz - 1.16, 0.36), "goods_green", "paint_cream"), ((cx + 0.05, 0.64, cz + 1.14, -0.3), "rope_tan", "paint_navy")):
+    for (x, y, z, lean), look, card in (((cx - 0.36, 0.66, cz - r - 0.12, 0.3), "paint_green", "paint_red"), ((cx + 0.36, 0.62, cz - r - 0.16, 0.36), "goods_green", "paint_cream"), ((cx + 0.05, 0.64, cz + r + 0.14, -0.3), "rope_tan", "paint_navy")):
         s = -1 if lean > 0 else 1
         for i in range(22):
             t = 2 * PI * i / 22 + rng.uniform(-0.1, 0.1)
-            r = 0.21 + rng.uniform(-0.035, 0.035)
-            p = (x + r * math.cos(t), y + r * math.sin(t) * 0.94, z - s * r * math.sin(t) * abs(lean))
+            w = 0.21 + rng.uniform(-0.035, 0.035)
+            p = (x + w * math.cos(t), y + w * math.sin(t) * 0.94, z - s * w * math.sin(t) * abs(lean))
             q = (p[0] + 0.07 * math.cos(t + 0.9), p[1] + 0.07 * math.sin(t + 0.9), p[2] + s * 0.045)
             PARTS.append({"kind": "hull", "look": look if i % 5 else card, "detail": True, "points": [p, q, (p[0] + 0.03 * math.sin(t), p[1] - 0.03 * math.cos(t), p[2] + s * 0.035), (p[0], p[1], p[2] + s * 0.03)]})
         PARTS.append({"kind": "hull", "look": card, "detail": True, "points": [(x + u, y + v, z + s * 0.05 - s * v * abs(lean)) for u, v in ((-0.09, -0.12), (0.05, -0.2), (0.13, -0.12), (-0.02, -0.03))] + [(x, y - 0.1, z + s * 0.035)]})
@@ -599,10 +430,10 @@ def fisherman(x, y, z):
 def vehicles():
     """The fishmonger's van, two tyres down where it was left."""
     from .van import pryde_van
-    x, z, yaw = -31.0, 23.9, -PI / 2 - 0.1
+    x, z, yaw = -30.7, 24.95, -PI / 2 - 0.01
     pryde_van(x, z, yaw)
     oriented(x, z, 1.0, 2.4, yaw, STREET, 2.3)
-    stain(-30.6, 23.8, 0.75, "setts", False, color=OIL, w=0.7, rough=0.4, seed=5)
+    stain(-30.3, 24.6, 0.75, "setts", False, color=OIL, w=0.7, rough=0.4, seed=5)
 
 
 def balk(at, axis, a0, a1, u0, u1, y0, y1, tone, seed):
@@ -636,10 +467,10 @@ def balk(at, axis, a0, a1, u0, u1, y0, y1, tone, seed):
 
 def crib():
     """What holds the chandler's front up since the shell: a crib of railway
-    sleepers packed with its own broken brick, and two raking shores off it to
-    a wall plate."""
-    x, z, yaw, h = -7.1, 25.25, PI / 2 + 0.03, 2.3
-    hw, hl = 0.95, 1.7
+    sleepers close under it, packed with its own broken brick, and two raking
+    shores off it to the piers between its windows."""
+    x, z, yaw, h = -6.0, 24.76, PI / 2 + 0.01, 2.3
+    hw, hl = 0.55, 1.7
     from .hard import beam
     at, rng = Local(x, STREET, z, yaw), random.Random(12)
     oriented(x, z, hw, hl, yaw, STREET, h, surface="wood")
@@ -647,13 +478,13 @@ def crib():
     at.box(-hw + 0.2, hw - 0.2, 0.0, h - 0.12, -hl + 0.2, hl - 0.2, "crater_rubble")
     for k in range(n):
         y = 0.01 + k * c
-        for q in ((-0.8, 0.0, 0.8) if k % 2 == 0 else (-1.5, -0.75, 0.0, 0.75, 1.5)):
+        for q in ((-0.4, 0.0, 0.4) if k % 2 == 0 else (-1.5, -0.75, 0.0, 0.75, 1.5)):
             if q == 0.0 and k % 2 == 0 and k < n - 2:
                 continue  # inside the packing
             j, e0, e1, w = rng.uniform(-0.02, 0.02), rng.uniform(-0.09, 0.02), rng.uniform(-0.02, 0.09), rng.uniform(0.115, 0.13)
             tone = rng.choice(((0.36, 0.32, 0.28), (0.44, 0.41, 0.37), (0.5, 0.48, 0.44), (0.29, 0.255, 0.225)))
             if k % 2 == 0:
-                balk(at, "z", -hl + e0 * 0.5, hl + e1 * 0.5, q + j - w, q + j + w, y, y + c - 0.006, tone, k * 10 + round(q * 4))
+                balk(at, "z", -hl + e0 * 0.5, hl + e1 * 0.5, q + j - w, q + j + w, y, y + c - 0.006, tone, k * 10 + round(q * 8))
             else:
                 balk(at, "x", -hw + e0 * 0.5, hw + e1 * 0.5, q + j - w, q + j + w, y, y + c - 0.006, tone, k * 10 + round(q * 4))
     # Brick showing between the timbers, whole ones laid in dry.
@@ -667,13 +498,13 @@ def crib():
                             d = rng.uniform(0.03, 0.09)
                             at.box(*sorted((s * (hw - d), s * (hw - 0.3))), y + 0.073 * r, y + 0.073 * r + 0.066, u - 0.108, u + 0.108, "brick_warehouse")
     # Sole plate, shores, folding wedges, the wall piece and its needle.
-    at.hull([(u, y, p) for u in (-0.55, -0.2) for y in (h - 0.02, h + 0.08) for p in (-1.65, 1.65)], OLD)
-    for px, top in ((-8.35, 6.15), (-5.95, 5.75)):
-        beam((px, h + 0.06, 25.62), (px, top, 24.2), 0.2, 0.2, OLD)
-        beam((px, h + 0.06, 25.5), (px, top - 1.55, 24.2), 0.16, 0.16, OLD)
+    at.hull([(u, y, p) for u in (-0.42, -0.07) for y in (h - 0.02, h + 0.08) for p in (-1.65, 1.65)], OLD)
+    for px, top in ((-6.95, 6.15), (-4.95, 5.75)):
+        beam((px, h + 0.06, 25.06), (px, top, 24.2), 0.2, 0.2, OLD)
+        beam((px, h + 0.06, 24.92), (px, top - 1.55, 24.2), 0.16, 0.16, OLD)
         deco(px - 0.14, px + 0.14, 3.95, top + 0.5, 24.0, 24.1, OLD)
         deco(px - 0.1, px + 0.1, top - 0.02, top + 0.14, 24.08, 24.32, TAR)
-        PARTS.append({"kind": "hull", "look": TAR, "points": [(px + u, y, q) for u in (-0.16, 0.16) for y, q in ((h + 0.08, 25.95), (h + 0.08, 25.6), (h + 0.24, 25.95))]})
+        PARTS.append({"kind": "hull", "look": TAR, "points": [(px + u, y, q) for u in (-0.16, 0.16) for y, q in ((h + 0.08, 25.28), (h + 0.08, 25.04), (h + 0.24, 25.28))]})
     # Two iron dogs and a hurricane lamp hung on the corner for the night.
     for p in (-1.2, 0.9):
         tube([at(q) for q in ((hw + 0.02, 0.6, p), (hw + 0.045, 0.6, p), (hw + 0.045, 0.95, p + 0.1), (hw + 0.02, 0.95, p + 0.1))], 0.012, "rust_heavy", sides=5)
@@ -681,12 +512,12 @@ def crib():
 
 def kiln_wood():
     """Oak and alder for Harker's kilns, tipped here when the lorry could get
-    no further and stacked where it lay, under old roofing sheets."""
+    no further, and stacked on the walk by the old kiln under roofing sheets."""
     from .van import wound
-    x, z, yaw, h = 31.2, 23.3, PI / 2 + 0.15, 2.2
-    hw, hl = 1.0, 2.4
-    at, rng = Local(x, STREET, z, yaw), random.Random(71)
-    oriented(x, z, hw, hl, yaw, STREET, h, surface="wood")
+    x, z, yaw, h = 24.0, 18.72, PI / 2, 2.2
+    hw, hl = 0.55, 1.2
+    at, rng = Local(x, WALK, z, yaw), random.Random(71)
+    oriented(x, z, hw, hl, yaw, WALK, WALK + h, surface="wood")
     at.box(-hw + 0.2, hw - 0.2, 0.0, 1.9, -hl + 0.12, hl - 0.12, "paint_black")
     n = 7
     for s in (-1, 1):
@@ -701,7 +532,7 @@ def kiln_wood():
                 sweep = [PI * k / (n - 1) for k in range(n)] if split else [2 * PI * k / n for k in range(n)]
                 ring = [(r * q * math.cos(turn + t), r * q * math.sin(turn + t)) for t in sweep for q in (rng.uniform(0.92, 1.05),)]
                 o = len(verts)
-                for e in (d, d - 0.5):
+                for e in (d, d - 0.42):
                     verts += [(s * e, cy + v, p + u) for u, v in ring]
                     mix += [(0.2, 0.17, 0.13, 0.35 + 0.4 * tone, 1.1) for _ in ring]
                 m = (s * d, cy, p)
@@ -719,30 +550,30 @@ def kiln_wood():
         PARTS.append({"kind": "shaded", "look": "timber_painted_cream", "verts": [at(v) for v in caps], "faces": ends, "mix": pale})
     # Stakes at the ends, logs laid across to bind it, wire between them.
     for e in (-1, 1):
-        for u in (-0.75, 0.0, 0.75):
+        for u in (-0.42, 0.0, 0.42):
             at.hull([(u + a, y, e * (hl - 0.02) + b) for a in (-0.05, 0.05) for b in (-0.05, 0.05) for y in (0.0, 2.02 + 0.1 * abs(u))], OLD)
         for k in range(9):
             y = 0.12 + k * 0.215
             tube([at((-hw + rng.uniform(0.0, 0.1), y, e * (hl - 0.16))), at((hw - rng.uniform(0.0, 0.1), y, e * (hl - 0.16)))], 0.108, OLD, sides=7, detail=False)
-    # Four sheets of old roofing, lapped, held with setts and a rope.
-    for i in range(4):
-        a, b = -hl - 0.1 + i * 1.23, -hl + 1.22 + i * 1.23
+    # Two sheets of old roofing, lapped, held with setts and a rope.
+    for i in range(2):
+        a, b = -hl - 0.1 + i * 1.23, -hl + 1.28 + i * 1.23
         t = rng.uniform(-0.03, 0.03)
         at.hull([(u, y + 0.012 * (i % 2) + t * (u > 0) + e, p) for u, y in ((-hw - 0.12, 1.99), (hw + 0.12, 2.12)) for p in (a, min(b, hl + 0.12)) for e in (0.0, 0.018)], "corrugated_rusty")
-    for u, p in ((-0.7, -1.9), (0.5, -1.4), (-0.6, -0.5), (0.65, 0.3), (-0.75, 0.9), (0.4, 1.9), (-0.5, 2.0)):
+    for u, p in ((-0.4, -0.9), (0.35, -0.6), (-0.35, 0.1), (0.4, 0.5), (-0.4, 0.95)):
         y = 2.07 + 0.056 * u
         at.hull([(u + a, y + d, p + b) for a in (-0.09, 0.09) for b in (-0.07, 0.07) for d in (-0.01, 0.1)], GRANITE)
-    for p in (-0.95, 1.4):
+    for p in (-0.6, 0.7):
         tube([at(q) for q in ((-hw - 0.05, 0.5, p), (-hw - 0.14, 1.99, p), (0.0, 2.085, p), (hw + 0.14, 2.14, p), (hw + 0.06, 0.6, p))], 0.014, "rope_tan", sides=5)
     for i in range(14):  # bark and splinters underfoot
-        at.box(*(lambda u, v: (u, u + rng.uniform(0.05, 0.16)))(rng.uniform(-1.4, 1.2), 0), 0.0, 0.02, *(lambda v: (v, v + rng.uniform(0.02, 0.05)))(rng.choice((-1, 1)) * rng.uniform(0.2, 2.3)), OLD, True)
+        at.box(*(lambda u, v: (u, u + rng.uniform(0.05, 0.16)))(rng.uniform(-0.95, -0.6), 0), 0.0, 0.02, *(lambda v: (v, v + rng.uniform(0.02, 0.05)))(rng.uniform(-1.2, 1.2)), OLD, True)
 
 
 # --- Work going on ----------------------------------------------------------------------------
 def skip():
     """The skip under the corner house, half full of its ceilings, and the
     chute from the first-floor window that fills it."""
-    x0, x1, z0, z1, h = -19.0, -16.8, 23.2, 26.0, 1.25
+    x0, x1, z0, z1, h = -18.3, -15.5, 24.1, 25.98, 1.25
     blocker(x0, x1, STREET, h, z0, z1)
     look = "paint_yellow"
     for pts in ([(x0 + 0.28, 0.14, z) for z in (z0 + 0.15, z1 - 0.3)] + [(x0, h, z) for z in (z0, z1)] + [(x0 + 0.32, 0.14, z) for z in (z0 + 0.15, z1 - 0.3)] + [(x0 + 0.04, h, z) for z in (z0, z1)],
@@ -756,27 +587,26 @@ def skip():
     for a, b in (((x0 - 0.02, h, z0), (x0 - 0.02, h, z1)), ((x1 + 0.02, h, z0), (x1 + 0.02, h, z1)), ((x0, h, z0), (x1, h, z0)), ((x0, h, z1 - 0.02), (x1, h, z1 - 0.02))):
         tube([a, b], 0.045, look, sides=6, detail=False)
     for x, s in ((x0 + 0.1, -1), (x1 - 0.1, 1)):  # ribs and lifting lugs
-        for z in (z0 + 0.75, z0 + 1.4, z0 + 2.05):
+        for z in (z0 + 0.55, z0 + 0.95, z0 + 1.4):
             PARTS.append({"kind": "hull", "look": look, "points": [(x + s * (0.12 - 0.27 * (1 - t)) + s * d, 0.16 + 1.05 * t, z + u) for t in (0.0, 1.0) for d in (-0.02, 0.05) for u in (-0.04, 0.04)]})
-        tube([(x + s * 0.02, 0.8, z0 + 1.08), (x + s * 0.14, 0.8, z0 + 1.08)], 0.05, IRON, sides=8)
+        tube([(x + s * 0.02, 0.8, z0 + 0.75), (x + s * 0.14, 0.8, z0 + 0.75)], 0.05, IRON, sides=8)
     w = Face("x", z0 + 0.18, -1)
     w.text("NORTH  QUAY  SKIPS", (x0 + x1) / 2, 0.68, 0.05, 0.17, "paint_black", depth=0.0)
     # What came down the chute: a mound of plaster and lath, joists, a door, a mattress.
     from .hard import beam
-    rng = random.Random(26)
     mid = (x0 + x1) / 2
     deco(x0 + 0.12, x1 - 0.12, 0.86, 0.9, z0 + 0.14, z1 - 0.14, "crater_rubble", faces="top")
-    rubble(mid + 0.1, z1 - 1.0, 0.72, 0.5, look="brick_cream", seed=5, base=0.88, collide=False, chunks=40)
+    rubble(mid + 0.1, z1 - 0.9, 0.72, 0.5, look="brick_cream", seed=5, base=0.88, collide=False, chunks=40)
     # Joists stand on the skip's floor and lean out over its rim, clear of the sides.
     for k, (xa, xb, zb, over) in enumerate(((-0.72, -0.5, 0.15, 0.55), (-0.5, -0.62, 0.0, 0.8), (-0.28, -0.2, 0.2, 0.4), (-0.05, 0.12, 0.05, 0.95), (0.2, 0.3, 0.2, 0.5), (0.62, 0.55, 0.0, 0.7))):
-        p, q = (mid + xa, 0.95, z0 + 1.7 + 0.1 * (k % 3)), (mid + xb, h + 0.1 + 0.03 * k, z0 + zb)
-        q = tuple(e + (e - g) * over / 1.8 for g, e in zip(p, q))
+        p, q = (mid + xa, 0.95, z0 + 1.35 + 0.1 * (k % 3)), (mid + xb, h + 0.1 + 0.03 * k, z0 + zb)
+        q = tuple(e + (e - g) * over / 1.5 for g, e in zip(p, q))
         beam(p, q, 0.05, 0.13, OLD if k % 3 else WHITE)
     # A panelled door thrown in last, on top of the lot.
-    d = Local(mid + 0.35, 1.32, z0 + 1.05, 0.5)
+    d = Local(mid + 0.85, 1.32, z0 + 0.95, 0.5)
     d.hull([(u, 0.28 * (u + 0.36) + 0.06 * v + e, v) for u in (-0.36, 0.36) for v in (-0.75, 0.85) for e in (0.0, 0.04)], "timber_painted_green")
     # The chute: tapered drums hung in one another on chains, from the window's sill.
-    top, foot = (-16.9, 3.95, 25.86), (-17.65, 1.75, 25.2)
+    top, foot = (-16.9, 3.95, 25.86), (-17.45, 1.75, 25.1)
     n = 5
     for i in range(n):
         t0, t1 = i / n, (i + 1.18) / n
@@ -784,31 +614,13 @@ def skip():
         pts = [(c[0] + r * math.cos(PI * k / 7), c[1] + 0.25 * r * math.cos(PI * k / 7), c[2] + r * math.sin(PI * k / 7)) for c, r in ((a, 0.3), (b, 0.22)) for k in range(14)]
         PARTS.append({"kind": "hull", "look": "bin_red" if i % 2 else "paint_orange", "points": pts})
     for s in (-1, 1):
-        tube([(-16.9 + s * 0.34, 4.0, 25.95), (-17.65 + s * 0.27, 1.9, 25.25)], 0.012, "steel_galv", sides=4)
+        tube([(-16.9 + s * 0.34, 4.0, 25.95), (-17.45 + s * 0.27, 1.9, 25.15)], 0.012, "steel_galv", sides=4)
     deco(-17.5, -16.3, 3.62, 3.7, 25.72, 26.0, OLD)
-
-
-def creel_stack():
-    """Creels drying in the net yard, three high, their ropes coiled on top."""
-    x0, x1, z0, z1 = -14.5, -12.8, 15.0, 17.0
-    blocker(x0, x1, STREET, 1.1, z0, z1, surface="wood")
-    rng = random.Random(15)
-    k = 0
-    for lvl in range(3):
-        for i in range(3):
-            for j in range(4):
-                if lvl == 2 and (i + j) % 4 == 1:
-                    continue
-                creel(x0 + 0.29 + i * 0.56, lvl * 0.37, z0 + 0.27 + j * 0.49, PI / 2 + rng.uniform(-0.08, 0.08), seed=k, plain=not (i == 0 or j == 3 or (lvl == 2 and i == 2)))
-                k += 1
-    at = lambda p: p  # noqa: E731
-    for r in range(4):
-        ring(at, (x0 + 0.85, 1.12 + 0.02 * r, z0 + 0.8), 0.2 - 0.015 * r, "y", 0.013, "rope_tan", sides=4)
 
 
 def crate_stacks():
     """Fish boxes: a stack waiting at the lane's end, another by the sail loft."""
-    for x0, x1, z0, z1, seed in ((-40.8, -39.4, 20.4, 22.4, 1), (37.5, 39.5, 20.5, 22.0, 2)):
+    for x0, x1, z0, z1, seed in ((-40.8, -39.4, 20.4, 22.4, 1), (39.4, 40.8, 18.6, 20.6, 2)):
         blocker(x0, x1, STREET, 1.1, z0, z1, surface="wood")
         rng = random.Random(seed)
         at = Local((x0 + x1) / 2, STREET, (z0 + z1) / 2, 0.0)
@@ -892,43 +704,18 @@ def post_box(x, z, y=WALK):
     clip(x - 0.2, x + 0.2, y, y + 1.45, z - 0.2, z + 0.2, "metal")
 
 
-def barrow(x, z, yaw, y=STREET):
-    """A two-wheeled fish barrow, tipped on its legs."""
-    at = Local(x, y, z, yaw)
-    for i in range(5):
-        u = -0.36 + i * 0.18
-        at.box(u - 0.08, u + 0.08, 0.5, 0.53, -0.75, 0.65, OLD)
-    for s in (-1, 1):
-        at.hull([(s * 0.4 + d, h + k, v) for d in (-0.03, 0.03) for k in (0.0, 0.07) for v, h in ((-0.8, 0.45), (1.35, 0.62))], "timber_painted_blue")
-        ring(at, (s * 0.52, 0.32, -0.25), 0.3, "x", 0.025, "rust_heavy", n=16, detail=False)
-        for k in range(4):
-            t = PI * k / 4
-            tube([at((s * 0.52, 0.32 + 0.29 * math.sin(t), -0.25 + 0.29 * math.cos(t))), at((s * 0.52, 0.32 - 0.29 * math.sin(t), -0.25 - 0.29 * math.cos(t)))], 0.012, "timber_painted_blue", sides=4)
-        at.box(s * 0.38 - 0.025, s * 0.38 + 0.025, 0.0, 0.5, 0.5, 0.56, "timber_painted_blue")
-    tube([at((-0.56, 0.32, -0.25)), at((0.56, 0.32, -0.25))], 0.02, "rust_heavy", sides=6)
-    for k, (u, v) in enumerate(((-0.02, -0.35), (0.02, 0.15))):
-        for q in range(2 - k):
-            fish_box(at, u, 0.53 + q * 0.21, v, "x", OLD, full=q == 1 - k)
-    oriented(x, z, 0.5, 0.78, yaw, y, y + 0.85, surface="wood")
-    SIGHT.pop()
-
-
 def lamps():
-    lamp_post(-22.3, 20.2, WALK, on=True)
-    lamp_post(-33.6, 25.25, WALK, lean=(0.05, -0.04), broken=True)
+    lamp_post(-20.9, 20.25, WALK, on=True)
+    lamp_post(-33.6, 25.72, STREET, lean=(0.05, -0.04), broken=True)
     lamp_post(-12.2, 31.75, HIGH, on=True)
-    lamp_post(9.6, 25.25, WALK, lean=(0.02, 0.03))
+    lamp_post(2.9, 25.25, WALK, lean=(0.02, 0.03))
     lamp_post(-0.2, 31.8, WALK, lean=(-0.03, -0.11), broken=True)
     lamp_post(33.3, 18.95, WALK, on=True)
-    lamp_post(11.75, 25.95, WALK)
 
 
 def clutter():
-    bicycle(-33.0, 25.55, PI / 2 + 0.04, "paint_black", lean=-0.16, y=WALK, basket=True)
     bicycle(1.2, 24.42, PI / 2 - 0.05, "paint_green", lean=0.2, y=WALK)
     bicycle(27.75, 24.6, PI / 2 + 0.1, "paint_red", lean=-0.18, y=WALK)
-    barrow(20.0, 24.35, PI / 2 + 0.25, HIGH)
-    barrow(-22.6, 21.75, 0.3)
 
 
 def surface():
@@ -938,26 +725,27 @@ def surface():
     trench(14.6, 24.0, 22.45, 22.95, 4)
     trench(29.4, 36.0, 20.0, 20.5, 5)
     trench(-39.9, -39.3, 11.4, 25.6, 6, "asphalt_broken")
-    for x, z, a in ((-29.4, 24.86, "x"), (-20.4, 24.86, "x"), (-16.9, 20.72, "x"), (1.7, 25.72, "x"), (8.9, 25.72, "x"), (2.2, 31.25, "x"), (11.28, 29.4, "z"), (29.9, 23.9, "x"), (25.0, 19.36, "x"), (-12.2, 24.4, "z")):
+    for x, z, a in ((-20.4, 24.86, "x"), (-16.9, 20.72, "x"), (1.7, 25.72, "x"), (8.9, 25.72, "x"), (2.2, 31.25, "x"), (11.28, 29.4, "z"), (29.9, 23.9, "x"), (25.0, 19.36, "x"), (-12.2, 24.4, "z")):
         gully(x, z, a)
 
 
 def stands():
     """Collision for what the dressing scene stands about (dressing_street.tscn)."""
     for x0, x1, y0, h, z0, z1, surface in (
-            (0.6, 3.05, WALK, 0.8, 32.25, 32.9, "wood"),  # the bench under the burnt house
+            (-12.95, -12.3, STREET, 0.8, 28.35, 30.8, "wood"),  # the bench on the square's west side
             (-26.2, -23.75, WALK, 0.8, 19.05, 19.65, "wood"),  # the bench by the hoist
             (20.75, 21.45, HIGH, 0.9, 24.25, 24.95, "wood"), (24.6, 25.3, 0.06, 0.9, 24.3, 25.0, "wood"),  # Harker's barrels
             (7.6, 8.2, WALK, 0.85, 32.2, 32.8, "metal"),  # the brazier by the tea stall
-            (10.1, 10.85, STREET, 0.9, 11.2, 12.4, "metal"),  # the pub's bins
-            (22.87, 23.73, WALK, 1.0, 18.15, 18.7, "wood"),  # fish boxes by the kiln
-            (6.72, 7.18, WALK, 0.9, 32.3, 32.8, "wood"),  # the chair by the brazier
+            (10.1, 10.8, STREET, 0.9, 17.65, 18.85, "metal"),  # the pub's bins
+            (-10.65, -10.25, HIGH, 3.0, 32.5, 33.0, "concrete"), (-8.35, -7.95, HIGH, 3.0, 32.5, 33.0, "concrete"),  # the mission's porch
+            (-12.91, -12.39, HIGH, 3.0, 32.4, 33.0, "concrete"), (-6.21, -5.69, HIGH, 3.0, 32.4, 33.0, "concrete"),  # and its buttresses
+            (27.25, 29.05, STREET, 3.0, 24.42, 25.0, "concrete"), (32.35, 34.15, STREET, 3.0, 24.42, 25.0, "concrete"),  # the captains' bays
             (-10.75, -10.1, STREET, 0.9, 11.4, 12.6, "metal")):  # oil drums in the net yard
         clip(x0, x1, y0, y0 + h, z0, z1, surface, sight=False)
 
 
-PIECES = (culvert, rails, surface, pavements, broken_main, end_house, net_store, fuel_point, brick_kiln, coal_store, bus_shelter,
-          memorial, vehicles, crib, kiln_wood, skip, creel_stack, crate_stacks, tea_stall, phone_box, lamps, clutter, stands)
+PIECES = (rails, surface, pavements, broken_main, net_store, fuel_point, brick_kiln, memorial, vehicles, crib, kiln_wood, skip,
+          crate_stacks, tea_stall, phone_box, lamps, clutter, stands)
 
 
 def build():

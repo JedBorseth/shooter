@@ -463,7 +463,7 @@ def post_office():
     """The corner by the bus shelter: three storeys of grey render and
     sandstone, its front on the square, its side on Smokehouse Row."""
     x0, x1, z0, z1 = 13.0, 18.4, 25.0, 34.0
-    b = Front(x0, x1, z0, z1, 9.2, "render_grey")
+    b = Front(x0, x1, z0, z1, 9.2, "render_cream")
     w = b.face["W"]
     shopfront(w, 26.6, 31.9, 3, "timber_painted_black", "timber_painted_red", "POST  OFFICE", "paint_cream", door=(28.5, 30.0), glass="window_dark")
     w.box(28.62, 29.88, WALK, 2.7, 0.0, 0.03, "timber_painted_black", detail=False)
@@ -483,7 +483,7 @@ def post_office():
         f.course(a0, a1, 3.62, 0.14, 0.09)
         f.course(a0, a1, 8.6, 0.12, 0.12)
         f.course(a0, a1, 8.72, 0.14, 0.24)
-        f.box(a0, a1, 8.86, 9.6, -0.3, 0.0, "render_grey", detail=False)
+        f.box(a0, a1, 8.86, 9.6, -0.3, 0.0, "render_cream", detail=False)
         f.course(a0, a1, 9.6, 0.1, 0.05)
     w.quoins(z0, 1, 0.5, 8.6, seed=8)
     n.quoins(x0, 1, 0.5, 8.6, seed=8)
@@ -720,7 +720,7 @@ def town():
             mix.append((0.13, 0.16, 0.08, 0.6 + 0.3 * rng.random(), 1.0))
     faces = [(j * (nx + 1) + i, (j + 1) * (nx + 1) + i, (j + 1) * (nx + 1) + i + 1, j * (nx + 1) + i + 1) for j in range(nz) for i in range(nx)]
     shaded("rock_shore", verts, faces, mix, (0, 1, 0), False, chunk="far")
-    walls = ("render_white", "brick_warehouse", "render_grey", "brick_warehouse", "render_grey", "brick_cream", "render_white", "brick_warehouse", "brick_painted", "render_white", "render_ochre")
+    walls = ("render_white", "brick_warehouse", "render_sea", "brick_warehouse", "render_pink", "brick_cream", "render_white", "render_cream", "brick_blue", "render_white", "render_ochre")
     z = 47.0
     row = 0
     while z < 150.0:
@@ -1219,8 +1219,8 @@ def east_port():
         f.hull([(a + u, y, d) for u in (-0.011, 0.011) for y in (0.06, 2.0 + 0.35 * math.sin(PI * (a - 20.1) / 3.5)) for d in (-0.16, -0.138)], IRON)
     for y in (0.25, 1.15, 1.95):
         f.box(20.1, 23.6, y, y + 0.05, -0.17, -0.13, IRON)
-    deco(52.6, 60.0, 4.0, 12.0, 16.0, 27.0, "render_grey")
-    pitched_roof(52.6, 60.0, 16.0, 27.0, 12.0, 14.6, "z", gable="render_grey", verge=WHITE, collide=False)
+    deco(52.6, 60.0, 4.0, 12.0, 16.0, 27.0, "render_sea")
+    pitched_roof(52.6, 60.0, 16.0, 27.0, 12.0, 14.6, "z", gable="render_sea", verge=WHITE, collide=False)
     h = Face("z", 52.6, -1)
     for a in (18.6, 21.3, 24.0):
         for y in (5.4, 8.6):

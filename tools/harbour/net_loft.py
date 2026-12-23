@@ -31,7 +31,11 @@ VALLEY = -24.6
 # The two roof spans: west eave, ridge, east eave, ridge height.
 WEST = (X0, -28.8, VALLEY, 10.2)
 EAST = (VALLEY, -19.8, X1, 10.8)
-HOLE = (X0 + T, X0 + T + 1.5, 10.4, 16.8)  # the stairwell
+HOLE = (X0 + T, X0 + T + 2.3, 11.7, 16.81)  # the stairwell
+SIDE = 0.8  # its rail stops short of the top: one steps off the last treads sideways too
+WAY = (-19.0, -16.2)  # through the cross wall below
+HATCH = (-28.4, -25.6)  # and what is handed through it
+LOFT_WAYS = ((-29.4, -26.8), (-20.2, -17.6))  # and through the partition above
 SPLIT = (9.3, 9.55)  # the cross wall
 TRUSSES = (1.6, 5.4, 12.7, 16.2)
 DRY = 0.4  # the net store's floor, over the flags
@@ -384,7 +388,7 @@ def east(b):
         f.box(a - 0.36, a + 0.36, 0.0, 0.78, 0.0, 0.17, "kerb_stone", bevel=0.03, detail=False)
         f.box(a - 0.36, a + 0.36, 3.55, 3.72, 0.0, 0.15, STONE, bevel=0.012, detail=False)
     cuts = [(a - 0.36, a + 0.36) for a in piers]
-    plinth(f, Z0, Z1, 0.62, 0.05, cuts + [(11.0, 13.0), (4.7, 7.3), (0.1, 2.4)], seed=3)
+    plinth(f, Z0, Z1, 0.62, 0.05, cuts + [(10.75, 13.25), (4.7, 7.3), (0.1, 2.4)], seed=3)
     f.course(Z0, Z1, 3.58, 0.11, 0.045, STONE, cuts=cuts + [(4.6, 7.4)])
     # Corbelled head: the piers run up into it.
     f.box(Z0, Z1, 6.92, 7.0, -0.01, 0.06, BRICK, detail=False)
@@ -427,10 +431,10 @@ def east(b):
                 (a - 0.32 if a < 6 else a + 0.32, 5.1, 0.09), (a - 0.32 if a < 6 else a + 0.32, 5.1, 0.0)], 0.013, "rust_heavy", sides=6)
     hoist(f, 6.0, 6.72, 1.45, 3.35)
     # Bay 3: the way in, the makers' sign fading above it.
-    b.door("E", 11.0, 13.0, h=2.3, frame=TIMBER, step="kerb_stone")
-    f.arch(10.92, 13.08, 2.86, rise=0.32, h=0.26)
-    f.arch(10.7, 13.3, 3.14, rise=0.34, h=0.2)
-    f.box(10.86, 13.14, 2.45, 2.62, -0.02, 0.03, TIMBER, bevel=0.012)
+    b.door("E", 10.75, 13.25, h=2.3, frame=TIMBER, step="kerb_stone")
+    f.arch(10.67, 13.33, 2.86, rise=0.32, h=0.26)
+    f.arch(10.45, 13.55, 3.14, rise=0.34, h=0.2)
+    f.box(10.61, 13.39, 2.45, 2.62, -0.02, 0.03, TIMBER, bevel=0.012)
     ghost(f, 8.95, 13.4, 3.95, 6.62, 0.006)
     for body, y, size in (("PASCOE BROS", 5.72, 0.6), ("NET & SAIL MAKERS", 5.12, 0.36), ("COTTON  HEMP  MANILA", 4.62, 0.25),
                           ("EST. 1874", 4.22, 0.22)):
@@ -518,7 +522,7 @@ def north(b):
     light(x, y - 0.12, z, 1.5, (1.0, 0.8, 0.55), 6.0, False, shadow=False)
     f.box(-26.05, -24.75, 2.95, 3.4, 0.0, 0.03, "timber_painted_navy", bevel=0.006)
     f.text("NET LOFT", -25.4, 3.07, 0.031, 0.25, "paint_cream", depth=0.004)
-    for a, y, s in ((-24.6, 3.5, 1), (-28.4, 2.4, 2), (-19.2, 4.6, 3), (-30.2, 4.6, 4)):
+    for a, y, s in ((-24.6, 3.5, 1), (-29.3, 3.4, 2), (-19.2, 4.6, 3), (-30.2, 4.6, 4)):
         px, _, pz = f.point(a, 0, 0)
         streak(px, y, pz, f.yaw(), 0.5, 1.9, BRICK, False, color=DIRT if s > 1 else WEED, w=0.55, seed=s, out=0.006)
     band((X0, Z0), (X1, Z0), PI, 0.5, 1.9, BRICK, False, color=WEED, w=0.6, fade=1.0, seed=5, out=0.005)
@@ -560,7 +564,7 @@ def south(b):
         round_plate(f, a, 6.6, 0.0, 0.24)
     for a in (-30.4, -25.6):
         cross_plate(f, a, 3.95)
-    for a, y, s in ((-24.4, 6.8, 1), (-19.8, 3.4, 2), (-28.2, 4.6, 3)):
+    for a, y, s in ((-24.4, 6.8, 1), (-17.3, 3.4, 2), (-28.2, 4.6, 3)):
         px, _, pz = f.point(a, 0, 0)
         streak(px, y, pz, f.yaw(), 0.5, 1.7, BRICK, False, color=RUST if s == 1 else DIRT, w=0.5, seed=s, out=0.006)
     band((X0, Z1), (X1, Z1), 0.0, 0.55, 1.4, BRICK, False, color=DAMP, w=0.4, fade=0.7, seed=8, out=0.005)
@@ -631,8 +635,8 @@ def west(b):
     """The forecourt: rendered to the first floor, an annexe of the 1950s, meters, bins."""
     f = b.face["W"]
     b.door("W", 6.0, 8.0, h=2.3, frame="timber_painted_blue")
-    patch(f, Z0, 6.0, 0.35, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=51, ragged=0.12, step=0.25, wear=0.35)
-    patch(f, 8.0, 14.0, 0.35, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=52, ragged=0.16, step=0.25, wear=0.35)
+    patch(f, Z0, 6.0, 0.35, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=51, ragged=0.3, step=0.11, wear=0.35)
+    patch(f, 8.0, 14.0, 0.35, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=52, ragged=0.35, step=0.11, wear=0.35)
     patch(f, 6.0, 8.0, 2.45, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=53, step=0.25, wear=0.35)
     f.course(Z0, 14.0, 3.55, 0.13, 0.07, "concrete_wall")
     f.box(Z0, 6.0, 0.0, 0.4, 0.0, 0.05, "render_grey", detail=False)
@@ -686,7 +690,7 @@ def bins(f):
 
 def annexe():
     """The rendered store on the corner: a lean-to under the burnt end."""
-    x0, x1, z0, z1, top = -36.0, X0, 14.0, Z1, 3.5
+    x0, x1, z0, z1, top = -34.4, X0, 14.0, Z1, 3.5
     clip(x0, x1, STREET, 3.6, z0, z1, "concrete")
     w, n, s = Face("z", x0, -1), Face("x", z0, -1), Face("x", z1, 1)
     deco(x0, x1, STREET, top, z0, z1, "render_grey")
@@ -705,7 +709,7 @@ def annexe():
     w.box(15.98, 18.02, 0.1, 2.5, 0.0, 0.05, "timber_painted_grey", detail=False)
     leaf(w, 16.06, 16.99, 0.14, 2.42, 0.05, look="timber_painted_blue", seed=70, hinge=-1)
     leaf(w, 17.01, 17.94, 0.14, 2.42, 0.05, look="timber_painted_blue", seed=71, hinge=1)
-    for face, a0, a1, boards in ((w, 14.7, 15.6, False), (n, -35.4, -34.0, True), (s, -35.3, -33.9, False)):
+    for face, a0, a1, boards in ((w, 14.7, 15.6, True),):
         K.pane(a0, a1, 1.3, 2.4, face.plane + face.out * 0.012, face.axis, face.out, False, "window_dark")
         m = 3
         for i in range(m + 1):
@@ -716,8 +720,8 @@ def annexe():
         face.sill(a0, a1, 1.29, "concrete_wall")
         if boards:
             face.boards(a0, a1, 1.35, 2.3, seed=77, d=0.05)
-    for i, (x, z, yaw, seed) in enumerate(((x0, 15.2, -PI / 2, 1), (x0, 18.4, -PI / 2, 2), (-34.6, z1, 0.0, 3), (-34.7, z0, PI, 4))):
-        streak(x, 3.4 if i % 2 else 1.25, z, yaw, 0.5, 1.2, "render_grey", False, color=WEED if i % 2 else DIRT, w=0.6, seed=seed)
+    for x, z, yaw, seed in ((x0, 18.4, -PI / 2, 2), (-33.8, z0, PI, 4)):  # clear above the damp at its foot
+        streak(x, 3.4, z, yaw, 0.5, 1.2, "render_grey", False, color=WEED, w=0.6, seed=seed)
     band((x0, z1), (x0, z0), -PI / 2, 0.42, 1.3, "render_grey", False, color=WEED, w=0.55, fade=0.7, seed=12)
     band((x0, z1), (x1, z1), 0.0, 0.42, 1.2, "render_grey", False, color=DAMP, w=0.5, fade=0.6, seed=13)
 
@@ -925,7 +929,7 @@ def trusses():
 def inside(b):
     x0, x1, z0, z1 = X0 + T, X1 - T, Z0 + T, Z1 - T
     low = UPPER - 0.2
-    # Linings: limewash below, bare brick over it in the north loft, limewash in the south one.
+    # Linings: cream paint in the ground floor's north rooms, limewash everywhere else.
     lining(b, "S", WALK, EAVE, LIME)
     lining(b, "N", WALK, low, "brick_cream", a1=-23.0)
     lining(b, "W", WALK, low, "brick_cream", a1=SPLIT[0])
@@ -933,7 +937,9 @@ def inside(b):
     lining(b, "E", WALK, low, LIME, a0=4.0)
     lining(b, "N", WALK, low, BRICK, a0=-23.0)
     lining(b, "E", WALK, low, BRICK, a1=4.0)
-    lining(b, "W", UPPER, EAVE, BRICK, a1=SPLIT[0])
+    lining(b, "W", UPPER, EAVE, LIME, a1=SPLIT[0])
+    lining(b, "N", UPPER, EAVE, LIME)
+    lining(b, "E", UPPER, EAVE, LIME, a1=SPLIT[0])
     for i, (a0, a1) in enumerate(((0.6, 1.7), (3.6, 4.7))):  # shutters nailed over the blind sashes
         b.room["W"].boards(a0, a1, 4.75, 6.3, seed=90 + i, d=0.02, gap=0.2)
     lining(b, "E", UPPER, EAVE, LIME, a0=SPLIT[1])
@@ -997,18 +1003,20 @@ def inside(b):
 def cross_walls():
     low = UPPER - 0.2
     wall = Wall("x", X0 + T, X1 - T, WALK, low, *SPLIT, LIME, inner=LIME, trim=TIMBER)
-    wall.door(-18.8, -16.4, WALK + 2.3)
+    wall.door(*WAY, WALK + 2.4)
+    wall.window(*HATCH, WALK + 1.1, WALK + 2.4)
     wall.emit()
     for z, s in ((SPLIT[0], -1), (SPLIT[1], 1)):  # a tarred dado below, a scrubbed line above
-        for a0, a1 in ((X0 + T, -18.9), (-16.3, X1 - T)):
+        for a0, a1 in ((X0 + T, WAY[0] - 0.1), (WAY[1] + 0.1, X1 - T)):
             t = sorted((z, z + s * 0.022))
             deco(a0, a1, WALK, WALK + 1.05, *t, TAR)
             t = sorted((z, z + s * 0.04))
             deco(a0, a1, WALK + 1.05, WALK + 1.1, *t, TIMBER)
+    baulk(HATCH[0] - 0.05, HATCH[1] + 0.05, WALK + 1.09, WALK + 1.14, SPLIT[0] - 0.12, SPLIT[1] + 0.12)  # its counter
     # Above, a stud partition in boards up to the slates.
     n, s = len(PARTS), len(SIGHT)
     wall = Wall("x", X0 + T, X1 - T, UPPER, EAVE, *SPLIT, TIMBER, trim=TAR)
-    for a, b in ((-29.0, -27.0), (-20.0, -18.0)):
+    for a, b in LOFT_WAYS:
         wall.door(a, b, UPPER + 2.3)
     wall.emit()
     for xe0, xr, xe1, ridge in (WEST, EAST):
@@ -1018,13 +1026,13 @@ def cross_walls():
         t = sorted((z, z + sg * 0.05))
         x = X0 + T + 0.05
         while x < X1 - T:
-            if not any(a - 0.12 < x < b + 0.12 for a, b in ((-29.0, -27.0), (-20.0, -18.0))):
+            if not any(a - 0.12 < x < b + 0.12 for a, b in LOFT_WAYS):
                 deco(x - 0.045, x + 0.045, UPPER, EAVE, *t, TIMBER)
             x += 0.92
         for y in (UPPER + 0.02, UPPER + 2.42):
-            deco(X0 + T, -29.05, y, y + 0.1, *t, TIMBER)
-            deco(-26.95, -20.05, y, y + 0.1, *t, TIMBER)
-            deco(-17.95, X1 - T, y, y + 0.1, *t, TIMBER)
+            deco(X0 + T, LOFT_WAYS[0][0] - 0.05, y, y + 0.1, *t, TIMBER)
+            deco(LOFT_WAYS[0][1] + 0.05, LOFT_WAYS[1][0] - 0.05, y, y + 0.1, *t, TIMBER)
+            deco(LOFT_WAYS[1][1] + 0.05, X1 - T, y, y + 0.1, *t, TIMBER)
     # The net store's own wall, below.
     wall = Wall("z", Z0 + T, 4.0, WALK, low, -23.0, -22.75, LIME, inner=LIME)
     wall.emit()
@@ -1047,27 +1055,30 @@ def steps():
         hull([(x, y + e - (dip if abs(x - (a0 + a1) / 2) < 0.3 else 0.0), zz) for x in (a0, a0 + 0.45, a1 - 0.45, a1) for e in (-0.045, 0.0)
               for zz in (z - 0.035, z + run)], TIMBER)
         deco(a0, a1, y - rise, y - 0.045, z, z + 0.022, TAR)
-    for x0, x1 in ((a0 - 0.05, a0 + 0.01), (a1 - 0.01, a1 + 0.05)):  # the strings
-        hull([(x, y, z) for x in (x0, x1) for z, y in ((z0 - 0.1, WALK), (z0 - 0.1, WALK + 0.3), (z1, UPPER + 0.24), (z1, UPPER - 0.2), (z0 + 0.55, WALK))], TIMBER)
+    end = z1 - SIDE
+    for x0, x1, zt in ((a0 - 0.05, a0 + 0.01, z1), (a1 - 0.01, a1 + 0.05, end)):  # the strings
+        hull([(x, y, z) for x in (x0, x1) for z, y in ((z0 - 0.1, WALK), (z0 - 0.1, WALK + 0.24), (zt, line(zt) + 0.24), (zt, line(zt) - 0.2), (z0 + 0.45, WALK))], TIMBER)
     m = 32
     for i in range(m):  # the boarded side
         b0, b1 = z0 + 0.4 + (z1 - z0 - 0.4) * i / m, z0 + 0.4 + (z1 - z0 - 0.4) * (i + 1) / m
         hull([(x, y, z) for x in (a1 + 0.002, a1 + 0.022 + 0.005 * (i % 2)) for z, y in ((b0 + 0.003, WALK), (b1 - 0.003, WALK), (b0 + 0.003, line(b0) - 0.15), (b1 - 0.003, line(b1) - 0.15))],
              "timber_painted_blue")
     hull([(x, y, z) for x in (a1 - 0.012, a1 + 0.002) for z, y in ((z0 + 0.42, WALK), (z1, WALK), (z0 + 0.42, line(z0 + 0.42) - 0.16), (z1, line(z1) - 0.16))], TAR)
-    side, end = Face("z", a1 + 0.025, 1), Face("x", z1, 1)
-    leaf(side, 14.6, 15.4, WALK + 0.05, 2.0, 0.0, look="timber_painted_cream", seed=3, hinge=1)
-    side.frame(14.55, 15.45, WALK, 2.05, TIMBER, w=0.07, d=0.06, back=0.0)
-    leaf(end, a0, a1, WALK, UPPER - 0.22, 0.0, look="timber_painted_blue", seed=4, hinge=1)
-    for z, y in ((z0 - 0.05, WALK), (z0 + (z1 - z0) / 2, line(z0 + (z1 - z0) / 2)), (z1 - 0.05, UPPER)):
+    side, back = Face("z", a1 + 0.025, 1), Face("x", z1, 1)
+    leaf(side, 15.6, 16.4, WALK + 0.05, 2.0, 0.0, look="timber_painted_cream", seed=3, hinge=1)
+    side.frame(15.55, 16.45, WALK, 2.05, TIMBER, w=0.07, d=0.06, back=0.0)
+    leaf(back, a0, (a0 + a1) / 2 - 0.006, WALK, UPPER - 0.22, 0.0, look="timber_painted_blue", seed=5, hinge=-1)
+    leaf(back, (a0 + a1) / 2 + 0.006, a1, WALK, UPPER - 0.22, 0.0, look="timber_painted_blue", seed=4, hinge=1)
+    for z, y in ((z0 - 0.05, WALK), ((z0 + end) / 2, line((z0 + end) / 2)), (end, line(end))):
         deco(a1 - 0.03, a1 + 0.08, y - 0.1, y + 1.15, z - 0.055, z + 0.055, TIMBER, bevel=0.012)
         deco(a1 - 0.045, a1 + 0.095, y + 1.15, y + 1.2, z - 0.07, z + 0.07, TIMBER, bevel=0.012)
     for h, w in ((0.95, 0.07), (0.5, 0.04)):
-        beam((a1 + 0.025, WALK + h, z0 - 0.02), (a1 + 0.025, UPPER + h, z1), w, 0.06, TIMBER)
+        beam((a1 + 0.025, WALK + h, z0 - 0.02), (a1 + 0.025, line(end) + h, end), w, 0.06, TIMBER)
     beam((a0 + 0.03, WALK + 0.95, z0 - 0.05), (a0 + 0.03, UPPER + 0.9, z1 - 0.1), 0.05, 0.05, TIMBER)
+    COLLIDERS.append(("convex", "wood", [(x, line(z) + h, z) for x in (a1 - 0.01, a1 + 0.05) for z in (z0 + 0.1, end) for h in (0.0, 0.98)]))
     # Round the stairwell above: posts, a top rail, boards below.
     x0, x1, zb = HOLE[0], HOLE[1], HOLE[2]
-    for a, c in (((x1, zb), (x1, z1)), ((x0, zb), (x1, zb))):
+    for a, c in (((x1, zb), (x1, end)), ((x0, zb), (x1, zb))):
         clip(min(a[0], c[0]) - 0.04, max(a[0], c[0]) + 0.04, UPPER, UPPER + 1.05, min(a[1], c[1]) - 0.04, max(a[1], c[1]) + 0.04, "wood", sight=False)
         length = math.dist(a, c)
         k = max(1, round(length / 1.6))
@@ -1086,7 +1097,7 @@ def boiler():
     deco(x0 - 0.03, x1 + 0.03, WALK + 0.9, WALK + 0.97, z0 - 0.03, z1, "kerb_stone", bevel=0.02)
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     ring = [(math.cos(2 * PI * i / 24), math.sin(2 * PI * i / 24)) for i in range(24)]
-    copper = (0.62, 0.27, 0.13, 0.7)
+    copper = (0.36, 0.17, 0.09, 0.7)
     verts = [(cx + c * r, WALK + y, cz + s * r) for r, y in ((0.6, 0.97), (0.6, 1.02), (0.52, 1.03), (0.5, 0.98), (0.46, 0.8), (0.0001, 0.8)) for c, s in ring]
     faces = [(j * 24 + i, j * 24 + (i + 1) % 24, (j + 1) * 24 + (i + 1) % 24, (j + 1) * 24 + i) for j in range(4) for i in range(24)]
     painted("steel_painted", verts, faces, [copper] * len(verts), (0, 1, 0))
@@ -1168,7 +1179,7 @@ def cage():
 
 def cart():
     """The two-wheeled barrow that takes a net down to the boats."""
-    x0, x1, z0, z1 = -21.0, -18.5, 14.6, 16.1
+    x0, x1, z0, z1 = -24.2, -21.7, 17.05, 18.55
     blocker(x0, x1, WALK, WALK + 1.1, z0, z1, surface="wood")
     y, cz = WALK + 0.72, (z0 + z1) / 2
     for i in range(7):
@@ -1216,7 +1227,7 @@ def table():
 
 
 def workbench():
-    x0, x1, z0, z1 = -30.9, -27.9, 8.6, SPLIT[0]
+    x0, x1, z0, z1 = -32.55, -29.55, 8.6, SPLIT[0]
     clip(x0, x1, WALK, WALK + 0.92, z0, z1, "wood")
     for i in range(3):
         a, c = z0 + (z1 - z0) * i / 3, z0 + (z1 - z0) * (i + 1) / 3
@@ -1377,10 +1388,10 @@ def loft():
     for i, (z, k, colour) in enumerate(((16.15, 0, (0.40, 0.33, 0.23)), (16.49, 0, (0.42, 0.39, 0.32)), (16.83, 0, (0.16, 0.10, 0.07)), (16.32, 1, (0.10, 0.12, 0.09)), (16.66, 1, (0.38, 0.31, 0.21)))):
         roll(-16.42 + 0.07 * (i % 3), -15.42, UPPER + 0.165 + 0.285 * k, z, 0.165, colour, seed=20 + i)  # bolts of sailcloth
     # What the fire dropped by the stair, and the rain on the boards.
-    beam((-32.3, UPPER + 0.06, 17.2), (-30.0, UPPER + 0.1, 18.3), 0.12, 0.14, TAR)
-    beam((-31.9, UPPER + 0.2, 18.4), (-30.6, UPPER + 0.05, 17.1), 0.08, 0.1, TAR)
+    beam((-32.5, UPPER + 0.07, 11.6), (-30.6, UPPER + 0.07, 11.2), 0.12, 0.14, TAR)
+    beam((-32.4, UPPER + 0.05, 10.9), (-31.1, UPPER + 0.19, 11.45), 0.08, 0.1, TAR)
     stain(-31.3, 17.8, 1.3, "floor_timber", False, y=UPPER, color=(0.09, 0.08, 0.07), w=0.5, rough=0.25, seed=5, stretch=1.3)
-    stain(-30.2, 16.4, 0.9, "floor_timber", False, y=UPPER, color=(0.08, 0.075, 0.07), w=0.6, rough=0.25, seed=6, stretch=1.2)
+    stain(-29.6, 15.4, 0.7, "floor_timber", False, y=UPPER, color=(0.08, 0.075, 0.07), w=0.6, rough=0.25, seed=6, stretch=1.2)
 
 
 def stands():
@@ -1392,10 +1403,9 @@ def stands():
             (-15.98, X1 - T, low, 0.75, 13.9, 15.55, "wood"),  # boxes by the east door
             (-23.0, -21.85, low, 0.9, 8.45, SPLIT[0], "wood"),  # crates against the cross wall
             (-23.62, -23.03, low, 1.0, 0.1, 2.0, "wood"),  # fish boxes and a chest by the store's wall
-            (-24.85, -24.45, low, 0.6, 13.5, 13.9, "wood"), (-21.6, -21.2, up, 0.6, -0.5, -0.1, "wood"),  # stools
+            (-21.6, -21.2, up, 0.6, -0.5, -0.1, "wood"),  # stools
             (-16.6, -16.2, up, 0.6, 2.5, 2.9, "wood"), (-26.4, -26.0, up, 0.6, 17.25, 17.65, "wood"),
             (-22.35, -21.9, up, 0.9, 8.25, 8.75, "wood"),  # the chair by the stove
-            (-29.67, -28.93, up, 0.92, 17.53, 18.27, "wood"),  # the barrel under the hole
             (-25.5, -24.4, up, 0.5, 8.35, SPLIT[0], "wood"), (-26.05, -23.05, low, 0.85, Z0 + T, -0.3, "wood"), (-16.45, X1 - T, up, 0.6, 15.98, 17.0, "wood")):
         clip(x0, x1, y0, y0 + h, z0, z1, surface, sight=False)
 

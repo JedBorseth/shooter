@@ -24,14 +24,14 @@ from .plan import (
 EAVE, SLOPE, RIDGE_Z = 6.2, 0.5, -17.5
 SPLIT = (-21.4, -21.2)  # the partition between the hall and the cold room
 COLD_TOP = 3.6
-TRUSSES = (-32.25, -28.25, -23.75)  # each over a row of slabs, whose columns stand through the granite
-COLUMNS = (-21.9, -13.1)
+TRUSSES = (-32.25, -28.25, -24.25)  # the last two over a slab each, one column standing through the granite
+COLUMNS = (-20.5, -14.5)
 LANTERN = (-33.0, -22.7, 1.25)  # x0, x1, half width
 GREEN = (0.10, 0.26, 0.17)  # the glazed band, against white tile
 DARK = (0.62, 0.60, 0.66)  # Staffordshire blues, against red brick
 IRON = "paint_teal"
 RED = "timber_painted_red"
-LEAF = (0.60, 0.17, 0.12)  # the cart doors: the same oxblood, forty years older
+LEAF = (0.33, 0.055, 0.04)  # the cart doors: the same red, forty years older
 
 
 # --- Small makers -------------------------------------------------------------------
@@ -272,10 +272,10 @@ def leaf(face, a0, a1, y0, y1, d=0.05, lean=0.0):
         b0, b1 = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
         shade = 0.85 + 0.25 * ((i * 7) % 5) / 5
         slab_of(face, [(a + lean * (y - y0), y) for a, y in ((b0 + 0.003, y0), (b1 - 0.003, y0), (b1 - 0.003, y1), (b0 + 0.003, y1))], d, d + 0.03,
-                "timber_painted_blue", tuple(c * shade for c in LEAF), 1.1, False)
+                RED, tuple(c * shade for c in LEAF), 1.1, False)
     for y in (y0 + 0.05, (y0 + y1) / 2, y1 - 0.2):
         slab_of(face, [(a + lean * (yy - y0), yy) for a, yy in ((a0 + 0.02, y), (a1 - 0.02, y), (a1 - 0.02, y + 0.14), (a0 + 0.02, y + 0.14))],
-                d + 0.03, d + 0.055, "timber_painted_blue", LEAF)
+                d + 0.03, d + 0.055, RED, LEAF)
     for y in (y0 + 0.12, y1 - 0.13):
         face.box(a0 - 0.02, a0 + (a1 - a0) * 0.8, y - 0.025, y + 0.025, d + 0.055, d + 0.068, "steel_painted_dark")
     face.box(a1 - 0.2, a1 - 0.16, y0 + 1.0, y0 + 1.3, d + 0.03, d + 0.075, "steel_painted_dark")
@@ -485,15 +485,7 @@ def north_front(b):
     cuts = [(a0 - 0.02, a1 + 0.02) for a0, a1 in arches]
     for i, (a0, a1) in enumerate(arches):
         mid, r = (a0 + a1) / 2, (a1 - a0) / 2
-        if i != 1:
-            b.door("N", a0, a1, h=spring - WALK, frame=None, step="kerb_stone")
-        else:  # the middle one has stood shut for years
-            wall.holes.append((a0, a1, STREET, spring, False))
-            f.box(a0, a1, STREET, WALK, -T, 0.02, "kerb_stone", bevel=0.012)
-            f.box(a0, a1, WALK, spring, -T + 0.01, -0.14, "timber_tarred", detail=False)
-            for s0, s1 in ((a0 + 0.03, mid - 0.01), (mid + 0.01, a1 - 0.03)):
-                leaf(f, s0, s1, WALK + 0.04, spring - 0.04, d=-0.13)
-            f.tube([(mid - 0.12, 1.3, -0.04), (mid, 1.2, -0.02), (mid + 0.12, 1.3, -0.04)], 0.012, "rust_heavy")
+        b.door("N", a0, a1, h=spring - WALK, frame=None, step="kerb_stone")
         arch_hole(wall, a0, a1, spring)
         voussoirs(f, mid, spring, r, missing=(12, 13) if i == 2 else ())
         fanlight(f, mid, spring, r)
@@ -509,6 +501,8 @@ def north_front(b):
     # Leaves folded back on the wall; one of the east pair is off its hinge.
     leaf(f, -33.33, -32.16, WALK + 0.02, 2.62)
     leaf(f, -29.32, -28.3, WALK + 0.02, 2.62)
+    leaf(f, -27.62, -26.84, WALK + 0.02, 2.62)
+    leaf(f, -23.66, -22.85, WALK + 0.02, 2.62)
     leaf(f, -18.3, -17.2, WALK - 0.1, 2.5, lean=0.06)
     # Plinth, bands of blue brick, impost, string, frieze and corbels.
     f.course(-35.0, -15.0, STREET, 0.7, 0.07, "kerb_stone", cuts)
@@ -898,7 +892,7 @@ def scales(x, y, z, yaw):
 def rostrum():
     """The auctioneer's box in the south-east corner: two steps up, a desk to
     lean on, the tally board on the wall beside it."""
-    x0, x1, z0, z1 = -23.1, SPLIT[0], -11.5, -9.35
+    x0, x1, z0, z1 = -23.1, SPLIT[0], -11.2, -9.35
     top = WALK + 0.9
     clip(x0, x1, STREET, top, z0, z1, "wood")
     deco(x0 + 0.05, x1, WALK, top - 0.05, z0 + 0.05, z1, RED)
@@ -925,11 +919,11 @@ def rostrum():
             else:
                 tube([(x, top, z), (x, top + 0.3, z), (x, top + 0.94, z)], 0.018, RED, sides=6)
     PARTS.append({"kind": "hull", "look": RED, "points": [
-        (x, top + y + e, z) for x, y in ((x0 - 0.06, 0.97), (x0 + 0.42, 1.07)) for e in (0.0, 0.035) for z in (-10.95, -10.1)]})
+        (x, top + y + e, z) for x, y in ((x0 - 0.06, 0.97), (x0 + 0.42, 1.07)) for e in (0.0, 0.035) for z in (-10.8, -9.95)]})
     # On the desk: the day book, the bell, a mug.
     PARTS.append({"kind": "hull", "look": "paper_white", "detail": True, "points": [
-        (x, top + y + e, z) for x, y in ((x0 + 0.02, 1.022), (x0 + 0.33, 1.087)) for e in (0.0, 0.02) for z in (-10.75, -10.3)]})
-    frustum(x0 + 0.3, -10.2, top + 1.075, top + 1.17, 0.055, 0.03, "paint_yellow", 10, True)
+        (x, top + y + e, z) for x, y in ((x0 + 0.02, 1.022), (x0 + 0.33, 1.087)) for e in (0.0, 0.02) for z in (-10.6, -10.15)]})
+    frustum(x0 + 0.3, -10.05, top + 1.075, top + 1.17, 0.055, 0.03, "paint_yellow", 10, True)
 
 
 TALLY = (("MAREN SKYE", "HADDOCK", "42", "1.85"), ("BONXIE", "COD", "18", "2.10"), ("GRACE ELLEN", "MACKEREL", "60", ".95"),
@@ -1116,10 +1110,6 @@ def hall(b):
     for i, (side, f) in enumerate(room.items()):
         a0, a1 = (x0, SPLIT[0]) if side in "NS" else (z0, z1)
         tiling(f, a0, a1, WALK, 2.7, ways[side], HALL_FALLS[side], 30 + i)
-    # The shut middle arch from inside: its boards, barred across.
-    n = room["N"]
-    n.box(-26.4, -24.1, 1.2, 1.34, -0.12, -0.02, "timber_weathered", bevel=0.01)
-    n.box(-26.4, -24.1, 2.2, 2.32, -0.12, -0.04, "timber_weathered", bevel=0.01)
     # Gable ends and the partition's head, limewashed up to the slates.
     for f, a0, a1 in ((room["W"], z0, z1), (room["P"], z0, z1)):
         f.hull([(a, y, d) for a, y in ((a0, 5.55), (a1, 5.55), (a1, roof_y(a1) + 0.02), (RIDGE_Z, roof_y(RIDGE_Z) + 0.02), (a0, roof_y(a0) + 0.02))
@@ -1130,11 +1120,10 @@ def hall(b):
         truss(x, bent=i == 0)
         for z in COLUMNS:
             column(x, z)
-    auction_slab(-33.0, -31.5, -18.0, -12.5, 1)
-    auction_slab(-29.0, -27.5, -22.5, -16.0, 2, broken=3)
-    auction_slab(-24.5, -23.0, -22.5, -16.0, 3)
-    scales(-28.2, WALK + 0.87, -18.6, PI / 2)
-    scales(-32.3, WALK + 0.87, -17.2, -PI / 2 + 0.2)
+    # Two slabs, not in line, with room for a barrow all round each.
+    auction_slab(-29.0, -27.5, -22.6, -18.4, 2, broken=2)
+    auction_slab(-25.4, -23.9, -17.0, -13.8, 3)
+    scales(-28.2, WALK + 0.87, -21.6, PI / 2)
     rostrum()
     tally_board()
     wreckage()
@@ -1144,15 +1133,12 @@ def hall(b):
     light(-28.0, 6.5, RIDGE_Z, 1.4, (0.82, 0.90, 1.0), 13.0, shadow=False)  # the lantern's grey light
     # Boxes on the slabs: the last sale, never collected.
     rng = random.Random(3)
-    for x, z, col, ice in ((-32.62, -15.9, BLUE, ICE), (-31.95, -15.2, BLUE, None), (-32.6, -14.5, YELLOW, ICE), (-31.92, -16.6, WHITE, None),
-                           (-28.6, -21.0, YELLOW, None), (-27.95, -20.3, BLUE, ICE), (-28.6, -19.6, BLUE, ICE),
-                           (-24.1, -20.9, WHITE, ICE), (-23.45, -20.4, WHITE, ICE), (-24.1, -19.1, ORANGE, None), (-23.4, -17.3, BLUE, None)):
+    for x, z, col, ice in ((-28.6, -20.0, YELLOW, None), (-27.95, -19.9, BLUE, ICE), (-25.0, -16.4, WHITE, ICE), (-24.35, -16.1, WHITE, ICE),
+                           (-25.0, -15.4, ORANGE, None)):
         fish_box(x, WALK + 0.87, z, PI / 2 + rng.uniform(-0.12, 0.12), col, 1, fill=ice, l=0.7, w=0.42, h=0.16)
-    # Stacks along the walls: empties by the quay arch, the porters' in the south-west corner.
-    for bx in ((-29.0, -26.9, -25.62, -25.1, 1.0), (-34.62, -34.05, -15.4, -12.5, 1.85), (-30.9, -28.0, -9.95, -9.38, 1.0)):
+    # Stacks along the walls, the porters' in the south-west corner.
+    for bx in ((-34.62, -34.05, -15.4, -12.5, 1.85), (-30.9, -28.0, -9.95, -9.38, 1.0)):
         blocker(bx[0], bx[1], WALK, WALK + bx[4], bx[2], bx[3], surface="wood")
-    for k, x in enumerate((-28.55, -27.7)):
-        box_stack(x + 0.0, -25.36, WALK, (5, 4)[k], 0.0, (BLUE, BLUE, YELLOW), seed=k)
     for k, z in enumerate((-15.0, -14.1, -13.05)):
         box_stack(-34.33, z, WALK, (9, 8, 9)[k], PI / 2, (WHITE, BLUE, BLUE), seed=k + 9)
     for k, x in enumerate((-30.4, -29.5, -28.55)):
@@ -1210,9 +1196,8 @@ def furniture():
     blocker(-33.05, -32.45, WALK, WALK + 0.85, -10.15, -9.5)  # and chair
     blocker(-22.95, -21.45, WALK, WALK + 0.95, -25.62, -24.9, surface="wood")  # hand truck and salt barrel
     blocker(-24.2, -23.55, WALK, WALK + 0.95, -10.0, -9.38)  # bin
-    blocker(-27.45, -27.05, WALK, WALK + 0.55, -17.4, -17.0)  # the bucket under the drip
     blocker(-20.9, -20.1, WALK, WALK + 0.95, -9.95, -9.38)  # totes at the cold room's end
-    blocker(-26.2, -24.4, STREET, 0.95, -26.85, -26.05, surface="wood")  # barrels at the shut arch
+    blocker(-28.3, -27.6, STREET, 0.95, -26.85, -26.05, surface="wood")  # a barrel on the pier between the arches
     blocker(-35.65, -35.05, STREET, 0.5, -15.45, -14.25, surface="wood")  # the bench on the sunset side
 
 

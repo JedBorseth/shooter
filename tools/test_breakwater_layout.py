@@ -50,6 +50,9 @@ class LayoutTests(unittest.TestCase):
         self.assertGreaterEqual(checks.check_home_perches(), 15)
         self.assertGreaterEqual(checks.check_incursions(), 8)
 
+    def test_a_push_leaves_two_areas(self):
+        checks.check_one_push_flips_one_area()
+
     def test_spawn_areas_open_onto_a_way_out(self):
         checks.check_spawn_areas()
 

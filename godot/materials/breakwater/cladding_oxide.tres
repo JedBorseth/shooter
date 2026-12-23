@@ -10,7 +10,7 @@
 
 [resource]
 shader = ExtResource("1_shader")
-shader_parameter/tint = Color(0.4236, 0.2375, 0.2029, 1)
+shader_parameter/tint = Color(0.522, 0.2427, 0.1897, 1)
 shader_parameter/textured = true
 shader_parameter/albedo_tex = ExtResource("2_albedo")
 shader_parameter/normal_tex = ExtResource("3_normal")

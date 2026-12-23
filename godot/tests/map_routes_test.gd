@@ -16,12 +16,14 @@ const STAIRS := {
 	"the boat shed's stair": [Vector3(32.7, 0.2, 12.4), Vector3(31.0, 3.2, 4.6)],
 	"the cold store's platform steps": [Vector3(17.6, 0.0, -25.3), Vector3(21.4, 1.1, -25.3)],
 }
-## Ways the bots do not use, walked in a straight line from point to point: up
-## the outcrop and the broken quay wall, and over the gangplanks.
+## Ways onto the middle, walked in a straight line from point to point without a
+## jump: down into the dock, and up onto the trawler's deck from both sides.
 const CLIMBS := {
 	"down into the dock by the ramp": [Vector3(12.8, 0.0, -2.0), Vector3(6.6, -1.2, -2.0)],
-	"the terrace's plank to the trawler":
-	[Vector3(9.8, 1.2, 4.95), Vector3(8.8, 1.25, 4.35), Vector3(2.2, 2.4, 0.5)],
+	"up the rock bank from Market Lane onto the trawler":
+	[Vector3(-14.5, 0.0, -1.4), Vector3(-6.6, 2.3, -1.35), Vector3(-0.8, 2.4, -1.1)],
+	"up the slope and the plank from the terrace onto the trawler":
+	[Vector3(9.8, 1.2, 6.0), Vector3(7.7, 1.25, 4.4), Vector3(2.0, 2.4, -1.2)],
 }
 ## Slower than this over the whole route means the player was held up.
 const MIN_SPEED := 2.5

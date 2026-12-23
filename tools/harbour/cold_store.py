@@ -19,8 +19,9 @@ from .plan import (
     floor, lamp_light, light, louvres, place, roof, shaded, solid, stain, stair, streak, tube,
 )
 
-SHEET, PANEL, FOAM, ZINC, DARK = "cladding_grey", "soffit", "render_ochre", "steel_galv", "steel_painted_dark"
+SHEET, PANEL, FOAM, ZINC, DARK = "cladding_sage", "soffit", "render_ochre", "steel_galv", "steel_painted_dark"
 CEILING = 5.4
+DADO = 1.4  # how high the walls inside are painted
 HOLE = (24.0, 30.0, -16.5, -11.5)
 
 
@@ -75,7 +76,7 @@ def torn(block, side, a0, a1, y0, y1, seed=0, flap=None):
 def flashings(block):
     """Plinth, drip, corners, eaves: the folded trims that finish a sheet building."""
     x0, x1, z0, z1 = COLD_STORE
-    cuts = {"N": [(17.0, 19.0), (20.5, 30.0)], "W": [(-14.0, -11.5)], "S": [(24.5, 27.0), (32.9, 34.1)], "E": [(-24.0, -11.0), (-10.5, -8.5), (-5.1, -3.9)]}
+    cuts = {"N": [(15.4, 18.0), (20.5, 30.0)], "W": [(-14.0, -11.5)], "S": [(24.5, 27.0), (32.9, 34.1)], "E": [(-20.5, -11.0), (-10.9, -8.4), (-5.1, -3.9)]}
     for side, face in block.face.items():
         a0, a1 = (x0, x1) if side in "NS" else (z0, z1)
         if side != "E":
@@ -247,13 +248,13 @@ def north(block):
         place("batten", x, 4.52, -25.6, 0.0)
         light(x, 4.35, -25.6, 1.5, (1.0, 0.93, 0.82), 6.0, kind="spot", angle=62.0)
     # West of the platform: the staff door's own lamp, meters, a shut hatch.
-    f.box(16.8, 19.2, 2.95, 3.02, 0.0, 0.75, "paint_blue", detail=False)
-    f.box(14.5, 15.8, 1.2, 2.5, -0.01, 0.07, "paint_grey", bevel=0.01)
-    f.box(14.56, 15.13, 1.26, 2.44, 0.07, 0.09, "paint_grey", bevel=0.01)
-    f.box(15.17, 15.74, 1.26, 2.44, 0.07, 0.09, "paint_grey", bevel=0.01)
-    for a in (15.08, 15.22):
-        f.box(a - 0.012, a + 0.012, 1.75, 1.95, 0.09, 0.13, DARK)
-    f.tube([(15.15, 2.5, 0.05), (15.15, 5.8, 0.05)], 0.03, ZINC, sides=6)
+    f.box(15.2, 18.2, 2.95, 3.02, 0.0, 0.75, "paint_blue", detail=False)
+    f.box(18.5, 19.8, 1.75, 2.9, -0.01, 0.07, "paint_grey", bevel=0.01)
+    f.box(18.56, 19.13, 1.81, 2.84, 0.07, 0.09, "paint_grey", bevel=0.01)
+    f.box(19.17, 19.74, 1.81, 2.84, 0.07, 0.09, "paint_grey", bevel=0.01)
+    for a in (19.08, 19.22):
+        f.box(a - 0.012, a + 0.012, 2.2, 2.4, 0.09, 0.13, DARK)
+    f.tube([(19.15, 2.9, 0.05), (19.15, 5.8, 0.05)], 0.03, ZINC, sides=6)
     torn(block, "N", 30.9, 32.4, 2.6, 5.3, seed=11, flap=1)
     f.downpipe(20.0, 0.0, 5.9, "paint_grey")
     f.downpipe(33.3, 0.0, 5.9, "paint_grey")
@@ -265,9 +266,9 @@ def north(block):
 def east(block):
     """The lorries' side: painted block under the sheet, and the plant house."""
     f = block.face["E"]
-    f.course(-11.0, -5.05, STREET, 2.95, 0.035, "blockwork_painted", [(-10.5, -8.5)], bevel=0.0)
+    f.course(-11.0, -5.05, STREET, 2.95, 0.035, "blockwork_painted", [(-10.9, -8.4)], bevel=0.0)
     f.course(-11.0, -5.05, 2.95, 0.04, 0.06, "paint_grey")
-    f.course(-11.0, -5.05, 0.9, 0.12, 0.042, "paint_red", [(-10.62, -8.38)], bevel=0.0)
+    f.course(-11.0, -5.05, 0.9, 0.12, 0.042, "paint_red", [(-11.0, -8.28)], bevel=0.0)
     f.text("3", -7.0, 1.35, 0.037, 1.25, "paint_red", depth=0.004)
     f.boarded_door(-6.3, -5.4, WALK, 2.2, d=0.035, look="paint_red", ledges=ZINC)
     f.lintel(-6.3, -5.4, 2.22, "concrete_wall", d=0.06)
@@ -275,36 +276,38 @@ def east(block):
     louvres("z", 34.02, 34.1, -8.0, -6.2, 3.5, 4.5, False, look="louvre_paint")
     f.box(-8.0, -6.2, 3.5, 4.5, 0.0, 0.012, "paint_black")
     streak(*f.point(-7.1, 3.48, 0.0), f.yaw(), 1.4, 0.5, SHEET, False, w=0.5)
-    # Bollards that did not stop the lorry.
-    for z, lean in ((-10.85, 0.0), (-8.1, 0.05)):
+    # The bollard that did not stop the lorry.
+    for z, lean in ((-7.95, 0.05),):
         solid(34.42, 34.62, STREET, 0.95, z - 0.1, z + 0.1, None, "metal")
         tube([(34.52, -0.05, z), (34.52 + lean, 0.92, z)], 0.09, "paint_yellow", sides=12, detail=False)
         tube([(34.52 + lean * 0.6, 0.55, z), (34.52 + lean * 0.8, 0.72, z)], 0.093, "paint_black", sides=12)
     # The plant house: a block lean-to with louvred doors, its fans on the roof.
-    solid(34.0, 36.0, STREET, 4.6, -24.0, -11.0, "blockwork_painted")
-    e, s, n = Face("z", 36.0, 1), Face("x", -11.0, 1), Face("x", -24.0, -1)
-    hull([(x, y, z) for z in (-24.15, -10.85) for x, y in ((34.0, 5.0), (34.0, 5.06), (36.25, 4.62), (36.25, 4.68))], "roof_sheet_x")
-    for z in (-24.0, -11.02):
-        hull([(x, y, z + q) for q in (0.0, 0.02) for x, y in ((34.0, 4.58), (36.0, 4.58), (34.0, 5.0), (36.0, 4.66))], SHEET)
-    e.gutter(-24.1, -10.9, 4.62, "paint_grey", d=0.12)
+    solid(34.0, 35.2, STREET, 4.6, -20.5, -11.0, "blockwork_painted")
+    # Its concrete apron, cast in bays, carries on round to the quay.
+    for z0, z1 in ((-24.02, -21.0), (-21.0, -17.7), (-17.7, -14.4), (-14.4, -11.0)):
+        deco(34.0, 36.04, -0.05, 0.012, z0 + 0.008, z1 - 0.008, "quay_concrete", bevel=0.008)
+    e, s, n = Face("z", 35.2, 1), Face("x", -11.0, 1), Face("x", -20.5, -1)
+    hull([(x, y, z) for z in (-20.65, -10.85) for x, y in ((34.0, 5.0), (34.0, 5.06), (35.45, 4.62), (35.45, 4.68))], "roof_sheet_x")
+    for z in (-20.5, -11.02):
+        hull([(x, y, z + q) for q in (0.0, 0.02) for x, y in ((34.0, 4.58), (35.2, 4.58), (34.0, 5.0), (35.2, 4.66))], SHEET)
+    e.gutter(-20.6, -10.9, 4.62, "paint_grey", d=0.12)
     e.downpipe(-11.5, 0.0, 4.6, "paint_grey")
-    e.downpipe(-23.4, 0.0, 4.6, "paint_grey")
-    for a0, a1 in ((-22.6, -20.8), (-15.0, -13.2)):
+    e.downpipe(-20.2, 0.0, 4.6, "paint_grey")
+    for a0, a1 in ((-19.6, -17.8), (-14.0, -12.2)):
         e.box(a0 - 0.1, a1 + 0.1, STREET, 2.75, 0.0, 0.03, "paint_green", detail=False)
-        louvres("z", 36.03, 36.09, a0, (a0 + a1) / 2 - 0.03, 0.2, 2.6, False, look="paint_green", posts=2.0, pitch=0.14)
-        louvres("z", 36.03, 36.09, (a0 + a1) / 2 + 0.03, a1, 0.2, 2.6, False, look="paint_green", posts=2.0, pitch=0.14)
+        louvres("z", 35.23, 35.29, a0, (a0 + a1) / 2 - 0.03, 0.2, 2.6, False, look="paint_green", posts=2.0, pitch=0.14)
+        louvres("z", 35.23, 35.29, (a0 + a1) / 2 + 0.03, a1, 0.2, 2.6, False, look="paint_green", posts=2.0, pitch=0.14)
         e.lintel(a0, a1, 2.78, "concrete_wall", d=0.05)
         e.box(a0 - 0.2, a1 + 0.2, STREET, 0.12, 0.0, 0.5, "concrete_wall", bevel=0.02)
-    e.text("AMMONIA", -18.0, 2.5, 0.004, 0.42, "paint_red", depth=0.003)
+    e.text("AMMONIA", -15.2, 1.9, 0.004, 0.42, "paint_red", depth=0.003)
     for y in (3.35, 3.6):
-        e.tube([(-20.3, y, 0.08), (-13.6, y, 0.08)], 0.045, "paint_yellow", sides=8, detail=False)
+        e.tube([(-19.9, y, 0.08), (-12.6, y, 0.08)], 0.045, "paint_yellow", sides=8, detail=False)
         for a in (-19.5, -17.2, -14.8):
             e.box(a - 0.02, a + 0.02, y - 0.07, y + 0.07, 0.0, 0.14, ZINC)
-    band((36.0, -24.0), (36.0, -11.0), PI / 2, 0.0, 0.7, "blockwork_painted", False, WEED, 0.4, seed=4)
-    s.box(34.35, 35.6, 0.9, 2.3, 0.0, 0.05, "paint_grey", bevel=0.01)
-    s.box(34.4, 34.96, 0.95, 2.25, 0.05, 0.07, "paint_grey", bevel=0.01)
-    s.box(35.0, 35.55, 0.95, 2.25, 0.05, 0.07, "paint_grey", bevel=0.01)
-    n.box(34.5, 35.5, STREET, 2.2, 0.0, 0.05, "paint_green", bevel=0.01)
+    band((35.2, -20.5), (35.2, -11.0), PI / 2, 0.0, 0.7, "blockwork_painted", False, WEED, 0.4, seed=4)
+    s.box(34.2, 35.0, 0.9, 2.3, 0.0, 0.05, "paint_grey", bevel=0.01)
+    s.box(34.25, 34.95, 0.95, 2.25, 0.05, 0.07, "paint_grey", bevel=0.01)
+    n.box(34.2, 35.0, STREET, 2.2, 0.0, 0.05, "paint_green", bevel=0.01)
 
 
 def crushed(block):
@@ -397,9 +400,23 @@ def roofscape():
             deco(x - 0.06, x + 0.06, 5.6, 6.1, z - 0.06, z + 0.06, DARK)
 
 
+def dado(face, a):
+    """The wash-down paint on a wall's foot: green where the work was, blue in
+    the halls."""
+    return "paint_green" if face.point(a, 0.0, 0.0)[0] < 22.1 else "paint_blue"
+
+
 def panels(face, a0, a1, cuts=(), y1=CEILING, rail=None):
-    """A room's side of an insulated panel wall: joints, and a concrete kerb."""
+    """A room's side of an insulated panel wall: joints, a painted foot, and a
+    concrete kerb."""
     n = round((a1 - a0) / 1.2)
+    for i in range(n):
+        p, q = a0 + (a1 - a0) * i / n + 0.012, a0 + (a1 - a0) * (i + 1) / n - 0.012
+        parts = [(p, 22.0), (22.25, q)] if face.axis == "x" and p < 22.0 < q else [(p, q)]
+        for c0, c1 in cuts:
+            parts = [k for s0, s1 in parts for k in ((s0, min(s1, c0)), (max(s0, c1), s1)) if k[1] - k[0] > 0.02]
+        for s0, s1 in parts:
+            face.box(s0, s1, WALK + 0.2, DADO, 0.0, 0.01, dado(face, (s0 + s1) / 2), detail=False)
     for i in range(1, n):
         a = a0 + (a1 - a0) * i / n
         over = [c1 - c0 for c0, c1 in cuts if c0 - 0.1 < a < c1 + 0.1]
@@ -422,7 +439,7 @@ def weather(face, a0, a1, cuts=(), seed=0):
         spans = [q for s0, s1 in spans for q in ((s0, min(s1, c0 - 0.08)), (max(s0, c1 + 0.08), s1)) if q[1] - q[0] > 0.3]
     for k, (s0, s1) in enumerate(spans):
         p, q = face.point(s0, 0, 0), face.point(s1, 0, 0)
-        band((p[0], p[2]), (q[0], q[2]), face.yaw(), WALK + 0.2, WALK + rng.uniform(0.65, 1.0), PANEL, False, MOULD, 0.42, fade=0.45, out=0.003, seed=seed + k)
+        band((p[0], p[2]), (q[0], q[2]), face.yaw(), WALK + 0.2, WALK + rng.uniform(0.65, 1.0), dado(face, (s0 + s1) / 2), False, MOULD, 0.42, fade=0.45, out=0.014, seed=seed + k)
         band((p[0], p[2]), (q[0], q[2]), face.yaw(), CEILING - 0.02, CEILING - 0.6, PANEL, False, MOULD, 0.34, fade=-0.4, out=0.003, seed=seed + k + 9)
         for _ in range(max(1, round((s1 - s0) / 2.4))):
             a = rng.uniform(s0 + 0.2, s1 - 0.2)
@@ -430,7 +447,7 @@ def weather(face, a0, a1, cuts=(), seed=0):
                    color=rng.choice((RUST, SCUFF, MOULD)), w=rng.uniform(0.25, 0.5), seed=rng.randrange(99), out=0.005)
         for _ in range(round((s1 - s0) / 3.0)):
             a, y = rng.uniform(s0 + 0.3, s1 - 0.9), WALK + rng.uniform(0.6, 1.1)
-            face.hull([(a + u, y + v + u * 0.06, 0.004 + d) for u in (0.0, rng.uniform(0.2, 0.6)) for v in (0.0, 0.018) for d in (0.0, 0.002)], DARK)
+            face.hull([(a + u, y + v + u * 0.06, 0.016 + d) for u in (0.0, rng.uniform(0.2, 0.6)) for v in (0.0, 0.018) for d in (0.0, 0.002)], DARK)
 
 
 def opened(face, a0, a1, y0, y1, seed):
@@ -560,10 +577,10 @@ def compressor(x, z, look):
 
 def engine_room(block):
     w = block.room["W"]
-    solid(16.5, 18.0, WALK, WALK + 0.22, -21.0, -17.0, "concrete_wall", bevel=0.02, sight=False)
-    blocker(16.5, 18.0, WALK, WALK + 1.2, -21.0, -17.0)
-    compressor(17.25, -20.0, "paint_green")
-    compressor(17.25, -18.0, "paint_teal")
+    solid(16.95, 18.45, WALK, WALK + 0.22, -21.0, -17.0, "concrete_wall", bevel=0.02, sight=False)
+    blocker(16.95, 18.45, WALK, WALK + 1.2, -21.0, -17.0)
+    compressor(17.7, -20.0, "paint_green")
+    compressor(17.7, -18.0, "paint_teal")
     # The receiver on its wall brackets, and the headers over the machines.
     tube([(14.95, 3.3, -22.6), (14.95, 3.3, -19.2)], 0.36, "paint_yellow", sides=20, detail=False)
     for z in (-22.6, -19.2):
@@ -573,12 +590,12 @@ def engine_room(block):
         w.box(z - 0.05, z + 0.05, 2.75, 2.95, 0.0, 0.95, DARK)
         w.hull([(z + q, y, d) for q in (-0.04, 0.04) for y, d in ((2.2, 0.0), (2.3, 0.0), (2.78, 0.8), (2.78, 0.9))], DARK)
     w.text("NH3", -20.9, 3.2, 0.975, 0.28, "paint_black", depth=0.006)
-    for x, y, r, look in ((16.75, 4.1, 0.12, PANEL), (17.67, 4.3, 0.07, "paint_yellow"), (18.1, 4.3, 0.045, "paint_red")):
-        tube([(x, y, -23.6), (x, y, -14.6), (x - 0.6, y, -14.0), (14.4, y, -14.0)] if x < 17 else [(x, y, -23.6), (x, y, -16.8), (22.0, y, -16.8)], r, look, sides=12, detail=False)
+    for x, y, r, look in ((17.2, 4.1, 0.12, PANEL), (18.12, 4.3, 0.07, "paint_yellow"), (18.55, 4.3, 0.045, "paint_red")):
+        tube([(x, y, -23.6), (x, y, -14.6), (x - 0.6, y, -14.0), (14.4, y, -14.0)] if x < 17.5 else [(x, y, -23.6), (x, y, -16.8), (22.0, y, -16.8)], r, look, sides=12, detail=False)
         for z in (-22.6, -19.0, -17.2):
             tube([(x, y + r, z), (x, CEILING, z)], 0.008, ZINC, sides=4)
             deco(x - r - 0.03, x + r + 0.03, y - r - 0.03, y - r, z - 0.02, z + 0.02, ZINC, detail=True)
-    tube([(14.95, 3.66, -20.2), (14.95, 4.3, -20.2), (17.67, 4.3, -20.2)], 0.05, "paint_yellow", sides=8, detail=False)
+    tube([(14.95, 3.66, -20.2), (14.95, 4.3, -20.2), (18.12, 4.3, -20.2)], 0.05, "paint_yellow", sides=8, detail=False)
     tube([(14.95, 2.94, -21.4), (14.95, 0.4, -21.4), (14.42, 0.4, -21.4)], 0.035, "paint_yellow", sides=8, detail=False)
     # The board: switchgear against the partition, a gauge panel beside it.
     place("switch_panel", 21.66, WALK, -21.3, -PI / 2, length=2.4, look="paint_grey", seed=5)
@@ -594,10 +611,10 @@ def engine_room(block):
             p.tube([(a, y - 0.1, 0.03), (a, 1.2, 0.03)], 0.008, "brass", sides=4)
     place("cable_tray", 21.98, 3.6, -20.4, -PI / 2, length=5.0, drops=((-0.4, 1.3), (1.2, 1.3)))
     # Yellow line round the machines, oil under them, the gully between.
-    for a, b in (((16.1, -21.4), (16.1, -16.6)), ((18.4, -21.4), (18.4, -16.6)), ((16.1, -16.6), (18.4, -16.6))):
+    for a, b in (((16.6, -21.4), (16.6, -16.6)), ((18.8, -21.4), (18.8, -16.6)), ((16.6, -16.6), (18.8, -16.6))):
         deco(min(a[0], b[0]) - 0.04, max(a[0], b[0]) + 0.04, WALK, WALK + 0.004, min(a[1], b[1]) - 0.04, max(a[1], b[1]) + 0.04, "paint_yellow", faces="top")
     stain(18.3, -18.6, 0.5, "floor_concrete_sealed", False, y=WALK, w=0.3)
-    stain(16.3, -20.4, 0.4, "floor_concrete_sealed", False, y=WALK, w=0.3, seed=2)
+    stain(16.8, -20.4, 0.4, "floor_concrete_sealed", False, y=WALK, w=0.3, seed=2)
 
 
 def tub(x, y, z, look, lid=True, yaw=0.0):
@@ -615,11 +632,11 @@ def tub(x, y, z, look, lid=True, yaw=0.0):
 
 def packing(block):
     """The packing floor: tubs waiting, a long steel table, scales."""
-    blocker(17.0, 19.5, WALK, WALK + 1.2, -9.0, -7.0)
+    blocker(17.65, 18.85, WALK, WALK + 1.2, -9.5, -7.5)
     looks = ("paint_cream", "paint_teal", "paint_cream", "paint_orange", "paint_grey", "paint_cream", "paint_teal", "paint_cream")
-    for k in range(8):
-        i, j, lv = k % 2, (k // 2) % 2, k // 4
-        tub(17.62 + i * 1.25, WALK + lv * 0.59, -8.48 + j * 0.97, looks[k], yaw=(0.03, -0.04, 0.02, 0.0)[k % 4])
+    for k in range(4):
+        j, lv = k % 2, k // 2
+        tub(18.25, WALK + lv * 0.59, -8.98 + j * 0.97, looks[k], yaw=(0.03, -0.04, 0.02, 0.0)[k % 4])
     # Against the west wall: sinks and a sorting table under a shelf.
     w = block.room["W"]
     blocker(14.35, 15.0, WALK, WALK + 0.92, -10.6, -5.2)
@@ -669,7 +686,7 @@ def freezer(block):
     deco(22.25, xa, PLATFORM - 0.1, PLATFORM + 0.008, z1 - 0.06, z1 + 0.012, "paint_yellow")
     hull([(x, y + o, z) for x, y in ((xa, PLATFORM), (xb, WALK)) for o in (-0.1, 0.01) for z in (z1 - 0.06, z1 + 0.012)], "paint_yellow")
     # The plate freezer: a steel cabinet, its plates and trays open to the room.
-    x0, x1, za, zb = 26.0, 29.0, -21.5, -20.0
+    x0, x1, za, zb = 29.4, 32.4, -23.65, -22.15
     blocker(x0, x1, WALK, WALK + 1.2, za, zb)
     deco(x0, x1, WALK, WALK + 0.16, za, zb, DARK)
     deco(x0, x1, WALK + 1.06, WALK + 1.2, za, zb, "insulation", bevel=0.015)
@@ -683,14 +700,14 @@ def freezer(block):
         deco(x0 + 0.08, x0 + 2.08, y, y + 0.028, za + 0.1, zb - 0.05, PANEL, detail=False)
         if i % 3 != 1:
             deco(x0 + 0.14 + 0.1 * (i % 2), x0 + 1.96, y + 0.028, y + 0.085, za + 0.2, zb - 0.1 - 0.05 * (i % 3), "goods_white", detail=True)
-    deco(28.25, 28.75, WALK + 0.55, WALK + 0.95, zb - 0.03, zb + 0.06, "paint_grey", bevel=0.01)
+    deco(31.65, 32.15, WALK + 0.55, WALK + 0.95, zb - 0.03, zb + 0.06, "paint_grey", bevel=0.01)
     for i, look in enumerate(("paint_red", "paint_green", "paint_black")):
-        tube([(28.36 + i * 0.13, WALK + 0.76, zb + 0.06), (28.36 + i * 0.13, WALK + 0.76, zb + 0.08)], 0.028, look, sides=10)
-    for x in (26.3, 27.85):
-        tube([(x, WALK + 1.2, -20.75), (x, WALK + 1.46, -20.75)], 0.055, ZINC, sides=12)
-    tube([(26.15, WALK + 0.45, zb + 0.03), (28.0, WALK + 0.45, zb + 0.03)], 0.014, ZINC, sides=6)
-    for x in (28.35, 28.6):
-        tube([(x, WALK + 1.2, -20.8), (x, 3.4, -20.8), (x, 3.4, -23.6)], 0.05, PANEL, sides=10, detail=False)
+        tube([(31.76 + i * 0.13, WALK + 0.76, zb + 0.06), (31.76 + i * 0.13, WALK + 0.76, zb + 0.08)], 0.028, look, sides=10)
+    for x in (29.7, 31.25):
+        tube([(x, WALK + 1.2, -22.9), (x, WALK + 1.46, -22.9)], 0.055, ZINC, sides=12)
+    tube([(29.55, WALK + 0.45, zb + 0.03), (31.4, WALK + 0.45, zb + 0.03)], 0.014, ZINC, sides=6)
+    for x in (31.75, 32.0):
+        tube([(x, WALK + 1.2, -22.95), (x, 3.4, -22.95), (x, 3.4, -23.6)], 0.05, PANEL, sides=10, detail=False)
     # The evaporator over it, iced up, its drip tray and icicles.
     for x0, x1 in ((23.0, 25.4), (30.2, 32.8)):
         deco(x0, x1, 4.35, 5.15, -18.7, -17.75, "insulation", bevel=0.02)
@@ -777,7 +794,7 @@ def breach():
 def build():
     x0, x1, z0, z1 = COLD_STORE
     block = Block(x0, x1, z0, z1, 6.0, SHEET, inner=PANEL, inner_top=CEILING)
-    for side, a0, a1, look in (("N", 17.0, 19.0, "paint_blue"), ("W", -14.0, -11.5, "paint_yellow"), ("S", 24.5, 27.0, "paint_navy"), ("E", -10.5, -8.5, "paint_red")):
+    for side, a0, a1, look in (("N", 15.4, 18.0, "paint_blue"), ("W", -14.0, -11.5, "paint_yellow"), ("S", 24.5, 27.0, "paint_navy"), ("E", -10.9, -8.4, "paint_red")):
         block.door(side, a0, a1, h=2.7 - WALK, frame=look)
     west(block)
     north(block)
@@ -795,38 +812,38 @@ def build():
         for a, b in ((x0 + T, HOLE[0]), (HOLE[1], x1 - T)) if HOLE[2] < z < HOLE[3] else ((x0 + T, x1 - T),):
             deco(a, b, CEILING - 0.026, CEILING - 0.018, z - 0.012, z + 0.012, DARK, detail=False, faces=("y-",))
     # The partitions, panelled both sides.
-    doors = [(-18.5, -15.5), (-7.6, -5.6)]
+    doors = [(-18.5, -15.5), (-8.4, -5.4)]
     wall = Wall("z", z0 + T, z1 - T, WALK, CEILING, 22.0, 22.25, PANEL)
     for d in doors:
         wall.door(*d, 2.7, frame=False)
     wall.emit()
-    Wall("x", 22.25, 29.0, WALK, CEILING, -17.6, -17.35, PANEL).emit()
+    Wall("x", 22.25, 27.0, WALK, CEILING, -17.6, -17.35, PANEL).emit()
     west_side, east_side = Face("z", 22.0, -1), Face("z", 22.25, 1)
     block.gauges = west_side
     for d0, d1 in doors:
         for f in (west_side, east_side):
             f.frame(d0, d1, WALK, 2.7, ZINC, w=0.07, d=0.07, back=0.05)
         curtain(east_side, d0 + 0.05, d1 - 0.05, 2.68, seed=round(d0))
-    panels(west_side, z0 + T, z1 - T, doors, rail=(-15.4, -7.7))
+    panels(west_side, z0 + T, z1 - T, doors, rail=(-15.4, -8.5))
     panels(east_side, z0 + T, z1 - T, doors)
-    panels(Face("x", -17.6, -1), 22.25, 29.0)
-    panels(Face("x", -17.35, 1), 22.25, 29.0, rail=(22.3, 28.9))
-    deco(28.94, 29.05, WALK, 2.6, -17.64, -17.31, ZINC, bevel=0.01)
+    panels(Face("x", -17.6, -1), 22.25, 27.0)
+    panels(Face("x", -17.35, 1), 22.25, 27.0, rail=(22.3, 26.9))
+    deco(26.94, 27.05, WALK, 2.6, -17.64, -17.31, ZINC, bevel=0.01)
     r = block.room
-    panels(r["N"], x0 + T, x1 - T, [(17.0, 19.0), (22.25, 29.0)])
+    panels(r["N"], x0 + T, x1 - T, [(15.4, 18.0), (22.25, 29.0)])
     panels(r["S"], x0 + T, x1 - T, [(24.5, 27.0)], rail=(27.2, 33.6))
     panels(r["W"], z0 + T, z1 - T, [(-14.0, -11.5)])
-    panels(r["E"], z0 + T, z1 - T, [(-10.5, -8.5)])
+    panels(r["E"], z0 + T, z1 - T, [(-10.9, -8.4)])
     south_of = Face("x", -17.35, 1)
     weather(west_side, z0 + T, z1 - T, [*doors, (-22.5, -18.6)], 1)
     weather(east_side, z0 + T, z1 - T, [*doors, (-23.65, -21.5)], 2)
-    weather(south_of, 22.3, 28.9, (), 3)
-    weather(Face("x", -17.6, -1), 22.3, 28.9, (), 4)
-    weather(r["N"], x0 + T, x1 - T, [(17.0, 19.0), (22.0, 29.1)], 5)
-    weather(r["S"], x0 + T, x1 - T, [(24.5, 27.0)], 6)
+    weather(south_of, 22.3, 26.9, (), 3)
+    weather(Face("x", -17.6, -1), 22.3, 26.9, (), 4)
+    weather(r["N"], x0 + T, x1 - T, [(15.4, 18.0), (22.0, 29.1)], 5)
+    weather(r["S"], x0 + T, x1 - T, [(22.0, 22.25), (24.5, 27.0)], 6)
     weather(r["W"], z0 + T, z1 - T, [(-14.0, -11.5), (-10.6, -5.2)], 7)
-    weather(r["E"], z0 + T, z1 - T, [(-10.5, -8.5)], 8)
-    opened(south_of, 27.0, 28.15, 1.5, 3.6, 3)
+    weather(r["E"], z0 + T, z1 - T, [(-10.9, -8.4)], 8)
+    opened(south_of, 22.95, 24.1, 1.5, 3.6, 3)
     opened(r["S"], 29.2, 30.0, 0.9, 2.0, 5)
     opened(west_side, -12.9, -11.8, 2.2, 4.4, 8)
     engine_room(block)
@@ -836,14 +853,13 @@ def build():
     breach()
     # What stands on the floor in the dressing scene and a player would walk into.
     for x, z, hx, hz, y, h, surface in (
-            (14.72, -17.35, 0.22, 0.36, WALK, 0.65, "metal"), (20.7, -23.0, 0.32, 0.32, WALK, 0.8, "wood"), (21.6, -8.4, 0.34, 0.3, WALK, 1.3, "metal"),
-            (23.05, -8.3, 0.33, 0.25, WALK, 0.85, "wood"), (33.2, -11.45, 0.28, 0.28, WALK, 0.7, "wood"), (33.2, -4.75, 0.3, 0.3, WALK, 0.55, "wood"),
-            (25.1, -24.5, 0.32, 0.28, PLATFORM, 0.8, "wood"), (20.85, -24.42, 0.3, 0.34, PLATFORM, 1.3, "metal"), (33.45, -24.33, 0.45, 0.24, STREET, 0.64, "metal"),
-            (34.45, -7.4, 0.3, 0.34, STREET, 0.9, "metal"), (17.2, -4.68, 0.42, 0.28, WALK, 1.0, "wood")):
+            (14.72, -22.9, 0.22, 0.36, WALK, 0.65, "metal"), (33.2, -4.75, 0.3, 0.3, WALK, 0.55, "wood"),
+            (25.15, -24.42, 0.27, 0.2, PLATFORM, 0.3, "wood"), (20.85, -24.42, 0.3, 0.34, PLATFORM, 1.3, "metal"),
+            (17.2, -4.68, 0.42, 0.28, WALK, 1.0, "wood")):
         blocker(x - hx, x + hx, y, y + h, z - hz, z + hz, surface=surface)
     for x, z in ((18.0, -19.0), (18.0, -9.0), (28.0, -21.0), (25.0, -8.0)):
         place("batten", x, CEILING - 0.02, z, PI / 2 if x < 20 else 0.0)
         lamp_light(x, 5.0, z, 2.2, 10.0, False)
     r["S"].text("SHUT THE DOOR", 30.4, 2.3, 0.004, 0.4, "paint_red", depth=0.004)
     west_side.text("HALL 1", -14.2, 2.75, 0.004, 0.45, "paint_navy", depth=0.004)
-    south_of.text("FORK TRUCKS", 25.6, 2.7, 0.004, 0.32, "paint_navy", depth=0.004)
+    south_of.text("FORK TRUCKS", 25.5, 2.7, 0.004, 0.32, "paint_navy", depth=0.004)

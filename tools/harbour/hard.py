@@ -1,9 +1,9 @@
-"""The hard round the dock: containers stacked two high in alleys, the dock
-crane that lands them, and what is waiting to be moved.
+"""The hard round the dock: the dock's crane, the ways up to the trawler, the
+loading terrace, and what is waiting to be moved, set back against the walls.
 
-The stacks close the long views across the middle. From the lanes you see
-steel, a gap, and the trawler over the top; you have to choose an alley. One
-container is open at both ends, a run-through beside flag B.
+The dock splits the middle into open ways round it: four metres under the
+harbour office, seven beside the net loft, five past flag B. The trawler and
+the terrace close the long views across it.
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ import math
 import random
 
 from .containers import HEIGHT, Local, container
-from .plan import COLLIDERS, DOCK, PARTS, PI, STREET, TRAWLER, blocker, clip, deco, oriented, place, shaded, solid, text, tube
+from .plan import COLLIDERS, DOCK, PARTS, PI, SIGHT, STREET, TRAWLER, blocker, clip, deco, oriented, place, shaded, solid, text, tube
 from .terrain import _dirt, _noise, bays
 
-CRANE_X = (-8.8, 10.4)  # its rails, either side of the dock
-CRANE_Z = (-5.1, 1.7)  # its legs
-RAILS = {-8.8: (-7.0, 9.6), 10.4: (-10.5, 3.2)}  # the west one runs into the rock, the east one stops at the terrace
+CRANE_X = (-8.8, 8.3)  # its rails, either side of the dock
+CRANE_Z = (-5.4, 1.7)  # its legs
+RAILS = {-8.8: ((-9.6, -3.4), (0.7, 9.6)), 8.3: ((-10.5, 3.3),)}  # the way up to the trawler buried the west one
 GIRDER_Z = (-3.2, -0.8)
 GIRDER_Y = 11.4
 
@@ -38,12 +38,12 @@ def beam(a, b, w, h, look, detail=False):
 def crane():
     look = "steel_painted_yellow"
     for sx, x in zip((-1, 1), CRANE_X):
-        r0, r1 = RAILS[x]
         # Rails let into the hard, with their check rail and the tar round them.
-        deco(x - 0.2, x + 0.2, STREET, 0.006, r0, r1, "asphalt_worn", faces="top")
-        deco(x - 0.035, x + 0.035, STREET, 0.022, r0, r1, "rust_heavy")
-        deco(x - sx * 0.13 - 0.02, x - sx * 0.13 + 0.02, STREET, 0.016, r0, r1, "rust_heavy")
-        for z in (r1, r0) if sx > 0 else (r1,):  # buffer stops
+        for r0, r1 in RAILS[x]:
+            deco(x - 0.2, x + 0.2, STREET, 0.006, r0, r1, "asphalt_worn", faces="top")
+            deco(x - 0.035, x + 0.035, STREET, 0.022, r0, r1, "rust_heavy")
+            deco(x - sx * 0.13 - 0.02, x - sx * 0.13 + 0.02, STREET, 0.016, r0, r1, "rust_heavy")
+        for z in (RAILS[x][-1][1],):  # buffer stops
             solid(x - 0.28, x + 0.28, STREET, 0.7, z - 0.15, z + 0.15, "steel_painted_dark", "metal")
             deco(x - 0.32, x + 0.32, 0.42, 0.66, z - 0.22, z + 0.22, "timber_tarred")
         for z, gz in zip(CRANE_Z, GIRDER_Z):
@@ -56,7 +56,10 @@ def crane():
             oriented(x, z, 0.3, 0.9, 0.0, STREET, 0.9, surface="metal")
             top = (x, GIRDER_Y - 0.5, gz)
             beam((x, 0.86, z), top, 0.46, 0.5, look)
-            oriented(x, z + (gz - z) * 0.1, 0.26, 0.42, 0.0, 0.86, 2.6, surface="metal")
+            lean = (gz - z) * (4.4 - 0.86) / (GIRDER_Y - 1.36)  # as far up as anyone gets
+            COLLIDERS.append(("convex", "metal", [(x + dx, y, zz + dz) for y, zz in ((0.86, z), (4.4, z + lean))
+                                                  for dx in (-0.23, 0.23) for dz in (-0.26, 0.26)]))
+            SIGHT.append((x - 0.2, x + 0.2, STREET, 2.6, z - 0.2, z + 0.2))
             # Gussets, stiffeners and the black-and-yellow base.
             for t in (0.16, 0.36, 0.56, 0.76):
                 y = 0.86 + (GIRDER_Y - 1.36) * t
@@ -132,38 +135,40 @@ def crane():
     container(hx, hz, yaw, "paint_orange", base=low, doors="ajar", mark="NORDHAV", number="NHVU 418 220 6", seed=9, collide=False)
 
 
-def stacks():
-    # West of the dock, along the trawler's flank: a long one, half of another on it.
-    container(-11.1, -1.1, 0.05, "paint_blue", mark="PELAGIC", number="PLGU 203 871 4", seed=1)
-    container(-11.2, 0.35, PI - 0.05, "paint_oxide", base=HEIGHT, mark="CORMORANT", number="CMRU 771 056 0", seed=2, length=2.99)
-    # East, under the harbour office: set down in a hurry, a corner over the dock's edge, clear of the cold store's door.
-    container(9.7, -12.2, PI / 2, "paint_green", mark="GREYLAG", number="GLGU 118 402 9", seed=3)
-    container(10.35, -12.1, PI / 2 + PI, "paint_grey", base=HEIGHT, doors="ajar", mark="NORDHAV", number="NHVU 350 917 2", seed=4, text_look="paint_navy")
-    # South: flag B's alley. The west one shut with one across it; the east one a run-through.
-    container(-5.15, 5.25, -PI / 2, "paint_oxide", mark="TERN & CO", number="TRNU 640 233 8", seed=5)
-    container(-6.6, 5.35, 0.02, "paint_teal", base=HEIGHT, doors="ajar", mark="PELAGIC", number="PLGU 209 114 7", seed=6)
-    container(4.05, 5.45, PI / 2, "paint_orange", doors="open", through=True, mark="NORDHAV", number="NHVU 402 775 1", seed=7)
-    container(5.0, 5.4, PI / 2 + 0.05, "paint_blue", base=HEIGHT, mark="PELAGIC", number="PLGU 211 630 2", seed=8)
-    # A small one on the terrace.
-    container(12.0, 8.35, PI / 2 + 0.04, "paint_cream", base=TERRACE, mark="GREYLAG", number="GLGU 550 018 3", seed=10, length=2.99, text_look="paint_navy")
+def baulks():
+    """Keel blocks and shores for the dock, stacked by its edge: cover to crouch behind."""
+    for x, z, long, rows, seed in ((-6.1, 5.1, 2.4, 3, 1), (2.2, 9.25, 2.8, 3, 2)):
+        rng = random.Random(seed)
+        for k in range(rows):
+            y = STREET + 0.1 + k * 0.38
+            for s in (-0.8, 0.0, 0.8):
+                deco(x + s * long / 2.2 - 0.05, x + s * long / 2.2 + 0.05, y - 0.08, y, z - 0.45, z + 0.45, "timber_weathered")
+            for i in range(3 if k < rows - 1 else 2):
+                d = rng.uniform(-0.12, 0.12)
+                zz = z - 0.3 + i * 0.3 + (0.15 if k == rows - 1 else 0.0)
+                deco(x - long / 2 + d, x + long / 2 + d, y, y + 0.29, zz - 0.14, zz + 0.14, "timber_tarred", bevel=0.015)
+        blocker(x - long / 2, x + long / 2, STREET, 0.1 + rows * 0.38 - 0.08, z - 0.45, z + 0.45, surface="wood")
 
 
 TERRACE = 1.2
-TERRACE_RECT = (8.6, 14.0, 3.5, 9.7)
+TERRACE_RECT = (7.5, 12.0, 3.6, 9.7)
+RAMP_UP = (8.6, 12.0, 0.4)  # x0, x1 and foot of the way up to it from Freight Lane
+SLOPE = (4.7, 5.6, 9.5)  # where the rubble runs out, and between which z
+STEPS = (10.2, 12.0, 11.1)  # x0, x1 and foot of the steps down to the shed's yard
 
 
 def terrace():
-    """The loading terrace east of the dock: a cast retaining wall on old
-    granite, a ramp up from Freight Lane, a broken-down edge in the west."""
+    """The loading terrace by the dock's south-east corner: a cast retaining
+    wall on old granite, a ramp up from Freight Lane, steps to the shed's yard,
+    and a slope of rubble in the west where its wall gave way."""
     x0, x1, z0, z1 = TERRACE_RECT
     clip(x0, x1, STREET, TERRACE, z0, z1, "concrete")
-    bays((x0 + 0.35, x1, z0 + 0.35, z1 - 0.35), "quay_concrete", size=2.6, y=TERRACE)
+    bays((x0 + 0.35, x1 - 0.35, z0 + 0.35, z1 - 0.35), "quay_concrete", size=2.6, y=TERRACE)
     rng = random.Random(5)
-    for axis, a0, a1, face, out in (("x", x0, 12.1, z0, -1), ("z", z0, z1, x0, -1), ("x", x0, x1, z1, 1)):
+    foot, s0, s1 = SLOPE
+    for axis, a0, a1, face, out in (("x", x0, RAMP_UP[0], z0, -1), ("z", z0, s0, x0, -1), ("x", x0, STEPS[0], z1, 1), ("z", z0, z1, x1, 1)):
         n = max(1, round((a1 - a0) / 1.9))
         for i in range(n):
-            if axis == "z" and i == 2:
-                continue  # where it gave way
             u0, u1 = a0 + (a1 - a0) * i / n + 0.008, a0 + (a1 - a0) * (i + 1) / n - 0.008
             d = rng.uniform(-0.012, 0.012)
             lo, hi = (0.0, 0.34)
@@ -177,30 +182,43 @@ def terrace():
             top = TERRACE + rng.uniform(-0.004, 0.01)
             w = (u0, u1, TERRACE - 0.23, top, c0, c1) if axis == "x" else (c0, c1, TERRACE - 0.23, top, u0, u1)
             deco(*w, "kerb_stone", bevel=0.03)
-    # Its west wall gave way by the small container: a slope of rubble down to flag B.
-    slope = [(x0 + 0.3, 6.9, TERRACE), (x0 + 0.3, 9.2, TERRACE), (6.7, 9.0, STREET), (6.5, 7.3, STREET)]
+    # The edges the ramp, the steps and the slope come up to.
+    for box in ((RAMP_UP[0], x1 - 0.3, z0, z0 + 0.36), (STEPS[0], x1 - 0.3, z1 - 0.36, z1), (x0, x0 + 0.36, s0, z1 - 0.3)):
+        deco(box[0], box[1], TERRACE - 0.1, TERRACE + 0.002, box[2], box[3], "kerb_stone", faces="top")
+    # Its west wall gave way: a slope of rubble down to flag B.
+    slope = [(x0 + 0.3, s0, TERRACE), (x0 + 0.3, s1, TERRACE), (foot, s1, STREET), (foot, s0, STREET)]
     COLLIDERS.append(("convex", "dirt", [(x, y, z) for x, z, h in slope for y in {h, STREET}]))
-    n, verts = 14, []
+    n, verts = 18, []
     for i in range(n + 1):
         for j in range(n + 1):
             u, v = i / n, j / n
-            x = (x0 + 0.3) * (1 - u) + (6.6 - 0.1 * (1 - v)) * u
-            z = (6.7 + 2.7 * v) * (1 - u) + (7.1 + 2.1 * v) * u
-            y = TERRACE * (1 - u) - 0.25 * max(0.0, abs(v - 0.5) * 2 - 0.7) / 0.3 * (1 - u)
-            verts.append((x, y + 0.02 + (_noise(x * 2.6, z * 2.6, 41.0) - 0.45) * 0.12 * min(1.0, 5 * u, 6 * (1 - u)), z))
+            side = max(0.0, abs(v - 0.5) * 2 - 0.86) / 0.14
+            x = (x0 + 0.32) * (1 - u) + (foot - 0.1 + 0.5 * side) * u
+            z = s0 - 0.35 + (s1 - s0 + 0.55) * v
+            y = TERRACE * (1 - u) * (1 - 0.75 * side * side) - 0.05 * u
+            verts.append((x, y + 0.02 + (_noise(x * 2.6, z * 2.6, 41.0) - 0.45) * 0.1 * min(1.0, 5 * u, 6 * (1 - u)), z))
     faces = [(i * (n + 1) + j, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j + 1, (i + 1) * (n + 1) + j) for i in range(n) for j in range(n)]
     shaded("rock_rubble", verts, faces, [_dirt(x, z) for x, _, z in verts], (0, 1, 0), False)
     PARTS[-1]["smooth"] = True
     # Up from the lane.
-    for a0, a1, za, zb in ((12.1, 14.0, 0.2, z0),):
-        COLLIDERS.append(("convex", "concrete", [(x, y, z) for x in (a0, a1) for z, y in ((za, STREET), (zb, TERRACE), (zb, STREET))]))
-        n = 8
-        verts = [(x, STREET + 0.004 + TERRACE * i / n, za + (zb - za) * i / n) for x in (a0, a1) for i in range(n + 1)]
-        shaded("quay_concrete", verts, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], [_dirt(x, z) for x, _, z in verts], (0, 1, 0), False)
-        for x, w in ((a0, 0.16), (a1, -0.16)):
-            PARTS.append({"kind": "hull", "look": "kerb_stone", "points": [
-                (xx, y, z) for xx in (x - 0.02 * (1 if w > 0 else -1), x + w)
-                for z, y in ((za, STREET - 0.05), (za, STREET + 0.07), (zb, TERRACE + 0.07), (zb, STREET - 0.05))]})
+    a0, a1, za = RAMP_UP
+    zb = z0
+    COLLIDERS.append(("convex", "concrete", [(x, y, z) for x in (a0, a1) for z, y in ((za, STREET), (zb, TERRACE), (zb, STREET))]))
+    n = 8
+    verts = [(x, STREET + 0.004 + TERRACE * i / n, za + (zb - za) * i / n) for x in (a0, a1) for i in range(n + 1)]
+    shaded("quay_concrete", verts, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], [_dirt(x, z) for x, _, z in verts], (0, 1, 0), False)
+    for x, w in ((a0, 0.16), (a1, -0.16)):
+        PARTS.append({"kind": "hull", "look": "kerb_stone", "points": [
+            (xx, y, z) for xx in (x - 0.02 * (1 if w > 0 else -1), x + w)
+            for z, y in ((za, STREET - 0.05), (za, STREET + 0.03), (zb, TERRACE + 0.03), (zb, STREET - 0.05))]})
+    # Granite steps down to the yard; a ramp underfoot, so nobody trips on them.
+    a0, a1, zb = STEPS
+    COLLIDERS.append(("convex", "concrete", [(x, y, z) for x in (a0, a1) for z, y in ((z1, TERRACE), (z1, STREET), (zb + 0.35, STREET))]))
+    n = 5
+    for i in range(1, n):
+        top = TERRACE * (1 - i / n)
+        t = (zb - z1) / (n - 1)
+        deco(a0, a1, STREET - 0.05, top, z1 + (i - 1) * t, z1 + i * t + 0.02, "kerb_stone", bevel=0.02)
 
 
 def gangplank(a, b, width=1.2, rail=None):
@@ -251,14 +269,13 @@ def gangplank(a, b, width=1.2, rail=None):
 
 def build():
     crane()
-    stacks()
+    baulks()
     terrace()
-    gangplank((-6.3, 2.3, -10.4), (-2.5, TRAWLER + 0.02, -10.3), rail=-1)
-    gangplank((8.8, TERRACE + 0.05, 4.35), (2.75, TRAWLER + 0.02, 0.85), rail=1)
-    blocker(11.2, 13.9, STREET, 2.4, -10.7, -4.4, surface="wood")  # a yacht laid up on her cradle
-    place("yacht_cradle", 12.55, STREET, -7.55, PI / 2)
-    # The biggest of the rocks and lumps of wall dressed on the slope (dressing_hard.tscn).
-    blocker(-9.2, -6.9, STREET, 1.95, -12.8, -11.5, surface="concrete")
-    blocker(-5.6, -4.4, DOCK, -0.2, -7.8, -6.6, surface="concrete")
-    blocker(-5.0, -4.2, DOCK, -0.4, -10.6, -9.3, surface="concrete")
-    blocker(-14.6, -13.2, STREET, 1.1, -13.4, -11.8, surface="wood")  # crab pots by the ice passage
+    gangplank((-6.7, 2.3, -1.35), (-1.75, TRAWLER + 0.02, -1.1), width=2.4)
+    gangplank((7.9, TERRACE + 0.03, 4.6), (2.65, TRAWLER + 0.02, -0.75), width=2.3, rail=1)
+    # The yard's own boat, turned over against the cold store's wall for the winter.
+    place("rowing_boat", 13.1, STREET, -7.6, PI / 2 + 0.05, upturned=True)
+    blocker(12.45, 13.8, STREET, 1.3, -9.15, -6.05, surface="wood")
+    # Two rocks by the way up (dressing_hard.tscn).
+    blocker(-11.6, -10.2, STREET, 0.55, -5.0, -4.1, surface="concrete")
+    blocker(-11.0, -9.6, STREET, 0.75, 1.25, 2.25, surface="concrete")

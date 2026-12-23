@@ -384,7 +384,7 @@ glow_hdr_threshold = 1.25
 glow_blend_mode = 1
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.6, 0.66, 0.73, 1)
+fog_light_color = Color(0.52, 0.66, 0.82, 1)
 fog_light_energy = 0.42
 fog_sun_scatter = 0.0
 fog_density = 0.8
@@ -395,7 +395,7 @@ fog_aerial_perspective = 0.0
 fog_sky_affect = 0.0
 adjustment_enabled = true
 adjustment_contrast = 1.1
-adjustment_saturation = 1.05"""
+adjustment_saturation = 1.12"""
 
 root = f"""[node name="Breakwater" type="Node3D"]
 script = ExtResource("20_level")
@@ -408,14 +408,14 @@ environment = SubResource("Env")
 quality = 2
 bounces = 4
 bounce_indirect_energy = 1.7
-texel_scale = 1.5
+texel_scale = 1.3
 environment_mode = 1
 max_texture_size = 4096
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3({f(SUN_PITCH)}, 0, 0)
-light_color = Color(1, 0.99, 0.97, 1)
-light_energy = 0.7
+light_color = Color(1, 0.87, 0.68, 1)
+light_energy = 1.15
 light_indirect_energy = 1.5
 shadow_enabled = true
 shadow_blur = 2.5
