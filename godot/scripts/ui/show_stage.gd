@@ -12,13 +12,16 @@ const SOLDIER := "res://scenes/characters/soldier.tscn"
 const WEAPON := "res://scenes/weapons/%s_view.tscn"
 ## The weapons whose scene is not named after their key.
 const WEAPON_FILES := {"m1911": "pistol"}
-## The played map, out of focus (tools/build_title_backdrop.py).
-const BACKDROP := "res://assets/ui/title_backdrop.jpg"
+const Maps := preload("res://scripts/maps.gd")
 ## No picture is drawn wider than this: a menu's set needs no more.
 const MOST_PIXELS := 2560.0
 
 ## Metres a second the rain falls.
 const RAIN_SPEED := 8.0
+
+## The map the set stands in: its picture hangs behind, and its weather is on
+## the soldiers (`Maps.stage`). Set it before the set enters the tree.
+var map := Maps.PLAYED
 
 ## Draws once per `refresh` instead of every frame.
 var still := false:
@@ -110,13 +113,13 @@ func soldier(team: int, at := Vector3.ZERO) -> SoldierRig:
 	return rig
 
 
-## The played map's picture far behind the set, `energy` as bright as it is
+## The map's picture far behind the set, `energy` as bright as it is
 ## painted. `hang_backdrop` keeps it filling the picture.
 func backdrop(energy: float) -> MeshInstance3D:
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.disable_fog = true
-	look.albedo_texture = load(BACKDROP) as Texture2D
+	look.albedo_texture = Maps.backdrop(map)
 	look.albedo_color = Color(energy, energy, energy)
 	_backdrop = MeshInstance3D.new()
 	_backdrop.name = "Backdrop"
@@ -141,8 +144,15 @@ func hang_backdrop(away: float, spare: float) -> void:
 	_backdrop.transform = camera.transform.translated_local(Vector3(camera.h_offset, 0, -away))
 
 
-## Rain falling through a box of `half` extents round `at`.
+## The map's own colour for `part` of its weather, or the rain's, `wet`.
+func tint(part: String, wet: Color) -> Color:
+	return Maps.stage(map).get(part, wet)
+
+
+## Rain falling through a box of `half` extents round `at`, on a map with rain.
 func rain(at: Vector3, half: Vector3, amount: int) -> void:
+	if not Maps.stage(map).get("rain", true):
+		return
 	var drops := GPUParticles3D.new()
 	drops.name = "Rain"
 	drops.amount = amount
@@ -272,15 +282,16 @@ func _fit() -> void:
 		refresh()
 
 
-## Dark, damp concrete: it takes the lamps' colours and little else.
-static func damp_floor() -> StandardMaterial3D:
+## Dark, damp concrete: it takes the lamps' colours and little else. Dry and
+## dusty on a map without rain.
+func damp_floor() -> StandardMaterial3D:
 	const TEXTURES := "res://assets/textures/concrete_stained/%s.jpg"
 	var floor_look := StandardMaterial3D.new()
-	floor_look.albedo_color = Color(0.3, 0.31, 0.33)
+	floor_look.albedo_color = tint("ground", Color(0.3, 0.31, 0.33))
 	floor_look.albedo_texture = load(TEXTURES % "albedo") as Texture2D
 	floor_look.normal_enabled = true
 	floor_look.normal_texture = load(TEXTURES % "normal") as Texture2D
-	floor_look.roughness = 0.5
+	floor_look.roughness = 0.5 if Maps.stage(map).get("rain", true) else 1.0
 	floor_look.roughness_texture = load(TEXTURES % "orm") as Texture2D
 	floor_look.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	floor_look.uv1_scale = Vector3(14, 14, 14)

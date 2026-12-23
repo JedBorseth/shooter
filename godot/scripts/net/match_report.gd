@@ -13,6 +13,7 @@ const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const Shapes := preload("res://scripts/ui/hud_shapes.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const Redraw := preload("res://scripts/ui/redraw.gd")
+const Maps := preload("res://scripts/maps.gd")
 const LINEUP := "res://scripts/net/lineup_stage.gd"
 
 const LEFT := 64.0
@@ -86,6 +87,8 @@ func _line_up() -> void:
 	_shown_for = who
 	if _stage == null:
 		_stage = (load(LINEUP) as GDScript).new() as ShowStage
+		var scene := get_tree().current_scene
+		_stage.map = Maps.of_scene(scene.scene_file_path if scene != null else "")
 		_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(_stage)
 		move_child(_stage, 0)

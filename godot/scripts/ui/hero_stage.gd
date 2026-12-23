@@ -1,6 +1,6 @@
 extends ShowStage
-## The title page's backdrop: a soldier standing in the rain with the gun of
-## your class, the played map behind them out of focus, and the camera drifting
+## The title page's backdrop: a soldier standing in the played map's weather with
+## the gun of your class, the map behind them out of focus, and the camera drifting
 ## slowly, so the two slide past each other.
 ##
 ## The soldier stands `side` of the picture's height right of its middle, so
@@ -34,7 +34,7 @@ func _ready() -> void:
 	super()
 	camera.fov = FOV
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.16, 0.19, 0.22)
+	environment.fog_light_color = tint("fog", Color(0.16, 0.19, 0.22))
 	environment.fog_light_energy = 0.8
 	environment.fog_density = 0.02
 	environment.glow_enabled = true
@@ -90,11 +90,25 @@ func _pose(delta: float) -> void:
 
 func _build_set() -> void:
 	backdrop(MAP_ENERGY)
-	environment.ambient_light_color = Color(0.72, 0.8, 0.9)
+	environment.ambient_light_color = tint("ambient", Color(0.72, 0.8, 0.9))
 	environment.ambient_light_energy = 0.3
 	# The grey sky over one shoulder, a yard lamp behind the other, and a soft
 	# key from the front: the outline first, then the face and the gun.
-	spot(Vector3(2.6, 3.4, 3.0), Vector3(0, 1.2, 0), Color(0.74, 0.86, 1.0), 22.0, 34.0, true)
+	spot(
+		Vector3(2.6, 3.4, 3.0),
+		Vector3(0, 1.2, 0),
+		tint("sky", Color(0.74, 0.86, 1.0)),
+		22.0,
+		34.0,
+		true
+	)
 	spot(Vector3(-2.2, 2.6, 3.2), Vector3(0, 1.2, 0), Color(1.0, 0.7, 0.42), 9.0, 30.0)
-	spot(Vector3(-3.0, 3.0, -2.4), Vector3(0, 1.25, 0), Color(0.86, 0.92, 1.0), 9.0, 26.0, true)
+	spot(
+		Vector3(-3.0, 3.0, -2.4),
+		Vector3(0, 1.25, 0),
+		tint("key", Color(0.86, 0.92, 1.0)),
+		9.0,
+		26.0,
+		true
+	)
 	rain(Vector3(0.6, 1.4, 1.6), Vector3(3.6, 1.8, 3.4), 500)

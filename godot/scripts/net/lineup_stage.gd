@@ -1,7 +1,7 @@
 extends ShowStage
 ## The after-action report's picture: the winning side's players stood in a
 ## row with the guns they carried, the best of them a step ahead in the
-## middle, on the wet ground of the played map with the rain coming down.
+## middle, on the ground of the map they played, in its weather.
 ## `line_up` them, then `feet` says where each stands in the picture,
 ## for the words under them.
 
@@ -39,7 +39,7 @@ func _ready() -> void:
 	camera.fov = FOV
 	environment.ambient_light_energy = 0.14
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.1, 0.13, 0.17)
+	environment.fog_light_color = tint("fog", Color(0.1, 0.13, 0.17))
 	environment.fog_light_energy = 0.6
 	environment.fog_density = 0.03
 	environment.glow_enabled = true
@@ -83,7 +83,14 @@ func line_up(players: Array, ours: bool, glow: Color) -> void:
 		world.add_child(mark)
 		for x: float in [-2.4, 0.0, 2.4]:
 			spot(Vector3(x, 3.6, 3.0), Vector3(x * 0.8, 1.2, 0), glow, 9.0, 34.0, x == 0.0)
-		spot(Vector3(-2.2, 3.2, -4.6), Vector3(0, 1.2, 0), Color(1.0, 0.94, 0.86), 9.0, 34.0, true)
+		spot(
+			Vector3(-2.2, 3.2, -4.6),
+			Vector3(0, 1.2, 0),
+			tint("key", Color(1.0, 0.94, 0.86)),
+			9.0,
+			34.0,
+			true
+		)
 		spot(Vector3(3.4, 2.2, -4.0), Vector3(0, 1.1, 0), Color(0.6, 0.75, 1.0), 3.0, 40.0)
 	for i in 3:
 		_pose(0.5)

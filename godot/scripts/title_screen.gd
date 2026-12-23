@@ -102,6 +102,7 @@ func _build() -> void:
 	_message.position = Vector2(LEFT + COLUMN + 40.0, 72.0)
 	_message.size = Vector2(RIGHT - LEFT - COLUMN - 40.0, 48.0)
 	_stage.add_child(_message)
+	($Background as TextureRect).texture = Maps.backdrop(Maps.PLAYED)
 
 	for i in MatchOptions.MODES.size():
 		var mode: Dictionary = MatchOptions.MODES[i]

@@ -30,6 +30,7 @@ func _run() -> void:
 		return
 	_check_page(current_scene)
 	_check_idle(current_scene)
+	_check_backdrops()
 	await _check_hero(current_scene)
 	await _check_children(current_scene)
 	_check_options()
@@ -77,6 +78,14 @@ func _check_page(title: Node) -> void:
 	for button: Button in buttons:
 		last = maxf(last, button.get_global_rect().end.y)
 	_check(last <= 900.0, "every button fits on a 900 px screen")
+
+
+## The menus' soldiers stand in the map played, or the one just played.
+func _check_backdrops() -> void:
+	for id: String in Maps.MAPS:
+		_check(Maps.backdrop(id) != null, "%s has a backdrop" % id)
+		_check(Maps.of_scene(Maps.scene(id)) == id, "%s is known by its scene" % id)
+	_check(Maps.of_scene("") == Maps.PLAYED, "no scene: the played map")
 
 
 ## The page is up before anything heavy is read for it.

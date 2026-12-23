@@ -12,7 +12,9 @@ const MINIMAP := "res://assets/minimaps/%s.png"
 ## The map matches are played on.
 const PLAYED := "breakwater"
 ## By id. `server_name`, where it is not the name, is what a server answers
-## queries with.
+## queries with. `backdrop` is the map out of focus behind the soldiers in the
+## menus (tools/build_title_backdrop.py), and `stage` the weather they stand in
+## where it is not the rain (`ui/show_stage.gd`).
 const MAPS := {
 	"breakwater":
 	{
@@ -20,6 +22,7 @@ const MAPS := {
 		"place": "Bombed fishing harbour",
 		"scene": "res://scenes/breakwater.tscn",
 		"picture": "res://assets/ui/maps/breakwater.jpg",
+		"backdrop": "res://assets/ui/title_backdrop.jpg",
 	},
 	"saffron":
 	{
@@ -27,6 +30,16 @@ const MAPS := {
 		"place": "Border market town",
 		"scene": "res://scenes/saffron.tscn",
 		"picture": "res://assets/ui/maps/saffron.jpg",
+		"backdrop": "res://assets/ui/title_backdrop_saffron.jpg",
+		"stage":
+		{
+			"rain": false,
+			"fog": Color(0.3, 0.24, 0.17),
+			"ambient": Color(0.92, 0.84, 0.74),
+			"sky": Color(0.72, 0.82, 1.0),
+			"key": Color(1.0, 0.88, 0.7),
+			"ground": Color(0.5, 0.42, 0.33),
+		},
 	},
 	"arena":
 	{
@@ -67,6 +80,26 @@ static func server_name(id: String) -> String:
 ## A few words on where it is, or "".
 static func place(id: String) -> String:
 	return String(MAPS[id].place) if MAPS.has(id) else ""
+
+
+## The id of the map whose scene is at `path`, or the played one's.
+static func of_scene(path: String) -> String:
+	for id: String in MAPS:
+		if MAPS[id].scene == path:
+			return id
+	return PLAYED
+
+
+## `id`'s backdrop for the menus' soldiers, or the played map's.
+static func backdrop(id: String) -> Texture2D:
+	var known: Dictionary = MAPS.get(id, {})
+	return load(known.get("backdrop", MAPS[PLAYED].backdrop)) as Texture2D
+
+
+## The weather `id`'s soldiers stand in, in the menus: {} for rain.
+static func stage(id: String) -> Dictionary:
+	var known: Dictionary = MAPS.get(id, {})
+	return known.get("stage", {}) if known.has("backdrop") else MAPS[PLAYED].get("stage", {})
 
 
 ## The map's picture, or the played map's for one that has none.
