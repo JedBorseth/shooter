@@ -66,6 +66,39 @@ def polygons(grid, polys, x0, z0):
     return out
 
 
+def inside(shape, points, x0, z0):
+    """Cells whose centre is in a polygon of any form (even-odd rule)."""
+    nz, nx = shape
+    px, pz = x0 + (np.arange(nx) + .5) * CELL, (z0 + (np.arange(nz) + .5) * CELL)[:, None]
+    mask = np.zeros(shape, bool)
+    for (ax, az), (bx, bz) in zip(points, points[1:] + points[:1]):
+        if az != bz:
+            mask ^= ((az > pz) != (bz > pz)) & (px < (bx - ax) * (pz - az) / (bz - az) + ax)
+    return mask
+
+
+def paint(shapes, x0, z0, opened, rooms, move, sight):
+    """Draw carve.py's free shapes over the grids, in order, and return the raised ground."""
+    decks = np.zeros(move.shape, bool)
+    for points, kind in shapes:
+        mask = inside(move.shape, points, x0, z0)
+        opened[mask] = kind != "wall"
+        if kind in ("open", "wall", "room", "deck"):
+            rooms[mask] = kind == "room"
+            decks[mask] = kind == "deck"
+        move[mask] = kind not in ("open", "room", "deck")
+        sight[mask] = kind in ("wall", "solid")
+    return decks
+
+
+def corners(high):
+    """High ground's outline, from a rectangle or a list of points."""
+    if len(high) == 4 and not isinstance(high[0], tuple):
+        a, b, c, d = high
+        return [(a, c), (b, c), (b, d), (a, d)]
+    return high
+
+
 def distances(move, start, x0, z0):
     """Walking distance from `start` to every cell (8-connected, no corner cutting)."""
     nz, nx = move.shape
@@ -162,6 +195,8 @@ def main():
         move |= mask
         if kind == "solid":
             sight |= mask
+    rooms = raster([(a + .5, b - .5, c + .5, d - .5) for a, b, c, d in C.ROOMS], x0, x1, z0, z1)
+    decks = paint(C.SHAPES, x0, z0, opened, rooms, move, sight)
 
     def at(field, x, z):
         return field[int((z - z0) / CELL), int((x - x0) / CELL)]
@@ -186,7 +221,10 @@ def main():
     unreachable = int((~move & ~np.isfinite(blue)).sum())
     print(f"unreachable floor: {unreachable * CELL * CELL:.1f} m²")
 
-    ii, jj, best, heading = sightlines(move, sight, directions=48 if args.fast else 96)
+    turns = 48 if args.fast else 96
+    ground = sightlines(move | decks, sight | decks, directions=turns)
+    ii, jj, best, heading = ground if not decks.any() else (
+        np.concatenate(pair) for pair in zip(ground, sightlines(move | ~decks, sight, directions=turns)))
     print(f"sightlines: median {np.median(best):.1f} m, past 30 m {(best > 30).mean():.0%}, "
           f"past 40 m {(best > 40).mean():.0%}, longest {best.max():.1f} m")
     xs, zs = x0 + (jj + .5) * CELL, z0 + (ii + .5) * CELL
@@ -203,6 +241,12 @@ def main():
             break
     for a, b, length in lines:
         print(f"  {length:5.1f} m  ({a[0]:.0f}, {a[1]:.0f}) -> ({b[0]:.0f}, {b[1]:.0f})")
+
+    for area, name in C.HIGH:
+        if name:  # what each named high place sees, over raised ground but not over buildings
+            mask = inside(move.shape, corners(area), x0, z0)
+            _, _, views, _ = sightlines(~mask, sight & ~mask, directions=turns)
+            print(f"  from {name:18s} median {np.median(views):4.1f} m, longest {views.max():4.1f} m")
 
     import matplotlib
     matplotlib.use("Agg")
@@ -231,8 +275,8 @@ def main():
     # Plan.
     fig, ax = plt.subplots(figsize=(16, 13), dpi=80)
     base(ax)
-    for (a, b, c, d), _ in C.HIGH:
-        ax.add_patch(Rectangle((a, c), b - a, d - c, fc="#a855f714", ec="#a855f7", hatch="//", lw=1))
+    for area, _ in C.HIGH:
+        ax.add_patch(Polygon(corners(area), fc="#a855f714", ec="#a855f7", hatch="//", lw=1))
     for name, pts in getattr(P, "LANES", {}).items():
         ax.plot([p[0] for p in pts], [p[1] for p in pts], color=LANE_COLOURS.get(name, "#64748b"),
                 lw=4, alpha=.7, solid_capstyle="round", solid_joinstyle="round")
@@ -264,12 +308,13 @@ def main():
     plt.close(fig)
 
     # Minimap.
-    rooms = raster([(a + .5, b - .5, c + .5, d - .5) for a, b, c, d in C.ROOMS], x0, x1, z0, z1)
     img = np.zeros(move.shape + (3,))
     img[:] = (0.43, 0.46, 0.49)                       # buildings you cannot enter
     img[opened] = (0.27, 0.29, 0.31)                  # streets
     img[rooms] = (0.66, 0.71, 0.74)                   # buildings you can enter
+    img[decks] = (0.52, 0.47, 0.60)                   # raised ground
     img[opened & move & ~rooms] = (0.62, 0.66, 0.69)  # cover
+    img[opened & move & rooms] = (0.50, 0.54, 0.57)   # cover indoors
     fig, ax = plt.subplots(figsize=(13, 10.5), dpi=90)
     fig.patch.set_facecolor("#1d1f21")
     ax.imshow(img, extent=extent, interpolation="nearest")
@@ -277,8 +322,8 @@ def main():
     ax.contour(gx, gz, rooms.astype(float), levels=[.5], colors="#eef4f7", linewidths=1.0)
     for pts, kind in C.POLY:
         ax.add_patch(Polygon(pts, fc="#9aa3a8", ec="#eef4f7", lw=1.2))
-    for (a, b, c, d), _ in C.HIGH:
-        ax.add_patch(Rectangle((a, c), b - a, d - c, fc="none", ec="#c084fc", lw=1.4, ls=(0, (4, 3))))
+    for area, _ in C.HIGH:
+        ax.add_patch(Polygon(corners(area), fc="none", ec="#c084fc", lw=1.4, ls=(0, (4, 3))))
     for name, pts in getattr(P, "LANES", {}).items():
         ax.plot([p[0] for p in pts], [p[1] for p in pts], color=LANE_COLOURS.get(name, "#94a3b8"),
                 lw=3.2, alpha=.85, solid_capstyle="round", solid_joinstyle="round")
