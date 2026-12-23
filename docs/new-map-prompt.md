@@ -60,7 +60,9 @@ Rubble lies under the hole it fell from. Think in small scenes that tell you wha
 the place was, not in single objects spread around to fill space. If you cannot
 give a reason, leave it out. A clear floor is better than a random barrel. Nothing
 stands in the middle of a room or a route unless it is cover somebody will use, and
-even then it has to belong. If taking something away changes nothing, take it away.
+even then it has to belong. Never draw a block to cut a sightline and then dress it
+up as a crate, a kiosk, or a crashed truck: bend the street or move the building
+instead. If taking something away changes nothing, take it away.
 
 It is solid where it looks solid. Hitboxes follow the shape of the thing, so if I
 can see through a gap I can shoot through it. No invisible walls: whatever stops me,
@@ -97,7 +99,7 @@ this place? Does it look like someone made it, or like it was filled in? Fix wha
 fails, and take things out as readily as you put them in.
 
 SHOW ME TWICE BEFORE YOU GO ALL IN
-1. The plan, before you build: the minimap, where people will fight, where the
+1. The plan, before you build: the minimap beside Breakwater's, where people will fight, where the
    spawns and objectives go, the story of the place, and which Call of Duty map each
    idea came from.
 2. The first look, before you dress the whole map: a plain version that is already

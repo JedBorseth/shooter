@@ -93,6 +93,31 @@ Keep the walls behind common fights plain enough that a player stands out.
 **A real place.** It has its own colours, weather, and sound, no part mirrors
 another, and there is at least one thing people will talk about.
 
+**What a bad map looks like.** A market-town map drawn soon after Breakwater met the
+same targets: about the same size, sightlines, and times to the middle. The owner
+still called it a bad map. Its layout is a list of 79 blocks of cover, 64 of them
+outdoors and 46 of those over head height, sized to stop people seeing and then given
+a costume: a kiosk, a stall, a crashed truck, a stack of crates. Learn to spot it:
+
+- **Cover first, reason second.** If the plan says "2.3 m block here" and the prop is
+  picked afterwards to fill it, the prop looks random, because it is. Start from what
+  the place would have there, then see whether it makes good cover.
+- **Blocks used to fix sightlines.** When a line is too long, bend the street, move a
+  building, or shift a door. A new block in the road fixes the number and spoils the
+  walk. If something must stand there, use what the place would have there anyway, set
+  to one side, as Breakwater does with its parked lorry and trailer.
+- **Blocks down the middle.** On its minimap, pale squares dot every street and sit
+  in the middle of many rooms. On Breakwater's they hug the walls and the ways are
+  clear. Put your minimap beside Breakwater's and look for this before building.
+- **One of everything on each side.** Two matching piers by each spawn, an L-shaped
+  wall in opposite corners of the middle. It is not a mirror, but it feels like one.
+- **Clean boxes in one colour.** Flat walls, square corners, and trim stuck on, mostly
+  in the same tan. Little leans, sags, or has been changed since it was built.
+- **A flat floor.** Height came only from upstairs rooms and stairs, and the ground
+  itself had no banks, dips, or broken edges.
+- **Judged by tables.** Long lists of passing measurements, and no person had walked
+  it. If you are proving a map is good with numbers, go and play it.
+
 **Better by being played.** Breakwater was not good at first. The first version was
 cramped, grey, and had floating rocks and a landmark you had to jump onto. It got
 good because someone walked it, said what felt wrong, and it was fixed and walked
@@ -175,7 +200,7 @@ Go wider where a lot of people meet.
 
 Iterate on the plan until it meets them. Fix the biggest problem each round
 (the longest lines, an unbalanced spot, a lane that merges with another), not
-the smallest.
+the smallest. Fix it by moving streets and buildings, not by dropping in a block.
 
 ## 4. Show it before building it
 
