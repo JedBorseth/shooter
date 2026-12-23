@@ -1,8 +1,161 @@
-"""Saffron's models."""
+"""Saffron's models: importing this module registers every one as
+`saf_<name>` in slamcity_models.MODELS, for a builder to place.
+
+Using them in a map builder (runs inside Blender):
+
+    import world_looks as W, saffron_looks as SL
+    W.SLAMCITY_LOOKS = SL.LOOKS          # before importing build_slamcity_city
+    import build_slamcity_city as B, slamcity_models as M
+    import saffron_models                # registers saf_...
+    model = M.Model(B.part_geo)
+    M.MODELS["saf_window"](model, w=1.0, h=1.5, state="ajar", seed=7)
+
+- `model.main` casts shadows and takes the lightmap; `model.detail` is small
+  stuff that does neither and may fade out at 45 m. A model with
+  `coarse = True` (see FarModel) builds the far version.
+- Colour is already baked into every vertex: a builder keeps a piece's own
+  colour and calls its look's default only when it has none.
+- Four kinds of material are Saffron's own (cloth, leaf cards, decals, wall
+  stains): subclass B.Materials as tools/saffron_studio.py does, asking
+  `SL.resolve_special(look)` first and `SL.special_material(name)` before the
+  shared `_material`. The `stain` look multiplies what is behind it; it is
+  always in `detail` and must stay out of the lightmap and the shadow proxy.
+- `SL.SEE_THROUGH` looks let light through: leave them out of the shadow
+  proxy. `SL.SHADOW_ONLY` pieces go only into it (a palm's crown as a few
+  solid blades instead of its cards).
+- Pass a different `seed` to each instance.
+
+Origins. Things that stand: on the ground at the footprint's centre, front to
++z. Things on walls: on the wall's outer face, the wall behind (-z). Things in
+a hole (window, door, arch, shopfront, roll_shutter): the bottom centre of a
+rectangular hole on the wall's outer face, the reveal running back by `depth`,
+so the hole in the wall must be at least that deep. facade and house_front:
+street face at z = 0, `depth` thick; keep solid walls behind z = -depth and
+collide at z = 0.
+
+To look at them: `blender -b --python tools/saffron_studio.py -- OUT [--only a,b]`,
+then godot/tests/capture_saffron_models.gd. Without --only the studio also
+rewrites the catalogue below.
+
+<catalogue>
+arch(kind='horseshoe_pointed', w=2.0, h=3.0, depth=0.4, top=None, look='pl_sand', ring=0.3, stones='ablaq', jambs=True, both=False, tiles=False, seed=0)
+    An arch set in a rectangular hole `w` x `top` (default just over its crown): the wall over it, its reveal, and its ring of stones.
+    Size 2.8 x 3.3 x 0.5 m (first sample). Triangles 742-1325, far 150-409. Collide: its two jambs.
+
+window(w=1.0, h=1.5, depth=0.25, kind='flat', style='louvre', state='ajar', color=None, look='pl_sand', surround='stone', grille=None, sill=True, hood=False, back=True, stones='plain', seed=0)
+    A window in a hole `w` x `h`: reveal, sill, lintel or arch, frame, and two shutter leaves. `state`: closed, ajar, open (folded back on the wall), broken (a leaf hanging, slats gone), or none. `grille`: bars, belly, or lattice. `back` closes the hole with a dark room and a pane; leave it off where a player shoots through.
+    Size 1.4 x 2.5 x 0.6 m (first sample). Triangles 872-1576, far 188-348. Collide: none: the wall, or a clip across the hole.
+
+door(w=1.2, h=2.3, depth=0.3, kind='flat', style='panel', state='closed', color=None, look='pl_sand', surround='stone', double=None, step=True, back=True, stones='plain', seed=0)
+    A door in a hole `w` x `h`: `style` panel, studded (nail-studded leaves with a wicket and ring knockers), plank, or steel; `state` closed, ajar, open (leaves back against the reveal, the way clear), or off (one leaf down). `back` darkens the room behind a shut door.
+    Size 2.5 x 3.2 x 0.5 m (first sample). Triangles 416-4276, far 80-196. Collide: a box across the hole; open or off: the step only.
+
+roll_shutter(w=2.6, h=2.7, depth=0.25, state='closed', color='st_shutter', look='pl_sand', surround='plaster', back=True, stones='plain', seed=0)
+    A shop's steel roller shutter in a hole `w` x `h`: `state` closed, half (a third down: walk under it), low (waist high off the ground), open (rolled up), bent (rammed in and torn at one side).
+    Size 2.6 x 2.7 x 0.3 m (first sample). Triangles 390-2078, far 90-230. Collide: closed, bent: a box across the hole; half: none; low: a box from 1.15 m up.
+
+shopfront(w=3.4, h=2.8, depth=0.35, color=None, look='pl_sand', door_at='left', state='smashed', back=True, seed=0)
+    A small shop's timber front in a hole `w` x `h`: stall riser, plate window with a transom, a glazed door (open, the way clear), and a fascia. `state`: glazed, or smashed (shards left in the frame).
+    Size 3.7 x 3.0 x 1.2 m (first sample). Triangles 988-1010, far 322-344. Collide: riser 0.65 m high; glass if glazed.
+
+mashrabiya(w=2.2, h=2.7, d=0.85, color='tb_walnut', roof=True, seed=0)
+    A carved timber oriel over the street: turned-lattice screens, an arcaded middle, a panelled belly on carved brackets, and a fretted eave. Origin on the wall at the floor's height; brackets hang 0.75 m below.
+    Size 2.7 x 3.8 x 1.2 m (first sample). Triangles 5198-7534, far 639-847. Collide: a box.
+
+iron_balcony(w=2.0, d=0.8, color='st_iron', slab_look='stone_pale', rail=1.0, clutter=True, seed=0)
+    An open iron balcony: a stone slab on scrolled brackets and a railing with twisted bars and C-scrolls. Origin on the wall at the slab's top.
+    Size 2.0 x 2.4 x 0.8 m (first sample). Triangles 2330-2330, far 440-440. Collide: slab and three rail boxes 1 m high.
+
+cornice(length=4.0, profile='cornice', look='stone_pale', dentils=False, tiles=False, seed=0)
+    A moulded course along x, its back on the wall: `profile` string, cornice, cavetto, or coping; optional dentil blocks and a tile band.
+    Size 4.0 x 1.0 x 0.3 m (first sample). Triangles 200-572, far 22-54. Collide: none.
+
+parapet(length=4.0, h=0.9, t=0.25, kind='step', look='pl_sand', cap='stone_pale', seed=0)
+    A roof-edge wall along x, outer face at z = 0, running back to -t: `kind` plain, step (stepped merlons), crenel, pierced (a lattice of bricks), or wave (scalloped).
+    Size 4.0 x 1.4 x 0.3 m (first sample). Triangles 182-1514, far 22-79. Collide: a box to 0.6 h, or whole.
+
+buttress(h=3.2, w=0.7, d=0.6, look='pl_sand', base='fieldstone', seed=0)
+    A battered pier against a wall, plaster over a stone foot, its corners broken away.
+    Size 0.8 x 3.2 x 0.6 m (first sample). Triangles 220-220, far 136-136. Collide: a box.
+
+vigas(length=4.0, spacing=0.75, out=0.4, rad=0.075, color='tb_dark', seed=0)
+    Roof-beam ends poking through a wall along x: round poles, each its own length, with a plaster collar and a rain stain.
+    Size 3.4 x 0.6 x 0.5 m (first sample). Triangles 510-510, far 50-50. Collide: none.
+
+rain_spout(kind='timber', out=0.7, seed=0)
+    A roof spout: a timber trough, a clay half-pipe, or a stone lip, with the stain it has left down the wall. Origin on the wall at its floor.
+    Size 0.3 x 1.7 x 0.8 m (first sample). Triangles 48-218, far 18-56. Collide: none.
+
+brick_patch(w=1.4, h=1.0, look='pl_sand', under='brick_mud', seed=0, m=None)
+    A place where the plaster has come off, for a flat wall: centred on its origin. `under`: brick_mud, brick_burnt, or fieldstone.
+    Size 1.8 x 1.2 x 0.0 m (first sample). Triangles 180-180, far 96-96. Collide: none.
+
+corner_strip(h=3.0, look='pl_sand', size=0.16, stones=None, seed=0)
+    A building's corner, for the outer edge of two walls (-x and -z of the origin): plaster chipped back to brick in bites, or quoins of `stones` (plain, pale, mixed, ablaq, brick). Stands 12 mm proud of both faces.
+    Size 0.2 x 3.0 x 0.2 m (first sample). Triangles 180-196, far 0-32. Collide: none.
+
+stairs(w=1.4, rise=3.0, run=4.0, steps=None, look='stone_worn', side='pl_sand', tiles=False, seed=0)
+    A solid flight climbing toward -z from the origin (the foot of the first step), each tread hollowed by feet and its nosing chipped.
+    Size 1.4 x 3.0 x 4.0 m (first sample). Triangles 432-918, far 112-238. Collide: a ramp.
+
+tile_dado(length=4.0, h=1.2, look='zellige', border='gl_blue', cap=True, broken=0.15, seed=0)
+    A band of mosaic along a wall from the ground up, with a row of glazed border tiles, a cap, and places where tiles have dropped off.
+    Size 4.0 x 1.3 x 0.0 m (first sample). Triangles 874-874, far 314-314. Collide: none.
+
+column(h=2.4, rad=0.16, style='round', look='stone_pale', seed=0)
+    A free-standing column: `style` round, octagon, or twist.
+    Size 0.5 x 2.4 x 0.5 m (first sample). Triangles 860-1612, far 274-1032. Collide: a cylinder.
+
+arcade(bays=3, bay=2.4, h=3.7, spring=2.05, depth=0.42, kind='horseshoe_pointed', look='pl_sand', style='round', stones='ablaq', ends=True, tiles=True, two_sided=True, rad=0.15, seed=0)
+    A run of arches on columns along x, centred: the caravanserai's court, a gallery, or a shaded street front. Columns stand at every bay line (`ends` puts one at each end); the wall over them is solid to `h`.
+    Size 7.7 x 4.3 x 0.6 m (first sample). Triangles 8508-8508, far 1854-1854. Collide: its columns, and a box over the arches.
+
+gate_portal(w=3.0, h=4.0, total_w=6.6, total_h=7.6, depth=1.3, leaves='open', wall=0.45, seed=0)
+    The caravanserai's gate: a tall frame standing proud of its wall, a deep niche whose head steps down in tiers of small arches, bands of mosaic, and an arched doorway (`w` x `h`, clear through) with studded leaves. Origin at the threshold's centre on the frame's front face; the doorway's wall is `depth` back and `wall` thick.
+    Size 6.7 x 8.7 x 2.0 m (first sample). Triangles 16123-16123, far 4245-4245. Collide: two piers either side of `w`, a box over `h`.
+
+tiled_dome(rad=2.4, tall=2.9, drum=1.3, seed=0, ribs=16, windows=True, look='pl_chalk')
+    A glazed dome on a pierced drum, with a brass finial: turquoise tile with a lattice of blue and white, some of it dropped off. Origin at the drum's foot.
+    Size 5.2 x 5.2 x 5.2 m (first sample). Triangles 5200-5200, far 1092-1092. Collide: none (roof).
+
+clock_tower(w=2.6, h=13.5, look='pl_sand', accent='pl_terracotta', stopped=(4, 40), seed=0)
+    The town's slim clock tower: battered ashlar foot, three stages with arched panels, a stopped clock on each face, an open belfry with a bell, and a small tiled dome. Solid: collide as a box `w` square.
+    Size 2.8 x 14.8 x 2.8 m (first sample). Triangles 14294-14294, far 4612-4612. Collide: a box `w` square.
+
+ruined_wall(length=4.0, h=3.2, low=0.7, t=0.4, look='pl_ochre', under='brick_mud', both=True, rubble=True, seed=0)
+    The broken end of a wall: full height at -x, stepping down through torn courses to `low` at +x, plaster hanging on in places, reinforcing bars, and a spill of rubble at its foot. Centred; front +z.
+    Size 4.2 x 3.3 x 1.5 m (first sample). Triangles 1798-1860, far 635-705. Collide: boxes stepping down.
+
+rubble_pile(w=2.2, d=1.6, h=0.6, look='pl_ochre', under='brick_mud', timbers=True, seed=0)
+    A heap of fallen masonry: dust and small stuff underneath, bricks and slabs of plaster on top, a snapped beam or two.
+    Size 2.3 x 0.8 x 1.8 m (first sample). Triangles 1666-1666, far 316-316. Collide: a low ramp or none.
+
+wall_skin(w=6.0, h=3.4, holes=(), look='pl_ochre', low=None, low_h=1.0, patches=3, under='brick_mud', depth=0.05, seed=0)
+    Weathered plaster for a plain wall: `holes` is [[x, y, w, h], ...] (x the centre, y the bottom) left open. Returns `depth` deep round the edge, so stand it that far off the wall it covers.
+    Size 6.0 x 3.4 x 0.1 m (first sample). Triangles 502-502, far 72-72. Collide: none: the wall's own.
+
+facade(w=8.0, h=7.0, openings=(), look='pl_ochre', low=None, low_h=1.1, depth=0.3, patches=3, under='brick_mud', course=(), cap='cornice', parapet=None, vigas=None, corners='plain', stones='plain', seed=0)
+    A house front `w` x `h`, its street face at z = 0 and `depth` thick: keep the solid wall behind it at z <= -depth and collide at z = 0. `openings`: [{"type": window|door|roll|shop|arch|hole, "x": centre, "y": bottom, "w", "h", ...that model's own parameters}]; `hole` is left open, its reveal only. `course`: heights of string courses. `cap`: cornice, cavetto, string, or None. `parapet`: a `parapet` kind on top. `vigas`: a height for a row of beam ends. `corners`: plain, chipped, or quoins. `stones`: what its quoins and surrounds are cut from (plain, pale, mixed, ablaq, brick).
+    Size 9.1 x 7.9 x 1.3 m (first sample). Triangles 10544-10544, far 1378-1378. Collide: the wall at z = 0 with its openings left out.
+
+house_front(w=8.0, floors=2, ground='mixed', look=None, storey=3.3, depth=0.3, seed=0)
+    A house front designed from its seed: a door and shop shutters or barred windows below, shuttered windows, balconies and oriels above, a painted dado, courses, and a roof line. Nothing in it opens: for the walls of blocks nobody enters. Height is `floors` x `storey` + 0.4, plus the parapet.
+    Size 8.1 x 7.9 x 1.5 m (first sample). Triangles 5344-7394, far 1742-2148. Collide: a box.
+
+town_house(w=8.0, d=7.0, floors=2, sides='se', ground='mixed', look=None, storey=3.3, roof=True, seed=0)
+    A whole house nobody enters, centred on its footprint: a front on each of `sides` (n is -z, s is +z, e is +x, w is -x), plain walls elsewhere, an earth roof behind a parapet, and a stair hut. Collide as a box w x d.
+    Size 8.9 x 9.4 x 7.5 m (first sample). Triangles 12745-17006, far 3459-4537. Collide: a box w x d.
+</catalogue>
+"""
+
 from __future__ import annotations
+
+import inspect
+from pathlib import Path
 
 import saffron_arch  # noqa: F401
 import saffron_houses  # noqa: F401
+import slamcity_models as SM
 
 SAMPLES: dict[str, list[dict]] = {
     "arch": [{"kind": "horseshoe_pointed", "w": 2.0, "h": 2.9}, {"kind": "pointed", "w": 1.6, "h": 2.6, "stones": "plain", "seed": 1},
@@ -33,8 +186,37 @@ SAMPLES: dict[str, list[dict]] = {
 }
 
 
+# How to collide each model, where a plain box of its size is wrong.
+SOLID = {
+    "arch": "its two jambs", "window": "none: the wall, or a clip across the hole", "door": "a box across the hole; open or off: the step only",
+    "roll_shutter": "closed, bent: a box across the hole; half: none; low: a box from 1.15 m up", "shopfront": "riser 0.65 m high; glass if glazed", "mashrabiya": "a box",
+    "iron_balcony": "slab and three rail boxes 1 m high", "cornice": "none", "vigas": "none", "rain_spout": "none", "brick_patch": "none", "corner_strip": "none", "tile_dado": "none",
+    "parapet": "a box to 0.6 h, or whole", "stairs": "a ramp", "column": "a cylinder", "arcade": "its columns, and a box over the arches", "gate_portal": "two piers either side of `w`, a box over `h`",
+    "tiled_dome": "none (roof)", "clock_tower": "a box `w` square", "ruined_wall": "boxes stepping down", "rubble_pile": "a low ramp or none", "wall_skin": "none: the wall's own",
+    "facade": "the wall at z = 0 with its openings left out", "house_front": "a box", "town_house": "a box w x d",
+}
+
+
 def write_catalogue(index):
-    pass
+    """Rewrites the table in this file's docstring from what was just built."""
+    rows = []
+    for full in saffron_arch.K.NAMES:
+        name = full.removeprefix("saf_")
+        built = [e for e in index.values() if e["name"] == name]
+        if not built:
+            raise SystemExit(f"saffron_models.SAMPLES has no {name}")
+        raw = SM.MODELS[full].raw
+        params = ", ".join(f"{k}={v.default!r}" for k, v in list(inspect.signature(raw).parameters.items())[1:])
+        text = " ".join(inspect.getdoc(raw).split())
+        size = " x ".join(f"{hi - lo:.1f}" for lo, hi in built[0]["size"])
+        near = f"{min(e['triangles'] for e in built)}-{max(e['triangles'] for e in built)}"
+        far = f"{min(e['coarse'] for e in built)}-{max(e['coarse'] for e in built)}"
+        rows.append(f"{name}({params})\n    {text}\n    Size {size} m (first sample). Triangles {near}, far {far}. Collide: {SOLID.get(name, 'a box')}.")
+    path = Path(__file__)
+    table = "\n\n".join(rows).replace("\\", "")
+    text = path.read_text()
+    start, end = text.index("<catalogue>\n") + 12, text.index("</catalogue>")
+    path.write_text(text[:start] + table + "\n" + text[end:])
 
 
 def street(b, models):
