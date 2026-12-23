@@ -18,17 +18,6 @@ const GroundMark := preload("res://scripts/net/ground_mark.gd")
 const CONTESTED := Color("ffd34d")
 const NEUTRAL := Color("e8eef2")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
-const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
-## How each call's chirp is pitched, so the news is heard without looking up:
-## high for ours, low for theirs or lost, twice for contested, and plain for
-## the zone moving.
-const PITCH_GOOD := 1.12
-const PITCH_BAD := 0.8
-const REPEAT_AFTER := 0.16
-## Seconds after a call in which the zone changing hands is written but not
-## heard, so a fight for the hill does not chirp over itself (or over the call
-## that the hill is moving, which always plays).
-const HOLDER_QUIET := 4.0
 ## Seconds between two written calls that the hill is contested.
 const CONTEST_GAP := 10.0
 
@@ -53,8 +42,6 @@ var _last_live := true
 var _lines: Array[Decal] = []
 var _layer: CanvasLayer
 var _marker: Control
-var _sound: AudioStreamPlayer
-var _quiet_until := 0
 
 
 func _ready() -> void:
@@ -67,11 +54,6 @@ func _ready() -> void:
 	_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_marker.draw.connect(_draw_markers)
 	_layer.add_child(_marker)
-	_sound = AudioStreamPlayer.new()
-	_sound.stream = CALL_SOUND
-	_sound.volume_db = -10.0
-	_sound.bus = &"UI"
-	add_child(_sound)
 	_set_visible(false)
 
 
@@ -210,51 +192,29 @@ func _announce(info: Dictionary) -> void:
 func _announce_holder(holder: String, here: String) -> void:
 	match holder:
 		"ally" when _last_owner != "ally":
-			_say(&"hill_captured", "HILL CAPTURED", here, "ours", PITCH_GOOD, true)
+			_say(&"hill_captured", "HILL CAPTURED", here, "ours")
 		"enemy" when _last_owner != "enemy":
-			_say(&"hill_taken", "ENEMY HAS THE HILL", here, "theirs", PITCH_BAD, true)
+			_say(&"hill_taken", "ENEMY HAS THE HILL", here, "theirs")
 		"neutral" when _last_owner == "ally":
-			_say(&"hill_lost", "HILL LOST", here, "theirs", PITCH_BAD, true)
+			_say(&"hill_lost", "HILL LOST", here, "theirs")
 		"contested":
 			# Written once in a while (the match bar flashes all through the
 			# fight), and only when somebody held it.
 			var now := Time.get_ticks_msec()
 			if _last_owner != "neutral" and now >= _contest_after:
 				_contest_after = now + int(CONTEST_GAP * 1000.0)
-				_call(
+				_say(
 					&"hill_contested",
 					"HILL CONTESTED",
 					"",
 					"theirs" if _last_owner == "ally" else "ours"
 				)
-			if _chirp(1.0, true):
-				get_tree().create_timer(REPEAT_AFTER).timeout.connect(_sound.play)
 
 
-## Calls `event` and chirps. `holder` for the zone changing hands
-## (`HOLDER_QUIET`).
-func _say(
-	event: StringName, text: String, detail := "", side := "", pitch := 1.0, holder := false
-) -> void:
-	_call(event, text, detail, side)
-	_chirp(pitch, holder)
-
-
-func _call(event: StringName, text: String, detail: String, side: String) -> void:
+func _say(event: StringName, text: String, detail := "", side := "") -> void:
 	var calls := MatchCalls.of(self)
 	if calls != null:
 		calls.say(event, text, detail, side, {"glyph": "zone"})
-
-
-## Whether it played.
-func _chirp(pitch: float, holder := false) -> bool:
-	var now := Time.get_ticks_msec()
-	if not _sound.is_inside_tree() or (holder and now < _quiet_until):
-		return false
-	_quiet_until = now + int(HOLDER_QUIET * 1000.0)
-	_sound.pitch_scale = pitch
-	_sound.play()
-	return true
 
 
 # --- The marker --------------------------------------------------------------------

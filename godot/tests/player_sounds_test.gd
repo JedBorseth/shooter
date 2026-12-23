@@ -72,10 +72,22 @@ func _run() -> void:
 	await _seconds(2.0)
 	_check(env.duck_amount() == 0.0, "the duck lets go")
 
-	for marker in ["hit", "hit_head", "kill"]:
+	for marker in ["hit", "hit_heavy", "hit_head", "kill", "kill_head"]:
 		_check(
 			ResourceLoader.exists("res://assets/audio/ui/%s_1.wav" % marker),
 			"the %s marker exists" % marker
+		)
+	var hud: GDScript = load("res://scripts/hud.gd")
+	for case: Array in [
+		[false, false, "m4", "hit"],
+		[false, false, "m40", "hit_heavy"],
+		[false, true, "m40", "hit_head"],
+		[true, false, "m4", "kill"],
+		[true, true, "m4", "kill_head"],
+	]:
+		var marker: String = hud.marker_for(case[0], case[1], case[2])
+		_check(
+			marker == case[3], "killed %s, head %s, %s: %s" % [case[0], case[1], case[2], marker]
 		)
 	_finish()
 

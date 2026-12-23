@@ -1,5 +1,6 @@
 # What handling.scd is made of, and how each of its sets is finished.
 # tools/build_sound_design.py says what every field means.
+# The sets it used to finish that are not below are made by tools/build_sfx.py now.
 
 [sources.jacket]
 id = 837948
@@ -77,42 +78,10 @@ user = "serøutōnin--deprivəd"
 title = "Uzi submachine gun being reloaded while empty. Full sequence"
 file = "677160_7157894"
 sha256 = "3e36a544524e9dc2b058447766aea4f66257a8693e69cc4f5a35ff6cc362dad7"
-[sets.draw_rifle]
-path = "foley/draw_rifle"
-lufs = -23.5
-longest = 0.52
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_rifle]
-path = "foley/holster_rifle"
-lufs = -24.0
-longest = 0.34
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
 [sets.inspect_rifle]
 path = "foley/inspect_rifle"
 lufs = -25.0
 longest = 3.2
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
-[sets.draw_smg]
-path = "foley/draw_smg"
-lufs = -23.5
-longest = 0.42
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_smg]
-path = "foley/holster_smg"
-lufs = -24.0
-longest = 0.28
 fade = 0.06
 play_db = -17.0
 gap = 0.6
@@ -125,42 +94,10 @@ fade = 0.06
 play_db = -17.0
 gap = 0.6
 
-[sets.draw_lmg]
-path = "foley/draw_lmg"
-lufs = -23.5
-longest = 0.8
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_lmg]
-path = "foley/holster_lmg"
-lufs = -24.0
-longest = 0.46
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
 [sets.inspect_lmg]
 path = "foley/inspect_lmg"
 lufs = -25.0
 longest = 3.2
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
-[sets.draw_shotgun]
-path = "foley/draw_shotgun"
-lufs = -23.5
-longest = 0.53
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_shotgun]
-path = "foley/holster_shotgun"
-lufs = -24.0
-longest = 0.34
 fade = 0.06
 play_db = -17.0
 gap = 0.6
@@ -173,22 +110,6 @@ fade = 0.06
 play_db = -17.0
 gap = 0.6
 
-[sets.draw_sniper]
-path = "foley/draw_sniper"
-lufs = -23.5
-longest = 0.7
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_sniper]
-path = "foley/holster_sniper"
-lufs = -24.0
-longest = 0.44
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
 [sets.inspect_sniper]
 path = "foley/inspect_sniper"
 lufs = -25.0
@@ -197,42 +118,10 @@ fade = 0.06
 play_db = -17.0
 gap = 0.6
 
-[sets.draw_pistol]
-path = "foley/draw_pistol"
-lufs = -23.5
-longest = 0.38
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_pistol]
-path = "foley/holster_pistol"
-lufs = -24.0
-longest = 0.26
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
 [sets.inspect_pistol]
 path = "foley/inspect_pistol"
 lufs = -25.0
 longest = 3.2
-fade = 0.06
-play_db = -17.0
-gap = 0.6
-
-[sets.draw_launcher]
-path = "foley/draw_launcher"
-lufs = -23.5
-longest = 0.7
-fade = 0.06
-play_db = -15.0
-gap = 0.6
-
-[sets.holster_launcher]
-path = "foley/holster_launcher"
-lufs = -24.0
-longest = 0.46
 fade = 0.06
 play_db = -17.0
 gap = 0.6
@@ -276,4 +165,3 @@ longest = 0.32
 fade = 0.06
 play_db = -20.0
 gap = 0.6
-

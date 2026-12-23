@@ -1,97 +1,174 @@
 class_name MatchStings
 extends Node
-## Match stings, from the match and round state the client reports: a sting
-## when a match goes live, its result (win, loss, or draw) when it ends, a
-## warning at 30 seconds left, a call at halftime, and in
-## Search and Destroy the start and result of every round. No announcer:
-## short drum, riser, and brass cues (`tools/build_world_audio.py stings`).
-## The match HUD adds one.
+## What the match says without words: the intro, the countdown's last five
+## seconds, the start, every call as it lands on the screen, and the result. It
+## hears them from `MatchCalls` (its signals), so a sound is always on its
+## picture. Two moments have no call, and are read from the client: a Search
+## and Destroy round's result, and the clock over a match's last ten seconds.
+##
+## The sounds are one family in one key, so they are learned like a language:
+## ours climbs onto D, theirs falls away from it, a contested point rocks beside
+## it (`tools/sfx/match.py`). The match HUD adds one of these.
 
 const STINGS := "res://assets/audio/ui/%s.ogg"
 ## Subtitles for stings no banner already announces: [speaker, text].
 const CAPTIONS := {
 	"time_warning": ["Time warning", "30 seconds left"],
 }
-## Seconds left when the time warning plays.
-const WARNING_AT := 30.0
+## The sound of each call, by the event's name.
+const CALLS := {
+	&"hill_captured": "objective_ours",
+	&"hill_taken": "objective_theirs",
+	&"hill_lost": "objective_lost",
+	&"hill_contested": "objective_contested",
+	&"hill_new": "objective_new",
+	&"hill_open": "objective_new",
+	&"hill_moving": "objective_note",
+	&"flag_captured": "objective_ours",
+	&"flag_taken": "objective_theirs",
+	&"flag_lost": "objective_lost",
+	&"flag_neutral": "objective_note",
+	&"bomb_dropped": "objective_note",
+	&"bomb_recovered": "objective_note",
+	&"bomb_yours": "objective_new",
+	&"lead_taken": "lead",
+	&"lead_lost": "lead_lost",
+	&"closing": "match_point",
+	&"match_point": "match_point",
+	&"last_alive": "match_point",
+	&"last_enemy": "lead",
+}
+## The calls big enough for a sting.
+const BIG_CALLS := {&"halftime": "halftime", &"final_seconds": "time_warning"}
+const RESULTS := {&"victory": "win", &"defeat": "loss", &"draw": "draw"}
+## The hill changing hands, and the seconds after any call in which it is shown
+## but not heard: a fight flips it every couple of seconds, and the call that the
+## hill is moving has to stand out.
+const HOLDER_CALLS: Array[StringName] = [
+	&"hill_captured", &"hill_taken", &"hill_lost", &"hill_contested"
+]
+const HOLDER_QUIET := 4.0
+## Seconds left when the clock starts ticking.
+const CLOCK_FROM := 10
+## Levels (dB): the big stings, the calls, and the ticks.
+const STING_DB := -6.0
+const CALL_DB := -8.0
+const TICK_DB := -9.0
 
 var client: Node
 ## Stings played, by name, in order (tests).
 var played: PackedStringArray = []
+## Calls and ticks played, by name, in order (tests).
+var cues: PackedStringArray = []
 
-var _phase := ""
-var _period := "regulation"
 var _round_phase := ""
-var _round_number := -1
-var _seconds_left := INF
+## The last whole second the clock ticked on.
+var _tick := -1
+## Seconds left in which the hill changing hands is not heard.
+var _quiet := 0.0
+var _calls: MatchCalls
 var _player: AudioStreamPlayer
+## Calls and ticks have voices of their own: neither cuts a sting off.
+var _caller: AudioStreamPlayer
+var _ticker: AudioStreamPlayer
 
 
 func _ready() -> void:
-	_player = AudioStreamPlayer.new()
-	_player.bus = &"UI"
-	_player.volume_db = -6.0
-	add_child(_player)
+	_player = _voice(STING_DB)
+	_caller = _voice(CALL_DB)
+	_caller.max_polyphony = 2
+	_ticker = _voice(TICK_DB)
 
 
-func _process(_delta: float) -> void:
+## Hears `calls` from now on.
+func follow(calls: MatchCalls) -> void:
+	_calls = calls
+	calls.called.connect(_on_called)
+	calls.counted.connect(
+		func(second: int) -> void: cue(_ticker, "count_last" if second == 1 else "count")
+	)
+	calls.released.connect(_on_released)
+	calls.concluded.connect(func(result: StringName) -> void: play(RESULTS[result]))
+	calls.intro_started.connect(func() -> void: cue(_caller, "intro"))
+	calls.report_opened.connect(func() -> void: cue(_caller, "report"))
+
+
+## Plays a call's sound. One without a sound here has a sting of its own at that
+## moment (the bomb going down, a round's result).
+func _on_called(event: StringName, _side: String) -> void:
+	if BIG_CALLS.has(event):
+		play(BIG_CALLS[event])
+		return
+	if not CALLS.has(event) or (event in HOLDER_CALLS and _quiet > 0.0):
+		return
+	_quiet = HOLDER_QUIET
+	cue(_caller, CALLS[event])
+
+
+## Weapons free: a match's start, or a later round's.
+func _on_released() -> void:
+	var round := _round()
+	play("round_start" if int(round.get("number", 1)) > 1 else "match_start")
+
+
+func cue(voice: AudioStreamPlayer, sound: String) -> void:
+	var path := STINGS % sound
+	if not ResourceLoader.exists(path):
+		return
+	voice.stream = load(path)
+	voice.play()
+	cues.append(sound)
+
+
+func _voice(level: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = &"UI"
+	player.volume_db = level
+	add_child(player)
+	return player
+
+
+func _process(delta: float) -> void:
+	_quiet -= delta
+	if _calls == null:
+		var calls := MatchCalls.of(self)
+		if calls != null:
+			follow(calls)
 	if client == null or not client.has_method("match_info"):
 		return
-	var info: Dictionary = client.match_info()
-	var phase: String = info.get("phase", "")
-	if phase != _phase:
-		var was := _phase
-		_phase = phase
-		if phase == "playing" and was in ["countdown", "lobby"]:
-			play("match_start")
-		elif phase == "ended" and was == "playing":
-			play(_result(info))
-		if phase != "playing" and phase != "ended":
-			_period = "regulation"
-		_seconds_left = INF
-	if phase == "playing":
-		var period: String = info.get("period", "regulation")
-		if period != _period:
-			_period = period
-			if period == "second_half":
-				play_first(["halftime", "round_start"])
-		var left: float = info.get("seconds_left", INF)
-		if info.get("mode", "") != "snd" and _seconds_left > WARNING_AT and left <= WARNING_AT:
-			play("time_warning")
-		_seconds_left = left
-		if info.get("mode", "") == "snd" and client.has_method("round_info"):
-			_follow_round(client.round_info(), info)
+	_follow_clock(client.match_info())
+	_follow_round()
 
 
-func _follow_round(round: Dictionary, info: Dictionary) -> void:
-	var round_phase: String = round.get("phase", "")
-	var number: int = round.get("number", 0)
-	if round_phase == _round_phase and number == _round_number:
+## Ticks a match's last seconds.
+func _follow_clock(info: Dictionary) -> void:
+	var left := -1.0
+	if info.get("phase", "") == "playing" and info.get("mode", "") != "snd":
+		left = info.get("seconds_left", -1.0)
+	var second := ceili(left)
+	if second == _tick:
 		return
-	var was := _round_phase
-	_round_phase = round_phase
-	_round_number = number
-	if round_phase == "live" and was == "freeze":
-		play("round_start")
-	elif round_phase == "over" and was == "live":
-		var winner: int = round.get("winner", -1)
-		play("round_win" if winner == info.get("my_team", -2) else "round_loss")
+	_tick = second
+	if second >= 1 and second <= CLOCK_FROM:
+		cue(_ticker, "clock")
 
 
-## The match result sting: whether our team won.
-func _result(info: Dictionary) -> String:
-	var winner: int = info.get("winner", -1)
-	if winner < 0:
-		return "draw"
-	return "win" if winner == info.get("my_team", -2) else "loss"
+func _follow_round() -> void:
+	var round := _round()
+	var phase: String = round.get("phase", "")
+	if phase == _round_phase:
+		return
+	if phase == "over" and _round_phase == "live":
+		var ours: bool = round.get("winner", -1) == client.match_info().get("my_team", -2)
+		play("round_win" if ours else "round_loss")
+	_round_phase = phase
 
 
-## Plays the first of `stings` that exists.
-func play_first(stings: Array) -> void:
-	for sting: String in stings:
-		if ResourceLoader.exists(STINGS % sting):
-			play(sting)
-			return
+## Search and Destroy's round, or empty.
+func _round() -> Dictionary:
+	if client == null or not client.has_method("round_info"):
+		return {}
+	return client.round_info() if client.match_info().get("mode", "") == "snd" else {}
 
 
 func play(sting: String) -> void:

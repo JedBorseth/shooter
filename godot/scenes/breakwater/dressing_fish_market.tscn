@@ -223,7 +223,7 @@ transform = Transform3D(0.9985183, 0, -0.05441677, 0, 1, 0, 0.05441677, 0, 0.998
 transform = Transform3D(0.51348346, 0, -0.54665774, 0, 0.75, 0, 0.54665774, 0, 0.51348346, -19.7544, 2.6226044e-05, -8.281348)
 
 [node name="ivy_patch_a" type="Node3D" parent="." unique_id=2069820406 instance=ExtResource("35_tc6ua")]
-transform = Transform3D(-0.9929456, 0, 0.118570544, 0, 1, 0, -0.118570544, 0, -0.9929456, -12.27542, 0.1, -10.699999)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -14.95, 0.1, -10.7)
 
 [node name="ivy_curtain_b" type="Node3D" parent="." unique_id=1594907329 instance=ExtResource("36_fvl18")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -15.000001, 3.2, -22.6)

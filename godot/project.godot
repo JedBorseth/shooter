@@ -21,6 +21,7 @@ config/icon="res://assets/icon.svg"
 Diagnostics="*res://scripts/diagnostics.gd"
 UiThemeLoader="*res://scripts/ui/ui_theme_loader.gd"
 MenuFocus="*res://scripts/ui/menu_focus.gd"
+MenuSounds="*res://scripts/ui/menu_sounds.gd"
 Settings="*res://scripts/settings.gd"
 Net="*res://scripts/net/bootstrap.gd"
 

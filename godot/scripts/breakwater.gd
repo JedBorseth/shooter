@@ -17,12 +17,15 @@ const NEAR_RANGE := 16.0
 const RANGE_PER_METRE := 34.0
 ## Matches the map mesh's `_detail` chunks (tools/breakwater_import.gd).
 const DETAIL_RANGE := 45.0
+## The render layer no decal lands on (`effects.rs`, `NO_DECALS_LAYER`).
+const NO_DECALS := 1 << 1
 
 var _respawning := false
 
 
 func _ready() -> void:
 	_use_shadow_proxies()
+	_keep_decals_off_stains()
 	_quiet_small_props()
 
 
@@ -40,6 +43,16 @@ func _use_shadow_proxies() -> void:
 			mesh.visible = true
 		elif not mesh.name.ends_with("_detail"):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Stains and tyre tracks darken the ground under them (stain_mul.gdshader). A
+## decal over one, a road patch or a bullet hole, would paint it black instead.
+func _keep_decals_off_stains() -> void:
+	var city := get_node_or_null("City")
+	if city == null:
+		return
+	for node in city.find_children("*_stain", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).layers = NO_DECALS
 
 
 ## The library props and plants, placed by eye in

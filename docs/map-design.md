@@ -205,7 +205,9 @@ root (`rust/game/src/net/server.rs`). Each is optional and has a fallback.
 
 A map script can build its markers in `prepare_server()`, which the server
 calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoustics
-([audio.md](audio.md)).
+([audio.md](audio.md)); the `Soundscape`'s `preset` picks the kind of place
+(`town`), and a zone's `bed` its own air
+([how](audio.md#the-town-and-how-a-map-picks-it)).
 
 ## Tools
 

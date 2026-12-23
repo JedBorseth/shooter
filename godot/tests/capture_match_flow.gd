@@ -124,7 +124,7 @@ func _bars() -> void:
 	var hills := {
 		"bar_01_hill_open": ["Open", Color(1, 1, 1, 0.2), "0:48", false],
 		"bar_02_hill_held": ["Holding", mine, "0:33", false],
-		"bar_03_hill_next": ["Next: Tank Farm", theirs, "0:08", true],
+		"bar_03_hill_next": ["Next: Net Loft", theirs, "0:08", true],
 	}
 	for name: String in hills:
 		var hill: Array = hills[name]

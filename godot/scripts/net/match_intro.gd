@@ -209,18 +209,26 @@ func _set_front() -> void:
 	_front = FRONT if _clear(eye, offset).length() >= ROOM else 0.0
 	_front_aim = eye + Vector3.DOWN * 0.3
 	var squad := Vector3.ZERO
-	var count := 0
+	var mates := _mates()
+	for feet in mates:
+		squad += feet
+	var count := mates.size()
+	# From the front, our right is the picture's left.
+	var right := Basis(Vector3.UP, _yaw).x
+	var on_left := count > 0 and (squad / count - player.global_position).dot(right) > 0.0
+	_front_aim += right * (1.15 if on_left else 0.1)
+
+
+## Where the teammates near enough to be in the shot stand.
+func _mates() -> Array[Vector3]:
+	var out: Array[Vector3] = []
 	for id in client.remote_ids():
 		var mate := client.remote_player(id)
 		if mate == null or client.team_of(id) != client.team_of(client.player_id()):
 			continue
 		if mate.feet().distance_to(player.global_position) <= SQUAD:
-			squad += mate.feet()
-			count += 1
-	# From the front, our right is the picture's left.
-	var right := Basis(Vector3.UP, _yaw).x
-	var on_left := count > 0 and (squad / count - player.global_position).dot(right) > 0.0
-	_front_aim += right * (1.15 if on_left else 0.1)
+			out.append(mate.feet())
+	return out
 
 
 func _shoot_front(eye: Vector3) -> void:

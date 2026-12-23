@@ -69,6 +69,12 @@ func _run() -> void:
 	_player = PLAYER_SCENE.instantiate()
 	_player.position = HOME
 	_level.add_child(_player)
+	# The HUD plays the hit markers. Loaded here: its scripts name autoloads, which
+	# do not exist yet when this one compiles.
+	var hud: Node = (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate()
+	hud.set("player_path", NodePath("../Player"))
+	_player.name = "Player"
+	_level.add_child(hud)
 	await _seconds(0.5)
 	_stems = Stems.new()
 	await _all()
@@ -120,6 +126,12 @@ func _all() -> void:
 	steel.set_meta("surface", "metal")
 	await _own_fire("own_m4_steel_02m", "m4")
 	steel.queue_free()
+	for gun: String in ["m4", "ak47", "m870", "m40", "m1911"]:
+		await _own_reload("own_reload_" + gun, gun)
+	await _own_moves("own_slide", ["sprint"], "crouch")
+	await _own_moves("own_jump", [], "jump")
+	await _markers("own_hits", false)
+	await _markers("own_hits_under_fire", true)
 	await _handling("enemy_reload_05m", "m4", true)
 	await _handling("enemy_switch_05m", "m4", false)
 	await _shoot("enemy_m40_05m", "m40", 5, true)
@@ -261,6 +273,74 @@ func _own_fire(case: String, weapon: String) -> void:
 			Input.action_release("fire")
 			await _seconds(1.5)
 	)
+
+
+## The player's own reload, from an empty gun.
+func _own_reload(case: String, weapon: String) -> void:
+	if not _wanted(case):
+		return
+	_player.teleport(HOME, 0.0)
+	_player.give_weapon(weapon)
+	await _seconds(1.5)
+	Input.action_press("fire")
+	await _seconds(0.4)
+	Input.action_release("fire")
+	await _seconds(2.5)
+	await _record(
+		case,
+		func() -> void:
+			Input.action_press("reload")
+			await _seconds(0.1)
+			Input.action_release("reload")
+			await _seconds(3.4)
+	)
+
+
+## The player running, then `action`: a slide out of a sprint, or a jump and
+## its landing.
+func _own_moves(case: String, held: Array, action: String) -> void:
+	if not _wanted(case):
+		return
+	_player.teleport(HOME, 0.0)
+	for name: String in ["move_forward"] + held:
+		Input.action_press(name)
+	await _seconds(1.5)
+	await _record(
+		case,
+		func() -> void:
+			await _seconds(0.3)
+			Input.action_press(action)
+			await _seconds(0.1)
+			Input.action_release(action)
+			await _seconds(1.6)
+	)
+	for name: String in ["move_forward"] + held:
+		Input.action_release(name)
+	await _seconds(2.0)
+
+
+## Hits as the HUD marks them, a hit, a headshot, a kill, and a headshot kill a
+## half second apart, quiet or while an M4 empties.
+func _markers(case: String, firing: bool) -> void:
+	if not _wanted(case):
+		return
+	_player.teleport(HOME, 0.0)
+	_player.give_weapon("m4")
+	await _seconds(1.5)
+	process_frame.connect(_player.refill_all_ammo)
+	await _record(
+		case,
+		func() -> void:
+			if firing:
+				Input.action_press("fire")
+			for i in 8:
+				await _seconds(0.5)
+				_player.hit_confirmed.emit(i % 4 >= 2, i % 2 == 1)
+			await _seconds(0.5)
+			Input.action_release("fire")
+	)
+	process_frame.disconnect(_player.refill_all_ammo)
+	await _seconds(1.0)
 
 
 ## Three single shots of the player's own gun.

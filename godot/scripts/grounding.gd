@@ -52,6 +52,9 @@ const RAY_DOWN := 1.5
 const GONE_AT := 1.0
 ## Physics layer of the level geometry (project.godot: "world").
 const WORLD_LAYER := 1
+## The render layer no decal lands on (`effects.rs`, `NO_DECALS_LAYER`): a
+## decal's colour would turn the whole quad into a black slab on the ground.
+const NO_DECALS := 1 << 1
 ## The ground is tested every this many physics ticks (120 a second), and
 ## the sun every SUN_EVERY ground tests.
 const TEST_EVERY := 6
@@ -122,6 +125,7 @@ static func sun_of(tree: SceneTree) -> DirectionalLight3D:
 func _init() -> void:
 	mesh = shared_mesh()
 	material_override = shared_material()
+	layers = NO_DECALS
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	# Past the fade, skip it altogether.

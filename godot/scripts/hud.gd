@@ -15,6 +15,9 @@ const Paint := preload("res://scripts/ui/hud_paint.gd")
 ## Seconds the death card shows in a mode without respawns, before its
 ## spectating takes over (`net/snd_hud.gd` waits 1.5 s).
 const SND_CARD_SECONDS := 1.45
+## Guns that take most of a life with a body shot: a hit that does not kill has
+## a heavier marker.
+const HEAVY: PackedStringArray = ["m40", "dm7"]
 
 @export var player_path: NodePath
 ## Seconds since we died (0 while alive).
@@ -36,8 +39,8 @@ var _markers := {}
 @onready var _damage: Control = $Damage
 @onready var _scope: Control = $Scope
 @onready var _hit_sound: AudioStreamPlayer = $HitSound
-## A second voice, for the headshot ring under a headshot kill.
-@onready var _head_sound: AudioStreamPlayer = _make_head_sound()
+## Kills have a voice of their own, so a hit on someone else never cuts one off.
+@onready var _kill_sound: AudioStreamPlayer = _make_kill_sound()
 @onready var _score_feed: Control = $ScoreFeed
 
 
@@ -89,10 +92,10 @@ func _add_grenade_danger() -> void:
 	move_child(danger, _crosshair.get_index() + 1)
 
 
-func _make_head_sound() -> AudioStreamPlayer:
+func _make_kill_sound() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.bus = &"UI"
-	player.volume_db = _hit_sound.volume_db - 2.0
+	player.volume_db = _hit_sound.volume_db
 	add_child(player)
 	return player
 
@@ -131,13 +134,19 @@ func _on_respawned() -> void:
 
 func _on_hit(killed: bool, headshot: bool) -> void:
 	_crosshair.show_hit(killed, headshot)
-	# A dry tick for a hit, a struck-helmet ring for a headshot, a thump and
-	# a short ding for a kill; a headshot kill plays both, so neither is lost.
-	_hit_sound.stream = _marker("kill" if killed else ("hit_head" if headshot else "hit"))
-	_hit_sound.play()
-	if killed and headshot:
-		_head_sound.stream = _marker("hit_head")
-		_head_sound.play()
+	var voice := _kill_sound if killed else _hit_sound
+	voice.stream = _marker(marker_for(killed, headshot, _player.weapon_key()))
+	voice.play()
+
+
+## Which marker a landed shot plays: a kill over everything, then a headshot,
+## then a round heavy enough to have nearly done it.
+static func marker_for(killed: bool, headshot: bool, weapon: String) -> String:
+	if killed:
+		return "kill_head" if headshot else "kill"
+	if headshot:
+		return "hit_head"
+	return "hit_heavy" if weapon in HEAVY else "hit"
 
 
 ## The takes of a hit marker sound (`res://assets/audio/ui/<marker>_N.wav`),

@@ -69,6 +69,7 @@ func show_entries(heading: String, entries: Array) -> void:
 		card.note = String(entry.get("note", ""))
 		card.focus_entered.connect(_show.bind(i))
 		card.mouse_entered.connect(_show.bind(i))
+		card.set_meta(&"sound", &"equip")
 		card.pressed.connect(picked.emit.bind(i))
 		add_child(card)
 		_cards.append(card)

@@ -246,10 +246,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.9, 0.01999998, 18.05)
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 34.05, 0.01999998, 16.8)
 
 [node name="ivy_patch_a" type="Node3D" parent="." unique_id=2069820406 instance=ExtResource("38_7a24t")]
-transform = Transform3D(-0.9736153, 0, -0.22819561, 0, 1, 0, 0.22819561, 0, -0.9736153, 26.4, 0.02, 1.0661671)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 27.7, 0.02, 2.95)
 
 [node name="ivy_column_a2" type="Node3D" parent="." unique_id=1272884705 instance=ExtResource("35_s1dk1")]
-transform = Transform3D(-0.5862521, 0, -0.8101287, 0, 1, 0, 0.8101287, 0, -0.5862521, 33.200005, 0.02, 2.3980134)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 32.75, 0.02, 2.95)
 
 [node name="weed_strip" type="Node3D" parent="." unique_id=1033796767 instance=ExtResource("39_jp4wo")]
 transform = Transform3D(0.73374534, 0, -0.6794246, 0, 1, 0, 0.6794246, 0, 0.73374534, 19.534832, -0.17799015, 19.09858)

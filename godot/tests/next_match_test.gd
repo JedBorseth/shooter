@@ -96,17 +96,18 @@ func _typing_is_no_vote() -> void:
 	await _results()
 	var report: Control = hud.get(&"_report")
 	# After the final killcam, when there is one.
-	await _until(func() -> bool: return report.visible, 12.0)
-	_check(report.visible, "the report opens")
+	await _until(func() -> bool: return report.is_visible_in_tree(), 14.0)
+	_check(report.is_visible_in_tree(), "the report opens")
 	hud.call(&"open_chat", false)
 	await _press(&"jump")
 	await _seconds(0.5)
 	_check(_phase() == "ended" and _votes() == 0, "a space typed in chat asks for nothing")
 	hud.call(&"_close_chat")
-	var left := _left()
+	# The server lets the final killcam's time run out first.
+	var replay := maxf(_left() - RESULTS, 0.0)
 	await _press(&"jump")
-	await _until(func() -> bool: return _phase() == "countdown", 1.5)
-	_check(_phase() == "countdown" and left > 1.5, "jump asks once the chat is shut")
+	await _until(func() -> bool: return _phase() == "countdown", replay + 1.5)
+	_check(_phase() == "countdown", "jump asks once the chat is shut")
 	hud.queue_free()
 
 

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Every menu works with a controller alone: the D-pad and left stick move
 ## focus (a held direction repeats), A presses, B goes back, LB/RB switch tabs,
-## and a press with nothing focused finds focus instead of being lost.
+## and a press with nothing focused finds focus instead of being lost. Moving
+## and choosing sound (`MenuSounds`); a menu opening on its first item does not.
 ## godot --headless --path godot --script res://tests/controller_menus_test.gd
 
 var _failures := 0
@@ -30,8 +31,11 @@ func _run() -> void:
 
 
 func _title_navigation() -> void:
+	var sounds: Array[StringName] = root.get_node("MenuSounds").get("played")
+	_check(sounds.is_empty(), "a screen opens on its first item in silence (%s)" % [sounds])
 	await _press(JOY_BUTTON_DPAD_DOWN)
 	_check(_focused() == _card("snd"), "D-pad down moves to the next mode")
+	_check(sounds == [&"hover"], "with one tick (%s)" % [sounds])
 	await _press(JOY_BUTTON_DPAD_UP)
 	_check(_focused() == _card("hardpoint"), "D-pad up moves back")
 	await _press(JOY_BUTTON_DPAD_UP)
@@ -66,6 +70,7 @@ func _title_navigation() -> void:
 	_skill(2).grab_focus()
 	await _press(JOY_BUTTON_A)
 	_check(settings.get("bot_skill") == 2, "A on Hard sets the bots to Hard")
+	_check(sounds[-1] == &"click", "with a click (%s)" % [sounds])
 	_skill(skill).grab_focus()
 	await _press(JOY_BUTTON_A)
 	_check(settings.get("bot_skill") == skill, "and back")

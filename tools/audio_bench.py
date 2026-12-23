@@ -55,6 +55,9 @@ JUDGED = {
     "own_sprint": "Footsteps",
     "own_walk": "Footsteps",
     "own_m4": "Weapons",
+    "own_slide": "Footsteps",
+    "own_jump": "Footsteps",
+    "own_hits": "UI",
 }
 #: Footsteps are told apart by the band the boot's click and the surface's
 #: texture live in; below it, gunfire and explosions sit.
