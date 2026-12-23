@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import random
 
-import saffron_kit as S
-from saffron_kit import Hole, blind
+import saffron_masonry as S
+from saffron_masonry import Hole, blind
 from slamcity_layout import clip, deco, tube
 
 T = S.THICK

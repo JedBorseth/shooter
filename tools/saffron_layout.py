@@ -32,9 +32,9 @@ from __future__ import annotations
 import math
 
 import saffron_facades as F
-import saffron_kit as S
+import saffron_masonry as S
 from saffron_facades import Building
-from saffron_kit import door, slab, steps, wall, window
+from saffron_masonry import door, slab, steps, wall, window
 from slamcity_layout import (  # noqa: F401  (the generators read these lists from here)
     COLLIDERS, DECALS, EFFECTS, LIGHTS, PARTS, PLACED, PROPS, SIGHT, clip, deco, solid)
 
@@ -322,8 +322,9 @@ def caravanserai():
         S.arch_trim("x", gate, -11.5, 1, "stone_pale", 0.24, 0.05)
         sill("x", gate, -11.5, 1, thick=1.0)
         a, c, d, e = x0 + T, x1 - T, -11.5, z1 - T
-        S.sheet_floor(a, c, d, e, STREET, "flags_dark", seed=53, sand=0.3, step=2.0)
-        clip(a, c, STREET - 0.6, STREET, d, e, sight=False)
+        # Out to the outside faces, so the paving runs on through the gates.
+        S.sheet_floor(x0, x1, d, z1, STREET, "flags_dark", seed=53, sand=0.3, step=2.0)
+        clip(x0, x1, STREET - 0.6, STREET, d, z1, sight=False)
 
         for side in (-1, 1):
             inner = side * 7.0
@@ -464,7 +465,7 @@ def garage():
         "date store", *STORE, 5.0, "pl_mud", ceil=3.8, inner="pl_mud", seed=83, wood="tb_green", ground=("grille", "vent", "door"),
         storeys=[], bay=3.1, damage=0.6, rough=0.14, open={
             "E": [door(19.5, 21.5, 2.7, 0.9)], "S": [door(-30, -27, 3.0), window(-23.2, -21.0, 1.05, 2.4, tag="mantle")],
-            "N": [door(-24, -22, 2.7, tag="bare court")]})
+            "N": [door(-24, -22, 2.7, tag="bare")]})
     Building("granary", -35, -32, 12, 23, 6.8, "pl_ochre", seed=85, wood="tb_bare", ground=("vent", "grille"),
              upper=("vent",), bay=2.8, storeys=[3.8], damage=0.55, rough=0.12)
 
@@ -483,7 +484,7 @@ def tea_and_bakery():
         "tea house", *TEA, 5.6, "pl_blue", ceil=3.8, inner="pl_mint", seed=91, wood="tb_deepblue", trim="stone_pale",
         ground=("shutter", "door", "grille"), storeys=[], bay=2.9, dado="pl_indigo", open={
             "N": [door(-3, -1, 2.7, 0.9)], "W": [door(21, 23, 2.7, 0.9)], "S": [door(-4, -2, 2.7, 0.9), window(-0.6, 1.2, 1.05, 2.4, tag="mantle")],
-            "E": [door(19, 21, 2.7, 0.9, tag="bare court"), window(26.2, 28.0, 1.05, 2.4, tag="mantle")]})
+            "E": [door(19, 21, 2.7, 0.9, tag="bare"), window(26.2, 28.0, 1.05, 2.4, tag="mantle")]})
     bx0, bx1, bz0, bz1 = BAKERY
     bak = Building(
         "bakery", *BAKERY, 4.9, "pl_ochre", ceil=3.7, inner="pl_chalk", seed=93, wood="tb_turquoise", ground=("shutter", "shop"),
@@ -517,7 +518,7 @@ def police():
 
     def inside():
         S.room_floor(a, c, d, e, "cement_tile", seed=101, sand=0.15)
-        partition("x", a, c, 16.15, WALK, up - 0.25, [door(26, 28.5, 2.7, y0=WALK)], "pl_grey", seed=102)
+        partition("x", a, c, 16.15, WALK, up - 0.25, [door(23.6, 26, 2.7, y0=WALK)], "pl_grey", seed=102)
         slab(a, c, d, e, up, 0.25, "cement_tile", "pl_chalk", [hole], seed=103, sand=0.12)
         joists(a, c, d, 15.85, up - 0.25, "x", 1.3)
         joists(a, c, 16.15, e, up - 0.25, "x", 1.3, holes=[hole])
@@ -588,9 +589,9 @@ def covers():
     cover("depot pier s", -38, -35, 12, 14, 3.0, "concrete")
     cover("school bus", 38, 40.6, -7, 1, 2.9, "metal")
     cover("generator hut", 33.2, 35.6, -11.6, -9, 2.6, "concrete")
-    cover("school bags", 35.2, 36.6, 4.7, 6.4, low, "dirt")
+    cover("school bags", 35.2, 36.6, 4.5, 6.4, low, "dirt")
     cover("school pier n", 35, 38.2, -14, -12, 3.0, "concrete")
-    cover("school pier s", 37.8, 41, 6, 8, 3.0, "concrete")
+    cover("school pier s", 35, 38.2, 6.4, 8.4, 3.0, "concrete")
     # The souk.
     cover("lane van", -38.4, -36, -19, -15, 2.4, "metal")
     cover("lane crates", -41, -39.2, -25.5, -23.5, 2.3)
@@ -611,8 +612,8 @@ def covers():
     cover("lane rubble", 39.4, 41, -15.5, -13.5, low, "concrete")
     # Spice store, tailors.
     cover("spice racks w", -5.8, -2.4, -33.4, -31.6, 2.3, y=WALK)
-    cover("spice racks e", 3.8, 6.4, -35.5, -30.6, 2.3, y=WALK)
-    cover("tailor racks", -2, 0.4, -20.5, -14.6, 2.2, y=WALK)
+    cover("spice racks e", 3.8, 6.4, -35.5, -29.9, 2.3, y=WALK)
+    cover("tailor racks", -2, 0.4, -20.5, -14.3, 2.2, y=WALK)
     # Hotel.
     cover("hotel desk", -25, -22.4, -24, -22, 2.2, y=WALK)
     cover("hotel lounge", -28, -25.5, -11, -9, 2.2, y=WALK)
@@ -659,7 +660,7 @@ def covers():
     cover("crossing post", 6, 8.6, 32.4, 36, 2.5, "concrete")
     cover("road car", 13.4, 15.8, 25, 28.4, 2.3, "metal")
     cover("road tanker", 19.5, 26, 27.6, 30, 2.8, "metal")
-    cover("road barricade", 31.6, 34.2, 28, 32, 2.4, "metal")
+    cover("road barricade", 31.6, 34.2, 27, 32, 2.4, "metal")
     cover("ramp van", 36.6, 39.1, 13.5, 17.5, 2.4, "metal")
     # The back lanes.
     cover("kiln", -7, -4.6, 13.2, 16, 2.4, "concrete")
@@ -706,17 +707,17 @@ SPAWN_AREAS = {
         "depot": [(-34.6, -1.0, 0), (-34.6, -3.2, 5), (-34.6, 1.2, -4), (-34.6, 3.4, -14), (-36.6, 0.1, 0), (-36.6, -2.2, 0),
                   (-36.6, 2.4, 0)],
         "hotel lane": [(-40.2, -29.6, 0), (-38.6, -29.4, 0), (-38.6, -31.0, 22), (-40.2, -33.8, 25), (-38.6, -32.8, 30),
-                       (-40.2, -31.4, 0), (-37.0, -31.4, 25)],
+                       (-40.2, -31.4, 0), (-36.3, -31.2, 30)],
         "depot ramp": [(-40.3, 21.9, 60), (-38.9, 22.2, 60), (-40.3, 23.6, 45), (-38.9, 24.0, 45), (-40.3, 25.4, 30),
                        (-38.9, 25.8, 40), (-40.3, 27.4, 15), (-38.8, 29.0, 0)],
     },
     1: {
         "school": [(37.3, -1.3, 180), (37.3, 0.8, 180), (37.3, -3.35, 180), (37.3, 2.85, 180), (35.6, 0.0, 180),
                    (35.6, -2.1, 180), (35.6, 2.1, 180)],
-        "school lane": [(40.2, -29.6, 160), (40.2, -31.2, 180), (40.2, -33.6, 180), (38.6, -32.0, 180), (38.6, -34.4, 180),
-                        (38.6, -30.2, 180), (40.2, -28.0, 150)],
-        "school ramp": [(40.3, 20.6, 130), (38.9, 20.2, 130), (37.4, 21.6, 130), (38.9, 21.7, 130), (40.3, 22.8, 135),
-                        (38.9, 23.2, 140), (40.3, 25.0, 150), (38.9, 26.2, 180)],
+        "school lane": [(40.2, -29.4, 135), (40.2, -31.2, 195), (40.2, -33.6, 180), (38.6, -32.2, 185), (38.6, -34.4, 180),
+                        (38.6, -30.2, 122), (40.2, -27.8, 100)],
+        "school ramp": [(40.3, 22.4, 130), (38.8, 22.4, 130), (37.3, 22.8, 100), (40.3, 23.8, 140), (38.8, 23.95, 140),
+                        (37.3, 24.4, 110), (40.3, 25.5, 170), (38.8, 26.2, 180)],
     },
 }
 
@@ -741,7 +742,7 @@ BOT_LANES = [
     ("Middle", [(-33, 0), (-29, -1), (-22, -0.4), (-18.6, -5.5), (-12.5, -8.1), (-8.6, -8.1), (-3.0, -3.4), (2.6, -3.0),
                 (3.4, 2.2), (8.6, 7.6), (12.4, 6.6), (18, 4.6), (22, 0.8), (28, 0.6), (34, -2)]),
     ("South", [(-34, 12), (-36, 15), (-36, 22), (-36.4, 26.5), (-31, 28.8), (-29, 25.4), (-20, 25.0), (-16, 28.0), (-10.8, 31), (-6, 31), (-2, 33.6), (3.6, 31),
-               (10, 30.4), (17, 28), (18, 26), (27, 26.4), (30, 27), (35, 27), (36, 20), (36, 10), (36.4, 5)]),
+               (10, 30.4), (17, 28), (18, 26), (27, 26.2), (30, 26), (35, 26), (36, 20), (37.4, 11), (39.6, 8), (39.0, 4)]),
 ]
 # Practice targets for offline play (Red's half): name, position, yaw, weapon, extra.
 TARGETS = [
@@ -777,23 +778,23 @@ REVERB_ROOMS = [
 # position and yaw: the only cover on the site itself.
 CHARGE_SITES = [
     ("SiteA", "A", (20.0, 1.7, -24.6), (5.0, 3.6, 5.6), (20.4, WALK, -25.4), 0.0),
-    ("SiteB", "B", (13.4, 1.6, 29.2), (7.0, 3.6, 5.4), (11.6, STREET, 29.6), 0.0),
+    ("SiteB", "B", (15.2, 1.6, 29.2), (7.0, 3.6, 5.4), (12.6, STREET, 29.6), 0.0),
 ]
 CHARGE_CRATE = ((1.16, 0.89, 0.76), 0.445)
 # Domination's flags (server: map_dom_points): name, letter, the circle's
 # floor centre, and radius.
 DOM_FLAGS = [
     ("FlagA", "A", (-24.0, STREET, -1.4), 3.2),
-    ("FlagB", "B", (-1.1, STREET, -4.4), 3.2),
+    ("FlagB", "B", (0.1, STREET, -4.4), 3.2),
     ("FlagC", "C", (26.0, STREET, 1.0), 3.2),
 ]
 # Hardpoint zones in rotation order: name, HUD label, centre, size. The first
 # is the courtyard, which both sides reach together; then the order swings
 # from half to half. The boxes reach 0.3 m under the floor.
 HARDPOINTS = [
-    ("P1_Courtyard", "Courtyard", (-1.1, 1.4, -3.8), (8.8, 3.4, 8.2)),
+    ("P1_Courtyard", "Courtyard", (0.4, 1.4, -3.8), (8.8, 3.4, 8.2)),
     ("P2_Bakery", "Bakery", (8.4, 1.6, 20.4), (12.0, 3.4, 8.2)),
-    ("P3_Tailors", "Tailors", (-6.1, 1.6, -16.6), (5.6, 3.4, 8.0)),
-    ("P4_LowerSouk", "Lower Souk", (15.1, 1.6, -31.7), (7.0, 3.8, 7.4)),
-    ("P5_SpiceStore", "Spice Store", (-9.7, 1.6, -32.0), (5.8, 3.4, 7.2)),
+    ("P3_Tailors", "Tailors", (-6.4, 1.6, -16.2), (5.0, 3.4, 8.0)),
+    ("P4_LowerSouk", "Lower Souk", (15.3, 1.6, -31.7), (6.8, 3.8, 7.4)),
+    ("P5_SpiceStore", "Spice Store", (-10.05, 1.6, -32.0), (6.3, 3.4, 7.2)),
 ]
