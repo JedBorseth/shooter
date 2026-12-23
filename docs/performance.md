@@ -41,10 +41,10 @@ So Medium's worst view costs about a quarter more than it did. Scaled to the old
 
 | Map | Low | Medium | High | Video memory (Low, Medium, High) |
 | --- | ---: | ---: | ---: | ---: |
-| Saffron | 13.3 (15.1) | 16.7 (18.1) | 26.9 (29.2) | 1376, 1677, 1749 MB |
-| Breakwater | 13.6 (14.8) | 18.0 (19.4) | 29.1 (31.7) | 2119, 2405, 2478 MB |
+| Saffron | 12.7 (14.6) | 16.2 (18.0) | 26.4 (28.7) | 1377, 1677, 1750 MB |
+| Breakwater | 13.2 (16.9) | 17.7 (19.5) | 30.6 (32.8) | 2130, 2416, 2489 MB |
 
-It draws about 530 calls against 709, and 3.2 million triangles against 1.2.
+It draws about 530 calls against 720, and 3.2 million triangles against 1.3.
 
 On the map before it, Medium's own full-screen passes were most of the frame on the reference card: glow 0.76 ms, SMAA 0.78 (FXAA would save 0.40), and fog 0.22.
 

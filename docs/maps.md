@@ -250,7 +250,7 @@ limits Breakwater is held to:
 | Rotations | 4.3, 6.7, 4.0, 4.0, 4.8 s | 3.9 to 9 s |
 | Hills nearer Blue / Red | 2 / 2, alternating | equal |
 | Site A, attackers / defenders | 9.5 / 5.4 s (lead 4.1) | lead 2.5 to 4.5 s |
-| Site B, attackers / defenders | 9.0 / 5.8 s (lead 3.2) | lead 2.5 to 4.5 s |
+| Site B, attackers / defenders | 9.1 / 5.9 s (lead 3.3) | lead 2.5 to 4.5 s |
 | Domination A, B, C (Blue) | 1.2, 5.6, 9.9 s | |
 | Domination A, B, C (Red) | 10.1, 5.7, 1.3 s | |
 | Head-glitches onto an objective | 0 | 0 |
