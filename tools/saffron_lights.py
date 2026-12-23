@@ -13,7 +13,7 @@ from slamcity_layout import light, place
 
 BULB = (1.0, 0.83, 0.62)
 # Whiter: it stands in for the light off a sunlit yard.
-DAY = (1.0, 0.92, 0.8)
+DAY = (1.0, 0.95, 0.87)
 TUBE = (0.86, 0.95, 1.0)
 UPPER = 3.8
 
@@ -59,11 +59,26 @@ def shade_lamps():
                 a = -w / 2 + w * (k + 0.5) / max(1, round(w / 1.8))
                 for s in (-1, 1):
                     dx, dz = (a, s * d * 0.3) if along else (s * d * 0.3, a)
-                    light((x0 + x1) / 2 + dx, y + h - 0.35, (z0 + z1) / 2 + dz, 0.9, BULB, 3.6)
+                    light((x0 + x1) / 2 + dx, y + h - 0.35, (z0 + z1) / 2 + dz, 2.2, BULB, 4.2)
+
+
+def fills():
+    """A weak light without shadows near each corner of a room, at the height
+    of a table: what reaches the backs of shelves and the sides of cupboards,
+    which the baker leaves black."""
+    import saffron_layout as L
+    for name, (x, y, z), (w, h, d), *_ in L.REVERB_ROOMS:
+        if name == "Courtyard":
+            continue
+        color = TUBE if name in ("Police", "PoliceUp", "Garage") else BULB
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                light(x + sx * (w / 2 - 1.2), y - h / 2 + 1.3, z + sz * (d / 2 - 1.2), 0.3, color, max(w, d) * 0.8, shadow=False)
 
 
 def build():
     shade_lamps()
+    fills()
     # Hotel: lobby, lounge, and the two rooms over them.
     for x, z, kind in ((-31.0, -20.5, "brass"), (-26.0, -26.0, "globe"), (-32.0, -8.0, "globe"), (-24.2, -13.0, "globe"), (-24.5, -7.0, "globe"),
                        (-24.0, -18.6, "globe"), (-32.6, -25.6, "globe"), (-30.6, -12.6, "brass")):
@@ -79,7 +94,7 @@ def build():
         batten(x, 6.9, z, energy=3.2)
     # The trades.
     for x, z in ((-7.0, -16.8), (-3.6, -19.4), (2.6, -15.4), (6.4, -17.6)):
-        pendant(x, 3.9, z, 0.75)
+        pendant(x, 3.9, z, 0.75, 3.8)
     for x, z in ((-10.6, -17.0), (11.0, -16.0)):
         pendant(x, 3.0, z, 0.35, 1.8, 5.5)
     for x, z in ((-10.6, -32.2), (-7.4, -30.0), (-1.6, -32.4), (2.0, -31.6), (8.0, -32.4)):

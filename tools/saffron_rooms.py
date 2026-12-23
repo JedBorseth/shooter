@@ -188,6 +188,13 @@ def lived_in(rect, y, n, seed, keep=()):
     place("saf_litter", (x0 + x1) / 2, y, (z0 + z1) / 2, 0.0, w=round(x1 - x0 - 0.8, 1), d=round(z1 - z0 - 0.8, 1), count=n, seed=seed)
 
 
+def radio(run, a, look="book_red", seed=0):
+    """A radio on a shelf, and where its sound comes from."""
+    run.put("saf_shelf_radio", a, 0.0, 1.62, look=look, seed=seed)
+    x, z = run.at(a, 0.1)
+    L.RADIOS.append((x, run.y + 1.7, z))
+
+
 def pipes(run, a, top, seed=0, foot=1.2):
     """A light switch, or a fuse box: conduit down a wall from the ceiling."""
     x, z = run.at(a, 0.0)
@@ -327,8 +334,8 @@ def hotel(b):
 def spice(b):
     x0, x1, z0, z1 = L.SPICE
     n = Run("N", z0 + T + 0.2)
-    shelves(n, -12.0, -6.4, 2.3, 0.4, "tb_dark", "spice", 1)
-    shelves(n, 1.0, 3.4, 2.3, 0.4, "tb_dark", "spice", 2)
+    shelves(n, -12.0, -6.4, 2.3, 0.4, "tb_bare", "spice", 1)
+    shelves(n, 1.0, 3.4, 2.3, 0.4, "tb_bare", "spice", 2)
     s = Run("S", z1 - T)
     s.put("saf_spice_sacks", -9.4, 0.5, seed=5, count=4, cols=4)
     s.clip(-10.5, -8.3, 0.0, 0.62, 0.0, 0.8)
@@ -339,7 +346,7 @@ def spice(b):
     w = Run("W", 0.3)
     w.put("saf_hanging_rugs", -30.2, 0.02, seed=3, w=2.4, count=2)
     e = Run("E", 0.0)
-    shelves(e, -31.8, -29.2, 2.2, 0.36, "tb_dark", "spice", 4)
+    shelves(e, -31.8, -29.2, 2.2, 0.36, "tb_bare", "spice", 4)
     fan(-3.0, -28.6, 3.95, 5)
     lived_in((x0 + T, x1, z0 + T, z1 - T), WALK, 18, 45)
     n.put("saf_wall_clock", -4.9, 0.0, 2.7)
@@ -364,6 +371,7 @@ def tailors(b):
     frame(s, -1.4, 1.8, 0.55, 0.8, "cl_plum")
     frame(s, 0.6, 1.75, 0.55, 0.8, "gl_teal")
     s.put("saf_wall_clock", -0.4, 0.0, 2.6)
+    radio(s, -0.4, "book_red", 1)
     pipes(s, -3.6, 3.5, 3)
     pipes(n, 5.2, 3.5, 4)
 
@@ -452,6 +460,7 @@ def garage(b):
     frame(w, 9.4, 1.8, 0.55, 0.8, "cl_red", "st_iron")
     frame(n, -30.4, 1.8, 0.55, 0.8, "gl_teal", "st_iron")
     s.put("saf_wall_clock", -26.2, 0.0, 2.6)
+    radio(s, -26.2, "tb_turquoise", 2)
     for run, p in ((s, -24.6), (n, -29.4), (east, 7.4)):
         pipes(run, p, 3.8, int(abs(p)))
 
@@ -535,6 +544,7 @@ def tea_house(b):
     lived_in((a, c, d, e), WALK, 26, 51)
     rug(-1.6, 1.4, 22.8, 24.4, WALK, "cl_teal", "cl_sand", 2)
     n.put("saf_wall_clock", -8.4, 0.0, 2.5)
+    radio(n, -8.4, "tb_pale", 3)
     frame(n, -5.6, 1.8, 0.5, 0.7, "cl_plum")
     frame(s, -10.2, 1.8, 0.5, 0.75, "cl_teal")
     frame(w, 27.6, 1.8, 0.5, 0.75, "cl_red")
@@ -558,6 +568,14 @@ def bakery(b):
     s.clip(7.2, 8.0, 0.0, 1.75, 0.1, 0.75, "metal")
     fan(8.6, 18.0, 3.65, 13)
     lived_in((x0 + 0.2, x1 - T, z0 + T, z1 - T), WALK, 16, 52)
+    # The oven's back and sides: tiled to the height of a sack, a shelf, prices.
+    for run, a0, a1 in ((Run("N", 22.4), 7.0, 9.6), (Run("E", 7.0), 20.8, 22.4), (Run("W", 9.6), 20.8, 22.4)):
+        run.box(a0, a1, 0.08, 1.12, 0.0, 0.02, "zellige", bevel=0.004)
+        run.box(a0 - 0.02, a1 + 0.02, 1.12, 1.18, 0.0, 0.05, "tb_walnut_h")
+        run.box(a0 - 0.02, a1 + 0.02, 0.0, 0.1, 0.0, 0.05, "stone_worn")
+    back = Run("N", 22.4)
+    frame(back, 7.75, 1.62, 0.5, 0.72, "cl_red")
+    back.put("saf_framed", 8.9, 0.0, 1.62, name="plate_menu", w=0.8, seed=6)
     s.put("saf_framed", 8.5, 0.0, 1.9, name="plate_menu", w=0.6, seed=4)
     n.put("saf_wall_clock", 10.8, 0.0, 2.5)
     frame(w, 21.8, 1.8, 0.5, 0.75, "cl_red")

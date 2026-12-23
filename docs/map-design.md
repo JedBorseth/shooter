@@ -220,6 +220,8 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
   `CAPTURE_VIEWS='name:x,y,z,heading,pitch[,fov];...'` (feet position in
   world metres; heading 0 faces -Z, 90 faces +X; positive pitch looks up; FOV
   vertical), and `CAPTURE_VIEWS_FILE` to reshoot a saved `views.json`.
+  `CAPTURE_SOLDIERS='team:x,y,z,heading;...'` stands soldiers of either
+  team in the scene, to judge how well an enemy reads there.
 - **Drive the editor.** `just agent-editor` and the editor's MCP bridge let an
   agent open a scene and render it from any eye
   ([editor-mcp.md](editor-mcp.md)).

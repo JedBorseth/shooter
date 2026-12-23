@@ -88,6 +88,11 @@ def _chunk_of(centre, part) -> str:
     if x < x0 + 0.5 or x > x1 - 0.5 or z < z0 + 0.5 or z > z1 - 0.5:
         return "far"
     if part.get("detail"):
+        # A chunk of detail takes one probe reading, at its middle: what lies in
+        # a room must not share it with the street outside.
+        for name, at, size, *_ in L.REVERB_ROOMS:
+            if name != "Courtyard" and all(abs(p - c) < s / 2 + 0.3 for p, c, s in zip(centre, at, size)):
+                return f"r_{name.lower()}_detail"
         return f"g{int((x - x0 + 6.0) // DETAIL_CELL)}_{int((z - z0 + 6.0) // DETAIL_CELL)}_detail"
     col = "w" if x < -14.0 else "e" if x > 14.0 else "c"
     row = "n" if z < 0.0 else "s"

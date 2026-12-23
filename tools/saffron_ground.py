@@ -221,7 +221,7 @@ def fallen():
                 a, f = rng.uniform(a0, a1), face + out * rng.triangular(0.15, 1.3, 0.3)
                 x, z = (a, f) if axis == "x" else (f, a)
                 if ground_at(x, z) and not blocked(x, z, 0.1):
-                    paper(x, z, rng.randrange(9999), rng.choice(("paper", "paper", "card", "card", "ledger")))
+                    paper(x, z, rng.randrange(9999), rng.choice(("paper", "paper", "card")))
     # Flyers dropped over the depot and the square an hour ago.
     for cx, cz, r, n in ((-28.6, 3.2, 2.0, 7), (-18.8, 5.4, 1.8, 7), (18.6, -5.6, 1.9, 7), (26.6, -3.2, 2.0, 7), (-6.0, 35.0, 1.6, 4), (-18.0, -27.0, 1.5, 4)):
         for _k in range(n):

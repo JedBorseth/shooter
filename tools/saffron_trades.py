@@ -473,7 +473,7 @@ def shelving(b, w=3.4, d=1.8, h=2.3, goods="spice", wood="tb_dark", double=True,
         k = 1 if coarse(b) else max(3, round(w / 0.24))
         for i in range(k):
             a = -w / 2 + w * i / k
-            box(b, a + 0.001, a + w / k - 0.001, 0.05, h - 0.05, 0.0, 0.022, wood, 0.003, m=m, tone=vary(r, 0.08) - 0.12, skip="b")
+            box(b, a + 0.001, a + w / k - 0.001, 0.05, h - 0.05, 0.0, 0.022, "tb_pale" if wood == "tb_bare" else wood, 0.003, m=m, tone=vary(r, 0.08), skip="b")
         for i in range(n + 1):
             x = -w / 2 + 0.02 + (w - 0.04) * i / n
             box(b, x - 0.02, x + 0.02, 0, h - 0.04, 0.0, depth, wood, 0.006, m=m, r=r, wear=0.8, tone=vary(r, 0.06))

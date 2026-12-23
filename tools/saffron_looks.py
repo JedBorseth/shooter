@@ -203,7 +203,7 @@ LOOKS: dict[str, dict] = {
     "cushion_teal": _t("canvas", 0.6, (0.12, 0.38, 0.40), grime=0.0),
     "cushion_saffron": _t("canvas", 0.6, (0.84, 0.52, 0.14), grime=0.0),
     "bed_linen": _t("canvas", 0.8, (0.86, 0.83, 0.76), grime=0.0),
-    "carpet_red": _t("canvas", 0.5, (0.60, 0.17, 0.12), rough=1.1, grime=0.0),
+    "carpet_red": _t("canvas", 0.5, (0.36, 0.12, 0.10), rough=1.1, grime=0.0),
     "velvet_red": _t("canvas", 0.5, (0.42, 0.06, 0.06), rough=1.1, grime=0.0),
     "wicker": _t("saf_wicker", 0.35, (0.72, 0.52, 0.30), grime=0.0),
     "wicker_dark": _t("saf_wicker", 0.35, (0.46, 0.30, 0.17), grime=0.0),

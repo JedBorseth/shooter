@@ -585,7 +585,7 @@ def cinema():
 
 def garage():
     b = Building(
-        "garage", *GARAGE, 5.4, "pl_grey", ceil=4.1, inner="pl_grey", seed=81, wood="tb_blue", ground=("grille", "vent"),
+        "garage", *GARAGE, 5.4, "pl_grey", ceil=4.1, inner="pl_chalk", seed=81, wood="tb_blue", ground=("grille", "vent"),
         storeys=[], bay=3.0, dado="pl_blue", damage=0.45, open={
             "N": [door(-28.4, -25, 3.1)], "E": [door(9, 11, 2.7)], "W": [door(9, 11, 2.7)],
             "S": [door(-24, -22, 2.7, tag="bare")]})
@@ -636,7 +636,7 @@ def police():
     x0, x1, z0, z1 = POLICE
     up = UPPER
     b = Building(
-        "police", *POLICE, 8.0, "pl_sand", ceil=6.9, inner="pl_grey", seed=101, wood="tb_blue", trim="stone_pale",
+        "police", *POLICE, 8.0, "pl_sand", ceil=6.9, inner="pl_chalk", seed=101, wood="tb_blue", trim="stone_pale",
         dado="pl_blue", roof_y=7.25, bay=2.7, ground=("grille",), upper=("grille", "shutter"), storeys=[up], shape="flat", stones="pale",
         quoins="pale", vigas=False, surrounds=("stone", "band"), open={
             "N": [door(29, 31, 2.7), window(22, 25.5, 1.05, 2.5, tag="mantle"),
@@ -723,7 +723,7 @@ def covers():
     cover("depot pier n", -41, -37.8, -8, -6, 3.0, "concrete")
     cover("depot pier s", -38, -35, 12, 14, 3.0, "concrete")
     cover("school bus", 38, 40.6, -7, 1, 2.9, "metal")
-    cover("generator hut", 33.2, 35.6, -11.6, -9, 2.6, "concrete")
+    cover("generator hut", 35.0, 36.7, -11.6, -9, 2.6, "concrete")
     cover("school bags", 35.2, 36.6, 4.5, 6.4, low, "dirt")
     cover("school pier n", 35, 38.2, -14, -12, 3.0, "concrete")
     cover("school pier s", 35, 38.2, 6.4, 8.4, 3.0, "concrete")
@@ -832,6 +832,7 @@ def build():
     import saffron_dressing
     import saffron_ground
     import saffron_lights
+    import saffron_marks
     import saffron_outside
     import saffron_rooms
     saffron_dressing.build()
@@ -839,6 +840,7 @@ def build():
     saffron_ground.build()
     saffron_lights.build()
     saffron_outside.build()
+    saffron_marks.build()
 
 
 # --- Markers ---------------------------------------------------------------------------
@@ -915,6 +917,27 @@ REVERB_ROOMS = [
     ("Bakery", (8.2, 2.0, 20.5), (12.4, 3.5, 8.0), 0.38, 0.45, 0.24, 11.0),
     ("Courtyard", (0.0, 3.6, -0.5), (21.0, 7.4, 22.0), 0.6, 0.25, 0.14, 24.0),
 ]
+RADIOS = []
+# The air in them, where it is not the plastered room's (docs/audio.md): tiled
+# shops, and the courtyard, which is open to the sky.
+_TILED = {"bed": '"town_tile"'}
+AIR = {"SpiceW": _TILED, "SpiceE": _TILED, "TeaHouse": _TILED, "Bakery": _TILED, "Foyer": _TILED,
+       "Courtyard": {"bed": '"town_courtyard"', "outdoor": "true"}}
+
+
+def sound_points():
+    """(kind, position) of what still sounds: a radio left on, cloth in the
+    wind over the stalls, flies on the fruit and the bins."""
+    points = [("radio", at) for at in RADIOS]
+    for name, ((x0, x1, z0, z1), h, _surface, y) in COVER.items():
+        at = ((x0 + x1) / 2, (z0 + z1) / 2)
+        if name in ("rug stall", "cloth stall", "pottery stall", "basket stall", "tea kiosk", "ticket kiosk", "poster kiosk"):
+            points.append(("awning", (at[0], y + h, at[1])))
+        elif name in ("fruit stall a", "fruit stall b", "melon stall", "alley bins", "east bins"):
+            points.append(("flies", (at[0], y + 1.0, at[1])))
+    return points
+
+
 # Search and Destroy's charge sites (server: map_charge_sites): the attackers
 # (Blue) come from the west, the defenders (Red) from the east. Each: name,
 # label, the plant zone's centre and size, and the marker crate's feet

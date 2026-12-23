@@ -435,11 +435,23 @@ def _roomy(p, r=0.22):
     return all(clear((x + a, y, z + c), (x - a + 1e-3, y, z - c + 1e-3)) for a, c in ((r, 0), (0, r), (r, r), (r, -r)))
 
 
+def _same(value):
+    """`value` with its floats rounded, so the last bit of a sine, which differs
+    between macOS and Linux, does not change a hash."""
+    if isinstance(value, float):
+        return round(value, 5) + 0.0
+    if isinstance(value, dict):
+        return {k: _same(v) for k, v in value.items()}
+    if isinstance(value, (str, int, bool, type(None))):
+        return value
+    return [_same(v) for v in value]
+
+
 def layout_hash() -> str:
     """A hash of everything the scene takes from the layout but the meshes."""
     data = [L.COLLIDERS, L.MOVE_CLIPS, L.spawn_marks(0), L.spawn_marks(1), L.FLAGS, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.REVERB_ROOMS,
             L.EFFECTS, L.CHARGE_SITES, L.CHARGE_CRATE, L.DOM_FLAGS, L.PROPS, L.DECALS, L.LIGHTS]
-    blob = json.dumps(data, sort_keys=True, default=list, separators=(",", ":"))
+    blob = json.dumps(_same(data), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
@@ -456,7 +468,7 @@ def mesh_hash() -> str:
     """A hash of everything city.gltf is built from: the layout's parts and
     placed models, and the model, look, and builder sources."""
     tools = Path(__file__).resolve().parent
-    data = json.dumps([L.PARTS, L.PLACED], sort_keys=True, default=list, separators=(",", ":"))
+    data = json.dumps(_same([L.PARTS, L.PLACED]), sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(data.encode())
     for name in SOURCES:
         if (tools / name).exists():

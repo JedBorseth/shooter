@@ -129,7 +129,7 @@ def fill(s, model, side=1, **params):
     place(model, s.cx, s.y, s.cz, s.yaw(side), w=round(s.length, 2), d=round(s.depth, 2), h=round(s.h, 2), **params)
 
 
-def shelving(name, goods="spice", wood="tb_dark", seed=0):
+def shelving(name, goods="spice", wood="tb_bare", seed=0):
     """Two-sided shelves back to back on a boarded wall, sacks at their feet."""
     s = Set(name)
     hl, hd = s.length / 2, s.depth / 2

@@ -41,7 +41,7 @@ T(-36.5, 2, "BLUE\nSPAWN", color="#1d4ed8")
 # ---- Red spawn: the school yard, east --------------------------------------------------
 S(32, 41, -12, 6)
 B(38, 40.6, -7, 1)                           # bus shelter / wall
-B(33.2, 35.6, -11.6, -9)                     # generator hut
+B(35.0, 36.7, -11.6, -9)                     # generator hut
 L(33.2, 34.6, 3.4, 5.4)
 B(35, 38.2, -14, -12); B(37.8, 41, 6, 8)          # gate piers
 T(36.5, -2, "RED\nSPAWN", color="#b91c1c")

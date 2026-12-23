@@ -40,7 +40,7 @@ keep=(project.godot default_bus_layout.tres)
 for file in "${keep[@]}"; do
 	cp "$file" "$repo/.bake-keep-$(basename "$file")"
 done
-BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | grep -E "lightmap baker" || true
+BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | grep -E "lightmap baker|[Cc]ommand [Bb]uffer|GPU (Timeout|Hang|Error)" || true
 for file in "${keep[@]}"; do
 	mv "$repo/.bake-keep-$(basename "$file")" "$file"
 done

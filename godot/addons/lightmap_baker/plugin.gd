@@ -6,6 +6,17 @@ extends EditorPlugin
 ## button, saves the scene, and quits. Without the variable it does nothing.
 ## Run it through tools/bake_lightmaps.sh, which needs a GPU (or Xvfb with one).
 
+const BAKE_SETTINGS := "rendering/lightmapping/bake_performance/"
+## macOS ends a GPU job that runs too long, and the light of that piece of the
+## lightmap is lost without an error: with 250 lamps, whole 512-pixel squares
+## came out almost black. Smaller jobs give the same light. (Not saved to
+## project.godot: tools/bake_lightmaps.sh puts that back.)
+const SMALL_STEPS := {
+	"region_size": 128,
+	"max_rays_per_pass": 8,
+	"max_rays_per_probe_pass": 16,
+}
+
 
 func _enter_tree() -> void:
 	var scenes := OS.get_environment("BAKE_LIGHTMAPS")
@@ -97,6 +108,9 @@ func _bake(path: String) -> bool:
 	if button == null:
 		push_error("lightmap baker: no Bake Lightmaps button")
 		return false
+	if OS.get_name() == "macOS":
+		for setting: String in SMALL_STEPS:
+			ProjectSettings.set_setting(BAKE_SETTINGS + setting, SMALL_STEPS[setting])
 	var started := Time.get_ticks_msec()
 	var before := _texture_count(lightmap)
 	button.pressed.emit()

@@ -283,6 +283,7 @@ map; `saffron_masonry.py` (walls with holes, arches, domes, stairs),
 `saffron_facades.py`, `saffron_dressing.py` (cover, stalls, canvas),
 `saffron_fittings.py` (furniture and vehicles that are cover),
 `saffron_rooms.py`, `saffron_ground.py` (kerbs, sand, rubble, paper),
+`saffron_marks.py` (shrapnel, scorch, and tyre decals, weeds),
 `saffron_outside.py` (signs, roofs, wires, plants, the far town), and
 `saffron_lights.py` fill it. `tools/build_saffron_city.py` builds
 `godot/assets/maps/saffron/city.gltf` in Blender; `tools/build_saffron.py`

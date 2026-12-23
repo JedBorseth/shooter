@@ -65,13 +65,15 @@ nodes: list[str] = []
 subs: list[str] = []
 
 
-def node(name, type_, parent, props=None, instance=None):
+def node(name, type_, parent, props=None, instance=None, groups=()):
     head = f'[node name="{name}"'
     if type_:
         head += f' type="{type_}"'
     head += f' parent="{parent}"'
     if instance:
         head += f' instance=ExtResource("{instance}")'
+    if groups:
+        head += " groups=[" + ", ".join(f'"{g}"' for g in groups) + "]"
     head += "]"
     lines = [head] + [f"{k} = {v}" for k, v in (props or {}).items()]
     nodes.append("\n".join(lines))
@@ -172,9 +174,9 @@ for i, d in enumerate(L.DECALS):
         p["rotation"] = vec(d["pitch"], d["yaw"], 0)
     p["size"] = vec(*d["size"])
     p["texture_albedo"] = f'ExtResource("d_{d["texture"]}_albedo")'
-    p["texture_normal"] = f'ExtResource("d_{d["texture"]}_normal")'
-    if (repo / f"godot/assets/textures/decals/{d['texture']}_orm.png").exists():
-        p["texture_orm"] = f'ExtResource("d_{d["texture"]}_orm")'
+    for kind in ("normal", "orm"):
+        if (repo / f"godot/assets/textures/decals/{d['texture']}_{kind}.png").exists():
+            p[f"texture_{kind}"] = f'ExtResource("d_{d["texture"]}_{kind}")'
     p["modulate"] = "Color(%s)" % ", ".join(f(c) for c in d["modulate"])
     p["normal_fade"] = "0.3"
     p["cull_mask"] = "1"
@@ -283,15 +285,18 @@ node("ReverbZones", "Node3D", ".")
 def reverb_zone(name, pos, size, room, damping, wet, predelay):
     node(name, "ReverbZone", "ReverbZones", {
         "position": vec(*pos), "size": vec(*size), "room_size": f(room),
-        "damping": f(damping), "wet": f(wet), "predelay_ms": f(predelay)})
+        "damping": f(damping), "wet": f(wet), "predelay_ms": f(predelay), **L.AIR.get(name, {})})
 
 
 for name, pos, size, *settings in L.REVERB_ROOMS:
     reverb_zone(name, pos, size, *settings)
 
-# Ambience (rust/game/src/ambience.rs): the day bed outside (wind),
-# room tone in the reverb zones.
-node("Soundscape", "Soundscape", ".", {"outdoor": '"day"', "outdoor_db": f(-15.0), "indoor_db": f(-14.0)})
+# Ambience (rust/game/src/ambience.rs): a border town just after everyone left,
+# and what still sounds in it, each where that thing stands.
+node("Soundscape", "Soundscape", ".", {"preset": '"town"'})
+node("AmbientPoints", "Node3D", ".")
+for i, (kind, pos) in enumerate(L.sound_points()):
+    node(f"{kind.title()}{i}", "Marker3D", "AmbientPoints", {"position": vec(*pos)}, groups=(f"sound_{kind}",))
 
 # The player, HUD, and pause menu.
 node("Player", None, ".", {"position": vec(x0, 0.05, z0), "rotation": vec(0, -PI / 2, 0)}, instance="1_player")

@@ -580,6 +580,28 @@ def wall_clock(b, rad=0.19, seed=0):
         box(b, -0.006, 0.006, -0.02, ln, 0.047, 0.05, "v_dark", 0.0, m=move(roll=a), detail=True)
 
 
+@saf(dust=0.2, dirt=0.0, ground=False, ao=0.25)
+def shelf_radio(b, look="book_red", seed=0):
+    """A transistor radio still playing on a bracket shelf, its aerial up.
+    Origin: the shelf's top, on the wall."""
+    r = rng("radio", seed)
+    box(b, -0.24, 0.24, -0.022, 0.0, 0.002, 0.19, "tb_walnut", 0.004, r=r, wear=0.8)
+    for s in (-1, 1):
+        box(b, s * 0.17 - 0.012, s * 0.17 + 0.012, -0.14, -0.022, 0.002, 0.022, "st_iron", 0.003)
+        pipe(b, [(s * 0.17, -0.13, 0.016), (s * 0.17, -0.026, 0.15)], 0.007, "st_iron", 6)
+    m = move(0, 0, 0.1, yaw=r.uniform(-0.15, 0.15))
+    box(b, -0.165, 0.165, 0.004, 0.19, -0.045, 0.045, look, 0.016, m=m, r=r, wear=0.6)
+    box(b, -0.15, 0.155, 0.018, 0.176, 0.044, 0.05, "tb_white", 0.004, m=m)
+    for k in range(9):
+        box(b, -0.138 + k * 0.018, -0.128 + k * 0.018, 0.034, 0.16, 0.049, 0.054, "v_dark", 0.0, m=m, detail=True)
+    box(b, 0.04, 0.142, 0.12, 0.158, 0.049, 0.054, "gl_saffron", 0.0, m=m, detail=True)
+    box(b, 0.085, 0.088, 0.12, 0.158, 0.053, 0.056, "book_red", 0.0, m=m, detail=True)
+    for x in (0.062, 0.12):
+        lathe(b, [(0.02, 0.0), (0.02, 0.016), (0.016, 0.02), (0.0001, 0.02)], "v_chrome", 10, m=m @ move(x, 0.065, 0.049, pitch=PI / 2))
+    pipe(b, [(-0.14, 0.19, 0), (-0.13, 0.235, 0), (0.13, 0.235, 0), (0.14, 0.19, 0)], 0.007, "v_chrome", 6, m=m)
+    pipe(b, [(0.13, 0.19, -0.03), (0.21, 0.62, -0.04)], 0.0035, "v_chrome", 5, m=m)
+
+
 @saf(dust=0.0, dirt=0.0, ground=False, ao=0.0, drift=0.02)
 def wall_paint(b, name="paint_tyres", w=2.6, seed=0):
     """Letters painted or sprayed straight on a wall or a shutter. `name`:

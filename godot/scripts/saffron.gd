@@ -18,6 +18,28 @@ var _respawning := false
 func _ready() -> void:
 	_use_shadow_proxies()
 	_quiet_small_props()
+	get_tree().node_added.connect(_light_by_probes)
+	for node in find_children("*", "MeshInstance3D", true, false):
+		_light_by_probes(node)
+
+
+func _exit_tree() -> void:
+	get_tree().node_added.disconnect(_light_by_probes)
+
+
+## Soldiers and the first-person gun are imported without baked light, so they
+## take the open sky's, and stood pale blue in a warm room. Here they take it
+## from the lightmap's probes, which stand in every room (tools/build_saffron.py).
+func _light_by_probes(node: Node) -> void:
+	var mesh := node as MeshInstance3D
+	if mesh == null or mesh.gi_mode != GeometryInstance3D.GI_MODE_DISABLED or mesh.get_script():
+		return
+	var above := mesh.get_parent()
+	while above != null and above != self:
+		if above is SoldierRig or above is FpsPlayer:
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+			return
+		above = above.get_parent()
 
 
 ## The map's meshes (tools/build_saffron_city.py) come with a shadow-only
