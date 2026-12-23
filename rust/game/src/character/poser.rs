@@ -546,6 +546,10 @@ impl HandShape {
     }
 }
 
+/// The furthest a planted hand bends from its forearm, in radians (45
+/// degrees; a wrist's limit is about 70).
+const PLANTED_BEND: f32 = std::f32::consts::FRAC_PI_4;
+
 /// Where the grip sits in each hand's bone space (from the wrist).
 const RIGHT_PALM: Vector3 = to_godot(carry::RIGHT_PALM);
 const LEFT_PALM: Vector3 = to_godot(carry::LEFT_PALM);
@@ -656,6 +660,9 @@ pub struct PoseInput {
     pub knife_at: Transform3D,
     /// What the support hand takes when it leaves the weapon.
     pub held: Held,
+    /// Where the support elbow bends toward with the hand planted
+    /// ([`Held::Plant`]), in the weapon's space.
+    pub plant_pole: Vector3,
     /// The support hand leaves the weapon by this much (0..1) to throw a
     /// grenade, which is at `grenade_at` (weapon space) while
     /// `grenade_in_hand`, with its pin in while `grenade_pinned`.
@@ -1035,6 +1042,12 @@ impl SoldierPoser {
                 left_target.origin.lerp(hand.origin, knife),
             );
         }
+        let planted = if input.held == Held::Plant {
+            knife
+        } else {
+            0.0
+        };
+        left_pole = left_pole.lerp(weapon_skel * input.plant_pole, planted);
         if grenade > 0.0 {
             let hand = weapon_skel * crate::grenade_hold::hand_for(input.grenade_at);
             let rotation = left_target
@@ -1069,6 +1082,21 @@ impl SoldierPoser {
             left_target.origin,
             weight * (1.0 - input.arm_loose[1].clamp(0.0, 1.0)),
         );
+        if planted > 0.0 {
+            // The hand follows the forearm onto the ground, bent back at the
+            // wrist no further than one leaning on it.
+            let at = |b: usize| skel.get_bone_global_pose(bone(b)).origin;
+            let chain = Chain {
+                root: at(Bone::LEFT_UPPER_ARM),
+                mid: at(Bone::LEFT_LOWER_ARM),
+                end: at(Bone::LEFT_HAND),
+            };
+            let arm = ik::solve_two_bone(chain, left_target.origin, left_pole);
+            let eased = ik::ease_wrist(left_target.basis, arm.end - arm.mid, PLANTED_BEND);
+            let rotation = left_target.basis.get_quaternion();
+            left_target.basis =
+                Basis::from_quaternion(rotation.slerp(eased.get_quaternion(), planted));
+        }
         self.place_hand(
             skel,
             [

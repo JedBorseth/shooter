@@ -9,7 +9,8 @@ extends SceneTree
 ## Frame strips as well (needs a GPU and a display or Xvfb): set FRAMES_DIR,
 ## and optionally SCENARIOS (for example `spray_ads,reload_m4`) to run only
 ## some scenarios. Every frame of each scenario is saved as a PNG, or every
-## Nth with FRAME_EVERY=N.
+## Nth with FRAME_EVERY=N. SCENARIOS also takes the ones any weapon can play
+## (`_any_weapon`), for example `reload_jump_ak47`.
 
 const SCENARIOS := [
 	"ads_m4",
@@ -154,7 +155,10 @@ func _run() -> void:
 		scenarios = Array(only.split(","))
 	for scenario: String in scenarios:
 		await _start(scenario)
-		await call("_scenario_" + scenario)
+		if has_method("_scenario_" + scenario):
+			await call("_scenario_" + scenario)
+		else:
+			await _any_weapon(scenario)
 		_release_all()
 	_scenario = ""
 	_file.close()
@@ -602,6 +606,22 @@ func _scenario_reload_fire_m4() -> void:
 	Input.action_release("fire")
 	_mark("release")
 	await _sixtieths(40)
+
+
+## A scenario any weapon can play, named with the weapon's key:
+## `reload_jump_<weapon>`, `reload_ads_<weapon>`, or `crawl_<weapon>`.
+func _any_weapon(scenario: String) -> void:
+	if scenario.begins_with("reload_jump"):
+		await _reload(false, false, 1)
+		for i in 5:
+			await _hold("jump", 2, "jump")
+			await _sixtieths(33)
+	elif scenario.begins_with("reload_ads"):
+		await _reload(false, true, 170)
+	elif scenario.begins_with("crawl"):
+		await _crawl()
+	else:
+		push_error("no scenario %s" % scenario)
 
 
 ## Down to prone, then the low crawl forward at the hip: the weapon rolls on

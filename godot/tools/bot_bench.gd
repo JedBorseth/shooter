@@ -158,6 +158,9 @@ func _summarize(results: Array) -> PackedStringArray:
 		var kills := []
 		var ratios := []
 		var captures := 0
+		var shots := 0
+		var hits := 0
+		var headshots := 0
 		var tactics := {}
 		for r in group:
 			margin += absf(float(r.scores[0]) - float(r.scores[1]))
@@ -165,6 +168,9 @@ func _summarize(results: Array) -> PackedStringArray:
 				kills.append(float(p.kills))
 				ratios.append(float(p.kills) / maxf(float(p.deaths), 1.0))
 				captures += int(p.captures)
+				shots += int(p.shots)
+				hits += int(p.hits)
+				headshots += int(p.headshots)
 			for t in r.tactics:
 				tactics[t] = int(tactics.get(t, 0)) + int(r.tactics[t])
 		var line := (
@@ -182,6 +188,14 @@ func _summarize(results: Array) -> PackedStringArray:
 				int(kills.max()) if kills.size() else 0,
 				_sd(ratios),
 				captures
+			]
+		)
+		line += (
+			", accuracy %.0f%% of %d shots, headshots %.0f%% of kills"
+			% [
+				100.0 * hits / maxf(shots, 1.0),
+				shots,
+				100.0 * headshots / maxf(_mean(kills) * kills.size(), 1.0)
 			]
 		)
 		line += _objective_line(group)

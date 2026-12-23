@@ -154,6 +154,11 @@ zoom slightly; it never moves the centre.
   cycle, but not a switch. The aimed amount is eased (`ads_ease`), and the
   spread, kick scale, sway, zoom, move speed, and weapon model all follow the
   same curve.
+- Reloading while aimed keeps the weapon on the target, as Modern Warfare
+  (2019) does ("the weapon stays on the target"): it settles a little lower and
+  farther out and works the magazine there, with a third of the hip reload's
+  turn (`viewmodel::aimed_reload`). The full hip reload played from the sights
+  swung the receiver through the player's eye.
 - A magazine reload takes `time` (tactical) or `empty_time` (empty, which ends
   with the bolt release or charge). Its rounds count at `mag_in` seconds, when
   the fresh magazine seats; a reload cut short after that keeps them. A
@@ -546,4 +551,11 @@ To review them, `godot/tests/capture_weapon_feel.gd` has a scenario for each
 (among them `first_raise`, `first_raise_bolt`, `first_raise_pump`, `throw`,
 `throw_quick`, `slide`, `crouch`, `crawl`, `vault`, `mantle`, `hit`, a
 `reload_*` for every gun, and `inspect_*`), and `tools/plot_weapon_feel.py`
-plots the traces against reference bands.
+plots the traces against reference bands. `reload_jump_<weapon>`,
+`reload_ads_<weapon>`, and `crawl_<weapon>` play those for any weapon.
+
+`godot/tests/viewmodel_clip_test.gd` keeps the weapon and arms out of the
+player's eye (nothing on screen nearer than the near plane, which would cut it
+open) and the support wrist from folding. `viewmodel_clip_audit.gd` measures the
+same for every weapon in seventeen situations; run it after changing a
+first-person pose.

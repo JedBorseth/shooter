@@ -1586,6 +1586,7 @@ impl SoldierRig {
             knife: knife.0,
             knife_at: knife.1,
             held: super::poser::Held::Knife,
+            plant_pole: Vector3::ZERO,
             grenade: throw.map_or(0.0, |(pose, _)| pose.blend),
             grenade_at: throw.map_or(Transform3D::IDENTITY, |(_, at)| at),
             grenade_in_hand: throw.is_some_and(|(pose, _)| pose.in_hand),

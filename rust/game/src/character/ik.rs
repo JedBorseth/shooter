@@ -114,6 +114,24 @@ pub fn solve_two_bone(chain: Chain, target: Vector3, pole: Vector3) -> TwoBoneSo
     }
 }
 
+/// A hand's `basis` (+Y along its fingers) turned the short way toward its
+/// `forearm`'s direction until the wrist bends no more than `most` radians.
+pub fn ease_wrist(basis: Basis, forearm: Vector3, most: f32) -> Basis {
+    let fingers = basis.col_b().normalized();
+    let Some(along) = forearm.try_normalized() else {
+        return basis;
+    };
+    let bend = fingers.angle_to(along);
+    if bend <= most {
+        return basis;
+    }
+    let Some(axis) = fingers.cross(along).try_normalized() else {
+        return basis;
+    };
+    let turn = Quaternion::from_axis_angle(axis, bend - most);
+    Basis::from_quaternion(turn) * basis
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +162,20 @@ mod tests {
             rotation_between(Vector3::ZERO, Vector3::UP),
             Quaternion::IDENTITY
         );
+    }
+
+    #[test]
+    fn a_wrist_bends_only_so_far() {
+        let hand = basis_from_y_z(Vector3::FORWARD, Vector3::DOWN);
+        let most = 0.8;
+        // The forearm straight up under a flat hand: a right angle.
+        let eased = ease_wrist(hand, Vector3::UP, most);
+        assert!((eased.col_b().angle_to(Vector3::UP) - most).abs() < 1e-3);
+        assert!((eased.determinant() - 1.0).abs() < 1e-3);
+        // Within the limit it is left alone.
+        let near = Vector3::new(0.0, 0.3, -1.0);
+        assert_eq!(ease_wrist(hand, near, most), hand);
+        assert_eq!(ease_wrist(hand, Vector3::ZERO, most), hand);
     }
 
     #[test]

@@ -30,6 +30,16 @@ pub struct SkillParams {
     pub aim_error: f32,
     /// How fast that error shrinks while the bot keeps watching (per second).
     pub error_decay: f32,
+    /// How far a settled aim still wanders off a target standing still, in
+    /// metres at the target, whatever the range ([`Engagement::aim_off`]).
+    pub wander: f32,
+    /// The same, as an angle (radians): what makes far targets hard to hit.
+    pub sway: f32,
+    /// How much further it wanders for each m/s the target moves across the
+    /// line of fire, in metres.
+    pub tracking: f32,
+    /// How far off the bot makes out an enemy, in metres.
+    pub sight_range: f32,
     /// Chance of aiming at the head instead of the chest, per engagement.
     pub head_chance: f32,
     /// Fire only when the aim is within this many radians of the target.
@@ -70,43 +80,58 @@ impl Skill {
     pub fn params(self) -> SkillParams {
         let deg = f32::to_radians;
         match self {
+            // Black Ops 2's Recruit reacts in 1.2 to 1.6 s.
             Skill::Easy => SkillParams {
-                reaction: 0.65,
-                turn_rate: deg(170.0),
-                aim_error: deg(7.0),
-                error_decay: 1.2,
+                reaction: 1.2,
+                turn_rate: deg(110.0),
+                aim_error: deg(10.0),
+                error_decay: 0.9,
+                wander: 0.7,
+                sway: deg(1.6),
+                tracking: 0.14,
+                sight_range: 25.0,
                 head_chance: 0.0,
-                fire_cone: deg(3.5),
+                fire_cone: deg(5.0),
                 burst: 0.3,
-                burst_pause: 0.45,
-                fov: deg(90.0),
+                burst_pause: 0.8,
+                fov: deg(70.0),
                 // Black Ops 2's Recruits throw nothing (`bot_AllowGrenades 0`).
                 grenade_chance: 0.0,
                 cook_margin: None,
             },
+            // Its Regular, in 0.6 to 0.8 s.
             Skill::Normal => SkillParams {
-                reaction: 0.4,
-                turn_rate: deg(280.0),
-                aim_error: deg(5.0),
-                error_decay: 2.0,
-                head_chance: 0.15,
-                fire_cone: deg(2.5),
-                burst: 0.45,
-                burst_pause: 0.3,
-                fov: deg(110.0),
+                reaction: 0.8,
+                turn_rate: deg(140.0),
+                aim_error: deg(8.5),
+                error_decay: 1.1,
+                wander: 0.55,
+                sway: deg(1.2),
+                tracking: 0.11,
+                sight_range: 32.0,
+                head_chance: 0.0,
+                fire_cone: deg(4.0),
+                burst: 0.35,
+                burst_pause: 0.6,
+                fov: deg(85.0),
                 grenade_chance: 0.2,
                 cook_margin: Some(0.2),
             },
+            // Its Hardened, in 0.4 to 0.7 s.
             Skill::Hard => SkillParams {
-                reaction: 0.25,
-                turn_rate: deg(420.0),
-                aim_error: deg(3.5),
-                error_decay: 3.2,
-                head_chance: 0.35,
-                fire_cone: deg(1.8),
-                burst: 0.6,
-                burst_pause: 0.2,
-                fov: deg(120.0),
+                reaction: 0.6,
+                turn_rate: deg(180.0),
+                aim_error: deg(7.0),
+                error_decay: 1.4,
+                wander: 0.5,
+                sway: deg(0.9),
+                tracking: 0.08,
+                sight_range: 40.0,
+                head_chance: 0.1,
+                fire_cone: deg(3.5),
+                burst: 0.45,
+                burst_pause: 0.45,
+                fov: deg(100.0),
                 grenade_chance: 0.3,
                 cook_margin: Some(0.05),
             },
@@ -149,6 +174,12 @@ pub fn wish_toward(yaw: f32, direction: Vec3) -> Vec2 {
 
 /// Seconds a bot goes for the head before it settles on the chest.
 const HEAD_SECONDS: f32 = 1.5;
+/// Targets crossing faster than this (m/s) are no harder to track: about a
+/// sprint.
+const MOST_ACROSS: f32 = 7.0;
+/// Inside this distance (metres) the aim wanders no wider: at arm's length
+/// nobody swings off a target by half a turn.
+const NEAREST_AIM: f32 = 3.0;
 /// Seconds into a fight a drop-shotting bot gets back up.
 const PRONE_SECONDS: f32 = 3.0;
 
@@ -159,10 +190,13 @@ pub struct Engagement {
     /// Seconds the target has been in sight.
     pub seen_for: f32,
     /// Where the aim is off by, in radians (yaw, pitch); shrinks over time.
+    /// The aim still wanders once it is gone ([`Engagement::aim_off`]).
     pub error: Vec2,
     pub aim_head: bool,
     /// A uniform random number for this fight's other choices ([`knifes`]).
     pub roll: f32,
+    /// Picks the way this fight's aim wanders.
+    seed: u32,
 }
 
 impl Engagement {
@@ -179,12 +213,32 @@ impl Engagement {
             error,
             aim_head: rng::unit(seed, 2) < skill.head_chance,
             roll: rng::unit(seed, 3),
+            seed,
         }
     }
 
     pub fn update(&mut self, skill: &SkillParams, dt: f32) {
         self.seen_for += dt;
         self.error *= fmath::exp(-skill.error_decay * dt);
+    }
+
+    /// How far off the target the aim is now, in radians (yaw, pitch), at a
+    /// target `distance` metres away moving at `across` m/s across the line
+    /// of fire: the first sight's error, and a wander that never settles. A
+    /// person's aim hunts round a target and trails one that moves; without
+    /// this a bot that had watched for a second or two never missed. Black
+    /// Ops 2's bots do it by starting their aim over whenever the target has
+    /// moved 15 units (`bot_update_aim`'s caller in `_bot_combat.gsc`).
+    pub fn aim_off(&self, skill: &SkillParams, distance: f32, across: f32) -> Vec2 {
+        let phase = |k: u32| rng::unit(self.seed, k) * std::f32::consts::TAU;
+        let t = self.seen_for;
+        // Two slow swings each way, about 0.4 and 1 a second, that never line
+        // up: from -1 to 1, wider sideways than up and down.
+        let yaw = 0.6 * fmath::sin(t * 2.7 + phase(20)) + 0.4 * fmath::sin(t * 6.1 + phase(21));
+        let pitch = 0.6 * fmath::sin(t * 2.2 + phase(22)) + 0.4 * fmath::sin(t * 5.3 + phase(23));
+        let metres = skill.wander + skill.tracking * across.abs().min(MOST_ACROSS);
+        let reach = metres / distance.max(NEAREST_AIM) + skill.sway;
+        self.error + Vec2::new(yaw, pitch * 0.5) * reach
     }
 
     /// Whether it aims at the head now. A head shot that has not come off in
@@ -450,6 +504,10 @@ pub fn knifes(reach: f32, magazine: u16, roll: f32) -> bool {
 /// fire from the hip.
 const ADS_RANGE: f32 = 12.0;
 
+/// Beyond this distance (metres) bots walk in on a target as they fight; every
+/// skill sees farther than this.
+const CLOSE_IN_RANGE: f32 = 22.0;
+
 /// How a bot moves in a gunfight `distance` metres from its target, and
 /// whether it aims: strafing to one side (`strafe`, -1 or 1), closing in on
 /// far targets, and backing off from very near ones unless it holds a shotgun
@@ -461,7 +519,7 @@ pub fn fight_step(strafe: f32, distance: f32, spreads: bool, prone: bool) -> (Ve
     if prone {
         return (Vec2::ZERO, true);
     }
-    let forward = if distance > 35.0 {
+    let forward = if distance > CLOSE_IN_RANGE {
         0.6
     } else if distance < 4.0 && !spreads {
         -0.4
@@ -527,6 +585,21 @@ pub const FLASH_BLIND_SHARE: f32 = 0.75;
 /// Seconds a flash of `amount` (0 to 1) leaves a bot blind.
 pub fn blinded_for(amount: f32) -> f32 {
     equipment::flash_seconds(amount) * FLASH_BLIND_SHARE
+}
+
+/// Where a bot aims on a body and looks for it, as a share of the way up to
+/// its eyes: Black Ops 2's `bot_update_aim` (the view height over 1.6). A
+/// share, not a drop from the eyes, so the point is on the body whatever the
+/// stance: 0.4 m under a prone player's eyes is under the floor.
+pub const TORSO_SHARE: f32 = 1.0 / 1.6;
+/// How far behind the eyes a prone body's chest lies, in metres.
+pub const PRONE_CHEST_BACK: f32 = 0.35;
+
+/// The middle of the body of a player whose eyes are `eye_height` over
+/// their `feet`, facing `yaw`, and `prone` (0 to 1) of the way down to lying.
+pub fn torso(feet: Vec3, eye_height: f32, yaw: f32, prone: f32) -> Vec3 {
+    let (forward, _) = crate::movement::basis_from_yaw(yaw);
+    feet + Vec3::Y * (eye_height * TORSO_SHARE) - forward * (PRONE_CHEST_BACK * prone)
 }
 
 /// How far a blinded bot's aim has wandered `t` seconds into the flash, in
@@ -708,6 +781,55 @@ mod tests {
         assert!(!changes_gun(false, rounds(12, 24), None));
     }
 
+    /// The share of a fight's time, after the reaction, the aim is on a
+    /// body 0.45 m wide, over many fights.
+    fn on_body(skill: Skill, distance: f32, across: f32) -> f32 {
+        let p = skill.params();
+        let (mut on, mut all) = (0, 0);
+        for seed in 0..200 {
+            let mut e = Engagement::new(1, &p, seed);
+            for _ in 0..360 {
+                e.update(&p, 1.0 / 120.0);
+                if e.reacted(&p) {
+                    all += 1;
+                    let off = e.aim_off(&p, distance, across) * distance;
+                    on += i32::from(off.x.abs() < 0.225 && off.y.abs() < 0.5);
+                }
+            }
+        }
+        on as f32 / all as f32
+    }
+
+    #[test]
+    fn a_settled_aim_still_misses_more_than_it_hits() {
+        for skill in [Skill::Easy, Skill::Normal, Skill::Hard] {
+            for distance in [8.0, 15.0, 25.0] {
+                let still = on_body(skill, distance, 0.0);
+                let moving = on_body(skill, distance, 5.0);
+                assert!(still < 0.5, "{skill:?} at {distance} m: {still}");
+                assert!(still > 0.02, "{skill:?} at {distance} m: {still}");
+                assert!(moving < still, "{skill:?} at {distance} m: {moving}");
+            }
+            assert!(on_body(skill, 25.0, 0.0) < on_body(skill, 8.0, 0.0));
+        }
+        let at = |skill| on_body(skill, 15.0, 0.0);
+        assert!(at(Skill::Easy) < at(Skill::Normal) && at(Skill::Normal) < at(Skill::Hard));
+    }
+
+    #[test]
+    fn a_bot_aims_at_the_body_in_every_stance() {
+        let params = crate::movement::MoveParams::default();
+        let feet = Vec3::new(4.0, 2.0, -3.0);
+        for (crouch, prone) in [(0.0, 0.0), (1.0, 0.0), (1.5, 0.5), (2.0, 1.0)] {
+            let eyes = params.eye_height_at(crouch);
+            let at = torso(feet, eyes, 0.0, prone);
+            assert!(at.y > feet.y + 0.15, "over the floor: {at}");
+            assert!(at.y < feet.y + eyes, "under the eyes: {at}");
+            // Facing -Z, the body lies behind (+Z).
+            assert!((at.z - feet.z - PRONE_CHEST_BACK * prone).abs() < 1e-5);
+        }
+    }
+
     #[test]
     fn aim_error_shrinks_and_reactions_take_time() {
         for skill in [Skill::Easy, Skill::Normal, Skill::Hard] {
@@ -716,7 +838,7 @@ mod tests {
             let start = e.error.length();
             assert!(start > 0.0 && start <= p.aim_error + 1e-6);
             assert!(!e.reacted(&p));
-            for _ in 0..120 {
+            for _ in 0..240 {
                 e.update(&p, 1.0 / 120.0);
             }
             assert!(e.reacted(&p));
@@ -735,6 +857,7 @@ mod tests {
         assert_eq!(e.grenade_chance, 0.0, "Easy throws nothing, as Recruits");
         assert!(n.grenade_chance < h.grenade_chance);
         assert!(e.turn_rate < n.turn_rate && n.turn_rate < h.turn_rate);
+        assert!(e.sight_range < n.sight_range && n.sight_range < h.sight_range);
         assert_eq!(Skill::parse("HARD"), Some(Skill::Hard));
         assert_eq!(Skill::parse("insane"), None);
     }

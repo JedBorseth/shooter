@@ -321,6 +321,8 @@ pub struct NetServer {
     forced_interact: Vec<u8>,
     /// Players whose inputs hold the trigger whatever they send (tests).
     forced_fire: Vec<u8>,
+    /// Players who lie prone whatever they send ([`Self::debug_prone`]).
+    forced_prone: Vec<u8>,
     spawn_points: Vec<SpawnPoint>,
     spawn_rules: SpawnRules,
     /// Which part of the map each team respawns in (Hardpoint, Domination).
@@ -1113,6 +1115,9 @@ impl NetServer {
             "captures" => i64::from(a.score.captures),
             "defuses" => i64::from(a.score.defuses),
             "defends" => i64::from(a.score.defends),
+            "shots" => i64::from(a.score.shots),
+            "hits" => i64::from(a.score.hits),
+            "headshots" => i64::from(a.score.headshots),
         }
     }
 
@@ -1198,6 +1203,16 @@ impl NetServer {
         self.forced_fire.retain(|p| *p != id);
         if held {
             self.forced_fire.push(id);
+        }
+    }
+
+    /// Debug: player `id` lies prone while `held`, whatever they send (tests).
+    #[func]
+    fn debug_prone(&mut self, id: i32, held: bool) {
+        let Ok(id) = u8::try_from(id) else { return };
+        self.forced_prone.retain(|p| *p != id);
+        if held {
+            self.forced_prone.push(id);
         }
     }
 
@@ -2383,6 +2398,7 @@ impl NetServer {
                 alive: a.predicted.state.alive(),
                 feet: to_godot(a.predicted.position),
                 velocity: a.predicted.state.movement.velocity,
+                yaw: a.yaw,
                 crouch: a.predicted.state.movement.crouch,
                 lane: a.brain.as_ref().and_then(|b| b.lane()),
                 perks: a.predicted.state.perks,
@@ -2565,6 +2581,12 @@ impl NetServer {
                 }
                 if self.forced_fire.contains(&avatar.id) {
                     input.fire = true;
+                }
+                if self.forced_prone.contains(&avatar.id) {
+                    // The button is a toggle: pressed every other tick until down.
+                    let down = avatar.predicted.state.movement.stance
+                        == shooter_sim::movement::Stance::Prone;
+                    input.prone = !down && tick.is_multiple_of(2);
                 }
                 if let Some(charge) = &charge
                     && input.interact

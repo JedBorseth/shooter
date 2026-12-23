@@ -37,7 +37,7 @@ use shooter_sim::equipment::{self, Collide, Grenade, Kind, SmokeCloud};
 use shooter_sim::fmath;
 use shooter_sim::look;
 use shooter_sim::melee;
-use shooter_sim::movement::Stance;
+use shooter_sim::movement::{self, Stance};
 use shooter_sim::net::Tick;
 use shooter_sim::net::protocol::Predicted;
 use shooter_sim::perk::{self, Perks};
@@ -55,8 +55,6 @@ const PERCEPTION_INTERVAL: Tick = 6;
 /// A line of fire counts a teammate up to 3 m past the target; a knife stops
 /// in the target, so this much less, in metres.
 const KNIFE_PAST: f32 = 2.0;
-/// Farthest a bot notices an enemy, in metres.
-const SIGHT_RANGE: f32 = 90.0;
 /// Enemies this close are noticed whichever way the bot faces (footsteps).
 const HEARING_RANGE: f32 = 7.0;
 /// A waypoint counts as reached within this many metres (horizontally).
@@ -715,6 +713,8 @@ pub struct BotPlayer {
     pub alive: bool,
     pub feet: Vector3,
     pub velocity: Vec3,
+    /// Which way they face, in radians: a prone body lies back from the eyes.
+    pub yaw: f32,
     /// The crouch blend (`MoveState::crouch`), which sets the eye height.
     pub crouch: f32,
     /// The lane a bot is following (`BotWorld::lanes`), if any. Humans have
@@ -730,14 +730,20 @@ impl BotPlayer {
         self.feet + Vector3::UP * params.movement.eye_height_at(self.crouch)
     }
 
-    /// Where a bot aims on this player: the head, or the middle of the chest.
+    /// Where a bot aims on this player: the head, or the middle of the body
+    /// ([`bot::torso`]).
     fn aim_point(&self, params: &PlayerParams, head: bool) -> Vector3 {
         let eye = self.eye(params);
         if head {
-            eye + Vector3::UP * 0.05
-        } else {
-            eye - Vector3::UP * 0.4
+            return eye + Vector3::UP * 0.05;
         }
+        let prone = movement::prone_ease(self.crouch.max(1.0));
+        to_godot(bot::torso(
+            to_sim(self.feet),
+            eye.y - self.feet.y,
+            self.yaw,
+            prone,
+        ))
     }
 }
 
@@ -864,6 +870,8 @@ pub struct BotBrain {
     engagement: Option<Engagement>,
     /// Whether the engaged target was in sight at the last check.
     in_sight: bool,
+    /// Whether only its head was: the body is behind cover.
+    head_only: bool,
     /// An enemy's position when last seen, and the tick.
     last_seen: Option<(Vector3, Tick)>,
     /// Where the last shot that hurt this bot came from, and the tick.
@@ -960,6 +968,7 @@ impl BotBrain {
             look: Vec2::ZERO,
             engagement: None,
             in_sight: false,
+            head_only: false,
             last_seen: None,
             hurt_from: None,
             goal: None,
@@ -1742,7 +1751,7 @@ impl BotBrain {
             .filter(|(_, _, t)| tick.saturating_sub(*t) < TICK_RATE)
             .map(|(id, _, _)| id);
         let current = self.engagement.map(|e| e.target);
-        let mut best: Option<(u8, f32, Vector3)> = None;
+        let mut best: Option<(u8, f32, Vector3, bool)> = None;
         let mut current_visible = false;
         self.seen
             .retain(|(_, _, t)| tick.saturating_sub(*t) < TICK_RATE * 4);
@@ -1751,10 +1760,10 @@ impl BotBrain {
             .iter()
             .filter(|p| p.alive && p.team != me.team)
         {
-            let point = enemy.aim_point(world.params, false);
-            let to = point - eye;
+            let body = enemy.aim_point(world.params, false);
+            let to = body - eye;
             let distance = to.length();
-            if distance > SIGHT_RANGE {
+            if distance > skill.sight_range {
                 continue;
             }
             let flat = Vector3::new(to.x, 0.0, to.z).normalized_or_zero();
@@ -1763,7 +1772,14 @@ impl BotBrain {
             let heard = distance < HEARING_RANGE * hearing;
             let noticed =
                 in_view || heard || Some(enemy.id) == attacker || Some(enemy.id) == current;
-            if !noticed || world.smoke_between(eye, point) || !clear_line(world.space, eye, point) {
+            let head = enemy.eye(world.params);
+            let mut clear =
+                |at: Vector3| !world.smoke_between(eye, at) && clear_line(world.space, eye, at);
+            // The body, or failing that the head: one looking over cover, or
+            // lying behind rubble that hides all but the eyes.
+            let seen = noticed && clear(body);
+            let head_only = noticed && !seen && clear(head);
+            if !seen && !head_only {
                 // Steps heard through a wall or round a corner: turn to
                 // where they come from. Crouched steps are too quiet.
                 if heard && enemy.crouch < 0.5 {
@@ -1780,13 +1796,14 @@ impl BotBrain {
             }
             // The current target wins ties, so bots do not flick between targets.
             let score = distance - if Some(enemy.id) == current { 8.0 } else { 0.0 };
-            if best.is_none_or(|(_, b, _)| score < b) {
-                best = Some((enemy.id, score, enemy.feet));
+            if best.is_none_or(|(_, b, _, _)| score < b) {
+                best = Some((enemy.id, score, enemy.feet, head_only));
             }
         }
         self.in_sight = best.is_some();
         match best {
-            Some((id, _, feet)) => {
+            Some((id, _, feet, head_only)) => {
+                self.head_only = head_only;
                 self.last_seen = Some((feet, tick));
                 if current != Some(id) || !current_visible {
                     let seed = rng::hash(self.seed, tick);
@@ -1813,11 +1830,13 @@ impl BotBrain {
         skill: &SkillParams,
         want: &mut Want,
     ) {
-        let point = target.aim_point(world.params, engagement.at_head());
+        let point = target.aim_point(world.params, engagement.at_head() || self.head_only);
         let bearing = look::bearing(to_sim(eye), to_sim(point));
-        let goal = bearing + engagement.error;
-        self.look = bot::turn_toward(self.look, goal, skill.turn_rate, TICK_DT);
         let distance = eye.distance_to(point);
+        let (_, right) = movement::basis_from_yaw(bearing.x);
+        let across = target.velocity.dot(right);
+        let goal = bearing + engagement.aim_off(skill, distance, across);
+        self.look = bot::turn_toward(self.look, goal, skill.turn_rate, TICK_DT);
         let tick = world.tick;
         let weapon = state.state.combat.weapon();
         let def = weapon.id.def();
