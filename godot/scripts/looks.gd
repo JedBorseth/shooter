@@ -189,6 +189,49 @@ const MAPS := {
 			"sun_disc": 12.0,
 		},
 	},
+	# Saffron: late afternoon over a dry border town. A low, warm sun rakes the
+	# plaster; the sky's blue fills the streets it leaves in shade.
+	"res://scenes/saffron.tscn":
+	{
+		"env":
+		{
+			"tonemap_mode": Environment.TONE_MAPPER_ACES,
+			"tonemap_white": 6.0,
+			"tonemap_exposure": 0.62,
+			"ambient_light_energy": 1.4,
+			"ssao_radius": 0.6,
+			"ssao_intensity": 2.2,
+			"ssao_power": 1.7,
+			"ssao_detail": 1.6,
+			"ssao_light_affect": 0.12,
+			# Dust in the air: warm, a little thicker toward the sun.
+			"fog_light_color": Color(0.86, 0.74, 0.6),
+			"fog_light_energy": 1.0,
+			"fog_sun_scatter": 0.12,
+			"fog_density": 0.0028,
+			"fog_aerial_perspective": 0.5,
+			"fog_sky_affect": 0.15,
+			"glow_hdr_threshold": 1.5,
+			"glow_intensity": 0.32,
+			"adjustment_contrast": 1.0,
+			"adjustment_saturation": 1.0,
+		},
+		"sun": {"light_energy": 4.2, "light_color": Color(1.0, 0.8, 0.56)},
+		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
+		"grade":
+		{
+			"contrast": 1.2,
+			"highlight_contrast": 1.04,
+			"pivot": 0.42,
+			"saturation": 1.08,
+			"shadows": Color(0.9, 0.97, 1.12),
+			"highlights": Color(1.03, 1.0, 0.95),
+			"balance": 0.5,
+			"toe": 0.0,
+			"lift": 0.5,
+		},
+		"flare": 1.0,
+	},
 }
 
 ## Bloom for every listed map: only what is brighter than white blooms (no

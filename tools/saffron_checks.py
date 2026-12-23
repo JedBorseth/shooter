@@ -349,6 +349,56 @@ def check_one_push_flips_one_area():
     return deny
 
 
+def check_doorways():
+    """Every ground-floor doorway through an outside wall can be walked
+    through: a floor in the doorway, joined on foot to both sides. Returns how
+    many there are."""
+    import saffron_competitive as C
+    import saffron_facades as F
+
+    grid = C.Grid()
+    count = 0
+    for b in F.BUILDINGS:
+        for side, holes in b.open.items():
+            axis, out = F.SIDES[side]
+            for h in holes:
+                if h.y0 > 0.3:
+                    continue
+                count += 1
+                at = [b.face(side) + out * d for d in (0.6, -b.thick / 2, -b.thick - 0.6)]
+                spots = [grid.node(*((h.mid, L.STREET, t) if axis == "x" else (t, L.STREET, h.mid)), 0.6) for t in at]
+                if None in spots:
+                    raise SystemExit(f"no floor in the {b.key}'s {side} doorway at {h.mid:g}")
+                if grid.walk([spots[0]])[spots[2]] > 3.0:
+                    raise SystemExit(f"the {b.key}'s {side} doorway at {h.mid:g} is blocked")
+    return count
+
+
+CITY = REPO / "godot/assets/maps/saffron/city.gltf"
+
+
+def check_lightmap_uvs():
+    """Every mesh the lightmap lights has its own second UV set in city.gltf
+    and a size in city.lightmap.json, and the importer is told to keep both.
+    Returns how many there are."""
+    gltf = json.loads(CITY.read_text())
+    sizes = json.loads(CITY.with_name("city.lightmap.json").read_text())
+    lit = 0
+    for node in gltf["nodes"]:
+        name = node["name"]
+        if "mesh" not in node or name.startswith("far") or name.endswith(("_detail", "_shadow")):
+            continue
+        lit += 1
+        if name not in sizes:
+            raise SystemExit(f"{name} has no lightmap size")
+        for primitive in gltf["meshes"][node["mesh"]]["primitives"]:
+            if "TEXCOORD_1" not in primitive["attributes"]:
+                raise SystemExit(f"{name} has no lightmap UVs")
+    if "meshes/light_baking=1\n" not in CITY.with_name("city.gltf.import").read_text():
+        raise SystemExit("city.gltf's importer would unwrap it again: set meshes/light_baking=1")
+    return lit
+
+
 def layout_hash() -> str:
     """A hash of everything the scene takes from the layout but the meshes."""
     data = [L.COLLIDERS, L.MOVE_CLIPS, L.spawn_marks(0), L.spawn_marks(1), L.FLAGS, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.REVERB_ROOMS,

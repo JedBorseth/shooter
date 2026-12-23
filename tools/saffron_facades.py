@@ -287,7 +287,7 @@ def shutter_leaf(wall, a, b, y0, y1, d, look):
 def _front(wall):
     """The faces of a small box on a wall that can be seen: not its back."""
     side = ("z-" if wall.out > 0 else "z+") if wall.axis == "x" else ("x-" if wall.out > 0 else "x+")
-    return tuple(f for f in ("x-", "x+", "y-", "y+", "z-", "z+") if f != side)
+    return tuple(f for f in ("x-", "x+", "y-", "top", "z-", "z+") if f != side)
 
 
 def window_bars(wall, hole, look):
