@@ -50,6 +50,9 @@ instance uniform float thin_floor = 0.55;
 instance uniform float self_lit = 0.0;
 /// The quad mesh's width (metres), for `min_view`.
 uniform float quad_size = 0.9;
+/// How early the burst is spent: its flipbook runs at the life gone raised
+/// to this, so below 1 it leaps out in the first frames and hangs at the end.
+uniform float ease = 0.55;
 /// Where the round struck (world), set by `impact.gd`: a burst drawn bigger
 /// by `min_view` is drawn round the hit (see `vertex`).
 instance uniform vec3 anchor = vec3(0.0);
@@ -98,7 +101,7 @@ void vertex() {
 	vec3 sun = normalize(sun_direction);
 	sun_cell = vec3(dot(sun, right * mirror), dot(sun, up), dot(sun, to_camera));
 	// The particle's life (its phase) picks the frame, played once, blended.
-	float frame = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0) * 15.0;
+	float frame = pow(clamp(INSTANCE_CUSTOM.y, 0.0, 1.0), ease) * 15.0;
 	float first = floor(frame);
 	float next = min(first + 1.0, 15.0);
 	blend = frame - first;

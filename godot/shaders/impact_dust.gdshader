@@ -55,6 +55,11 @@ uniform float thin_floor = 0.55;
 /// The share of the colour that shows unlit: a blood mist keeps its red in
 /// shade and against a blue sky instead of going purple-grey.
 uniform float self_lit = 0.0;
+/// How far the puff is eaten away, thin parts first, by the end of its life
+/// (0 to 1), and how ragged its outline is from the start: dust tears into
+/// wisps as it thins, where a puff that only faded kept a round, clean edge
+/// and read as a ball of cotton. A blood mist keeps the flipbook's shape.
+uniform float erode = 0.0;
 /// Where the round struck (world), set by `impact.gd`: a puff drawn bigger
 /// by `min_view` is drawn round the hit (see `vertex`).
 instance uniform vec3 anchor = vec3(0.0);
@@ -63,6 +68,20 @@ instance uniform float variant = 0.0;
 
 varying vec3 sun_cell;
 varying float thin;
+varying float gone;
+varying vec2 grain_uv;
+varying vec2 corner_uv;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.547);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, p - i);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void vertex() {
 	// The particle's Y follows its flight (align_y): the puff is stretched
@@ -105,6 +124,10 @@ void vertex() {
 	// The particle's life picks the frame, played once.
 	float frame = clamp(floor(INSTANCE_CUSTOM.z * 16.0), 0.0, 15.0);
 	float row = floor(variant + 0.5) * 2.0 + floor(frame / 8.0);
+	gone = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
+	corner_uv = UV * 2.0 - 1.0;
+	// Each puff tears along its own pattern, which streams outward as it goes.
+	grain_uv = corner_uv * (2.6 - gone) + vec2(INSTANCE_CUSTOM.x * 7.3, float(INSTANCE_ID) * 3.7);
 	UV = (UV + vec2(mod(frame, 8.0), row)) / vec2(8.0, 6.0);
 }
 
@@ -116,7 +139,15 @@ void fragment() {
 	EMISSION = COLOR.rgb * lit * self_lit;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	ALPHA = COLOR.a * a.a * thin;
+	float dense = a.a;
+	if (erode > 0.0) {
+		float torn = noise(grain_uv) * 0.65 + noise(grain_uv * 2.7 + 5.0) * 0.35;
+		// Thin toward its rim, by an uneven amount on each side.
+		dense *= 1.0 - smoothstep(0.15, 1.0, length(corner_uv) + (torn - 0.5) * 1.1);
+		float cut = erode * (0.12 + 0.75 * gone) * torn;
+		dense = clamp((dense - cut) / (1.0 - cut), 0.0, 1.0);
+	}
+	ALPHA = COLOR.a * dense * thin;
 #if SOFT_EDGE
 	float raw = texture(depth_tex, SCREEN_UV).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);

@@ -459,14 +459,14 @@ def scorch(size: int = 512) -> None:
     # Dirt thrown out: a faint, patchy ring of brown dust past the soot
     # (patches, not rays).
     ring = np.clip((r - 0.2) / 0.2, 0, 1) * np.clip((0.95 - r) / 0.3, 0, 1)
-    thrown = ring * np.clip(fbm(size, rng, 7, 3) * 1.8 - 0.55, 0, 1) * 0.45
+    thrown = ring * np.clip(fbm(size, rng, 7, 3) * 1.8 - 0.55, 0, 1) * 0.6
     noise = fbm(size, rng, 6, 4)
     grain = fbm(size, rng, 24, 3)
     # Warp the blotch's outline so it is not a disc.
     warp = fbm(size, rng, 3, 3)
     wr = r * (0.8 + 0.5 * warp)
-    body = np.clip(1 - wr / (0.34 + 0.3 * noise), 0, 1) ** 1.2
-    soot = np.clip(np.maximum(body, streaks * 0.12) + (noise - 0.5) * 0.45, 0, 1)
+    body = np.clip(1 - wr / (0.62 + 0.4 * noise), 0, 1) ** 0.75
+    soot = np.clip(np.maximum(body, streaks * 0.45) + (noise - 0.5) * 0.5, 0, 1)
     # Patches of the ground show through toward the edge.
     soot *= np.clip(0.45 + patchy * 0.9 + body * 0.4, 0, 1)
     soot = np.minimum(soot, 0.95)

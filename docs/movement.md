@@ -281,15 +281,20 @@ Engine side, in `body::tick`:
 
 | | Here | Reference |
 | --- | --- | --- |
-| Walk bob | 2.2 cm, lowest just after each footfall, 1.2 cm sway and 0.23° roll alternating feet | a few cm, a dip at each step |
-| Jump landing | about 5 cm dip and a 1.5° nod, more for a longer drop, back in about 0.35 s | about 4 to 6 cm and 1 to 2° over about 0.3 s |
+| Walk bob | 2.2 cm, lowest just after each footfall, 1.2 cm sway and 0.3° roll alternating feet | a few cm, a dip at each step |
+| Sprint bob | the walk's, plus 1.7 cm of dip, 1.4 cm of sway and 0.5° of roll (about 0.85° in all), eased in with the sprint | a heavy, rolling run |
+| Strafe | 1° of roll into the strafe, none aimed | a slight cant |
+| Slide | 4.6° of roll and a rattle of up to 3 mm that dies with the slide's speed, with the FOV pulse | the view cants and shakes over the ground |
+| Jump, mantle | a 2 cm dip as the legs push off; 3° of roll over a ledge | the head follows the body |
+| Jump landing | about 5 cm dip and a 1.5° nod, more for a longer drop, back in about 0.35 s; up to 1.8° of roll over the foot that lands | about 4 to 6 cm and 1 to 2° over about 0.3 s |
 | Hit flinch | away from the shot: a hit from the right turns the head left and rolls it; from in front tips it up, from behind down | directional |
 | Death | our own body falls as a ragdoll; the camera pulls back and up from the eyes to 1.6 m high and 2.6 m behind it, watching it fall for 1.1 s, then turns to the killer with the body in the bottom of the frame | third-person death showing your own body, then a killcam ([killcam.md](killcam.md)) |
 
 The bob runs on the footstep stride phase (`footsteps::Stride`), with the foot
 alternating each step so the sway and roll are continuous. Changing gait
 mid-stride keeps the phase, so neither the bob nor the weapon's stride motion
-jumps. The bob and the strafe tilt follow the Camera motion setting
+jumps. The bob, the tilts, the slide's rattle, the push off and
+the landing's roll follow the Camera motion setting
 ([settings.md](settings.md)). The landing nod and the flinch turn the look
 itself and spring back, so the screen centre, the sights, and the shots never
 disagree; the flinch's roll is visual only (Toughness cuts the flinch). The

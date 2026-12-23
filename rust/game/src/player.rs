@@ -28,7 +28,7 @@
 //! prediction missed, and sends score awards, damage taken, and deaths.
 
 use std::collections::{HashMap, VecDeque};
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use godot::classes::input::MouseMode;
 use godot::classes::{
@@ -98,23 +98,40 @@ const FOV_KICK_STIFFNESS: f32 = 220.0;
 const FOV_KICK_DAMPING: f32 = 22.0;
 /// Zoom pulse per shot, as a fraction of the FOV per degree of the weapon's
 /// pitch punch: a heavy shot reads as a thump without moving the aim.
-const SHOT_ZOOM_PULSE: f32 = 0.015;
+const SHOT_ZOOM_PULSE: f32 = 0.024;
 /// The largest shot zoom pulse, as a fraction of the FOV (a shotgun's).
-const SHOT_ZOOM_PULSE_MAX: f32 = 0.02;
+const SHOT_ZOOM_PULSE_MAX: f32 = 0.034;
 /// How fast a shot's recoil climb lands on the view, in 1/seconds.
 const CLIMB_RATE: f32 = 90.0;
 /// Per-shot camera shake spring.
 const SHAKE_STIFFNESS: f32 = 900.0;
 /// An explosion at your feet: how far the eye rattles (metres), for how
 /// long (seconds), how far the view rolls (degrees), and the FOV pulse.
-const BLAST_SHAKE_METRES: f32 = 0.02;
-const BLAST_SHAKE_TIME: f32 = 0.55;
-const BLAST_ROLL_DEGREES: f32 = 2.5;
+const BLAST_SHAKE_METRES: f32 = 0.034;
+const BLAST_SHAKE_TIME: f32 = 0.75;
+const BLAST_ROLL_DEGREES: f32 = 3.4;
 const BLAST_FOV_PULSE: f32 = 0.03;
 /// The landing dip: a soft spring, so the body sinks into a landing and comes
 /// back up over about a third of a second.
 const LAND_DIP_STIFFNESS: f32 = 70.0;
 const LAND_DIP_ZETA: f32 = 0.65;
+/// A jump's push off the ground, on the same spring (metres).
+const JUMP_DIP: f32 = 0.022;
+/// Degrees a landing rolls the view, per m/s of the fall past 2.
+const LAND_ROLL: f32 = 0.22;
+/// How far the view rolls (radians) in a slide, over a ledge, and into a
+/// strafe.
+const SLIDE_TILT: f32 = 0.08;
+const MANTLE_TILT: f32 = -0.055;
+const STRAFE_TILT: f32 = 0.018;
+/// What a sprint adds to the walk's bob: sideways sway and dip (metres), and
+/// roll (radians).
+const RUN_SWAY: f32 = 0.014;
+const RUN_DIP: f32 = 0.017;
+const RUN_ROLL: f32 = 0.0085;
+/// A slide's rattle: metres of eye movement at full speed, and that speed.
+const SLIDE_RATTLE: f32 = 0.0028;
+const SLIDE_RATTLE_SPEED: f32 = 8.0;
 /// The landing nod (the look tips down and back) and the hit flinch.
 const LAND_NOD_STIFFNESS: f32 = 120.0;
 const LAND_NOD_ZETA: f32 = 0.7;
@@ -479,6 +496,12 @@ pub struct FpsPlayer {
     /// Metres climbed or descended on a ladder since the last rung's sound.
     rung_travel: f32,
     bob_blend: f32,
+    /// How far into a sprint's own bob the view is, eased.
+    run_blend: f32,
+    /// Seconds spent sliding, for the slide's rattle.
+    slide_rattle: f32,
+    /// On the floor last frame, to see a jump leave it.
+    was_on_floor: bool,
     tilt: f32,
     land_dip: Spring<f32>,
     /// The landing's nod: radians the look is tipped down (springs back).
@@ -2071,6 +2094,13 @@ impl FpsPlayer {
                 // and 1.5 degrees for a jump, more for a longer drop.
                 let dip = ((speed - 2.0) * 0.012).clamp(0.0, 0.1);
                 let nod = ((speed - 2.0) * 0.35).clamp(0.0, 3.0).to_radians();
+                if self.camera_motion {
+                    // One foot takes it first: the head rolls over it.
+                    let side = if self.stride_foot > 0.5 { 1.0 } else { -1.0 };
+                    let roll = ((speed - 2.0) * LAND_ROLL).clamp(0.0, 1.8).to_radians();
+                    self.punch.velocity.z +=
+                        impulse_for_peak(roll * side, PUNCH_STIFFNESS, PUNCH_DAMPING);
+                }
                 self.land_dip.velocity -= impulse_for_peak(
                     dip,
                     LAND_DIP_STIFFNESS,
@@ -2283,9 +2313,9 @@ impl FpsPlayer {
         let roll = degrees.z * side * (0.55 + 0.45 * rng::unit(shot, 102)) * roll_scale;
         let impulse = |deg: f32| impulse_for_peak(deg.to_radians(), PUNCH_STIFFNESS, PUNCH_DAMPING);
         self.punch.velocity.z += impulse(roll);
-        // A millimetre or two of camera shake: it moves the eye, not the
+        // A few millimetres of camera shake: it moves the eye, not the
         // direction it looks, so the aim point stays put.
-        let size = 0.0018 * (degrees.z / 0.8).min(2.0);
+        let size = 0.003 * (degrees.z / 0.8).min(2.0) * (1.0 - 0.4 * ads);
         let shake = Vector3::new(rng::signed(shot, 103), rng::signed(shot, 104), 0.0) * size;
         let c = damping_for(SHAKE_STIFFNESS, 0.5);
         self.shake.velocity += Vector3::new(
@@ -3064,13 +3094,33 @@ impl FpsPlayer {
         };
         self.bob_blend += (target - self.bob_blend) * smoothing(10.0, dt);
 
-        let slide_tilt = if movement.stance == Stance::Sliding {
-            0.07
+        let sliding = movement.stance == Stance::Sliding && self.state.alive();
+        let body_tilt = if sliding {
+            SLIDE_TILT
+        } else if movement.mantling() {
+            // Over a ledge the head leads with the pulling arm.
+            MANTLE_TILT
         } else {
             0.0
         };
-        let strafe_tilt = -self.wish.x * 0.012 * (1.0 - ads);
-        self.tilt += (slide_tilt + strafe_tilt - self.tilt) * smoothing(8.0, dt);
+        let strafe_tilt = -self.wish.x * STRAFE_TILT * (1.0 - ads);
+        self.tilt += (body_tilt + strafe_tilt - self.tilt) * smoothing(8.0, dt);
+        let running = f32::from(u8::from(walking && movement.sprinting));
+        self.run_blend += (running - self.run_blend) * smoothing(7.0, dt);
+        // Leaving the ground on a jump: the knees load, then throw the head up.
+        if self.camera_motion
+            && self.was_on_floor
+            && !self.env.on_floor
+            && movement.velocity.y > 1.0
+            && self.state.alive()
+        {
+            self.land_dip.velocity -= impulse_for_peak(
+                JUMP_DIP,
+                LAND_DIP_STIFFNESS,
+                damping_for(LAND_DIP_STIFFNESS, LAND_DIP_ZETA),
+            );
+        }
+        self.was_on_floor = self.env.on_floor;
         if !self.camera_motion {
             return (Vector2::ZERO, 0.0, 0.0);
         }
@@ -3089,8 +3139,22 @@ impl FpsPlayer {
         // The head is lowest just after each footfall, as the knee takes the
         // weight, and highest mid-stride: a smooth dip, never a snap.
         let dip = 0.5 + 0.5 * ((step - 0.08) * 2.0 * PI).cos();
-        let bob = Vector2::new(theta.sin() * 0.012 * amount, -dip * 0.022 * amount);
-        let roll = theta.sin() * 0.004 * amount;
+        // A run adds its own weight to the walk's: a deeper dip, and the head
+        // rocking over the planted foot.
+        let run = self.run_blend * (1.0 - ads);
+        let mut bob = Vector2::new(
+            theta.sin() * (0.012 * amount + RUN_SWAY * run),
+            -dip * (0.022 * amount + RUN_DIP * run),
+        );
+        let mut roll = theta.sin() * (0.005 * amount + RUN_ROLL * run);
+        if sliding {
+            // Boots and hip rattling over the ground, less as it slows.
+            self.slide_rattle += dt;
+            let rough = (speed / SLIDE_RATTLE_SPEED).min(1.0) * (1.0 - 0.6 * ads);
+            let t = self.slide_rattle * TAU;
+            bob += Vector2::new((t * 11.0).sin(), (t * 14.3).sin()) * SLIDE_RATTLE * rough;
+            roll += (t * 9.1).sin() * 0.0022 * rough;
+        }
         (bob, roll, self.tilt)
     }
 
@@ -3604,6 +3668,7 @@ impl FpsPlayer {
         self.last_hit_force = 0.0;
         self.tilt = 0.0;
         self.bob_blend = 0.0;
+        self.run_blend = 0.0;
         self.stride_foot = 0.0;
         self.last_stride_phase = 0.0;
         self.climb_step = Vec2::ZERO;

@@ -122,6 +122,8 @@ func _run() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	_player = main.get_node("Player") as FpsPlayer
+	# Whatever this machine's saved settings say: the camera is part of the feel.
+	_player.camera_motion = true
 	_camera = _player.get_node("Camera") as Camera3D
 	_rig = _camera.get_node("Viewmodel") as Node3D
 	main.get_node("Sentry").set("enabled", false)
