@@ -18,7 +18,7 @@ var player: Node
 var port := 0
 ## How the server is named in messages: its name, or its address.
 var server_label := ""
-## The match's mode ("tdm") and map ("saffron"), when known before joining.
+## The match's mode ("tdm") and map ("breakwater"), when known before joining.
 var mode := ""
 var map := Maps.PLAYED
 

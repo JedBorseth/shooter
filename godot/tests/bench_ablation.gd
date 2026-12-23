@@ -188,7 +188,7 @@ func _take_out(name: String) -> void:
 		"props":
 			_hide("Props")
 		"map":
-			_hide("Saffron")
+			_hide("Breakwater")
 		"city":
 			_hide("City")
 		"shadows":

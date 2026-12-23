@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "leaf_scatter",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     8.0,
+     20.0
+    ],
+    "shadow": false,
+    "range": 45.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "leaf_scatter",
+   "extras": {
+    "lod_triangles": [
+     240,
+     120,
+     40
+    ],
+    "min": [
+     -0.721868097782135,
+     -0.03207314386963844,
+     -0.746912956237793
+    ],
+    "max": [
+     0.7120102047920227,
+     0.06525594741106033,
+     0.5500487685203552
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 800,
+   "type": "VEC3",
+   "min": [
+    -0.721868097782135,
+    -0.03207314386963844,
+    -0.746912956237793
+   ],
+   "max": [
+    0.7120102047920227,
+    0.06525594741106033,
+    0.5658710598945618
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 800,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 800,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 800,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 800,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 800,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 1200,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 9600,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 9600,
+   "byteLength": 9600,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 19200,
+   "byteLength": 12800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 32000,
+   "byteLength": 6400,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 38400,
+   "byteLength": 6400,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 44800,
+   "byteLength": 9600,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 54400,
+   "byteLength": 2400,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 56800,
+   "uri": "leaf_scatter.bin"
+  }
+ ]
+}

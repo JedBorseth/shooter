@@ -1,0 +1,182 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "792ac2b7decd704d21a737c33202c0ae"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "coat_stand"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "coat_stand",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1951,
+   "type": "VEC3",
+   "min": [
+    -0.2822999954223633,
+    -0.0011699999449774623,
+    -0.2822999954223633
+   ],
+   "max": [
+    0.2822999954223633,
+    1.8600000143051147,
+    0.2822999954223633
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1951,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1951,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5244,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 651,
+   "type": "VEC3",
+   "min": [
+    -0.06842999905347824,
+    0.8592600226402283,
+    -0.11522000283002853
+   ],
+   "max": [
+    0.19544999301433563,
+    1.8217999935150146,
+    0.3307400047779083
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 651,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 651,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 2358,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 23412,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 23412,
+   "byteLength": 23412,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 46824,
+   "byteLength": 15608,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 62432,
+   "byteLength": 10488,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 72920,
+   "byteLength": 7812,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 80732,
+   "byteLength": 7812,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 88544,
+   "byteLength": 5208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 93752,
+   "byteLength": 4716,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  },
+  {
+   "name": "life_b_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "coat_stand.bin",
+   "byteLength": 98468
+  }
+ ]
+}

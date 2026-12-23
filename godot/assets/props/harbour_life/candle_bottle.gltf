@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "9fac0c17ab6651afa80ca7202064fdb6"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "candle_bottle"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "candle_bottle",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1163,
+   "type": "VEC3",
+   "min": [
+    -0.044280000030994415,
+    0.0,
+    -0.04535000026226044
+   ],
+   "max": [
+    0.043529998511075974,
+    0.30118000507354736,
+    0.04255999997258186
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1163,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1163,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3486,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 13956,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 13956,
+   "byteLength": 13956,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 27912,
+   "byteLength": 9304,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 37216,
+   "byteLength": 6972,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "candle_bottle.bin",
+   "byteLength": 44188
+  }
+ ]
+}

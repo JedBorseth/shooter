@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "4fe5af18d2049bee84685dd1f0bbd2f7"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "crate_of_bottles"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "crate_of_bottles",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3227,
+   "type": "VEC3",
+   "min": [
+    -0.25600001215934753,
+    0.004000000189989805,
+    -0.18000000715255737
+   ],
+   "max": [
+    0.25600001215934753,
+    0.25099998712539673,
+    0.18000000715255737
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3227,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3227,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3227,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 6597,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 38724,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 38724,
+   "byteLength": 38724,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 77448,
+   "byteLength": 25816,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 103264,
+   "byteLength": 38724,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 141988,
+   "byteLength": 13194,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "crate_of_bottles.bin",
+   "byteLength": 155182
+  }
+ ]
+}

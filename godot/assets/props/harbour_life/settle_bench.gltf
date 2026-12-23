@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "84178b66cd2ea693ca96fd15671b130c"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "settle_bench"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "settle_bench",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1341,
+   "type": "VEC3",
+   "min": [
+    -0.7599999904632568,
+    0.0,
+    -0.2199999988079071
+   ],
+   "max": [
+    0.7599999904632568,
+    1.197059988975525,
+    0.2549999952316284
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1341,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1341,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2409,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 16092,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 16092,
+   "byteLength": 16092,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 32184,
+   "byteLength": 10728,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 42912,
+   "byteLength": 4818,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "settle_bench.bin",
+   "byteLength": 47730
+  }
+ ]
+}

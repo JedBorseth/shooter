@@ -5,32 +5,21 @@
 #   2. The editor plugin in godot/addons/lightmap_baker opens each scene,
 #      presses the editor's own Bake Lightmaps button, and saves.
 # Needs the extension built (cargo build in rust/) and a GPU; without a display
-# it runs under xvfb-run (macOS always has one).
+# it runs under xvfb-run.
 #
-#   tools/bake_lightmaps.sh [res://scenes/saffron.tscn ...]
+#   tools/bake_lightmaps.sh [res://scenes/breakwater.tscn ...]
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 scenes=("$@")
 if [[ ${#scenes[@]} -eq 0 ]]; then
-	scenes=(res://scenes/main.tscn res://scenes/saffron.tscn)
+	scenes=(res://scenes/main.tscn res://scenes/breakwater.tscn)
 fi
 cd "$repo/godot"
-import_all() {
-	if [[ "$(uname)" == Darwin ]]; then
-		# With a window, so textures compress on the GPU: headless takes 20 minutes.
-		godot --editor --path . --import >/dev/null 2>&1
-	else
-		godot --headless --path . --import >/dev/null 2>&1
-	fi
-}
-# Import first: the next step opens and saves each scene, and a part of it
-# whose import is out of date would not load and so would be saved away.
-import_all
 godot --headless --path . --script res://tools/bake_map_meshes.gd -- "${scenes[@]}" 2>&1 |
 	grep -E "bake_map_meshes|SCRIPT ERROR"
-import_all
+godot --headless --path . --import >/dev/null 2>&1
 cmd=(godot --editor --path .)
-if [[ -z "${DISPLAY:-}" && "$(uname)" != Darwin ]]; then
+if [[ -z "${DISPLAY:-}" ]]; then
 	cmd=(xvfb-run -a -s "-screen 0 1600x900x24" "${cmd[@]}")
 fi
 list="$(IFS=,; echo "${scenes[*]}")"
@@ -51,8 +40,8 @@ grep -q "light_data" "${scenes[@]/#res:\/\//}" || { echo "bake failed" >&2; exit
 check="$(godot --headless --path . --script res://tools/check_lightmap.gd -- "${scenes[@]}" 2>&1)" ||
 	{ grep "check_lightmap" <<<"$check"; echo "bake failed: a lightmap came out black (all over, or on the map's main surfaces); bake again with the GPU otherwise idle" >&2; exit 1; }
 grep "check_lightmap" <<<"$check"
-# Record which generated mesh each map was baked with (Saffron: city.hash),
-# so CI can tell a stale lightmap (tools/test_saffron_layout.py).
+# Record which generated mesh each map was baked with (Breakwater: city.hash),
+# so CI can tell a stale lightmap (tools/test_breakwater_layout.py).
 for scene in "${scenes[@]}"; do
 	name="$(basename "$scene" .tscn)"
 	if [[ -f "assets/maps/$name/city.hash" ]]; then

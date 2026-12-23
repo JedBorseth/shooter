@@ -82,7 +82,7 @@ func _piece(script: GDScript) -> Control:
 func _loading() -> void:
 	for shot: Array in [["tdm", 0, "loading_01_tdm"], ["snd", 1, "loading_02_snd_team1"]]:
 		var screen: Control = load("res://scripts/ui/loading_screen.gd").new()
-		screen.set("map", "saffron")
+		screen.set("map", "breakwater")
 		screen.set("mode", shot[0])
 		screen.set("team", shot[1])
 		screen.set("progress", 0.45)

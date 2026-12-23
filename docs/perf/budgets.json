@@ -5,5 +5,10 @@
     "medium": 6.5,
     "high": 12.0
   },
-  "maps": {}
+  "maps": {
+    "breakwater": {
+      "medium": 6.9,
+      "reason": "Set for the map before the December 2026 rewrite. The rewritten map in the rain is unmeasured on this card and estimated at 8.3 ms (docs/performance.md)"
+    }
+  }
 }

@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "joint_grass_strip",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_ground.tres",
+    "lods": [
+     8.0,
+     20.0
+    ],
+    "shadow": false,
+    "range": 45.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "joint_grass_strip",
+   "extras": {
+    "lod_triangles": [
+     528,
+     48,
+     24
+    ],
+    "min": [
+     -0.562770426273346,
+     -0.05706968158483505,
+     -0.18013238906860352
+    ],
+    "max": [
+     0.569442093372345,
+     0.1741161346435547,
+     0.1472265124320984
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_ground",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_ground_albedo.png"
+  },
+  {
+   "uri": "foliage_ground_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 882,
+   "type": "VEC3",
+   "min": [
+    -0.562770426273346,
+    -0.08634962141513824,
+    -0.2061878889799118
+   ],
+   "max": [
+    0.6577408909797668,
+    0.1741161346435547,
+    0.20916500687599182
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 882,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 882,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 882,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 882,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 882,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 1800,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 10584,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 10584,
+   "byteLength": 10584,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 21168,
+   "byteLength": 14112,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 35280,
+   "byteLength": 7056,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 42336,
+   "byteLength": 7056,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 49392,
+   "byteLength": 10584,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 59976,
+   "byteLength": 3600,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 63576,
+   "uri": "joint_grass_strip.bin"
+  }
+ ]
+}

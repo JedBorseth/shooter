@@ -1,0 +1,182 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "ef668c1f3a9f312c00aba8847f68bad0"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "cloth_table"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "cloth_table",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 432,
+   "type": "VEC3",
+   "min": [
+    -0.35596001148223877,
+    0.0,
+    -0.35596001148223877
+   ],
+   "max": [
+    0.35596001148223877,
+    0.7200000286102295,
+    0.35596001148223877
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 432,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 432,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 600,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 909,
+   "type": "VEC3",
+   "min": [
+    -0.507889986038208,
+    0.43560999631881714,
+    -0.4889500141143799
+   ],
+   "max": [
+    0.49560999870300293,
+    0.7666900157928467,
+    0.47631001472473145
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 909,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 909,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 4497,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 5184,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5184,
+   "byteLength": 5184,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 10368,
+   "byteLength": 3456,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 13824,
+   "byteLength": 1200,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 15024,
+   "byteLength": 10908,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 25932,
+   "byteLength": 10908,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36840,
+   "byteLength": 7272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 44112,
+   "byteLength": 8994,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  },
+  {
+   "name": "life_b_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "cloth_table.bin",
+   "byteLength": 53106
+  }
+ ]
+}

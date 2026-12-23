@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bh8hbg3w1ojqn"
+path="res://.godot/imported/rain_cover.png-a0c037e7fd396713bbb1aeb9ac8d4050.image"
+
+[deps]
+
+source_file="res://assets/maps/breakwater/rain_cover.png"
+dest_files=["res://.godot/imported/rain_cover.png-a0c037e7fd396713bbb1aeb9ac8d4050.image"]
+
+[params]
+

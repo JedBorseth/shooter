@@ -1,0 +1,291 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "4097348e6dae6b321832743f158e962c"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "net_hanging"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "net_hanging",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 10,
+      "NORMAL": 11,
+      "TEXCOORD_0": 12,
+      "COLOR_0": 13
+     },
+     "indices": 14,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2180,
+   "type": "VEC3",
+   "min": [
+    -1.2059999704360962,
+    -0.26260000467300415,
+    -0.0005000000237487257
+   ],
+   "max": [
+    1.2059999704360962,
+    0.05601999908685684,
+    0.1522900015115738
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2180,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2180,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 2180,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 5550,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1303,
+   "type": "VEC3",
+   "min": [
+    -1.2023299932479858,
+    -1.937940001487732,
+    0.01972999982535839
+   ],
+   "max": [
+    1.2073299884796143,
+    0.0,
+    0.1198199987411499
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 1303,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 1303,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 1303,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 6900,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 1294,
+   "type": "VEC3",
+   "min": [
+    -1.2259900569915771,
+    -1.942039966583252,
+    0.022590000182390213
+   ],
+   "max": [
+    1.2259999513626099,
+    0.02800000086426735,
+    0.12131000310182571
+   ]
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 1294,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 1294,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5126,
+   "count": 1294,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 14,
+   "componentType": 5123,
+   "count": 3354,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 26160,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 26160,
+   "byteLength": 26160,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 52320,
+   "byteLength": 17440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 69760,
+   "byteLength": 26160,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 95920,
+   "byteLength": 11100,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 107020,
+   "byteLength": 15636,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 122656,
+   "byteLength": 15636,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 138292,
+   "byteLength": 10424,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 148716,
+   "byteLength": 15636,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 164352,
+   "byteLength": 13800,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 178152,
+   "byteLength": 15528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 193680,
+   "byteLength": 15528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 209208,
+   "byteLength": 10352,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 219560,
+   "byteLength": 15528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 235088,
+   "byteLength": 6708,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  },
+  {
+   "name": "net"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "net_hanging.bin",
+   "byteLength": 241796
+  }
+ ]
+}

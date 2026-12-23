@@ -277,7 +277,7 @@ func play_next(mode: String) -> void:
 
 
 ## Only known local map scenes can be selected by a server's answer.
-## Takes a map id ("saffron") or the name queries answer with ("Saffron").
+## Takes a map id ("breakwater") or the name queries answer with ("Breakwater").
 static func map_path(map_name: String) -> String:
 	return Maps.scene(Maps.find(map_name))
 

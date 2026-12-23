@@ -108,10 +108,10 @@ each team's spawn and B in the middle:
 
 | Map | A (team 0's side) | B | C (team 1's side) |
 | --- | --- | --- | --- |
-| Saffron | Depot street, below the hotel's balcony | The caravanserai's courtyard, by the well house | School street, below the police post's balcony |
+| Breakwater | Market Lane, between the fish market and the net loft | The hard, by the dock's south end | Freight Lane, between the cold store and the boat shed |
 
-Saffron's are in `DOM_FLAGS` in `tools/saffron_layout.py`. The two sides are
-different streets, so A and C are matched by time, not mirrored.
+Breakwater's are in `DOM_FLAGS` in `tools/breakwater_layout.py` (3 m circles; A
+and C are as far from their teams' starts as each other).
 
 Maps without flags get three between the teams' spawns
 (`domination::fallback_points`): on the line between them (A at 22%, B at

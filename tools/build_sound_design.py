@@ -120,7 +120,7 @@ STEP_BAND = (1000.0, 8000.0)
 
 def prepare(design: Design, folder: Path) -> None:
     """The design's recordings as 48 kHz mono WAVs named as it calls them, and
-    the one measured space: a brick chamber the size of Saffron's rooms
+    the one measured space: a brick chamber the size of Breakwater's rooms
     (`recorded_audio.ROOM_IR`), scaled to unit energy."""
     for key in design.sources:
         x = ra.fetch(key, design.sources, CACHE, None)

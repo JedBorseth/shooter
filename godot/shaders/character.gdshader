@@ -23,6 +23,9 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #ifdef VIEWMODEL_KEY
 #include "res://shaders/viewmodel_key.gdshaderinc"
 #endif
+// How wet the map is (scripts/looks.gd): cloth soaks up rain and darkens a
+// little, gear and skin shine. Never so dark that the teams' values close up.
+global uniform float world_wetness;
 
 const int ROLE_COUNT = 16;
 const int SKIN = 0;
@@ -182,6 +185,8 @@ void fragment() {
 		base = mix(base, vec3(0.07, 0.004, 0.003), mark * 0.95);
 		rough = mix(rough, 0.3, smoothstep(0.5, 0.9, wounded) * mark);
 	}
+	base *= 1.0 - 0.14 * world_wetness;
+	rough *= 1.0 - 0.34 * world_wetness;
 	ALBEDO = base;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.6;

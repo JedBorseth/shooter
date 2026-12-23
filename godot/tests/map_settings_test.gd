@@ -8,7 +8,7 @@ extends SceneTree
 const TEST_PATH := "user://map_settings_test.cfg"
 const MAPS: Array[String] = [
 	"res://scenes/main.tscn",
-	"res://scenes/saffron.tscn",
+	"res://scenes/breakwater.tscn",
 ]
 
 var _failures := 0

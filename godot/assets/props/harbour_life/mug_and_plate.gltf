@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "d8171459d2e4c78b6b77189e373f78cd"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "mug_and_plate"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "mug_and_plate",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1357,
+   "type": "VEC3",
+   "min": [
+    -0.17299999296665192,
+    0.0,
+    -0.11299999803304672
+   ],
+   "max": [
+    0.1860000044107437,
+    0.08299999684095383,
+    0.11299999803304672
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1357,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1357,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3162,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 16284,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 16284,
+   "byteLength": 16284,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 32568,
+   "byteLength": 10856,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 43424,
+   "byteLength": 6324,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "mug_and_plate.bin",
+   "byteLength": 49748
+  }
+ ]
+}

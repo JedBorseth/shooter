@@ -77,6 +77,8 @@ var _ahead := Vector3.ZERO
 static func attach(rig: Node3D) -> void:
 	if not is_instance_valid(rig) or rig.has_node(^"ContactShadow"):
 		return
+	# Rain lands on every soldier's shoulders too (scripts/rain.gd).
+	rig.add_to_group(&"soldiers")
 	var patch: MeshInstance3D = preload("res://scripts/grounding.gd").new()
 	patch.name = "ContactShadow"
 	rig.add_child(patch)

@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "a990b9dbf7c9980fbaa205ca8fd8e6b7"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "oars_leaning"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "oars_leaning",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 998,
+   "type": "VEC3",
+   "min": [
+    -0.2742300033569336,
+    0.0,
+    0.004000000189989805
+   ],
+   "max": [
+    0.5113400220870972,
+    2.571160078048706,
+    0.4338099956512451
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 998,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 998,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2472,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 11976,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 11976,
+   "byteLength": 11976,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 23952,
+   "byteLength": 7984,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 31936,
+   "byteLength": 4944,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "oars_leaning.bin",
+   "byteLength": 36880
+  }
+ ]
+}

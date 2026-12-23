@@ -1,0 +1,46 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/world_blend.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/harbour/roof_felt/albedo.jpg" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/textures/harbour/roof_felt/normal.jpg" id="3_normal"]
+[ext_resource type="Texture2D" path="res://assets/textures/harbour/roof_felt/orm.jpg" id="4_orm"]
+[ext_resource type="Texture2D" path="res://assets/textures/harbour/aggregate/albedo.jpg" id="5_albedo_b"]
+[ext_resource type="Texture2D" path="res://assets/textures/harbour/aggregate/normal.jpg" id="6_normal_b"]
+[ext_resource type="Texture2D" path="res://assets/textures/harbour/aggregate/orm.jpg" id="7_orm_b"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/textured = true
+shader_parameter/albedo_tex = ExtResource("2_albedo")
+shader_parameter/normal_tex = ExtResource("3_normal")
+shader_parameter/orm_tex = ExtResource("4_orm")
+shader_parameter/albedo_b_tex = ExtResource("5_albedo_b")
+shader_parameter/normal_b_tex = ExtResource("6_normal_b")
+shader_parameter/orm_b_tex = ExtResource("7_orm_b")
+shader_parameter/tile_size = 2.2
+shader_parameter/normal_strength = 1
+shader_parameter/roughness_scale = 1
+shader_parameter/metallic_scale = 0
+shader_parameter/specular = 0.5
+shader_parameter/variation = 0.2
+shader_parameter/grime = 0
+shader_parameter/detail = 0.7
+shader_parameter/tint_b = Color(0.9309, 0.9309, 0.9309, 1)
+shader_parameter/tile_size_b = 2
+shader_parameter/normal_strength_b = 1
+shader_parameter/roughness_scale_b = 1
+shader_parameter/vertex_tint_b = 1
+shader_parameter/blend_key = 0.043
+shader_parameter/blend_amount = 0.3
+shader_parameter/blend_scale = 1.8
+shader_parameter/blend_stretch = 1
+shader_parameter/blend_ragged = 1
+shader_parameter/blend_relief = -0.2
+shader_parameter/blend_soft = 0.2
+shader_parameter/blend_edge = 0
+shader_parameter/blend_low = 0
+shader_parameter/blend_low_height = 1.2
+shader_parameter/blend_top = 0
+shader_parameter/blend_top_height = 6
+shader_parameter/blend_top_reach = 2

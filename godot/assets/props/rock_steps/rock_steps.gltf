@@ -1,0 +1,174 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.3.47",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "rock_steps"
+    }
+  ],
+  "materials": [
+    {
+      "name": "quay_rubble",
+      "normalTexture": {
+        "index": 1
+      },
+      "occlusionTexture": {
+        "index": 2
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "part0.001",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4205,
+      "max": [
+        1.5155978202819824,
+        1.0952506065368652,
+        1.3035714626312256
+      ],
+      "min": [
+        -1.5155978202819824,
+        -0.26999974250793457,
+        -1.3035714626312256
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4205,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4205,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 4205,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 14997,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 50460,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 50460,
+      "byteOffset": 50460,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 33640,
+      "byteOffset": 100920,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 67280,
+      "byteOffset": 134560,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 29994,
+      "byteOffset": 201840,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 231836,
+      "uri": "rock_steps.bin"
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/jpeg",
+      "name": "rock_steps_diff",
+      "uri": "rock_steps_diff.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "rock_steps_nor_gl",
+      "uri": "rock_steps_nor_gl.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "rock_steps_arm",
+      "uri": "rock_steps_arm.jpg"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    }
+  ]
+}

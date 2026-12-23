@@ -3,7 +3,7 @@ extends SceneTree
 ## and Destroy's charge going off (`CombatEffects.charge_explosion`, 15 m
 ## further off and looking a little up, to fit its smoke column), a smoke
 ## grenade's cloud (`CombatEffects.smoke`), or a flashbang's pop
-## (`CombatEffects.flash_pop`) as a frame strip in three lights on Saffron:
+## (`CombatEffects.flash_pop`) as a frame strip in three lights on Breakwater:
 ## in the sun (10 m off, and 5 m off looking down at the chips and the
 ## scorch), and in shade. Needs a GPU and a display (or Xvfb),
 ## and --fixed-fps 60 so the strip's moments are true time:
@@ -16,7 +16,7 @@ extends SceneTree
 ##   CAPTURE_PRESET  low, medium, or high (default medium).
 ##   CAPTURE_ONLY    comma list of lights: sun, close, shade (default: all).
 ##   CAPTURE_EFFECT  explosion (default), charge, smoke, or flash.
-##   CAPTURE_MAP     saffron (default) or testing (the Testing Area, while
+##   CAPTURE_MAP     breakwater (default) or testing (the Testing Area, while
 ##                   it lasts).
 
 const Benchmark := preload("res://tests/benchmark.gd")
@@ -29,29 +29,34 @@ const MOMENTS := {
 	"flash": [1, 3, 6, 10, 20, 40, 90, 150, 240],
 }
 ## Per map and light: the scene, the player's feet, yaw, pitch, and where the
-## blast goes off. Saffron's sun views look across the river road at the
-## bakery's sunlit wall (6.5 m, and 4 m looking down); its shade view looks
-## along the souk under its canvas.
+## blast goes off. Breakwater's sun views look along the open freight yard
+## (6.5 m, and 4 m looking down); its shade view looks down Market Lane.
 const MAPS := {
-	"saffron":
+	"breakwater":
 	{
 		"sun":
 		[
-			"res://scenes/saffron.tscn",
-			Vector3(10.4, 0.1, 33.6),
+			"res://scenes/breakwater.tscn",
+			Vector3(37.5, 0.1, 10),
 			0.0,
 			-0.02,
-			Vector3(10.0, 0.05, 27)
+			Vector3(37.8, 0.05, 3.5)
 		],
 		"close":
-		["res://scenes/saffron.tscn", Vector3(10.4, 0.1, 31), 0.0, -0.35, Vector3(10.2, 0.05, 27)],
+		[
+			"res://scenes/breakwater.tscn",
+			Vector3(37.5, 0.1, 10),
+			0.0,
+			-0.35,
+			Vector3(37.8, 0.05, 6)
+		],
 		"shade":
 		[
-			"res://scenes/saffron.tscn",
-			Vector3(-20.5, 0.1, -29.6),
+			"res://scenes/breakwater.tscn",
+			Vector3(-34, 0.1, -6),
 			-PI / 2,
 			-0.08,
-			Vector3(-12.5, 0.05, -28.8)
+			Vector3(-26, 0.05, -6)
 		],
 	},
 	"testing":
@@ -91,7 +96,7 @@ func _run() -> void:
 	if not MOMENTS.has(_effect):
 		_effect = "explosion"
 	if not MAPS.has(_map):
-		_map = "saffron"
+		_map = "breakwater"
 	var lights: Dictionary = MAPS[_map]
 	for light: String in lights:
 		if not _only.is_empty() and not light in _only.split(","):

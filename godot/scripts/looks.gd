@@ -38,11 +38,13 @@ const LUT_SIZE := 32
 ##          map's sky image stays, and the shader's parameters come from here
 ##          (`horizon`, `horizon_depth` and its `depth_range` in metres,
 ##          `land_light`, and `haze_density`, the haze the land fades into;
-##          `sun_disc`, a sun disc this many times the live sun's strength over
-##          the image's own).
+##          `far_sea` draws open water below the horizon from `sea_level`,
+##          for a strip that leaves its sea clear; `sun_disc`, a sun disc this
+##          many times the live sun's strength over the image's own).
 ##          The sky's reflections and the lightmap still see the plain sky.
-##   wetness  How wet the map's surfaces are, 0 dry to 1 soaked; from 0.5 up,
-##            puddles collect on the ground (shaders/world.gdshader).
+##   wetness  How wet the map's surfaces are, 0 dry to 1 soaked. A wet map
+##            needs a baked cover map and a Rain node (scripts/rain.gd).
+##   rain_light  What a falling drop shows: a soft average of the sky.
 ##   sun    DirectionalLight3D properties to set on the map's sun (its strength
 ##          against the sky light sets how hard the daylight is).
 ##   exposure  How far eye adaptation may move the exposure, in stops
@@ -110,67 +112,89 @@ const MAPS := {
 		},
 		"flare": 1.0,
 	},
-	# Saffron: late afternoon over a dry border town. A low, warm sun rakes the
-	# plaster; the sky's blue fills the streets it leaves in shade.
-	"res://scenes/saffron.tscn":
+	# Breakwater: a late morning of steady rain off the sea. The light is the
+	# whole sky's, cool and soft, with only a hint of sun through thin cloud;
+	# wet ground mirrors the bright sky, and the lamps indoors are the warm
+	# accents. Haze takes the far quay a step back without hiding anyone.
+	"res://scenes/breakwater.tscn":
 	{
 		"env":
 		{
-			# The scene's own is stronger, for the bake (tools/build_saffron.py).
-			"background_energy_multiplier": 1.0,
 			"tonemap_mode": Environment.TONE_MAPPER_ACES,
 			"tonemap_white": 6.0,
-			"tonemap_exposure": 0.62,
-			"ambient_light_energy": 1.4,
+			"tonemap_exposure": 1.0,
+			# The sky's light on what the lightmap does not light (soldiers, the
+			# first-person weapon, small props).
+			"ambient_light_energy": 0.9,
 			"ssao_radius": 0.6,
-			"ssao_intensity": 1.7,
+			"ssao_intensity": 2.4,
 			"ssao_power": 1.7,
 			"ssao_detail": 1.6,
 			"ssao_light_affect": 0.12,
-			# Dust in the air: warm, a little thicker toward the sun.
-			"fog_light_color": Color(0.86, 0.74, 0.6),
-			"fog_light_energy": 1.0,
-			"fog_sun_scatter": 0.12,
-			"fog_density": 0.0028,
-			"fog_aerial_perspective": 0.5,
-			"fog_sky_affect": 0.15,
+			# Rain haze, and only far off: none in the first 28 m, so paint and
+			# shadow keep their depth in every fight, then thickening until
+			# what stands past 60 m is plainly softer, never gone. Its colour
+			# is the drawn sky's at the horizon (`seen_gain` below).
+			"fog_mode": Environment.FOG_MODE_DEPTH,
+			"fog_depth_begin": 28.0,
+			"fog_depth_end": 170.0,
+			"fog_depth_curve": 0.85,
+			"fog_density": 0.8,
+			"fog_light_color": Color(0.6, 0.66, 0.73),
+			"fog_light_energy": 0.27,
+			"fog_sun_scatter": 0.0,
+			"fog_aerial_perspective": 0.0,
+			"fog_sky_affect": 0.0,
+			# Lamps, flashes, and the sky's glint off wet edges bloom.
 			"glow_hdr_threshold": 1.5,
 			"glow_intensity": 0.32,
+			# The grade below replaces these.
 			"adjustment_contrast": 1.0,
 			"adjustment_saturation": 1.0,
 		},
+		# What sun gets through: enough to model shapes and lay soft shadows.
+		"sun": {"light_energy": 0.7, "light_color": Color(1.0, 0.99, 0.97)},
+		"exposure": {"reference": 1.0, "darker": 0.4, "brighter": 0.6},
+		"wetness": 1.0,
+		# What a falling drop shows: a soft average of the sky.
+		"rain_light": Color(0.86, 0.89, 0.93),
+		"grade":
+		# Gentle and neutral: wet stone is dark and the sky's glint on it
+		# bright, but shade stays open enough to show dark clothing against
+		{
+			# a wet wall, and grey rock stays grey under a grey sky.
+			"contrast": 1.1,
+			"highlight_contrast": 1.05,
+			"pivot": 0.4,
+			"saturation": 1.05,
+			"shadows": Color(1.0, 1.0, 1.0),
+			"highlights": Color(1.0, 1.0, 1.0),
+			"balance": 0.5,
+			"toe": 0.1,
+			"lift": 0.2,
+		},
+		# The harbour beyond the walls: the mole's tank farms, container
+		# cranes and refinery, ships at anchor, a breakwater and lighthouse,
+		# and the far shores' towns and hills 2.5 to 4 km off. Clearer air
+		# than the map's own haze, which is tuned for its short sightlines.
 		"sky":
 		{
-			"horizon": "res://assets/skies/saffron_horizon.png",
-			"horizon_depth": "res://assets/skies/saffron_horizon_depth.png",
+			"horizon": "res://assets/skies/breakwater_horizon.png",
+			"horizon_depth": "res://assets/skies/breakwater_horizon_depth.png",
 			"depth_range": 8000.0,
-			"land_light": 1.35,
-			"haze_density": 0.00015,
-			# Dust hangs over the desert: a pale, warm sky, not a postcard's.
-			"air_color": Color(0.98, 0.92, 0.8),
-			"air_top": Color(0.6, 0.76, 0.96),
-			"air_light": 0.62,
-			"air": 0.88,
-			"air_high": 0.6,
-			"air_height": 0.24,
+			"land_light": 0.42,
+			# The far shore is a grey shape in the rain, the port beyond it gone.
+			"haze_density": 0.0045,
+			# The strip leaves its sea clear; the shader draws the open water
+			# the way the map's own sea.gdshader does, from its waterline.
+			"far_sea": true,
+			"sea_level": -2.2,
+			# Matches the open water to the map's water plane where they meet.
+			"sea_gain": 0.5,
+			"sea_haze_density": 0.0045,
+			"seen_gain": 0.25,
+			"seen_contrast": 1.45,
 		},
-		"sun": {"light_energy": 4.2, "light_color": Color(1.0, 0.86, 0.68)},
-		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
-		"grade":
-		{
-			"contrast": 1.14,
-			"highlight_contrast": 1.04,
-			"pivot": 0.42,
-			"saturation": 0.96,
-			# Turns the plaster's warm bounce toward the sky's blue: shaded
-			# terracotta read as dried blood without it.
-			"shadows": Color(0.86, 0.97, 1.17),
-			"highlights": Color(1.03, 1.0, 0.95),
-			"balance": 0.55,
-			"toe": 0.0,
-			"lift": 0.55,
-		},
-		"flare": 1.0,
 	},
 }
 
@@ -246,17 +270,18 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 		"depth_range",
 		"land_light",
 		"haze_density",
+		"sea_level",
 		"sun_disc",
-		"air",
-		"air_light",
-		"air_high",
-		"air_height",
+		"sea_gain",
+		"seen_gain",
+		"seen_contrast",
 	]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
-	for key: String in ["air_color", "air_top"]:
-		if sky.has(key):
-			material.set_shader_parameter(key, sky[key])
+	material.set_shader_parameter(&"far_sea", bool(sky.get("far_sea", false)))
+	material.set_shader_parameter(
+		&"sea_haze_density", float(sky.get("sea_haze_density", env.fog_density))
+	)
 	env.sky.sky_material = material
 
 
@@ -284,6 +309,11 @@ static func adaptation_for(scene_path: String) -> Dictionary:
 ## How wet the map `scene_path` is: 0 for dry.
 static func wetness_for(scene_path: String) -> float:
 	return float(MAPS.get(scene_path, {}).get("wetness", 0.0))
+
+
+## The light falling drops catch on the map `scene_path`: its sky's.
+static func rain_light_for(scene_path: String) -> Color:
+	return MAPS.get(scene_path, {}).get("rain_light", Color(0.8, 0.82, 0.85))
 
 
 ## How strongly the sun flares on the map `scene_path`: 0 for none.

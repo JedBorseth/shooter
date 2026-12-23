@@ -1,6 +1,53 @@
 {
- "about": "Written by tools/decal_catalog.py --write from tools/decal_library.py. Sizes are suggested projection footprints in metres (image width by height).",
+ "about": "Written by tools/decal_catalog.py --write from tools/decal_library.py. Sizes are suggested projection footprints in metres (image width by height). A decal without a normal texture is a stain: the surface keeps its own relief.",
  "decals": {
+  "algae_run_downpipe": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/algae_run_downpipe_albedo.png"
+   },
+   "size": [
+    0.9,
+    2.8
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "water",
+    "algae"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "algae_run_parapet": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/algae_run_parapet_albedo.png"
+   },
+   "size": [
+    2.6,
+    1.6
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "water",
+    "algae",
+    "open:top"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://ambientcg.com/a/Leaking003"
+   ]
+  },
   "asphalt_broken_joint": {
    "textures": {
     "albedo": "res://assets/textures/decals/asphalt_broken_joint_albedo.png",
@@ -95,6 +142,60 @@
    ],
    "license": "CC0"
   },
+  "asphalt_patch_square": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/asphalt_patch_square_albedo.png",
+    "normal": "res://assets/textures/decals/asphalt_patch_square_normal.png",
+    "orm": "res://assets/textures/decals/asphalt_patch_square_orm.png"
+   },
+   "size": [
+    1.6,
+    1.15
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "asphalt",
+    "patch"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/asphalt_04"
+   ]
+  },
+  "asphalt_patch_trench": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/asphalt_patch_trench_albedo.png",
+    "normal": "res://assets/textures/decals/asphalt_patch_trench_normal.png",
+    "orm": "res://assets/textures/decals/asphalt_patch_trench_orm.png"
+   },
+   "size": [
+    3.0,
+    0.7
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "asphalt",
+    "patch"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/asphalt_04"
+   ]
+  },
   "asphalt_spalled_seam": {
    "textures": {
     "albedo": "res://assets/textures/decals/asphalt_spalled_seam_albedo.png",
@@ -117,6 +218,36 @@
     "Lennart Demes"
    ],
    "license": "CC0"
+  },
+  "blast_hole": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/blast_hole_albedo.png",
+    "normal": "res://assets/textures/decals/blast_hole_normal.png",
+    "orm": "res://assets/textures/decals/blast_hole_orm.png"
+   },
+   "size": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "blast",
+    "brick",
+    "crack",
+    "soot"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/red_bricks_04",
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rust_coarse_01"
+   ]
   },
   "brick_gutter": {
    "textures": {
@@ -278,6 +409,102 @@
     "Lennart Demes"
    ],
    "license": "CC0"
+  },
+  "crack_branching": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/crack_branching_albedo.png",
+    "normal": "res://assets/textures/decals/crack_branching_normal.png"
+   },
+   "size": [
+    1.5,
+    1.5
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "crack"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "crack_crazing": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/crack_crazing_albedo.png",
+    "normal": "res://assets/textures/decals/crack_crazing_normal.png"
+   },
+   "size": [
+    1.3,
+    1.1
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "crack"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "crack_diagonal": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/crack_diagonal_albedo.png",
+    "normal": "res://assets/textures/decals/crack_diagonal_normal.png"
+   },
+   "size": [
+    1.1,
+    1.7
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "crack"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "crack_vertical": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/crack_vertical_albedo.png",
+    "normal": "res://assets/textures/decals/crack_vertical_normal.png"
+   },
+   "size": [
+    0.5,
+    2.4
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "crack"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
   },
   "cracked_manhole": {
    "textures": {
@@ -486,6 +713,121 @@
    ],
    "license": "CC0"
   },
+  "fish_box_marks": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/fish_box_marks_albedo.png",
+    "orm": "res://assets/textures/decals/fish_box_marks_orm.png"
+   },
+   "size": [
+    1.7,
+    1.4
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "water",
+    "stain",
+    "market"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "fish_wash": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/fish_wash_albedo.png",
+    "orm": "res://assets/textures/decals/fish_wash_orm.png"
+   },
+   "size": [
+    3.2,
+    1.5
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "water",
+    "stain",
+    "market"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "ghost_sign_anchor": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/ghost_sign_anchor_albedo.png"
+   },
+   "size": [
+    1.9,
+    2.4
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "sign",
+    "ghost",
+    "pub"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "ghost_sign_chandler": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/ghost_sign_chandler_albedo.png"
+   },
+   "size": [
+    4.5,
+    1.6
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "sign",
+    "ghost"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "ghost_sign_cold_store": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/ghost_sign_cold_store_albedo.png"
+   },
+   "size": [
+    4.2,
+    1.4
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "sign",
+    "ghost"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
   "graffiti_angular_tag": {
    "textures": {
     "albedo": "res://assets/textures/decals/graffiti_angular_tag_albedo.png",
@@ -596,6 +938,111 @@
    ],
    "license": "CC0"
   },
+  "grime_patch": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/grime_patch_albedo.png"
+   },
+   "size": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "algae",
+    "grime"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/worn_mossy_plasterwall"
+   ]
+  },
+  "ground_crack_corner": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/ground_crack_corner_albedo.png",
+    "normal": "res://assets/textures/decals/ground_crack_corner_normal.png"
+   },
+   "size": [
+    2.0,
+    2.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "damage",
+    "crack",
+    "crater"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "ground_crack_star": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/ground_crack_star_albedo.png",
+    "normal": "res://assets/textures/decals/ground_crack_star_normal.png"
+   },
+   "size": [
+    2.6,
+    2.6
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "damage",
+    "crack",
+    "crater"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "ground_crack_wide": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/ground_crack_wide_albedo.png",
+    "normal": "res://assets/textures/decals/ground_crack_wide_normal.png"
+   },
+   "size": [
+    3.6,
+    3.6
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "damage",
+    "crack",
+    "crater"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
   "lane_dashes": {
    "textures": {
     "albedo": "res://assets/textures/decals/lane_dashes_albedo.png",
@@ -637,6 +1084,240 @@
     "Lennart Demes"
    ],
    "license": "CC0"
+  },
+  "marking_double_yellow": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/marking_double_yellow_albedo.png"
+   },
+   "size": [
+    0.4,
+    4.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "marking",
+    "paint"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "marking_keep_clear": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/marking_keep_clear_albedo.png"
+   },
+   "size": [
+    2.2,
+    1.6
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "marking",
+    "paint"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "moss_joint": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/moss_joint_albedo.png",
+    "normal": "res://assets/textures/decals/moss_joint_normal.png"
+   },
+   "size": [
+    2.4,
+    0.18
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "moss",
+    "joint"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/mossy_brick"
+   ]
+  },
+  "moss_wall_foot": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/moss_wall_foot_albedo.png",
+    "normal": "res://assets/textures/decals/moss_wall_foot_normal.png"
+   },
+   "size": [
+    2.0,
+    0.4
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "moss",
+    "open:top"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/mossy_brick"
+   ]
+  },
+  "notice_auction": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/notice_auction_albedo.png",
+    "normal": "res://assets/textures/decals/notice_auction_normal.png"
+   },
+   "size": [
+    0.42,
+    0.6
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "notice"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "notice_crew": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/notice_crew_albedo.png",
+    "normal": "res://assets/textures/decals/notice_crew_normal.png"
+   },
+   "size": [
+    0.3,
+    0.34
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "notice"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "notice_evacuation": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/notice_evacuation_albedo.png",
+    "normal": "res://assets/textures/decals/notice_evacuation_normal.png"
+   },
+   "size": [
+    0.44,
+    0.62
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "notice"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "notice_tides": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/notice_tides_albedo.png",
+    "normal": "res://assets/textures/decals/notice_tides_normal.png"
+   },
+   "size": [
+    0.31,
+    0.44
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "notice"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "oil_drips": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/oil_drips_albedo.png",
+    "orm": "res://assets/textures/decals/oil_drips_orm.png"
+   },
+   "size": [
+    1.3,
+    1.3
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "oil"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "oil_spill_old": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/oil_spill_old_albedo.png",
+    "orm": "res://assets/textures/decals/oil_spill_old_orm.png"
+   },
+   "size": [
+    1.8,
+    1.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "oil"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
   },
   "oil_stain": {
    "textures": {
@@ -705,6 +1386,185 @@
    ],
    "license": "CC0"
   },
+  "plaster_fall_foot": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/plaster_fall_foot_albedo.png",
+    "normal": "res://assets/textures/decals/plaster_fall_foot_normal.png",
+    "orm": "res://assets/textures/decals/plaster_fall_foot_orm.png"
+   },
+   "size": [
+    2.2,
+    0.9
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "plaster",
+    "brick",
+    "open:bottom"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/red_bricks_04"
+   ]
+  },
+  "plaster_fall_small": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/plaster_fall_small_albedo.png",
+    "normal": "res://assets/textures/decals/plaster_fall_small_normal.png",
+    "orm": "res://assets/textures/decals/plaster_fall_small_orm.png"
+   },
+   "size": [
+    0.65,
+    0.5
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "plaster",
+    "brick"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/red_bricks_04"
+   ]
+  },
+  "plaster_fall_tall": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/plaster_fall_tall_albedo.png",
+    "normal": "res://assets/textures/decals/plaster_fall_tall_normal.png",
+    "orm": "res://assets/textures/decals/plaster_fall_tall_orm.png"
+   },
+   "size": [
+    0.9,
+    1.5
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "plaster",
+    "brick"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/red_bricks_04"
+   ]
+  },
+  "plaster_fall_wide": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/plaster_fall_wide_albedo.png",
+    "normal": "res://assets/textures/decals/plaster_fall_wide_normal.png",
+    "orm": "res://assets/textures/decals/plaster_fall_wide_orm.png"
+   },
+   "size": [
+    1.5,
+    1.15
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "plaster",
+    "brick"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/red_bricks_04"
+   ]
+  },
+  "poster_dance": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/poster_dance_albedo.png",
+    "normal": "res://assets/textures/decals/poster_dance_normal.png"
+   },
+   "size": [
+    0.52,
+    0.72
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "poster"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "poster_regatta": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/poster_regatta_albedo.png",
+    "normal": "res://assets/textures/decals/poster_regatta_normal.png"
+   },
+   "size": [
+    0.6,
+    0.85
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "poster"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "poster_remnants": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/poster_remnants_albedo.png",
+    "normal": "res://assets/textures/decals/poster_remnants_normal.png"
+   },
+   "size": [
+    1.2,
+    1.0
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "paper",
+    "poster",
+    "torn"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
   "puddle": {
    "textures": {
     "albedo": "res://assets/textures/decals/puddle_albedo.png",
@@ -726,6 +1586,30 @@
     "This project"
    ],
    "license": "CC0"
+  },
+  "puddle_margin": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/puddle_margin_albedo.png",
+    "normal": "res://assets/textures/decals/puddle_margin_normal.png",
+    "orm": "res://assets/textures/decals/puddle_margin_orm.png"
+   },
+   "size": [
+    2.6,
+    1.7
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "water",
+    "puddle"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
   },
   "recessed_manhole": {
    "textures": {
@@ -749,6 +1633,239 @@
     "Lennart Demes"
    ],
    "license": "CC0"
+  },
+  "rising_damp_dark": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rising_damp_dark_albedo.png"
+   },
+   "size": [
+    4.0,
+    1.2
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "damp",
+    "open:bottom"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://ambientcg.com/a/Leaking008"
+   ]
+  },
+  "rising_damp_mossy": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rising_damp_mossy_albedo.png"
+   },
+   "size": [
+    4.0,
+    1.0
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "damp",
+    "algae",
+    "open:bottom"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://ambientcg.com/a/Leaking007"
+   ]
+  },
+  "rubble_brick": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rubble_brick_albedo.png",
+    "normal": "res://assets/textures/decals/rubble_brick_normal.png",
+    "orm": "res://assets/textures/decals/rubble_brick_orm.png"
+   },
+   "size": [
+    2.4,
+    2.4
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "rubble",
+    "debris",
+    "brick"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rust_coarse_01",
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/cracked_concrete_wall",
+    "https://polyhaven.com/a/burned_ground_01"
+   ]
+  },
+  "rubble_concrete": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rubble_concrete_albedo.png",
+    "normal": "res://assets/textures/decals/rubble_concrete_normal.png",
+    "orm": "res://assets/textures/decals/rubble_concrete_orm.png"
+   },
+   "size": [
+    2.4,
+    2.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "rubble",
+    "debris",
+    "concrete"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rust_coarse_01",
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/cracked_concrete_wall"
+   ]
+  },
+  "rubble_wall_foot": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rubble_wall_foot_albedo.png",
+    "normal": "res://assets/textures/decals/rubble_wall_foot_normal.png",
+    "orm": "res://assets/textures/decals/rubble_wall_foot_orm.png"
+   },
+   "size": [
+    3.0,
+    1.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "rubble",
+    "debris",
+    "plaster",
+    "open:top"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris",
+    "https://polyhaven.com/a/rust_coarse_01",
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/cracked_concrete_wall"
+   ]
+  },
+  "rust_streak_bolt": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rust_streak_bolt_albedo.png"
+   },
+   "size": [
+    0.3,
+    1.4
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "rust"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rust_coarse_01"
+   ]
+  },
+  "rust_streak_bracket": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rust_streak_bracket_albedo.png"
+   },
+   "size": [
+    0.6,
+    2.0
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "rust"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rust_coarse_01"
+   ]
+  },
+  "rust_streak_rail": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rust_streak_rail_albedo.png"
+   },
+   "size": [
+    2.4,
+    1.6
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "rust"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rust_coarse_01"
+   ]
+  },
+  "rust_wash_gutter": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/rust_wash_gutter_albedo.png"
+   },
+   "size": [
+    1.2,
+    2.4
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "rust"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rust_coarse_01"
+   ]
   },
   "rusted_drain": {
    "textures": {
@@ -774,6 +1891,476 @@
    ],
    "license": "CC0"
   },
+  "salt_bloom_patch": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/salt_bloom_patch_albedo.png"
+   },
+   "size": [
+    1.6,
+    1.2
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "salt"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "salt_bloom_tideline": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/salt_bloom_tideline_albedo.png"
+   },
+   "size": [
+    2.4,
+    0.9
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "salt"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "scorch_ring_large": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/scorch_ring_large_albedo.png"
+   },
+   "size": [
+    5.0,
+    5.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "crater",
+    "soot",
+    "blast"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris"
+   ]
+  },
+  "scorch_ring_oval": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/scorch_ring_oval_albedo.png"
+   },
+   "size": [
+    4.8,
+    3.6
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "crater",
+    "soot",
+    "blast"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris"
+   ]
+  },
+  "scorch_ring_small": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/scorch_ring_small_albedo.png"
+   },
+   "size": [
+    3.0,
+    3.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "crater",
+    "soot",
+    "blast"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris"
+   ]
+  },
+  "shrapnel_burst": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/shrapnel_burst_albedo.png",
+    "normal": "res://assets/textures/decals/shrapnel_burst_normal.png"
+   },
+   "size": [
+    2.2,
+    2.2
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "shrapnel"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "shrapnel_sweep": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/shrapnel_sweep_albedo.png",
+    "normal": "res://assets/textures/decals/shrapnel_sweep_normal.png"
+   },
+   "size": [
+    2.4,
+    1.6
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "shrapnel"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05"
+   ]
+  },
+  "sign_deep_water": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/sign_deep_water_albedo.png",
+    "normal": "res://assets/textures/decals/sign_deep_water_normal.png",
+    "orm": "res://assets/textures/decals/sign_deep_water_orm.png"
+   },
+   "size": [
+    0.45,
+    0.58
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "sign",
+    "safety",
+    "metal"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "sign_hard_hats": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/sign_hard_hats_albedo.png",
+    "normal": "res://assets/textures/decals/sign_hard_hats_normal.png",
+    "orm": "res://assets/textures/decals/sign_hard_hats_orm.png"
+   },
+   "size": [
+    0.36,
+    0.42
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "sign",
+    "safety",
+    "metal"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "sign_no_mooring": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/sign_no_mooring_albedo.png",
+    "normal": "res://assets/textures/decals/sign_no_mooring_normal.png",
+    "orm": "res://assets/textures/decals/sign_no_mooring_orm.png"
+   },
+   "size": [
+    0.7,
+    0.28
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "sign",
+    "safety",
+    "metal"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "soot_burst": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/soot_burst_albedo.png"
+   },
+   "size": [
+    2.4,
+    2.4
+   ],
+   "tags": [
+    "wall",
+    "soot",
+    "damage"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "soot_ground_flash": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/soot_ground_flash_albedo.png"
+   },
+   "size": [
+    2.6,
+    1.6
+   ],
+   "tags": [
+    "wall",
+    "soot",
+    "damage",
+    "open:bottom"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "soot_plume": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/soot_plume_albedo.png"
+   },
+   "size": [
+    1.8,
+    2.2
+   ],
+   "tags": [
+    "wall",
+    "soot",
+    "damage",
+    "open:bottom"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "spall_brick": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/spall_brick_albedo.png",
+    "normal": "res://assets/textures/decals/spall_brick_normal.png",
+    "orm": "res://assets/textures/decals/spall_brick_orm.png"
+   },
+   "size": [
+    0.9,
+    0.9
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "bullet",
+    "brick"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rust_coarse_01"
+   ]
+  },
+  "spall_concrete": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/spall_concrete_albedo.png",
+    "normal": "res://assets/textures/decals/spall_concrete_normal.png",
+    "orm": "res://assets/textures/decals/spall_concrete_orm.png"
+   },
+   "size": [
+    1.8,
+    0.7
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "bullet",
+    "concrete"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/concrete_debris"
+   ]
+  },
+  "spall_render": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/spall_render_albedo.png",
+    "normal": "res://assets/textures/decals/spall_render_normal.png",
+    "orm": "res://assets/textures/decals/spall_render_orm.png"
+   },
+   "size": [
+    1.2,
+    1.0
+   ],
+   "tags": [
+    "wall",
+    "damage",
+    "bullet",
+    "plaster"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/rough_plasterbrick_05",
+    "https://polyhaven.com/a/red_bricks_04"
+   ]
+  },
+  "stencil_bay_4": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/stencil_bay_4_albedo.png"
+   },
+   "size": [
+    0.8,
+    0.8
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "stencil"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "stencil_keep_clear": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/stencil_keep_clear_albedo.png"
+   },
+   "size": [
+    1.8,
+    0.6
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "stencil",
+    "warning"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "stencil_no_lights": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/stencil_no_lights_albedo.png"
+   },
+   "size": [
+    1.4,
+    0.7
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "stencil",
+    "warning"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
+  "stencil_shed_2": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/stencil_shed_2_albedo.png"
+   },
+   "size": [
+    0.85,
+    1.05
+   ],
+   "tags": [
+    "wall",
+    "print",
+    "stencil"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
   "stone_paving_edge": {
    "textures": {
     "albedo": "res://assets/textures/decals/stone_paving_edge_albedo.png",
@@ -796,6 +2383,32 @@
     "Lennart Demes"
    ],
    "license": "CC0"
+  },
+  "tar_crack_seal": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/tar_crack_seal_albedo.png",
+    "normal": "res://assets/textures/decals/tar_crack_seal_normal.png",
+    "orm": "res://assets/textures/decals/tar_crack_seal_orm.png"
+   },
+   "size": [
+    2.3,
+    1.2
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "asphalt",
+    "patch",
+    "crack"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
   },
   "twin_utility_hatch": {
    "textures": {
@@ -820,6 +2433,54 @@
    ],
    "license": "CC0"
   },
+  "tyre_mud_track": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/tyre_mud_track_albedo.png",
+    "normal": "res://assets/textures/decals/tyre_mud_track_normal.png"
+   },
+   "size": [
+    0.5,
+    3.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "tyre",
+    "dirt"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://polyhaven.com/a/brown_mud"
+   ]
+  },
+  "tyre_skid_pair": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/tyre_skid_pair_albedo.png"
+   },
+   "size": [
+    2.2,
+    5.0
+   ],
+   "tags": [
+    "floor",
+    "ground",
+    "road",
+    "tyre"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": []
+  },
   "utility_hatch": {
    "textures": {
     "albedo": "res://assets/textures/decals/utility_hatch_albedo.png",
@@ -843,6 +2504,54 @@
     "Lennart Demes"
    ],
    "license": "CC0"
+  },
+  "water_run_parapet": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/water_run_parapet_albedo.png"
+   },
+   "size": [
+    3.2,
+    1.8
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "water",
+    "open:top"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://ambientcg.com/a/Leaking005"
+   ]
+  },
+  "water_run_sill": {
+   "textures": {
+    "albedo": "res://assets/textures/decals/water_run_sill_albedo.png"
+   },
+   "size": [
+    1.6,
+    1.2
+   ],
+   "tags": [
+    "wall",
+    "weathering",
+    "water",
+    "open:top"
+   ],
+   "source": "https://github.com/JedBorseth/shooter/blob/main/tools/build_decals.py",
+   "asset": null,
+   "authors": [
+    "This project"
+   ],
+   "license": "CC0",
+   "scans": [
+    "https://ambientcg.com/a/Leaking001"
+   ]
   },
   "worn_cycle_symbol": {
    "textures": {

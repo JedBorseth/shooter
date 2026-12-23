@@ -79,22 +79,20 @@ a box centred on the marker (`size` metadata, full size) named by a `label`
 metadata (A, B). Maps without them get two sites on the defenders' side of
 the middle, one to each flank (`fallback_charge_sites` in the server).
 
-Saffron's (`CHARGE_SITES` in `tools/saffron_layout.py`), on Red's half:
+Breakwater's (`CHARGE_SITES` in `tools/breakwater_layout.py`), on Red's half:
 
-- **A**: inside the cinema, behind its screen end, with ways in from the lower
-  souk, the side entrance, the school lane, and the foyer.
-- **B**: the river road behind the bakery, between the burnt-out car and the
-  fuel tanker.
+- **A**: the freight quay, by the kiosk at the corner of the harbour office.
+- **B**: the yard between the Anchor and the boat shed, off Harbour Street.
 
-Defenders reach A 4.1 s and B 3.2 s before the attackers (5.4 against 9.5 s,
-5.8 against 9.0 s): time to take a position, not to set a whole defence.
-`saffron_checks.check_competitive` holds both between 2.5 and 4.5 s
+Defenders reach A 4.1 s and B 3.7 s before the attackers (5.5 against 9.6 s,
+5.5 against 9.2 s): time to take a position, not to set a whole defence.
+`breakwater_checks.check_competitive` holds both between 2.5 and 4.5 s
 ([maps.md](maps.md)).
 
 Each has a solid marker crate with its letter on every side
 (`gear_models.charge_site_a` and `_b`, built in Blender), which stands in
 every mode as set dressing. The Testing Area marks no sites, so Search and
-Destroy plays only on Saffron and its setup card has no map row.
+Destroy plays only on Breakwater and its setup card has no map row.
 
 ## Bots
 
@@ -182,8 +180,8 @@ within 3 m. It rumbles a controller out to 50 m and rings in the ears inside
 18 m, twice a frag's reach. Clients draw it when the charge's status
 turns from planted to detonated, so nobody joining later sees it go off.
 It plays the charge's own explosion sound (`snd_view.gd`): the outdoor one,
-which rolls off over the river, at Saffron's site B, and the indoor version,
-which booms in the room, at site A in the cinema.
+which rolls off across the docks, at both of Breakwater's sites, and the
+indoor version, which booms in the room, where a site is inside one.
 
 ## Sound
 

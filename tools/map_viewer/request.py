@@ -37,7 +37,7 @@ def parse_view_spec(spec):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--worktree", required=True)
-    parser.add_argument("--scene", default="saffron")
+    parser.add_argument("--scene", default="breakwater")
     parser.add_argument("--view", action="append", default=[])
     parser.add_argument("--top", action="store_true")
     parser.add_argument("--preset", default="high")

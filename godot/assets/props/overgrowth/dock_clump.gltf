@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "dock_clump",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_ground.tres",
+    "lods": [
+     8.0,
+     20.0
+    ],
+    "shadow": false,
+    "range": 45.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "dock_clump",
+   "extras": {
+    "lod_triangles": [
+     336,
+     40,
+     12
+    ],
+    "min": [
+     -0.3614857792854309,
+     -0.00140465481672436,
+     -0.3166773021221161
+    ],
+    "max": [
+     0.37778449058532715,
+     0.5911269783973694,
+     0.3775477707386017
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_ground",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_ground_albedo.png"
+  },
+  {
+   "uri": "foliage_ground_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 434,
+   "type": "VEC3",
+   "min": [
+    -0.3954020142555237,
+    -0.04736300930380821,
+    -0.41139915585517883
+   ],
+   "max": [
+    0.37778449058532715,
+    0.5956546068191528,
+    0.38728034496307373
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 434,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 434,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 434,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 434,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 434,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 1164,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 5208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5208,
+   "byteLength": 5208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 10416,
+   "byteLength": 6944,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 17360,
+   "byteLength": 3472,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20832,
+   "byteLength": 3472,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 24304,
+   "byteLength": 5208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 29512,
+   "byteLength": 2328,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 31840,
+   "uri": "dock_clump.bin"
+  }
+ ]
+}

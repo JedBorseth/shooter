@@ -8,7 +8,7 @@ extends SceneTree
 
 const MAPS := {
 	"Testing Area": "res://scenes/main.tscn",
-	"Saffron": "res://scenes/saffron.tscn",
+	"Breakwater": "res://scenes/breakwater.tscn",
 }
 const MIN_HOP := 16.0
 ## Share of a zone's footprint where a player's feet on the floor are inside
@@ -73,7 +73,7 @@ func _check_map(map_name: String, path: String) -> void:
 		_check(
 			share >= MIN_STANDING,
 			(
-				"%s: %s fits a standing player across %.1f%% of its footprint (MIN_STANDING %d%%)"
+				"%s: %s fits a standing player across %.1f%% of its footprint (minimum %d%%)"
 				% [map_name, zone.name, share * 100, MIN_STANDING * 100]
 			)
 		)

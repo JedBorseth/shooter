@@ -306,6 +306,30 @@ world_wetness={
 "type": "float",
 "value": 0.0
 }
+rain_cover={
+"type": "sampler2D",
+"value": ""
+}
+rain_ripples={
+"type": "sampler2DArray",
+"value": ""
+}
+rain_beads={
+"type": "sampler2D",
+"value": "res://assets/textures/rain/beads.png"
+}
+rain_bounds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_light={
+"type": "color",
+"value": Color(0.8, 0.82, 0.85, 1)
+}
+world_wind={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 world_detail_normal={
 "type": "sampler2D",
 "value": "res://assets/textures/detail/detail_normal.tres"

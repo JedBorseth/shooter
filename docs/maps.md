@@ -7,145 +7,159 @@ objectives is under "Map markers" there.
 
 | Map | Scene | Server key | Modes | Built from |
 | --- | --- | --- | --- | --- |
-| Saffron | `scenes/saffron.tscn` | `saffron` | Hardpoint, Search and Destroy, Domination | `tools/saffron_layout.py` |
+| Breakwater | `scenes/breakwater.tscn` | `breakwater` | Hardpoint, Search and Destroy, Domination | `tools/breakwater_layout.py` |
 | Testing Area | `scenes/main.tscn` | `arena` | None: a scene for tests, on no menu | `map_testing_area` in `tools/gear_models.py` |
 
-Saffron is the one multiplayer map: every match from the title screen is
+Breakwater is the one multiplayer map: every match from the title screen is
 played on it (`MAP` in `godot/scripts/match_options.gd`). The Testing Area is kept
 for the tests and captures that need a plain, known scene; nothing in the game
-opens it. A dedicated server takes `--map saffron|arena`
-(`godot/scripts/net/bootstrap.gd`), Saffron by default. Every map has a
+opens it. A dedicated server takes `--map breakwater|arena`
+(`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
 minimap (`godot/assets/minimaps/`).
 
-## Saffron
+## Breakwater
 
-![Saffron: the depot street under the hotel's balcony, the caravanserai's courtyard, the souk under canvas, and the river road](media/saffron.jpg)
+![Breakwater in the rain: the trawler shored up in the sunken dock, the containers round it, and the town behind](media/breakwater.jpg)
 
-A border market town on a dry riverbed, in low late-afternoon sun, an hour
-after everyone left. 84 x 74 m, in the Black Ops 2 three-lane tradition with
-Modern Warfare's town dressing: compact loops round a central landmark. The
-plan is `tools/map_blockout/saffron_2026_12.py`. The two sides are different
-streets, not one half turned: balance comes from walking times and sightlines,
-which the checks measure.
+A working fishing harbour that has been shelled, in late-morning rain.
+84 x 74 m, for 4v4. The halves are different places, balanced by walking times
+and sightlines, not by a twin: nothing on the map is mirrored or turned. The
+plan is `tools/map_blockout/breakwater_2026_12.py`. The owner asked for this
+map in December 2026 in place of the fuel terminal that had the name before.
 
-- **Spawns.** Blue (team 0) starts at the bus depot on the west edge, Red
-  (team 1) at the school yard on the east. Each side has two more spawn areas,
-  on the lane north by the souk and on the ramp south to the river road, which
-  its respawns move between ([spawns.md](spawns.md)).
-- **The caravanserai** is the landmark: a courtyard round a well house, an
-  arcade and a gallery on its west and east sides, each gallery with its own
-  stair, two great gates, and four smaller ways in. The merchants' hall's
-  glazed dome and the clock tower beside it stand over the whole map.
-- **Three lanes.** The souk, north (close range): stalls under canvas in three
-  streets that jog round the spice store and the tailors' hall. The middle: the
-  hotel's street, the square and its fountain house, the courtyard, cinema
-  street, and the police post's street. The river road, south (the longest
-  lines): wrecks on tarmac past the date store, the tea house, and the bakery,
-  above the dry riverbed.
-- **Buildings you can enter:** the hotel and the police post, both of two
-  storeys with a balcony over their own street, a stair, and a climb onto the
-  balcony from a crate and the kiosk beside it; the cinema and its foyer; the
-  spice store; the tailors' hall; the garage and the date store; the tea house
-  and the bakery. Six windows are low enough to mantle.
+- **Three lanes.** *North*, long: the open quay, past the fish market, the
+  pier head and the freight quay. *Middle*, short to mid: Market Lane, the
+  hard, and Freight Lane. *South*, mid: Harbour Street, bending round the
+  memorial. Passages join them on both sides of every building.
+- **The hard** is the landmark: a trawler shored up in a sunken dock, among
+  shipping containers, a crane, broken concrete and rock. Its deck (up one
+  gangway) looks over the middle, and the dock's floor (one ramp, and
+  rubble to climb) goes under it. The containers give it the pace of Black
+  Ops 2's Cargo: short lines, and height to climb to.
+- **West, the town's side:** the fish market and its ice house, and Pascoe
+  Bros net loft, two floors with half its roof burnt off. **East, the freight
+  side:** the cold store with its loading platform, and the boat shed with a
+  hull in build and a gallery.
+- **The middle's buildings:** the harbour office (two floors, over the dock and
+  over the pier head) on the north side, and the Anchor, a pub with a ship
+  chandler's next door, on the south.
+- **Spawns.** Blue (team 0) starts on the west forecourt, Red (team 1) at the
+  east gate. Each side has two more areas, on its quay corner and at its end of
+  Harbour Street ([spawns.md](spawns.md)).
+- **Height.** The dock is 1.2 m down, the trawler's deck 2.4 m up, the upper
+  floors 3.8 m, the boat shed's gallery 3.2 m, the cold store's platform 1.1 m,
+  and rock banks climb out of the paving at the edges. 21 shell craters, 0.3 to
+  0.6 m deep and none wider than 3.2 m, are real holes in the ground
+  (`CRATERS` in `tools/harbour/plan.py`), and they hold water.
 
-| Measure (`blockout.py` and `saffron_competitive.py`) | Value |
+| Measure (plan, `blockout.py`) | Value |
 | --- | --- |
-| Spawn to the courtyard, Blue / Red | 5.2 / 5.5 s |
-| Median longest eye-height line | 26.5 m |
-| Floor that sees past 40 m | 4% |
-| Longest line | 50 m |
+| Spawn to spawn | 82.1 m |
+| Median longest eye-height line | 27.0 m |
+| Floor that sees past 40 m | 8% |
+| Longest line | 54.8 m |
 
-Market stands have a plank wall down their middles, so each is two shop fronts
-and no line runs over it; the fountain house, the kiosks, the lorry and the
-fuel tanker each cut a street that would otherwise run from one side to the
-other; and the hotel is blank toward the square upstairs.
+Objectives (all in `tools/breakwater_layout.py`):
 
-Objectives (all in `tools/saffron_layout.py`):
+- **Domination:** A in Market Lane, B on the hard by the dock's south end, C in
+  Freight Lane (3 m circles).
+- **Hardpoint:** The Hard, Harbour Office, Net Loft, Boat Shed, Ice House,
+  always in that order.
+- **Search and Destroy:** A on the freight quay by the kiosk, B in the yard
+  between the Anchor and the boat shed. Red defends.
+- **Bots** follow three lanes: North, Middle, South.
 
-- **Domination:** A on depot street under the hotel's balcony, B in the
-  courtyard, C on school street under the police post's.
-- **Hardpoint:** Courtyard, Bakery, Tailors, Lower Souk, Spice Store, always in
-  that order.
-- **Search and Destroy:** A in the cinema, B on the river road behind the
-  bakery, both on Red's half. Blue attacks from the west.
-- **Bots** follow three lanes: North (the souk), Middle, South (the river road).
-
-**Ranked play.** `python3 tools/saffron_competitive.py` measures the map as
+**Ranked play.** `python3 tools/breakwater_competitive.py` measures the map as
 a 4v4 league map: it walks the collision at sprint speed (6.2 m/s, no slides
 or jumps) and prints arrivals, rotations, bomb-site leads, what each power
 position sees and how many ways lead up to it, head-glitches, and where the
 spawn rules put each team with every hill or set of flags held.
-`saffron_checks.check_competitive` fails CI outside its limits, the same league
-limits Breakwater, the map before it, was held to:
+`breakwater_checks.check_competitive` fails CI outside its limits.
 
-| Measure | Saffron | Limit |
-| --- | --- | --- |
-| First hill, Blue / Red | 5.2 / 5.5 s | within 0.3 s |
-| Rotations | 4.3, 6.7, 4.0, 4.1, 4.9 s | 3.9 to 9 s |
-| Hills nearer Blue / Red | 2 / 2, alternating | equal |
-| Site A, attackers / defenders | 9.5 / 5.4 s (lead 4.1) | lead 2.5 to 4.5 s |
-| Site B, attackers / defenders | 9.0 / 5.8 s (lead 3.2) | lead 2.5 to 4.5 s |
-| Domination A, B, C (Blue) | 1.2, 5.6, 9.9 s | |
-| Domination A, B, C (Red) | 10.1, 5.7, 1.3 s | |
-| Head-glitches onto an objective | 0 | 0 |
+| Hill | Blue / Red from their starts | Rotation to it | Respawn to it, Blue / Red (nearest point) |
+| --- | --- | --- | --- |
+| The Hard | 5.6 / 5.6 s | 3.9 s | 5.4 / 5.6 s |
+| Harbour Office | 7.5 / 5.1 s | 6.9 s | 6.7 / 5.8 s |
+| Net Loft | 3.6 / 9.0 s | 7.9 s | 3.5 / 8.5 s |
+| Boat Shed | 8.8 / 4.4 s | 5.2 s | 8.0 / 4.4 s |
+| Ice House | 4.5 / 8.0 s | 8.3 s | 4.5 / 7.9 s |
+
+| Objective | Time |
+| --- | --- |
+| Site A, attackers / defenders | 9.6 / 5.5 s (lead 4.1) |
+| Site B, attackers / defenders | 9.2 / 5.5 s (lead 3.7) |
+| Flag A, Blue / Red | 0.9 / 11.1 s |
+| Flag B, Blue / Red | 6.1 / 6.1 s |
+| Flag C, Blue / Red | 11.4 / 0.7 s |
 
 `godot/tests/map_routes_test.gd` walks a player from both spawns to every
-objective and up every stair. Power positions and what answers them:
+objective, up every stair, and up the climbs. Power positions and what answers
+them:
 
-| Position | Sees | Answered from |
+| Position | Sees | Ways up |
 | --- | --- | --- |
-| Caravanserai's galleries | Nearly all of the first hill and flag B | Its own stair, and the other gallery straight across; each hides half the ground under it |
-| Hotel, street side | Half of flag A; no hill | The stair, the balcony, and the square |
-| Hotel, souk side | 7% of the Spice Store | Four ways up and in |
-| Police post, street side | Its own flag; 19% of the Bakery | The stair and the balcony |
-| Police post, river side | 11% of site B | Three ways |
+| Harbour office, over the dock | Hill 1 41%, hill 3 15%, hill 4 50%, site B 26%, flag B 70% | 2 |
+| Harbour office, over the pier head | Hill 4 6%, site B 26% | 3 |
+| Net loft, over Market Lane | Hill 1 18%, hill 2 2%, flag A 38% | 1 |
+| Net loft, over Harbour Street | Hill 1 1% | 3 |
+| Boat shed gallery | Hill 1 16%, hill 4 65%, flag B 22% | 1 |
+| Trawler deck | Hill 1 59%, hill 2 18%, hill 4 6%, hill 5 32%, flag A 21%, flag B 96%, flag C 60% | 1 |
+| Cold store platform | Site A 100% | 3 |
 
-**The look.** Ochre, saffron, terracotta, and chalk plaster, each building its
-own mix (`Building` in `tools/saffron_facades.py`: a rectangle becomes four
-thick walls with real openings, and every other bay gets shutters, a barred
-window, a shop's roller shutter, an old door, a carved oriel, or an iron
-balcony). Plaster is blown in patches to brick or stone, corners are chipped or
-quoined, roof beams and rain spouts poke through, and walls meet the ground at
-a worn plinth with sand banked against it. Joinery, stalls, vehicles, plants,
-signs, and the far town come from the model library
-(`tools/saffron_models.py`); sign lettering is correct, mundane Arabic and
-French for invented shops. Rooms are furnished (`tools/saffron_rooms.py`) and
-lit by bulbs, tubes, and the sun through their openings.
+**Ground.** The ground is a surface of its own (`tools/harbour/terrain.py`),
+not slabs: paving with joint lines and worn patches, broken along each crater's
+lip into slabs of real thickness over soil, tilted plates, and rock banks cut to
+an outline. Collision follows it, with a crater's hole left open so a player
+walks down into it.
 
-**Beyond the edge** the low river wall looks over a dry riverbed with a broken
-bridge, and houses, roofs, and minarets rise behind the edge streets
-(`beyond()` in `tools/saffron_outside.py`, the `far` chunks: unlit by the bake,
-no shadows, built coarser). Past that, a horizon strip draws the plain and
-hills (`tools/horizon_saffron.py`).
+**Rain.** `godot/scripts/rain.gd` draws the rain, its splashes, and the drips
+from edges, and `lens_drops.gd` the drops on the player's screen, which come
+when they look up into open sky and clear under a roof. The world shaders wet
+every surface the sky can reach and stand water in puddles and craters. What is
+under cover is baked from the map by `tools/bake_rain_cover.py`, so a roof
+that stops the rain also keeps its floor dry; run it again after moving a roof
+or a prop. How it looks is in [art-direction.md](art-direction.md), what it
+costs in [performance.md](performance.md).
 
-**Lightmap coordinates are written by the generator.** Godot's importer unwraps
-a mesh for the lightmap with a library whose result differs between processors,
-so a bake made on a Mac could be fitted to other coordinates than a Linux
-machine imports. `tools/saffron_unwrap.py` packs the second UV set itself and
-writes it into `city.gltf`; the importer is told not to unwrap, so every
-platform reads the same bytes. `check_lightmap_uvs` in
-`tools/saffron_checks.py` (run in CI) fails if any baked mesh is without them.
+**Sound.** `tools/harbour/sound.py` places the docks' life (water on the quay,
+rigging, gulls, a buoy, rain on each kind of roof) over a low bed
+([audio.md](audio.md)).
 
-**Built with:** the shared generator kit first written for Slamcity, a cut map:
-the primitives in `tools/slamcity_layout.py`, the mesh builder in
-`tools/build_slamcity_city.py`, and the looks in `tools/world_looks.py` with
-Saffron's own in `tools/saffron_looks.py`. `tools/saffron_layout.py` is the
-map; `saffron_masonry.py` (walls with holes, arches, domes, stairs),
-`saffron_facades.py`, `saffron_dressing.py` (cover, stalls, canvas),
-`saffron_fittings.py` (furniture and vehicles that are cover),
-`saffron_rooms.py`, `saffron_ground.py` (kerbs, sand, rubble, paper),
-`saffron_outside.py` (signs, roofs, wires, plants, the far town), and
-`saffron_lights.py` fill it. `tools/build_saffron_city.py` builds
-`godot/assets/maps/saffron/city.gltf` in Blender; `tools/build_saffron.py`
-writes the scene and refuses a layout that fails `tools/saffron_checks.py`
-(also run in CI by `tools/test_saffron_layout.py`).
+**Dressing.** Every prop is placed by hand in the editor, for a reason you can
+name from where it stands: whose bench it is, what was being unloaded, what
+fell. They live in one scene per area
+(`godot/scenes/breakwater/dressing_<area>.tscn`), instanced by the generator, so
+a rebuild never loses them. `godot/tools/dress.gd` is the helper for placing
+them on the ground or against a wall. Dressing never collides; what a player can
+stand behind is a blocker in the area's module. Small dressing casts no sun
+shadow and hides at a distance (`scripts/breakwater.gd`). Signs, posters, soot,
+leaks and moss are decals, and ivy, bramble, weeds and grass grow where nobody
+walks.
+
+**Built with** one module per area in `tools/harbour/` (`fish_market.py`,
+`hard.py`, `street.py`, ...), over the shared generator kit first written for
+Slamcity, a cut map: the primitives in `tools/slamcity_layout.py`, the models
+in `tools/slamcity_models.py`, and the mesh builder in
+`tools/build_slamcity_city.py`. `tools/harbour/plan.py` holds the footprints,
+levels and craters they share, `tools/harbour_boats.py` the trawler and the
+boats, `tools/harbour_looks.py` the 42 surface materials, and
+`tools/harbour/tints.py` the paint colours laid over them. Lettering up to
+12 mm thick is built flat, because raised letters cost four times the
+triangles and nobody can tell. `tools/build_breakwater_city.py` builds
+`godot/assets/maps/breakwater/city.gltf` in Blender; `tools/build_breakwater.py`
+writes the scene and refuses a layout that fails `tools/breakwater_checks.py`
+(also run in CI by `tools/test_breakwater_layout.py`).
+
+To work on it, `python3 tools/map_edit.py rebuild` builds a draft into the open
+editor in under a minute, and `python3 tools/map_edit.py look out.jpg
+name:x,y,z,heading,pitch ...` takes pictures of it from eye height. To ship it:
 
 ```sh
-python3 tools/saffron_checks.py                      # half a minute, before anything else
-blender -b --python tools/build_saffron_city.py
-python3 tools/build_saffron.py
-tools/bake_lightmaps.sh res://scenes/saffron.tscn
-MINIMAPS=saffron godot --headless --path godot --script res://tools/build_minimaps.gd
+blender -b --python tools/build_breakwater_city.py
+python3 tools/build_breakwater.py
+python3 tools/bake_rain_cover.py
+tools/bake_lightmaps.sh res://scenes/breakwater.tscn
+MINIMAPS=breakwater godot --headless --path godot --script res://tools/build_minimaps.gd
 ```
 
 ## Testing Area

@@ -21,6 +21,7 @@ enum Mode { MOMENTS, LITE, FULL }
 const GraphicsQuality := preload("res://scripts/graphics.gd")
 const Looks := preload("res://scripts/looks.gd")
 const LensDirt := preload("res://scripts/lens_dirt.gd")
+const LensDrops := preload("res://scripts/lens_drops.gd")
 const FULL := preload("res://shaders/lens.gdshader")
 const LITE := preload("res://shaders/lens_lite.gdshader")
 ## The same with the sun flare, used only while there is a flare to draw: its
@@ -66,6 +67,12 @@ const FLARE_RATE := 5.0
 const FLARE_EDGE := 0.25
 
 var _rect := ColorRect.new()
+## Raindrops, on a map where it rains. The "Lens effects" setting does not turn
+## them off: they are the map's weather, not a film look, and keep clear of the
+## middle of the screen by themselves.
+var _drops := LensDrops.new()
+var _last_eye := Vector3.INF
+var _eye_speed := 0.0
 var _material := ShaderMaterial.new()
 var _effects := true
 var _mode := Mode.MOMENTS
@@ -95,6 +102,7 @@ func _init() -> void:
 	_rect.material = _material
 	_rect.visible = false
 	add_child(_rect)
+	add_child(_drops)
 
 
 ## Picks what the lens draws for a graphics preset, and turns the vignette,
@@ -103,6 +111,7 @@ func configure(preset: int, effects: bool) -> void:
 	_effects = effects
 	LensDirt.show(effects)
 	_mode = MODES[clampi(preset, 0, MODES.size() - 1)]
+	_drops.configure(preset)
 	_use_shader(false)
 
 
@@ -159,6 +168,8 @@ func _process(delta: float) -> void:
 	_dead = move_toward(_dead, 0.0 if alive else 1.0, delta * (DEATH_RATE if not alive else 4.0))
 	GraphicsQuality.set_vitality(get_tree(), _vitality * (1.0 - SUPPRESSION_DRAIN * _suppression))
 
+	_rain_on(delta, aim if in_world else 0.0)
+
 	var drawn := (
 		_mode == Mode.FULL or (_mode == Mode.LITE and _effects) or _suppression > 0.0 or _dead > 0.0
 	)
@@ -171,6 +182,30 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"suppression", _suppression)
 	_material.set_shader_parameter(&"dead", _dead)
 	_update_flare(delta)
+
+
+## Lands, runs, and dries the raindrops for where the camera is and how it
+## moves; none on a dry map.
+func _rain_on(delta: float, aim: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not Rain.is_raining():
+		if _drops.visible:
+			_drops.clear()
+		return
+	var eye := camera.global_position
+	var speed := eye.distance_to(_last_eye) / maxf(delta, 0.001)
+	_last_eye = eye
+	# A cut to another view (a killcam, a respawn) is not a sprint.
+	if speed < Rain.FASTEST_EYE:
+		_eye_speed = lerpf(_eye_speed, speed, 1.0 - exp(-delta * 6.0))
+	_drops.advance(
+		delta,
+		1.0 - Rain.under_cover(eye),
+		-camera.global_basis.z.y,
+		_eye_speed,
+		aim,
+		get_viewport().get_visible_rect().size
+	)
 
 
 func _physics_process(_delta: float) -> void:

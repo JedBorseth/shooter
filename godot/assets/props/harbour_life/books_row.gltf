@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "f96ebf0ebbea69eff89e267f62b7ce73"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "books_row"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "books_row",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1140,
+   "type": "VEC3",
+   "min": [
+    -0.24831999838352203,
+    -0.00875999964773655,
+    -0.09497000277042389
+   ],
+   "max": [
+    0.24831999838352203,
+    0.2566100060939789,
+    0.08225999772548676
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1140,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1140,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 1962,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 13680,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 13680,
+   "byteLength": 13680,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 27360,
+   "byteLength": 9120,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36480,
+   "byteLength": 3924,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "books_row.bin",
+   "byteLength": 40404
+  }
+ ]
+}

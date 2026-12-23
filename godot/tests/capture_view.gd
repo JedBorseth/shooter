@@ -1,10 +1,10 @@
 extends SceneTree
 ## Capture a map with its in-game lighting. Requires a display and a renderer:
-##   CAPTURE_MAP=saffron CAPTURE_DIR=/tmp/views godot --path godot \
+##   CAPTURE_MAP=breakwater CAPTURE_DIR=/tmp/views godot --path godot \
 ##     --resolution 1600x900 --audio-driver Dummy --script res://tests/capture_view.gd
 ##
 ## CAPTURE_DIR        Required output directory for PNGs and views.json.
-## CAPTURE_MAP        Net map key (arena, saffron), "testing", or a res:// scene path.
+## CAPTURE_MAP        Net map key (arena, breakwater), "testing", or a res:// scene path.
 ## CAPTURE_VIEWS      "name:x,y,z,heading,pitch[,fov];..." in world metres at
 ##                    the feet. Heading 0 is -Z, 90 is +X. Positive pitch
 ##                    looks up. Angles are degrees and FOV is vertical.
@@ -16,16 +16,12 @@ extends SceneTree
 ##                    adaptation (scripts/eye_adaptation.gd) settles as it
 ##                    would in play (default 0: 30 frames).
 ## CAPTURE_FREEZE     Set to 1 to hold the exposure the first view settled
-##                    on for every later view (cube faces for a baked
-##                    reflection: tools/saffron_reflection.py).
-## CAPTURE_SOLDIERS   "team:x,y,z,heading;..." stands soldiers in the map for
-##                    scale and to judge how they read (team 0 or 1).
+##                    on for every later view, so views compare.
 
 const Benchmark := preload("res://tests/benchmark.gd")
 # MoveParams::eye_height(Standing) in rust/sim/src/movement.rs.
 const STANDING_EYE_HEIGHT := 1.8 - 0.12
 const WORLD_LAYER := 1
-const SOLDIER := preload("res://scenes/characters/soldier.tscn")
 const MARKER_ROOTS := [
 	"BotLanes", "DominationFlags", "Hardpoints", "ChargeSites", "SpawnPoints", "Spawns"
 ]
@@ -84,8 +80,6 @@ func _run() -> void:
 		if overlay != null:
 			overlay.set("visible", false)
 
-	await _stand_soldiers(scene)
-
 	var camera := Camera3D.new()
 	camera.near = 0.03
 	scene.add_child(camera)
@@ -112,26 +106,6 @@ func _run() -> void:
 		_finish(0)
 	else:
 		_fail("Could not write views.json.")
-
-
-## The soldiers of CAPTURE_SOLDIERS, each holding a rifle ready.
-func _stand_soldiers(scene: Node) -> void:
-	var soldiers := {}
-	for item in OS.get_environment("CAPTURE_SOLDIERS").split(";", false):
-		var fields := item.get_slice(":", 1).split_floats(",")
-		if fields.size() != 4:
-			push_error("CAPTURE_SOLDIERS wants team:x,y,z,heading.")
-			continue
-		var soldier := SOLDIER.instantiate() as Node3D
-		scene.add_child(soldier)
-		soldier.call("set_team_index", item.get_slice(":", 0).to_int())
-		soldier.position = Vector3(fields[0], fields[1], fields[2])
-		soldiers[soldier] = -deg_to_rad(fields[3])
-	# Half a second of holding a rifle ready, so they do not stand in a T.
-	for i in 30:
-		for soldier: Node3D in soldiers:
-			soldier.call("drive", {"weapon": "m4", "yaw": soldiers[soldier]}, 1.0 / 60.0)
-		await process_frame
 
 
 func _write_manifest(views: Array) -> bool:

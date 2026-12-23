@@ -1,0 +1,278 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "2092a478c82c48f69dccf11cd4cee1b8"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "washing_line"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "washing_line",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 9,
+      "NORMAL": 10,
+      "TEXCOORD_0": 11,
+      "COLOR_0": 12
+     },
+     "indices": 13,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1728,
+   "type": "VEC3",
+   "min": [
+    -2.1754798889160156,
+    -0.2261199951171875,
+    -0.006000000052154064
+   ],
+   "max": [
+    2.3738698959350586,
+    0.013059999793767929,
+    0.006000000052154064
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1728,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1728,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2376,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1614,
+   "type": "VEC3",
+   "min": [
+    -2.2049899101257324,
+    -1.180649995803833,
+    -0.1724500060081482
+   ],
+   "max": [
+    2.3998799324035645,
+    -0.012210000306367874,
+    0.028699999675154686
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1614,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 1614,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 1614,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 7248,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 350,
+   "type": "VEC3",
+   "min": [
+    -2.5008199214935303,
+    -0.18490000069141388,
+    -0.0044999998062849045
+   ],
+   "max": [
+    2.5008199214935303,
+    0.013319999910891056,
+    0.003640000009909272
+   ]
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 350,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 350,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 350,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5123,
+   "count": 1008,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 20736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20736,
+   "byteLength": 20736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 41472,
+   "byteLength": 13824,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 55296,
+   "byteLength": 4752,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 60048,
+   "byteLength": 19368,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 79416,
+   "byteLength": 19368,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 98784,
+   "byteLength": 12912,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 111696,
+   "byteLength": 19368,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 131064,
+   "byteLength": 14496,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 145560,
+   "byteLength": 4200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 149760,
+   "byteLength": 4200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 153960,
+   "byteLength": 2800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 156760,
+   "byteLength": 4200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 160960,
+   "byteLength": 2016,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  },
+  {
+   "name": "life_c_cloth"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "washing_line.bin",
+   "byteLength": 162976
+  }
+ ]
+}

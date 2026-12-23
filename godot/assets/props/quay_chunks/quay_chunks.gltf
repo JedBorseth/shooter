@@ -1,0 +1,174 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.3.47",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "quay_chunks"
+    }
+  ],
+  "materials": [
+    {
+      "name": "quay_rubble",
+      "normalTexture": {
+        "index": 1
+      },
+      "occlusionTexture": {
+        "index": 2
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "part17.001",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 3938,
+      "max": [
+        0.7310066223144531,
+        0.3551967740058899,
+        0.6750367879867554
+      ],
+      "min": [
+        -0.7310066223144531,
+        0,
+        -0.6750367879867554
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 3938,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 3938,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 3938,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 10452,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 47256,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 47256,
+      "byteOffset": 47256,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 31504,
+      "byteOffset": 94512,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 63008,
+      "byteOffset": 126016,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 20904,
+      "byteOffset": 189024,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 209928,
+      "uri": "quay_chunks.bin"
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/jpeg",
+      "name": "quay_chunks_diff",
+      "uri": "quay_chunks_diff.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "quay_chunks_nor_gl",
+      "uri": "quay_chunks_nor_gl.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "quay_chunks_arm",
+      "uri": "quay_chunks_arm.jpg"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    }
+  ]
+}

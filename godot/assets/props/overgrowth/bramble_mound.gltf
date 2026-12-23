@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "bramble_mound",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     12.0,
+     28.0
+    ],
+    "shadow": true,
+    "range": 0.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "bramble_mound",
+   "extras": {
+    "lod_triangles": [
+     2394,
+     224,
+     112
+    ],
+    "min": [
+     -1.4487648010253906,
+     0.026542354375123978,
+     -0.9440324306488037
+    ],
+    "max": [
+     1.54134202003479,
+     1.2730565071105957,
+     1.0568920373916626
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3476,
+   "type": "VEC3",
+   "min": [
+    -1.5539555549621582,
+    -0.24908916652202606,
+    -1.3007088899612427
+   ],
+   "max": [
+    1.7213082313537598,
+    1.4715676307678223,
+    1.1319084167480469
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3476,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3476,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3476,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 3476,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 3476,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 8190,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 41712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 41712,
+   "byteLength": 41712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 83424,
+   "byteLength": 55616,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 139040,
+   "byteLength": 27808,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 166848,
+   "byteLength": 27808,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 194656,
+   "byteLength": 41712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 236368,
+   "byteLength": 16380,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 252748,
+   "uri": "bramble_mound.bin"
+  }
+ ]
+}

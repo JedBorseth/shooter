@@ -1,9 +1,9 @@
 """Render the country beyond a map's walls into a horizon strip.
 
-    blender -b --factory-startup --python tools/build_horizon.py [-- --preview] [--map saffron]
+    blender -b --factory-startup --python tools/build_horizon.py [-- --preview] [--map breakwater]
 
-By default it renders the Testing Area's country by day; `--map saffron`
-the country round Saffron (tools/horizon_saffron.py).
+By default it renders the Testing Area's country by day; `--map breakwater`
+renders Breakwater's harbour instead (tools/horizon_harbour.py).
 
 Writes two images that shaders/day_sky.gdshader lays round the horizon:
 
@@ -56,7 +56,9 @@ SCRATCH = Path.home() / ".cache" / "shooter-fidelity" / "horizon"
 # The strip: full turn, WIDTH pixels; LAT_MIN up to LAT_MAX degrees, HEIGHT
 # pixels at the same angular size. Keep LAT_MIN and the size in step with the
 # shader's `strip_min` and `strip_span`.
-WIDTH = 8192
+# Breakwater's harbour renders at twice the Testing Area's size: about one
+# texel per screen pixel at 1080p, so the far cranes keep their lattice.
+WIDTH = 16384 if MAP == "breakwater" else 8192
 HEIGHT = WIDTH * 448 // 8192
 LAT_MIN = -3.5
 LAT_MAX = LAT_MIN + HEIGHT * 360.0 / WIDTH
@@ -65,8 +67,8 @@ EYE = 1.7
 SUN_ELEVATION = 47.9
 # Depth range stored in the depth image, in metres. Keep it in step with the
 # sky shader's `depth_range` for the map.
-MIST_DEPTH = 3000.0 if MAP == "testing" else 8000.0
-SAMPLES = 96
+MIST_DEPTH = 8000.0 if MAP == "breakwater" else 3000.0
+SAMPLES = 128 if MAP == "breakwater" else 96
 
 PREVIEW = "--preview" in sys.argv
 # A full-resolution preview of the 60 degrees toward the sun and away.
@@ -74,7 +76,7 @@ SECTOR = "--sector" in sys.argv
 
 # The range's walls stand 32.5 m out; nothing here is nearer than this.
 CLEAR = 110.0
-FAR = 3200.0 if MAP == "testing" else 7000.0
+FAR = 7000.0 if MAP == "breakwater" else 3200.0
 
 
 def reset() -> None:
@@ -105,22 +107,11 @@ def reset() -> None:
 def use_gpu(scene) -> None:
     """Render on a CUDA GPU and denoise with OpenImageDenoise when this
     Blender has them (the official builds do; Debian's has neither). Set
-    HORIZON_GPU to the name of the card to use, or to METAL on a Mac; otherwise the CPU renders."""
+    HORIZON_GPU to the name of the card to use; otherwise the CPU renders."""
     import os
 
     want = os.environ.get("HORIZON_GPU")
     if not want:
-        return
-    if want == "METAL":
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
-        prefs.get_devices()
-        for device in prefs.devices:
-            device.use = device.type == "METAL"
-        scene.cycles.device = "GPU"
-        scene.cycles.use_denoising = True
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         return
     prefs = bpy.context.preferences.addons["cycles"].preferences
     prefs.compute_device_type = "CUDA"
@@ -754,27 +745,25 @@ def pack(name: str) -> None:
     print(f"horizon: wrote {target}")
 
 
-def main_saffron() -> None:
-    import horizon_kit
-    import horizon_saffron
+def main_breakwater() -> None:
+    import horizon_harbour
 
     reset()
     scene = bpy.context.scene
     scene.cycles.max_bounces = 3
-    scene.cycles.transparent_max_bounces = 8
-    horizon_kit.lighting(str(OUT / "saffron_day.hdr"), 0.3)
+    horizon_harbour.lighting(str(OUT / "breakwater_day.hdr"))
     scene.world.mist_settings.start = 0.0
     scene.world.mist_settings.depth = MIST_DEPTH
     scene.world.mist_settings.falloff = "LINEAR"
     camera()
-    scene.camera.location = (0.0, 0.0, horizon_saffron.EYE)
-    horizon_saffron.build(FAR, PREVIEW)
-    pack("saffron")
+    bpy.context.scene.camera.location = (0.0, 0.0, horizon_harbour.EYE)
+    horizon_harbour.build(FAR, PREVIEW)
+    pack("breakwater")
 
 
 def main() -> None:
-    if MAP == "saffron":
-        main_saffron()
+    if MAP == "breakwater":
+        main_breakwater()
         return
     reset()
     lighting()

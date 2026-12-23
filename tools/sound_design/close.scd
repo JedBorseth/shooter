@@ -1,5 +1,5 @@
 // Sounds a ranked player hears at arm's length: a frag from pin to blast, boots
-// on a map's stairs and galleries, their own breath, and the rifle going
+// on Breakwater's stairs and catwalks, their own breath, and the rifle going
 // down as they sprint. See engine.scd for what a layer can say, and close.toml
 // for where each recording comes from. Slices were picked by measurement: clean hits (quiet
 // just before them) with the band each layer is there for.

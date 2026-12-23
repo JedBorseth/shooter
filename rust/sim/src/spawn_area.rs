@@ -1,6 +1,6 @@
 //! Which part of the map a team respawns in.
 //!
-//! A map groups its spawn points into named areas (Saffron has three on
+//! A map groups its spawn points into named areas (Breakwater has three on
 //! each side). Each team holds one area at a time and spawns only there, so a
 //! player can learn where both teams come from. A team moves for one of two
 //! reasons:
@@ -332,7 +332,7 @@ mod tests {
     const EAST_GATE: usize = 3;
     const EAST_SOUTH: usize = 4;
     const EAST_NORTH: usize = 5;
-    /// Three areas a side: (x, z), the west's then the east's twins.
+    /// Breakwater's areas, roughly: (x, z), the west's then the east's twins.
     const AREAS: [(f32, f32); 6] = [
         (-36.0, 3.0),
         (-37.0, -30.0),

@@ -31,7 +31,7 @@ a half; 0 keeps the mode's own), and `--rounds N` (Search and Destroy), all pars
 `godot/scripts/net/bootstrap.gd`. The title screen starts each mode with its
 own limits; it asks only how well the bots play
 (`godot/scripts/match_options.gd`). Search and Destroy needs a map with charge sites
-(Saffron).
+(Breakwater).
 
 A server accepts up to 8 players (`net::MAX_PLAYERS`; bots are not
 connections). A new player joins the team with fewer people
@@ -213,7 +213,7 @@ one's, and most of each footprint standable.
 | Map | Rotation |
 | --- | --- |
 | Testing Area | Crossroads, The Platform, Tunnel, Target Range |
-| Saffron | Courtyard, Bakery, Tailors, Lower Souk, Spice Store |
+| Breakwater | The Hard, Harbour Office, Net Loft, Boat Shed, Ice House |
 
 A map without `Hardpoints` gets one zone halfway between the teams' spawns.
 When a zone goes live both teams' spawns move to the area nearest it on their

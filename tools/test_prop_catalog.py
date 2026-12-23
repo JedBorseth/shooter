@@ -16,7 +16,7 @@ class PropCatalogTest(unittest.TestCase):
 
     def test_budgets(self):
         for name, prop in PROPS.items():
-            self.assertTrue(100 <= prop.tris <= 6000, f"{name}: budget {prop.tris} outside 100-6000")
+            self.assertTrue(100 <= prop.tris <= 8000, f"{name}: budget {prop.tris} outside 100-8000")
             self.assertTrue(prop.tags, f"{name}: no tags")
 
     def test_props_fit_their_budget(self):

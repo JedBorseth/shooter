@@ -1,5 +1,5 @@
 extends SceneTree
-## Respawns in a bot match on Saffron (rust/sim/src/spawn_area.rs), on the
+## Respawns in a bot match on Breakwater (rust/sim/src/spawn_area.rs), on the
 ## running server: nobody comes back in an enemy's sight or beside one, each
 ## team spawns in one area at a time, the areas follow the hill when it moves
 ## unless an enemy waits in the next one, and in Domination they flip when the
@@ -7,18 +7,19 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/spawn_areas_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const SAFFRON := "res://scenes/saffron.tscn"
+const BREAKWATER := "res://scenes/breakwater.tscn"
 const FIRST_BOT := 200
 const BOTS := 8
 ## Two hills and most of a third.
 const HARDPOINT_SECONDS := 165
 const MIN_ENEMY_DISTANCE := 8.0
-## The area by the second hill (the Bakery) on each team's own side, and
+## The area by the second hill (the Harbour Office) on each team's own side, and
 ## how near one of its points an enemy keeps the team out of it, across and up
 ## (`spawn_area::CONTEST_DISTANCE`, `CONTEST_HEIGHT`).
-const SECOND_HILL_AREAS := ["west depot ramp", "east school ramp"]
+const SECOND_HILL_AREAS := ["west quay", "east quay"]
 const CONTEST_DISTANCE := 10.0
 const CONTEST_HEIGHT := 2.5
+const ANCHORS := 2
 ## A standing player's eyes, and the chest and head an enemy could see.
 const EYE := 1.62
 const BODY: Array[float] = [1.0, 1.6]
@@ -44,7 +45,7 @@ func _run() -> void:
 
 func _start(mode: String) -> NetServer:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(SAFFRON) as PackedScene
+	server.map_scene = load(BREAKWATER) as PackedScene
 	server.mode = mode
 	server.port = _port
 	server.query_port = -1
@@ -87,6 +88,9 @@ func _hardpoint() -> void:
 	var denied := [false, false]
 	# And whether one got there after that, before the team's first respawn.
 	var pushed := [false, false]
+	# Whether two players waited in one of the enemy's areas then, and so took
+	# it for their team (`spawn_area::ANCHORS`), which moves both teams.
+	var taken := false
 	var zone := server.active_zone()
 	for i in HARDPOINT_SECONDS * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -94,11 +98,14 @@ func _hardpoint() -> void:
 			zone = server.active_zone()
 			if zone == 1:
 				for team in 2:
-					denied[team] = _enemy_in(server, team, SECOND_HILL_AREAS[team])
+					denied[team] = _enemies_in(server, team, SECOND_HILL_AREAS[team]) > 0
+					for area: String in _areas.values():
+						if area.begins_with(["west", "east"][team]):
+							taken = taken or _enemies_in(server, team, area) >= ANCHORS
 		if zone == 1:
 			for team in 2:
 				if not pushed[team] and (not history[team] or history[team][-1][0] == 0):
-					var there := _enemy_in(server, team, SECOND_HILL_AREAS[team])
+					var there := _enemies_in(server, team, SECOND_HILL_AREAS[team]) > 0
 					pushed[team] = there and not denied[team]
 		for id: int in server.player_ids():
 			var now := server.player_alive(id)
@@ -134,10 +141,10 @@ func _hardpoint() -> void:
 			last = spawn
 		# They follow the hill, unless an enemy got to its spawn first.
 		_check(
-			pushed[team] or (first_on_second == SECOND_HILL_AREAS[team]) != denied[team],
+			taken or pushed[team] or (first_on_second == SECOND_HILL_AREAS[team]) != denied[team],
 			(
-				"team %d spawns at the %s for the second hill (an enemy waited by it: %s)"
-				% [team, first_on_second, denied[team]]
+				"team %d spawns at the %s for the second hill (an enemy waited by it: %s, two took one: %s)"
+				% [team, first_on_second, denied[team], taken]
 			)
 		)
 		_check(
@@ -151,8 +158,9 @@ func _hardpoint() -> void:
 	await physics_frame
 
 
-## Whether an enemy of `team` stands in the area named `area`.
-func _enemy_in(server: NetServer, team: int, area: String) -> bool:
+## How many enemies of `team` stand in the area named `area`.
+func _enemies_in(server: NetServer, team: int, area: String) -> int:
+	var count := 0
 	for id: int in server.player_ids():
 		if server.player_team(id) == team or not server.player_alive(id):
 			continue
@@ -160,8 +168,9 @@ func _enemy_in(server: NetServer, team: int, area: String) -> bool:
 		for at: Vector3 in _areas:
 			var near := feet.distance_to(at) < CONTEST_DISTANCE
 			if _areas[at] == area and near and absf(feet.y - at.y) < CONTEST_HEIGHT:
-				return true
-	return false
+				count += 1
+				break
+	return count
 
 
 ## Whether a player with their feet at `from` can see one at `at`.

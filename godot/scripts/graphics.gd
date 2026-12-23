@@ -43,7 +43,7 @@ const PRESETS := [
 		"glow_bicubic": false,
 		"mipmap_bias": 0.0,
 		"world_detail": 0,
-		"wet": false,
+		"wet": 1,
 		"soft_smoke": false,
 		"sun_splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 	},
@@ -67,7 +67,7 @@ const PRESETS := [
 		"glow_bicubic": false,
 		"mipmap_bias": -0.35,
 		"world_detail": 0,
-		"wet": true,
+		"wet": 2,
 		"soft_smoke": false,
 		"sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
 	},
@@ -91,7 +91,7 @@ const PRESETS := [
 		"glow_bicubic": true,
 		"mipmap_bias": -0.25,
 		"world_detail": 1,
-		"wet": true,
+		"wet": 2,
 		"soft_smoke": true,
 		"sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
 	},
@@ -111,8 +111,10 @@ const Looks := preload("res://scripts/looks.gd")
 const WORLD_SHADER_PATHS: Array[String] = [
 	"res://shaders/world.gdshader",
 	"res://shaders/world_windows.gdshader",
+	"res://shaders/world_blend.gdshader",
 	"res://shaders/world_extras.gdshader",
-	"res://shaders/world_plaster.gdshader",
+	"res://shaders/world_wear.gdshader",
+	"res://shaders/world_wear_extras.gdshader",
 ]
 ## Gun smoke (first- and third-person puffs), soft against the world on High.
 const SMOKE_SHADER_PATH := "res://shaders/muzzle_smoke.gdshader"
@@ -137,9 +139,9 @@ static var _brightness := 1.0
 static var _adaptation := 0.0
 ## The scene of the map whose environment arrived last.
 static var _map_scene := ""
-## How wet the loaded map is (Looks.wetness_for), and whether the preset draws it.
+## How wet the loaded map is (Looks.wetness_for), and how much the preset draws of it.
 static var _map_wetness := 0.0
-static var _wet_allowed := true
+static var _wet_level := 0
 ## The world shaders, held here: a change to their code must outlive the
 ## moments no map is loaded (start-up, between maps), or the next load would
 ## read the files again and lose it.
@@ -160,14 +162,16 @@ static func world_detail() -> int:
 	return _world_define("WORLD_DETAIL")
 
 
-## Compiles the world shaders' wet surfaces and puddles in or out, for the map
-## that is loading (its wetness is the `world_wetness` shader global).
-static func set_world_wet(wet: bool) -> void:
-	_set_world_define("WORLD_WET", 1 if wet else 0)
+## Compiles the world shaders' rain in or out, for the map that is loading (its
+## wetness is the `world_wetness` shader global): 0 dry, 1 dark, glossy
+## surfaces and plain puddles (Low), 2 with rings, reflections, and run-off.
+static func set_world_wet(level: int) -> void:
+	_set_world_define("WORLD_WET", clampi(level, 0, 2))
 
 
-static func world_wet() -> bool:
-	return _world_define("WORLD_WET") == 1
+## The level `set_world_wet` last compiled in.
+static func world_wet() -> int:
+	return _world_define("WORLD_WET")
 
 
 ## Compiles gun smoke's soft edge against the world in or out (High only:
@@ -261,9 +265,8 @@ static func apply(
 	RenderingServer.positional_soft_shadow_filter_set_quality(p["shadow_filter"])
 	# World surfaces: close-up detail on High only.
 	set_world_detail(p["world_detail"])
-	# Wet surfaces cost about 0.3 ms on Low: Low stays dry.
-	_wet_allowed = p["wet"]
-	set_world_wet(_wet_allowed and _map_wetness > 0.001)
+	_wet_level = p["wet"]
+	set_world_wet(_wet_level if _map_wetness > 0.001 else 0)
 	# Gun smoke fades where it meets the world on High (free in the measured
 	# firefight there; Low and Medium keep the hard edge).
 	set_soft_smoke(p["soft_smoke"])
@@ -294,7 +297,7 @@ static func adopt(node: Node, preset: int) -> void:
 		RenderingServer.global_shader_parameter_set(&"world_wetness", wetness)
 		_map_wetness = wetness
 		_map_scene = scene
-		set_world_wet(_wet_allowed and wetness > 0.001)
+		set_world_wet(_wet_level if wetness > 0.001 else 0)
 		if not _authored.has(id):
 			Looks.apply(env, scene)
 			var authored := {

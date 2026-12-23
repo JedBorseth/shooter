@@ -1,20 +1,27 @@
 extends SceneTree
-## Walks a player over Saffron: from both teams' start spawns to every
+## Walks a player over Breakwater: from both teams' start spawns to every
 ## Hardpoint hill, bomb site and Domination flag, up every stair, and out of
 ## every spawn point, with the game's own player and no jumping. The bots'
-## navigation mesh gives the route; the player has to be able to walk it. An
-## earlier map had a hill nobody could reach: both its stairs ran into a wall,
-## and nothing noticed.
+## navigation mesh gives the route; the player has to be able to walk it. A
+## Hardpoint hill once could not be reached: both the stairs up to it ran into
+## walls, and nothing noticed.
 ## godot --headless --path godot --script res://tests/map_routes_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const SAFFRON := "res://scenes/saffron.tscn"
-## Every stair on the map, foot to head.
+const BREAKWATER := "res://scenes/breakwater.tscn"
+## Every stair, foot to head.
 const STAIRS := {
-	"the hotel's stair": [Vector3(-21.25, 0.15, -17.3), Vector3(-21.3, 3.8, -25.7)],
-	"the police post's stair": [Vector3(21.25, 0.15, 16.8), Vector3(21.3, 3.8, 23.9)],
-	"the caravanserai's west stair": [Vector3(-2.6, 0.0, 9.7), Vector3(-9.8, 3.8, 9.5)],
-	"the caravanserai's east stair": [Vector3(3.3, 0.0, -10.8), Vector3(9.8, 3.8, -10.6)],
+	"the net loft's stair": [Vector3(-32.0, 0.2, 9.6), Vector3(-32.0, 3.8, 17.6)],
+	"the harbour office's stair": [Vector3(-9.0, 0.2, -27.0), Vector3(-1.2, 3.8, -27.0)],
+	"the boat shed's stair": [Vector3(32.7, 0.2, 12.4), Vector3(31.0, 3.2, 4.6)],
+	"the cold store's platform steps": [Vector3(17.6, 0.0, -25.3), Vector3(21.4, 1.1, -25.3)],
+}
+## Ways the bots do not use, walked in a straight line from point to point: up
+## the outcrop and the broken quay wall, and over the gangplanks.
+const CLIMBS := {
+	"down into the dock by the ramp": [Vector3(12.8, 0.0, -2.0), Vector3(6.6, -1.2, -2.0)],
+	"the terrace's plank to the trawler":
+	[Vector3(9.8, 1.2, 4.95), Vector3(8.8, 1.25, 4.35), Vector3(2.2, 2.4, 0.5)],
 }
 ## Slower than this over the whole route means the player was held up.
 const MIN_SPEED := 2.5
@@ -40,7 +47,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(SAFFRON) as PackedScene
+	server.map_scene = load(BREAKWATER) as PackedScene
 	server.port = _port
 	server.query_port = -1
 	server.bots = 1
@@ -64,7 +71,7 @@ func _run() -> void:
 
 
 func _walk_everywhere(mesh: NavigationMesh) -> void:
-	var level := (load(SAFFRON) as PackedScene).instantiate() as Node3D
+	var level := (load(BREAKWATER) as PackedScene).instantiate() as Node3D
 	# The practice targets of offline play stand in the way; no match has them.
 	level.get_node("Targets").free()
 	root.add_child(level)
@@ -93,7 +100,10 @@ func _walk_everywhere(mesh: NavigationMesh) -> void:
 			var out := "out of %s spawn point %d" % [side, i]
 			await _walk(spawns[team][i], spawns[team][0], out, WAY_OUT)
 	for stair: String in STAIRS:
-		await _walk(STAIRS[stair][0], STAIRS[stair][1], "up %s" % stair)
+		var ends: Array = STAIRS[stair]
+		await _walk(ends[0], ends[1], "up " + stair)
+	for climb: String in CLIMBS:
+		await _follow(PackedVector3Array(CLIMBS[climb]), climb)
 
 
 ## Somewhere to stand in an objective: the navigation mesh's nearest point to

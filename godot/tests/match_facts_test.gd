@@ -40,7 +40,7 @@ func _run() -> void:
 	if await _start("dom", "main", "Arena"):
 		await _domination()
 	await _stop()
-	if await _start("snd", "saffron", "Saffron"):
+	if await _start("snd", "breakwater", "Breakwater"):
 		await _search()
 	await _stop()
 	print("Match facts test: %d failure(s)" % _failures)

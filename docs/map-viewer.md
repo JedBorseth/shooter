@@ -13,12 +13,12 @@ agent can see map work without starting its own editor.
 Drop a JSON file into `requests/<id>.json` (write `<id>.json.tmp` then rename):
 
 ```json
-{"worktree": "/abs/path/to/a/checkout", "scene": "saffron", "requester": "neon-fire-pass",
+{"worktree": "/abs/path/to/a/checkout", "scene": "breakwater", "requester": "neon-fire-pass",
  "views": [{"name": "start", "x": 20, "y": 0, "z": 30, "heading": 0, "pitch": -5, "fov": 70}],
  "top": false, "preset": "high", "settle": 0, "width": 1600, "height": 900}
 ```
 
-`scene` is a net map key (saffron, arena) or a res:// scene path.
+`scene` is a net map key (breakwater, arena) or a res:// scene path.
 `views` may be empty for automatic viewpoints. Every field except `worktree` is
 optional.
 
@@ -26,7 +26,7 @@ optional.
 
 ```
 python3 /mnt/disk1/devbox/jedborseth/map-viewer/bin/request.py \
-  --worktree <checkout> --scene saffron --view start:20,0,30,0,-5[,fov] \
+  --worktree <checkout> --scene breakwater --view start:20,0,30,0,-5[,fov] \
   [--view ...] [--top] [--preset high] [--requester NAME] [--wait]
 ```
 

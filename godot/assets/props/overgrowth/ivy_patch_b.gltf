@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "ivy_patch_b",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     12.0,
+     28.0
+    ],
+    "shadow": true,
+    "range": 0.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "ivy_patch_b",
+   "extras": {
+    "lod_triangles": [
+     1442,
+     234,
+     136
+    ],
+    "min": [
+     -1.4797900915145874,
+     -0.2746506929397583,
+     -0.14968439936637878
+    ],
+    "max": [
+     1.4472830295562744,
+     2.6506614685058594,
+     0.3562176823616028
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3089,
+   "type": "VEC3",
+   "min": [
+    -1.7183048725128174,
+    -0.35915493965148926,
+    -0.1851903647184372
+   ],
+   "max": [
+    1.6318176984786987,
+    2.8923912048339844,
+    0.4152989387512207
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3089,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3089,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3089,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 3089,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 3089,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 5436,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 37068,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 37068,
+   "byteLength": 37068,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 74136,
+   "byteLength": 49424,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 123560,
+   "byteLength": 24712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 148272,
+   "byteLength": 24712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 172984,
+   "byteLength": 37068,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 210052,
+   "byteLength": 10872,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 220924,
+   "uri": "ivy_patch_b.bin"
+  }
+ ]
+}

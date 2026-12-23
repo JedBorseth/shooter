@@ -10,16 +10,16 @@ const MinimapData := preload("res://scripts/net/minimap_data.gd")
 const MINIMAP := "res://assets/minimaps/%s.png"
 
 ## The map matches are played on.
-const PLAYED := "saffron"
+const PLAYED := "breakwater"
 ## By id. `server_name`, where it is not the name, is what a server answers
 ## queries with.
 const MAPS := {
-	"saffron":
+	"breakwater":
 	{
-		"name": "Saffron",
-		"place": "Border market town",
-		"scene": "res://scenes/saffron.tscn",
-		"picture": "res://assets/ui/maps/saffron.jpg",
+		"name": "Breakwater",
+		"place": "Bombed fishing harbour",
+		"scene": "res://scenes/breakwater.tscn",
+		"picture": "res://assets/ui/maps/breakwater.jpg",
 	},
 	"arena":
 	{

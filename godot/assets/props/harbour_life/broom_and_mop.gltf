@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "5b5a7d7e82afd18a5466f40d7e8ea4af"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "broom_and_mop"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "broom_and_mop",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3581,
+   "type": "VEC3",
+   "min": [
+    -0.44418999552726746,
+    0.0,
+    0.003000000026077032
+   ],
+   "max": [
+    0.2666400074958801,
+    1.438730001449585,
+    0.320499986410141
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3581,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3581,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4014,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1386,
+   "type": "VEC3",
+   "min": [
+    0.06881000101566315,
+    0.0,
+    0.12701000273227692
+   ],
+   "max": [
+    0.36820998787879944,
+    0.1488099992275238,
+    0.46511998772621155
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1386,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 1386,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 1386,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 3312,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 42972,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 42972,
+   "byteLength": 42972,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 85944,
+   "byteLength": 28648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 114592,
+   "byteLength": 8028,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 122620,
+   "byteLength": 16632,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 139252,
+   "byteLength": 16632,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 155884,
+   "byteLength": 11088,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 166972,
+   "byteLength": 16632,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 183604,
+   "byteLength": 6624,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "broom_and_mop.bin",
+   "byteLength": 190228
+  }
+ ]
+}

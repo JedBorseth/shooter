@@ -3,9 +3,9 @@ how strongly it takes the close-up detail normal on High (`detail`), and
 whether its paint chips (`chips`, `metal_base`; tools/surface_recipes.py).
 
 `surface_params` writes them into a material's text. The maps' and models'
-materials are written by their Blender builds (tools/build_saffron_city.py,
+materials are written by their Blender builds (tools/build_breakwater_city.py,
 tools/build_models.py); run `build_textures.py --materials` after one to give
-them these (tools/build_saffron.py does, and CI fails when they are
+them these (tools/build_breakwater.py does, and CI fails when they are
 missing: tools/test_build_textures.py). Kept apart from world_looks.py and the
 builders, whose contents the mesh hashes cover. No dependencies, so Blender's Python can
 import it.
@@ -45,6 +45,10 @@ CEMENT = {"concrete_smooth", "painted_block"}
 # Materials that take another set than their look names. (folder, material) ->
 # (set, normal strength, or None to keep the look's).
 SWAPS: dict[tuple[str, str], tuple[str, float | None]] = {
+    # Breakwater's painted block walls (`block_white`, `block_sand`:
+    # concrete_smooth at 3 m, normal 0.5) are blockwork, which had no scan when
+    # the map's looks were written.
+    ("breakwater", "concrete_smooth_1"): ("painted_block", 0.8),
     # The Testing Area models its own slabs, so a floor with joints in it drew
     # a second grid across them, and its cast blocks have no paint to chip.
     ("models", "range_slab"): ("concrete_plain", None),

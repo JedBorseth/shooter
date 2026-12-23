@@ -14,7 +14,7 @@ extends SceneTree
 ## Environment:
 ##   CAPTURE_DIR     output directory (required).
 ##   CAPTURE_PRESET  low, medium, or high (default medium).
-##   CAPTURE_ONLY    comma list of groups: testing, saffron, motion,
+##   CAPTURE_ONLY    comma list of groups: testing, breakwater, motion,
 ##                   feedback, adaptation (default: all).
 
 const Benchmark := preload("res://tests/benchmark.gd")
@@ -63,30 +63,30 @@ func _run() -> void:
 		if _wants("adaptation"):
 			await _firing("adaptation_firing", Vector3(0, 0.1, 4), 0.0, 0.1)
 		_unload()
-	if _wants("saffron"):
-		await _load("res://scenes/saffron.tscn", Vector3(-30, 0.05, 0.5))
+	if _wants("breakwater"):
+		await _load("res://scenes/breakwater.tscn", Vector3(-37, 0.05, 6))
 		# The first of these spots with the sun in clear view (benchmark views).
 		await _sun_view(
-			"saffron_sun",
-			Vector3(-30, 0.05, 0.5),
+			"breakwater_sun",
+			Vector3(-37, 0.05, 6),
 			[
-				Vector3(26, 0.05, 1),
-				Vector3(30, 0.05, 26.4),
-				Vector3(16, 0.05, -12),
-				Vector3(-19.2, 0.05, 9.5),
-				Vector3(9.8, 3.85, 0),
-				Vector3(33, 0.05, -32.4),
+				Vector3(-37, 0.05, 3),
+				Vector3(-12, 0.05, 8),
+				Vector3(-39, 0.05, -29.5),
+				Vector3(-34.5, 0.05, 22),
+				Vector3(0, 2.45, -8),
+				Vector3(-3, 3.85, -16.5),
 			]
 		)
-		await _view("saffron_grazing", Vector3(-31, 0.05, 24.4), -PI / 2 + 0.1, -0.1)
+		await _view("breakwater_grazing", Vector3(-40, 0.05, -28.0), -PI / 2 + 0.25, -0.1)
 		if _wants("motion"):
-			await _motion("saffron_motion", Vector3(-30, 0.05, 0.5), -PI / 2 + 0.3, 0.0)
+			await _motion("breakwater_motion", Vector3(-37, 0.05, 6), -PI / 2 + 0.3, 0.0)
 		if _wants("adaptation"):
-			# From the depot street up into the hotel's upper floor.
+			# From the hard up into the harbour office's upper floor.
 			await _adaptation(
 				"adaptation_indoors",
-				[Vector3(-30, 0.05, 0), -PI / 2, 0.05],
-				[Vector3(-30, 3.85, -10), PI, -0.05]
+				[Vector3(-12, 0.05, 8), -PI / 2 + 0.96, -0.05],
+				[Vector3(-3, 3.85, -20), PI, -0.05]
 			)
 		_unload()
 	_settings.reset_to_defaults()

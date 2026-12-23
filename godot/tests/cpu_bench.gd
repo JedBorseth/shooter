@@ -4,13 +4,13 @@ extends SceneTree
 ## background process (profiled through `SHOOTER_CPU_PROFILE`), joins it,
 ## plays for a while standing at the spawn, and prints each system's time per
 ## frame (client) and per tick (server). Needs a GPU and a display (or Xvfb):
-##   tools/cpu_bench.sh [--map saffron] [--mode tdm] [--bots 7] [--seconds 20]
+##   tools/cpu_bench.sh [--map breakwater] [--mode tdm] [--bots 7] [--seconds 20]
 ## or directly:
 ##   godot --path godot --resolution 1920x1080 --audio-driver Dummy \
-##     --script res://tests/cpu_bench.gd -- --map saffron --bots 7 --out cpu.json
+##     --script res://tests/cpu_bench.gd -- --map breakwater --bots 7 --out cpu.json
 ##
 ## Options (after `--`):
-##   --map      a map id as `Net` takes it (default saffron).
+##   --map      a map id as `Net` takes it (default breakwater).
 ##   --mode     tdm, dom, ... (default tdm).
 ##   --bots     bots on the server (default 7: a 4v4 with this client).
 ##   --seconds  seconds measured once the match is playing (default 20).
@@ -61,7 +61,7 @@ const Hitches := preload("res://tests/bench_hitches.gd")
 const Ablation := preload("res://tests/bench_ablation.gd")
 
 var _options := {
-	"map": "saffron",
+	"map": "breakwater",
 	"mode": "tdm",
 	"bots": "7",
 	"seconds": "20",

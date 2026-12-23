@@ -25,7 +25,7 @@ extends SceneTree
 ##   FX_ONLY     comma list of capture parts: blood, surfaces, persurface,
 ##               tracers, explosion, fire, muzzle, firefight (default: all but fire, which
 ##               nothing in the game starts any more).
-##   FX_MAP      saffron (default: the bakery's wall by the river road) or
+##   FX_MAP      breakwater (default: a terrace wall on Harbour Street) or
 ##               testing (the Testing Area's cover wall, while it lasts).
 ##
 ## Every place below is written in the Testing Area's coordinates, where the
@@ -40,14 +40,13 @@ const WALL := Vector3(-14, 0, -1.6)
 ## Per map: its scene, and a ray (from, to) at chest height straight at the
 ## wall; the layout's wall middle goes where it hits, `shift` metres along
 ## the layout's right. `mirror` flips the layout left for right, to fit it
-## to the wall (Saffron's bakery: the holes on the solid stretch right
-## of the door, the dummies in front of it).
+## to the wall (Breakwater's: the terrace along the south of Harbour Street).
 const MAPS := {
 	"testing": {"scene": "res://scenes/main.tscn"},
-	"saffron":
+	"breakwater":
 	{
-		"scene": "res://scenes/saffron.tscn",
-		"ray": [Vector3(10.6, 1.4, 31), Vector3(10.6, 1.4, 20)],
+		"scene": "res://scenes/breakwater.tscn",
+		"ray": [Vector3(-1.0, 1.4, 25), Vector3(-1.0, 1.4, 40)],
 		"shift": 0.7,
 		"mirror": true,
 		"surfaces_shift": 1.5,
@@ -131,7 +130,7 @@ func _yaw(yaw: float) -> float:
 
 func _load() -> void:
 	if not MAPS.has(_map):
-		_map = "saffron"
+		_map = "breakwater"
 	var spec: Dictionary = MAPS[_map]
 	var scene: Node = (load(spec["scene"]) as PackedScene).instantiate()
 	var sentry := scene.get_node_or_null("Sentry")
@@ -359,8 +358,8 @@ func _capture() -> void:
 		# the Testing Area they fly past the low cover wall; elsewhere the
 		# player turns round to face the open yard.
 		var tracer := get_first_node_in_group("shot_tracer")
-		# On Saffron, turned toward the yard's low east wall and looking up,
-		# clear of the bakery's roof, so the far lanes cross open sky.
+		# On Breakwater, turned toward the yard's low east wall and looking up,
+		# clear of the terminal's canopy, so the far lanes cross open sky.
 		var turn := 0.0 if _map == "testing" else 4.3
 		var look_up := 0.05 if _map == "testing" else 0.3
 		if OS.get_environment("FX_TURN").is_valid_float():

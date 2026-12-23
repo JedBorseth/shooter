@@ -12,7 +12,8 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 - **Rules:** the Call of Duty League's, 4v4 with friendly fire on ([docs/modes.md](docs/modes.md#where-the-rules-come-from)).
 - **Weapons:** assault rifles, submachine guns, pistols, and the M40, with attachments, frag, smoke, and the knife ([docs/weapons.md](docs/weapons.md)). The rest stay in the code as [restricted items](docs/create-a-class.md#restricted-items): the light machine gun, marksman rifle, shotguns, launcher, flashbang, three perks, and one wildcard.
 - **Modes:** Hardpoint, Search and Destroy, and Domination ([docs/modes.md](docs/modes.md)).
-- **Map:** Saffron ([docs/maps.md](docs/maps.md)).
+- **Map:** Breakwater ([docs/maps.md](docs/maps.md)).
+- **Rain on Breakwater**, at the owner's request (2026-12-22): falling rain, wet ground and puddles, splashes and drips, and drops on the player's screen. Only for the eye and ear: it changes no rule, movement, or line of sight ([docs/art-direction.md](docs/art-direction.md#rain)).
 - **Create-a-Class:** Pick 10, perks, and wildcards, everything unlocked from the start ([docs/create-a-class.md](docs/create-a-class.md)).
 - **Minimap**, with a red dot for unsuppressed fire ([docs/art-direction.md](docs/art-direction.md#minimap)).
 - **The final killcam** of a match or a Search and Destroy round ([docs/killcam.md](docs/killcam.md)).
@@ -23,11 +24,6 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 
 Team Deathmatch and the Testing Area stay in the code for the tests that need a
 plain match or a plain scene. No menu offers them.
-
-## Cut on 2026-12-22, at the owner's request
-
-- Breakwater, the coastal fuel terminal that was the one multiplayer map.
-  Saffron replaces it.
 
 ## Cut on 2026-12-21, at the owner's request
 

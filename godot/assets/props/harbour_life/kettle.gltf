@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "5b74fd0b183ac9d59887f739cfba75cf"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "kettle"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "kettle",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1097,
+   "type": "VEC3",
+   "min": [
+    -0.11085999757051468,
+    0.0,
+    -0.1120000034570694
+   ],
+   "max": [
+    0.18565000593662262,
+    0.2781200110912323,
+    0.1120000034570694
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1097,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1097,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2910,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 13164,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 13164,
+   "byteLength": 13164,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 26328,
+   "byteLength": 8776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 35104,
+   "byteLength": 5820,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "kettle.bin",
+   "byteLength": 40924
+  }
+ ]
+}

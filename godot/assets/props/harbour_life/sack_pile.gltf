@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "87d04bf6858e8bb1e4725badec19dafc"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "sack_pile"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "sack_pile",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2150,
+   "type": "VEC3",
+   "min": [
+    -0.5102800130844116,
+    -0.004000000189989805,
+    -0.5622199773788452
+   ],
+   "max": [
+    0.8570500016212463,
+    0.6918200254440308,
+    0.6886600255966187
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2150,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2150,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 10440,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 564,
+   "type": "VEC3",
+   "min": [
+    -0.40439000725746155,
+    0.05823000147938728,
+    -0.4565100073814392
+   ],
+   "max": [
+    0.7871000170707703,
+    0.5813199877738953,
+    0.6281200051307678
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 564,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 564,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 564,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 1440,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 25800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 25800,
+   "byteLength": 25800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 51600,
+   "byteLength": 17200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 68800,
+   "byteLength": 20880,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 89680,
+   "byteLength": 6768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96448,
+   "byteLength": 6768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 103216,
+   "byteLength": 4512,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 107728,
+   "byteLength": 6768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 114496,
+   "byteLength": 2880,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c_cloth"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "sack_pile.bin",
+   "byteLength": 117376
+  }
+ ]
+}

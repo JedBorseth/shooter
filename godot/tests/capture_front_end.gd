@@ -58,7 +58,7 @@ func _title() -> void:
 	await _shot("fe_06_settings")
 	title.get_node("PauseMenu").call("close")
 	await _frames(5)
-	title.call("_show_loading", "hardpoint", "saffron")
+	title.call("_show_loading", "hardpoint", "breakwater")
 	await _seconds(1.2)
 	await _shot("fe_07_loading")
 	title.get("_loading_screen").queue_free()
@@ -93,7 +93,9 @@ func _join() -> void:
 ## A join to an address nobody answers on: the connecting screen stays up.
 func _connecting() -> void:
 	var net := root.get_node("Net")
-	net.call("join", "127.0.0.1:9", {"map": "saffron", "name": "203.0.113.7:27015", "mode": "dom"})
+	net.call(
+		"join", "127.0.0.1:9", {"map": "breakwater", "name": "203.0.113.7:27015", "mode": "dom"}
+	)
 	for i in 600:
 		await process_frame
 		if root.find_children("NetStatus", "CanvasLayer", true, false).size() > 0:
