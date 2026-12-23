@@ -1,5 +1,5 @@
 extends SceneTree
-## Walks a player over Breakwater: from both teams' start spawns to every
+## Walks a player over every map: from both teams' start spawns to every
 ## Hardpoint hill, bomb site and Domination flag, up every stair, and out of
 ## every spawn point, with the game's own player and no jumping. The bots'
 ## navigation mesh gives the route; the player has to be able to walk it. A
@@ -8,20 +8,37 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/map_routes_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
-## Every stair, foot to head.
-const STAIRS := {
-	"the net loft's stair": [Vector3(-32.0, 0.2, 9.6), Vector3(-32.0, 3.8, 17.6)],
-	"the harbour office's stair": [Vector3(-9.0, 0.2, -27.0), Vector3(-1.2, 3.8, -27.0)],
-	"the boat shed's stair": [Vector3(32.7, 0.2, 12.4), Vector3(31.0, 3.2, 4.6)],
-	"the cold store's platform steps": [Vector3(17.6, 0.0, -25.3), Vector3(21.4, 1.1, -25.3)],
-}
-## Ways the bots do not use, walked in a straight line from point to point: up
-## the outcrop and the broken quay wall, and over the gangplanks.
-const CLIMBS := {
-	"down into the dock by the ramp": [Vector3(12.8, 0.0, -2.0), Vector3(6.6, -1.2, -2.0)],
-	"the terrace's plank to the trawler":
-	[Vector3(9.8, 1.2, 4.95), Vector3(8.8, 1.25, 4.35), Vector3(2.2, 2.4, 0.5)],
+## By map: every stair, foot to head, and ways the bots do not use, walked in a
+## straight line from point to point (Breakwater's ramp and gangplank).
+const MAPS := {
+	"res://scenes/breakwater.tscn":
+	{
+		"stairs":
+		{
+			"the net loft's stair": [Vector3(-32.0, 0.2, 9.6), Vector3(-32.0, 3.8, 17.6)],
+			"the harbour office's stair": [Vector3(-9.0, 0.2, -27.0), Vector3(-1.2, 3.8, -27.0)],
+			"the boat shed's stair": [Vector3(32.7, 0.2, 12.4), Vector3(31.0, 3.2, 4.6)],
+			"the cold store's platform steps":
+			[Vector3(17.6, 0.0, -25.3), Vector3(21.4, 1.1, -25.3)],
+		},
+		"climbs":
+		{
+			"down into the dock by the ramp": [Vector3(12.8, 0.0, -2.0), Vector3(6.6, -1.2, -2.0)],
+			"the terrace's plank to the trawler":
+			[Vector3(9.8, 1.2, 4.95), Vector3(8.8, 1.25, 4.35), Vector3(2.2, 2.4, 0.5)],
+		},
+	},
+	"res://scenes/saffron.tscn":
+	{
+		"stairs":
+		{
+			"the hotel's stair": [Vector3(-21.25, 0.15, -17.3), Vector3(-21.3, 3.8, -25.7)],
+			"the police post's stair": [Vector3(21.25, 0.15, 16.8), Vector3(21.3, 3.8, 23.9)],
+			"the caravanserai's west stair": [Vector3(-2.6, 0.0, 9.7), Vector3(-9.8, 3.8, 9.5)],
+			"the caravanserai's east stair": [Vector3(3.3, 0.0, -10.8), Vector3(9.8, 3.8, -10.6)],
+		},
+		"climbs": {},
+	},
 }
 ## Slower than this over the whole route means the player was held up.
 const MIN_SPEED := 2.5
@@ -46,8 +63,19 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for path: String in MAPS:
+		print("-- %s" % path)
+		await _check_map(path)
+		_port += 1
+	print("map routes test: %d failure(s)" % _failures)
+	for i in 4:
+		await process_frame
+	quit(1 if _failures else 0)
+
+
+func _check_map(path: String) -> void:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
+	server.map_scene = load(path) as PackedScene
 	server.port = _port
 	server.query_port = -1
 	server.bots = 1
@@ -63,15 +91,11 @@ func _run() -> void:
 		var mesh := region.navigation_mesh
 		server.queue_free()
 		await physics_frame
-		await _walk_everywhere(mesh)
-	print("map routes test: %d failure(s)" % _failures)
-	for i in 4:
-		await process_frame
-	quit(1 if _failures else 0)
+		await _walk_everywhere(path, mesh)
 
 
-func _walk_everywhere(mesh: NavigationMesh) -> void:
-	var level := (load(BREAKWATER) as PackedScene).instantiate() as Node3D
+func _walk_everywhere(path: String, mesh: NavigationMesh) -> void:
+	var level := (load(path) as PackedScene).instantiate() as Node3D
 	# The practice targets of offline play stand in the way; no match has them.
 	level.get_node("Targets").free()
 	root.add_child(level)
@@ -99,11 +123,16 @@ func _walk_everywhere(mesh: NavigationMesh) -> void:
 		for i in range(1, spawns[team].size()):
 			var out := "out of %s spawn point %d" % [side, i]
 			await _walk(spawns[team][i], spawns[team][0], out, WAY_OUT)
-	for stair: String in STAIRS:
-		var ends: Array = STAIRS[stair]
+	var stairs: Dictionary = MAPS[path]["stairs"]
+	for stair: String in stairs:
+		var ends: Array = stairs[stair]
 		await _walk(ends[0], ends[1], "up " + stair)
-	for climb: String in CLIMBS:
-		await _follow(PackedVector3Array(CLIMBS[climb]), climb)
+	var climbs: Dictionary = MAPS[path]["climbs"]
+	for climb: String in climbs:
+		await _follow(PackedVector3Array(climbs[climb]), climb)
+	level.queue_free()
+	for i in 4:
+		await physics_frame
 
 
 ## Somewhere to stand in an objective: the navigation mesh's nearest point to

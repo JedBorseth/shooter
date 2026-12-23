@@ -40,7 +40,8 @@ const LUT_SIZE := 32
 ##          `land_light`, and `haze_density`, the haze the land fades into;
 ##          `far_sea` draws open water below the horizon from `sea_level`,
 ##          for a strip that leaves its sea clear; `sun_disc`, a sun disc this
-##          many times the live sun's strength over the image's own).
+##          many times the live sun's strength over the image's own;
+##          `air*`, dust in the air: see shaders/day_sky.gdshader).
 ##          The sky's reflections and the lightmap still see the plain sky.
 ##   wetness  How wet the map's surfaces are, 0 dry to 1 soaked. A wet map
 ##            needs a baked cover map and a Rain node (scripts/rain.gd).
@@ -196,6 +197,68 @@ const MAPS := {
 			"seen_contrast": 1.45,
 		},
 	},
+	# Saffron: late afternoon over a dry border town. A low, warm sun rakes the
+	# plaster; the sky's blue fills the streets it leaves in shade.
+	"res://scenes/saffron.tscn":
+	{
+		"env":
+		{
+			# The scene's own is stronger, for the bake (tools/build_saffron.py).
+			"background_energy_multiplier": 1.0,
+			"tonemap_mode": Environment.TONE_MAPPER_ACES,
+			"tonemap_white": 6.0,
+			"tonemap_exposure": 0.62,
+			"ambient_light_energy": 1.4,
+			"ssao_radius": 0.6,
+			"ssao_intensity": 1.7,
+			"ssao_power": 1.7,
+			"ssao_detail": 1.6,
+			"ssao_light_affect": 0.12,
+			# Dust in the air: warm, a little thicker toward the sun.
+			"fog_light_color": Color(0.86, 0.74, 0.6),
+			"fog_light_energy": 1.0,
+			"fog_sun_scatter": 0.12,
+			"fog_density": 0.0028,
+			"fog_aerial_perspective": 0.5,
+			"fog_sky_affect": 0.15,
+			"glow_hdr_threshold": 1.5,
+			"glow_intensity": 0.32,
+			"adjustment_contrast": 1.0,
+			"adjustment_saturation": 1.0,
+		},
+		"sky":
+		{
+			"horizon": "res://assets/skies/saffron_horizon.png",
+			"horizon_depth": "res://assets/skies/saffron_horizon_depth.png",
+			"depth_range": 8000.0,
+			"land_light": 1.35,
+			"haze_density": 0.00015,
+			# Dust hangs over the desert: a pale, warm sky, not a postcard's.
+			"air_color": Color(0.98, 0.92, 0.8),
+			"air_top": Color(0.6, 0.76, 0.96),
+			"air_light": 0.62,
+			"air": 0.88,
+			"air_high": 0.6,
+			"air_height": 0.24,
+		},
+		"sun": {"light_energy": 4.2, "light_color": Color(1.0, 0.86, 0.68)},
+		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
+		"grade":
+		{
+			"contrast": 1.14,
+			"highlight_contrast": 1.04,
+			"pivot": 0.42,
+			"saturation": 0.96,
+			# Turns the plaster's warm bounce toward the sky's blue: shaded
+			# terracotta read as dried blood without it.
+			"shadows": Color(0.86, 0.97, 1.17),
+			"highlights": Color(1.03, 1.0, 0.95),
+			"balance": 0.55,
+			"toe": 0.0,
+			"lift": 0.55,
+		},
+		"flare": 1.0,
+	},
 }
 
 ## Bloom for every listed map: only what is brighter than white blooms (no
@@ -275,6 +338,10 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 		"sea_gain",
 		"seen_gain",
 		"seen_contrast",
+		"air",
+		"air_light",
+		"air_high",
+		"air_height",
 	]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
@@ -282,6 +349,9 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 	material.set_shader_parameter(
 		&"sea_haze_density", float(sky.get("sea_haze_density", env.fog_density))
 	)
+	for key: String in ["air_color", "air_top"]:
+		if sky.has(key):
+			material.set_shader_parameter(key, sky[key])
 	env.sky.sky_material = material
 
 

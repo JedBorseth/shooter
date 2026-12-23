@@ -9,6 +9,7 @@ const TEST_PATH := "user://map_settings_test.cfg"
 const MAPS: Array[String] = [
 	"res://scenes/main.tscn",
 	"res://scenes/breakwater.tscn",
+	"res://scenes/saffron.tscn",
 ]
 
 var _failures := 0

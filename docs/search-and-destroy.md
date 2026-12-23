@@ -89,6 +89,17 @@ Defenders reach A 4.1 s and B 3.7 s before the attackers (5.5 against 9.6 s,
 `breakwater_checks.check_competitive` holds both between 2.5 and 4.5 s
 ([maps.md](maps.md)).
 
+Saffron's (`CHARGE_SITES` in `tools/saffron_layout.py`), on Red's half:
+
+- **A**: inside the cinema, behind its screen end, with ways in from the lower
+  souk, the side entrance, the school lane, and the foyer.
+- **B**: the river road behind the bakery, between the burnt-out car and the
+  fuel tanker.
+
+Defenders reach A 4.1 s and B 3.2 s before the attackers (5.4 against 9.5 s,
+5.8 against 9.0 s): time to take a position, not to set a whole defence.
+
+
 Each has a solid marker crate with its letter on every side
 (`gear_models.charge_site_a` and `_b`, built in Blender), which stands in
 every mode as set dressing. The Testing Area marks no sites, so Search and

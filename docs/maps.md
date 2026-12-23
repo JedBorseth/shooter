@@ -8,12 +8,13 @@ objectives is under "Map markers" there.
 | Map | Scene | Server key | Modes | Built from |
 | --- | --- | --- | --- | --- |
 | Breakwater | `scenes/breakwater.tscn` | `breakwater` | Hardpoint, Search and Destroy, Domination | `tools/breakwater_layout.py` |
+| Saffron | `scenes/saffron.tscn` | `saffron` | Hardpoint, Search and Destroy, Domination | `tools/saffron_layout.py` |
 | Testing Area | `scenes/main.tscn` | `arena` | None: a scene for tests, on no menu | `map_testing_area` in `tools/gear_models.py` |
 
-Breakwater is the one multiplayer map: every match from the title screen is
-played on it (`MAP` in `godot/scripts/match_options.gd`). The Testing Area is kept
+Every match from the title screen is played on Breakwater (`PLAYED` in
+`godot/scripts/maps.gd`); Saffron is built and tested beside it. The Testing Area is kept
 for the tests and captures that need a plain, known scene; nothing in the game
-opens it. A dedicated server takes `--map breakwater|arena`
+opens it. A dedicated server takes `--map breakwater|saffron|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
 minimap (`godot/assets/minimaps/`).
 
@@ -160,6 +161,140 @@ python3 tools/build_breakwater.py
 python3 tools/bake_rain_cover.py
 tools/bake_lightmaps.sh res://scenes/breakwater.tscn
 MINIMAPS=breakwater godot --headless --path godot --script res://tools/build_minimaps.gd
+```
+
+## Saffron
+
+![Saffron: the depot street under the hotel's balcony, the caravanserai's courtyard, the souk under canvas, and the river road](media/saffron.jpg)
+
+Built beside Breakwater and not played yet: `PLAYED` in
+`godot/scripts/maps.gd` picks the map matches use.
+
+A border market town on a dry riverbed, in low late-afternoon sun, an hour
+after everyone left. 84 x 74 m, in the Black Ops 2 three-lane tradition with
+Modern Warfare's town dressing: compact loops round a central landmark. The
+plan is `tools/map_blockout/saffron_2026_12.py`. The two sides are different
+streets, not one half turned: balance comes from walking times and sightlines,
+which the checks measure.
+
+- **Spawns.** Blue (team 0) starts at the bus depot on the west edge, Red
+  (team 1) at the school yard on the east. Each side has two more spawn areas,
+  on the lane north by the souk and on the ramp south to the river road, which
+  its respawns move between ([spawns.md](spawns.md)).
+- **The caravanserai** is the landmark: a courtyard round a well house, an
+  arcade and a gallery on its west and east sides, each gallery with its own
+  stair, two great gates, and four smaller ways in. The merchants' hall's
+  glazed dome and the clock tower beside it stand over the whole map.
+- **Three lanes.** The souk, north (close range): stalls under canvas in three
+  streets that jog round the spice store and the tailors' hall. The middle: the
+  hotel's street, the square and its fountain house, the courtyard, cinema
+  street, and the police post's street. The river road, south (the longest
+  lines): wrecks on tarmac past the date store, the tea house, and the bakery,
+  above the dry riverbed.
+- **Buildings you can enter:** the hotel and the police post, both of two
+  storeys with a balcony over their own street, a stair, and a climb onto the
+  balcony from a crate and the kiosk beside it; the cinema and its foyer; the
+  spice store; the tailors' hall; the garage and the date store; the tea house
+  and the bakery. Six windows are low enough to mantle.
+
+| Measure (`blockout.py` and `saffron_competitive.py`) | Value |
+| --- | --- |
+| Spawn to the courtyard, Blue / Red | 5.2 / 5.5 s |
+| Median longest eye-height line | 26.5 m |
+| Floor that sees past 40 m | 4% |
+| Longest line | 50 m |
+
+Market stands have a plank wall down their middles, so each is two shop fronts
+and no line runs over it; the fountain house, the kiosks, the lorry and the
+fuel tanker each cut a street that would otherwise run from one side to the
+other; and the hotel is blank toward the square upstairs.
+
+Objectives (all in `tools/saffron_layout.py`):
+
+- **Domination:** A on depot street under the hotel's balcony, B in the
+  courtyard, C on school street under the police post's.
+- **Hardpoint:** Courtyard, Bakery, Tailors, Lower Souk, Spice Store, always in
+  that order.
+- **Search and Destroy:** A in the cinema, B on the river road behind the
+  bakery, both on Red's half. Blue attacks from the west.
+- **Bots** follow three lanes: North (the souk), Middle, South (the river road).
+
+**Ranked play.** `python3 tools/saffron_competitive.py` measures the map as
+a 4v4 league map: it walks the collision at sprint speed (6.2 m/s, no slides
+or jumps) and prints arrivals, rotations, bomb-site leads, what each power
+position sees and how many ways lead up to it, head-glitches, and where the
+spawn rules put each team with every hill or set of flags held.
+`saffron_checks.check_competitive` fails CI outside its limits, the same league
+limits Breakwater is held to:
+
+| Measure | Saffron | Limit |
+| --- | --- | --- |
+| First hill, Blue / Red | 5.2 / 5.5 s | within 0.3 s |
+| Rotations | 4.3, 6.7, 4.0, 4.1, 4.9 s | 3.9 to 9 s |
+| Hills nearer Blue / Red | 2 / 2, alternating | equal |
+| Site A, attackers / defenders | 9.5 / 5.4 s (lead 4.1) | lead 2.5 to 4.5 s |
+| Site B, attackers / defenders | 9.0 / 5.8 s (lead 3.2) | lead 2.5 to 4.5 s |
+| Domination A, B, C (Blue) | 1.2, 5.6, 9.9 s | |
+| Domination A, B, C (Red) | 10.1, 5.7, 1.3 s | |
+| Head-glitches onto an objective | 0 | 0 |
+
+`godot/tests/map_routes_test.gd` walks a player from both spawns to every
+objective and up every stair. Power positions and what answers them:
+
+| Position | Sees | Answered from |
+| --- | --- | --- |
+| Caravanserai's galleries | Nearly all of the first hill and flag B | Its own stair, and the other gallery straight across; each hides half the ground under it |
+| Hotel, street side | Half of flag A; no hill | The stair, the balcony, and the square |
+| Hotel, souk side | 7% of the Spice Store | Four ways up and in |
+| Police post, street side | Its own flag; 19% of the Bakery | The stair and the balcony |
+| Police post, river side | 11% of site B | Three ways |
+
+**The look.** Ochre, saffron, terracotta, and chalk plaster, each building its
+own mix (`Building` in `tools/saffron_facades.py`: a rectangle becomes four
+thick walls with real openings, and every other bay gets shutters, a barred
+window, a shop's roller shutter, an old door, a carved oriel, or an iron
+balcony). Plaster is blown in patches to brick or stone, corners are chipped or
+quoined, roof beams and rain spouts poke through, and walls meet the ground at
+a worn plinth with sand banked against it. Joinery, stalls, vehicles, plants,
+signs, and the far town come from the model library
+(`tools/saffron_models.py`); sign lettering is correct, mundane Arabic and
+French for invented shops. Rooms are furnished (`tools/saffron_rooms.py`) and
+lit by bulbs, tubes, and the sun through their openings.
+
+**Beyond the edge** the low river wall looks over a dry riverbed with a broken
+bridge, and houses, roofs, and minarets rise behind the edge streets
+(`beyond()` in `tools/saffron_outside.py`, the `far` chunks: unlit by the bake,
+no shadows, built coarser). Past that, a horizon strip draws the plain and
+hills (`tools/horizon_saffron.py`).
+
+**Lightmap coordinates are written by the generator.** Godot's importer unwraps
+a mesh for the lightmap with a library whose result differs between processors,
+so a bake made on a Mac could be fitted to other coordinates than a Linux
+machine imports. `tools/saffron_unwrap.py` packs the second UV set itself and
+writes it into `city.gltf`; the importer is told not to unwrap, so every
+platform reads the same bytes. `check_lightmap_uvs` in
+`tools/saffron_checks.py` (run in CI) fails if any baked mesh is without them.
+
+**Built with:** the shared generator kit first written for Slamcity, a cut map:
+the primitives in `tools/slamcity_layout.py`, the mesh builder in
+`tools/build_slamcity_city.py`, and the looks in `tools/world_looks.py` with
+Saffron's own in `tools/saffron_looks.py`. `tools/saffron_layout.py` is the
+map; `saffron_masonry.py` (walls with holes, arches, domes, stairs),
+`saffron_facades.py`, `saffron_dressing.py` (cover, stalls, canvas),
+`saffron_fittings.py` (furniture and vehicles that are cover),
+`saffron_rooms.py`, `saffron_ground.py` (kerbs, sand, rubble, paper),
+`saffron_outside.py` (signs, roofs, wires, plants, the far town), and
+`saffron_lights.py` fill it. `tools/build_saffron_city.py` builds
+`godot/assets/maps/saffron/city.gltf` in Blender; `tools/build_saffron.py`
+writes the scene and refuses a layout that fails `tools/saffron_checks.py`
+(also run in CI by `tools/test_saffron_layout.py`).
+
+```sh
+python3 tools/saffron_checks.py                      # half a minute, before anything else
+blender -b --python tools/build_saffron_city.py
+python3 tools/build_saffron.py
+tools/bake_lightmaps.sh res://scenes/saffron.tscn
+MINIMAPS=saffron godot --headless --path godot --script res://tools/build_minimaps.gd
 ```
 
 ## Testing Area

@@ -21,6 +21,7 @@ extends SceneTree
 const SERVER_SCENE := "res://scenes/server.tscn"
 const MAPS := {
 	"breakwater": ["res://scenes/breakwater.tscn", "Breakwater"],
+	"saffron": ["res://scenes/saffron.tscn", "Saffron"],
 	"arena": ["res://scenes/main.tscn", "Arena"],
 }
 

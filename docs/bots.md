@@ -200,7 +200,7 @@ out sideways, 20 m below, and 40 m above (`bake_area`), so far-off scenery
 with collision (mountains round a map) cannot make the grid too large to
 bake.
 
-- **Lanes**: maps with a `BotLanes` node (Breakwater)
+- **Lanes**: maps with a `BotLanes` node (Breakwater, Saffron)
   give lines of points from one side to the other. With no objective, a bot
   follows a lane three times in four, picking the one with the fewest
   teammates on it; otherwise it heads for an enemy spawn (45%) or anywhere
@@ -343,7 +343,7 @@ godot --headless --fixed-fps 120 --path godot --script res://tools/bot_bench.gd 
   --bots 8 --matches 2 --minutes 5 --out ../bench.json
 ```
 
-Maps: `breakwater`, `arena`. Each match runs to its end or for
+Maps: `breakwater`, `saffron`, `arena`. Each match runs to its end or for
 `--minutes` of play. `--seed` (default 1) changes the bots' random choices,
 and each match adds its index; use the same seed before and after a change
 to compare like for like.

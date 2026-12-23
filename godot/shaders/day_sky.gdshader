@@ -72,8 +72,25 @@ uniform float sea_haze_density = 0.0026;
 uniform float sun_disc = 0.0;
 uniform float sun_radius = 0.0047;
 
+// Dust in the air: near the horizon the sky turns to `air_color`, overhead
+// toward `air_top`, no dimmer than `air_light`. The veil is `air` thick at the
+// horizon and thins out upward to `air_high`. Only what the eye sees: the
+// reflection cubemap keeps the plain sky.
+uniform vec3 air_color : source_color = vec3(1.0);
+uniform vec3 air_top : source_color = vec3(1.0);
+uniform float air : hint_range(0.0, 1.0) = 0.0;
+uniform float air_high : hint_range(0.0, 1.0) = 0.0;
+uniform float air_height = 0.3;
+uniform float air_light = 0.0;
+
 void sky() {
 	vec3 col = texture(panorama, SKY_COORDS).rgb * energy;
+	if (!AT_CUBEMAP_PASS) {
+		const vec3 LUMA = vec3(0.25, 0.6, 0.15);
+		float low = exp(-max(EYEDIR.y, 0.0) / air_height);
+		vec3 tint = mix(air_top / dot(air_top, LUMA), air_color / dot(air_color, LUMA), low);
+		col = mix(col, max(dot(col, LUMA), air_light) * tint, mix(air_high, air, low));
+	}
 	if (sun_disc > 0.0 && LIGHT0_ENABLED && !AT_CUBEMAP_PASS) {
 		// EYEDIR turns with the sky (sky_turn); the light does not.
 		vec3 e = normalize(EYEDIR);

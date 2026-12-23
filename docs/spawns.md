@@ -98,6 +98,7 @@ Starts use the team's own points in order, so the main area comes first.
 | Map | Points |
 | --- | --- |
 | Breakwater | 44: 22 on each side in three areas of 7 or 8 (`SPAWN_AREAS` in the layout), each facing an open way out |
+| Saffron | 44: 22 on each side in three areas of 7 or 8 (`SPAWN_AREAS` in the layout), each facing an open way out |
 | Testing Area | None: six per team in two rows 14 m apart through the player start (`fallback_spawns`) |
 
 ## Tests

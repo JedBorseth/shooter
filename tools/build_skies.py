@@ -32,6 +32,7 @@ SKIES = {
     # Breakwater's old weather: the look-dev scenes and the horizon render still use it.
     "breakwater_day": "sunflowers_puresky",
     "breakwater_rain": "overcast_soil_puresky",
+    "saffron_day": "rustig_koppie_puresky",
 }
 
 

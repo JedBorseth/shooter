@@ -214,6 +214,7 @@ one's, and most of each footprint standable.
 | --- | --- |
 | Testing Area | Crossroads, The Platform, Tunnel, Target Range |
 | Breakwater | The Hard, Harbour Office, Net Loft, Boat Shed, Ice House |
+| Saffron | Courtyard, Bakery, Tailors, Lower Souk, Spice Store |
 
 A map without `Hardpoints` gets one zone halfway between the teams' spawns.
 When a zone goes live both teams' spawns move to the area nearest it on their

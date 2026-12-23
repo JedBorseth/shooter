@@ -137,7 +137,7 @@ just bench                                                            # the same
 
 | Variable | Effect |
 | --- | --- |
-| `BENCH_MAPS` | comma list of `testing`, `breakwater` (default both) |
+| `BENCH_MAPS` | comma list of `testing`, `breakwater`, `saffron` (default all) |
 | `BENCH_PRESETS` | comma list of `low`, `medium`, `high` (default all) |
 | `BENCH_FRAMES` | frames measured per viewpoint (default 120, at least 10) |
 | `BENCH_CAPTURE` | a directory for a screenshot of every viewpoint, for before-and-after comparisons |

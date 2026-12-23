@@ -112,6 +112,7 @@ const WORLD_SHADER_PATHS: Array[String] = [
 	"res://shaders/world.gdshader",
 	"res://shaders/world_windows.gdshader",
 	"res://shaders/world_blend.gdshader",
+	"res://shaders/world_plaster.gdshader",
 	"res://shaders/world_extras.gdshader",
 	"res://shaders/world_wear.gdshader",
 	"res://shaders/world_wear_extras.gdshader",

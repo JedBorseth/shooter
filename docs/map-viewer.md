@@ -18,7 +18,7 @@ Drop a JSON file into `requests/<id>.json` (write `<id>.json.tmp` then rename):
  "top": false, "preset": "high", "settle": 0, "width": 1600, "height": 900}
 ```
 
-`scene` is a net map key (breakwater, arena) or a res:// scene path.
+`scene` is a net map key (breakwater, saffron, arena) or a res:// scene path.
 `views` may be empty for automatic viewpoints. Every field except `worktree` is
 optional.
 

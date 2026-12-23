@@ -47,4 +47,10 @@ const MAPS := {
 			[36.2, -1.2],
 		],
 	},
+	"saffron":
+	{
+		"scene": "res://scenes/saffron.tscn",
+		"centre": Vector2(0.00, -0.40),
+		"width": 108.60,
+	},
 }

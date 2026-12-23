@@ -39,6 +39,7 @@ const STEP := 0.45
 const MAPS := {
 	"arena": {"scene": "res://scenes/main.tscn", "bounds": [0.0, 0.0, 70.0]},
 	"breakwater": {"scene": "res://scenes/breakwater.tscn"},
+	"saffron": {"scene": "res://scenes/saffron.tscn"},
 }
 
 const FLOOR_LOW := Color(0.16, 0.18, 0.2)

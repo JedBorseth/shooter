@@ -1,6 +1,6 @@
 extends SceneTree
-## Headless bot navigation test: bakes the bots' navigation mesh on Breakwater
-## the way the dedicated server does, and checks that every room behind a narrow
+## Headless bot navigation test: bakes the bots' navigation mesh on every
+## map the way the dedicated server does, and checks that every room behind a narrow
 ## doorway joins the rest of the mesh. With 0.25 m voxels and a 0.4 m agent the
 ## bake once shut one room's inner door, so bots that wandered into that room
 ## never found a way out, and one team lost every objective mode. Every raised
@@ -12,33 +12,65 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/bot_navigation_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
-## A point inside every room, and one in the middle of the map.
-const ROOMS := [
-	Vector3(-28.0, 0.2, -13.0),
-	Vector3(-18.0, 0.2, -20.0),
-	Vector3(-5.0, 0.2, -18.0),
-	Vector3(6.0, 0.2, -22.0),
-	Vector3(20.0, 0.2, -12.0),
-	Vector3(31.0, 0.2, -8.0),
-	Vector3(-20.0, 0.2, 5.0),
-	Vector3(-20.0, 0.2, 14.0),
-	Vector3(21.0, 0.2, 7.5),
-	Vector3(-5.0, 0.2, 14.0),
-	Vector3(5.0, 0.2, 17.0),
-	Vector3(5.8, -1.2, -8.0),
-]
-## Raised floors a player can hold: the upper floors of the harbour office and
-## the net loft, the boat shed's gallery, the cold store's platform, and the
-## terrace on the hard.
-const RAISED := [
-	Vector3(6.0, 3.9, -18.0),
-	Vector3(-20.0, 3.9, 8.0),
-	Vector3(22.0, 3.3, 4.6),
-	Vector3(25.0, 1.2, -25.3),
-	Vector3(12.0, 1.3, 6.5),
-]
-const MIDDLE := Vector3(-1.4, 0.1, 6.8)
+## By map: a point in every room, away from its furniture; raised floors a
+## player can hold (Breakwater: the upper floors of the harbour office and the
+## net loft, the boat shed's gallery, the cold store's platform, and the terrace
+## on the hard; Saffron: the upper rooms of the hotel and the police post, and
+## the courtyard's two galleries); and a point in the middle of the map.
+const MAPS := {
+	"res://scenes/breakwater.tscn":
+	{
+		"rooms":
+		[
+			Vector3(-28.0, 0.2, -13.0),
+			Vector3(-18.0, 0.2, -20.0),
+			Vector3(-5.0, 0.2, -18.0),
+			Vector3(6.0, 0.2, -22.0),
+			Vector3(20.0, 0.2, -12.0),
+			Vector3(31.0, 0.2, -8.0),
+			Vector3(-20.0, 0.2, 5.0),
+			Vector3(-20.0, 0.2, 14.0),
+			Vector3(21.0, 0.2, 7.5),
+			Vector3(-5.0, 0.2, 14.0),
+			Vector3(5.0, 0.2, 17.0),
+			Vector3(5.8, -1.2, -8.0),
+		],
+		"raised":
+		[
+			Vector3(6.0, 3.9, -18.0),
+			Vector3(-20.0, 3.9, 8.0),
+			Vector3(22.0, 3.3, 4.6),
+			Vector3(25.0, 1.2, -25.3),
+			Vector3(12.0, 1.3, 6.5),
+		],
+		"middle": Vector3(-1.4, 0.1, 6.8),
+	},
+	"res://scenes/saffron.tscn":
+	{
+		"rooms":
+		[
+			Vector3(-30.0, 0.35, -16.0),
+			Vector3(30.0, 0.35, 15.5),
+			Vector3(-22.5, 0.35, 12.0),
+			Vector3(22.5, 0.35, -11.5),
+			Vector3(-20.0, 0.35, 21.5),
+			Vector3(32.0, 0.35, -17.5),
+			Vector3(-9.5, 0.35, -30.0),
+			Vector3(8.0, 0.35, -34.0),
+			Vector3(-9.0, 0.35, -14.0),
+			Vector3(-3.0, 0.35, 26.0),
+			Vector3(12.5, 0.35, 18.0),
+		],
+		"raised":
+		[
+			Vector3(-30.0, 3.95, -10.0),
+			Vector3(30.0, 3.95, 10.0),
+			Vector3(-9.8, 3.95, 0.0),
+			Vector3(9.8, 3.95, 0.0),
+		],
+		"middle": Vector3(1.5, 0.2, -4.5),
+	},
+}
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -49,8 +81,22 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for path: String in MAPS:
+		print("-- %s" % path)
+		await _check_map(path)
+		_port += 1
+	print("bot navigation test: %d failure(s)" % _failures)
+	for i in 4:
+		await process_frame
+	quit(1 if _failures else 0)
+
+
+func _check_map(path: String) -> void:
+	var rooms: Array = MAPS[path]["rooms"]
+	var raised: Array = MAPS[path]["raised"]
+	var middle: Vector3 = MAPS[path]["middle"]
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
+	server.map_scene = load(path) as PackedScene
 	server.port = _port
 	server.query_port = -1
 	server.bots = 1
@@ -68,13 +114,13 @@ func _run() -> void:
 		# The map syncs its regions on the physics frames after they join.
 		for i in 240:
 			await physics_frame
-			if NavigationServer3D.map_get_path(map, ROOMS[0], MIDDLE, true).size() > 0:
+			if NavigationServer3D.map_get_path(map, rooms[0], middle, true).size() > 0:
 				break
-		for room: Vector3 in ROOMS + RAISED:
-			var path := NavigationServer3D.map_get_path(map, room, MIDDLE, true)
-			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else room
+		for room: Vector3 in rooms + raised:
+			var way := NavigationServer3D.map_get_path(map, room, middle, true)
+			var end: Vector3 = way[way.size() - 1] if way.size() > 0 else room
 			_check(
-				end.distance_to(MIDDLE) < 1.0,
+				end.distance_to(middle) < 1.0,
 				"a path leads from the floor at %s to the middle (ends at %s)" % [room, end]
 			)
 	for i in 1200:
@@ -96,10 +142,8 @@ func _run() -> void:
 		"a raised floor watches the way in to a zone (%s)" % overlooks
 	)
 	server.queue_free()
-	print("bot navigation test: %d failure(s)" % _failures)
 	for i in 4:
 		await process_frame
-	quit(1 if _failures else 0)
 
 
 func _check(ok: bool, description: String) -> void:

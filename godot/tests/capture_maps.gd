@@ -11,7 +11,7 @@ extends SceneTree
 ## Environment:
 ##   CAPTURE_DIR     output directory (required).
 ##   CAPTURE_PRESET  low, medium, or high (default medium).
-##   CAPTURE_ONLY    comma list of maps: testing, breakwater (default: all).
+##   CAPTURE_ONLY    comma list of maps: testing, breakwater, saffron (default: all).
 ##   CAPTURE_VIEWS   optional extra views for one map, as
 ##                   "name:x,y,z,yaw,pitch[,1];name:..." (feet position,
 ##                   radians; a trailing 1 crouches). On Breakwater, eye
@@ -69,6 +69,29 @@ const VIEWS := {
 			"freight_lane": [Vector3(33, 1.65, -1), PI / 2, 0.0],
 		},
 	},
+	"saffron":
+	{
+		"scene": "res://scenes/saffron.tscn",
+		"camera": true,
+		"views":
+		{
+			"overhead": [Vector3(0, 95, 0.01), 0.0, -PI / 2 + 0.001],
+			"overhead_west": [Vector3(-48, 46, 22), -2.2, -0.75],
+			"overhead_east": [Vector3(48, 46, -22), 0.95, -0.75],
+			"menu": [Vector3(-19.5, 7.5, 12.5), -0.75, -0.1],
+			"depot": [Vector3(-36.6, 1.65, 0), -PI / 2, 0.0],
+			"depot_street": [Vector3(-31, 1.65, 1.2), -PI / 2 - 0.17, 0.03],
+			"square": [Vector3(-19.2, 1.65, 9.5), -0.7, 0.07],
+			"courtyard": [Vector3(-9.6, 1.65, -8.1), -PI / 2 - 0.38, 0.05],
+			"gallery": [Vector3(-7.6, 5.45, -9.5), -PI / 2 - 0.6, -0.2],
+			"hotel_upper": [Vector3(-24.6, 5.45, -6), PI + 0.5, -0.1],
+			"souk": [Vector3(-20.5, 1.65, -29.6), -PI / 2 - 0.38, 0.03],
+			"spice_store": [Vector3(-11.6, 1.8, -29.2), -1.13, 0.0],
+			"river_road": [Vector3(-33, 1.65, 28.6), -PI / 2 + 0.09, 0.02],
+			"cinema_street": [Vector3(13, 1.65, 11.5), -0.35, 0.09],
+			"school_street": [Vector3(31.5, 1.65, -1.5), PI / 2 - 0.03, 0.03],
+		},
+	},
 }
 
 var _out := OS.get_environment("CAPTURE_DIR")
@@ -93,7 +116,7 @@ func _run() -> void:
 	_settings = root.get_node("Settings")
 	_settings.path = "user://capture_maps_settings.cfg"
 	_settings.set_graphics_preset(Benchmark.PRESET_KEYS[preset])
-	var bench_names := {"testing": "testing", "breakwater": "breakwater"}
+	var bench_names := {"testing": "testing", "breakwater": "breakwater", "saffron": "saffron"}
 	for map: String in VIEWS:
 		if not _only.is_empty() and not map in _only.split(","):
 			continue

@@ -93,7 +93,8 @@ A plan only approximates the built map; Breakwater's generator checks
 (below) test the layout it is built from.
 
 Approved plans stay in `tools/map_blockout/`: `breakwater_2026_11.py` (the fuel
-terminal, since replaced) and `breakwater_2026_12.py` (the harbour).
+terminal, since replaced), `breakwater_2026_12.py` (the harbour), and
+`saffron_2026_12.py`.
 
 ## Generator checks
 
@@ -115,6 +116,9 @@ through `tools/test_breakwater_layout.py`):
   no head-glitch onto an objective, spawns out of the live hill's sight;
 - whichever of our high ground or streets the enemy takes, some spawn points
   stay out of their sight, so the server always has somewhere safe to put us.
+
+Saffron's rules are the same, in `tools/saffron_checks.py` and
+`tools/test_saffron_layout.py`.
 
 The checks shape the build. Breakwater's stacked containers on the hard, the net
 loft's boarded windows, and the lorries across the lanes' mouths all stand where

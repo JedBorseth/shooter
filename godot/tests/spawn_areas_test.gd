@@ -1,22 +1,26 @@
 extends SceneTree
-## Respawns in a bot match on Breakwater (rust/sim/src/spawn_area.rs), on the
-## running server: nobody comes back in an enemy's sight or beside one, each
+## Respawns in a bot match (rust/sim/src/spawn_area.rs) on the played map, or
+## the one MAP names: nobody comes back in an enemy's sight or beside one, each
 ## team spawns in one area at a time, the areas follow the hill when it moves
 ## unless an enemy waits in the next one, and in Domination they flip when the
 ## teams have traded home flags. The spawns once never moved in 2,285 of them.
 ## godot --headless --path godot --script res://tests/spawn_areas_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
+const Maps := preload("res://scripts/maps.gd")
 const FIRST_BOT := 200
 const BOTS := 8
 ## Two hills and most of a third.
 const HARDPOINT_SECONDS := 165
 const MIN_ENEMY_DISTANCE := 8.0
-## The area by the second hill (the Harbour Office) on each team's own side, and
-## how near one of its points an enemy keeps the team out of it, across and up
-## (`spawn_area::CONTEST_DISTANCE`, `CONTEST_HEIGHT`).
-const SECOND_HILL_AREAS := ["west quay", "east quay"]
+## By map: the area by the second hill (the Harbour Office; the Bakery) on each
+## team's own side.
+const SECOND_HILL_AREAS := {
+	"breakwater": ["west quay", "east quay"],
+	"saffron": ["west depot ramp", "east school ramp"],
+}
+## How near one of its points an enemy keeps a team out of an area, across and
+## up (`spawn_area::CONTEST_DISTANCE`, `CONTEST_HEIGHT`).
 const CONTEST_DISTANCE := 10.0
 const CONTEST_HEIGHT := 2.5
 const ANCHORS := 2
@@ -24,6 +28,7 @@ const ANCHORS := 2
 const EYE := 1.62
 const BODY: Array[float] = [1.0, 1.6]
 
+var _map := OS.get_environment("MAP") if OS.get_environment("MAP") else Maps.PLAYED
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
 ## Spawn point position -> its area's name.
@@ -45,7 +50,7 @@ func _run() -> void:
 
 func _start(mode: String) -> NetServer:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
+	server.map_scene = load(Maps.scene(_map)) as PackedScene
 	server.mode = mode
 	server.port = _port
 	server.query_port = -1
@@ -98,14 +103,14 @@ func _hardpoint() -> void:
 			zone = server.active_zone()
 			if zone == 1:
 				for team in 2:
-					denied[team] = _enemies_in(server, team, SECOND_HILL_AREAS[team]) > 0
+					denied[team] = _enemies_in(server, team, SECOND_HILL_AREAS[_map][team]) > 0
 					for area: String in _areas.values():
 						if area.begins_with(["west", "east"][team]):
 							taken = taken or _enemies_in(server, team, area) >= ANCHORS
 		if zone == 1:
 			for team in 2:
 				if not pushed[team] and (not history[team] or history[team][-1][0] == 0):
-					var there := _enemies_in(server, team, SECOND_HILL_AREAS[team]) > 0
+					var there := _enemies_in(server, team, SECOND_HILL_AREAS[_map][team]) > 0
 					pushed[team] = there and not denied[team]
 		for id: int in server.player_ids():
 			var now := server.player_alive(id)
@@ -141,7 +146,11 @@ func _hardpoint() -> void:
 			last = spawn
 		# They follow the hill, unless an enemy got to its spawn first.
 		_check(
-			taken or pushed[team] or (first_on_second == SECOND_HILL_AREAS[team]) != denied[team],
+			(
+				taken
+				or pushed[team]
+				or (first_on_second == SECOND_HILL_AREAS[_map][team]) != denied[team]
+			),
 			(
 				"team %d spawns at the %s for the second hill (an enemy waited by it: %s, two took one: %s)"
 				% [team, first_on_second, denied[team], taken]

@@ -87,6 +87,7 @@ func _check_idle(title: Node) -> void:
 		"res://scenes/props/target_dummy.tscn",
 		"res://scenes/weapons/m4_view.tscn",
 		"res://scenes/breakwater.tscn",
+		"res://scenes/saffron.tscn",
 		"res://scenes/join_server.tscn",
 	]:
 		_check(not ResourceLoader.has_cached(path), "menu does not load %s" % path)
@@ -145,9 +146,9 @@ func _check_children(title: Node) -> void:
 		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "and the cursor still free")
 
 
-## What a card starts: ranked 4v4 on Breakwater.
+## What a card starts: ranked 4v4 on the played map.
 func _check_options() -> void:
-	var expected := {"mode": "snd", "map": "breakwater", "bots": 7, "bot_skill": "hard"}
+	var expected := {"mode": "snd", "map": Maps.PLAYED, "bots": 7, "bot_skill": "hard"}
 	var options := MatchOptions.options("snd", 2)
 	_check(options == expected, "a card starts 4v4 with the chosen bots, got %s" % options)
 

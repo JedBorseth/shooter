@@ -21,6 +21,13 @@ const MAPS := {
 		"scene": "res://scenes/breakwater.tscn",
 		"picture": "res://assets/ui/maps/breakwater.jpg",
 	},
+	"saffron":
+	{
+		"name": "Saffron",
+		"place": "Border market town",
+		"scene": "res://scenes/saffron.tscn",
+		"picture": "res://assets/ui/maps/saffron.jpg",
+	},
 	"arena":
 	{
 		"name": "Testing Area",

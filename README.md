@@ -114,6 +114,7 @@ Matches are 4v4 with friendly fire on, by the Call of Duty League's rules ([wher
 | Map | `--map` | What it is |
 | --- | --- | --- |
 | Breakwater | `breakwater` | A shelled fishing harbour in the rain, with a trawler shored up in a sunken dock in the middle. The one multiplayer map. |
+| Saffron | `saffron` | A border market town in low afternoon sun, an hour after everyone left: a covered souk, a caravanserai's courtyard in the middle, and a river road. Built, and not yet in the menus. |
 | Testing Area | `arena` | A training range kept for tests, on no menu: weapon racks, target dummies, steel plates, and a sentry that shoots back. |
 
 Every match is played on Breakwater. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).

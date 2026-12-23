@@ -12,10 +12,14 @@ extends SceneTree
 ## Environment:
 ##   BENCH_OUT      JSON results file (optional; a table always prints).
 ##   BENCH_PRESETS  comma list of low, medium, high (default: all three).
-##   BENCH_MAPS     comma list of testing, breakwater (default: both).
+##   BENCH_MAPS     comma list of testing, breakwater, saffron (default: all).
 ##   BENCH_FRAMES   frames measured per viewpoint (default 120).
 ##   BENCH_CAPTURE  directory for a screenshot of each viewpoint (optional).
 ##   BENCH_MOTION_BLUR  1 to measure with motion blur on (off by default).
+##   BENCH_SCALE    render scale over every preset's own, up to 2.0 (4 times
+##                  the pixels): on Apple's GPUs, where Metal gives the renderer
+##                  no timestamps and the display caps the frame rate, frame
+##                  time at 2.0 is what compares two maps.
 ##
 ## GPU time comes from the renderer's own timestamps, so it is the most stable
 ## number under Xvfb. Frame time is wall clock and includes Xvfb's copy.
@@ -50,6 +54,19 @@ const MAPS := {
 			[Vector3(-3, 3.85, -16.5), PI, -0.15],
 			[Vector3(-39, 0.05, -29.5), -PI / 2, 0.0],
 			[Vector3(-34.5, 0.05, 22), -PI / 2, 0.02],
+		],
+	},
+	"saffron":
+	{
+		"scene": "res://scenes/saffron.tscn",
+		"views":
+		[
+			[Vector3(-36.6, 0.05, 0), -PI / 2 - 0.05, 0.0],
+			[Vector3(-19.2, 0.05, 9.5), -0.7, 0.05],
+			[Vector3(-7.6, 3.85, -9.5), -PI / 2 - 0.6, -0.2],
+			[Vector3(-24.6, 3.85, -6), PI + 0.5, -0.1],
+			[Vector3(-20.5, 0.05, -29.6), -PI / 2 - 0.38, 0.03],
+			[Vector3(-33, 0.05, 28.6), -PI / 2 + 0.09, 0.02],
 		],
 	},
 }
@@ -95,6 +112,10 @@ func _run() -> void:
 		await _frames(5)
 	for preset: String in presets:
 		settings.set_graphics_preset(PRESET_KEYS[preset])
+		var scale := OS.get_environment("BENCH_SCALE").to_float()
+		if scale > 0.0:
+			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			root.scaling_3d_scale = minf(scale, 2.0)
 		for map: String in maps:
 			await _bench_map(map, preset)
 	settings.reset_to_defaults()

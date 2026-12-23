@@ -9,6 +9,7 @@ extends SceneTree
 const MAPS := {
 	"Testing Area": "res://scenes/main.tscn",
 	"Breakwater": "res://scenes/breakwater.tscn",
+	"Saffron": "res://scenes/saffron.tscn",
 }
 const MIN_HOP := 16.0
 ## Share of a zone's footprint where a player's feet on the floor are inside

@@ -192,6 +192,28 @@ uniform vec4 checker_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform bool object_space = false;
 #endif
 
+#ifdef WORLD_PLASTER
+// Saffron's walls (tools/saffron_masonry.py): UV.x is how far the plaster has
+// failed there, and UV.y below 0 how much water has run down it.
+uniform sampler2D brick_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D brick_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float brick_size = 1.7;
+// Where the limewash goes and the render under it shows, and where the render
+// goes too.
+const float COAT_GONE = 0.70;
+const float RENDER_GONE = 0.86;
+// Which way the sun stands over the map, flat (scenes/saffron.tscn).
+const vec3 LIGHT_SIDE = vec3(-0.788, 0.0, 0.616);
+
+// How far the plaster has failed at a point on the wall (metres along and
+// down): four octaves of noise from two reads, so no outline repeats.
+float plaster_failure(vec2 at, float damage) {
+	vec2 broad = texture(world_noise, at * 1.15 / 16.0).rg - 0.5;
+	vec2 small = texture(world_noise, at * 7.3 / 16.0 + 0.37).rg - 0.5;
+	return damage * 1.2 + broad.r * 0.95 + broad.g * 0.4 + small.r * 0.26 + small.g * 0.16;
+}
+#endif
+
 varying vec3 world_position;
 varying vec3 world_normal;
 
@@ -323,6 +345,38 @@ void fragment() {
 		ao = orm.r;
 		rough = orm.g;
 		metal = max(orm.b, metal_base);
+#ifdef WORLD_PLASTER
+		float bricks = 0.0;
+		{
+			vec2 at = uv * tile_size + vec2(dot(world_position, n) * 0.61, 0.0);
+			float gone = plaster_failure(at, UV.x) * step(0.001, UV.x);
+			float edge = max(fwidth(gone), 0.012);
+			bricks = smoothstep(RENDER_GONE - edge, RENDER_GONE + edge, gone);
+			// The limewash wears thin before it goes; the render is the
+			// plaster's own sand and lime without the colour.
+			float thin = smoothstep(COAT_GONE - 0.10, COAT_GONE + 0.02, gone);
+			vec3 render = base * vec3(0.62, 0.52, 0.40);
+			albedo = mix(albedo, render, 0.85 * thin);
+			vec2 buv = uv * tile_size / brick_size;
+			vec3 brick = texture(brick_albedo, buv).rgb;
+			// Dust lies on the bricks' ledges, mortar crumbs near the edge.
+			albedo = mix(albedo, brick * 0.95, bricks);
+			nxy = mix(nxy, texture(brick_normal, buv).rg * 2.0 - 1.0, bricks);
+			ao = mix(ao, 1.0, bricks);
+#if WORLD_DETAIL
+			// The coat stands proud of the bricks: its broken lip shades them
+			// on the side the light comes from, above and toward the sun.
+			vec2 lit = vec2(dot(LIGHT_SIDE, u_dir), -0.8);
+			float above = plaster_failure(at + lit * 0.028, UV.x);
+			float lip = bricks * (1.0 - smoothstep(RENDER_GONE - edge, RENDER_GONE + edge, above));
+			albedo *= 1.0 - 0.62 * lip;
+#endif
+			// Run-off under the cornice and the sills, in narrow streaks.
+			float wet = max(-UV.y, 0.0);
+			float run = texture(world_noise, vec2(at.x * 7.0, at.y * 0.22) / 16.0).r;
+			albedo *= mix(vec3(1.0), vec3(0.50, 0.44, 0.38), wet * smoothstep(0.42, 0.78, run) * (1.0 - bricks));
+		}
+#endif
 		vec3 nm;
 		nm.xy = nxy * normal_strength;
 #if WORLD_DETAIL
