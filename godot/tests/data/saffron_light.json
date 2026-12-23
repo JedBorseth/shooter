@@ -8,7 +8,7 @@
 		"tonemap_mode": 3,
 		"tonemap_white": 6.0,
 		"tonemap_exposure": 0.62,
-		"ambient_light_energy": 1.0,
+		"ambient_light_energy": 1.5,
 		"ssao_radius": 0.6,
 		"ssao_intensity": 2.2,
 		"ssao_power": 1.7,
@@ -24,11 +24,11 @@
 		"glow_intensity": 0.35
 	},
 	"grade": {
-		"contrast": 1.2,
+		"contrast": 1.1,
 		"highlight_contrast": 1.05,
 		"pivot": 0.44,
-		"saturation": 1.1,
-		"shadows": [0.90, 0.96, 1.10],
+		"saturation": 1.04,
+		"shadows": [0.95, 0.98, 1.05],
 		"highlights": [1.05, 1.0, 0.93],
 		"balance": 0.5,
 		"toe": 0.0,

@@ -21,8 +21,11 @@ outer face (z = 0), the wall behind (-z), the street in front (+z).
 from __future__ import annotations
 
 import functools
+import json
 import math
 import random
+
+from pathlib import Path
 
 import slamcity_models as SM
 from mathutils import Matrix, Vector, noise
@@ -37,6 +40,15 @@ DIRT = (0.20, 0.15, 0.10)
 # What shows where the surface chips away, by the look's texture set.
 UNDER = {"saf_timber": (0.62, 0.52, 0.40), "saf_timber_h": (0.62, 0.52, 0.40), "saf_plaster": (0.80, 0.70, 0.56),
          "saf_stone": (0.93, 0.84, 0.70), "saf_ashlar": (0.95, 0.90, 0.80), "painted_metal": (0.34, 0.20, 0.12)}
+
+
+# Where each picture is in the atlases (tools/saffron_atlas.py).
+PICTURES = json.loads((Path(__file__).resolve().parent / "saffron_atlas.json").read_text())
+
+
+# How far the sun and dust have bleached a paint, by texture set.
+FADE = {"saf_timber": 0.11, "saf_timber_h": 0.11, "painted_metal": 0.13}
+BARE = {k + s for k in ("tb_bare", "tb_dark", "tb_walnut", "tb_char", "tb_grey") for s in ("", "_h")} | {"st_iron"}
 
 
 def rng(*seed) -> random.Random:
@@ -491,6 +503,46 @@ def card(b, corners, rect, look="decal", tint=(1, 1, 1), sway=(0, 0, 0, 0), deta
     add(b, look, corners, [(0, 1, 2, 3)], False, uvs, color, detail=detail, m=m)
 
 
+def decal(b, name, w, m=None, x=0.0, y=0.0, z=0.004, h=None, tone=None, detail=True):
+    """A picture from the atlas `w` wide, centred on (x, y), facing +z."""
+    u0, v0, u1, v1, ratio = PICTURES["atlas"][name]
+    h = h or w / ratio
+    card(b, [(x - w / 2, y - h / 2, z), (x + w / 2, y - h / 2, z), (x + w / 2, y + h / 2, z), (x - w / 2, y + h / 2, z)], (u0, v0, u1, v1), tone=tone,
+         detail=detail, m=m)
+
+
+def picture(b, name, grid, detail=False, tones=None, m=None, sheet_="atlas", look="decal", sway=None):
+    """A picture over a bent sheet `grid[i][j]` (i across from its left, j
+    down from its top): a hung rug, a palm frond."""
+    u0, v0, u1, v1, _ratio = PICTURES[sheet_][name]
+    ni, nj = len(grid), len(grid[0])
+    verts = [tuple(p) for col in grid for p in col]
+    faces, uvs = [], []
+    for i in range(ni - 1):
+        for j in range(nj - 1):
+            ring = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+            faces.append(tuple(a * nj + c for a, c in ring))
+            uvs.append([(lerp(u0, u1, a / (ni - 1)), lerp(v0, v1, c / (nj - 1))) for a, c in ring])
+    if look == "leaf":
+        color = ("leaf", [tones] * len(verts), [sway[i][j] if sway else 0.0 for i in range(ni) for j in range(nj)])
+    else:
+        color = ("tone", [_tone(tones)] * len(verts))
+    add(b, look, verts, faces, True, uvs, color, detail=detail, m=m)
+
+
+def flecks(b, x0, x1, y0, y1, z, look, r, n=14, size=0.03, m=None, low=1.6):
+    """Paint knocked off a flat face: small ragged chips showing `look`,
+    more of them low down."""
+    if coarse(b):
+        return
+    for _ in range(n // 2 if lite(b) else n):
+        q = size * r.uniform(0.4, 1.5)
+        x, y = r.uniform(x0 + q, x1 - q), y0 + q + (y1 - y0 - 2 * q) * r.random() ** low
+        k = r.randint(5, 7)
+        pts = [(x + math.cos(TAU * i / k) * q * r.uniform(0.35, 1.0), y + math.sin(TAU * i / k) * q * r.uniform(0.5, 1.6), z) for i in range(k)]
+        add(b, look, pts, [tuple(range(k))], color=("tone", [_tone(vary(r, 0.2))] * k), detail=True, m=m)
+
+
 # --- Finishing ------------------------------------------------------------------------------
 _RAYS = []
 for _i in range(16):
@@ -565,6 +617,9 @@ def finish(b, seed=0, dust=0.4, dirt=0.5, reach=0.45, ao=0.75, ground=True, drif
         if kind is None and color:
             continue
         special = LOOKS[look].get("special")
+        fade = FADE.get(LOOKS[look].get("set"), 0.0) if look not in BARE else 0.0
+        if special == "cloth":
+            fade = 0.08
         smooths = [smooth] * len(f) if isinstance(smooth, bool) else list(smooth)
         per_face = kind == "ftone"
         # Split the vertices of flat faces, so each face carries its own light;
@@ -613,6 +668,12 @@ def finish(b, seed=0, dust=0.4, dirt=0.5, reach=0.45, ao=0.75, ground=True, drif
             q = Vector(p)
             swing = noise.noise((q + off) * 0.55) + 0.5 * noise.noise((q + off) * 2.3)
             c = [x * (1.0 + swing * drift * 2) for x in c]
+            if fade:
+                # Old paint: chalky and dusty where the sun gets at it.
+                sun = 0.5 + 0.5 * noise.noise((q + off) * 1.1)
+                k_f = fade * (0.35 + 0.9 * sun + 0.35 * max(0.0, n.y) + 0.25 * min(1.0, max(0.0, p[1]) / 2.5))
+                lum = sum(c) / 3
+                c = [x + (t * (0.55 + lum) - x) * min(0.75, k_f) for x, t in zip(c, (0.62, 0.60, 0.53))]
             if special != "foliage":
                 occ = occlusion(p, n) * ao
                 if special == "cloth":

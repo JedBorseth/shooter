@@ -269,7 +269,7 @@ def frame(b, w, y0, y1, r, look, m=None, size=0.09, proud=0.07):
 def _leaf(b, w, h, look, r, style, m, missing=0.0):
     """One shutter leaf, hinged at x = 0 and reaching to x = w, 35 mm thick,
     its front +z: louvred, boarded, or panelled."""
-    t = 0.035
+    t = 0.046
     st = 0.065
     tn = vary(r, 0.10)
     for x0 in (0.0, w - st):
@@ -286,13 +286,13 @@ def _leaf(b, w, h, look, r, style, m, missing=0.0):
     if style == "louvre":
         for lo, hi in zip(rails, rails[1:]):
             lo += 0.08
-            n = max(3, round((hi - lo) / (0.085 if lite(b) else 0.064)))
+            n = max(3, round((hi - lo) / (0.062 if lite(b) else 0.052)))
             for i in range(n):
                 if r.random() < missing:
                     continue
                 y = lo + (hi - lo) * (i + 0.5) / n
-                d = 0.0 if r.random() > 0.06 else r.uniform(-0.2, 0.2)
-                box(b, st, w - st, -0.033, 0.033, -0.004, 0.004, look, 0.0, m=m @ move(0, y, t / 2, pitch=-0.75 + d), tone=vary(r, 0.14), skip="lrud")
+                d = 0.0 if r.random() > 0.06 else r.uniform(-0.05, 0.25)
+                box(b, st, w - st, -0.030, 0.030, -0.003, 0.003, look, 0.0, m=m @ move(0, y, t / 2, pitch=-0.62 + d), tone=vary(r, 0.14), skip="lrud")
     else:
         n = max(2, round((w - 2 * st) / (0.16 if lite(b) else 0.11)))
         for i in range(n):
@@ -549,6 +549,7 @@ def door_leaf(b, w, h, style, color, r, m):
             box(b, 0.03, w - 0.03, y - 0.03, y + 0.03, 0, 0.012, color, 0.004, m=m, r=r, wear=0.9, tone=tn, skip="b")
         box(b, w - 0.16, w - 0.05, h * 0.44, h * 0.44 + 0.05, 0, 0.05, "nail_iron", 0.004, m=m, detail=True)
         return
+    K.flecks(b, 0.02, w - 0.02, 0.02, h * 0.8, 0.0015, "tb_bare", r, 16, 0.02, m)
     if style in ("plank", "studded"):
         n = max(2, round(w / 0.16))
         for i in range(n):
@@ -616,6 +617,8 @@ def roll_shutter(b, w=2.6, h=2.7, depth=0.25, state="closed", color="st_shutter"
     for s in (-1, 1):
         # Channel guides.
         box(b, s * w / 2, s * (w / 2 - 0.06), 0, h - 0.02, zf - 0.03, zf + 0.035, "st_grey", 0.004, r=r, wear=0.8)
+    if state in ("closed", "low", "half"):
+        K.flecks(b, -w / 2 + 0.1, w / 2 - 0.1, {"closed": 0.1, "low": 1.2, "half": h * 0.68}[state], h - 0.4, zf + 0.019, "stain_rust", r, 12, 0.028)
     # The drum's housing, dented.
     box(b, -w / 2 + 0.01, w / 2 - 0.01, h - 0.32, h - 0.01, zf - 0.14, zf + 0.07, color, 0.03, r=r, wear=0.6, warp=0.015)
     bottom = {"closed": 0.02, "half": h * 0.66, "low": 1.15, "open": h - 0.40, "bent": 0.05}[state]
@@ -1469,27 +1472,32 @@ def tiled_dome(b, rad=2.4, tall=2.9, drum=1.3, seed=0, ribs=16, windows=True, lo
             voussoirs(b, "horseshoe_pointed", 0.42, drum * 0.50, r, 0.08, 0, 0.04, ("stone_pale", "stone_pale"), m=m)
     rows = 10 if coarse(b) else 22
     prof = _dome_profile(rad, tall, 0.07, rows)
-    # Gores of turquoise courses over a belt of mosaic between two blue rings.
+    # Shallow gores of glazed courses over a belt of mosaic between two
+    # blue rings. The tiles themselves are in the texture.
     belt = max(1, rows // 6)
 
     def skin(i, k):
         q, y = prof[i]
         t = i / rows
         gore = abs(math.sin(ribs / 2 * TAU * k / sides))
-        q *= 1.0 + (0.045 * gore - 0.02) * (1 if i > belt + 1 else 0) * (1 - t ** 3)
+        q *= 1.0 + (0.035 * gore - 0.015) * (1 if i > belt + 1 else 0) * (1 - t ** 3)
         a = TAU * k / sides
         return (math.cos(a) * q, drum + 0.07 + y, math.sin(a) * q)
 
-    for look_, lo, hi in (("gl_blue", 0, 1), ("zellige", 1, belt), ("gl_blue", belt, belt + 1), ("gl_teal", belt + 1, rows)):
-        verts = [skin(i, k) for i in range(lo, hi + 1) for k in range(sides)]
-        faces, tones = [], []
+    for look_, lo, hi in (("glaze_blue", 0, 1), ("zellige", 1, belt), ("glaze_blue", belt, belt + 1), ("glaze_teal", belt + 1, rows)):
+        verts, faces, tones = [], [], []
+        for i in range(lo, hi + 1):
+            for k in range(sides):
+                verts.append(skin(i, k))
+                gore = abs(math.sin(ribs / 2 * TAU * k / sides))
+                # Dust lies on the shoulders and in the valleys between gores.
+                dusty = 0.0 if look_ == "zellige" else 0.10 + 0.30 * K.smoothstep(0.35, 0.95, i / rows) + 0.16 * (1 - gore) ** 2 + 0.12 * K.noise.noise((k * 0.35, i * 0.5, seed))
+                tones.append((0.62, 0.55, 0.42, max(0.0, dusty)))
         for i in range(hi - lo):
-            shade = vary(r, 0.05)
             for k in range(sides):
                 n_ = (k + 1) % sides
                 faces.append((i * sides + k, (i + 1) * sides + k, (i + 1) * sides + n_, i * sides + n_))
-                tones.append(K._tone(shade + vary(r, 0.05)) if r.random() > 0.012 or look_ == "zellige" else (0.55, 0.45, 0.34, 0.8))
-        add(b, look_, verts, faces, color=("ftone", tones))
+        add(b, look_, verts, faces, True, color=("tone", tones))
     y = drum + 0.05 + tall
     lathe(b, [(0.09, y - 0.03), (0.05, y + 0.08), (0.13, y + 0.2), (0.05, y + 0.32), (0.03, y + 0.38), (0.085, y + 0.47), (0.03, y + 0.55), (0.012, y + 0.62), (0.008, y + 0.95), (0.0001, y + 0.97)], "brass_bright", 12, cap=False)
 
