@@ -14,9 +14,10 @@ from __future__ import annotations
 import math
 import random
 
+from . import fronts
 from .anchor import shopfront
 from .containers import Local, painted
-from .kit import Block, Face, chimney, pitched_roof
+from .kit import Block, Face, chimney, glaze, pitched_roof
 from .plan import PARTS, PI, SEA, STREET, T, WALK, K, cyl, deco, place, shaded, text, tube
 
 STONE = "sandstone_trim"
@@ -54,7 +55,7 @@ class Front(Block):
         f.box(mid - 0.12, mid + 0.12, y0 + 0.76, y0 + 0.81, d, d + 0.03, "paint_yellow")
         f.box(a1 - 0.13, a1 - 0.07, y0 + 0.98, y0 + 1.04, d, d + 0.07, "paint_yellow")
         if light:
-            K.pane(a0, a1, y1 + 0.05, top, f.plane - f.out * 0.17, wall.axis, f.out, False, "window_room")
+            K.pane(a0, a1, y1 + 0.05, top, f.plane - f.out * 0.17, wall.axis, f.out, False, "window_dark")
             f.box(a0, a1, y1, y1 + 0.06, d - 0.03, d + 0.04, WHITE)
         for k in range(steps):
             y = self.base + 0.17 * k
@@ -93,16 +94,12 @@ class Front(Block):
         f.sill(a0, a1, y0, trim, h=0.14, d=0.12)
 
 
-def lit(f, a0, a1, y0, y1, d=-0.165):
-    """A lamp on behind a blind: a warm pane over a window's lower sash."""
-    f.box(a0, a1, y0, y1, d, d + 0.004, "paint_cream")
-
-
-def sash(f, a0, a1, y0, y1, pane="window_dark", bars=(2, 2), d=0.012, look=WHITE):
+def sash(f, a0, a1, y0, y1, pane="window_dark", bars=(2, 2), d=0.012, look=WHITE, dress=None):
     """A window on a wall's face, for walls nobody comes near: a room behind
     glass, a frame, glazing bars and a sill."""
     from .plan import K
-    K.pane(a0, a1, y0, y1, f.plane + f.out * d, f.axis, f.out, False, pane)
+    K.pane(a0, a1, y0, y1, f.plane + f.out * d, f.axis, f.out, False, "window_dark")
+    glaze(f, a0, a1, y0, y1, d, dress, pane, bars=0.036)
     for i in range(1, bars[0]):
         a = a0 + (a1 - a0) * i / bars[0]
         f.box(a - 0.014, a + 0.014, y0, y1, d, d + 0.03, look)
@@ -198,9 +195,9 @@ def net_makers_house():
     x0, x1, z = -35.4, -30.2, 26.0
     b = Front(x0, x1, z, z + 8, 5.6, "render_ochre")
     b.door("N", -34.9, -34.0, look="timber_painted_green", steps=2)
-    b.window("N", -33.1, -31.2, 0.95, 2.35, pane="window_curtain", frame=WHITE, panes=(3, 4))
-    b.window("N", -34.8, -33.9, 3.45, 4.95, pane="window_curtain", frame=WHITE, panes=(2, 4))
-    b.window("N", -32.4, -31.5, 3.45, 4.95, pane="window_room", frame=WHITE, panes=(2, 4))
+    b.window("N", -33.1, -31.2, 0.95, 2.35, dress="nets", frame=WHITE, panes=(3, 4))
+    b.window("N", -34.8, -33.9, 3.45, 4.95, dress="blind", frame=WHITE, panes=(2, 4))
+    b.window("N", -32.4, -31.5, 3.45, 4.95, dress="lamp", frame=WHITE, panes=(2, 4))
     f = b.face["N"]
     f.course(x0, x1, STREET, 0.38, 0.035, "render_grey", cuts=((-35.05, -33.85),))
     f.gutter(x0, x1, 5.6)
@@ -292,7 +289,7 @@ def mission():
     f.hull([(mid + u, y, d) for u, y in ((-1.55, 2.7), (1.55, 2.7), (0.0, 4.35)) for d in (0.0, 0.62)], "kerb_stone", detail=False)
     f.hull([(mid + u, y, d) for u, y in ((-1.1, 2.72), (1.1, 2.72), (0.0, 3.9)) for d in (0.6, 0.635)], STONE)
     f.text("1887", mid, 2.95, 0.65, 0.3, "kerb_stone", depth=0.02)
-    f.text("FISHERMEN'S  MISSION", mid, 4.7, 0.022, 0.36, IRON, depth=0.0)
+    f.text("FISHERMEN'S  MISSION", mid, 4.7, 0.022, 0.36, "paint_cream", depth=0.0)
     b.emit()
     pitched_roof(x0, x1, z, z + 14, 5.4, 10.4, "z", gable=STONE, verge="kerb_stone", collide=False)
     # Three stepped lancets and a quatrefoil in the gable; shutters up inside two of them.
@@ -324,13 +321,13 @@ def bakery():
     b = Front(x0, x1, z, z + 9, 6.9, "render_pink")
     f = b.face["N"]
     shopfront(f, x0 + 0.4, x1 - 1.35, 3, "timber_painted_red", "timber_painted_red", "HALLORAN  BAKER", "paint_cream",
-              door=(-3.9, -2.75), glass="window_room")
+              door=(-3.9, -2.75), dress=("notices", "bare", "blind"))
     f.box(-3.86, -2.84, WALK, 2.7, 0.0, 0.03, "timber_painted_red", detail=False)
     f.box(-3.66, -3.04, 1.05, 2.45, 0.03, 0.045, "glass_dark")
     f.box(-3.66, -3.04, 0.35, 0.9, 0.03, 0.05, "timber_painted_red", bevel=0.012)
     b.door("N", -0.98, -0.12, look="timber_painted_black", steps=1)
     for a in (-5.0, -3.1, -1.2):
-        b.window("N", a, a + 0.95, 4.0, 5.75, pane="window_curtain" if a < -2 else "window_dark", frame=WHITE, panes=(2, 2), lintel=None)
+        b.window("N", a, a + 0.95, 4.0, 5.75, dress={-5.0: "one", -3.1: "nets", -1.2: "crack"}[a], frame=WHITE, panes=(2, 2), lintel=None)
         # Moulded surrounds with keystones, as render fronts have.
         for s0, s1 in ((a - 0.13, a), (a + 0.95, a + 1.08)):
             f.box(s0, s1, 4.0, 5.87, 0.0, 0.035, "render_white")
@@ -418,7 +415,7 @@ def bank():
     f.course(x0, x1, STREET, 0.7, 0.16, "kerb_stone", cuts=((9.05, 10.15),))
     wall = b.walls["N"]
     for a0, a1 in ((6.95, 8.35), (10.85, 12.25)):
-        b.window("N", a0, a1, 1.15, 3.35, pane="window_room", frame="timber_painted_green", panes=(3, 2), lintel=None)
+        b.window("N", a0, a1, 1.15, 3.35, dress="bare" if a0 < 9 else "blackout", frame="timber_painted_green", panes=(3, 2), lintel=None)
         f.arch(a0, a1, 3.35, rise=0.12, h=0.3, look="kerb_stone", d=0.05)
         f.box(a0, a1, 0.7, 1.05, 0.0, 0.05, "kerb_stone", detail=False)
     b.door("N", 9.12, 10.08, h=2.45, look="timber_painted_green", steps=2, trim="kerb_stone")
@@ -432,7 +429,7 @@ def bank():
             f.tube([(a + s * 0.21, 5.2, 0.0), (a + s * 0.21, 5.2, 0.27)], 0.07, "kerb_stone", sides=10)
     f.course(x0, x1, 5.4, 0.22, 0.24, STONE)
     f.course(x0, x1, 5.62, 0.52, 0.18, STONE)
-    f.text("HARBOUR  SAVINGS  BANK", (x0 + x1) / 2, 5.75, 0.196, 0.32, IRON, depth=0.0)
+    f.text("HARBOUR  SAVINGS  BANK", (x0 + x1) / 2, 5.75, 0.196, 0.32, "paint_black", depth=0.0)
     f.course(x0 - 0.05, x1, 6.14, 0.1, 0.36, "kerb_stone")
     f.course(x0 - 0.08, x1, 6.24, 0.1, 0.46, "kerb_stone")
     f.box(x0, x1, 6.34, 7.7, -0.3, -0.02, STONE, detail=False)
@@ -454,7 +451,9 @@ def bank():
         y = 2.2 + 0.28 * k
         f.tube([(6.95 + 1.4 * i / 8, y - 0.2 * math.sin(PI * i / 8) * (1 - k * 0.2), 0.055) for i in range(9)], 0.007, "rope_tan", sides=3)
     for a, y in ((7.1, 1.98), (7.45, 2.02), (7.85, 1.95), (8.2, 2.05)):
-        f.hull([(a + 0.1 * math.sin(p) * math.cos(t), y + 0.1 * math.cos(p), 0.14 + 0.1 * math.sin(p) * math.sin(t)) for p in (0.0, 0.7, 1.4, 2.1, 2.8) for t in [PI * i / 4 for i in range(8)]], "paint_orange")
+        f.hull([(a + 0.105 * math.sin(p) * math.cos(t), y + 0.105 * math.cos(p), 0.14 + 0.105 * math.sin(p) * math.sin(t))
+                for p in (0.0, 0.6, 1.2, 1.94, 2.54, PI) for t in [2 * PI * i / 10 for i in range(10 if 0.0 < p < PI else 1)]], "paint_orange")
+        PARTS[-1] |= {"kind": "smooth_hull", "levels": 0}
     b.emit()
     deco(x0, x1, 6.3, 6.4, z, z + 9, "roof_felt", faces="top")
 
@@ -465,14 +464,14 @@ def post_office():
     x0, x1, z0, z1 = 13.0, 18.4, 25.0, 34.0
     b = Front(x0, x1, z0, z1, 9.2, "render_cream")
     w = b.face["W"]
-    shopfront(w, 26.6, 31.9, 3, "timber_painted_black", "timber_painted_red", "POST  OFFICE", "paint_cream", door=(28.5, 30.0), glass="window_dark")
+    shopfront(w, 26.6, 31.9, 3, "timber_painted_black", "timber_painted_red", "POST  OFFICE", "paint_cream", door=(28.5, 30.0), dress=("notices", "bare", "tape"))
     w.box(28.62, 29.88, WALK, 2.7, 0.0, 0.03, "timber_painted_black", detail=False)
     for a0, a1 in ((28.72, 29.2), (29.3, 29.78)):
         w.box(a0, a1, 1.1, 2.4, 0.03, 0.045, "glass_dark")
         w.box(a0, a1, 0.35, 0.95, 0.03, 0.05, "timber_painted_black", bevel=0.012)
     for y0, y1, pane in ((4.1, 5.8, "window_curtain"), (6.7, 8.1, "window_dark")):
         for i, a in enumerate((26.3, 28.8, 31.2)):
-            b.window("W", a, a + 1.0, y0, y1, pane="window_room" if (i, y0) == (2, 4.1) else pane, frame=WHITE, panes=(2, 4))
+            b.window("W", a, a + 1.0, y0, y1, pane=pane, dress="lamp" if (i, y0) == (2, 4.1) else None, frame=WHITE, panes=(2, 4))
     n = b.face["N"]
     b.window("N", 14.4, 16.6, 1.1, 2.7, pane="window_dark", frame="timber_painted_black", panes=(4, 2))
     for y0, y1 in ((4.1, 5.8), (6.7, 8.1)):
@@ -568,8 +567,9 @@ def bay_houses():
         if i:
             f.boards(a - 0.5, a + 0.5, 1.0, 2.45, seed=61, d=d)
         else:
-            from .plan import K  # nets drawn at the front, a lamp left on behind them
-            K.pane(a - 0.53, a + 0.53, 0.98, 2.5, f.plane + f.out * (d - 0.028), "x", f.out, False, "window_curtain")
+            # nets drawn at the front
+            K.pane(a - 0.53, a + 0.53, 0.98, 2.5, f.plane + f.out * (d - 0.034), "x", f.out, False, "window_dark")
+            glaze(f, a - 0.53, a + 0.53, 0.98, 2.5, d - 0.034, "nets")
         b.window("N", a - 0.55, a + 0.55, 3.75, 5.3, pane="window_curtain" if not i else "window_dark", frame=WHITE, panes=(2, 2), lintel="arch")
     b.window("N", mid - 0.9, mid - 0.2, 3.75, 5.3, pane="window_room", frame=WHITE, panes=(1, 2), lintel="arch")
     b.window("N", mid + 0.2, mid + 0.9, 3.75, 5.3, pane="window_dark", frame=WHITE, panes=(1, 2), lintel="arch")
@@ -646,7 +646,7 @@ def corner_house():
     # The window the chute hangs from: the sash is out, the room beyond lit by a work lamp.
     wall = b.walls["N"]
     wall.holes.append((-17.45, -16.35, 3.7, 5.35, False))
-    K.pane(-17.45, -16.35, 3.7, 5.35, z0 + 0.3, "x", -1, False, "window_room")
+    K.pane(-17.45, -16.35, 3.7, 5.35, z0 + 0.3, "x", -1, False, "window_dark")
     n.sill(-17.45, -16.35, 3.7)
     n.lintel(-17.45, -16.35, 5.35)
     b.window("N", -14.9, -14.0, 3.7, 5.35, pane="window_curtain", frame=WHITE, panes=(2, 4))
@@ -684,7 +684,7 @@ def low_shops():
     x0, x1, z = -24.6, -17.9, 26.0
     b = Front(x0, x1, z, z + 7, 3.9, "brick_blue")
     f = b.face["N"]
-    shopfront(f, x0 + 0.5, x1 - 2.1, 3, "timber_painted_white", "timber_painted_blue", "PRYDE  WET FISH", "paint_cream", glass="window_dark", top=2.6, stall=0.8)
+    shopfront(f, x0 + 0.5, x1 - 2.1, 3, "timber_painted_white", "timber_painted_blue", "PRYDE  WET FISH", "paint_cream", dress=("bare", "bare", "tape"), top=2.6, stall=0.8)
     # The slab: marble on tiled brick, its shutter half down.
     f.box(x0 + 0.6, x1 - 2.2, WALK, 0.78, 0.05, 0.075, "tiles_white", detail=False)
     f.box(x0 + 2.05, x1 - 3.75, 1.75, 2.55, 0.03, 0.06, "steel_galv", detail=False)
@@ -705,10 +705,13 @@ def low_shops():
 def hill(x, z):
     """The hill's height south of the street."""
     t = max(0.0, z - 40.0)
-    return 0.30 * t + 2.6 * math.sin(x * 0.031 + 1.0) * min(1.0, t / 40.0) + 1.5 * math.sin(x * 0.09 + z * 0.04) * min(1.0, t / 40.0)
+    return 0.35 * t + 2.6 * math.sin(x * 0.031 + 1.0) * min(1.0, t / 40.0) + 1.5 * math.sin(x * 0.09 + z * 0.04) * min(1.0, t / 40.0)
 
 
 def town():
+    """Terraces up the hill, every house in its owner's paint: some gable on to
+    the harbour, some under a long roof, slate or pantile, with trees in the
+    gardens between the rows."""
     rng = random.Random(1887)
     # The ground.
     nx, nz = 26, 12
@@ -720,40 +723,100 @@ def town():
             mix.append((0.13, 0.16, 0.08, 0.6 + 0.3 * rng.random(), 1.0))
     faces = [(j * (nx + 1) + i, (j + 1) * (nx + 1) + i, (j + 1) * (nx + 1) + i + 1, j * (nx + 1) + i + 1) for j in range(nz) for i in range(nx)]
     shaded("rock_shore", verts, faces, mix, (0, 1, 0), False, chunk="far")
-    walls = ("render_white", "brick_warehouse", "render_sea", "brick_warehouse", "render_pink", "brick_cream", "render_white", "render_cream", "brick_blue", "render_white", "render_ochre")
-    z = 47.0
-    row = 0
+    walls = ("render_ochre", "brick_warehouse", "render_sea", "render_pink", "brick_cream", "brick_blue", "render_white", "brick_warehouse",
+             "brick_ochre", "render_cream", "brick_teal", "render_pink", "brick_green", "render_ochre")
+    far = {"chunk": "far"}
+    z, row, last = 47.0, 0, None
     while z < 150.0:
-        x = -120.0 + rng.uniform(0, 8)
-        while x < 120.0:
-            run = rng.randint(2, 6)
-            look = rng.choice(walls)
+        x = -104.0 + rng.uniform(0, 8)
+        while x < 100.0:
             y = hill(x, z) - 0.8
-            for _ in range(run):  # a terrace: houses in step up the street
+            clay = rng.random() < 0.45  # a builder roofed his whole terrace alike
+            for _ in range(rng.randint(2, 5)):  # a terrace: houses in step up the street
                 w = rng.uniform(4.6, 6.6)
-                if rng.random() < 0.35:
-                    look = rng.choice(walls)
-                d, h = 7.0, rng.uniform(5.2, 6.6)
+                look = rng.choice([k for k in walls if k != last])
+                last = look
+                d, h = 7.0, rng.uniform(5.2, 6.8)
                 y = max(y, hill(x + w / 2, z) - 0.8)
-                deco(x, x + w, y - 3.0, y + h, z, z + d, look, chunk="far", faces=("x-", "x+", "z-"))
-                ridge = y + h + rng.uniform(2.0, 2.7)
-                PARTS.append({"kind": "hull", "look": "roof_slate", "chunk": "far",
-                              "points": [(a, q, b) for a in (x - 0.1, x + w + 0.1) for b, q in ((z - 0.25, y + h - 0.1), (z + d + 0.25, y + h - 0.1), (z + d / 2, ridge))]})
-                for k, a in enumerate((x + 0.7, x + w - 1.6)):
-                    for wy in (y + 0.9, y + 3.4) if row < 4 else (y + 3.4,):
-                        if row < 2:  # near enough to see a frame and its bars
-                            deco(a - 0.09, a + 1.04, wy - 0.12, wy + 1.49, z - 0.02, z, WHITE, chunk="far", faces=("z-",))
-                            deco(a + 0.45, a + 0.5, wy, wy + 1.4, z - 0.05, z - 0.03, WHITE, chunk="far", faces=("z-",))
-                            deco(a, a + 0.95, wy + 0.67, wy + 0.73, z - 0.05, z - 0.03, WHITE, chunk="far", faces=("z-",))
-                        deco(a, a + 0.95, wy, wy + 1.4, z - 0.04, z, "paint_cream" if rng.random() < 0.07 else "glass_dark", chunk="far", faces=("z-",))
-                if rng.random() < 0.75:
-                    deco(x - 0.35, x + 0.35, ridge - 0.9, ridge + rng.uniform(0.9, 1.6), z + d / 2 - 0.6, z + d / 2 + 0.6, "brick_warehouse", chunk="far")
+                eave, ridge, mid = y + h, y + h + rng.uniform(2.0, 2.8), x + w / 2
+                deco(x, x + w, y - 3.0, eave, z, z + d, look, faces=("x-", "x+", "z-"), **far)
+                roof_ = "roof_pantile" if clay else "roof_slate"
+                gabled = rng.random() < 0.36
+                if gabled:  # gable on: the wall runs up to the ridge between two bargeboards
+                    PARTS.append({"kind": "hull", "look": look, **far, "points": [(a, q, b) for b in (z, z + 0.3) for a, q in ((x, eave - 0.01), (x + w, eave - 0.01), (mid, ridge))]})
+                    for s in (-1, 1):
+                        foot = mid + s * (w / 2 + 0.2)
+                        PARTS.append({"kind": "hull", "look": roof_ + "_x", **far, "points": [(a, q + k, b) for a, q in ((foot, eave - 0.18), (mid, ridge)) for k in (0.0, 0.12) for b in (z - 0.2, z + d + 0.1)]})
+                        if row < 2:
+                            PARTS.append({"kind": "hull", "look": WHITE, **far, "points": [(a, q + k, b) for a, q in ((foot, eave - 0.18), (mid, ridge)) for k in (-0.2, 0.02) for b in (z - 0.24, z - 0.2)]})
+                else:
+                    PARTS.append({"kind": "hull", "look": roof_, **far,
+                                  "points": [(a, q, b) for a in (x - 0.1, x + w + 0.1) for b, q in ((z - 0.3, eave - 0.1), (z + d + 0.3, eave - 0.1), (z + d / 2, ridge))]})
+                    if row < 4:
+                        deco(x - 0.1, x + w + 0.1, eave - 0.24, eave - 0.08, z - 0.36, z - 0.28, IRON, faces=("z-", "y-"), **far)
+                    if row < 4 and rng.random() < 0.35:  # a dormer
+                        a, q = mid + rng.uniform(-0.6, 0.6), eave + 0.3
+                        deco(a - 0.6, a + 0.6, q, q + 1.25, z + 0.35, z + 2.2, WHITE, faces=("x-", "x+", "z-"), **far)
+                        deco(a - 0.42, a + 0.42, q + 0.2, q + 1.1, z + 0.31, z + 0.35, "glass_dark", faces=("z-",), **far)
+                        PARTS.append({"kind": "hull", "look": roof_ + "_x", **far, "points": [(a + e, q + k, b) for b in (z + 0.2, z + 2.9) for e, k in ((-0.75, 1.2), (0.75, 1.2), (0.0, 1.8))]})
+                spots = [(a, wy) for a in (x + 0.7, x + w - 1.65) for wy in ((y + 0.9, y + 3.4) if 1 < row < 4 else (y + 3.4,))]  # the street hides the nearest ground floors
+                if gabled:
+                    spots.append((mid - 0.4, eave + 0.05))
+                for a, wy in spots:
+                    b, t = a + (0.95 if wy < eave else 0.8), wy + (1.4 if wy < eave else 1.0)
+                    if row < 3:  # near enough to see a frame
+                        deco(a - 0.09, b + 0.09, wy - 0.12, t + 0.09, z - 0.02, z, WHITE, faces=("z-",), **far)
+                    if row < 1:  # and its bars
+                        deco((a + b) / 2 - 0.025, (a + b) / 2 + 0.025, wy, t, z - 0.05, z - 0.03, WHITE, faces=("z-",), **far)
+                        deco(a, b, (wy + t) / 2 - 0.03, (wy + t) / 2 + 0.03, z - 0.05, z - 0.03, WHITE, faces=("z-",), **far)
+                    deco(a, b, wy, t, z - 0.04, z, "glass_dark", faces=("z-",), **far)
+                if rng.random() < 0.75:  # a stack on the party wall, its pots
+                    top, q = ridge + rng.uniform(0.7, 1.4), z + d / 2
+                    deco(x - 0.35, x + 0.35, ridge - 1.4, top, q - 0.6, q + 0.6, "brick_warehouse", faces=("x-", "x+", "z-"), **far)
+                    deco(x - 0.42, x + 0.42, top, top + 0.12, q - 0.67, q + 0.67, "kerb_stone", faces=("x-", "x+", "z-", "y-", "top"), **far)
+                    if row < 2:
+                        for e in (-0.35, 0.05, 0.4):
+                            deco(x - 0.11, x + 0.11, top + 0.1, top + 0.5, q + e - 0.11, q + e + 0.11, "roof_pantile", faces=("x-", "x+", "z-", "top"), **far)
                 x += w
-            x += rng.uniform(3.0, 9.0)
-        z += 11.5 + row * 0.9
+            gap = rng.uniform(3.0, 9.0)
+            if gap > 4.5:
+                tree(x + gap / 2, hill(x + gap / 2, z + 2.0) - 0.6, z + rng.uniform(0.0, 5.0), rng.uniform(5.5, 9.0), rng, 3 if row < 2 else 2)
+            x += gap
+        # Back gardens: a line of trees behind the roofs, thick here and gone there.
+        for k in range(16):
+            q = -100.0 + k * 12.5 + rng.uniform(-5.0, 5.0)
+            if rng.random() < 0.5 and row < 6:
+                b = z + 9.0 + rng.uniform(-0.5, 0.8)
+                tree(q, hill(q, b) - 0.5, b, rng.uniform(6.0, 9.5), rng, 3 if row < 2 else 2)
+        z += 12.5 + row * 0.9
         row += 1
     spire(34.0, 84.0)
     gasholder(-66.0, 62.0)
+
+
+def tree(x, y, z, h, rng, masses=3):
+    """A garden tree a long way off: a trunk and a few masses of leaf, light on
+    top and dark beneath."""
+    green = rng.choice(((0.075, 0.120, 0.035), (0.050, 0.090, 0.040), (0.120, 0.130, 0.035), (0.060, 0.105, 0.030), (0.190, 0.095, 0.022)))
+    tube([(x, y - 0.5, z), (x + rng.uniform(-0.3, 0.3), y + h * 0.5, z)], 0.16, OLD, sides=4, detail=False)
+    PARTS[-1]["chunk"] = "far"
+    n, rings = 6, ((-0.85, 0.5), (-0.2, 1.0), (0.45, 0.85))
+    verts, cols, faces = [], [], []
+    for u, v, s in ((0.0, 0.7, 0.3), (-0.21, 0.52, 0.23), (0.22, 0.56, 0.22))[:masses]:
+        cx, cy, cz, r = x + u * h, y + v * h, z + rng.uniform(-0.1, 0.1) * h, s * h
+        k = len(verts)
+        for t, w in rings:
+            for i in range(n):
+                q, e = 2 * PI * (i + 0.5 * (t > 0)) / n, rng.uniform(0.78, 1.18)
+                verts.append((cx + r * w * e * math.cos(q), cy + r * (t + rng.uniform(-0.16, 0.16)) * 0.9, cz + r * w * e * math.sin(q)))
+                m = (0.7 + 0.45 * t) * rng.uniform(0.75, 1.25)
+                cols.append((*(c * m for c in green), 1.3))
+        verts.append((cx, cy + r * rng.uniform(0.85, 1.05), cz))
+        cols.append((*(c * 1.3 for c in green), 1.3))
+        for j in range(2):
+            faces += [(k + j * n + i, k + (j + 1) * n + i, k + (j + 1) * n + (i + 1) % n, k + j * n + (i + 1) % n) for i in range(n)]
+        faces += [(k + 2 * n + i, k + 3 * n, k + 2 * n + (i + 1) % n) for i in range(n)]
+    PARTS.append({"kind": "painted", "look": "canvas_tan", "verts": verts, "faces": faces, "colors": cols, "smooth": False, "chunk": "far"})
 
 
 def spire(x, z):
@@ -983,21 +1046,32 @@ def headland():
 
 
 def old_jetty():
-    """The stumps of the timber jetty beside the freight quay, a boat still tied to it."""
+    """The timber jetty beside the freight quay, its outer end shelled away: the
+    first bays still carry their deck, the next only a beam, then the stumps. A
+    boat is still tied to it."""
     rng = random.Random(14)
-    for i in range(8):
-        for s in (0, 1):
-            x, z = 20.0 + i * 2.7 + rng.uniform(-0.2, 0.2), -39.0 - s * 2.4 - i * 0.35
-            top = rng.uniform(-1.4, 0.4) if i not in (0, 1, 2) else 0.2
-            lean = rng.uniform(-0.18, 0.18)
-            tube([(x, SEA - 1.5, z), (x + lean, top, z + lean * 0.5)], 0.16, "timber_tarred", sides=8, detail=False)
-        if i < 2:
-            for k in range(8):
-                if rng.random() < 0.8:
-                    q = 20.0 + i * 2.7 + k * 0.34
-                    deco(q, q + 0.29, 0.28, 0.34, -42.0 - 0.13 * k * i, -38.6, "timber_weathered")
-    tube([(19.9, 0.1, -39.0), (25.6, 0.1, -39.8)], 0.11, "timber_tarred", sides=6, detail=False)
-    tube([(19.9, 0.1, -41.4), (25.6, 0.1, -42.2)], 0.11, "timber_tarred", sides=6, detail=False)
+    bents = [20.0 + i * 2.5 for i in range(8)]
+    near, far = -39.0, -41.4
+    stands = [0.2, 0.2, 0.2, 0.2, 0.2, -0.5, -1.1, -1.5]  # how high each pair is left
+    for i, x in enumerate(bents):
+        lean = 0.0 if i < 4 else rng.uniform(-0.1, 0.16)
+        for z in (near, far):
+            top = stands[i] - (rng.uniform(0.0, 0.5) if i > 4 else 0.0)
+            tube([(x, SEA - 1.5, z), (x + lean, top, z)], 0.16, "timber_tarred", sides=8, detail=False)
+            # Weed up to the tide line, which is what sits a pile in the water.
+            tube([(x, SEA - 0.5, z), (x + lean * 0.4, SEA + 0.42, z)], 0.185, "timber_weedy", sides=8, detail=False)
+        if i < 5:  # the cap across the pair, and a brace under it
+            tube([(x + lean, 0.14, near + 0.45), (x + lean, 0.14, far - 0.45)], 0.13, "timber_tarred", sides=6, detail=False)
+            tube([(x, SEA + 0.35, near), (x + lean, -0.1, far)], 0.07, "timber_tarred", sides=6, detail=False)
+    for z in (near, far):  # the runners: whole to the third bent, then one end down in the water
+        tube([(bents[0] - 0.3, 0.32, z), (bents[3] + 0.3, 0.32, z)], 0.11, "timber_tarred", sides=6, detail=False)
+    tube([(bents[3], 0.32, near), (bents[4] + 0.9, 0.3, near)], 0.11, "timber_tarred", sides=6, detail=False)
+    tube([(bents[4] + 0.1, 0.24, far), (bents[5] + 0.5, SEA - 0.3, far + 0.5)], 0.11, "timber_tarred", sides=6, detail=False)
+    x = bents[0] - 0.25
+    while x < bents[3]:  # the deck, boards going missing toward the broken end
+        if rng.random() > 0.08 + 0.5 * ((x - bents[0]) / (bents[3] - bents[0])) ** 2:
+            deco(x, x + 0.27, 0.42, 0.48, far - rng.uniform(0.25, 0.5), near + rng.uniform(0.25, 0.5), "timber_weathered")
+        x += 0.31
     place("rowing_boat", 26.6, SEA - 0.24, -37.4, 0.5)
     place("rowing_boat", -19.6, SEA - 0.24, -37.2, -0.35, hue=1)
 
@@ -1257,3 +1331,4 @@ PIECES = (ground, kiln_house, net_makers_house, bomb_gap, low_shops, corner_hous
 def build():
     for piece in PIECES:
         piece()
+    fronts.build()

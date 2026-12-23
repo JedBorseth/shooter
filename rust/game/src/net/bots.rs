@@ -48,7 +48,7 @@ use shooter_sim::{TICK_DT, TICK_RATE, Vec2, Vec3, rng};
 
 use crate::convert::{to_godot, to_sim};
 use crate::grenades::{self, SpaceCollide};
-use crate::target::WORLD_LAYER;
+use crate::target::{BODY_LAYER, WORLD_LAYER};
 
 /// Bots look for enemies every this many ticks (spread over the bots).
 const PERCEPTION_INTERVAL: Tick = 6;
@@ -412,11 +412,12 @@ impl BotNavigation {
             ("agent_height", 1.8.to_variant()),
             ("agent_max_climb", 0.4.to_variant()),
             ("agent_max_slope", 40.0.to_variant()),
-            // Static colliders only: hidden blockers count, visual trim does not.
+            // Static colliders only: hidden blockers count, visual trim does
+            // not. What stops a player but not a bullet stops a bot too.
             ("geometry_parsed_geometry_type", 1.to_variant()),
             (
                 "geometry_collision_mask",
-                i64::from(WORLD_LAYER).to_variant(),
+                i64::from(WORLD_LAYER | BODY_LAYER).to_variant(),
             ),
         ];
         for (key, value) in settings {
@@ -514,14 +515,6 @@ impl BotNavigation {
             .try_to::<PackedVector3Array>()
             .map(|p| p.to_vec())
             .unwrap_or_default()
-    }
-
-    /// Whether the way from `from` to `to` gets there, rather than ending as
-    /// near as it can (a path to a roof stops at the wall below).
-    pub fn reaches(&mut self, from: Vector3, to: Vector3) -> bool {
-        self.path(from, to)
-            .last()
-            .is_some_and(|end| end.distance_to(to) < 0.6)
     }
 
     /// The point on the mesh nearest `to`.
@@ -664,8 +657,27 @@ impl BotNavigation {
         out
     }
 
-    /// A random point on the mesh.
-    pub fn random_point(&mut self) -> Vector3 {
+    /// Whether a player at `from` can walk to `to`. The mesh also covers roofs
+    /// and other ground nobody can get to.
+    fn reaches(&mut self, from: Vector3, to: Vector3) -> bool {
+        self.path(from, to)
+            .last()
+            .is_some_and(|end| end.distance_to(to) < 0.6)
+    }
+
+    /// A random point on the mesh that a player at `from` can walk to, or
+    /// `from` when none of a few tries is one.
+    pub fn random_reachable_point(&mut self, from: Vector3) -> Vector3 {
+        (0..8)
+            .find_map(|_| {
+                let point = self.random_point();
+                self.reaches(from, point).then_some(point)
+            })
+            .unwrap_or(from)
+    }
+
+    /// A random point on the mesh, which may be one nobody can walk to.
+    fn random_point(&mut self) -> Vector3 {
         let args = [self.map.to_variant(), 1.to_variant(), false.to_variant()];
         self.server
             .call("map_get_random_point", &args)
@@ -2211,8 +2223,7 @@ impl BotBrain {
 
     /// Where to head for `goal`: the first time this life that a far goal
     /// comes up, a random point in the middle third of the way there (on the
-    /// navigation mesh, and one it can walk to) to pass through first; then
-    /// the goal itself.
+    /// navigation mesh) to pass through first; then the goal itself.
     fn detour_to(&mut self, me: &BotPlayer, world: &mut BotWorld, goal: Vector3) -> Vector3 {
         if !self.detour_picked {
             self.detour_picked = true;
@@ -2220,16 +2231,12 @@ impl BotBrain {
             let length = horizontal_distance(goal, me.feet);
             if length > DETOUR_BEYOND {
                 let axis = Vector3::new(span.x, 0.0, span.z) / length;
-                for _ in 0..12 {
+                self.detour = (0..12).find_map(|_| {
                     let point = world.navigation.random_point();
                     let along = (point - me.feet).dot(axis) / length;
-                    // The mesh covers roofs too. The way to one of those ends
-                    // at the wall below it, where the bot would wait for good.
-                    if (0.3..0.7).contains(&along) && world.navigation.reaches(me.feet, point) {
-                        self.detour = Some(point);
-                        break;
-                    }
-                }
+                    ((0.3..0.7).contains(&along) && world.navigation.reaches(me.feet, point))
+                        .then_some(point)
+                });
             }
         }
         match self.detour {
@@ -2494,7 +2501,7 @@ impl BotBrain {
             let i = (self.random() * enemy_side.len() as f32) as usize;
             return enemy_side[i.min(enemy_side.len() - 1)];
         }
-        world.navigation.random_point()
+        world.navigation.random_reachable_point(me.feet)
     }
 
     /// The rest of the least crowded lane, from where the bot is toward the

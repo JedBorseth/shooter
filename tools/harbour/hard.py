@@ -11,13 +11,17 @@ from __future__ import annotations
 import math
 import random
 
+from . import ground
+import harbour_boats as boats
+
 from .containers import HEIGHT, Local, container
+from .machines import CRANE, bogie, cable_reel, crab
 from .plan import COLLIDERS, DOCK, PARTS, PI, SIGHT, STREET, TRAWLER, blocker, clip, deco, oriented, place, shaded, solid, text, tube
 from .terrain import _dirt, _noise, bays
 
 CRANE_X = (-8.8, 8.3)  # its rails, either side of the dock
 CRANE_Z = (-5.4, 1.7)  # its legs
-RAILS = {-8.8: ((-9.6, -3.4), (0.7, 9.6)), 8.3: ((-10.5, 3.3),)}  # the way up to the trawler buried the west one
+RAILS = {-8.8: ((-9.6, -3.4), (0.7, 9.6)), 8.3: ((-10.5, -4.72), (-1.08, 3.3))}  # the way up to the trawler buried the west one, the ramp cut the east
 GIRDER_Z = (-3.2, -0.8)
 GIRDER_Y = 11.4
 
@@ -36,7 +40,7 @@ def beam(a, b, w, h, look, detail=False):
 
 
 def crane():
-    look = "steel_painted_yellow"
+    look = "paint_crane"
     for sx, x in zip((-1, 1), CRANE_X):
         # Rails let into the hard, with their check rail and the tar round them.
         for r0, r1 in RAILS[x]:
@@ -48,16 +52,12 @@ def crane():
             deco(x - 0.32, x + 0.32, 0.42, 0.66, z - 0.22, z + 0.22, "timber_tarred")
         for z, gz in zip(CRANE_Z, GIRDER_Z):
             # A two-wheel bogie, its motor and guard, and the leg.
-            solid(x - 0.24, x + 0.24, 0.24, 0.86, z - 0.85, z + 0.85, look, "metal")
-            for dz in (-0.52, 0.52):
-                tube([(x - 0.13, 0.26, z + dz), (x + 0.13, 0.26, z + dz)], 0.25, "steel_painted_dark", sides=16)
-                tube([(x - 0.28, 0.26, z + dz), (x + 0.28, 0.26, z + dz)], 0.09, "rust_heavy", sides=10)
-            deco(x + sx * 0.24, x + sx * 0.52, 0.42, 0.74, z - 0.3, z + 0.3, "steel_painted_dark")
+            clip(x - 0.24, x + 0.24, 0.24, 0.86, z - 0.85, z + 0.85, "metal", sight=True)
+            bogie(x, z, sx, CRANE)
             oriented(x, z, 0.3, 0.9, 0.0, STREET, 0.9, surface="metal")
             top = (x, GIRDER_Y - 0.5, gz)
             beam((x, 0.86, z), top, 0.46, 0.5, look)
-            lean = (gz - z) * (4.4 - 0.86) / (GIRDER_Y - 1.36)  # as far up as anyone gets
-            COLLIDERS.append(("convex", "metal", [(x + dx, y, zz + dz) for y, zz in ((0.86, z), (4.4, z + lean))
+            COLLIDERS.append(("convex", "metal", [(x + dx, y, zz + dz) for y, zz in ((0.86, z), (GIRDER_Y - 0.5, gz))
                                                   for dx in (-0.23, 0.23) for dz in (-0.26, 0.26)]))
             SIGHT.append((x - 0.2, x + 0.2, STREET, 2.6, z - 0.2, z + 0.2))
             # Gussets, stiffeners and the black-and-yellow base.
@@ -65,17 +65,40 @@ def crane():
                 y = 0.86 + (GIRDER_Y - 1.36) * t
                 zz = z + (gz - z) * t
                 deco(x - 0.26, x + 0.26, y - 0.05, y + 0.05, zz - 0.29, zz + 0.29, look, detail=True)
-            for k in range(3):
+            up = lambda y, z=z, gz=gz: z + (gz - z) * (y - 0.86) / (GIRDER_Y - 1.36)  # noqa: E731
+            for k in range(3):  # painted on the plate, flush with it
                 y = 1.0 + k * 0.34
-                zz = z + (gz - z) * (y - 0.86) / (GIRDER_Y - 1.36)
-                deco(x - 0.245, x + 0.245, y, y + 0.17, zz - 0.27, zz + 0.27, "paint_black", detail=True)
-        # The tie between the legs, clear of heads and of the east ramp, and the bracing above it.
+                PARTS.append({"kind": "hull", "look": "paint_black", "points": [
+                    (x + dx, yy, up(yy) + dz) for yy in (y, y + 0.17) for dx in (-0.233, 0.233) for dz in (-0.253, 0.253)]})
+            # The splice where the leg was bolted together: cover plates and their bolts.
+            for s in (-1, 1):
+                PARTS.append({"kind": "hull", "look": look, "points": [
+                    (x + s * d, yy, up(yy) + dz) for yy in (2.05, 2.55) for d in (0.22, 0.244) for dz in (-0.2, 0.2)]})
+                for yy in (2.13, 2.47):
+                    for dz in (-0.14, 0.14):
+                        tube([(x + s * 0.24, yy, up(yy) + dz), (x + s * 0.262, yy, up(yy) + dz)], 0.02, "rust_heavy", sides=4)
+        # The tie between the legs and the bracing above it, clear of the head of
+        # anyone jumping: the west one spans the way up to the trawler, 1.6 m up.
+        tie = 4.75 if sx < 0 else 3.5
         lo, hi = CRANE_Z
         at = lambda y, i: CRANE_Z[i] + (GIRDER_Z[i] - CRANE_Z[i]) * (y - 0.86) / (GIRDER_Y - 1.36)  # noqa: E731
-        beam((x, 3.5, at(3.5, 0)), (x, 3.5, at(3.5, 1)), 0.36, 0.42, look)
+        beam((x, tie, at(tie, 0)), (x, tie, at(tie, 1)), 0.36, 0.42, look)
+        for y, w, h in ((tie, 0.18, 0.21), (7.3, 0.12, 0.14)):
+            clip(x - w, x + w, y - h, y + h, at(y, 0), at(y, 1), "metal", sight=False)
         beam((x, 7.3, at(7.3, 0)), (x, 7.3, at(7.3, 1)), 0.24, 0.28, look)
-        beam((x, 3.6, at(3.6, 0)), (x, 7.2, at(7.2, 1)), 0.14, 0.14, look)
-        beam((x, 3.6, at(3.6, 1)), (x, 7.2, at(7.2, 0)), 0.14, 0.14, look)
+        if sx < 0:
+            # Her load board, hung on the west tie. It also shuts the loft's one
+            # line under the crane to the far flag, 50 m off.
+            z0, z1 = -0.85, 1.5
+            solid(x - 0.31, x - 0.275, 4.22, 4.94, z0, z1, "paint_white", "metal", sight=False)
+            for a, b, c, d in ((4.22, 4.26, z0, z1), (4.9, 4.94, z0, z1), (4.26, 4.9, z0, z0 + 0.04), (4.26, 4.9, z1 - 0.04, z1)):
+                deco(x - 0.318, x - 0.31, a, b, c, d, "paint_red", detail=True)
+            for zz in (z0 + 0.3, z1 - 0.3):
+                deco(x - 0.275, x - 0.17, 4.24, 4.92, zz - 0.04, zz + 0.04, "rust_heavy", detail=True)
+            text("SAFE WORKING LOAD", x - 0.313, 4.68, (z0 + z1) / 2, -PI / 2, 0.19, "paint_black", depth=0.0)
+            text("15 TONS", x - 0.313, 4.36, (z0 + z1) / 2, -PI / 2, 0.27, "paint_red", depth=0.0)
+        beam((x, tie + 0.1, at(tie + 0.1, 0)), (x, 7.2, at(7.2, 1)), 0.14, 0.14, look)
+        beam((x, tie + 0.1, at(tie + 0.1, 1)), (x, 7.2, at(7.2, 0)), 0.14, 0.14, look)
         beam((x, GIRDER_Y - 0.3, GIRDER_Z[0] - 0.5), (x, GIRDER_Y - 0.3, GIRDER_Z[1] + 0.5), 0.5, 0.5, look)
     # Box girders, their diaphragms, and a rail on top of each for the crab.
     x0, x1 = CRANE_X[0] - 1.7, CRANE_X[1] + 1.7
@@ -120,19 +143,35 @@ def crane():
     text("BREAKWATER DOCK CO.", -1.6, GIRDER_Y + 0.2, GIRDER_Z[0] - 0.305, PI, 0.5, "paint_black", depth=0.01)
     # The crab, its ropes and spreader, and the container left on the hook.
     hx, hz = -3.4, (GIRDER_Z[0] + GIRDER_Z[1]) / 2
-    deco(hx - 1.1, hx + 1.1, GIRDER_Y + 0.96, GIRDER_Y + 1.2, GIRDER_Z[0] - 0.2, GIRDER_Z[1] + 0.2, "steel_painted_dark")
-    tube([(hx - 0.7, GIRDER_Y + 1.55, hz), (hx + 0.7, GIRDER_Y + 1.55, hz)], 0.32, "rust_heavy", sides=16)
-    deco(hx + 0.75, hx + 1.05, GIRDER_Y + 1.2, GIRDER_Y + 1.95, hz - 0.4, hz + 0.4, "paint_grey")
+    crab(Local(hx, GIRDER_Y + 0.96, hz, 0.0), GIRDER_Z[1] - hz)
+    cable_reel(Local(CRANE_X[1] + 0.24, 2.75, CRANE_Z[0] + 0.45, PI / 2))
     yaw, low = PI / 2 - 0.5, 7.1
     top = low + HEIGHT
     loc = Local(hx, 0.0, hz, yaw)
     loc.box(-0.16, 0.16, top + 0.55, top + 0.83, -2.2, 2.2, look)
+    for s in (-1, 1):  # the head block: two sheaves between cheek plates
+        loc.box(s * 0.13 - 0.012, s * 0.13 + 0.012, top + 0.80, top + 1.34, -0.5, 0.5, "steel_painted_dark")
+        tube([loc((-0.11, top + 1.18, s * 0.27)), loc((0.11, top + 1.18, s * 0.27))], 0.22, "rust_heavy", sides=12)
     for z in (-2.1, 2.1):
         loc.box(-1.2, 1.2, top + 0.6, top + 0.78, z - 0.09, z + 0.09, look)
         for x in (-1.15, 1.15):
             tube([loc((x, top + 0.6, z)), loc((x, top - 0.05, z * 1.42))], 0.016, "steel_galv", sides=5)
             tube([loc((x * 0.3, GIRDER_Y + 1.25, z * 0.2)), loc((x * 0.2, top + 0.83, z * 0.25))], 0.014, "paint_black", sides=5)
     container(hx, hz, yaw, "paint_orange", base=low, doors="ajar", mark="NORDHAV", number="NHVU 418 220 6", seed=9, collide=False)
+
+
+def upturned_boat(x, z, yaw):
+    """The collision of a `rowing_boat` laid keel up on her trestles at (x, z):
+    her shell from the gunwale up, and the trestles under it."""
+    lines = boats.Lines(3.2, 0.68, 0.5, keel=0.06, sheer=0.42, transom=0.6, rake=0.32)  # the model's own
+    c, s = math.cos(yaw), math.sin(yaw)
+
+    def at(p):
+        return (round(x + p[0] * c + p[2] * s, 4), round(STREET + p[1], 4), round(z - p[0] * s + p[2] * c, 4))
+    shell = [lines.at(u, v, side) for u in (0.0, 0.2, 0.45, 0.7, 0.88, 1.0) for v in (0.0, 0.35, 1.0) for side in (-1, 1)]
+    COLLIDERS.append(("convex", "wood", [at((a, 1.27 - b, d)) for a, b, d in shell]))
+    for u in (-0.85, 0.75):
+        COLLIDERS.append(("convex", "wood", [at((u + d, y, w)) for y, d in ((0.0, 0.22), (0.7, 0.05)) for d in (-d, d) for w in (-0.74, 0.74)]))
 
 
 def baulks():
@@ -204,9 +243,7 @@ def terrace():
     a0, a1, za = RAMP_UP
     zb = z0
     COLLIDERS.append(("convex", "concrete", [(x, y, z) for x in (a0, a1) for z, y in ((za, STREET), (zb, TERRACE), (zb, STREET))]))
-    n = 8
-    verts = [(x, STREET + 0.004 + TERRACE * i / n, za + (zb - za) * i / n) for x in (a0, a1) for i in range(n + 1)]
-    shaded("quay_concrete", verts, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], [_dirt(x, z) for x, _, z in verts], (0, 1, 0), False)
+    ground.slope("quay_concrete", (a0, a1, za, zb), lambda x, z: STREET + 0.004 + TERRACE * (z - za) / (zb - za), STREET, TERRACE, seed=3.0)
     for x, w in ((a0, 0.16), (a1, -0.16)):
         PARTS.append({"kind": "hull", "look": "kerb_stone", "points": [
             (xx, y, z) for xx in (x - 0.02 * (1 if w > 0 else -1), x + w)
@@ -275,7 +312,7 @@ def build():
     gangplank((7.9, TERRACE + 0.03, 4.6), (2.65, TRAWLER + 0.02, -0.75), width=2.3, rail=1)
     # The yard's own boat, turned over against the cold store's wall for the winter.
     place("rowing_boat", 13.1, STREET, -7.6, PI / 2 + 0.05, upturned=True)
-    blocker(12.45, 13.8, STREET, 1.3, -9.15, -6.05, surface="wood")
+    upturned_boat(13.1, -7.6, PI / 2 + 0.05)
     # Two rocks by the way up (dressing_hard.tscn).
     blocker(-11.6, -10.2, STREET, 0.55, -5.0, -4.1, surface="concrete")
     blocker(-11.0, -9.6, STREET, 0.75, 1.25, 2.25, surface="concrete")

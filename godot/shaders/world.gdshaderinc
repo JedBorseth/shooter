@@ -287,6 +287,7 @@ void fragment() {
 	float ao = 1.0;
 #if WORLD_WET
 	float mirrored = 1.0;
+	float shed = 1.0;
 #endif
 	float rough = 0.85;
 	float metal = 0.0;
@@ -493,7 +494,11 @@ void fragment() {
 		// only shine.
 		float drinks = smoothstep(0.25, 0.75, rough) * (1.0 - metal);
 		albedo *= 1.0 - (0.16 + 0.3 * drinks) * damp;
-		rough = mix(rough, rough * 0.38 + 0.03, damp);
+		// A pitched roof sheds its water: it darkens, but keeps no film to
+		// mirror the sky with, which from the street would whiten it like snow.
+		float pitched = smoothstep(0.55, 0.7, n.y) * (1.0 - smoothstep(0.9, 0.95, n.y));
+		rough = mix(rough, rough * 0.38 + 0.03, damp * (1.0 - 0.85 * pitched));
+		shed = 1.0 - 0.75 * pitched * damp;
 		// Puddles: joints and hollows fill first (the texture's own
 		// occlusion), then the water stands level over everything.
 		float depth = (rain.g + (1.0 - ao) * 0.12 + (noise - 0.5) * 0.1) * up * open;
@@ -529,7 +534,7 @@ void fragment() {
 	metal *= metallic_scale;
 	float spec = specular;
 #if WORLD_WET
-	spec *= mirrored;
+	spec *= mirrored * shed;
 #endif
 #ifdef WORLD_WINDOWS
 	if (windows && a.y < 0.5 && world_position.y > window_min_y) {

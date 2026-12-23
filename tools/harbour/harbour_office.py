@@ -15,9 +15,10 @@ from __future__ import annotations
 import math
 import random
 
+from . import finish
 from .kit import Block, Face, chimney
 from .plan import (
-    COLLIDERS, OFFICE, PARTS, PI, STREET, T, UPPER, WALK, Wall, blocker, clip, deco, floor, lamp_light, roof, solid,
+    COLLIDERS, OFFICE, PARTS, PI, STREET, T, UPPER, WALK, Wall, blocker, clip, deco, lamp_light, roof, solid,
     stair, tube,
 )
 
@@ -51,8 +52,12 @@ def surf(look, verts, faces, out, colors=None, smooth=False, mix=None):
     PARTS.append(part)
 
 
-def lathe(x, z, rings, look, sides=16, turn=0.0, smooth=True, arc=(0.0, 1.0), colors=None):
-    """A turned shape round the upright at x, z through (radius, y) rings."""
+def lathe(x, z, rings, look, sides=16, turn=0.0, smooth=True, arc=(0.0, 1.0), colors=None, inside=False):
+    """A turned shape round the upright at x, z through (radius, y) rings, seen
+    from outside whichever end the rings start at (`inside`: a shade's lining).
+    A piece facing the wrong way still draws, but bakes black."""
+    if (sum((r0 + r1) * (y1 - y0) for (r0, y0), (r1, y1) in zip(rings, rings[1:])) < 0) != inside:
+        rings, colors = rings[::-1], colors and colors[::-1]
     whole = arc == (0.0, 1.0)
     n = sides if whole else sides + 1
     verts = [(x + r * math.cos(t), y, z + r * math.sin(t)) for r, y in rings
@@ -88,9 +93,10 @@ def noise1(t, seed=0.0):
     return h(i) * (1 - u) + h(i + 1) * u
 
 
-def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_white", lip=0.022):
+def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_white", lip=0.022, paint=None):
     """Render that has come away: the wall under it, and the broken edge of
-    what still holds standing proud round the hole."""
+    what still holds standing proud round the hole. `paint` is the coat's own
+    vertex colour, where it was laid with one (net_loft.patch)."""
     rng = random.Random(seed * 77 + round(a * 13 + y * 7))
     n = 34
     s = rng.uniform(0, 50)
@@ -101,7 +107,7 @@ def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_whi
         for _ in range(rng.randint(2, 4)):  # chips round it
             t = rng.uniform(0, 2 * PI)
             q = rng.uniform(1.0, 1.35)
-            fallen(face, a + ra * q * math.cos(t), y + ry * q * math.sin(t), rng.uniform(0.08, 0.2), rng.uniform(0.06, 0.16), seed + 5, under, coat, lip)
+            fallen(face, a + ra * q * math.cos(t), y + ry * q * math.sin(t), rng.uniform(0.08, 0.2), rng.uniform(0.06, 0.16), seed + 5, under, coat, lip, paint)
     out = face.point(0, 0, 1)
     base = face.point(0, 0, 0)
     nrm = tuple(p - q for p, q in zip(out, base))
@@ -112,6 +118,9 @@ def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_whi
             [(u + math.copysign(0.09, u) * abs(u) / ra, v + math.copysign(0.09, v) * abs(v) / ry, 0.0015) for u, v in ring]]
     verts = [face.point(a + u, y + v, d) for row in rows for u, v, d in row]
     faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in (0, 1) for i in range(n)]
+    if paint:
+        surf(coat, verts, faces, lambda c: nrm, colors=[(*(c * (0.8 if j < 2 else 0.9) for c in paint), 1.0) for j in range(3) for _ in range(n)])
+        return
     surf(coat, verts, faces, lambda c: nrm, mix=[(0.16, 0.15, 0.13, 0.22 if j < 2 else 0.05, 1.0) for j in range(3) for _ in range(n)])
 
 
@@ -206,12 +215,12 @@ def carpet(x0, x1, z0, z1, y, field, border, seed=0, step=0.11):
             m, q = abs((u % 8) - 4), abs((v % 8) - 4)
             c = (0.25, 0.215, 0.15) if edge in (1, 5) else border if edge < 5 and (i + k) % 3 else field if m + q > 3 or edge < 5 else (0.24, 0.17, 0.085) if m + q > 1 else border
             wear = 0.42 + 0.5 * noise1(i * 0.13 + seed, 1) * noise1(k * 0.17, 2) + 0.3 * noise1(i * 1.7 + k * 0.9, 3)
-            tread = min(1.0, max(0.12, 1.15 * noise1(i * 0.21 + seed + k * 0.05, 7) * noise1(k * 0.24, 8)))
-            c = tuple(t * (1 - tread) + g * tread for t, g in zip(c, (0.13, 0.105, 0.075)))
+            tread = min(0.6, max(0.08, 1.15 * noise1(i * 0.21 + seed + k * 0.05, 7) * noise1(k * 0.24, 8)))
+            c = tuple(t * (1 - tread) + g * tread for t, g in zip(c, (0.085, 0.05, 0.032)))
             b = len(verts)
             yy = y + 0.006
             verts += [(x0 + i * step, yy, z0 + k * step), (x0 + (i + 1) * step, yy, z0 + k * step), (x0 + (i + 1) * step, yy, z0 + (k + 1) * step), (x0 + i * step, yy, z0 + (k + 1) * step)]
-            cols += [(*(t * wear for t in c), 0.95)] * 4
+            cols += [(*(t * wear * f for t, f in zip(c, (0.52, 0.40, 0.36))), 1.2)] * 4
             faces.append((b, b + 1, b + 2, b + 3))
     surf(CLOTH, verts, faces, lambda c: (0, 1, 0), colors=cols)
 
@@ -381,7 +390,7 @@ def pendant(x, z, ceiling, drop=0.75, energy=1.5, rng=6.5, shade="paint_green"):
     lathe(x, z, [(0.05, ceiling), (0.055, ceiling - 0.03), (0.0, ceiling - 0.04)], WHITE, sides=10)
     tube([(x, ceiling - 0.03, z), (x, y + 0.17, z)], 0.007, "paint_black", sides=5)
     lathe(x, z, [(0.032, y + 0.2), (0.035, y + 0.12), (0.09, y + 0.09), (0.2, y), (0.205, y - 0.012)], shade, sides=18)
-    lathe(x, z, [(0.2, y - 0.002), (0.085, y + 0.082), (0.03, y + 0.1)], "paint_white", sides=18)
+    lathe(x, z, [(0.2, y - 0.002), (0.085, y + 0.082), (0.03, y + 0.1)], "paint_white", sides=18, inside=True)
     lathe(x, z, [(0.02, y + 0.09), (0.042, y + 0.04), (0.03, y + 0.005), (0.0, y - 0.004)], "lamp_warm", sides=10)
     lamp_light(x, y - 0.03, z, energy, rng, False)
 
@@ -573,7 +582,7 @@ def lookout(n):
         at = lambda t, y, o=0.0, p=p, q=q, e0=e0, e1=e1, length=length: (p + (q - p) * t + (e1 - e0) / length * -o, y, e0 + (e1 - e0) * t + (q - p) / length * o)  # noqa: E731
         corners = [n.point(*at(t, y, -0.05)) for t, y in ((0, 4.9), (1, 4.9), (1, 6.35), (0, 6.35))]
         c, o = n.point(*at(0.5, 5, 0)), n.point(*at(0.5, 5, 1))
-        PARTS.append({"kind": "pane", "corners": corners, "normal": tuple(v - u for u, v in zip(c, o)), "look": "window_room"})
+        PARTS.append({"kind": "pane", "corners": corners, "normal": tuple(v - u for u, v in zip(c, o)), "look": "window_dark"})
         k = 3 if length > 1.2 else 2
         for t0, t1, y0, y1 in [(i / k - 0.03 / length, i / k + 0.03 / length, 4.9, 6.35) for i in range(k + 1)] + [(0, 1, 5.92, 5.97), (0, 1, 4.9, 4.96), (0, 1, 6.29, 6.35)]:
             n.hull([at(t, y, o) for t in (t0, t1) for y in (y0, y1) for o in (-0.05, 0.02)], WHITE)
@@ -790,8 +799,28 @@ def slates():
 def rooms(house):
     x0, x1, z0, z1 = OFFICE
     west, east = -0.85, -0.65
-    floor(x0 + T, -0.75, z0 + T, z1 - T, "floor_timber", "wood", False)
-    floor(-0.75, x1 - T, z0 + T, z1 - T, "floor_vinyl", "concrete", False)
+    clip(x0 + T, -0.75, STREET, WALK, z0 + T, z1 - T, "wood", sight=False)
+    clip(-0.75, x1 - T, STREET, WALK, z0 + T, z1 - T, "concrete", sight=False)
+    # Dark varnish in the ready room, worn off from the door to the stair and the hall; ochre tile in the hall, trodden grey.
+    finish.laid(x0 + T, -0.75, z0 + T, z1 - T, WALK, "floor_timber", (0.40, 0.20, 0.11), (1.0, 0.90, 0.78), [
+        [(x0 + T, -19.4), (-6.2, -20.4), (-0.75, -23.25)], [(-6.2, -20.4), (-8.9, -24.6)]], blots=((-8.9, -22.7, 0.7, (0.05, 0.045, 0.04), 0.7),), wide=0.85, seed=6)
+    finish.laid(-0.75, x1 - T, z0 + T, z1 - T, WALK, "floor_vinyl", (0.62, 0.40, 0.20), (0.80, 0.68, 0.50), [
+        [(-0.75, -23.25), (2.4, -23.6), (2.4, z0 + T)], [(2.4, -23.6), (7.4, -20.2), (x1 - T, -17.7)], [(7.4, -20.2), (7.1, z1 - T)]], wide=0.9, wear=0.8, gloss=(0.75, 1.15), seed=7)
+    finish.threshold(-0.87, -0.63, -24.6, -21.9, look="brass")
+    # Upstairs: green lino in the radio room, its edge bound in brass; the chart room's boards kept dark as a ship's saloon.
+    well = (HOLE,)
+    finish.laid(x0 + T, -0.75, z0 + T, z1 - T, UPPER + 0.004, "floor_timber", (0.38, 0.22, 0.13), (0.9, 0.8, 0.68), [[(-2.2, -26.6), (-0.75, -26.0)], [(-2.2, -26.6), (-2.0, -21.2)]], holes=well, seed=8)
+    lino = (-9.0, -1.6, -24.9, -16.1)
+    finish.laid(*lino, UPPER + 0.007, "floor_vinyl", (0.045, 0.24, 0.15), (0.34, 0.42, 0.29), [[(-1.6, -21.2), (-5.2, -20.6), (-8.4, -20.0)], [(-5.2, -20.6), (-3.8, -17.4)], [(-1.6, -21.2), (-2.4, -24.9)]],
+                wide=0.7, wear=0.7, edge=0.15, gloss=(0.6, 1.1), seed=9)
+    for a0, a1, b0, b1 in ((lino[0] - 0.03, lino[1] + 0.03, lino[2] - 0.03, lino[2] + 0.01), (lino[0] - 0.03, lino[1] + 0.03, lino[3] - 0.01, lino[3] + 0.03),
+                           (lino[0] - 0.03, lino[0] + 0.01, lino[2], lino[3]), (lino[1] - 0.01, lino[1] + 0.03, lino[2], lino[3])):
+        deco(a0, a1, UPPER, UPPER + 0.01, b0, b1, BRASS, faces="top")
+    finish.laid(-0.75, x1 - T, z0 + T, z1 - T, UPPER + 0.004, "floor_timber", (0.36, 0.17, 0.09), (1.0, 0.86, 0.70), [
+        [(-0.75, -26.0), (2.0, -24.6), (7.0, -23.2)], [(-0.75, -21.2), (1.6, -19.2), (4.2, -17.6)], [(2.0, -24.6), (1.6, -19.2)]], wide=0.8, wear=0.75,
+        blots=((0.9, -26.6, 0.8, (0.10, 0.08, 0.06), 0.6), (8.6, -16.4, 0.8, (0.12, 0.10, 0.08), 0.5)), seed=10)
+    for cut in (STAIR_WAY, WIDE_WAY):
+        finish.threshold(-0.87, -0.63, *cut, y=UPPER + 0.005, look=BROWN)
     for a0, a1, b0, b1 in ((x0 + T, x1 - T, HOLE[3], z1 - T), (x0 + T, HOLE[0], HOLE[2], HOLE[3]), (HOLE[1], x1 - T, HOLE[2], HOLE[3])):
         solid(a0, a1, UPPER - 0.2, UPPER, b0, b1, "floor_timber")
     roof(x0 + T, x1 - T, z0 + T, z1 - T, CEIL_UP, False, look="timber_tarred", ceiling="plaster_painted_light")
@@ -813,9 +842,12 @@ def hall(n, s, e, p):
     """The counter hall: dues, passes and complaints."""
     y = WALK
     # A plastered ceiling between two beams, with a cornice.
-    deco(-0.65, 9.65, 3.57, 3.6, -27.65, -15.35, "plaster_painted_light", faces=("y-",))
+    finish.laid(-0.65, 9.65, -27.65, -15.35, 3.57, "plaster_painted_light", (0.86, 0.72, 0.47), edge=0.12, step=1.4, gloss=(1.0, 1.0),
+                blots=((2.3, -25.8, 0.6, (0.42, 0.33, 0.2), 0.5), (6.6, -25.8, 0.6, (0.42, 0.33, 0.2), 0.5), (1.1, -17.2, 0.6, (0.42, 0.33, 0.2), 0.5), (8.9, -16.2, 1.1, (0.40, 0.30, 0.16), 0.6)), up=-1)
     for z in (-24.0, -19.6):
-        deco(-0.65, 9.65, 3.32, 3.58, z - 0.12, z + 0.12, "plaster_painted_light", bevel=0.02)
+        deco(-0.65, 9.65, 3.32, 3.58, z - 0.12, z + 0.12, GREEN, bevel=0.02)
+        for side in (-1, 1):
+            deco(-0.65, 9.65, 3.34, 3.37, z + side * 0.12 - 0.012, z + side * 0.12 + 0.012, BRASS, detail=False)
     for f, a0, a1 in ((n, -0.65, 9.65), (s, -0.65, 9.65), (e, -27.65, -15.35), (p, -27.65, -15.35)):
         f.box(a0, a1, 3.46, 3.57, 0.0, 0.09, "plaster_painted_light", bevel=0.03, detail=False)
     kw = {"h": 1.1, "picture": 3.13}
@@ -892,6 +924,9 @@ def hall(n, s, e, p):
     bench(e, -23.3, -20.8, y)
     radiator(n, 5.0, 6.5, y)
     radiator(p, -21.3, -20.2, y)
+    # Over the ways: where they lead, in the port's own lettering.
+    finish.board(p, -23.25, 2.78, "PILOTS", 0.24, NAVY, "sign_white", w=1.6)
+    finish.board(s, 1.1, 2.88, "HARBOUR DUES", 0.27, GREEN, "sign_white", w=2.6)
     # What people came to read: the tide tables, the port chart, the notices' board.
     picture(p, -21.45, -19.75, 1.35, 2.6, "chart", seed=3)
     e.box(-24.9, -22.3, 1.55, 2.6, 0.0, 0.03, "fabric_green", detail=False)
@@ -1018,6 +1053,13 @@ def pilots(n, s, w, p):
         p.box(a1 - 0.07, a1 - 0.045, y + 1.0, y + 1.14, 0.48, 0.505, "steel_galv")
         p.box(a0 + 0.1, a1 - 0.1, y + 1.4, y + 1.47, 0.48, 0.484, "paint_white")
         p.text(names[i], (a0 + a1) / 2, y + 1.41, 0.485, 0.06, "paint_black", depth=0.002, detail=True)
+    finish.conduit(p, [(-15.8, 3.5), (-15.8, 1.55)], look=BRASS)
+    # Yellow oars crossed over the way to the hall, won at some regatta.
+    for q0, q1 in (((-25.2, 2.62), (-21.4, 3.3)), ((-21.3, 2.62), (-25.1, 3.3))):
+        p.tube([(q0[0], q0[1], 0.05), (q1[0], q1[1], 0.05)], 0.022, "timber_painted_red", sides=7)
+        t = 0.2
+        e0, e1 = (q1[0] + (q0[0] - q1[0]) * t, q1[1] + (q0[1] - q1[1]) * t), q1
+        p.hull([(a, yy + o, d) for a, yy in (e0, e1) for o in (-0.075, 0.075) for d in (0.03, 0.055)], "paint_yellow")
     # The duty board.
     p.box(-18.3, -16.2, 1.45, 2.65, 0.0, 0.03, "paint_black", detail=False)
     for b in ((-18.36, -16.14, 1.39, 1.45), (-18.36, -16.14, 2.65, 2.71), (-18.36, -18.3, 1.45, 2.65), (-16.2, -16.14, 1.45, 2.65)):
@@ -1098,6 +1140,18 @@ def cornice(faces, y):
 
 def radio_room(n, s, w, p):
     y = UPPER
+    finish.laid(-9.65, -0.85, -27.65, -15.35, CEIL_UP - 0.022, "plaster_painted_light", (0.62, 0.78, 0.66), edge=0.15, step=1.5, gloss=(1.0, 1.0),
+                blots=((-5.4, -23.4, 0.7, (0.36, 0.36, 0.27), 0.45), (-5.4, -18.4, 0.7, (0.36, 0.36, 0.27), 0.45), (-9.2, -26.9, 1.3, (0.42, 0.34, 0.20), 0.6)), up=-1)
+    for k in range(1, 6):  # its boarding's battens
+        deco(-9.65, -0.85, CEIL_UP - 0.045, CEIL_UP - 0.02, -27.65 + k * 2.05 - 0.03, -27.65 + k * 2.05 + 0.03, WHITE, detail=False)
+    # Three clocks over the way through: here, Greenwich, and the ice.
+    for a, word, t in ((-19.0 - 0.95, "PORT", 5.4), (-21.2, "GMT", 4.9), (-22.45, "ICELAND", 4.3)):
+        finish.dial(p, a, 6.62, 0.31, BRASS, "paint_cream", "paint_black", 12, ((t, 0.5, 0.05, "paint_black"), (t * 12 % 6.28, 0.78, 0.035, "paint_black")))
+        p.text(word, a, 6.19, 0.006, 0.11, "paint_navy", depth=0.004, detail=True)
+    # The aerial's lead round the wall on white insulators.
+    for a in (-26.4, -24.0, -21.6):
+        w.tube([(a, 7.05, 0.0), (a, 7.05, 0.09)], 0.022, "paint_white", sides=8)
+    w.tube([(-27.4, 7.06, 0.1), (-21.5, 7.06, 0.1)], 0.009, BRASS, sides=4)
     coat(s, -9.65, -0.85, y, CEIL_UP, (1.0, 1.0, 0.95), [(-7.0, -5.0, 4.75, 6.1), (-3.0, -1.4, 4.75, 6.1)])
     coat(w, -27.65, -15.35, y, CEIL_UP, (1.0, 1.0, 0.95))
     coat(p, -27.65, -15.35, y, CEIL_UP, (1.0, 1.0, 0.95), [(*w_, 3.7, 6.0) for w_ in (STAIR_WAY, WIDE_WAY)])
@@ -1137,6 +1191,7 @@ def radio_room(n, s, w, p):
         s.solid(a, a + 0.47, y, y + 1.32, 0.03, 0.62, "paint_green" if i != 1 else "paint_grey", "metal")
         drawers(s, a, a + 0.47, y + 0.05, y + 1.3, 0.62, 1, 4, look="paint_green" if i != 1 else "paint_grey", pull="steel_galv")
     p.solid(-18.8, -16.4, y, y + 1.95, 0.02, 0.36, None, "wood")
+    p.solid(-18.8, -16.4, y + 1.95, y + 3.1, 0.02, 0.36, None, "body")  # nobody climbs on it from the cabinets
     pigeonholes(p, -18.78, -16.42, y + 0.1, y + 1.87, 10, 7, d=0.34, seed=9, fill="flags")
     p.box(-18.8, -16.4, y, y + 0.1, 0.02, 0.36, BROWN, detail=False)
     p.text("FLAGS", -17.6, y + 2.05, 0.01, 0.13, "paint_navy", depth=0.006, detail=True)
@@ -1161,6 +1216,14 @@ def radio_room(n, s, w, p):
 
 def chart_room(n, s, e, p):
     y = UPPER
+    # Overhead like a ship's saloon: varnished beams on old cream paint.
+    finish.laid(-0.65, 9.65, -27.65, -15.35, CEIL_UP - 0.022, "plaster_painted_light", (0.88, 0.74, 0.50), edge=0.15, step=1.5, gloss=(1.0, 1.0),
+                blots=((0.9, -26.6, 1.2, (0.34, 0.24, 0.13), 0.7), (3.2, -23.2, 0.6, (0.42, 0.32, 0.2), 0.45), (4.6, -18.4, 0.6, (0.42, 0.32, 0.2), 0.45), (8.4, -16.0, 1.2, (0.34, 0.24, 0.13), 0.6)), up=-1)
+    for z in (-25.3, -22.0, -19.9, -17.2):
+        deco(-0.65, 9.65, CEIL_UP - 0.17, CEIL_UP - 0.02, z - 0.075, z + 0.075, "timber_tarred", bevel=0.015)
+    # The wind dial, geared to the vane on the roof: what the room is known by.
+    finish.dial(p, -21.2, 6.70, 0.56, BRASS, "paint_cream", "paint_navy", 16, ((2.45, 0.82, 0.05, "paint_red"),), (("N", 0.0), ("E", PI / 2), ("S", PI), ("W", -PI / 2)))
+    p.tube([(-21.2, 7.2, 0.06), (-21.2, CEIL_UP, 0.06)], 0.03, BRASS, sides=8)
     blue = (0.62, 0.78, 1.0)
     coat(n, -0.65, 9.65, y + 0.86, CEIL_UP, blue, [(4.0, 6.0, 4.75, 6.1)])
     coat(s, -0.65, 9.65, y + 0.86, CEIL_UP, blue, [(3.0, 5.0, 4.75, 6.1)])

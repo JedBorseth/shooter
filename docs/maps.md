@@ -31,8 +31,9 @@ fuel terminal that had the name before.
 
 - **Three lanes.** *North*, long: the open quay, past the fish market, the
   pier head and the freight quay. *Middle*, short to mid: Market Lane, the
-  hard, and Freight Lane. *South*, mid: Harbour Street, bending round the
-  memorial. Passages join them on both sides of every building.
+  hard, and Freight Lane. *South*, mid: Harbour Street, bending round
+  the bronze of Bernard, the harbour cat. Passages join them on both sides of
+  every building.
 - **The hard** is the landmark: a trawler shored up in a sunken dock under a
   portal crane. Everyone walks up onto its deck, nobody has to jump: a bank of
   rock and gravel from Market Lane, and a wide gangplank on each side. The deck
@@ -88,7 +89,7 @@ spawn rules put each team with every hill or set of flags held.
 | Harbour Office | 7.4 / 5.0 s | 5.2 s | 6.5 / 4.4 s |
 | Net Loft | 3.6 / 8.8 s | 7.7 s | 3.4 / 8.3 s |
 | Boat Shed | 8.6 / 3.4 s | 5.1 s | 7.5 / 3.4 s |
-| Ice House | 4.4 / 7.8 s | 7.5 s | 4.2 / 7.3 s |
+| Ice House | 4.4 / 7.8 s | 7.4 s | 4.2 / 7.3 s |
 
 | Objective | Time |
 | --- | --- |
@@ -104,19 +105,26 @@ them:
 
 | Position | Sees | Ways up |
 | --- | --- | --- |
-| Harbour office, over the dock | Hill 1 84%, hill 3 16%, hill 4 80%, site B 54%, flag B 88% | 1 |
+| Harbour office, over the dock | Hill 1 84%, hill 3 16%, hill 4 82%, site B 54%, flag A 4%, flag B 88% | 1 |
 | Harbour office, over the pier head | Hill 4 13%, site B 54% | 3 |
-| Net loft, over Market Lane | Hill 1 100%, hill 4 24%, flag A 40%, flags B and C 100% | 3 |
+| Net loft, over Market Lane | Hill 1 100%, hill 4 23%, flag A 40%, flags B and C 100% | 3 |
 | Net loft, over Harbour Street | Hill 1 5% | 3 |
-| Boat shed gallery | Hill 1 6%, hill 4 59% | 1 |
-| Trawler deck | Hill 1 100%, hill 2 26%, hill 3 51%, hill 4 50%, hill 5 56%, site A 9%, site B 3%, flag A 68%, flags B and C 100% | 2 |
-| Cold store platform | Site A 97% | 1 |
+| Boat shed gallery | Hill 1 6%, hill 4 62% | 1 |
+| Trawler deck | Hill 1 100%, hill 2 26%, hill 3 51%, hill 4 52%, hill 5 56%, site A 11%, site B 3%, flag A 68%, flags B and C 100% | 2 |
+| Cold store platform | Site A 100% | 1 |
 
 **Ground.** The ground is a surface of its own (`tools/harbour/terrain.py`),
 not slabs: paving with joint lines and worn patches, broken along each crater's
 lip into slabs of real thickness over soil, tilted plates, and rock banks cut to
 an outline. Collision follows it, with a crater's hole left open so a player
 walks down into it.
+
+**Shots go where they look like they go.** Collision on boats, vehicles, crane
+legs and rubble follows the model, so a gap a player sees through is one they
+can shoot through. Where a body must not follow (between a trailer's wheels,
+under a hull, past the map's edge out to sea) the blocker's surface is `"body"`:
+it stops players, bots and grenades but not bullets or sight, which is what
+Call of Duty's maps do with player clip.
 
 **Rain.** `godot/scripts/rain.gd` draws the rain, its splashes, and the drips
 from edges, and `lens_drops.gd` the drops on the player's screen, which come
@@ -148,7 +156,10 @@ Slamcity, a cut map: the primitives in `tools/slamcity_layout.py`, the models
 in `tools/slamcity_models.py`, and the mesh builder in
 `tools/build_slamcity_city.py`. `tools/harbour/plan.py` holds the footprints,
 levels and craters they share, `tools/harbour_boats.py` the trawler and the
-boats, `tools/harbour_looks.py` the 42 surface materials, and
+boats, `machines.py` and `van.py` the vehicles (over `rig.py`), `fronts.py` what
+hangs on the outer walls, `finish.py` the rooms' floors, ceilings and signs,
+`ground.py` what lies on the ground, `bernard.json` the cat
+(`tools/build_bernard.py`), `tools/harbour_looks.py` the 42 surface materials, and
 `tools/harbour/tints.py` the paint colours laid over them. Lettering up to
 12 mm thick is built flat, because raised letters cost four times the
 triangles and nobody can tell. `tools/build_breakwater_city.py` builds

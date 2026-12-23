@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 import random
 
+from . import finish
 from .containers import _wound
 from .kit import Block, Face, rubble
 from .plan import (
@@ -442,6 +443,7 @@ def truss(x, bent=False):
             bar(up(3.7), up(8.5), 0.09, 0.2, look)
             bar(up(3.7), (x - 0.35, 5.2, -23.2), 0.09, 0.2, look)
             bar((x - 0.35, 5.2, -23.2), (x - 0.95, 1.0, -24.3), 0.09, 0.2, look)
+            COLLIDERS.append(("convex", "metal", [(a + dx, y, b + dz) for a, y, b in ((x - 0.35, 5.2, -23.2), (x - 0.95, 0.9, -24.33)) for dx in (-0.06, 0.06) for dz in (-0.1, 0.1)]))
             tube([(x, tie, COLUMNS[0]), (x - 0.1, 5.4, -22.8), (x - 0.7, 3.6, -23.5), (x - 0.55, 2.9, -23.9)], 0.022, look, sides=6)
         else:
             bar((x, EAVE - 0.05, wall), up(8.5), 0.09, 0.2, look)
@@ -770,6 +772,9 @@ def east_side(b):
 
 
 # --- Inside -----------------------------------------------------------------------------
+# Where barrows and feet go: door to door, round the slabs.
+RUNS = [[(-30.75, -25.6), (-30.9, -20.0), (-31.2, -17.2)], [(-34.6, -17.25), (-26.6, -17.6), (-22.4, -20.0), (-21.4, -22.4)],
+        [(-25.25, -25.6), (-26.3, -21.0), (-26.6, -13.0), (-25.75, -9.4)], [(-25.25, -24.6), (-21.4, -22.4)], [(-22.4, -20.0), (-22.6, -13.5), (-25.75, -9.4)]]
 HALL_FALLS = {
     "N": ((-33.6, 2.2, 1.3, 0.7), (-23.0, 0.5, 0.6, 0.35), (-28.4, 1.2, 0.3, 0.25)),
     "S": ((-30.4, 0.6, 0.8, 0.4), (-22.6, 2.4, 0.4, 0.4)),
@@ -813,7 +818,11 @@ def hall_floor():
             drip = math.exp(-(((x + 26.6) / 1.3) ** 2 + ((z + 17.5) / 1.5) ** 2))
             verts.append((x, WALK - 0.022 * wet - 0.006 * rng.random(), z))
             k = (1.0 - 0.34 * wet) * rng.uniform(0.86, 1.0) * (1 - 0.35 * drip) * (1 - 0.3 * heap)
-            cols.append((k * 0.98, k, k * 0.97, max(0.3, 1.0 - 0.6 * wet - 0.6 * drip)))
+            # Green with a century of wash-down, scrubbed pale where the barrows run.
+            run = max(math.exp(-((finish._near(x, z, line) / 0.9) ** 2)) for line in RUNS)
+            rim = math.exp(-((min(x - x0, x1 - x, z - z0, z1 - z) / 0.5) ** 2))
+            k *= (0.50 + 0.42 * run) * (1 - 0.3 * rim)
+            cols.append((k * (0.80 + 0.18 * run), k, k * (0.90 + 0.06 * run), max(0.3, 0.85 - 0.5 * wet - 0.5 * drip)))
     m = nx + 1
     faces = [(j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1, j * m + i + 1) for j in range(nz) for i in range(nx)]
     PARTS.append({"kind": "painted", "look": "floor_concrete_sealed", "verts": verts, "faces": faces, "colors": cols, "smooth": True})
@@ -973,15 +982,20 @@ def cold_room(b):
     """Low, white, and stripped: rails and hooks, evaporators, racks, an ice bin."""
     x0, x1, z0, z1 = SPLIT[1], -15.0 - T, -26.0 + T, -9.0 - T
     solid(x0, x1, COLD_TOP, COLD_TOP + 0.15, z0, z1, "ceiling_panel")
-    deco(x0, x1, WALK - 0.1, WALK, z0, z1, "floor_concrete_sealed", faces="top")
+    # Blue floor paint, gone where the barrows cross; a steel sill to the hall.
+    finish.laid(x0, x1, z0, z1, WALK, "floor_concrete_sealed", (0.07, 0.27, 0.58), (0.58, 0.68, 0.72), [
+        [(-19.75, z0), (-19.0, -21.5), (-18.2, -17.0), (x1, -15.75)], [(x0, -22.4), (-19.0, -21.5)], [(-18.2, -17.0), (-18.8, -12.0)]],
+        blots=((-18.5, -15.75, 0.9, (0.20, 0.26, 0.28), 0.6), (-16.6, -11.6, 0.8, (0.5, 0.62, 0.66), 0.5), (-20.2, -13.4, 0.7, (0.30, 0.16, 0.12), 0.35)), wide=0.8, wear=0.75, seed=4)
+    finish.threshold(SPLIT[0] - 0.04, SPLIT[1] + 0.04, -23.6, -21.2, look="steel_galv")
     faces = {"N": Face("x", z0, 1), "S": Face("x", z1, -1), "E": Face("z", x1, -1), "P": Face("z", x0, 1)}
     ways = {"N": ((-21.0, -18.5, 0, 2.7),), "S": (), "E": ((-17.0, -14.5, 0, 2.7),), "P": ((-23.6, -21.2, 0, 2.5),)}
     falls = {"N": ((-16.6, 2.6, 0.5, 0.4),), "S": ((-18.8, 1.2, 0.5, 0.3),), "E": ((-20.0, 0.6, 0.7, 0.3), (-11.5, 2.6, 0.4, 0.5)), "P": ((-13.0, 1.6, 0.4, 0.6),)}
     for i, (side, f) in enumerate(faces.items()):
         a0, a1 = (x0, x1) if side in "NS" else (z0, z1)
         kw = {"openings": ways[side], "falls": falls[side], "seed": 50 + i}
-        skin(f, a0, a1, WALK - 0.02, WALK + 0.3, 0.0, 0.034, "tiles_white", colour=(0.55, 0.62, 0.66), **kw)
-        skin(f, a0, a1, WALK + 0.3, COLD_TOP, 0.0, 0.03, "tiles_white", colour=(0.92, 0.95, 0.95), **kw)
+        skin(f, a0, a1, WALK - 0.02, WALK + 1.125, 0.0, 0.034, "tiles_white", colour=(0.09, 0.27, 0.50), **kw)
+        skin(f, a0, a1, WALK + 1.125, WALK + 1.2, 0.0, 0.042, "tiles_white", colour=(0.03, 0.07, 0.17), **kw)
+        skin(f, a0, a1, WALK + 1.2, COLD_TOP, 0.0, 0.03, "tiles_white", colour=(0.92, 0.95, 0.95), **kw)
         for a, y, ra, ry in falls[side]:
             f.box(a - ra * 1.35, a + ra * 1.35, max(WALK, y - ry * 1.35), y + ry * 1.35, 0.0, 0.012, "concrete_wall", detail=False)
         spans = [(a0, a1)]
@@ -1066,6 +1080,16 @@ def cold_room(b):
         light(-18.55, COLD_TOP - 0.35, z, 0.5, (0.86, 0.95, 1.0), 6.0, shadow=False)
     strip_curtain(b.room["E"], -17.0, -14.5, 2.7, 2, d=-0.12, seed=3)
     strip_curtain(p, -23.6, -21.2, 2.5, 1, d=-0.1, seed=4)
+    # The brine mains from the ice plant, lagged and furred with frost, along the passage wall to the evaporators.
+    e = faces["E"]
+    for k, (r, y) in enumerate(((0.10, 3.28), (0.10, 3.02))):
+        a = -20.2 - 0.35 * k
+        e.tube([(a, 2.5, 0.0), (a, 2.5, 0.14), (a, y, 0.14), (-10.4 + 0.3 * k, y, 0.14), (-10.0, y, 0.6)], r, "render_white", sides=10, detail=False)
+        for q in (-19.0, -17.4, -13.4, -11.8):
+            e.box(q - 0.03, q + 0.03, y - r - 0.015, y + r + 0.015, 0.0, 0.26, "steel_galv")
+    e.text("ICE HOUSE", -12.4, 1.95, 0.031, 0.62, "paint_navy", depth=0.003)
+    p_text = faces["P"]
+    p_text.text("ICE HOUSE", -16.0, 2.55, 0.031, 0.5, "paint_navy", depth=0.003)
     # A drain in the floor, and the wet round it.
     deco(-18.75, -18.25, WALK, WALK + 0.004, -16.0, -15.5, "rust_heavy", faces="top")
     for k in range(7):
@@ -1077,6 +1101,8 @@ def wreckage():
     """Under the hole: slates, laths and brick in the corner, clear of the arch."""
     cx, cz = -33.45, -24.45
     rubble(cx, cz, 1.05, 0.5, seed=23, base=WALK, chunks=34)
+    COLLIDERS.append(("convex", "concrete", [(cx + r * math.cos(t), y, cz + r * math.sin(t)) for r, y in ((0.95, WALK), (0.45, WALK + 0.75))
+                                             for t in (PI * i / 4 for i in range(8))]))
     rng = random.Random(5)
     for _ in range(85):
         t, q = rng.uniform(0, 2 * PI), 1.45 * math.sqrt(rng.random())
@@ -1126,6 +1152,15 @@ def hall(b):
     scales(-28.2, WALK + 0.87, -21.6, PI / 2)
     rostrum()
     tally_board()
+    # The carved cod, gilded in 1887, that every sale was held under.
+    finish.gilt_cod(-28.25, 4.55, RIDGE_Z, 2.5, 1.45)
+    # Numbered stands on the far wall, and the rule about them.
+    s = room["S"]
+    finish.board(s, -31.0, 3.75, "BUYERS", 0.42, "timber_painted_navy", "sign_white", frame=RED)
+    n = room["N"]
+    finish.board(n, -28.0, 3.7, "HERRING", 0.36, "timber_painted_red", "sign_white", w=2.1)
+    finish.board(n, -22.7, 3.7, "COD", 0.36, "timber_painted_navy", "sign_white", w=1.3)
+    finish.conduit(room["P"], [(-24.4, 5.4), (-24.4, 1.7)])
     wreckage()
     for x, z in ((-30.25, -21.0), (-30.25, -13.5), (-25.95, -20.5), (-25.95, -13.0)):
         lamp_shade(x, 4.25, z, 6.6, 0.24)

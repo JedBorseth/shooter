@@ -13,9 +13,12 @@ from __future__ import annotations
 import math
 import random
 
+import harbour_boats as boats
+
+from . import finish
 from .kit import Block, Face
 from .plan import (
-    BOAT_SHED, COLLIDERS, GALLERY, K, PARTS, PI, STREET, T, WALK, WEED, band, blocker, clip, cyl, deco, floor,
+    BOAT_SHED, COLLIDERS, GALLERY, K, PARTS, PI, SIGHT, STREET, T, WALK, WEED, band, blocker, clip, cyl, deco,
     lamp_light, light, louvres, oriented, place, shaded, solid, stain, stair, tube,
 )
 
@@ -365,15 +368,16 @@ def frame():
 def gallery():
     """The sail loft: boards on joists, hung from the trusses, a timber rail."""
     solid(15.5, 33.65, GALLERY - 0.15, GALLERY, 3.35, LOFT, None, "wood")
-    rng = random.Random(8)
     z, k = 3.35, 0
     while z < LOFT - 0.02:
         b = min(LOFT, z + 0.205)
         cut = 20.0 + 3.1 * (k % 4)
-        for a0, a1 in ((15.5, cut), (cut + 0.006, 33.65)):
-            dy = rng.uniform(-0.006, 0.0)
-            deco(a0, a1, GALLERY - 0.04, GALLERY + dy, z + 0.003, b - 0.003, GREY if k % 5 else "floor_timber")
+        # The boards' butts.
+        deco(cut - 0.004, cut + 0.004, GALLERY - 0.001, GALLERY + 0.0025, z + 0.01, b - 0.01, TAR, detail=True, faces="top")
         z, k = b, k + 1
+    deco(15.5, 33.65, GALLERY - 0.04, GALLERY - 0.03, 3.35, LOFT, GREY, faces=("y-",))
+    finish.laid(15.5, 33.65, 3.35, LOFT, GALLERY, "floor_timber", (0.44, 0.31, 0.21), (1.0, 0.93, 0.82), [[(32.7, LOFT), (32.0, 4.8), (16.4, 4.7)]],
+                blots=((26.8, 3.8, 0.7, (0.30, 0.05, 0.03), 0.5),), step=0.85, wide=0.8, seed=18)
     for i in range(20):
         x = 15.6 + i * 0.94
         deco(x - 0.035, x + 0.035, GALLERY - 0.18, GALLERY - 0.04, 3.35, LOFT - 0.04, TAR)
@@ -620,6 +624,11 @@ def store(block):
         r.hull([(a + s * q, y + dy, d) for s in (-1, 1) for q, dy in ((w * 0.92, -0.13), (w, 0.0), (w * 0.92, 0.13)) for d in (0.02, 0.055)], look, detail=False)
         r.text(name, a, y - 0.075, 0.056, 0.22, letters, depth=0.008)
     e = block.room["E"]
+    # More of them high on the boarding, the oldest the most faded, and the yard's own board.
+    finish.board(r, 13.5, 3.95, "OSPREY", 0.36, "timber_painted_green", "sign_white", w=1.9)
+    for room, name, a, y, look in ((block.room["E"], "GREY LADY", 6.0, 4.2, "timber_painted_navy"), (block.room["E"], "HALCYON", 9.4, 4.35, "timber_painted_red"),
+                                   (block.room["E"], "PETREL", 15.2, 3.75, "paint_teal"), (r, "FULMAR", 6.4, 3.75, "paint_yellow")):
+        finish.board(room, a, y, name, 0.34, look, "sign_white" if look != "paint_yellow" else "paint_black")
     e.box(16.3, 17.4, 2.3, 2.56, 0.0, 0.02, CREAM, bevel=0.005)
     e.text("NO NAKED LIGHTS", 16.85, 2.37, 0.021, 0.14, "paint_red", depth=0.003)
     # Moulds: the frames of boats past, hung in a nest on the east wall.
@@ -634,7 +643,18 @@ def store(block):
 def stocks():
     """The hull on her blocks, with the floor clear all round her."""
     cx, cz, yaw, k = HULL
-    oriented(cx, cz, 4.6 * k, 1.5 * k, yaw, WALK, WALK + 2.6 * k, surface="wood")
+    lines = boats.Lines(9.0, 1.36, 1.62, keel=0.395, sheer=0.3, transom=0.66, rake=0.36, rise=0.15)  # the model's own
+    c, s = math.cos(yaw), math.sin(yaw)
+    for us in ((0.0, 0.2, 0.42), (0.42, 0.6, 0.75), (0.75, 0.88, 1.0)):
+        shell = [lines.at(u, v, side) for u in us for v in (0.0, 0.25, 0.55, 1.0) for side in (-1, 1)]
+        COLLIDERS.append(("convex", "wood", [(cx + (a * c + d * s) * k, WALK + b * k, cz + (d * c - a * s) * k) for a, b, d in shell]))
+    # Her plan stops a body all the way down (no crawling in under her); a shot
+    # meets only the shell above and these keel blocks.
+    plan = [lines.at(i / 6, v, side) for i in range(7) for v in (0.5, 0.8, 1.0) for side in (-1, 1)]
+    COLLIDERS.append(("convex", "body", [(cx + (a * c + d * s) * k, y, cz + (d * c - a * s) * k) for a, _, d in plan for y in (WALK, WALK + 2.6 * k)]))
+    oriented(cx - 0.6 * k * c, cz + 0.6 * k * s, 3.3 * k, 0.16, yaw, WALK, WALK + 0.395 * k, surface="wood")
+    SIGHT.pop()
+    SIGHT.append(("turned", cx - 0.6 * c, cz + 0.6 * s, 2.7, 0.95, yaw, WALK, WALK + 1.65))
     place("hull_in_build", cx, WALK, cz, yaw, scale=k)
     c, s = math.cos(yaw), math.sin(yaw)
 
@@ -653,6 +673,30 @@ def stocks():
         stain(x, z, r, "floor_timber", False, y=WALK, w=0.3, rough=1.2, seed=n)
 
 
+def boards(x0, x1, z0, z1):
+    """The floor: tarred at the walls, pale with dust round the hull, trodden
+    from door to door, and the lofting floor painted black in the open."""
+    clip(x0, x1, STREET, WALK, z0, z1, "wood", sight=False)
+    cx, cz = HULL[0], HULL[1]
+    finish.laid(x0, x1, z0, z1, WALK, "floor_timber", (0.42, 0.29, 0.19), (1.0, 0.93, 0.82), [
+        [(x0, 7.0), (20.6, 7.4), (28.4, 8.0), (30.4, 12.0), (x1, 14.6)], [(21.9, z0), (21.6, 7.4)], [(30.4, 12.0), (28.6, z1)], [(20.6, 7.4), (18.4, 11.0), (18.6, 15.4), (28.6, 15.6)]],
+        blots=((cx, cz, 3.2, (0.95, 0.74, 0.44), 0.6), (16.4, 10.4, 1.1, (0.07, 0.06, 0.05), 0.75), (32.0, 16.6, 0.9, (0.09, 0.20, 0.42), 0.6), (31.2, 15.9, 0.45, (0.55, 0.09, 0.05), 0.6),
+               (28.9, 4.6, 0.9, (0.10, 0.08, 0.07), 0.6), (15.9, 16.6, 0.9, (0.08, 0.07, 0.06), 0.7)), wide=1.1, seed=11)
+    # The lofting floor: a boat's body plan drawn full size, bow sections right, stern left, on black.
+    a0, a1, b0, b1 = 24.4, 30.4, 6.3, 9.5
+    finish.laid(a0, a1, b0, b1, WALK + 0.003, "floor_timber", (0.07, 0.07, 0.08), (0.46, 0.40, 0.33), [[(a0, 7.6), (28.4, 8.0), (30.4, 10.6)]], step=0.5, wide=0.55, wear=0.6, edge=-0.2, gloss=(0.8, 1.0), seed=12)
+    mid, base, y = (a0 + a1) / 2, b1 - 0.35, WALK + 0.006
+    white, red = (0.40, 0.39, 0.34), (0.30, 0.04, 0.025)
+    for z in (base, base - 0.55, base - 1.1, base - 1.65, base - 2.2):
+        finish.strip([(a0 + 0.3, z), (a1 - 0.3, z)], y, 0.02, red if z == base else white, "fabric_white")
+    finish.strip([(mid, b0 + 0.2), (mid, b1 - 0.2)], y, 0.022, red, "fabric_white")
+    for side in (-1, 1):
+        for k in range(5):
+            beam, rise, full = 2.45 - 0.42 * k, 0.12 * k, 0.42 + 0.17 * k
+            line = [(mid + side * beam * math.sin(t) ** full, base - rise - (2.3 + 0.07 * k - rise) * (1 - math.cos(t))) for t in (PI / 2 * i / 12 for i in range(13))]
+            finish.strip(line, y + 0.0005 * k, 0.03, white, "fabric_white")
+
+
 def build():
     x0, x1, z0, z1 = BOAT_SHED
     block = Block(x0, x1, z0, z1, EAVE, TAR, inner=GREY, inner_top=EAVE)
@@ -666,7 +710,7 @@ def build():
     sundries(block)
     block.emit()
     rooftop()
-    floor(x0 + T, x1 - T, z0 + T, z1 - T, "floor_timber", "wood", False)
+    boards(x0 + T, x1 - T, z0 + T, z1 - T)
     for side, r in block.room.items():
         a0, a1 = (x0 + T, x1 - T) if side in "NS" else (z0 + T, z1 - T)
         r.course(a0, a1, WALK, 0.16, 0.05, TAR, [DOORS[side]], bevel=0.0)

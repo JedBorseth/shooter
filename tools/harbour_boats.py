@@ -1257,6 +1257,21 @@ def lead_lamp(side, z):
     return (foot[0] * 0.5 + head[0] * 0.5, (foot[1] + head[1]) * 0.5 - 0.12, z + 0.17)
 
 
+def shores():
+    """The shores under her, six a side: (side, station, foot, head)."""
+    rng = random.Random(11)
+    out = []
+    for side in (-1, 1):
+        for i, z in enumerate((-3.6, -2.0, -0.4, 1.2, 2.8, 4.3)):
+            if i % 2:  # a bilge shore: from the floor in under the turn of the bilge
+                y = under(z) + 0.62
+                out.append((side, z, (side * 2.34, 0.06, z + rng.uniform(-0.1, 0.1)), on_hull(side, z, y, 0.07), y))
+            else:
+                y = 2.05 if z < 3.0 else 2.3
+                out.append((side, z, (side * 2.52, 0.06, z + rng.uniform(-0.15, 0.15)), on_hull(side, z, y, 0.06), y))
+    return out
+
+
 # --- What holds her up ---------------------------------------------------------------------------
 @model
 def dock_shores(b: Model):
@@ -1279,16 +1294,7 @@ def dock_shores(b: Model):
                    (0.95, 0.85, 0.68), rust=0.0)
         z += 1.22
     for side in (-1, 1):
-        for i, z in enumerate((-3.6, -2.0, -0.4, 1.2, 2.8, 4.3)):
-            if i % 2:
-                # A bilge shore: from the floor in under the turn of the bilge.
-                y = under(z) + 0.62
-                head = on_hull(side, z, y, 0.07)
-                foot = (side * 2.34, 0.06, z + rng.uniform(-0.1, 0.1))
-            else:
-                y = 2.05 if z < 3.0 else 2.3
-                head = on_hull(side, z, y, 0.06)
-                foot = (side * 2.52, 0.06, z + rng.uniform(-0.15, 0.15))
+        for _, z, foot, head, y in (s for s in shores() if s[0] == side):
             c = shade((1.0, 0.9, 0.78), rng.uniform(0.65, 1.0))
             k.beam(foot, head, 0.15, 0.15, c, rust=0.0)
             # A sole plate with a folding wedge, a pad at the head, dogs.

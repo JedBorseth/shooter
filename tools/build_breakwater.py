@@ -94,7 +94,10 @@ for kind, surface, geo in L.COLLIDERS:
 hull_count = 0
 for surface, items in sorted(by_surface.items()):
     body = surface.capitalize()
-    node(body, "StaticBody3D", "Collision", {"metadata/surface": f'"{surface}"'})
+    props = {"metadata/surface": f'"{surface}"'}
+    if surface == "body":  # stops players, not bullets (target.rs, BODY_LAYER)
+        props["collision_layer"] = 16
+    node(body, "StaticBody3D", "Collision", props)
     for i, (kind, geo) in enumerate(items):
         if kind == "box":
             x0, x1, y0, y1, z0, z1 = geo

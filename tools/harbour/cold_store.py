@@ -13,10 +13,11 @@ from __future__ import annotations
 import math
 import random
 
+from . import finish
 from .kit import Block, Face, rubble
 from .plan import (
-    COLD_STORE, COLLIDERS, DAMP, PARTS, PI, PLATFORM, RUST, STREET, T, WALK, WEED, Wall, band, blocker, cyl, deco,
-    floor, lamp_light, light, louvres, place, roof, shaded, solid, stain, stair, streak, tube,
+    COLD_STORE, COLLIDERS, DAMP, PARTS, PI, PLATFORM, RUST, STREET, T, WALK, WEED, Wall, band, blocker, clip, cyl, deco,
+    lamp_light, light, louvres, place, roof, shaded, solid, stain, stair, streak, tube,
 )
 
 SHEET, PANEL, FOAM, ZINC, DARK = "cladding_sage", "soffit", "render_ochre", "steel_galv", "steel_painted_dark"
@@ -406,10 +407,20 @@ def dado(face, a):
     return "paint_green" if face.point(a, 0.0, 0.0)[0] < 22.1 else "paint_blue"
 
 
+MOULD, SCUFF = (0.10, 0.11, 0.07), (0.16, 0.15, 0.13)
+AGED = ((0.40, 0.33, 0.20), (0.26, 0.30, 0.29), (0.36, 0.36, 0.30), (0.20, 0.26, 0.22))
+
+
+def _out(face):
+    """The way a wall faces, as a direction."""
+    return (0, 0, face.out) if face.axis == "x" else (face.out, 0, 0)
+
+
 def panels(face, a0, a1, cuts=(), y1=CEILING, rail=None):
     """A room's side of an insulated panel wall: joints, a painted foot, and a
     concrete kerb."""
     n = round((a1 - a0) / 1.2)
+    rng = random.Random(round(face.plane * 10) + face.out)
     for i in range(n):
         p, q = a0 + (a1 - a0) * i / n + 0.012, a0 + (a1 - a0) * (i + 1) / n - 0.012
         parts = [(p, 22.0), (22.25, q)] if face.axis == "x" and p < 22.0 < q else [(p, q)]
@@ -417,6 +428,17 @@ def panels(face, a0, a1, cuts=(), y1=CEILING, rail=None):
             parts = [k for s0, s1 in parts for k in ((s0, min(s1, c0)), (max(s0, c1), s1)) if k[1] - k[0] > 0.02]
         for s0, s1 in parts:
             face.box(s0, s1, WALK + 0.2, DADO, 0.0, 0.01, dado(face, (s0 + s1) / 2), detail=False)
+        # Above it the sheets have aged apart: some yellowed, some swapped for newer ones.
+        over = [c1 - c0 for c0, c1 in cuts if c0 - 0.6 < (p + q) / 2 < c1 + 0.6]
+        low = 2.86 if over and max(over) < 3.2 else DADO if not over else 0.0
+        if low:  # and dirt has run down out of the joints
+            tone, w = rng.choice(AGED), rng.choice((0.12, 0.3, 0.45, 0.6))
+            rows, cols = (low, low + (0.5 if over else 1.1), 3.7, 4.7), (p, p + rng.uniform(0.06, 0.2), q - rng.uniform(0.06, 0.2), q)
+            v = [face.point(a, y, 0.002) for y in rows for a in cols]
+            runs = {(y, a): rng.uniform(0.1, 0.5) * (0.5 if y == low else 1.0) for y in rows for a in (p, q)}
+            mix = [(*MOULD, max(w * 0.6, runs[y, a]), 1.0) if a in (p, q) else (*tone, w * (1.0 if y == low else 0.6), 1.0) for y in rows for a in cols]
+            shaded(PANEL, v, [(4 * r + k, 4 * r + k + 1, 4 * r + k + 5, 4 * r + k + 4) for r in range(3) for k in range(3)], mix, _out(face), False)
+        face.box(p, q, 4.62, 4.8, 0.0, 0.003, dado(face, (p + q) / 2), detail=False)
     for i in range(1, n):
         a = a0 + (a1 - a0) * i / n
         over = [c1 - c0 for c0, c1 in cuts if c0 - 0.1 < a < c1 + 0.1]
@@ -427,12 +449,9 @@ def panels(face, a0, a1, cuts=(), y1=CEILING, rail=None):
         face.course(*rail, WALK + 0.75, 0.16, 0.05, ZINC, cuts, bevel=0.01)
 
 
-MOULD, SCUFF = (0.10, 0.11, 0.07), (0.16, 0.15, 0.13)
-
-
 def weather(face, a0, a1, cuts=(), seed=0):
-    """Months without power: mould up from the kerb, runs down the joints, a
-    panel or two that was changed, dents where the trucks swung."""
+    """Months without power: mould up from the kerb and down from the
+    ceiling, dents where the trucks swung."""
     rng = random.Random(seed)
     spans = [(a0, a1)]
     for c0, c1 in cuts:
@@ -441,10 +460,6 @@ def weather(face, a0, a1, cuts=(), seed=0):
         p, q = face.point(s0, 0, 0), face.point(s1, 0, 0)
         band((p[0], p[2]), (q[0], q[2]), face.yaw(), WALK + 0.2, WALK + rng.uniform(0.65, 1.0), dado(face, (s0 + s1) / 2), False, MOULD, 0.42, fade=0.45, out=0.014, seed=seed + k)
         band((p[0], p[2]), (q[0], q[2]), face.yaw(), CEILING - 0.02, CEILING - 0.6, PANEL, False, MOULD, 0.34, fade=-0.4, out=0.003, seed=seed + k + 9)
-        for _ in range(max(1, round((s1 - s0) / 2.4))):
-            a = rng.uniform(s0 + 0.2, s1 - 0.2)
-            streak(*face.point(a, rng.uniform(3.4, 5.3), 0.0), face.yaw(), rng.uniform(0.12, 0.5), rng.uniform(1.0, 2.8), PANEL, False,
-                   color=rng.choice((RUST, SCUFF, MOULD)), w=rng.uniform(0.25, 0.5), seed=rng.randrange(99), out=0.005)
         for _ in range(round((s1 - s0) / 3.0)):
             a, y = rng.uniform(s0 + 0.3, s1 - 0.9), WALK + rng.uniform(0.6, 1.1)
             face.hull([(a + u, y + v + u * 0.06, 0.016 + d) for u in (0.0, rng.uniform(0.2, 0.6)) for v in (0.0, 0.018) for d in (0.0, 0.002)], DARK)
@@ -578,7 +593,10 @@ def compressor(x, z, look):
 def engine_room(block):
     w = block.room["W"]
     solid(16.95, 18.45, WALK, WALK + 0.22, -21.0, -17.0, "concrete_wall", bevel=0.02, sight=False)
-    blocker(16.95, 18.45, WALK, WALK + 1.2, -21.0, -17.0)
+    for z in (-20.0, -18.0):  # each its motor and its block
+        blocker(17.38, 18.02, WALK, WALK + 0.98, z - 0.9, z - 0.1)
+        blocker(17.25, 18.15, WALK, WALK + 1.16, z - 0.1, z + 0.86)
+    clip(16.95, 18.45, STREET, WALK + 0.22, -21.0, -17.0, "concrete", sight=False)
     compressor(17.7, -20.0, "paint_green")
     compressor(17.7, -18.0, "paint_teal")
     # The receiver on its wall brackets, and the headers over the machines.
@@ -805,7 +823,17 @@ def build():
     block.emit()
     roofscape()
     # Floor, ceiling and its panel joints.
-    floor(x0 + T, x1 - T, z0 + T, z1 - T, "floor_concrete_sealed", "concrete", False)
+    clip(x0 + T, x1 - T, STREET, WALK, z0 + T, z1 - T, "concrete", sight=False)
+    # Green paint where the work was, blue in the hall, both gone under the trucks' wheels.
+    finish.laid(x0 + T, 22.125, z0 + T, z1 - T, WALK, "floor_concrete_sealed", (0.09, 0.36, 0.20), (0.62, 0.68, 0.60), [
+        [(16.7, z0 + T), (19.9, -21.0), (20.0, -17.0), (22.1, -17.0)], [(x0 + T, -12.75), (18.6, -12.4), (20.0, -17.0)], [(18.6, -12.4), (20.0, -8.0), (22.1, -6.9)]],
+        blots=((18.3, -18.6, 0.8, (0.06, 0.06, 0.05), 0.7), (16.8, -20.4, 0.6, (0.06, 0.06, 0.05), 0.6), (20.5, -9.0, 0.8, (0.18, 0.24, 0.22), 0.5)), wide=0.85, wear=0.8, seed=13)
+    finish.laid(22.125, x1 - T, z0 + T, z1 - T, WALK, "floor_concrete_sealed", (0.07, 0.21, 0.52), (0.58, 0.63, 0.68), [
+        [(22.1, -17.0), (24.6, -15.4), (28.6, -13.6), (x1 - T, -9.65)], [(22.1, -6.9), (25.75, -7.2), (28.6, -13.6), (28.6, -20.0)], [(25.75, z1 - T), (25.75, -7.2)]],
+        blots=((27.0, -13.9, 2.2, (0.16, 0.20, 0.20), 0.55), (30.9, -21.2, 1.0, (0.55, 0.62, 0.64), 0.4)), wide=1.0, wear=0.75, seed=14)
+    # Black arcs where the trucks swung in from the lane.
+    for cx, cz, r, t0, t1 in ((28.4, -9.0, 2.4, 1.8, 3.3), (28.4, -9.0, 1.5, 1.8, 3.3), (24.6, -16.2, 1.7, 0.1, 1.4), (24.6, -16.2, 2.5, 0.1, 1.4)):
+        finish.strip([(cx + r * math.cos(t0 + (t1 - t0) * k / 10), cz + r * math.sin(t0 + (t1 - t0) * k / 10)) for k in range(11)], WALK + 0.003, 0.15, (0.10, 0.11, 0.12), "floor_concrete_sealed")
     roof(x0 + T, x1 - T, z0 + T, z1 - T, CEILING, False, look="roof_sheet", ceiling=PANEL, holes=(HOLE,))
     for i in range(1, 16):
         z = z0 + T + (z1 - z0 - 2 * T) * i / 16
@@ -861,5 +889,16 @@ def build():
         place("batten", x, CEILING - 0.02, z, PI / 2 if x < 20 else 0.0)
         lamp_light(x, 5.0, z, 2.2, 10.0, False)
     r["S"].text("SHUT THE DOOR", 30.4, 2.3, 0.004, 0.4, "paint_red", depth=0.004)
-    west_side.text("HALL 1", -14.2, 2.75, 0.004, 0.45, "paint_navy", depth=0.004)
+    # HALL 1 a truck driver can read from the far side, bay letters over the racks, a red main with its heads.
+    west_side.box(-15.25, -13.15, 2.95, 3.75, 0.0, 0.012, "paint_navy", detail=False)
+    west_side.text("HALL 1", -14.2, 3.14, 0.013, 0.5, "paint_white", depth=0.004)
+    east_side.text("PACKING", -13.0, 3.2, 0.012, 0.6, "paint_green", depth=0.004)
+    r["E"].text("HALL 1", -7.1, 3.3, 0.012, 0.75, "paint_blue", depth=0.004)
+    for z in (-19.4, -8.4):
+        tube([(22.4, 5.12, z), (33.55, 5.12, z)], 0.045, "paint_red", sides=8, detail=False)
+        for k in range(4):
+            tube([(23.9 + 2.7 * k, 5.1, z), (23.9 + 2.7 * k, 4.98, z)], 0.03, "brass", sides=6)
+    tube([(33.5, 5.12, -19.4), (33.5, 5.12, -8.4)], 0.045, "paint_red", sides=8, detail=False)
+    for z, letter in ((-19.7, "A"), (-15.3, "B")):
+        finish.hung_sign(31.4, z, 3.9, 5.38, letter, "paint_yellow", "paint_black", along="x", size=0.5)
     south_of.text("FORK TRUCKS", 25.5, 2.7, 0.004, 0.32, "paint_navy", depth=0.004)
