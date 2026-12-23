@@ -200,14 +200,15 @@ which the checks measure.
   storeys with a balcony over their own street, a stair, and a climb onto the
   balcony from a crate and the kiosk beside it; the cinema and its foyer; the
   spice store; the tailors' hall; the garage and the date store; the tea house
-  and the bakery. Six windows are low enough to mantle.
+  and the bakery. Six windows are low enough to mantle. Doors on the street
+  are 2.4 m wide, doors upstairs at least 1.7 m, and stairs about 2 m.
 
 | Measure (`blockout.py` and `saffron_competitive.py`) | Value |
 | --- | --- |
 | Spawn to the courtyard, Blue / Red | 5.2 / 5.5 s |
-| Median longest eye-height line | 26.5 m |
-| Floor that sees past 40 m | 4% |
-| Longest line | 50 m |
+| Median longest eye-height line | 28.0 m |
+| Floor that sees past 40 m | 7% |
+| Longest line | 52 m |
 
 Market stands have a plank wall down their middles, so each is two shop fronts
 and no line runs over it; the fountain house, the kiosks, the lorry and the
@@ -235,7 +236,7 @@ limits Breakwater is held to:
 | Measure | Saffron | Limit |
 | --- | --- | --- |
 | First hill, Blue / Red | 5.2 / 5.5 s | within 0.3 s |
-| Rotations | 4.3, 6.7, 4.0, 4.1, 4.9 s | 3.9 to 9 s |
+| Rotations | 4.3, 6.7, 4.0, 4.0, 4.8 s | 3.9 to 9 s |
 | Hills nearer Blue / Red | 2 / 2, alternating | equal |
 | Site A, attackers / defenders | 9.5 / 5.4 s (lead 4.1) | lead 2.5 to 4.5 s |
 | Site B, attackers / defenders | 9.0 / 5.8 s (lead 3.2) | lead 2.5 to 4.5 s |
@@ -250,9 +251,9 @@ objective and up every stair. Power positions and what answers them:
 | --- | --- | --- |
 | Caravanserai's galleries | Nearly all of the first hill and flag B | Its own stair, and the other gallery straight across; each hides half the ground under it |
 | Hotel, street side | Half of flag A; no hill | The stair, the balcony, and the square |
-| Hotel, souk side | 7% of the Spice Store | Four ways up and in |
-| Police post, street side | Its own flag; 19% of the Bakery | The stair and the balcony |
-| Police post, river side | 11% of site B | Three ways |
+| Hotel, souk side | 9% of the Spice Store | Four ways up and in |
+| Police post, street side | Its own flag; 21% of the Bakery | The stair and the balcony |
+| Police post, river side | The river road's street; no objective | Three ways |
 
 **The look.** Ochre, saffron, terracotta, and chalk plaster, each building its
 own mix (`Building` in `tools/saffron_facades.py`: a rectangle becomes four
