@@ -1,0 +1,298 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.3.47",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "potted_plant_02_leaves"
+    }
+  ],
+  "materials": [
+    {
+      "alphaMode": "MASK",
+      "doubleSided": true,
+      "name": "potted_plant_02_leaves",
+      "normalTexture": {
+        "index": 0
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 1
+        },
+        "metallicFactor": 0,
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "alphaCutoff": 0.5
+    },
+    {
+      "doubleSided": true,
+      "name": "potted_plant_02_pot",
+      "normalTexture": {
+        "index": 3
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 4
+        },
+        "metallicFactor": 0,
+        "metallicRoughnessTexture": {
+          "index": 5
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Circle.001",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    },
+    {
+      "sampler": 0,
+      "source": 3
+    },
+    {
+      "sampler": 0,
+      "source": 4
+    },
+    {
+      "sampler": 0,
+      "source": 5
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/jpeg",
+      "name": "potted_plant_02_leaves_nor_gl_1k",
+      "uri": "potted_plant_02_leaves_nor_gl_1k.jpg"
+    },
+    {
+      "mimeType": "image/png",
+      "name": "potted_plant_02_leaves_diff_1k",
+      "uri": "potted_plant_02_leaves_diff_1k_cutout.png"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "potted_plant_02_leaves_rough_1k",
+      "uri": "potted_plant_02_leaves_rough_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "potted_plant_02_pot_nor_gl_1k",
+      "uri": "potted_plant_02_pot_nor_gl_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "potted_plant_02_pot_diff_1k",
+      "uri": "potted_plant_02_pot_diff_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "potted_plant_02_pot_rough_1k",
+      "uri": "potted_plant_02_pot_rough_1k.jpg"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4529,
+      "max": [
+        0.3504759669303894,
+        0.8414108753204346,
+        0.31445878744125366
+      ],
+      "min": [
+        -0.3504759669303894,
+        0.2086505889892578,
+        -0.32876455783843994
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4529,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4529,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 4529,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 12129,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1218,
+      "max": [
+        0.28319546580314636,
+        0.33637335896492004,
+        0.32876455783843994
+      ],
+      "min": [
+        -0.19123756885528564,
+        0,
+        -0.14565902948379517
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1218,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1218,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 1218,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 5868,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 54348,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 54348,
+      "byteOffset": 54348,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 36232,
+      "byteOffset": 108696,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 72464,
+      "byteOffset": 144928,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 24258,
+      "byteOffset": 217392,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 14616,
+      "byteOffset": 241652,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 14616,
+      "byteOffset": 256268,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9744,
+      "byteOffset": 270884,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 19488,
+      "byteOffset": 280628,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 11736,
+      "byteOffset": 300116,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 311852,
+      "uri": "potted_plant.bin"
+    }
+  ]
+}

@@ -37,6 +37,7 @@ CREDITS = REPO / "godot/assets/CREDITS.md"
 USER_AGENT = "shooter-asset-pipeline"
 # Assets this repository draws itself, and where.
 DRAWN = {
+    "park_props": "tools/build_park_props.py",
     "bladder_wrack": "tools/plant_atlas.py",
     "harbour_ropes": "tools/lived_in/strips.py",
     "lived_in_looks": "tools/lived_in/looks.py",

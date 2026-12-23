@@ -35,7 +35,7 @@ PANORAMA = "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG
 def fetch(url, path):
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        request = urllib.request.Request(url, headers={"User-Agent": "shooter-asset-pipeline"})
+        request = urllib.request.Request(url, headers={"User-Agent": "asset-pipeline"})
         with urllib.request.urlopen(request, timeout=300) as response:
             part = path.with_suffix(f".{os.getpid()}.part")  # two builds may want it at once
             part.write_bytes(response.read())

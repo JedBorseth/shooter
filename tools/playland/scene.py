@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from shapely.geometry import LineString, Point
 
+import prop_library
 import world_detail
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -25,10 +26,20 @@ LOOKS = {
     "planks": ("planks", 2.4, {"normal_strength": 0.9, "metallic_scale": 0, "tint": 1.75, "variation": 0.1, "grime": 0.0}),
     "canvas": ("canvas", 1.2, {"normal_strength": 0.5, "metallic_scale": 0, "variation": 0.05, "grime": 0.0}),
     "rock": ("concrete_smooth", 2.2, {"normal_strength": 1.6, "metallic_scale": 0, "variation": 0.3, "grime": 0.25}),
+    "pavers": ("concrete_smooth", 2.6, {"normal_strength": 0.8, "metallic_scale": 0, "variation": 0.1, "grime": 0.0}),
+    "tiles": ("concrete_smooth", 2.0, {"normal_strength": 0.4, "roughness_scale": 0.6, "metallic_scale": 0, "variation": 0.05, "grime": 0.0}),
+    "brick": ("plaster", 3.0, {"normal_strength": 0.8, "metallic_scale": 0, "variation": 0.1, "grime": 0.2}),
+    "boards": ("planks", 2.4, {"normal_strength": 0.5, "metallic_scale": 0, "variation": 0.05, "grime": 0.0, "tint": 1.75}),
+    "sheet": ("painted_metal", 2.0, {"normal_strength": 0.5, "roughness_scale": 0.8, "metallic_scale": 0, "variation": 0.05, "grime": 0.1, "tint": 1.22}),
+    "roofing": ("painted_metal", 2.0, {"normal_strength": 0.5, "roughness_scale": 0.8, "metallic_scale": 0, "variation": 0.08, "grime": 0.1, "tint": 1.22}),
+    "concrete": ("concrete_smooth", 3.0, {"normal_strength": 0.8, "metallic_scale": 0, "variation": 0.12, "grime": 0.2}),
+    "carpet": ("canvas", 1.6, {"normal_strength": 0.6, "roughness_scale": 1.0, "metallic_scale": 0, "variation": 0.06, "grime": 0.0}),
+    "soil": ("concrete_smooth", 2.0, {"normal_strength": 1.4, "metallic_scale": 0, "variation": 0.3, "grime": 0.0}),
     "grass": (None, 4.0, {"roughness_scale": 1.0, "metallic_scale": 0, "variation": 0.3, "grime": 0.0, "specular": 0.2}),
 }
 STANDARD = {
     "glass": "albedo_color = Color(0.75, 0.88, 1, 1)\nroughness = 0.06\nmetallic_specular = 0.8",
+    "chrome": "metallic = 0.95\nroughness = 0.22",
     "glow": "shading_mode = 0",
     "water": "roughness = 0.12\nmetallic_specular = 0.6\nnormal_enabled = true\nnormal_scale = 0.35\n"
              'normal_texture = SubResource("Waves")\nuv1_scale = Vector3(0.09, 0.09, 0.09)\nuv1_triplanar = true\nuv1_world_triplanar = true',
@@ -123,7 +134,7 @@ def spawn_marks(middle, heading, count, free):
     return [(x, z, -math.pi / 2 - a) for x, z in marks]
 
 
-def write(colliders, plan, free):
+def write(colliders, plan, free, props, lamps):
     """`free` is the ground a spawn point may stand on."""
     subs, nodes = [], []
 
@@ -187,10 +198,23 @@ def write(colliders, plan, free):
     node("HUD", None, ".", instance="hud")
     node("PauseMenu", None, ".", instance="pause", player_path='NodePath("../Player")')
 
+    node("Dressing", "Node3D", ".")
+    for name in sorted({p[0] for p in props}):
+        node(name.capitalize(), "Node3D", "Dressing")
+    for i, (area, name, x, y, z, yaw, scale) in enumerate(props):
+        extra = {"scale": vec(scale, scale, scale)} if scale != 1 else {}
+        node(f"{name}_{i}", None, f"Dressing/{area.capitalize()}", instance=f"p_{name}", position=vec(x, y, z), rotation=vec(0, math.radians(yaw), 0), **extra)
+
+    node("Lamps", "Node3D", ".")
+    for i, (area, x, y, z, colour, energy, reach) in enumerate(lamps):
+        node(f"{area}_{i}", "OmniLight3D", "Lamps", position=vec(x, y, z), light_color=f"Color({', '.join(map(number, colour))}, 1)",
+             light_energy=number(energy), omni_range=number(reach), distance_fade_enabled="true", distance_fade_begin="28.0", distance_fade_length="8.0")
+
     scenes = {"player": "scenes/player.tscn", "park": "assets/maps/playland/park.gltf", "dummy": "scenes/props/target_dummy.tscn",
               "pause": "scenes/ui/pause_menu.tscn", "hud": "scenes/ui/hud.tscn",
               **{f"site_{k}": f"assets/models/charge_site_{k}/charge_site_{k}.gltf" for k in "ab"}}
     ext = [f'[ext_resource type="PackedScene" path="res://{p}" id="{k}"]' for k, p in scenes.items()]
+    ext += [f'[ext_resource type="PackedScene" path="{prop_library.res_path(n)}" id="p_{n}"]' for n in sorted({p[1] for p in props})]
     ext += ['[ext_resource type="Script" path="res://scripts/playland.gd" id="level"]',
             '[ext_resource type="Texture2D" path="res://assets/skies/range_day.hdr" id="sky"]']
     # Bright midday. scripts/looks.gd grades it in the game.

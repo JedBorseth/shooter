@@ -55,7 +55,7 @@ TEXTURES = REPO / "godot/assets/textures"
 MATERIALS = REPO / "godot/materials/world"
 CACHE = Path.home() / ".cache/shooter-textures"
 SIZE = 1024
-USER_AGENT = "shooter-asset-pipeline"
+USER_AGENT = "asset-pipeline"
 
 # Defaults for a look's `windows`: the grid cell in metres (column, storey), the
 # glass inside a cell (side margin, sill height, head height, as fractions), the

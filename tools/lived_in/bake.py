@@ -420,7 +420,7 @@ def once(path: Path, text: str) -> None:
 
 def materials(kit) -> None:
     """The shared Godot materials (godot/tools/lived_in_import.gd puts them on)."""
-    folder = "res://assets/props/harbour_life/"
+    folder = f"res://assets/props/{OUT.name}/"
 
     def one(name, sheet, rest="", arm=True, end="jpg"):
         files = [f"{sheet}_diff.{end}", f"{sheet}_nor_gl.jpg"] + ([f"{sheet}_arm.jpg"] if arm else [])
@@ -438,9 +438,10 @@ def materials(kit) -> None:
 
     one(kit, kit)
     one(f"{kit}_cloth", kit, "cull_mode = 2\n")
-    one("rope", "rope")
-    one("net", "net", CUT + "cull_mode = 2\n", arm=False, end="png")
-    one("net_heap", "net", "cull_mode = 2\n", arm=False, end="png")
+    if (OUT / "rope_diff.jpg").exists():  # sets with ropes and nets (strips.write)
+        one("rope", "rope")
+        one("net", "net", CUT + "cull_mode = 2\n", arm=False, end="png")
+        one("net_heap", "net", "cull_mode = 2\n", arm=False, end="png")
     (OUT / "glass.tres").write_text(
         '[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\nresource_name = "glass"\ntransparency = 1\n'
         "albedo_color = Color(0.72, 0.78, 0.76, 0.2)\nroughness = 0.05\nmetallic_specular = 0.7\n")

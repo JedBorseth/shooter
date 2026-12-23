@@ -737,6 +737,112 @@ PROPS |= {
     "gull_perched": _lived(2200, "lived_in_looks", "bird", "quay", "roof"),
 }
 
+# Playland, the amusement park: scans that suit a park's stalls, workshop, and flower beds. What a
+# park has that nobody scans is modelled by tools/build_park_props.py.
+PROPS |= {
+    "chalkboard_stand": _p("standing_chalkboard_01", (), 1200, ("park", "shop", "street", "sign", "wood")),
+    "rubber_duck": _p("rubber_duck_toy", (), 900, ("park", "game", "toy")),
+    "megaphone": _p("Megaphone_01", (), 1500, ("park", "electrical")),
+    "football": _p("football", ("football_inflated",), 700, ("park", "game", "toy")),
+    "baseball": _p("baseball_01", (), 300, ("park", "game", "toy")),
+    "planter_box": _p("planter_box_01", (), 1800, ("park", "plant", "street", "wood")),
+    "planter_box_long": _p("planter_box_02", (), 2000, ("park", "plant", "street", "wood")),
+    "gazania_bloom": _p("flower_gazania", ("flower_gazania_d_LOD0",), 1400, ("park", "plant", "ground"), "gazania"),
+    "gazania_clump": _p("flower_gazania", ("flower_gazania_h_LOD0",), 3600, ("park", "plant", "ground"), "gazania"),
+    "lantern_wall": _p("street_lamp_02", (), 4000, ("park", "light", "wall", "street")),
+    "ceiling_fan": _p("ceiling_fan", (), 4000, ("park", "ceiling", "interior", "electrical")),
+    "globe_lamp": _p("modern_ceiling_lamp_01", (), 1600, ("park", "ceiling", "light", "interior")),
+    "iron_gate_left": _p("large_iron_gate", ("large_iron_gate_left_door",), 5000, ("park", "fence", "metal", "kit"), "iron_gate"),
+    "iron_gate_right": _p("large_iron_gate", ("large_iron_gate_right_door",), 5000, ("park", "fence", "metal", "kit"), "iron_gate"),
+    "spray_cans": _p("spray_paint_bottles_02", (), 1600, ("park", "workshop", "tool")),
+    "spray_cans_new": _p("spray_paint_bottles", (), 1400, ("park", "workshop", "tool")),
+    "cordless_drill": _p("Drill_01", (), 1200, ("park", "workshop", "tool")),
+    "round_stool": _p("metal_stool_02", (), 1800, ("park", "workshop", "seating", "metal")),
+    "payphone": _p("korean_public_payphone_01", (), 3500, ("park", "wall", "electrical", "street")),
+    "treasure_chest": _p("treasure_chest", (), 5000, ("park", "storage", "wood")),
+    "ship_cannon": _p("cannon_01", ("cannon_01_*",), 6000, ("park", "landmark", "metal")),
+    "blue_table": _p("painted_wooden_table", (), 600, ("park", "table", "wood")),
+    "push_broom": _p("plastic_broom", (), 2200, ("park", "workshop", "tool")),
+    "garden_gnome": _p("garden_gnome", (), 2500, ("park", "toy", "ground")),
+    "coffee_cart": _p("CoffeeCart_01", (), 6000, ("park", "shop", "table")),
+    "potted_plant": _p("potted_plant_02", ("potted_plant_02_leaves", "potted_plant_02_pot"), 6000, ("park", "plant", "interior")),
+}
+
+
+def _park(tris, *tags, asset="park_props", **more):
+    """A piece of tools/build_park_props.py. `asset` is the Poly Haven scan it shows most, or
+    "park_props" for paint of our own."""
+    return _p(asset, (), tris, ("park", *tags), "playland", generator="build_park_props", **more)
+
+
+PROPS |= {
+    # tools/park_props/rides.py
+    "carousel_horse_white": _park(4500, "landmark"),
+    "carousel_horse_bay": _park(4500, "landmark"),
+    "carousel_horse_black": _park(4500, "landmark"),
+    "carousel_horse_palomino": _park(4500, "landmark"),
+    "bumper_car_red": _park(4000, "vehicle", "cover"),
+    "bumper_car_blue": _park(4000, "vehicle", "cover"),
+    "bumper_car_yellow": _park(4000, "vehicle", "cover"),
+    "bumper_car_green": _park(4000, "vehicle", "cover"),
+    "bumper_car_pink": _park(4000, "vehicle", "cover"),
+    "bumper_car_primer": _park(4000, "vehicle", "workshop", "cover"),
+    "bumper_chassis": _park(3000, "vehicle", "workshop"),
+    "bumper_ring": _park(900, "workshop"),
+    "paint_tins": _park(2000, "workshop"),
+    "spray_gun_hose": _park(1500, "workshop"),
+    "coaster_lead": _park(5000, "vehicle", "cover"),
+    "coaster_car": _park(4500, "vehicle", "cover"),
+    "swing_seat": _park(700, "seating"),
+    "teacup": _park(3500, "landmark"),
+    # tools/park_props/street.py
+    "hot_dog_cart": _park(6000, "shop", "cover"),
+    "popcorn_cart": _park(6000, "shop", "cover"),
+    "ice_cream_cart": _park(5000, "shop", "cover"),
+    "parasol_table": _park(3500, "table", "cover"),
+    "food_tray": _park(900, "table"),
+    "food_litter": _park(900, "ground"),
+    "menu_board": _park(400, "sign", "wall"),
+    "park_bench": _park(2200, "seating", "street"),
+    "park_bin_red": _park(1500, "street"),
+    "park_bin_blue": _park(1500, "street"),
+    "park_lamp": _park(2500, "light", "street"),
+    "queue_rail": _park(900, "fence"),
+    "queue_post": _park(500, "fence"),
+    "ticket_booth": _park(6000, "shop", "cover"),
+    "park_map": _park(1500, "sign", "street"),
+    "direction_sign": _park(1200, "sign", "street"),
+    "photo_board": _park(900, "sign", "street"),
+    "drinks_vending": _park(1500, "shop", "cover"),
+    "balloon_bunch": _park(3000, "toy"),
+    "pushchair": _park(3500, "street"),
+    "flower_tub": _park(4500, "plant", "street"),
+    # tools/park_props/games.py
+    "teddy_brown": _park(1200, "toy"),
+    "teddy_pink": _park(1200, "toy"),
+    "teddy_blue": _park(1200, "toy"),
+    "teddy_yellow": _park(1200, "toy"),
+    "teddy_giant": _park(2500, "toy"),
+    "milk_bottles": _park(1200, "game"),
+    "ring_bottles": _park(3500, "game"),
+    "duck_trough": _park(3000, "game", "cover"),
+    "balloon_board": _park(3500, "game", "wall"),
+    "hoop_board": _park(2000, "game", "wall"),
+    "high_striker": _park(3000, "game", "landmark"),
+    "prize_wheel": _park(2500, "game"),
+    "prize_shelf": _park(8000, "game", "wall"),
+    "arcade_cabinet_a": _park(2000, "game", "cover"),
+    "arcade_cabinet_b": _park(2000, "game", "cover"),
+    "arcade_cabinet_c": _park(2000, "game", "cover"),
+    "arcade_racer": _park(4500, "game", "cover"),
+    "claw_machine": _park(5000, "game", "cover"),
+    "change_machine": _park(900, "game"),
+    "air_hockey": _park(2500, "game", "cover"),
+    "skee_ball": _park(3500, "game", "cover"),
+    "pinball": _park(3500, "game", "cover"),
+    "prize_counter": _park(4000, "shop", "cover"),
+}
+
 
 def folder(name: str) -> str:
     """The prop's folder under godot/assets/props."""

@@ -36,7 +36,7 @@ from prop_library import PROPS, folder
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "godot/assets/props"
 CACHE = Path.home() / ".cache/shooter-props"
-USER_AGENT = "shooter-asset-pipeline"
+USER_AGENT = "asset-pipeline"
 
 
 def log(*args):

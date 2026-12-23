@@ -14,7 +14,7 @@ import numpy as np
 
 CACHE = Path.home() / ".cache/shooter-props"
 PRINTS = CACHE / "lived_in_prints"
-USER_AGENT = "shooter-asset-pipeline"
+USER_AGENT = "asset-pipeline"
 SHARED = ("rope", "net", "net_heap", "glass")  # not baked: their own tiling sheets
 _made: dict = {}
 
