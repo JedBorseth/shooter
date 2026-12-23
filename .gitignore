@@ -19,4 +19,4 @@ tools/map_blockout/*_out/
 tools/godot-mcp/node_modules/
 
 # Notes pinned on a map in the editor (godot/addons/map_notes).
-map_notes/
+/map_notes/
