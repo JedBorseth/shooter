@@ -956,11 +956,13 @@ DOM_FLAGS = [
 ]
 # Hardpoint zones in rotation order: name, HUD label, centre, size. The first
 # is the courtyard, which both sides reach together; then the order swings
-# from half to half. The boxes reach 0.3 m under the floor.
+# from half to half, starting on Blue's. Of all the orders only this one and
+# its reverse keep every move to 16 m and 3.9 to 9 s; with bots the reverse
+# leaned to Red. The boxes reach 0.3 m under the floor.
 HARDPOINTS = [
     ("P1_Courtyard", "Courtyard", (0.4, 1.4, -3.8), (8.8, 3.4, 8.2)),
-    ("P2_Bakery", "Bakery", (8.4, 1.6, 20.4), (12.0, 3.4, 8.2)),
-    ("P3_Tailors", "Tailors", (-5.6, 1.6, -16.2), (6.6, 3.4, 8.0)),
-    ("P4_LowerSouk", "Lower Souk", (15.3, 1.6, -31.7), (6.8, 3.8, 7.4)),
-    ("P5_SpiceStore", "Spice Store", (-9.4, 1.6, -32.0), (7.6, 3.4, 7.8)),
+    ("P2_SpiceStore", "Spice Store", (-9.4, 1.6, -32.0), (7.6, 3.4, 7.8)),
+    ("P3_LowerSouk", "Lower Souk", (15.3, 1.6, -31.7), (6.8, 3.8, 7.4)),
+    ("P4_Tailors", "Tailors", (-5.6, 1.6, -16.2), (6.6, 3.4, 8.0)),
+    ("P5_Bakery", "Bakery", (8.4, 1.6, 20.4), (12.0, 3.4, 8.2)),
 ]

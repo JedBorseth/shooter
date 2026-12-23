@@ -2098,7 +2098,7 @@ size = Vector3(1.16, 0.89, 0.76)
 
 [node name="Saffron" type="Node3D" unique_id=1288962802]
 script = ExtResource("20_level")
-metadata/layout_hash = "2a38ad216c713e90"
+metadata/layout_hash = "3b210cbe0c3d04e8"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1973098782]
 environment = SubResource("Env")
@@ -10135,29 +10135,29 @@ metadata/team = 1
 [node name="Hardpoints" type="Node3D" parent="." unique_id=1913308866]
 
 [node name="P1_Courtyard" type="Marker3D" parent="Hardpoints" unique_id=263113414]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 1.4, -3.8)
+position = Vector3(0.4, 1.4, -3.8)
 metadata/size = Vector3(8.8, 3.4, 8.2)
 metadata/label = "Courtyard"
 
-[node name="P2_Bakery" type="Marker3D" parent="Hardpoints" unique_id=1971854399]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.4, 1.6, 20.4)
-metadata/size = Vector3(12, 3.4, 8.2)
-metadata/label = "Bakery"
+[node name="P2_SpiceStore" type="Marker3D" parent="Hardpoints" unique_id=1971854399]
+position = Vector3(-9.4, 1.6, -32)
+metadata/size = Vector3(7.6, 3.4, 7.8)
+metadata/label = "Spice Store"
 
-[node name="P3_Tailors" type="Marker3D" parent="Hardpoints" unique_id=2087581786]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 1.6, -16.2)
-metadata/size = Vector3(6.6, 3.4, 8)
-metadata/label = "Tailors"
-
-[node name="P4_LowerSouk" type="Marker3D" parent="Hardpoints" unique_id=1947388077]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.3, 1.6, -31.7)
+[node name="P3_LowerSouk" type="Marker3D" parent="Hardpoints" unique_id=2087581786]
+position = Vector3(15.3, 1.6, -31.7)
 metadata/size = Vector3(6.8, 3.8, 7.4)
 metadata/label = "Lower Souk"
 
-[node name="P5_SpiceStore" type="Marker3D" parent="Hardpoints" unique_id=1253176728]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.4, 1.6, -32)
-metadata/size = Vector3(7.6, 3.4, 7.8)
-metadata/label = "Spice Store"
+[node name="P4_Tailors" type="Marker3D" parent="Hardpoints" unique_id=1947388077]
+position = Vector3(-5.6, 1.6, -16.2)
+metadata/size = Vector3(6.6, 3.4, 8)
+metadata/label = "Tailors"
+
+[node name="P5_Bakery" type="Marker3D" parent="Hardpoints" unique_id=1253176728]
+position = Vector3(8.4, 1.6, 20.4)
+metadata/size = Vector3(12, 3.4, 8.2)
+metadata/label = "Bakery"
 
 [node name="ChargeSites" type="Node3D" parent="." unique_id=35640007]
 

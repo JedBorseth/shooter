@@ -13,11 +13,11 @@ const BOTS := 8
 ## Two hills and most of a third.
 const HARDPOINT_SECONDS := 165
 const MIN_ENEMY_DISTANCE := 8.0
-## By map: the area by the second hill (the Harbour Office; the Bakery) on each
+## By map: the area by the second hill (the Harbour Office; the Spice Store) on each
 ## team's own side.
 const SECOND_HILL_AREAS := {
 	"breakwater": ["west quay", "east quay"],
-	"saffron": ["west depot ramp", "east school ramp"],
+	"saffron": ["west hotel lane", "east school lane"],
 }
 ## How near one of its points an enemy keeps a team out of an area, across and
 ## up (`spawn_area::CONTEST_DISTANCE`, `CONTEST_HEIGHT`).

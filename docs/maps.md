@@ -230,8 +230,10 @@ Objectives (all in `tools/saffron_layout.py`):
 
 - **Domination:** A on depot street under the hotel's balcony, B in the
   courtyard, C on school street under the police post's.
-- **Hardpoint:** Courtyard, Bakery, Tailors, Lower Souk, Spice Store, always in
-  that order.
+- **Hardpoint:** Courtyard, Spice Store, Lower Souk, Tailors, Bakery, always in
+  that order. Blue holds Spice Store and Tailors more easily, Red the other two,
+  so the strong hills alternate. Only this order and its reverse keep every move
+  within the limits below.
 - **Search and Destroy:** A in the cinema, B on the river road behind the
   bakery, both on Red's half. Blue attacks from the west.
 - **Bots** follow three lanes: North (the souk), Middle, South (the river road).
@@ -247,7 +249,7 @@ limits Breakwater is held to:
 | Measure | Saffron | Limit |
 | --- | --- | --- |
 | First hill, Blue / Red | 5.2 / 5.5 s | within 0.3 s |
-| Rotations | 4.3, 6.7, 4.0, 4.0, 4.8 s | 3.9 to 9 s |
+| Rotations | 4.6, 4.2, 3.9, 6.6, 4.1 s | 3.9 to 9 s |
 | Hills nearer Blue / Red | 2 / 2, alternating | equal |
 | Site A, attackers / defenders | 9.5 / 5.4 s (lead 4.1) | lead 2.5 to 4.5 s |
 | Site B, attackers / defenders | 9.1 / 5.9 s (lead 3.3) | lead 2.5 to 4.5 s |
