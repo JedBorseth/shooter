@@ -95,7 +95,8 @@ Cargo builds the extension for your Mac's architecture. The first build and impo
 
 The title menu (`godot/scripts/title_screen.gd`):
 
-- **Hardpoint**, **Search and Destroy**, and **Domination:** a card each. Pressing one starts a match against bots at once, on a dedicated server in the background; the last mode and bot difficulty are remembered.
+- **Hardpoint**, **Search and Destroy**, and **Domination:** a card each. Pressing one starts a match against bots at once, on a dedicated server in the background; the last mode, map, and bot difficulty are remembered.
+- **Map:** Breakwater, Saffron, or Rotate, which changes the map every match.
 - **Join Server:** a dedicated server, by its address.
 - **Classes**, **Settings**, and **Quit**.
 
@@ -113,11 +114,11 @@ Matches are 4v4 with friendly fire on, by the Call of Duty League's rules ([wher
 
 | Map | `--map` | What it is |
 | --- | --- | --- |
-| Breakwater | `breakwater` | A shelled fishing harbour in the rain, with a trawler shored up in a sunken dock in the middle. The one multiplayer map. |
-| Saffron | `saffron` | A border market town in low afternoon sun, an hour after everyone left: a covered souk, a caravanserai's courtyard in the middle, and a river road. Built, and not yet in the menus. |
+| Breakwater | `breakwater` | A shelled fishing harbour in the rain, with a trawler shored up in a sunken dock in the middle. |
+| Saffron | `saffron` | A border market town in low afternoon sun, an hour after everyone left: a covered souk, a caravanserai's courtyard in the middle, and a river road. |
 | Testing Area | `arena` | A training range kept for tests, on no menu: weapon racks, target dummies, steel plates, and a sentry that shoots back. |
 
-Every match is played on Breakwater. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).
+The title screen plays either map, or both in turn; a server plays the one it is started with. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).
 
 ### Classes and killcams
 

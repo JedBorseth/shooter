@@ -48,7 +48,7 @@ go that way. Every server option is in [multiplayer.md](multiplayer.md).
 | --- | --- | --- |
 | `SHOOTER_PORT` | 27015 | `--port`: the UDP game port |
 | `SHOOTER_QUERY_PORT` | the game port + 1 | `--query-port`: where joining games and the health check ask |
-| `SHOOTER_MAP` | `breakwater` | `--map`: `breakwater` or `arena` |
+| `SHOOTER_MAP` | `breakwater` | `--map`: `breakwater`, `saffron`, or `arena`; a server stays on it |
 | `SHOOTER_MODE` | `hardpoint` | `--mode`: `hardpoint`, `snd`, or `dom` |
 | `SHOOTER_NAME` | "Shooter server" | `--name`: the name joining games show |
 | `SHOOTER_BOTS` | 0 | `--bots`: bots that fill the teams; each player who joins takes one's place |

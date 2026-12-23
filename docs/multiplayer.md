@@ -47,7 +47,7 @@ Options go after `--`. A repeated option takes its last value.
 | `--port N` | 27015 | UDP game port |
 | `--query-port N` | game port + 1 | Port that answers queries; `-1` turns queries off |
 | `--name NAME` | "Shooter server" | The name joining games show (32 bytes at most) |
-| `--map MAP` | `breakwater` | `breakwater` or `arena` |
+| `--map MAP` | `breakwater` | `breakwater`, `saffron`, or `arena`; the server stays on it |
 | `--mode MODE` | `hardpoint` | `hardpoint`, `snd`, or `dom` (`tdm` for tests); an unknown mode runs Team Deathmatch with a warning |
 | `--score-limit N` | the mode's | Points to win; 0 keeps the mode's own (none in Domination) |
 | `--time-limit MINUTES` | the mode's | Match clock, or a half's in Domination; 0 keeps the mode's own |
@@ -159,7 +159,7 @@ from 27115 would not answer its query.
 ## Local matches
 
 A mode's card on the title screen plays Hardpoint, Search and Destroy, or
-Domination against bots through `Net.start_local_match`: it starts a dedicated server in a background
+Domination against bots, on the map picked there, through `Net.start_local_match`: it starts a dedicated server in a background
 process on port 27035, with no query port, and joins it. That server pauses
 with the pause menu and stops when the player leaves. Its log is
 `user://logs/local-server.log`.

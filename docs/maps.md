@@ -11,8 +11,9 @@ objectives is under "Map markers" there.
 | Saffron | `scenes/saffron.tscn` | `saffron` | Hardpoint, Search and Destroy, Domination | `tools/saffron_layout.py` |
 | Testing Area | `scenes/main.tscn` | `arena` | None: a scene for tests, on no menu | `map_testing_area` in `tools/gear_models.py` |
 
-Every match from the title screen is played on Breakwater (`PLAYED` in
-`godot/scripts/maps.gd`); Saffron is built and tested beside it. The Testing Area is kept
+The title screen plays the map picked there, or Rotate, the default: the maps
+in `ROTATION` (`godot/scripts/maps.gd`) in turn, a new one each match. A
+rematch stays on its map. The Testing Area is kept
 for the tests and captures that need a plain, known scene; nothing in the game
 opens it. A dedicated server takes `--map breakwater|saffron|arena`
 (`godot/scripts/net/bootstrap.gd`), Breakwater by default. Every map has a
@@ -182,9 +183,6 @@ MINIMAPS=breakwater godot --headless --path godot --script res://tools/build_min
 ## Saffron
 
 ![Saffron: the depot street under the hotel's balcony, the caravanserai's courtyard, the souk under canvas, and the river road](media/saffron.jpg)
-
-Built beside Breakwater and not played yet: `PLAYED` in
-`godot/scripts/maps.gd` picks the map matches use.
 
 A border market town on a dry riverbed, in low late-afternoon sun, an hour
 after everyone left. 84 x 74 m, in the Black Ops 2 three-lane tradition with

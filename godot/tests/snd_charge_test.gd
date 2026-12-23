@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test of Search and Destroy's charge: runs a dedicated server in
-## this process on the played map, or the one MAP names, with four passive
+## this process on the default map, or the one MAP names, with four passive
 ## bots, and drives the charge
 ## through the test hooks (teleports and a held interact button):
 ##
@@ -23,7 +23,7 @@ const BOTS := 4
 ## Long enough for round 1's interrupted defuse (5 s, a let-go, then 7.8 s).
 const FUSE := 20.0
 
-var _map := OS.get_environment("MAP") if OS.get_environment("MAP") else Maps.PLAYED
+var _map := OS.get_environment("MAP") if OS.get_environment("MAP") else Maps.DEFAULT
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
 var _server: NetServer

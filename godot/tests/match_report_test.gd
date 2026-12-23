@@ -108,7 +108,8 @@ func _check_tables() -> void:
 
 
 func _check_maps() -> void:
-	_check(Maps.MAPS.has(Maps.PLAYED), "the played map is on the list")
+	for id: String in Maps.ROTATION + [Maps.DEFAULT]:
+		_check(Maps.MAPS.has(id), "%s, a played map, is on the list" % id)
 	for id: String in Maps.MAPS:
 		_check(ResourceLoader.exists(Maps.scene(id)), "%s has its scene" % id)
 		_check(Maps.picture(id) != null, "%s has a picture" % id)
@@ -117,9 +118,10 @@ func _check_maps() -> void:
 		_check(Maps.find(Maps.server_name(id)) == id, "and by what its server answers")
 		var data: Dictionary = Maps.plan_data(id)
 		_check(Maps.on_plan(id, data.centre) == Vector2(0.5, 0.5), "its centre is the plan's")
-	var played: Dictionary = Maps.plan_data(Maps.PLAYED)
-	for key: String in ["hills", "flags", "sites", "spawns"]:
-		_check(not Array(played.get(key, [])).is_empty(), "the played map's plan has %s" % key)
+	for id: String in Maps.ROTATION:
+		var played: Dictionary = Maps.plan_data(id)
+		for key: String in ["hills", "flags", "sites", "spawns"]:
+			_check(not Array(played.get(key, [])).is_empty(), "%s's plan has %s" % [id, key])
 	_check(Maps.find("nowhere") == "" and Maps.scene("nowhere") == "", "no such map is no map")
 
 

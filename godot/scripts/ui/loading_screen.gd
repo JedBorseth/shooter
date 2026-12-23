@@ -67,7 +67,7 @@ var mode := "":
 		mode = value
 		queue_redraw()
 ## The map's id.
-var map := Maps.PLAYED:
+var map := Maps.DEFAULT:
 	set(value):
 		map = value
 		_set_picture()

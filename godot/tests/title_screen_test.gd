@@ -1,8 +1,8 @@
 extends SceneTree
-## The title screen: one page with the three modes on the map's plan, bot
-## difficulty, and four buttons; it remembers the last mode and difficulty; the
-## pages it opens come back to it; the page is up before the soldier behind it
-## is read, and no map or match is.
+## The title screen: one page with the three modes on the map's plan, the map,
+## bot difficulty, and four buttons; it remembers the last mode, map, and
+## difficulty, and the maps take turns; the pages it opens come back to it; the
+## page is up before the soldier behind it is read, and no map or match is.
 ## godot --headless --path godot --script res://tests/title_screen_test.gd
 
 const MatchOptions := preload("res://scripts/match_options.gd")
@@ -19,6 +19,8 @@ func _run() -> void:
 	var settings := root.get_node("Settings")
 	settings.set("last_mode", "hardpoint")
 	settings.set("bot_skill", 1)
+	settings.set("map_choice", MatchOptions.ROTATE)
+	settings.set("last_map", "")
 	var launch_scene: String = ProjectSettings.get_setting("application/run/main_scene")
 	_check(launch_scene == "res://scenes/title_screen.tscn", "launch scene is the title screen")
 	var error := change_scene_to_file(launch_scene)
@@ -34,6 +36,8 @@ func _run() -> void:
 	await _check_hero(current_scene)
 	await _check_children(current_scene)
 	_check_options()
+	_check_rotation()
+	await _check_maps(settings)
 	await _check_memory(settings)
 	_finish()
 
@@ -50,15 +54,21 @@ func _check_page(title: Node) -> void:
 		cards.keys() == ["hardpoint", "snd", "dom"],
 		"the three modes are cards: %s" % [cards.keys()]
 	)
-	_check(Maps.plan(Maps.PLAYED) != null, "the map played has a plan to draw")
-	var data := Maps.plan_data(Maps.PLAYED)
+	_check(Maps.plan(Maps.DEFAULT) != null, "the map played has a plan to draw")
+	var data := Maps.plan_data(Maps.DEFAULT)
 	var marks := {"hardpoint": "hills", "snd": "sites", "dom": "flags"}
 	for mode: String in cards:
 		_check(
-			cards[mode].get("map") == Maps.PLAYED and not data.get(marks[mode], []).is_empty(),
+			cards[mode].get("map") == Maps.DEFAULT and not data.get(marks[mode], []).is_empty(),
 			"the %s card shows the map with its %s" % [mode, marks[mode]]
 		)
 	_check(cards["hardpoint"].has_focus(), "Hardpoint has focus on a first launch")
+	var maps: Dictionary = title.get("maps")
+	_check(
+		maps.keys() == ["breakwater", "saffron", MatchOptions.ROTATE],
+		"both maps, or a turn each: %s" % [maps.keys()]
+	)
+	_check(maps[MatchOptions.ROTATE].button_pressed, "the maps take turns on a first launch")
 	var skills: Array = title.get("skills")
 	_check(
 		skills.map(func(b: Button) -> String: return b.text) == ["EASY", "NORMAL", "HARD"],
@@ -73,19 +83,22 @@ func _check_page(title: Node) -> void:
 	var buttons := stage.find_children("*", "Button", true, false).filter(
 		func(b: Button) -> bool: return b.focus_mode != Control.FOCUS_NONE
 	)
-	_check(buttons.size() == 3 + 3 + 4, "the page holds no other item, got %d" % buttons.size())
+	_check(buttons.size() == 3 + 3 + 3 + 4, "the page holds no other item, got %d" % buttons.size())
 	var last := 0.0
 	for button: Button in buttons:
 		last = maxf(last, button.get_global_rect().end.y)
-	_check(last <= 900.0, "every button fits on a 900 px screen")
+	_check(
+		last <= 900.0 - ScreenFrame.FOOTER_HEIGHT,
+		"every button fits over the footer of a 900 px screen"
+	)
 
 
-## The menus' soldiers stand in the map played, or the one just played.
+## The menus' soldiers stand in the map played next, or the one just played.
 func _check_backdrops() -> void:
 	for id: String in Maps.MAPS:
 		_check(Maps.backdrop(id) != null, "%s has a backdrop" % id)
 		_check(Maps.of_scene(Maps.scene(id)) == id, "%s is known by its scene" % id)
-	_check(Maps.of_scene("") == Maps.PLAYED, "no scene: the played map")
+	_check(Maps.of_scene("") == Maps.DEFAULT, "no scene: the default map")
 
 
 ## The page is up before anything heavy is read for it.
@@ -117,7 +130,7 @@ func _check_hero(title: Node) -> void:
 	_check(hero != null, "the soldier stands behind the page")
 	if hero == null:
 		return
-	_check(hero.world.has_node(^"Backdrop"), "in front of the played map")
+	_check(hero.world.has_node(^"Backdrop"), "in front of the map")
 	_check(not hero.world.find_children("*", "SoldierRig", true, false).is_empty(), "in person")
 	var carried := ClassStore.selected()
 	var slot := "primary" if String(carried.get("primary", "")) != "" else "secondary"
@@ -125,7 +138,7 @@ func _check_hero(title: Node) -> void:
 	_check(not title.is_processing(), "the page does no work once they stand")
 	_check(title.get("cards")["hardpoint"].has_focus(), "and focus stays where it was")
 	for path: String in [
-		"res://scenes/player.tscn", "res://scenes/main.tscn", Maps.scene(Maps.PLAYED)
+		"res://scenes/player.tscn", "res://scenes/main.tscn", Maps.scene(Maps.DEFAULT)
 	]:
 		_check(not ResourceLoader.has_cached(path), "without %s" % path)
 
@@ -156,11 +169,65 @@ func _check_children(title: Node) -> void:
 		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "and the cursor still free")
 
 
-## What a card starts: ranked 4v4 on the played map.
+## What a card starts: ranked 4v4 on the map given.
 func _check_options() -> void:
-	var expected := {"mode": "snd", "map": Maps.PLAYED, "bots": 7, "bot_skill": "hard"}
-	var options := MatchOptions.options("snd", 2)
+	var expected := {"mode": "snd", "map": "saffron", "bots": 7, "bot_skill": "hard"}
+	var options := MatchOptions.options("snd", "saffron", 2)
 	_check(options == expected, "a card starts 4v4 with the chosen bots, got %s" % options)
+
+
+## One map stays; the rotation goes round them all from the last one played.
+func _check_rotation() -> void:
+	for id: String in Maps.ROTATION:
+		_check(MatchOptions.next_map(id, id) == id, "%s chosen is played again" % id)
+	var last := ""
+	var played: Array[String] = []
+	for i in Maps.ROTATION.size() + 1:
+		last = MatchOptions.next_map(MatchOptions.ROTATE, last)
+		played.append(last)
+	_check(played == Maps.ROTATION + [Maps.ROTATION[0]], "the maps take turns: %s" % [played])
+	_check(
+		MatchOptions.next_map("a map that is gone", "arena") == Maps.ROTATION[0],
+		"an unknown map falls back to the first"
+	)
+
+
+## Choosing a map puts it on the cards and behind the soldier, and is
+## remembered; focus goes through the row.
+func _check_maps(settings: Node) -> void:
+	var title := current_scene
+	var maps: Dictionary = title.get("maps")
+	(maps["saffron"] as Button).button_pressed = true
+	(maps["saffron"] as Button).pressed.emit()
+	_check(settings.get("map_choice") == "saffron", "picking Saffron is remembered")
+	for card: Button in title.get("cards").values():
+		_check(card.get("map") == "saffron", "and the %s card shows it" % card.get("mode"))
+	var picture := (title.get_node("Background") as TextureRect).texture
+	_check(picture == Maps.backdrop("saffron"), "and so does the backdrop")
+	for i in 1200:
+		if title.get("_hero") != null:
+			break
+		await process_frame
+	var hero := title.get("_hero") as ShowStage
+	_check(hero != null and hero.map == "saffron", "and the soldier stands in it")
+	var below: Control = title.get("cards")["dom"].get_node(
+		title.get("cards")["dom"].focus_neighbor_bottom
+	)
+	_check(below == maps["saffron"], "down from the cards lands on the map chosen")
+	_check(
+		below.get_node(below.focus_neighbor_bottom) == title.get("skills")[settings.bot_skill],
+		"and on to the difficulty chosen"
+	)
+	settings.call("set_setting", &"last_map", "breakwater")
+	settings.call("set_setting", &"map_choice", MatchOptions.ROTATE)
+	change_scene_to_file("res://scenes/title_screen.tscn")
+	await process_frame
+	await process_frame
+	_check(
+		current_scene.get("cards")["dom"].get("map") == "saffron",
+		"after a match on Breakwater the maps' turn is Saffron's"
+	)
+	settings.call("set_setting", &"last_map", "")
 
 
 ## The last mode and difficulty come back on the next launch.

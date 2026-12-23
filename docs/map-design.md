@@ -234,7 +234,7 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
   `godot/assets/minimaps/` and `godot/scripts/net/minimap_data.gd`, with where
   its hills, flags, sites, and starts are. Rebuild it whenever a map's
   collision or objectives change. The map's name, scene, and picture are in
-  `godot/scripts/maps.gd`; `PLAYED` there is the map matches are on.
+  `godot/scripts/maps.gd`; `ROTATION` there is the maps matches are on.
 - **Props.** `python3 tools/prop_catalog.py --find <tags>` searches
   `godot/assets/props/catalog.json` (size, triangles, tags, source);
   `--write` rebuilds it from `tools/prop_library.py`, and CI checks it.
@@ -262,7 +262,7 @@ The owner made these; follow them unless the owner changes them.
 - City maps: CoD4 city blocks with BO2 compact loops, and two sides that are
   different but balanced rather than mirrored (the owner's answer for
   Slamcity, since cut).
-- Breakwater is the one multiplayer map; Warehouse was cut on 2026-11-27, and
+- Breakwater and Saffron are the multiplayer maps; Warehouse was cut on 2026-11-27, and
   with Zombies for good on 2026-12-21 ([SCOPE.md](../SCOPE.md)).
 - Everything a player looks at is a modelled mesh built in Blender; Godot
   primitives and CSG stay for collision, effects, and debug shapes.

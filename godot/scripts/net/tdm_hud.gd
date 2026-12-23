@@ -38,6 +38,7 @@ const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const MatchState := preload("res://scripts/net/match_state.gd")
 const MatchReport := preload("res://scripts/net/match_report.gd")
 const MatchOptions := preload("res://scripts/match_options.gd")
+const Maps := preload("res://scripts/maps.gd")
 
 ## Seconds the result banner shows with the team strip before the report.
 const STRIP_SECONDS := 3.4
@@ -296,7 +297,8 @@ func _team_colour(id: int) -> Color:
 
 
 ## The report and its keys: jump asks for a rematch (it starts once more than
-## half have), and in a match on this machine reload plays the next mode.
+## half have), and in a match on this machine reload plays the next mode, on
+## the next map when the maps take turns.
 func _show_report(up: bool, info: Dictionary) -> void:
 	if up and not _report.visible:
 		_fill_report()
@@ -324,7 +326,9 @@ func _show_report(up: bool, info: Dictionary) -> void:
 	var prompts := [{"key": Settings.prompt_key(&"jump"), "text": words, "lit": asked}]
 	if local:
 		var next := MatchOptions.mode_name(MatchOptions.after(String(info.mode)))
-		prompts.append({"key": Settings.prompt_key(&"reload"), "text": "Play %s" % next})
+		var map := MatchOptions.next_map(Settings.map_choice, Settings.last_map)
+		var words_next := "%s on %s" % [next, Maps.display_name(map)]
+		prompts.append({"key": Settings.prompt_key(&"reload"), "text": words_next})
 	_report.prompts = prompts
 	var left := int(ceil(info.seconds_left))
 	_report.clock = "Next match in %d:%02d" % [left / 60, left % 60]

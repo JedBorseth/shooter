@@ -1,16 +1,18 @@
 extends RefCounted
 ## Every map there is, in one place: its name, scene, picture, and a line on
 ## where it is. The menus, the loading screen, `Net`, and the dedicated server
-## all read it. To play another map, add it here, render its minimap
-## (`tools/build_minimaps.gd`), and set `PLAYED`.
+## all read it. To add a map to the game, give it an entry here, render its
+## minimap (`tools/build_minimaps.gd`), and put it in `ROTATION`.
 ##
 ## Load it with `preload`; everything here is static.
 
 const MinimapData := preload("res://scripts/net/minimap_data.gd")
 const MINIMAP := "res://assets/minimaps/%s.png"
 
-## The map matches are played on.
-const PLAYED := "breakwater"
+## The maps matches are played on, in the order they take turns.
+const ROTATION: Array[String] = ["breakwater", "saffron"]
+## The map where none is named: a server's, a join's, a test's.
+const DEFAULT := "breakwater"
 ## By id. `server_name`, where it is not the name, is what a server answers
 ## queries with. `backdrop` is the map out of focus behind the soldiers in the
 ## menus (tools/build_title_backdrop.py), and `stage` the weather they stand in
@@ -82,29 +84,29 @@ static func place(id: String) -> String:
 	return String(MAPS[id].place) if MAPS.has(id) else ""
 
 
-## The id of the map whose scene is at `path`, or the played one's.
+## The id of the map whose scene is at `path`, or the default one's.
 static func of_scene(path: String) -> String:
 	for id: String in MAPS:
 		if MAPS[id].scene == path:
 			return id
-	return PLAYED
+	return DEFAULT
 
 
-## `id`'s backdrop for the menus' soldiers, or the played map's.
+## `id`'s backdrop for the menus' soldiers, or the default map's.
 static func backdrop(id: String) -> Texture2D:
 	var known: Dictionary = MAPS.get(id, {})
-	return load(known.get("backdrop", MAPS[PLAYED].backdrop)) as Texture2D
+	return load(known.get("backdrop", MAPS[DEFAULT].backdrop)) as Texture2D
 
 
 ## The weather `id`'s soldiers stand in, in the menus: {} for rain.
 static func stage(id: String) -> Dictionary:
 	var known: Dictionary = MAPS.get(id, {})
-	return known.get("stage", {}) if known.has("backdrop") else MAPS[PLAYED].get("stage", {})
+	return known.get("stage", {}) if known.has("backdrop") else MAPS[DEFAULT].get("stage", {})
 
 
-## The map's picture, or the played map's for one that has none.
+## The map's picture, or the default map's for one that has none.
 static func picture(id: String) -> Texture2D:
-	var known := id if MAPS.has(id) else PLAYED
+	var known := id if MAPS.has(id) else DEFAULT
 	return load(MAPS[known].picture) as Texture2D
 
 

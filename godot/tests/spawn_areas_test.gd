@@ -1,5 +1,5 @@
 extends SceneTree
-## Respawns in a bot match (rust/sim/src/spawn_area.rs) on the played map, or
+## Respawns in a bot match (rust/sim/src/spawn_area.rs) on the default map, or
 ## the one MAP names: nobody comes back in an enemy's sight or beside one, each
 ## team spawns in one area at a time, the areas follow the hill when it moves
 ## unless an enemy waits in the next one, and in Domination they flip when the
@@ -28,7 +28,7 @@ const ANCHORS := 2
 const EYE := 1.62
 const BODY: Array[float] = [1.0, 1.6]
 
-var _map := OS.get_environment("MAP") if OS.get_environment("MAP") else Maps.PLAYED
+var _map := OS.get_environment("MAP") if OS.get_environment("MAP") else Maps.DEFAULT
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
 ## Spawn point position -> its area's name.

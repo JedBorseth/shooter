@@ -1,10 +1,11 @@
 extends Control
-## The title screen: one page. The three modes as cards, bot difficulty, and
-## Join Server, Classes, Settings, and Quit down the left; your soldier with
-## the gun of your class on the right (`ui/hero_stage.gd`), who arrives a
-## moment after the page does. Pressing a mode starts a match against bots at
-## once; the mode played last has focus and the difficulty played last is
-## chosen, so Enter at launch plays the same match again.
+## The title screen: one page. The three modes as cards, the map, bot
+## difficulty, and Join Server, Classes, Settings, and Quit down the left; your
+## soldier with the gun of your class on the right (`ui/hero_stage.gd`), who
+## arrives a moment after the page does. Pressing a mode starts a match against
+## bots at once; the mode played last has focus, and the map and difficulty
+## chosen last still are, so Enter at launch plays the same again. The cards
+## and the backdrop show the map the next match is on.
 ##
 ## Join Server, Classes, and Settings take the whole screen and come back
 ## here. Never preload a map, the player, or the soldier, or make one a scene
@@ -31,19 +32,22 @@ const BackgroundReader := preload("res://scripts/ui/background_reader.gd")
 const NAME := "SHOOTER"
 const LEFT := ScreenFrame.MARGIN_X
 const RIGHT := ScreenFrame.WIDTH - ScreenFrame.MARGIN_X
-## One column: the cards, then two rows of buttons.
+## One column: the cards, then three rows of buttons.
 const COLUMN := 640.0
-const CARD := Vector2(COLUMN, 122.0)
+const CARD := Vector2(COLUMN, 108.0)
 const CARD_TOP := 196.0
-const CARD_GAP := 10.0
-const SKILL_TOP := 634.0
-const LINK_TOP := 726.0
+const CARD_GAP := 8.0
+const MAP_TOP := 584.0
+const SKILL_TOP := 678.0
+const LINK_TOP := 762.0
 const STRIP_HEIGHT := 52.0
 const STRIP_GAP := 8.0
 
-## The mode cards by mode id, the difficulty buttons in order, and the rest by
-## what they open ("join", "classes", "settings", "quit").
+## The mode cards by mode id, the map buttons by what they choose, the
+## difficulty buttons in order, and the rest by what they open
+## ("join", "classes", "settings", "quit").
 var cards := {}
+var maps := {}
 var skills: Array[Button] = []
 var links := {}
 
@@ -102,7 +106,6 @@ func _build() -> void:
 	_message.position = Vector2(LEFT + COLUMN + 40.0, 72.0)
 	_message.size = Vector2(RIGHT - LEFT - COLUMN - 40.0, 48.0)
 	_stage.add_child(_message)
-	($Background as TextureRect).texture = Maps.backdrop(Maps.PLAYED)
 
 	for i in MatchOptions.MODES.size():
 		var mode: Dictionary = MatchOptions.MODES[i]
@@ -111,36 +114,33 @@ func _build() -> void:
 		card.title = mode.name
 		card.line = mode.line
 		card.mode = mode.id
-		card.map = Maps.PLAYED
 		card.position = Vector2(LEFT, CARD_TOP + i * (CARD.y + CARD_GAP))
 		card.size = CARD
 		card.pressed.connect(play.bind(String(mode.id)))
 		_stage.add_child(card)
 		cards[mode.id] = card
 
-	var heading := Label.new()
-	heading.text = "BOT DIFFICULTY"
-	heading.theme_type_variation = &"SectionHeader"
-	heading.position = Vector2(LEFT, SKILL_TOP - 30.0)
-	_stage.add_child(heading)
-	var group := ButtonGroup.new()
-	var count := MatchOptions.BOT_SKILLS.size()
-	var width := (COLUMN - STRIP_GAP * (count - 1)) / count
-	for i in count:
-		var button := _strip_button(MatchOptions.BOT_SKILLS[i][0], SKILL_TOP, i, width)
-		button.theme_type_variation = &"SegmentButton"
-		button.toggle_mode = true
-		button.button_group = group
-		button.button_pressed = i == Settings.bot_skill
-		button.pressed.connect(Settings.set_setting.bind(&"bot_skill", i))
-		skills.append(button)
+	var choices := MatchOptions.map_choices()
+	var row := _segments("MAP", choices.map(func(c: Array) -> String: return c[1]), MAP_TOP)
+	for i in choices.size():
+		var choice: String = choices[i][0]
+		maps[choice] = row[i]
+		row[i].pressed.connect(_choose_map.bind(choice))
+	(maps[_map_choice()] as Button).button_pressed = true
+	_show_map()
+
+	var names := MatchOptions.BOT_SKILLS.map(func(s: Array) -> String: return s[0])
+	skills = _segments("BOT DIFFICULTY", names, SKILL_TOP)
+	for i in skills.size():
+		skills[i].button_pressed = i == Settings.bot_skill
+		skills[i].pressed.connect(Settings.set_setting.bind(&"bot_skill", i))
 	var actions := {
 		"join": ["Join Server", open_join],
 		"classes": ["Classes", open_classes],
 		"settings": ["Settings", open_settings],
 		"quit": ["Quit", get_tree().quit],
 	}
-	width = (COLUMN - STRIP_GAP * (actions.size() - 1)) / actions.size()
+	var width := (COLUMN - STRIP_GAP * (actions.size() - 1)) / actions.size()
 	for key: String in actions:
 		var button := _strip_button(actions[key][0], LINK_TOP, links.size(), width)
 		button.pressed.connect(actions[key][1])
@@ -150,6 +150,25 @@ func _build() -> void:
 	var footer := FooterKeys.footer(_stage)
 	footer.prompt(&"ui_accept", "Select").pressed.connect(_press_focused)
 	footer.note("Build %s" % GameBuild.label())
+
+
+## A row of buttons at `top` under `heading`, one of which is chosen.
+func _segments(heading: String, names: Array, top: float) -> Array[Button]:
+	var label := Label.new()
+	label.text = heading
+	label.theme_type_variation = &"SectionHeader"
+	label.position = Vector2(LEFT, top - 30.0)
+	_stage.add_child(label)
+	var group := ButtonGroup.new()
+	var width := (COLUMN - STRIP_GAP * (names.size() - 1)) / names.size()
+	var row: Array[Button] = []
+	for i in names.size():
+		var button := _strip_button(names[i], top, i, width)
+		button.theme_type_variation = &"SegmentButton"
+		button.toggle_mode = true
+		button.button_group = group
+		row.append(button)
+	return row
 
 
 func _strip_button(words: String, top: float, index: int, width: float) -> Button:
@@ -164,9 +183,9 @@ func _strip_button(words: String, top: float, index: int, width: float) -> Butto
 
 
 ## Left and right run along a row and stop at its ends; up and down go through
-## the cards, the chosen difficulty, and the links.
+## the cards, the chosen map, the chosen difficulty, and the links.
 func _wire_focus() -> void:
-	for row: Array in [skills, links.values()]:
+	for row: Array in [maps.values(), skills, links.values()]:
 		for i in row.size():
 			var button: Button = row[i]
 			button.focus_neighbor_left = button.get_path_to(row[maxi(i - 1, 0)])
@@ -179,23 +198,65 @@ func _wire_focus() -> void:
 		card.focus_neighbor_top = card.get_path_to(list[maxi(i - 1, 0)])
 		if i + 1 < list.size():
 			card.focus_neighbor_bottom = card.get_path_to(list[i + 1])
-	_wire_skill()
-	for button in skills:
+	_wire_chosen()
+	for button: Button in maps.values():
 		button.focus_neighbor_top = button.get_path_to(list.back())
+		button.pressed.connect(_wire_chosen)
+	for button in skills:
 		button.focus_neighbor_bottom = button.get_path_to(links["join"])
-		button.pressed.connect(_wire_skill)
+		button.pressed.connect(_wire_chosen)
 	for button: Button in links.values():
 		button.focus_neighbor_bottom = ^"."
 
 
-## Down from the last card, and up from the links, land on the difficulty in
-## use, not on the first.
-func _wire_skill() -> void:
-	var chosen := skills[clampi(Settings.bot_skill, 0, skills.size() - 1)]
+## Up or down onto the maps or the difficulties lands on the one in use, not on
+## the first.
+func _wire_chosen() -> void:
+	var map: Button = maps[_map_choice()]
+	var skill := skills[clampi(Settings.bot_skill, 0, skills.size() - 1)]
 	var last: Button = cards.values().back()
-	last.focus_neighbor_bottom = last.get_path_to(chosen)
+	last.focus_neighbor_bottom = last.get_path_to(map)
+	for button: Button in maps.values():
+		button.focus_neighbor_bottom = button.get_path_to(skill)
+	for button in skills:
+		button.focus_neighbor_top = button.get_path_to(map)
 	for button: Button in links.values():
-		button.focus_neighbor_top = button.get_path_to(chosen)
+		button.focus_neighbor_top = button.get_path_to(skill)
+
+
+# --- The map -----------------------------------------------------------------------
+
+
+## The choice in use: a map's id, or the rotation for one that is gone.
+func _map_choice() -> String:
+	return Settings.map_choice if maps.has(Settings.map_choice) else MatchOptions.ROTATE
+
+
+func _next_map() -> String:
+	return MatchOptions.next_map(Settings.map_choice, Settings.last_map)
+
+
+func _choose_map(choice: String) -> void:
+	var before := _next_map()
+	Settings.set_setting(&"map_choice", choice)
+	if _next_map() == before:
+		return
+	_show_map()
+	# The soldier stands in the map too. Their models are read already.
+	if _hero != null:
+		_hero.queue_free()
+		_hero = null
+		_plate.queue_free()
+		_call_hero()
+
+
+## The map the next match is on, on the cards and behind the page.
+func _show_map() -> void:
+	var map := _next_map()
+	($Background as TextureRect).texture = Maps.backdrop(map)
+	for card: Button in cards.values():
+		card.map = map
+		card.queue_redraw()
 
 
 # --- The soldier -------------------------------------------------------------------
@@ -239,6 +300,7 @@ func _exit_tree() -> void:
 func _stand_hero() -> void:
 	_hero = (load(HERO_PATH) as GDScript).new() as ShowStage
 	_hero.name = "Hero"
+	_hero.map = _next_map()
 	_hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_hero)
 	move_child(_hero, $Background.get_index() + 1)
@@ -307,10 +369,12 @@ func _press_focused() -> void:
 func play(mode: String) -> void:
 	if _loading_screen != null:
 		return
+	var map := _next_map()
 	Settings.set_setting(&"last_mode", mode)
+	Settings.set_setting(&"last_map", map)
 	Settings.flush()
-	var options := MatchOptions.options(mode, Settings.bot_skill)
-	_show_loading(mode, String(options.map))
+	var options := MatchOptions.options(mode, map, Settings.bot_skill)
+	_show_loading(mode, map)
 	# Let the loading screen draw before the map loads.
 	for i in 3:
 		await get_tree().process_frame

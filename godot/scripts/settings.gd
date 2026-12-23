@@ -197,6 +197,8 @@ const DEFAULTS := {
 	&"crosshair_colour": 0,
 	&"crosshair_size": 1.0,
 	&"last_mode": "hardpoint",
+	&"map_choice": "rotate",
+	&"last_map": "",
 	&"bot_skill": 1,
 }
 
@@ -268,11 +270,11 @@ const SECTIONS := {
 		&"crosshair_colour",
 		&"crosshair_size",
 	],
-	"last_match": [&"last_mode", &"bot_skill"],
+	"last_match": [&"last_mode", &"map_choice", &"last_map", &"bot_skill"],
 }
 ## What the title screen remembers rather than the player sets: resetting the
 ## settings leaves these alone.
-const REMEMBERED: Array[StringName] = [&"last_mode", &"bot_skill"]
+const REMEMBERED: Array[StringName] = [&"last_mode", &"map_choice", &"last_map", &"bot_skill"]
 
 ## Allowed values of each int setting.
 const INT_OPTIONS := {
@@ -430,9 +432,13 @@ var crosshair_style: int = DEFAULTS[&"crosshair_style"]
 var crosshair_colour: int = DEFAULTS[&"crosshair_colour"]
 var crosshair_size: float = DEFAULTS[&"crosshair_size"]
 
-## The mode the last local match was, and how well its bots played (an index
-## into `MatchOptions.BOT_SKILLS`), for the title screen to offer again.
+## The mode the last local match was, the map picked for matches (an id, or
+## `MatchOptions.ROTATE`), the map the last one was on, and how well its bots
+## played (an index into `MatchOptions.BOT_SKILLS`), for the title screen to
+## offer again.
 var last_mode: String = DEFAULTS[&"last_mode"]
+var map_choice: String = DEFAULTS[&"map_choice"]
+var last_map: String = DEFAULTS[&"last_map"]
 var bot_skill: int = DEFAULTS[&"bot_skill"]
 
 ## Keyboard and mouse bindings changed from the defaults: action to a

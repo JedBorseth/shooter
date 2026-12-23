@@ -20,7 +20,7 @@ var port := 0
 var server_label := ""
 ## The match's mode ("tdm") and map ("breakwater"), when known before joining.
 var mode := ""
-var map := Maps.PLAYED
+var map := Maps.DEFAULT
 
 var _joined := false
 var _elapsed := 0.0

@@ -115,17 +115,17 @@ func client() -> NetClient:
 
 
 ## Joins the server at `target` (HOST or HOST:PORT). Loads the map named by
-## `options.map` (the played map by default) first unless a map is already the
+## `options.map` (`Maps.DEFAULT` without it) first unless a map is already the
 ## current scene; pass `arena` if it is preloaded. `options` may also set
 ## `name` (shown while connecting) and the link simulation (`lag`, `jitter`,
 ## `loss`).
 func join(target: String, options: Dictionary = {}, arena: PackedScene = null) -> void:
-	print("net join: target=", target, " map=", options.get("map", Maps.PLAYED))
+	print("net join: target=", target, " map=", options.get("map", Maps.DEFAULT))
 	var tree := get_tree()
 	var main := tree.current_scene
 	if main == null or main.get_node_or_null("Player") == null:
 		var scene := (
-			arena if arena != null else load(map_path(String(options.get("map", Maps.PLAYED))))
+			arena if arena != null else load(map_path(String(options.get("map", Maps.DEFAULT))))
 			as PackedScene
 		)
 		if tree.change_scene_to_packed(scene) != OK:
@@ -165,7 +165,7 @@ func start_local_match(options: Dictionary) -> void:
 	stop_local_server()
 	_local_pause_file = OS.get_user_data_dir().path_join("local-pause-%d" % OS.get_process_id())
 	DirAccess.remove_absolute(_local_pause_file)
-	var map := String(options.get("map", Maps.PLAYED))
+	var map := String(options.get("map", Maps.DEFAULT))
 	var port := LOCAL_PORT
 	var server_name := String(options.get("name", "Local match"))
 	var args := local_server_args(options, port, _local_pause_file)
@@ -182,7 +182,7 @@ func start_local_match(options: Dictionary) -> void:
 ## The command line for the server process `start_local_match` starts on
 ## `port` (`pause_file`: the server's pause flag).
 func local_server_args(options: Dictionary, port: int, pause_file: String) -> PackedStringArray:
-	var map := String(options.get("map", Maps.PLAYED))
+	var map := String(options.get("map", Maps.DEFAULT))
 	var server_name := String(options.get("name", "Local match"))
 	var server_log := OS.get_user_data_dir().path_join("logs/local-server.log")
 	var args := PackedStringArray(["--headless", "--log-file", server_log])
@@ -284,7 +284,7 @@ static func map_path(map_name: String) -> String:
 
 func _start_server(options: Dictionary) -> void:
 	var tree := get_tree()
-	var selected_map := String(options.get("map", Maps.PLAYED))
+	var selected_map := String(options.get("map", Maps.DEFAULT))
 	var scene_path := map_path(selected_map)
 	if scene_path.is_empty():
 		push_error("Unknown server map: %s" % selected_map)
@@ -350,7 +350,7 @@ func _show_status(
 	var address := "%s:%d" % [_host_of(target), _port_of(target)]
 	status.set("server_label", String(options.get("name", address)))
 	status.set("mode", String(options.get("mode", "")))
-	status.set("map", Maps.find(String(options.get("map", Maps.PLAYED))))
+	status.set("map", Maps.find(String(options.get("map", Maps.DEFAULT))))
 	main.add_child(status)
 	return status
 
@@ -434,7 +434,7 @@ func _attach_client(
 	intro.name = "MatchIntro"
 	intro.client = client
 	intro.player = player
-	intro.map = Maps.find(String(options.get("map", Maps.PLAYED)))
+	intro.map = Maps.find(String(options.get("map", Maps.DEFAULT)))
 	main.add_child(intro)
 
 	# The live zone, its marker, and the calls; it shows nothing outside Hardpoint.

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captures every front-end screen for design review: the title screen with a
-## mode, a difficulty, and a button focused; Join Server with recent servers
+## mode, a difficulty, a button, and the other map focused; Join Server with recent servers
 ## and with an error; Classes and Settings as the title opens them; the
 ## loading screen; and the connecting screen a join shows.
 ## Needs a GPU and a display (or Xvfb):
@@ -48,6 +48,11 @@ func _title() -> void:
 	(title.get("links")["settings"] as Control).grab_focus()
 	await _seconds(0.2)
 	await _shot("fe_04_title_settings")
+	(title.get("maps")["saffron"] as Button).pressed.emit()
+	(title.get("maps")["saffron"] as Button).button_pressed = true
+	(title.get("maps")["saffron"] as Control).grab_focus()
+	await _seconds(2.0)
+	await _shot("fe_04b_title_saffron")
 	title.call("open_classes")
 	await _seconds(0.6)
 	await _shot("fe_05_classes")

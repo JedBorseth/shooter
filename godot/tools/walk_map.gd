@@ -49,7 +49,7 @@ func _run() -> void:
 		out = ProjectSettings.globalize_path("user://walk")
 	DirAccess.make_dir_recursive_absolute(out)
 	var id := OS.get_environment("WALK_MAP")
-	var scene := (load(Maps.scene(id if id != "" else Maps.PLAYED)) as PackedScene).instantiate()
+	var scene := (load(Maps.scene(id if id != "" else Maps.DEFAULT)) as PackedScene).instantiate()
 	for gone in ["Player", "Targets", "Sentry", "Rain"]:
 		if scene.has_node(gone):
 			scene.get_node(gone).free()

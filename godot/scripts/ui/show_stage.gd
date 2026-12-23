@@ -21,7 +21,7 @@ const RAIN_SPEED := 8.0
 
 ## The map the set stands in: its picture hangs behind, and its weather is on
 ## the soldiers (`Maps.stage`). Set it before the set enters the tree.
-var map := Maps.PLAYED
+var map := Maps.DEFAULT
 
 ## Draws once per `refresh` instead of every frame.
 var still := false:

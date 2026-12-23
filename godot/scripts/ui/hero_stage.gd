@@ -1,7 +1,7 @@
 extends ShowStage
-## The title page's backdrop: a soldier standing in the played map's weather with
-## the gun of your class, the map behind them out of focus, and the camera drifting
-## slowly, so the two slide past each other.
+## The title page's backdrop: a soldier standing in the next match's map and
+## weather with the gun of your class, the map behind them out of focus, and the
+## camera drifting slowly, so the two slide past each other.
 ##
 ## The soldier stands `side` of the picture's height right of its middle, so
 ## the menu has the left on any shape of screen.

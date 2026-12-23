@@ -46,7 +46,7 @@ func _run() -> void:
 	settings.set_graphics_preset(PRESETS.get(OS.get_environment("CAPTURE_PRESET"), 2))
 	var map := OS.get_environment("CAPTURE_MAP")
 	if map == "":
-		map = Maps.PLAYED
+		map = Maps.DEFAULT
 	var scene := (load(Maps.scene(map)) as PackedScene).instantiate()
 	root.add_child(scene)
 	current_scene = scene

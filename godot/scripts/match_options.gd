@@ -1,6 +1,6 @@
 extends RefCounted
-## The matches the title screen can start: the three ranked modes, how well
-## the bots play, and the options `Net.start_local_match` takes for them.
+## The matches the title screen can start: the three ranked modes, on
+## which map, how well the bots play, and the options `Net.start_local_match` takes for them.
 ##
 ## Load it with `preload`; everything here is static.
 
@@ -25,14 +25,33 @@ const MODES: Array[Dictionary] = [
 ]
 ## Bot difficulty as `Settings.bot_skill` counts it: [name, the server's name].
 const BOT_SKILLS := [["Easy", "easy"], ["Normal", "normal"], ["Hard", "hard"]]
+## `Settings.map_choice` when the maps take turns, a match each.
+const ROTATE := "rotate"
 ## Bots in a local match: with you, four a side.
 const BOTS := 7
 
 
-## The match `Net.start_local_match` takes for `mode` against bots of `skill`
-## (an index into BOT_SKILLS).
-static func options(mode: String, skill: int) -> Dictionary:
-	return {"mode": mode, "map": Maps.PLAYED, "bots": BOTS, "bot_skill": BOT_SKILLS[skill][1]}
+## The match `Net.start_local_match` takes for `mode` on `map` against bots of
+## `skill` (an index into BOT_SKILLS).
+static func options(mode: String, map: String, skill: int) -> Dictionary:
+	return {"mode": mode, "map": map, "bots": BOTS, "bot_skill": BOT_SKILLS[skill][1]}
+
+
+## The choices of map in menu order, each [id, name]: every map in the
+## rotation, then the rotation itself.
+static func map_choices() -> Array:
+	var choices := Maps.ROTATION.map(func(id: String) -> Array: return [id, Maps.display_name(id)])
+	choices.append([ROTATE, "Rotate"])
+	return choices
+
+
+## The map the next match is on, for `choice` (a map's id or ROTATE) when the
+## last one was on `last`: the one chosen, else the one after `last`, and the
+## first for a player who has played none.
+static func next_map(choice: String, last: String) -> String:
+	if Maps.ROTATION.has(choice):
+		return choice
+	return Maps.ROTATION[(Maps.ROTATION.find(last) + 1) % Maps.ROTATION.size()]
 
 
 ## `mode` if it is one of MODES, else the first.

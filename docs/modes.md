@@ -29,9 +29,9 @@ a test of movement, weapons, or netcode runs on it. No menu offers it.
 Servers take `--score-limit N` and `--time-limit MINUTES` (of the match, or of
 a half; 0 keeps the mode's own), and `--rounds N` (Search and Destroy), all parsed in
 `godot/scripts/net/bootstrap.gd`. The title screen starts each mode with its
-own limits; it asks only how well the bots play
+own limits; it asks only which map and how well the bots play
 (`godot/scripts/match_options.gd`). Search and Destroy needs a map with charge sites
-(Breakwater).
+(Breakwater and Saffron).
 
 A server accepts up to 8 players (`net::MAX_PLAYERS`; bots are not
 connections). A new player joins the team with fewer people
@@ -97,7 +97,8 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    people on the server have, what is left of the 15 s is skipped
    (`tdm::enough_ask`), never the final killcam. Bots have no say, and one
    who leaves takes their vote with them (`godot/tests/next_match_test.gd`).
-   Alone against bots one press is a rematch, and Reload plays the next mode.
+   Alone against bots one press is a rematch, and Reload plays the next
+   mode, on the next map when the maps take turns ([maps.md](maps.md)).
 
 A fight leaves nothing for the next one. When a match counts down, a second
 half starts, or a Search and Destroy round's freeze begins, every client clears
@@ -214,7 +215,7 @@ one's, and most of each footprint standable.
 | --- | --- |
 | Testing Area | Crossroads, The Platform, Tunnel, Target Range |
 | Breakwater | The Hard, Harbour Office, Net Loft, Boat Shed, Ice House |
-| Saffron | Courtyard, Bakery, Tailors, Lower Souk, Spice Store |
+| Saffron | Courtyard, Spice Store, Lower Souk, Tailors, Bakery |
 
 A map without `Hardpoints` gets one zone halfway between the teams' spawns.
 When a zone goes live both teams' spawns move to the area nearest it on their
