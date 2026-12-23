@@ -324,6 +324,7 @@ func _rebuild_list() -> void:
 		row.text = row.title
 		row.chosen = id == ClassStore.selected_id()
 		row.custom_minimum_size = Vector2(LIST_W, ROW_H)
+		row.set_meta(&"sound", &"equip")
 		row.pressed.connect(_equip.bind(id))
 		row.mouse_entered.connect(_show_detail.bind(id))
 		row.focus_entered.connect(_show_detail.bind(id))

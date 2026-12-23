@@ -29,7 +29,7 @@ not smear. Every shot is cut so its first sample is the transient: no dead air
 between the click and the sound.
 
 Sources are the raw master tracks (24-bit, 192 kHz) of bart's Free Firearm
-Sound Library (CC0), fetched and checked like the foley (below):
+Sound Library (CC0), fetched and checked by hash:
 https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
 
     uv run tools/build_weapon_audio.py layers [--cache DIR] [--only m40]
@@ -41,15 +41,12 @@ The action's own sound under every shot (``mech``) and the last rounds of a
 magazine (``hollow``) come from ``tools/sound_design/mech.scd`` and
 ``low_mag.scd``.
 
-    uv run tools/build_weapon_audio.py foley [--cache DIR]
-
-``foley`` builds every weapon's handling sounds (see ``FOLEY``): magazine out
-and in, bolt release, charging handle, pump, bolt, shell, and dry fire, cut
-from the library's raw master tracks (24-bit, 192 kHz). That archive is
-3.3 GB; ``layers`` and ``foley`` read only the tracks they need out of it with
-HTTP range requests, checks each against a pinned SHA-256, and keeps them in ``--cache``
-(default ``~/.cache/shooter-weapon-foley``). The sounds in ``audio/foley/``
-come from ``tools/sound_design/``.
+Handling sounds are made by ``tools/build_sfx.py`` (``tools/sfx/handling.py``) and
+``tools/sound_design/``. The first reads ``FOLEY`` here, which says where each
+gun's magazine, bolt, and pump are in the library's raw master tracks. That
+archive is 3.3 GB; both tools read only the tracks they need out of it with HTTP
+range requests, check each against a pinned SHA-256, and keep them in ``--cache``
+(default ``~/.cache/shooter-weapon-foley``).
 
 Then open the Godot editor (or run ``godot --headless --import``) to import the
 new files.
@@ -1227,44 +1224,6 @@ def foley_take(
     return take * min(1.0, 10 ** (-1 / 20) / np.abs(take).max())
 
 
-def build_weapon_foley(cache: Path) -> None:
-    names = {
-        s.track for events_ in FOLEY.values() for ss in events_.values() for s in ss
-    }
-    tracks = fetch_raw(cache, names)
-    loaded: dict[str, tuple[np.ndarray, int, list[tuple[int, int]]]] = {}
-    for key, table in FOLEY.items():
-        out = WEAPONS / key / "foley"
-        files: dict[str, np.ndarray] = {}
-        for event, sources in table.items():
-            takes = []
-            # Round-robin over the sources, so each event mixes recordings.
-            per_source = []
-            for src in sources:
-                if src.track not in loaded:
-                    raw, rate = sf.read(
-                        tracks[src.track], always_2d=True, dtype="float64"
-                    )
-                    loaded[src.track] = (raw, rate, events(raw, rate))
-                raw, rate, spans = loaded[src.track]
-                picked = [spans[i] for i in src.pick] if src.pick else spans
-                per_source.append(
-                    [foley_take(raw, rate, s, src, event) for s in picked]
-                )
-            for group in itertools.zip_longest(*per_source):
-                takes.extend(t for t in group if t is not None)
-            if not takes:
-                sys.exit(f"{key}/{event}: no takes found")
-            for i, take in enumerate(takes[:FOLEY_TAKES], start=1):
-                files[f"{event}_{i}.ogg"] = take
-        for old in out.glob("*") if out.exists() else []:
-            if old.name.removesuffix(".import") not in files:
-                old.unlink()
-        for name, data in files.items():
-            write(out / name, data, ogg=True)
-        print(
-            f"{key}: {', '.join(sorted({n.rsplit('_', 1)[0] for n in files}))} ({len(files)} takes)"
-        )
 
 
 def main() -> None:
@@ -1283,18 +1242,9 @@ def main() -> None:
         "--only", nargs="+", default=[], metavar="KEY", help="rebuild only these guns"
     )
     sub.add_parser("trim", help="trim leading silence from every other sound")
-    foley = sub.add_parser("foley", help="cut handling sounds from the raw tracks")
-    foley.add_argument(
-        "--cache",
-        type=Path,
-        default=Path.home() / ".cache" / "shooter-weapon-foley",
-        help="where the raw tracks are kept between builds",
-    )
     args = parser.parse_args()
     if args.command == "layers":
         build_layers(args.cache, set(args.only))
-    elif args.command == "foley":
-        build_weapon_foley(args.cache)
     else:
         layered = {gun.key for gun in GUNS}
         paths = [

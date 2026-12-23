@@ -1,33 +1,8 @@
 extends SceneTree
-## Headless test of the world's moving sounds and the match stings: outdoors,
-## gusts and creaks play now and then; a map with a distant battle hears far
-## bursts, and one without hears none; the stings follow a
-## match from countdown to result, warn at 30 seconds, and follow Search and
-## Destroy rounds.
+## Headless test of the world's own sounds: outdoors, gusts and creaks play now
+## and then; a map with a distant battle hears far bursts, and one without hears
+## none; the town preset has its own beds, rooms, and placed sounds.
 ## Run from the repo root: godot --headless --path godot --script res://tests/world_audio_test.gd
-
-
-## Stands in for the network client: a match and round state we drive.
-class FakeClient:
-	extends Node
-	var info := {
-		"phase": "countdown",
-		"mode": "tdm",
-		"seconds_left": 120.0,
-		"winner": -1,
-		"my_team": 0,
-	}
-	var round := {"phase": "freeze", "number": 1, "winner": -1}
-
-	func match_info() -> Dictionary:
-		return info
-
-	func round_info() -> Dictionary:
-		return round
-
-	func player_id() -> int:
-		return 7
-
 
 var _failures: PackedStringArray = []
 
@@ -38,7 +13,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _check_world()
-	await _check_stings()
+	await _check_town()
 	_finish()
 
 
@@ -70,60 +45,60 @@ func _check_world() -> void:
 	await _seconds(0.1)
 
 
-func _check_stings() -> void:
-	var client := FakeClient.new()
-	root.add_child(client)
-	var stings := MatchStings.new()
-	stings.client = client
-	root.add_child(stings)
-	await _seconds(0.1)
-	client.info.phase = "playing"
-	await _seconds(0.1)
-	client.info.seconds_left = 31.0
-	await _seconds(0.1)
-	client.info.seconds_left = 29.5
-	await _seconds(0.1)
-	client.info.winner = 0
-	client.info.phase = "ended"
-	await _seconds(0.1)
+## A map picks the town with `preset`, names a room's bed on its reverb zone,
+## and puts a radio where its marker is.
+func _check_town() -> void:
+	var level := Node3D.new()
+	root.add_child(level)
+	var camera := Camera3D.new()
+	level.add_child(camera)
+	camera.make_current()
+	var shop := ReverbZone.new()
+	shop.size = Vector3(8, 4, 8)
+	shop.bed = "town_tile"
+	shop.position = Vector3(50, 0, 0)
+	level.add_child(shop)
+	var radio := Marker3D.new()
+	radio.add_to_group("sound_radio")
+	level.add_child(radio)
+	var town := Soundscape.new()
+	town.preset = "town"
+	level.add_child(town)
+	await _seconds(60.0)
+	var beds := town.beds()
 	_check(
-		Array(stings.played) == ["match_start", "time_warning", "win"],
-		"start, warning, win: %s" % [stings.played]
+		(
+			beds.size() == 2
+			and beds[0].stream.resource_path.ends_with("/town.ogg")
+			and beds[1].stream.resource_path.ends_with("/town_plaster.ogg")
+		),
+		"the town's own beds, outdoors and in"
 	)
-	# A loss and a draw.
-	client.info.phase = "playing"
+	_check(town.one_shots_heard() >= 4, "the town moves (%d sounds)" % town.one_shots_heard())
+	_check(
+		town.emitters().size() == 1 and town.emitters()[0].get_parent() == radio,
+		"a radio plays from its marker"
+	)
+	_check(town.room_bed().name == "", "no room's bed in the street")
+	camera.position = Vector3(50, 1, 0)
+	await _seconds(4.0)
+	var room := town.room_bed()
+	_check(
+		room.name == "town_tile" and room.level > 0.95,
+		"the tiled shop has its own air (%s %.2f)" % [room.name, room.level]
+	)
+	_check(
+		beds[1].volume_db < -40.0, "in place of the plaster room's (%.0f dB)" % beds[1].volume_db
+	)
+	camera.position = Vector3.ZERO
+	await _seconds(4.0)
+	_check(town.room_bed().level < 0.05 and town.indoors() < 0.05, "back in the street")
+	level.queue_free()
 	await _seconds(0.1)
-	client.info.winner = 1
-	client.info.phase = "ended"
-	await _seconds(0.1)
-	_check(stings.played[stings.played.size() - 1] == "loss", "a loss: %s" % [stings.played])
-	# Search and Destroy rounds.
-	client.info.mode = "snd"
-	client.info.phase = "countdown"
-	await _seconds(0.1)
-	client.info.phase = "playing"
-	await _seconds(0.1)
-	client.round.phase = "live"
-	await _seconds(0.1)
-	client.round.phase = "over"
-	client.round.winner = 0
-	await _seconds(0.1)
-	var last := Array(stings.played).slice(-2)
-	_check(last == ["round_start", "round_win"], "a round starts and is won: %s" % [stings.played])
-	for sting in [
-		"match_start",
-		"win",
-		"loss",
-		"draw",
-		"round_start",
-		"round_win",
-		"round_loss",
-		"time_warning",
-		"hardpoint_call"
-	]:
-		_check(ResourceLoader.exists("res://assets/audio/ui/%s.ogg" % sting), "%s exists" % sting)
-	stings.queue_free()
-	client.queue_free()
+	for sound: String in ["town_courtyard", "town_awning", "town_flies"]:
+		_check(
+			ResourceLoader.exists("res://assets/audio/ambience/%s.ogg" % sound), sound + " exists"
+		)
 
 
 func _seconds(seconds: float) -> void:

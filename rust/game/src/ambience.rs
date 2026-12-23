@@ -33,6 +33,15 @@
 //! container, a covered bridge, and a hole in a roof all sound right without
 //! being marked. Indoors the rain outside is muffled with the outdoor bed.
 //!
+//! A map picks how all of this sounds with `preset`. `town` is a market town
+//! just after everyone left ([`TOWN`]): its own beds, canvas and shutters in
+//! the wind, doves, dogs streets away, and a war over the hills (guns and a
+//! helicopter too far and too soft at the front to pass for the match's own). A
+//! `ReverbZone` can name its own `bed`, so a tiled shop, a plaster room, and a
+//! courtyard each have their air. Sounds that stay in one place (a radio, a
+//! stall's awning, flies) play from any `Marker3D` in a group of
+//! [`PLACED_SOUNDS`].
+//!
 //! Beds play on the Ambience bus, which ducks under gunfire (a compressor keyed
 //! from the Weapons bus) and sits low enough never to cover a footstep. Nothing
 //! starts until there is a camera, so the dedicated server never plays any.
@@ -48,7 +57,7 @@ use godot::classes::{
 use godot::global::randf_range;
 use godot::prelude::*;
 
-use crate::acoustics::is_indoors_at;
+use crate::acoustics::place_at;
 use crate::audio;
 use crate::engine_cache::{EngineCache, EngineCacheKey};
 use crate::surfaces::{Surface, surface_at};
@@ -65,6 +74,8 @@ const OPEN_CUTOFF_HZ: f32 = 20_000.0;
 const INDOOR_OUTDOOR_DB: f32 = 9.0;
 /// How fast indoors and outdoors cross-fade, per second.
 const BLEND_RATE: f32 = 1.8;
+/// How many of a preset's one-shots are the wind, as on any map.
+const GUST_SHARE: f64 = 0.3;
 /// Silence, in dB, for a bed faded all the way out.
 const SILENT_DB: f32 = -60.0;
 
@@ -206,9 +217,94 @@ struct Sparse {
     next: f32,
 }
 
+/// Groups a map puts a `Marker3D` in to make a sound there: the group, the
+/// loop, its level, and how far it carries (metres).
+const PLACED_SOUNDS: &[(&str, &str, f32, f32)] = &[
+    ("sound_radio", "town_radio", -20.0, 18.0),
+    ("sound_awning", "town_awning", -18.0, 14.0),
+    ("sound_flies", "town_flies", -20.0, 5.0),
+];
+
+/// A sound that comes from somewhere around the listener now and then.
+struct Shot {
+    /// `ambience/<name>_N.ogg`.
+    name: &'static str,
+    /// How often it is picked, against the others.
+    weight: f64,
+    level_db: f32,
+    /// How far away it is placed (metres), and how high.
+    near: f32,
+    far: f32,
+    rise: f32,
+    /// Heard through walls too (a war carries; a dove does not).
+    indoors: bool,
+}
+
+/// How a map sounds when nothing happens: its beds and what it plays now and
+/// then, and the seconds between those.
+struct Preset {
+    name: &'static str,
+    outdoor: &'static str,
+    outdoor_db: f32,
+    indoor: &'static str,
+    indoor_db: f32,
+    shots: &'static [Shot],
+    every: (f64, f64),
+}
+
+const fn shot(name: &'static str, weight: f64, level_db: f32, near: f32, far: f32) -> Shot {
+    Shot {
+        name,
+        weight,
+        level_db,
+        near,
+        far,
+        rise: 3.0,
+        indoors: false,
+    }
+}
+
+const fn over_the_hills(name: &'static str, weight: f64, level_db: f32) -> Shot {
+    Shot {
+        name,
+        weight,
+        level_db,
+        near: 250.0,
+        far: 400.0,
+        rise: 30.0,
+        indoors: true,
+    }
+}
+
+/// Every preset a map can name. Without one a map gets the exports as set, and
+/// gusts and creaks.
+const PRESETS: &[Preset] = &[TOWN];
+
+/// Saffron: a border market town, late afternoon, after the evacuation.
+const TOWN: Preset = Preset {
+    name: "town",
+    outdoor: "town",
+    outdoor_db: -14.0,
+    indoor: "town_plaster",
+    indoor_db: -14.0,
+    shots: &[
+        shot("town_canvas", 3.0, -19.0, 10.0, 25.0),
+        shot("town_shutter", 1.5, -23.0, 25.0, 45.0),
+        shot("town_doves", 2.0, -20.0, 12.0, 30.0),
+        shot("town_dogs", 1.2, -23.0, 80.0, 140.0),
+        over_the_hills("town_artillery", 1.6, -14.0),
+        over_the_hills("town_helicopter", 0.5, -17.0),
+    ],
+    every: (5.0, 14.0),
+};
+
 #[derive(GodotClass)]
 #[class(init, base = Node3D)]
 pub struct Soundscape {
+    /// The place this map sounds like: `town`, or empty for the beds below
+    /// with gusts and creaks. A preset sets the beds and their levels.
+    #[export]
+    preset: GString,
     /// Outdoor bed: a loop in `assets/audio/ambience` (`day`),
     /// or empty for none.
     #[export]
@@ -291,6 +387,14 @@ pub struct Soundscape {
     since_sparse: f32,
     /// Placed one-shots played (tests).
     placed_played: u32,
+    /// The beds the map's reverb zones name, each with how far it is faded in
+    /// (0 to 1), and the one the listener is in. None: no such file.
+    room_beds: HashMap<String, (Option<Gd<AudioStreamPlayer>>, f32)>,
+    room_bed: String,
+    /// What the preset plays now and then, and the last one it did.
+    shots: Option<&'static Preset>,
+    last_shot: usize,
+    shot_player: Option<Gd<AudioStreamPlayer3D>>,
     base: Base<Node3D>,
 }
 
@@ -306,11 +410,8 @@ impl INode3D for Soundscape {
             self.start();
         }
         let dt = delta as f32;
-        let target = if is_indoors_at(&self.base().get_tree(), listener) {
-            1.0
-        } else {
-            0.0
-        };
+        let (inside, bed) = place_at(&self.base().get_tree(), listener);
+        let target = if inside { 1.0 } else { 0.0 };
         let t = 1.0 - (-BLEND_RATE * dt).exp();
         self.indoors += (target - self.indoors) * t;
         if self.rain_open.is_some() {
@@ -321,6 +422,7 @@ impl INode3D for Soundscape {
             }
             self.cover = self.cover.toward(self.found_cover, t);
         }
+        self.enter_room(&bed, t);
         self.apply_blend();
         self.update_one_shots(listener, dt);
         self.update_battle(listener, dt);
@@ -368,6 +470,13 @@ impl Soundscape {
         self.one_shots_played
     }
 
+    /// The room bed playing and how far it is faded in, 0 to 1 (tests).
+    #[func]
+    fn room_bed(&self) -> VarDictionary {
+        let level = self.room_beds.get(&self.room_bed).map_or(0.0, |bed| bed.1);
+        vdict! { "name" => self.room_bed.clone(), "level" => level }
+    }
+
     #[func]
     fn battle_heard(&self) -> u32 {
         self.battle_played
@@ -396,6 +505,16 @@ impl Soundscape {
     fn start(&mut self) {
         self.started = true;
         ensure_outdoor_bus();
+        let wanted = self.preset.to_string();
+        if let Some(preset) = PRESETS.iter().find(|p| p.name == wanted) {
+            self.outdoor = preset.outdoor.into();
+            self.outdoor_db = preset.outdoor_db;
+            self.indoor = preset.indoor.into();
+            self.indoor_db = preset.indoor_db;
+            self.shots = Some(preset);
+        } else if !wanted.is_empty() {
+            godot_warn!("Soundscape: no preset called {wanted}");
+        }
         let outdoor = self.outdoor.to_string();
         let indoor = self.indoor.to_string();
         self.outdoor_player = self.bed(&outdoor, OUTDOOR_BUS, "OutdoorBed");
@@ -417,6 +536,9 @@ impl Soundscape {
             self.base_mut().add_child(&gust);
             self.gust_player = Some(gust);
             self.creak_player = Some(self.positional("Creak", 2));
+            if self.shots.is_some() {
+                self.shot_player = Some(self.positional("Around", 3));
+            }
             self.next_one_shot = randf_range(4.0, 10.0) as f32;
         }
         if self.distant_battle {
@@ -453,11 +575,18 @@ impl Soundscape {
         if self.next_one_shot > 0.0 {
             return;
         }
+        if let Some(preset) = self.shots
+            && randf_range(0.0, 1.0) > GUST_SHARE
+        {
+            self.next_one_shot = randf_range(preset.every.0, preset.every.1) as f32;
+            self.play_shot(preset, listener);
+            return;
+        }
         self.next_one_shot = randf_range(7.0, 18.0) as f32;
         if self.indoors > 0.7 {
             return;
         }
-        if randf_range(0.0, 1.0) < 0.7 {
+        if self.shots.is_some() || randf_range(0.0, 1.0) < 0.7 {
             let level = self.outdoor_db + 3.0;
             if let (Some(stream), Some(player)) = (one_shot("gust"), self.gust_player.as_mut()) {
                 player.set_stream(&stream);
@@ -473,6 +602,59 @@ impl Soundscape {
             player.play();
         }
         self.one_shots_played += 1;
+    }
+
+    /// One of the preset's sounds, from somewhere around the listener, never
+    /// the same one twice running.
+    fn play_shot(&mut self, preset: &'static Preset, listener: Vector3) {
+        let inside = self.indoors > 0.7;
+        let last = self.last_shot;
+        let open = |i: usize, s: &Shot| i != last && (s.indoors || !inside);
+        let total: f64 = preset
+            .shots
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| open(*i, s))
+            .map(|(_, s)| s.weight)
+            .sum();
+        let mut pick = randf_range(0.0, total);
+        let Some((index, shot)) = preset.shots.iter().enumerate().find(|(i, s)| {
+            if !open(*i, s) {
+                return false;
+            }
+            pick -= s.weight;
+            pick <= 0.0
+        }) else {
+            return;
+        };
+        let muffled = if inside { INDOOR_OUTDOOR_DB } else { 0.0 };
+        if let (Some(stream), Some(player)) = (one_shot(shot.name), self.shot_player.as_mut()) {
+            let distance = randf_range(f64::from(shot.near), f64::from(shot.far)) as f32;
+            player.set_global_position(listener + around(distance, shot.rise));
+            player.set_stream(&stream);
+            player.set_volume_db(shot.level_db - muffled);
+            player.play();
+            self.last_shot = index;
+            self.one_shots_played += 1;
+        }
+    }
+
+    /// Fades in the bed of the room the listener is in and the others out.
+    fn enter_room(&mut self, bed: &str, t: f32) {
+        if self.room_bed != bed {
+            bed.clone_into(&mut self.room_bed);
+            if !bed.is_empty() && !self.room_beds.contains_key(bed) {
+                let player = self.bed(bed, BUS, "RoomBed");
+                self.room_beds.insert(bed.to_owned(), (player, 0.0));
+            }
+        }
+        for (name, (player, amount)) in &mut self.room_beds {
+            let target = if *name == self.room_bed { 1.0 } else { 0.0 };
+            *amount += (target - *amount) * t;
+            if let Some(player) = player {
+                player.set_volume_db(fade_db(self.indoor_db, *amount));
+            }
+        }
     }
 
     /// The distant battle: a burst from one gun every 4-15 s, always far
@@ -543,7 +725,15 @@ impl Soundscape {
             player.set_volume_db(self.outdoor_db - INDOOR_OUTDOOR_DB * indoors);
         }
         if let Some(player) = &mut self.indoor_player {
-            player.set_volume_db(fade_db(self.indoor_db, indoors));
+            // A room with a bed of its own takes the common one's place.
+            let own = self
+                .room_beds
+                .values()
+                .filter(|(player, _)| player.is_some())
+                .map(|(_, amount)| amount)
+                .sum::<f32>();
+            let common = (indoors - own).clamp(0.0, 1.0);
+            player.set_volume_db(fade_db(self.indoor_db, common));
         }
         let Cover { metal, roof } = self.cover;
         let covered = (metal + roof).min(1.0);
@@ -599,6 +789,16 @@ impl Soundscape {
         };
         let mut found = Vec::new();
         collect_props(&root, &mut found);
+        let tree = self.base().get_tree();
+        for (group, name, db, range) in PLACED_SOUNDS {
+            for node in tree.get_nodes_in_group(*group).iter_shared() {
+                if let Ok(marker) = node.try_cast::<Node3D>()
+                    && root.is_ancestor_of(&marker)
+                {
+                    found.push((marker, *name, *db, *range));
+                }
+            }
+        }
         for (mut prop, name, level_db, range) in found {
             let Some(stream) = looped(name) else {
                 continue;

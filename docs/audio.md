@@ -95,6 +95,11 @@ and lifts an enemy closing on you over the clutter. The steps' own level and ran
 stay as they are: Modern Warfare 4's beta turned both down for being too much.
 Activision publishes no figures, so the sizes here are ours.
 
+Those figures are from before the steps and the guns were remade. The steps of
+today, against the set before them under the same guns, stand further over the gaps
+between rounds: +9, +6, and -2 dB at 5, 10, and 20 m, where the old set
+managed +3, +1, and -8 (one recording each; a run varies by a couple of dB).
+
 **Steps while hurt.** Below 40% health the heart beats and below 35% you gasp for
 air, just when you listen hardest. The breath sits in a step's band, so it gives
 way (the Breath row above). In 1 to 8 kHz it measures -48 dBFS (it was -36)
@@ -125,6 +130,10 @@ clearest third of an octave, at the median and at the worst tenth of moments
 | Bomb planted | +21 dB | +10 dB |
 | Bomb beep at 5 m, 15 m | +40, +30 dB | +31, +21 dB |
 | Grenade bounce at 4 m, 8 m | +26, +20 dB | +15, +9 dB |
+
+The markers, stings, and bounces have been remade since, louder and with more of
+their pitch in the middle ([hits and kills](#hits-and-kills),
+[stings](#stings-and-calls)).
 
 Being shot never dulls your hearing: there is no low-pass on the world at low
 health and no ringing after a hit, so footsteps and gunfire stay as clear as at
@@ -396,7 +405,7 @@ Every first-person view has a `WeaponFoley` child connected to that signal. The
 animation decides *when*; the sound module decides *what*. To move a beat, move
 its emit point; no sound code changes. The same event twice within 0.2 s plays
 once. A gun without a bolt release plays its charge instead, and the other way
-round. Handling sits 11 dB under the gun's level.
+round. Handling sits 9 dB under the gun's level (`BASE_DB`).
 
 Each recorded take is cut so its loudest hit (the magazine seating, the bolt
 slamming home) sits `weapon_foley::lead(name)` seconds into the file. Emit an
@@ -405,27 +414,31 @@ does the arithmetic for a fraction-keyed timeline) and the hit lands on the
 frame. Events with no contact (`draw`, `holster`, `ads_in`, `ads_out`,
 `inspect`, `dry`, `pickup`) have no lead.
 
-`tools/build_weapon_audio.py foley` reads only the tracks it needs out of the
-library's 3.3 GB archive with HTTP range requests, checks each against a pinned
-SHA-256, and writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the
-library has no such gun, the nearest action stands in, pitched and coloured so
-no two weapons share a voice (`FOLEY` in the tool).
+Call of Duty's reloads are close, dense, and built in parts, and so are these
+(`tools/sfx/handling.py`): a rattle or a scrape leads into each contact, the
+contact is 20 to 40 ms of metal and polymer with a knock under it, and something
+small settles after. The gun's own recording is the voice of every beat: the
+tool reads only the tracks it needs out of the Free Firearm Library's 3.3 GB
+archive with HTTP range requests, checks each against a pinned SHA-256, and
+writes `assets/audio/weapons/<key>/foley/<event>_N.ogg`. Where the library has no
+such gun, the nearest action stands in, pitched and coloured so no two weapons
+share a voice (`FOLEY` in `tools/build_weapon_audio.py`). They used to be that one
+recording, bare: the M4's magazine going in had 1% of its energy under 500 Hz and
+now has 16%, and its loudest 20 ms are 3 dB louder at the same peak.
 
 The breath held to steady a scope, and let go after, is people breathing
 (`tools/sound_design/breath.scd`). It carries no more of the 1 to 8 kHz step
 band than the synthesized breath it replaced, because it plays while you hold
 still and listen.
 
-Drawing, holstering, turning a gun over, and reaching for a magazine are
-recorded (`tools/sound_design/handling.scd`), and each kind of gun has its own
-(`weapon_foley::kind_set`): a rifle's sling and handguard, an SMG's lighter
-rattle, an LMG's belt and pack, a pistol out of its holster, a launcher's tube
-on the shoulder. A draw moves cloth first and the hands close on the gun as it
-comes up. An inspect also plays the gun's own parts where the animation works
+Each kind of gun is drawn and holstered its own way (`weapon_foley::kind_set`,
+`tools/sfx/handling.py`): cloth moves first, then the hands close on a rifle's
+sling and handguard, an SMG's lighter rattle, an LMG's belt and pack, a pistol out
+of its holster, or a launcher's tube on the shoulder. Turning a gun over and
+reaching for a magazine are recordings too (`tools/sound_design/handling.scd`). An
+inspect also plays the gun's own parts where the animation works
 them (`weapon_clips::inspect_beats`): the magazine checked and seated, the bolt
-let go, the pump or bolt cracked, 8 dB quieter than in a reload. They sit 2 to 3
-dB lower than the synthesized ones did. Nobody had listened to them when they
-merged.
+let go, the pump or bolt cracked, 8 dB quieter than in a reload.
 
 Aiming in and out is recorded (`tools/sound_design/aim.scd`): a jacket sleeve
 moving and a rifle settling into the hands, six takes each way. Up, the hands
@@ -434,13 +447,13 @@ first and the cloth is darker. They sit about 4 dB lower than the synthesized
 ones did, because a ranked player aims every few seconds and has to hear steps
 through it. Nobody had listened to them when they merged.
 
-The knife is recorded (`tools/sound_design/knife.scd`). The swing is a thin rod
-whipped through the air over an arm's heavier whoosh; the strike is a blow to a
-body, a blade going into something wet, and the crisp front of a real knife
-cutting. Nobody had listened to them when they merged.
+The knife (`tools/sfx/body.py`): the swing is air torn by something thin and fast
+over an arm's heavier whoosh; the strike is a blow to a body with a blade going
+in and a wet end.
 
 Other players' hands are heard too, from the same recordings at their position,
-on the WeaponFoley bus, out to 16 m (`RELOAD_RANGE`):
+on the WeaponFoley bus, out to 16 m (`RELOAD_RANGE`), no louder than the same player's
+steps (`HANDLING_DB`):
 
 - **Reloads:** magazine out at 20%, in at 69%, and the bolt release at 82% after
   an empty one; a pump gun's pump and shell at 0 and 50%
@@ -478,7 +491,7 @@ enemy steps stand out. Measured in game, sprinting on concrete: an enemy 5 m awa
 | Movement sound | Heard to |
 | --- | --- |
 | Landing after 0.25 s in the air (louder the faster the fall) | 32 m |
-| Slide scrape (-9 dB) | 28 m |
+| Slide scrape (-3 dB) | 28 m |
 | Mantle | 20 m |
 | Jump push-off | a walk's range |
 | Ladder rung, every 0.3 m climbed, 2 dB over a walking step | a walk's range |
@@ -493,63 +506,74 @@ judged from the hit triangle's material name (`gravel_0`, `planks_1`,
 `tread_plate_0`), so maps and props sound right without hand tagging. A sprinting soldier's kit
 rattles under every stride.
 
-### Where the steps come from
+### What a step is made of
 
-Every footstep is a real boot on a real surface. All but metal are built by
-`tools/build_steps_and_hits.py` from CC0 Freesound recordings (fetched by a
-pinned SHA-256): it finds each step in a recording (a heel and toe less than
-0.22 s apart stay one step), keeps the cleanest and most typical ones, shared
-across a surface's recordings, and cleans, EQs, compresses, and levels each.
-Modern Call of Duty is the reference: a step is the boot's weight under the
-surface's texture, dry and close, never a click.
+Modern Call of Duty is the reference: its boots land in three parts within 90 ms,
+the heel's weight, the surface breaking under the sole, and the toe after it. So do
+these (`tools/sfx/steps.py`), eight takes for each surface, all real boots.
+`tools/step_finder.py` finds every step in a recording and keeps the cleanest and
+most typical; the design then puts the heel, the surface, and the toe each in its
+own band.
 
-| Set | Takes | From |
+The part you read is the surface: which floor, and which way. It has to sit in 1 to
+5 kHz, where a headset places a sound, and the old sets mostly did not. Their
+weight was right and their middle was missing, so a step under gunfire was a thud
+with no direction:
+
+| Surface | Middle of the spectrum, before | After |
 | --- | --- | --- |
-| concrete | 8 | Shoes and cloth on concrete (a one-shot pack, step then cloth) |
-| metal | 8 | A ship's deck for weight, a boot's heel and grit, and the ring of real steel stairs and plate, layered in SuperCollider (below) |
-| wood | 8 | Boots on wooden floors and planks |
-| gravel, grass, dirt, tile | 8 each | Mountain and hiking boots on each |
-| carpet | 8 | Foley steps on carpet |
-| `player/step_gear` | 6 | A rifle rattled, harness straps, a carabiner |
-| `player/step_cloth` | 6 | Denim and cloth step foley |
+| metal | 665 Hz | 1360 Hz |
+| wood | 294 Hz | 1200 Hz |
+| tile | 465 Hz | 1740 Hz |
+| carpet | 238 Hz | 1160 Hz |
+| dirt | 1118 Hz | 2030 Hz |
+| grass | 798 Hz | 3300 Hz |
 
-Each take is high-passed, run through a spectral gate against its own
-recording's floor and a downward expander, EQ'd for weight (about 140 Hz) and
-heel click, compressed, softly clipped 4 dB so a sharp heel does not poke out,
-faded, and set to its set's loudness (measured padded to 0.5 s): concrete,
-wood -25 LUFS, metal -24, gravel and tile -25.5, dirt -26, grass -27, carpet
--29. These sit about 3 dB over the clicks they replaced.
+The weight is short, so ten people sprinting do not become rumble. The same tool
+makes `player/step_gear` (a rifle on its sling, straps, buckles) and
+`player/step_cloth`, which carry a sprint.
 
-Metal is every stair and catwalk on Breakwater, so it is the step that says
-someone is changing floors. The deck recording alone had 79% of its energy
-under 120 Hz, where a step cannot be placed. The layered set has 32%, and in
-the 1 to 8 kHz band that carries direction it is 10 dB louder at the same
-overall loudness, level with concrete.
+## Designing a sound (`tools/build_sfx.py`)
 
-## Sounds designed in SuperCollider
+Every sound that is not a gunshot, a voice, or one of the few below is a design in
+`tools/sfx/`: Python that cuts slices of pinned CC0 recordings, shapes them, and
+layers them. It needs nothing but Python.
 
-`tools/build_sound_design.py` builds the sounds that need several recordings
-shaped into one: the frag from pin to blast, boots on steel, the weapon going
-down as you sprint, and your breath, winded, hurt, or held. The designs are
-SuperCollider code in `tools/sound_design/`: `<name>.scd` says what each sound is
-made of, `<name>.toml` which recordings it cuts from and how its takes are
-finished, and `engine.scd` renders it offline. A design only cuts, filters,
-layers, compresses, and convolves real CC0 recordings; nothing is synthesized.
-Each stands alone, so one can be reverted without the others.
-
-    uv run tools/build_sound_design.py build [--only metal,pin]
-    uv run tools/build_sound_design.py report [--old DIR]
-    uv run tools/build_sound_design.py preview OUT_DIR --old DIR
+    uv run tools/build_sfx.py list
+    uv run tools/build_sfx.py build [--only ui/hit,player/slide]
+    uv run tools/build_sfx.py report [--only ...] [--old DIR]
     godot --headless --path godot --import
 
-It needs SuperCollider 3.13 (`sclang`, `scsynth`) and, for `preview`, ffmpeg; no
-display or sound card. The tool fetches every recording by a pinned SHA-256,
-then trims and levels each take. It refuses a set that clips, has a DC offset,
-starts or ends on a click, varies in loudness between takes, or has two takes
-too alike. `DIR` is an older copy of `godot/assets/audio` to compare with.
+| Module | What it makes |
+| --- | --- |
+| `feedback.py` | Hit, heavy hit, headshot, kill, headshot kill |
+| `handling.py` | Reloads, bolts, pumps, draws, holsters, a grenade's pin |
+| `steps.py` | Footsteps, kit, cloth |
+| `body.py` | Slide, landing, being shot, dying, a round into a body, the knife, brass |
+| `blasts.py` | The frag near, indoors, and far; the flashbang; bounces; the charge |
+| `bullets.py` | Impacts by surface, cracks, whizzes, ricochets |
+| `match.py` | Stings, objective calls, countdowns, medals, menus |
+| `town.py` | The town's beds and what moves in it |
 
-These sets were judged by measurement; nobody had listened to them when they
-merged.
+`engine.py` is the kit they share: `cut` a recording, `drive` it into a soft clip,
+`decay` or `swell` it, `squeeze`, `tilt`, put it in a real room (`roomy`), `mix`
+with offsets and levels. `sources.toml` pins every recording by SHA-256. Synthesis
+is for stings, menus, and a small layer under a marker or a blow (a low swing, a
+short struck ring); everything with a body in the world is a recording.
+
+`@sound` says how a set is finished: its loudness, its peak, how long it may be.
+The tool trims and levels each take and refuses a set that clips, has a DC offset,
+starts late, ends on a click, varies between takes, or has two takes too alike. A
+seed fixes every random choice, so a build gives the same sound twice.
+
+A few sounds are SuperCollider designs in `tools/sound_design/`
+(`tools/build_sound_design.py build`, SuperCollider 3.13): a gun's action under its
+shots (`mech`), its last rounds (`low_mag`), aiming (`aim`), turning a gun over and
+its pouches (`handling`), breath, a grenade's spoon and a sprint's start (`close`), the
+smoke grenade, and the old maps' background (`beds`, `weather`).
+
+All of it was judged by measurement: spectrograms, the numbers of `report`, and
+the game's own mix (`audio_bench.py`). Nobody had listened to it when it merged.
 
 ## Bullets
 
@@ -577,38 +601,21 @@ hit, weapon)`; effects that want other players' tracers or impacts connect to it
   without that, a burst into steel 2 m away was 10 dB louder than the gun, and
   Effects, not Weapons, was the loudest thing in a match.
 
-The cracks are real bullets (`tools/sound_design/crack.scd`): eight rounds from
-an AR-15, an SKS, a Mosin-Nagant and a Tikka, heard from down the range, where
-the shock reaches the microphone 11 to 32 ms before the gun does and can be cut
-out alone. A steel whip's crack, a sonic boom of its own, fills the 15 ms after
-it, and the woods answering another whip end it. Its onset, which is what places
-it, is as loud as the synthesized one's in 1 to 8 kHz (-0.6 dB) and stronger above
-(+2.4 dB), and it costs steps under fire the same. Whizzes and ricochets are
-recordings
-(`tools/sound_design/bullets.scd`): a whip's tip passing a microphone with a
-fly-by or a fishing rod's edge on it, and real rifle ricochets with a closer
-one's strike on the front. Both fall in pitch as they go. Nobody had listened to
-them when they merged.
+A crack (`tools/sfx/bullets.py`) is the shock wave's snap, struck twice as the round
+passes, with torn air behind it. It is 4 dB louder at the same peak than the one it
+replaced. A whizz is a short tearing pass that falls in pitch, and a ricochet a
+strike and a whine going away.
 
-Metal, concrete, dirt, and wood impacts are recordings
-(`tools/sound_design/impacts.scd`): a snap a few milliseconds long, the body of
-what was hit, and what falls off it. Metal starts from real rounds into a
-shooting gallery's steel targets. Its ring sits about 15 dB under the strike, so
-a burst into a container is a row of hits and not one held note. Nobody had
-listened to these four when they merged.
+An impact in Call of Duty is dense for its size, and these are built the same way
+on every surface: a snap a few milliseconds long, a fist of the material (stone on
+stone, a plate struck, an axe into a board, a thump into turf), and what it
+knocked loose, all inside 150 ms with enough low end to feel solid. They carry 3
+to 6 dB more in their loudest 20 ms than before under the same ceiling. Metal's
+ring stays well under its strike, so a burst into a container is a row of hits and
+not one held note. Carpet is the softest and nothing falls off it.
 
-Tile, glass, grass, gravel, and carpet are recordings too
-(`tools/sound_design/surfaces.scd`), built the same way: ceramic smashed on the
-slab under it with shards skittering off, a hammer through glass with pieces
-landing, a thump into turf with stalks tearing, stones knocked into stones with
-a spray coming down, and a rug beaten on a hard floor. Carpet is 3 dB softer
-than the rest and nothing falls off it. Nobody had listened to these five when
-they merged.
-
-The flesh set is real:
-`tools/build_steps_and_hits.py` layers a punch's slap, a fist into dough (the
-wet part), and a low punch's thud, lined up on their onsets, into a short thwack
-(-22 LUFS).
+A round into a body (`impacts/flesh`, eight takes) is a slap, a punch's thud, and a
+wet end, short enough for a burst to stay a row of hits.
 
 ## Room sound, occlusion, and direction
 
@@ -678,13 +685,11 @@ can give each space its own response in the same files' place.
   beats cut from the owner's recorded heartbeat and taken down to a thump
   (under 110 Hz, with a knock at 180 to 400 Hz) by `tools/build_voice_lines.py`,
   so it never covers a step's click (1 to 8 kHz);
-- being hit, at -10 dB (-14 dB for a hard landing): a heavy kick into a body,
-  a punch's slap on top, and a fist into dough under it, layered from real
-  recordings by `tools/build_steps_and_hits.py`, cut to 0.18 s and softly
-  clipped so it lands as one tight punch with no boom or ring (-18 LUFS);
-- death: cloth as the knees give, a body and a full pack hitting the floor
-  0.3 s later, then an arm or a leg, then the rifle; four different falls, all
-  recordings (`tools/sound_design/death.scd`);
+- being hit, at -10 dB (-14 dB for a hard landing): a round's crack, a heavy blow
+  to a body, and a wet thud under it, driven until it lands as one punch in under
+  0.22 s with no boom or ring (`tools/sfx/body.py`);
+- death: the last round, the rifle dropping, and the body down after it; four
+  different falls;
 - a jump's push-off, hands on a ledge when mantling, or one hand on the
   cover when vaulting; a jump also grunts (the voice's "huh", on the Voice
   bus, 6 dB under the push-off), unless it grunted in the last 3 s, so
@@ -700,42 +705,69 @@ the reverse as it comes back up. Tapping sprint plays neither. Other players' sp
 kit rattle, and their jumps, landings, mantles, vaults, and sprint ends the
 same sounds, at their position (`footsteps::Foley`).
 
-### Movement sounds (`tools/build_movement_audio.py`)
+### Movement sounds
 
-The jump, landing, mantle, vault, and sprint-out are real recordings, built
-the way gunshots are (`tools/build_gun_spaces.py`): CC0 recordings from
-Freesound, fetched by pinned hash, cut, layered, and processed in code
-(band limits, shelves, compression, a look-ahead limiter, loudness), never
-synthesized. Each is several takes, so repeats vary. The reference is modern
-Call of Duty (Modern Warfare 2019 onward):
+A landing (`tools/sfx/body.py`) is both boots, 25 ms apart, grit under them,
+and the kit dropping after. A slide is Call of Duty's
+loudest movement, and it was three quarters of a second of soft snow crunch: now it is
+the drop onto the hip, a long dirty scrape that slows as you do, and the kit settling,
+four takes of it, at -3 dB (it was -9).
+
+The rest is `tools/build_movement_audio.py`'s. The jump, mantle, vault, and
+sprint-out are real recordings, built the way gunshots are
+(`tools/build_gun_spaces.py`): CC0 recordings from Freesound, fetched by pinned
+hash, cut, layered, and processed in code (band limits, shelves, compression, a
+look-ahead limiter, loudness), never synthesized. Each is several takes, so
+repeats vary. The reference is modern Call of Duty (Modern Warfare 2019 onward):
 
 | Sound | Files | What it is |
 | --- | --- | --- |
 | Jump | `player/jump_1..4` | Boots scuffing off rock as they push off, a rifle's kit jostling 50 ms later, a nylon jacket's swish. 0.26 s, short and dry. |
-| Landing | `player/land_1..4` | Boots landing on rock, a heavy boot thump under them, the rifle's hardware clanking and the kit rattling just after. |
 | Mantle | `player/mantle_1..3` | Two hands slapping a wall 65-100 ms apart, then a body and boots scraping up onto a concrete roof, jacket and kit. |
 | Vault | `player/vault_1..3` | One hand planted, the jacket swishing as the body swings over, a boot scuff on the top, kit. 0.33 s, as quick as the vault. |
 | Sprint out | `foley/sprint_out_1..4` | The jacket settling and an AR-15's hardware clacking as the weapon comes back into the hands. |
 
-The recordings, by Freesound id: Nox_Sound's mountain boots jumping and
-landing on rock (558477), magnuswaker's dropped heavy boots (614064),
-Juandamb's hands on a wall (430599), modusmogulus's ledge climb (812599),
-IENBA's nylon jacket (658410), a rifle being moved and rattled (719241), and
-jackthemurray's AR-15 hardware (393732). The tool uses each sound's
+The recordings, by Freesound id: Nox_Sound's mountain boots jumping and landing on
+rock (558477), Juandamb's hands on a wall (430599), modusmogulus's ledge climb
+(812599), IENBA's nylon jacket (658410), a rifle being moved and rattled (719241),
+and jackthemurray's AR-15 hardware (393732). The tool uses each sound's
 high-quality preview (no account needed); with Freesound's original files
-downloaded, `--originals DIR` builds from those instead, on the same
-timeline. `build_movement_audio.py preview OUT.mp3 --old DIR` writes a
-listening clip with the old and new takes at the same loudness.
+downloaded, `--originals DIR` builds from those instead, on the same timeline.
+`build_movement_audio.py preview OUT.mp3 --old DIR` writes a listening clip with
+the old and new takes at the same loudness.
 
-The HUD (`godot/scripts/hud.gd`) plays a dry tick for a hit, a struck-helmet
-ring for a headshot, and a thump with a short ding for a kill; a headshot kill
-plays the ring under the kill, so neither is lost. Medals chime
-(`score_feed.gd`). `tools/build_world_audio.py player` synthesizes the markers.
+### Hits and kills
+
+The HUD (`godot/scripts/hud.gd`, `marker_for`) answers every round you land, on
+UI (`tools/sfx/feedback.py`):
+
+| Marker | When | What it is |
+| --- | --- | --- |
+| `hit` | a body hit | A crack and a thwack, and a smaller tick 34 ms after: Call of Duty's marker is two strikes, and that is what the ear knows it by. 0.13 s. |
+| `hit_heavy` | a DM-7 or M40 round that did not kill | The same, lower and longer, a plate struck. |
+| `hit_head` | a headshot | The strike with a bright, short helmet ring over it. |
+| `kill` | a kill | Longer, heavier, and in two blows: the round, and 72 ms later the weight dropping, with a short metal ding on it. |
+| `kill_head` | a headshot kill | The kill, with the helmet's ring over both blows. |
+
+A kill has a voice of its own (`_kill_sound`), so a hit on someone else never cuts
+it short. They have to be heard while your own gun is emptying. In its clearest third of an octave, how far each stands over an M4 held
+down, at the worst tenth of moments for every take (offline, both through the same
+mix, before the last pass gave them more edge):
+
+| | Before | After |
+| --- | --- | --- |
+| Hit, by take | -24 to 0 dB | -4 to +5 dB |
+| Kill, by take | -6 to +7 dB | +7 to +11 dB |
+
+Two takes in five used to vanish under your own fire. Recorded in the game (`audio_bench.py`, `own_hits_under_fire`), counting only what
+a laptop's speakers play (above 600 Hz), a hit now stands 4 to 7 dB over the held
+M4, a headshot 10 to 11, and a kill 6 to 10. Loud guns stay loud; the markers live
+between 2 and 5 kHz, where a rifle leaves room.
 
 ## Equipment and the training sentry
 
 A frag is heard from pin to blast, layered from real recordings
-(`tools/build_sound_design.py`, above):
+(`tools/sfx/blasts.py`; the spoon is `tools/sound_design/close.scd`):
 
 - **Pin and spoon** (`foley/pin`, `foley/spoon`): your own hands, on the frames
   the throw clip pulls the ring and lets the lever go, for every thrown grenade
@@ -745,21 +777,20 @@ A frag is heard from pin to blast, layered from real recordings
   by 28 m. The client judges them from the path it draws
   (`grenade_view::bounce_speed`), so nothing is sent for them.
 - **The blast** (`frag_blast.gd`): `frag_close` outdoors, `frag_indoor` (the
-  same layers in a measured brick chamber) when it goes off in a room. It loses
+  same layers in a measured brick chamber) when it goes off in a room. Call of
+  Duty's explosions are a short story, and so is this: a crack that stings, a dense
+  blast that fills the middle of the spectrum for a fifth of a second, a drop into
+  the low end, and half a second later the world coming back down as rubble and
+  grit. It loses
   5 dB per doubling of distance past 4 m, gives way to the distant takes
   (`ambience/explosion_far`) between 22 and 55 m, and arrives at the speed of
-  sound. The blast used to be the distant takes at every range, 3 dB apart
-  between 5 and 40 m, so it did not say how near it was; now those are 14 dB
-  apart. The distant takes are recordings too (`tools/sound_design/blasts.scd`):
-  a real blast with its top taken off, 4 kg of TNT under it, and a city and open
-  ground answering. They carry 9 dB more in 300 to 1000 Hz than the synthesized
-  rumble did, which is what says where a far blast was. Nobody had listened to
-  them when they merged.
+  sound, so how loud it is says how near it was. The distant takes are a thud and its roll
+  through the streets.
 
 A smoke grenade (`equipment/smoke_hiss`, `tools/sound_design/smoke.scd`) is a
 fire extinguisher's first burst, then an air hose dying away. Hiss covers steps,
 so it is kept dark and quiet. A flashbang (`equipment/flash_bang`,
-`tools/sound_design/blasts.scd`) is a firecracker's hard crack off concrete with a
+`tools/sfx/blasts.py`) is a hard crack off concrete with a
 bigger charge's shove under it, shorter and brighter than a frag. Scavenger
 pickups play
 the pouch sound.
@@ -781,7 +812,7 @@ found by the prop scene they came from, so a map gets them without placing any.
 Outdoors, every 7 to 18 s, a wind gust sweeps across or metal creaks 10 to 25 m
 away.
 
-All of it is recorded (`tools/sound_design/beds.scd`, `weather.scd`):
+That is `day`, recorded (`tools/sound_design/beds.scd`, `weather.scd`):
 
 | Sound | Recording | Length |
 | --- | --- | --- |
@@ -802,6 +833,8 @@ Nobody had listened to them when they merged.
 | --- | --- | --- |
 | Testing Area | `day` | yes |
 | Breakwater | `harbour`, in the rain | no |
+
+A map that is somewhere else picks a preset ([below](#the-town-and-how-a-map-picks-it)).
 
 `distant_battle` plays a fight far beyond the map on one voice, 250 to 400 m
 out: bursts of the game's own guns' `far` recordings. Multiplayer maps leave it
@@ -868,52 +901,107 @@ left out. The game takes a further 8 dB off the Ambience bus on an enemy's step.
 
 Nobody had listened to any of it when it merged.
 
+### The town, and how a map picks it
+
+`town` is a border market town just after everyone left, late in the afternoon
+(`tools/sfx/town.py`; `TOWN` in `ambience.rs`): dry wind down the alleys, canvas and
+shutters moving in it, doves, dogs streets away, and a war over the hills. Call of
+Duty's maps have one place each and a fight beyond the edge of it. A map gets it with:
+
+1. `preset = "town"` on its `Soundscape`. That sets both beds and their levels, and
+   what moves: every 5 to 14 s a gust, canvas, a shutter, doves, dogs, artillery, or,
+   seldom, a helicopter.
+2. `bed` on the `ReverbZone`s that need their own air: `town_tile` in a tiled shop,
+   `town_courtyard` in a courtyard (an `outdoor` zone). A zone without one gets
+   `town_plaster`, the preset's bed indoors. Beds cross-fade as you walk through.
+3. `Marker3D`s in the groups `sound_radio` (heard to 18 m), `sound_awning` (14 m), and
+   `sound_flies` (5 m), each where that thing is.
+
+| Sound | What it is |
+| --- | --- |
+| `town` | The street's bed: wind down an alley, dry grass by the riverbed, cicadas far off, with a hole where steps live |
+| `town_plaster`, `town_tile`, `town_courtyard` | The same air from inside a room, a tiled shop, and a courtyard |
+| `town_canvas`, `town_shutter`, `town_awning` | Cloth and shutters in the wind |
+| `town_doves`, `town_dogs`, `town_flies`, `town_radio` | What is still there |
+| `town_artillery`, `town_helicopter` | The war, 250 to 400 m out |
+
+The rule above holds: none of it may pass for a step, a gun, or a cue. The beds sit
+under 1 kHz, what bangs is far off and soft at the front, and artillery is a roll
+with no crack, where a real grenade always has one. `distant_battle` still adds far
+gunfire on top; leave it off on a multiplayer map.
+
 ### Stings and calls
 
-What happens in a match reaches sound through `MatchCalls`' signals: every
-call, countdown number, start, and result, as it lands on the screen
-([modes.md](modes.md#calls-across-modes)).
+`MatchStings` (`godot/scripts/net/match_stings.gd`, on UI) says what the match says
+without words. It is one family in one key, so a player learns it like a language
+(`tools/sfx/match.py`; real brass, drums, and struck steel played as notes):
 
-`MatchStings` (`godot/scripts/net/match_stings.gd`, on UI) plays short drum,
-riser, and brass cues: when a match goes live, its result (win, loss, draw), a
-warning at 30 seconds left (captioned when Subtitles is on), and in Search and
-Destroy each round's start and result. Halftime (Domination)
-gets two drum hits under a held open fifth (`tools/build_world_audio.py mode-stings`). Hardpoint's zone moves and
-Domination's flag calls play a two-tone radio chirp (`ui/hardpoint_call.ogg`;
-both pitch it down for bad news). In Hardpoint it is high when your team takes
-the zone, low when the enemy takes it or you lose it, doubled when it is
-contested, and plain when it moves, so the state is heard without looking up.
-For 4 s after any call the zone changing hands is written but not heard: a fight
-over the hill flips it every couple of seconds (45 chirps in 105 s of a bot
-match), and the call that the hill is moving has to stand out.
+- **ours** climbs a fourth onto D; **theirs** falls away from it; **contested**
+  rocks between D and E flat; **news** is one D;
+- the bigger the moment, the more joins in: steel alone for a menu, steel and a drum
+  for a call, brass for a round, everyone for the match;
+- each opens on a strike inside 10 ms and has its pitch above 250 Hz, where laptop
+  speakers play and gunfire does not cover. The old stings' middle was at 110 to
+  200 Hz; these are at 560 to 1060.
+
+| When | Sound |
+| --- | --- |
+| The last 5 s before a match or a round goes live | `count` each second, `count_last` on the last |
+| A match goes live; its result | `match_start`; `win`, `loss`, `draw` |
+| A later Search and Destroy round goes live; any round's result | `round_start`; `round_win`, `round_loss` |
+| Halftime | `halftime` |
+| 30 s left (captioned when Subtitles is on), then the last 10 | `time_warning`, then `clock` each second |
+| The hill or a flag is taken by us, by them, or lost | `objective_ours`, `objective_theirs`, `objective_lost` |
+| The hill is contested; a new one; it is about to move | `objective_contested`, `objective_new`, `objective_note` |
+| The bomb is planted; dropped or picked up; yours | `charge_planted`; `objective_note`; `objective_new` |
+| We take or lose the lead; match point or last alive | `lead`, `lead_lost`; `match_point` |
+| The intro, and the report after a match | `intro` (its drop is at 3.05 s), `report` |
+
+All of it but two moments comes from `MatchCalls`' signals
+([modes.md](modes.md#calls-across-modes)): every call, countdown number, start, and
+result, as it lands on the screen, so a sound is always on its picture (`CALLS` maps
+a call's name to its sound). A Search and Destroy round's result and the last ten
+seconds' clock have no signal and are read from the client. Big stings, calls, and
+ticks each have a voice, so a tick never cuts a result off.
+
+For 4 s after any call the hill changing hands is shown but not heard
+(`HOLDER_QUIET`): a fight over it flips it every couple of seconds (45 calls in 105 s
+of a bot match), and the call that the hill is moving has to stand out.
 Command speaks over the squad radio as well; see below.
+
+Medals (`score_feed.gd`) chime: `medal`, `medal_multi` for a double kill and up, and
+`medal_streak` for a streak, each a step bigger.
+
+### Menus
+
+Every button in every menu sounds because it is a button: the `MenuSounds` autoload
+(`godot/scripts/ui/menu_sounds.gd`) hears each one as it enters the tree. Moving onto
+an item ticks (`hover`), choosing it throws a switch (`click`), going back lets the
+switch go (`back`), and taking a class or an item puts a gun in your hands (`equip`).
+A menu opening on its first item is silent. A button with meta `sound` names its own,
+or none (`&""`).
 
 During a killcam the live players are muted; the replayed bodies make the
 sounds.
 
-Search and Destroy's charge (`scripts/net/snd_view.gd`, synthesized by
-`tools/build_world_audio.py charge`): a tense sting when it is planted (two
-drum hits under an unresolved brass cluster, the charge's beep on top, which is
-what stands over a firefight); its
-beep from where it stands, a dry 2.6 kHz piezo chirp every second, then faster
-as the fuse runs down (the fuse left divided by 25 s, between 1 s and 0.12 s,
-as Call of Duty's bomb ticks faster to the end), heard by everyone within
-45 m on the Effects bus; and a close explosion when it goes off, heard across
-the map, over the frag's blast. A
-defuse has no sting of its own: it ends the round, whose sting plays.
+Search and Destroy's charge (`scripts/net/snd_view.gd`): a tense sting when it is
+planted, a strike with a two-note alarm on it, which is what stands over a
+firefight; its beep from where it stands (`tools/build_world_audio.py`), a dry 2.6
+kHz piezo chirp every second, then faster as the fuse runs down (the fuse left
+divided by 25 s, between 1 s and 0.12 s, as Call of Duty's bomb ticks faster to
+the end), heard by everyone within 45 m on the Effects bus; and a close explosion
+when it goes off, heard across the map, over the frag's blast. A defuse has no
+sting of its own: it ends the round, whose sting plays.
 
-The explosion is recorded (`tools/sound_design/charge.scd`), from the same
-charges as the frag's blast but slowed, lower, and longer: a 4 kg TNT charge's
-crack, a close boom and a second charge under it, their roar rolling off for two
-seconds, and rubble, stones, and grit landing after. `snd_view.gd` plays
-`world/charge_explosion_indoor.ogg` instead when the charge goes off inside an
+The explosion (`tools/sfx/blasts.py`) is the frag's, slowed, lower, and longer, with
+a second charge under it and rubble, stones, and grit landing after. `snd_view.gd`
+plays `world/charge_explosion_indoor.ogg` instead when the charge goes off inside an
 indoor reverb zone (`explosion_at`: the smallest zone around the point, and only
-an enclosed one, by `ReverbZone.is_indoor`, as `acoustics::is_indoors_at`
+an enclosed one, by `ReverbZone.is_indoor`, as `acoustics::place_at`
 decides): the same blast with the [real room](#indoor-rooms-a-real-impulse-response)
-answering in place of most of the open-air roar, and as loud (within 0.1 LU, 400 ms
-momentary). A listener in that room also gets the Effects bus's own reverb on
-top; one outside, through the door, still hears the room. Nobody had listened to
-either when they merged.
+answering in place of most of the open-air roar. A listener in that room also gets
+the Effects bus's own reverb on top; one outside, through the door, still hears the
+room.
 
 ## Voice and battle chatter
 
@@ -990,7 +1078,8 @@ the fight until teammates that far went to the radio.
   draws the sum: a gunshot's layers, or a reload's beats against its animation.
 - `godot/tests/audio_bench.gd` plays one source at a time through the game's own
   mixer (an enemy's steps by distance, side, height, and through a wall, a
-  teammate's, your own, steps under your own fire, shots, handling, a frag; and,
+  teammate's, your own, steps under your own fire, shots, handling, a frag, your
+  own reloads, slide, and jump, hit markers alone and under your fire; and,
   when asked with `--only gun_,mine_`, every gun at eight ranges) and
   records every bus; `tools/audio_bench.py bench DIR [--against OLD]` turns that
   into levels, brightness, and left-right balance, against another build's.
@@ -1004,8 +1093,7 @@ the fight until teammates that far went to the radio.
   of the Weapons compressor and the limiter), several builds back to back, with
   loudness numbers. `--space walls|small|hall` renders a four-space gun's other
   tails.
-- `tools/build_steps_and_hits.py preview OUT --old DIR` renders listening clips
-  of the footsteps (walking, then sprinting with the kit, at the game's stride,
-  levels, and random pitch), being shot, and rounds into a body, old then new.
+- `tools/build_sfx.py report --old DIR` measures every set against an older copy of
+  `godot/assets/audio`: loudness, peak, length, brightness, and spread.
 - `godot/tests/weapon_foley_test.gd` writes every foley event with its time when
   `FOLEY_TRACE` names a file.
