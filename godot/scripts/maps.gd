@@ -21,6 +21,13 @@ const MAPS := {
 		"scene": "res://scenes/breakwater.tscn",
 		"picture": "res://assets/ui/maps/breakwater.jpg",
 	},
+	"playland":
+	{
+		"name": "Playland",
+		"place": "Roller coaster park",
+		"scene": "res://scenes/playland.tscn",
+		"picture": "res://assets/ui/maps/playland.jpg",
+	},
 	"arena":
 	{
 		"name": "Testing Area",

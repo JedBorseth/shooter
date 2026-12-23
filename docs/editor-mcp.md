@@ -87,3 +87,7 @@ look, render with the game's capture scripts instead
   machine.
 - Opening the editor may rewrite `godot/project.godot` in its own format; do
   not commit that unless it is the point of the change.
+
+## Notes on a map
+
+To say what should change on a map, open its scene in the editor, turn on **Add notes** above the 3D view (`godot/addons/map_notes`), click the spot, and type. Click a pin to edit or delete it. Each note is saved at once with its place, the camera, and a picture of the view to `map_notes/<scene>.json` at the top of the repository, which git ignores; an agent reads them from there. The pins are not part of the scene.

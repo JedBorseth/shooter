@@ -17,3 +17,6 @@ tools/map_blockout/*_out/
 
 # The editor MCP bridge's dependencies (tools/godot-mcp/run.sh installs them).
 tools/godot-mcp/node_modules/
+
+# Notes pinned on a map in the editor (godot/addons/map_notes).
+map_notes/

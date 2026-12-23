@@ -112,6 +112,42 @@ const MAPS := {
 		},
 		"flare": 1.0,
 	},
+	# Playland: clear midday in a park painted to be seen. The sun is hard and
+	# a little warm, the sky fills the shade, and the paint keeps its colour in
+	# both. The air is clean: only the far shore of the lake is softened.
+	"res://scenes/playland.tscn":
+	{
+		"env":
+		{
+			"tonemap_mode": Environment.TONE_MAPPER_ACES,
+			"tonemap_white": 8.0,
+			"tonemap_exposure": 0.72,
+			"ambient_light_energy": 2.1,
+			"ssao_radius": 0.7,
+			"ssao_intensity": 2.4,
+			"ssao_power": 1.8,
+			"ssao_detail": 1.4,
+			"ssao_light_affect": 0.12,
+			# The grade below replaces these.
+			"adjustment_contrast": 1.0,
+			"adjustment_saturation": 1.0,
+		},
+		"sun": {"light_energy": 2.6},
+		"exposure": {"reference": 1.0, "darker": 0.4, "brighter": 0.7},
+		"grade":
+		{
+			"contrast": 1.12,
+			"highlight_contrast": 1.05,
+			"pivot": 0.45,
+			"saturation": 1.08,
+			"shadows": Color(0.95, 0.99, 1.05),
+			"highlights": Color(1.03, 1.0, 0.96),
+			"balance": 0.5,
+			"toe": 0.08,
+			"lift": 0.3,
+		},
+		"flare": 1.0,
+	},
 	# Breakwater: a late morning of steady rain off the sea. The shade is
 	# the sky's, cool and blue, and a low warm sun gets through a break in the
 	# cloud; wet ground mirrors both, and the lamps indoors are warm. Haze takes
