@@ -47,13 +47,26 @@ func _title_navigation() -> void:
 	await _tilt(-1.0)
 	await _tilt(0.0)
 	_check(_focused() == _card("hardpoint"), "the stick moves up too")
-	# Every control on the page can be reached: down the cards to the
-	# difficulty in use, along it, and down again to the links.
+	# Every control on the page can be reached: down the cards to the map in
+	# use, along it, down to the difficulty in use, along it, and down again to
+	# the links.
 	var settings := root.get_node("Settings")
 	var skill: int = settings.get("bot_skill")
+	var maps: Array = current_scene.get("maps").values()
 	for i in 3:
 		await _press(JOY_BUTTON_DPAD_DOWN)
-	_check(_focused() == _skill(skill), "down from the last mode reaches the difficulty in use")
+	_check(
+		_focused() == current_scene.get("maps")[settings.get("map_choice")],
+		"down from the last mode reaches the map in use"
+	)
+	(maps[0] as Control).grab_focus()
+	for i in range(1, maps.size()):
+		await _press(JOY_BUTTON_DPAD_RIGHT)
+		_check(_focused() == maps[i], "right along the row reaches %s" % maps[i].name)
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	_check(_focused() == maps.back(), "and stops at its end")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() == _skill(skill), "down from the map reaches the difficulty in use")
 	_skill(0).grab_focus()
 	for i: int in [1, 2]:
 		await _press(JOY_BUTTON_DPAD_RIGHT)
