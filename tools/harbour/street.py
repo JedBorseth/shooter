@@ -9,10 +9,13 @@ where the shells fell (plan.CRATERS).
 
 from __future__ import annotations
 
+import json
 import math
 import random
+from pathlib import Path
 
 from .containers import Local
+from .harbour_office import lathe
 from .kit import Face, pavement, pitched_roof, rubble
 from .plan import COLLIDERS, CRATERS, OIL, PARTS, PI, STREET, WALK, blocker, clip, cyl, deco, light, oriented, shaded, stain, tube
 from .terrain import _dirt
@@ -337,13 +340,15 @@ def brick_kiln():
 
 # --- The memorial ------------------------------------------------------------------------
 def memorial():
-    """To the men lost at sea: a granite block of names, and on it a man in
-    oilskins with a line over his shoulder, looking out past the pier."""
+    """To Bernard, the harbour's cat: a granite block with his name, and on it
+    the tom himself in bronze, looking down the street he kept. People still
+    leave him a herring."""
     cx, cz, r = 3.75, 29.8, 0.74  # r: half the block's width
     for q, y1 in ((r + 0.26, 0.18), (r + 0.17, 0.36)):
         clip(cx - q, cx + q, STREET, y1, cz - q, cz + q, sight=False)
     clip(cx - r - 0.05, cx + r + 0.05, 0.36, 2.2, cz - r - 0.05, cz + r + 0.05)
-    clip(cx - 0.45, cx + 0.45, 2.2, 3.9, cz - 0.4, cz + 0.4)
+    clip(cx - 0.45, cx + 0.65, 2.2, 3.4, cz - 0.42, cz + 0.42)
+    clip(cx - 0.4, cx + 0.15, 3.4, 4.1, cz - 0.24, cz + 0.24)
     for q, y0, y1 in ((r + 0.26, 0.0, 0.18), (r + 0.17, 0.18, 0.36)):
         n = 3
         for i in range(n):  # steps in three stones a side
@@ -354,24 +359,24 @@ def memorial():
                 b0, b1 = cz - q + 2 * q * j / n, cz - q + 2 * q * (j + 1) / n
                 deco(a0 + 0.004, a1 - 0.004, y0, y1, b0 + 0.004, b1 - 0.004, GRANITE, bevel=0.02)
     for q, y0, y1, look, bv in ((r + 0.1, 0.36, 0.62, GRANITE, 0.03), (r, 0.62, 1.92, STONE, 0.02), (r + 0.05, 1.92, 2.0, GRANITE, 0.02),
-                                (r + 0.12, 2.0, 2.16, GRANITE, 0.04), (r - 0.2, 2.16, 2.3, GRANITE, 0.03)):
+                                (r + 0.12, 2.0, 2.16, GRANITE, 0.04), (r - 0.08, 2.16, 2.3, GRANITE, 0.03)):
         deco(cx - q, cx + q, y0, y1, cz - q, cz + q, look, bevel=bv)
-    names = {"N": ("LOST AT SEA", ("J. PRYDE", "A. TAIT", "O. HARKER")),
-             "S": ("1911  1934", ("R. MARLOW", "T. PRYDE"))}
+    names = {"W": ("BERNARD", ("HARBOUR CAT", "1921  1938")),
+             "E": ("BERNARD", ("HE NEVER PAID", "FOR A FISH"))}
     for f, key, a in ((Face("x", cz - r, -1), "N", cx), (Face("x", cz + r, 1), "S", cx), (Face("z", cx - r, -1), "W", cz), (Face("z", cx + r, 1), "E", cz)):
         f.box(a - r + 0.14, a + r - 0.14, 0.76, 1.78, 0.0, 0.025, GRANITE, bevel=0.012, detail=False)
         if key in names:
             head, rows = names[key]
-            f.text(head, a, 1.6, 0.036, 0.12, "paint_yellow", depth=0.0)
+            f.text(head, a, 1.5, 0.036, 0.24, "paint_yellow", depth=0.0)
             for i, row in enumerate(rows):
-                f.text(row, a, 1.36 - i * 0.2, 0.036, 0.11, "paint_cream", depth=0.0, detail=True)
+                f.text(row, a, 1.2 - i * 0.22, 0.036, 0.13, "paint_cream", depth=0.0)
         else:  # an anchor and cable in relief on the other two
             for pts, w in (([(a, 0.9, 0.04), (a, 1.62, 0.04)], 0.035), ([(a - 0.22, 1.5, 0.04), (a + 0.22, 1.5, 0.04)], 0.028),
                            ([(a - 0.36, 1.12, 0.04), (a - 0.27, 0.95, 0.04), (a, 0.86, 0.04), (a + 0.27, 0.95, 0.04), (a + 0.36, 1.12, 0.04)], 0.04),
                            ([(a + 0.08 * math.cos(PI * k / 5), 1.68 + 0.06 * math.sin(PI * k / 5), 0.04) for k in range(11)], 0.018),
                            ([(a + 0.08, 1.66, 0.05), (a + 0.3, 1.36, 0.06), (a - 0.1, 1.22, 0.075), (a + 0.12, 1.0, 0.075), (a + 0.5, 0.9, 0.05)], 0.018)):
                 f.tube(pts, w, STONE, sides=7, detail=False)
-    fisherman(cx, 2.3, cz)
+    bernard(cx, 2.3, cz, -PI / 2)
     # Shrapnel: one corner knocked off the block, scars across the names, the pieces on the steps.
     rng = random.Random(8)
     for _ in range(22):
@@ -383,47 +388,50 @@ def memorial():
     for k in range(7):
         x, z, w = cx - r - 0.3 - rng.uniform(0.0, 0.5), cz - r - 0.25 - rng.uniform(-0.3, 0.45), rng.uniform(0.04, 0.12)
         PARTS.append({"kind": "hull", "look": GRANITE if k % 2 else STONE, "detail": True, "points": [(x + w * rng.uniform(-1, 1), w * rng.uniform(0, 1.2), z + w * rng.uniform(-1, 1)) for _ in range(7)]})
-    # Wreaths: leaves round a hoop, a ribbon; one still fresh.
-    for (x, y, z, lean), look, card in (((cx - 0.36, 0.66, cz - r - 0.12, 0.3), "paint_green", "paint_red"), ((cx + 0.36, 0.62, cz - r - 0.16, 0.36), "goods_green", "paint_cream"), ((cx + 0.05, 0.64, cz + r + 0.14, -0.3), "rope_tan", "paint_navy")):
-        s = -1 if lean > 0 else 1
-        for i in range(22):
-            t = 2 * PI * i / 22 + rng.uniform(-0.1, 0.1)
-            w = 0.21 + rng.uniform(-0.035, 0.035)
-            p = (x + w * math.cos(t), y + w * math.sin(t) * 0.94, z - s * w * math.sin(t) * abs(lean))
-            q = (p[0] + 0.07 * math.cos(t + 0.9), p[1] + 0.07 * math.sin(t + 0.9), p[2] + s * 0.045)
-            PARTS.append({"kind": "hull", "look": look if i % 5 else card, "detail": True, "points": [p, q, (p[0] + 0.03 * math.sin(t), p[1] - 0.03 * math.cos(t), p[2] + s * 0.035), (p[0], p[1], p[2] + s * 0.03)]})
-        PARTS.append({"kind": "hull", "look": card, "detail": True, "points": [(x + u, y + v, z + s * 0.05 - s * v * abs(lean)) for u, v in ((-0.09, -0.12), (0.05, -0.2), (0.13, -0.12), (-0.02, -0.03))] + [(x, y - 0.1, z + s * 0.035)]})
+    # What people leave him: two herring on the step under his nose, and a saucer.
+    for x, z, yaw in ((cx - r - 0.21, cz - 0.24, 1.2), (cx - r - 0.2, cz - 0.06, 1.75)):
+        sculpture("herring", x, 0.365, z, yaw, lambda i: (0.27, 0.33, 0.38, 0.9, 0.5), roll=PI / 2)
+    lathe(cx - r - 0.2, cz + 0.27, [(0.05, 0.362), (0.055, 0.372), (0.1, 0.39), (0.112, 0.402), (0.104, 0.4), (0.05, 0.38), (0.0, 0.378)], "timber_painted_cream", sides=16)
 
 
-def fisherman(x, y, z):
-    """Granite, a little over life size, facing the sea (north)."""
-    n = 14
+BERNARD = json.loads(Path(__file__).with_name("bernard.json").read_text())  # sculpted by tools/build_bernard.py
 
-    def loft(rings, look, levels=1, twist=0.0):
-        verts = [(x + cx + rx * math.cos(2 * PI * k / n), y + h, z + cz + rz * math.sin(2 * PI * k / n)) for h, rx, rz, cx, cz in rings for k in range(n)]
-        faces = [(r * n + k, (r + 1) * n + k, (r + 1) * n + (k + 1) % n, r * n + (k + 1) % n) for r in range(len(rings) - 1) for k in range(n)]
-        faces += [tuple(range(n)), tuple(range((len(rings) - 1) * n + n - 1, (len(rings) - 1) * n - 1, -1))]
-        PARTS.append({"kind": "smooth", "look": look, "verts": verts, "faces": faces, "levels": levels})
 
-    look = STONE
-    for s in (-1, 1):  # sea boots, one forward
-        dz = -0.1 if s > 0 else 0.07
-        loft([(0.0, 0.1, 0.17, s * 0.13, dz - 0.05), (0.09, 0.1, 0.16, s * 0.13, dz - 0.04), (0.17, 0.08, 0.1, s * 0.13, dz + 0.02), (0.45, 0.095, 0.105, s * 0.125, dz * 0.7), (0.52, 0.105, 0.115, s * 0.125, dz * 0.6)], look)
-    # The oilskin coat, flared and blown back a little by the wind off the water.
-    loft([(0.36, 0.33, 0.25, 0.0, 0.06), (0.4, 0.335, 0.26, 0.0, 0.06), (0.75, 0.27, 0.21, 0.0, 0.03), (1.05, 0.24, 0.18, 0.0, 0.0), (1.3, 0.265, 0.19, 0.0, -0.01), (1.48, 0.27, 0.175, 0.0, 0.0), (1.57, 0.2, 0.14, 0.0, 0.0), (1.63, 0.095, 0.095, 0.0, -0.01)], look)
-    loft([(1.6, 0.075, 0.08, 0.0, -0.02), (1.68, 0.09, 0.105, 0.0, -0.04), (1.77, 0.1, 0.12, 0.0, -0.04), (1.88, 0.095, 0.115, 0.0, -0.03), (1.93, 0.05, 0.06, 0.0, -0.02)], look)
-    PARTS.append({"kind": "hull", "look": look, "points": [(x + u, y + h, z + d) for u, h, d in ((-0.02, 1.81, -0.15), (0.02, 1.81, -0.15), (-0.026, 1.745, -0.18), (0.026, 1.745, -0.18), (0.0, 1.73, -0.15))]})
-    loft([(1.62, 0.06, 0.05, 0.0, -0.12), (1.7, 0.09, 0.08, 0.0, -0.09), (1.74, 0.08, 0.06, 0.0, -0.09)], look)  # his beard
-    # The sou'wester: a brim long at the back.
-    loft([(1.835, 0.17, 0.225, 0.0, 0.05), (1.86, 0.175, 0.23, 0.0, 0.045), (1.875, 0.118, 0.14, 0.0, -0.02), (1.97, 0.1, 0.115, 0.0, -0.02), (2.02, 0.045, 0.05, 0.0, -0.02)], look)
-    # Arms: the right hand up at the line on his shoulder, the left hanging, a coil in it.
-    for pts, r in (([(0.25, 1.46, 0.0), (0.37, 1.2, 0.02), (0.27, 1.14, -0.2), (0.17, 1.33, -0.24)], 0.075), ([(-0.25, 1.46, 0.0), (-0.36, 1.18, 0.05), (-0.35, 0.88, -0.05)], 0.075)):
-        tube([(x + a, y + b, z + c) for a, b, c in pts], r, look, sides=9, detail=False)
-    for a, b, c in ((0.16, 1.36, -0.25), (-0.35, 0.83, -0.07)):
-        PARTS.append({"kind": "hull", "look": look, "points": [(x + a + 0.055 * sx, y + b + 0.065 * sy, z + c + 0.05 * sz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]})
-    tube([(x + a, y + b, z + c) for a, b, c in ((0.16, 1.2, -0.25), (0.16, 1.38, -0.27), (0.15, 1.56, -0.08), (0.14, 1.55, 0.1), (0.05, 1.2, 0.24), (0.0, 0.7, 0.3))], 0.028, look, sides=7, detail=False)
-    for k in range(3):
-        ring(lambda p: p, (x - 0.35 + 0.03 * (k - 1), y + 0.62 - 0.01 * k, z - 0.07), 0.19 - 0.012 * k, "x", 0.02, look, n=14, detail=False)
+def sculpture(name, x, y, z, yaw, shade, roll=0.0, size=1.0):
+    """One of the pieces in bernard.json, facing `yaw` (0 is +z), lying on its
+    side with `roll`. `shade(i)` is vertex i's colour, weight, and roughness."""
+    piece, c, s = BERNARD[name], math.cos(yaw), math.sin(yaw)
+    cr, sr = math.cos(roll), math.sin(roll)
+    verts = []
+    for p, q, w in piece["verts"]:
+        q, w = (q - 0.05) * cr - w * sr + 0.05 * cr + 0.034 * abs(sr), (q - 0.05) * sr + w * cr
+        verts.append((x + (p * c + w * s) * size, y + q * size, z + (w * c - p * s) * size))
+    PARTS.append({"kind": "shaded", "look": "plaster_painted_light", "verts": verts, "faces": piece["faces"],
+                  "mix": [shade(i) for i in range(len(verts))], "smooth": True})
+
+
+def bernard(x, y, z, yaw):
+    """Bronze gone green, paler where the rain runs and gathers, and kept bright
+    where people reach up to touch him."""
+    cat = BERNARD["cat"]
+    dark, green, pale, bright = (0.105, 0.080, 0.042), (0.085, 0.215, 0.165), (0.210, 0.450, 0.370), (0.640, 0.380, 0.120)
+
+    def patina(i):
+        p, q, w = cat["verts"][i]
+        run = 0.5 + 0.5 * math.sin(p * 41 + w * 23 + 2.1 * math.sin(q * 5.0 + p * 9))  # where water runs down him
+        run = run ** 3 * (0.55 + 0.45 * math.sin(q * 13 + w * 17))
+        wet = min(1.0, 0.9 * (1.0 - cat["open"][i]) + 0.6 * max(0.0, run))
+        blot = 0.5 + 0.5 * math.sin(p * 11 + 3 * math.sin(q * 7) + w * 13)
+        c = [a + (b - a) * (0.45 + 0.55 * blot) for a, b in zip(dark, green)]
+        c = [a + (b - a) * wet for a, b in zip(c, pale)]
+        t = cat["touch"][i]
+        return (*(a + (b - a) * t for a, b in zip(c, bright)), 1.0, 0.85 - 0.45 * t)
+
+    k = 1.22  # a hero, not a pet
+    sculpture("cat", x + 0.05, y, z, yaw, patina, size=k)
+    c, s = math.cos(yaw) * k, math.sin(yaw) * k
+    for line in BERNARD["whiskers"]:
+        tube([(x + 0.05 + p * c + w * s, y + q * k, z - p * s + w * c) for p, q, w in line], 0.0038, "brass", sides=4)
 
 
 # --- Vehicles ------------------------------------------------------------------------------
