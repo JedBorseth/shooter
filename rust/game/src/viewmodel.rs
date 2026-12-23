@@ -3105,6 +3105,16 @@ impl INode3D for ViewmodelRig {
     }
 }
 
+#[godot_api]
+impl ViewmodelRig {
+    /// The near plane the weapon and arms are drawn with now, in metres:
+    /// a surface nearer the eye than this is cut open (tests).
+    #[func]
+    fn near_plane(&self) -> f32 {
+        self.near
+    }
+}
+
 impl ViewmodelRig {
     /// On a ladder, the hands on its rungs where a climber's go
     /// (`ladder::limb_targets`: in diagonal pairs with the feet, two rungs a
@@ -3988,16 +3998,15 @@ impl ViewmodelRig {
             .step(LAND_STIFFNESS, damping_for(LAND_STIFFNESS, LAND_ZETA), dt);
         let land = self.land.value * (1.0 - 0.6 * ads);
 
-        // The clip playing (reload, inspect) moves the whole weapon; much
-        // less aimed, so the sights stay up through an aimed reload.
-        let clip_pose = clip.weapon;
-        let clip_scale = if matches!(
+        // The clip playing (reload, inspect) moves the whole weapon. Aimed,
+        // a reload keeps the sights up instead of lifting the gun to the eye.
+        let clip_pose = if matches!(
             frame.action,
             ViewAction::Reloading { .. } | ViewAction::Loading { .. }
         ) {
-            1.0 - 0.6 * ads
+            aimed_reload(clip.weapon, ads)
         } else {
-            1.0
+            clip.weapon
         };
 
         // Switching: holster the old weapon, draw the new one.
@@ -4136,7 +4145,7 @@ impl ViewmodelRig {
         position += crawl_pos * crawl;
         // A clip cut short (firing out of a reload's settle) eases out over
         // about 100 ms instead of snapping to rest.
-        let (clip_pos, clip_rot) = (clip_pose.pos * clip_scale, clip_pose.rot * clip_scale);
+        let (clip_pos, clip_rot) = (clip_pose.pos, clip_pose.rot);
         if clip_pos == Vector3::ZERO && clip_rot == Vector3::ZERO {
             let fade = (-dt * CLIP_FADE_RATE).exp();
             self.clip_carry = (self.clip_carry.0 * fade, self.clip_carry.1 * fade);
@@ -4199,14 +4208,16 @@ impl ViewmodelRig {
         let mut origin = position + pivot - basis * pivot;
         // A clip turns the weapon about its own focus (the magazine well),
         // not the hip pivot, so the work stays in the same part of the frame
-        // whatever the weapon's length.
+        // whatever the weapon's length. Aimed, it turns about the eye with
+        // everything else: turned about the well, the stock and receiver
+        // under the eye swung up into it.
         if let Some(focus) = self.clip_focus {
             let turn = Basis::from_euler(
                 EulerOrder::YXZ,
                 Vector3::new(deg(ins_rot.x), deg(ins_rot.y), deg(ins_rot.z)),
             );
             let arm = focus - pivot;
-            origin += arm - turn * arm;
+            origin += (arm - turn * arm) * hip_amount;
         }
         view.set_transform(Transform3D::new(basis, origin));
         self.update_scope_lens(&view, frame, shown);
@@ -4257,6 +4268,31 @@ impl ViewmodelRig {
         }
     }
 }
+
+/// A reload's weapon pose `ads` (0..1) of the way aimed. The clips are made for
+/// the hip, where the gun has to come up from the corner of the frame for the
+/// magazine to show; the same lift at the eye put the receiver through it, and
+/// a jump on top cut it open. Aimed, Modern Warfare (2019) keeps the weapon on
+/// the target through a reload: a small cant, held a little lower and further
+/// out, the sights still up.
+fn aimed_reload(hip: Pose, ads: f32) -> Pose {
+    let raised = (hip.rot.length() / AIMED_RELOAD_FULL).min(1.0);
+    let aimed = Pose {
+        rot: hip.rot * AIMED_RELOAD_TURN,
+        pos: AIMED_RELOAD_POS * raised,
+    };
+    Pose {
+        rot: hip.rot.lerp(aimed.rot, ads),
+        pos: hip.pos.lerp(aimed.pos, ads),
+    }
+}
+
+/// How much of a reload's turn is left aimed, where the weapon goes (metres,
+/// never toward the eye), and the turn (degrees) at which it is all the way
+/// there.
+const AIMED_RELOAD_TURN: f32 = 0.3;
+const AIMED_RELOAD_POS: Vector3 = Vector3::new(0.0, -0.022, -0.07);
+const AIMED_RELOAD_FULL: f32 = 25.0;
 
 /// The support hand planted on a ledge through a climb, `m` 0..1 through it
 /// (the left hand bone's frame in the view's space): reached out low and
@@ -4314,9 +4350,8 @@ fn crawl_hand(p: f32) -> (f32, Transform3D) {
     } else {
         0.0
     };
-    let at =
-        Vector3::new(-0.16, -0.13, -0.42).lerp(Vector3::new(-0.14, -0.17, -0.25), smoothstep(u));
-    let fingers = Vector3::new(0.2, -0.2, -1.0).normalized();
+    let at = Vector3::new(-0.17, -0.15, -0.44).lerp(Vector3::new(-0.2, -0.2, -0.28), smoothstep(u));
+    let fingers = Vector3::new(0.35, -0.1, -1.0).normalized();
     let palm = Vector3::new(0.1, -1.0, 0.1);
     let z = (palm - fingers * palm.dot(fingers)).normalized() * PLANT_PALM;
     (
@@ -4583,6 +4618,16 @@ mod tests {
         // Never off the rail.
         assert_eq!(reflex_seat(0.0, -0.4), 0.09);
         assert_eq!(reflex_seat(0.0, 0.2), -0.02);
+    }
+
+    #[test]
+    fn an_aimed_reload_never_brings_the_weapon_to_the_eye() {
+        let hip = Pose::new(8.0, -10.0, -34.0, -0.05, 0.12, 0.03);
+        assert_eq!(aimed_reload(hip, 0.0), hip);
+        assert_eq!(aimed_reload(Pose::ZERO, 1.0), Pose::ZERO);
+        let aimed = aimed_reload(hip, 1.0);
+        assert!(aimed.pos.y < 0.0 && aimed.pos.z < 0.0, "{aimed:?}");
+        assert!(aimed.rot.length() < hip.rot.length() * 0.5);
     }
 
     #[test]

@@ -42,14 +42,16 @@ func _run() -> void:
 
 	# The match ends with a bot dead, a magazine part used, a cloud up, and the
 	# hill in play.
+	# An automatic, which keeps firing while the trigger is held.
+	server.debug_arm(IDS[0], "m4")
 	server.debug_fire(IDS[0], true)
 	await _until(server, "ended", 6)
+	var shooter := server.bot_status(IDS[0])
+	_check(shooter.magazine < shooter.capacity, "one magazine is part used")
 	server.debug_fire(IDS[0], false)
 	server.debug_grenade(IDS[0], "smoke", Vector3(0, 0.5, 0), 0.1)
 	await _seconds(1.0)
 	_check(server.smoke_positions().size() == 1, "smoke hangs behind the results")
-	var shooter := server.bot_status(IDS[0])
-	_check(shooter.magazine < shooter.capacity, "one magazine is part used")
 	var ended := _places(server)
 	await _seconds(3.0)
 	_check(_moved(server, ended) < 0.1, "the result stops everyone where they stand")

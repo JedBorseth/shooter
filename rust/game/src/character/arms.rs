@@ -60,6 +60,14 @@ pub struct FpArms {
     #[export]
     #[init(val = Vector3::new(-0.8, 0.05, -0.1))]
     throw_pole: Vector3,
+    /// With the support hand planted on the ground (the crawl) or a ledge,
+    /// its elbow bends toward this point (view space, m): out to the left and
+    /// low, so the forearm lies along the ground behind the hand. Bent down
+    /// under the hand, as it holds a weapon, the forearm stood straight up
+    /// out of the bottom of the view with the hand folded flat on its end.
+    #[export]
+    #[init(val = Vector3::new(-0.9, -0.3, 0.0))]
+    plant_pole: Vector3,
     /// Through a throw the arms come back to life size from `scale`, about
     /// the support shoulder: the weapon is down out of the frame, so they
     /// need no extra reach, and the forearm coming over at arm's length is
@@ -476,6 +484,7 @@ impl FpArms {
         self.throw_blend = throw.map_or(0.0, |(pose, _)| pose.blend);
         self.place_body();
         let throw_pole = self.throw_pole;
+        let plant_pole = self.plant_pole;
         let Some(poser) = &mut self.poser else {
             return;
         };
@@ -495,6 +504,7 @@ impl FpArms {
                     knife: item.map_or(0.0, |(blend, _, _)| blend),
                     knife_at: item.map_or(Transform3D::IDENTITY, |(_, at, _)| at),
                     held: item.map_or(Held::Knife, |(_, _, held)| held),
+                    plant_pole: weapon_from_rig * plant_pole,
                     grenade: throw.map_or(0.0, |(pose, _)| pose.blend),
                     grenade_at: throw.map_or(Transform3D::IDENTITY, |(_, at)| at),
                     grenade_in_hand: throw.is_some_and(|(pose, _)| pose.in_hand),

@@ -51,33 +51,43 @@ its sidearm for any secondary, and one perk from each tier
 Black Ops 2 has four levels (`bot_set_difficulty`); this game has three
 (`Skill::params`):
 
-| Black Ops 2 | Reaction | Grenades |
-| --- | --- | --- |
-| Recruit | 1200 to 1600 ms | never (`bot_AllowGrenades 0`) |
-| Regular | 600 to 800 ms | yes |
-| Hardened | 400 to 700 ms | yes |
-| Veteran | 40 to 70 ms | yes |
+| Black Ops 2 | Reaction | Aim error, and how long it takes to settle | Field of view | Grenades |
+| --- | --- | --- | --- | --- |
+| Recruit | 1200 to 1600 ms | 0.76 m, 3.5 s | 50° | never (`bot_AllowGrenades 0`) |
+| Regular | 600 to 800 ms | 0.51 m, 2 s | 70° | yes |
+| Hardened | 400 to 700 ms | 0.38 m, 1.5 s | 100° | yes |
+| Veteran | 40 to 70 ms | 0.05 m, 0.1 s | 160° | yes |
 
 | Ours | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| Reaction (first sight to first shot) | 0.65 s | 0.4 s | 0.25 s |
-| Fastest turn | 170°/s | 280°/s | 420°/s |
-| Aim error on first sight, shrinking by | 7°, 1.2/s | 5°, 2.0/s | 3.5°, 3.2/s |
-| Aims at the head, per engagement, for the first 1.5 s | never | 15% | 35% |
-| Fires within | 3.5° | 2.5° | 1.8° |
-| Automatic bursts, pause | 0.3 s, 0.45 s | 0.45 s, 0.3 s | 0.6 s, 0.2 s |
-| Field of view | 90° | 110° | 120° |
+| Reaction (first sight to first shot) | 1.2 s | 0.8 s | 0.6 s |
+| Sees as far as | 25 m | 32 m | 40 m |
+| Field of view | 70° | 85° | 100° |
+| Fastest turn | 110°/s | 140°/s | 180°/s |
+| Aim error on first sight, shrinking by | 10°, 0.9/s | 8.5°, 1.1/s | 7°, 1.4/s |
+| Settled aim still wanders by (`wander`, `sway`) | 0.7 m and 1.6° | 0.55 m and 1.2° | 0.5 m and 0.9° |
+| Trails a target crossing at 1 m/s by (`tracking`) | 0.14 m | 0.11 m | 0.08 m |
+| Aims at the head, per engagement, for the first 1.5 s | never | never | 10% |
+| Fires within | 5° | 4° | 3.5° |
+| Automatic bursts, pause | 0.3 s, 0.8 s | 0.35 s, 0.6 s | 0.45 s, 0.45 s |
 | Takes a grenade chance | never | 20% | 30% |
 | Cooks frags | no | to 0.2 s past reaching | to 0.05 s past reaching |
 
-Easy sits near Regular's reactions, Normal near Hardened's, Hard between
-Hardened and Veteran. Easy also never takes cover, patrols to the minimap,
+Easy, Normal, and Hard follow Recruit, Regular, and Hardened. There is no
+Veteran. The owner found the first tuning far too good ("they basically have
+aimbot") and asked for three things: Hard about where Easy had been, more
+misses than hits at every skill, and no kills from across the map. So the sight
+ranges are ours, not Black Ops 2's, and a bot's aim never settles fully.
+Easy also never takes cover, patrols to the minimap,
 aims round corners, knifes, or throws smoke.
 
 ## Awareness
 
-- **Sight**: an enemy within 90 m, inside the field of view, with a clear
-  line from the bot's eye. Smoke blocks it, several clouds counted together
+- **Sight**: an enemy within the skill's range (25, 32, or 40 m), inside the
+  field of view, with a clear line from the bot's eye to their chest, or
+  failing that to their head: someone behind a low wall is still seen. The
+  chest is found in every stance (`bot::torso`), so lying down hides nobody in
+  the open. Smoke blocks it, several clouds counted together
   ([weapons.md](weapons.md)); glass (colliders tagged
   `surface = "glass"`) does not, up to three panes, and is no cover.
   Perception runs every 6 ticks, spread over the bots. The current target
@@ -101,10 +111,17 @@ aims round corners, knifes, or throws smoke.
 - **Aim**: the view turns toward the target no faster than the skill's turn
   rate, off by an error that shrinks the longer it watches, and fires only
   after the reaction time and within the fire cone (`bot::Engagement`).
+  It aims at the middle of the body, eye height over 1.6 as Black Ops 2's
+  `bot_update_aim`; at a target lying down, at the chest behind the head.
+  Settled, the aim still drifts round that point and trails one running across
+  (`Engagement::aim_off`), so no skill hits with more
+  than about a quarter of its shots in a match.
+  A head is only aimed at when it is all that shows, or by one Hard fight in
+  ten.
   Automatic weapons fire in bursts; semi-automatics and burst weapons are
   tapped no faster than a person pulls a trigger (slower on Easy).
 - **Movement**: it strafes, changing direction every 0.6 to 1.5 s, closes on
-  targets past 35 m, and backs off inside 4 m (not with a shotgun). It aims
+  targets past 22 m, and backs off inside 4 m (not with a shotgun). It aims
   down sights past 12 m (not with a shotgun), and sometimes crouches against
   targets past 18 m.
 - **Knife**: above Easy, a bot in arm's reach of an enemy goes for the knife in
@@ -337,7 +354,8 @@ Destroy rounds with how each ended, the site planted, and site switches;
 Hardpoint zones with how soon each team arrived and how long each held it;
 Domination flag ownership each second). It prints one summary line per map
 and mode: score margin, kills mean and spread, K/D spread, captures, the
-objective's numbers, and tactics.
+objective's numbers, how many shots hit, the share of kills to the head, and
+tactics.
 
 ```sh
 godot --headless --fixed-fps 120 --path godot --script res://tools/bot_bench.gd -- \
@@ -351,23 +369,21 @@ and each match adds its index; use the same seed before and after a change
 to compare like for like.
 
 Four full matches a mode and skill on Breakwater with ranked rules
-(2026-12-22, seeds 1 to 4, both teams at the same skill), to compare with:
+(2026-12-23, seeds 1 to 4, both teams at the same skill), to compare with:
 
-| | Normal | Hard |
-| --- | --- | --- |
-| Hardpoint, scores | 231-236, 213-197, 213-247, 199-250 | 135-233, 174-250, 84-250, 216-250 |
-| Hardpoint, each hill empty / contested | 7 to 23% / 14 to 39% | 9 to 27% / 9 to 40% |
-| Search and Destroy, scores | 6-1, 5-6, 3-6, 6-2 | 6-5, 3-6, 6-5, 2-6 |
-| Search and Destroy, plants: attackers eliminate, defused, detonated | 25: 9, 12, 4 | 22: 9, 9, 4 |
-| Domination, scores | 190-194, 202-201, 170-228, 189-197 | 177-216, 170-228, 172-200, 259-145 |
-| Teamkills in all twelve | 4 | 7 |
-| Knife kills, Hardpoint / Domination | 3% / 2% | 5% / 3% |
-| Smokes a minute, Hardpoint / Domination | 2.9 / 2.8 | 3.1 / 2.7 |
-| Time upstairs, Hardpoint / Domination | 1.4% / 8.5% | 1.3% / 9.0% |
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Shots that hit, Hardpoint / Search and Destroy / Domination | 22 / 19 / 16% | 24 / 23 / 20% | 25 / 22 / 21% |
+| Kills by a headshot, same order | 8 / 7 / 13% | 8 / 4 / 10% | 6 / 8 / 10% |
+| Kills, same order | 629 / 211 / 577 | 832 / 206 / 597 | 1102 / 234 / 710 |
+| Hardpoint, scores | 71-98, 121-73, 104-55, 111-74 | 160-171, 158-119, 137-122, 144-109 | 100-250, 229-233, 204-157, 250-240 |
+| Hardpoint, each hill empty / contested | 0 to 14% / 34 to 71% | 0 to 17% / 15 to 64% | 0 to 21% / 7 to 52% |
+| Search and Destroy, scores | 6-4, 6-3, 6-3, 5-6 | 3-6, 6-4, 6-5, 6-3 | 6-4, 5-6, 5-6, 2-6 |
+| Search and Destroy, plants: ended by elimination, defused, detonated | 26: 10, 10, 6 | 20: 6, 10, 4 | 20: 10, 10, 0 |
+| Domination, scores | 217-168, 187-198, 243-142, 188-207 | 242-153, 130-255, 139-246, 152-246 | 225-170, 148-234, 205-171, 171-233 |
 
-With one team Hard and the other Normal (`debug_bot_skill`), Hard won all six
-Hardpoint matches (1,481 points to 486) and all six of Search and Destroy (36
-rounds to 8), with 1.8 to 1.9 kills a death.
+Before the aim was retuned that day, Hardpoint bots hit with 34% of their
+shots on Easy and 33% on Hard, where 28% of the kills were headshots.
 
 Bot matches also drive the bandwidth bench (`godot/tests/bandwidth_test.gd`,
 see [netcode.md](netcode.md)) and the CPU bench (`just cpu-bench --map
@@ -375,7 +391,8 @@ breakwater --bots 7`, see [performance.md](performance.md)).
 
 ## Tests
 
-`godot/tests/bots_test.gd`, `bot_awareness_test.gd`,
+`godot/tests/bots_test.gd`, `bot_aim_test.gd` (how often each skill hits, how
+far it sees, and that it fights a prone target), `bot_awareness_test.gd`,
 `bot_equipment_test.gd`, and `bot_navigation_test.gd` (run with, for
 example, `just test bots_test`), plus the unit tests in `rust/sim/src/bot.rs`,
 `rust/sim/src/snd/bots.rs`, and `rust/game/src/net/bots.rs`.

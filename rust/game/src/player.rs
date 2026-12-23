@@ -1328,6 +1328,14 @@ impl FpsPlayer {
         self.using_charge
     }
 
+    /// Debug: empties the magazine of the weapon in hand, leaving its reserve
+    /// (tests).
+    #[func]
+    pub fn debug_empty_magazine(&mut self) {
+        let active = usize::from(self.state.combat.active);
+        self.state.combat.slots[active].magazine = 0;
+    }
+
     /// Tests and captures: draws the first-person hands on the charge's
     /// keypad, as while planting, without a match.
     #[func]
