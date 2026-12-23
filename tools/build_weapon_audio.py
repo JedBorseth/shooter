@@ -2,44 +2,15 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "remotezip>=0.12"]
 # ///
-"""Builds the layered gunshot sounds and trims dead air from the other sounds.
+"""Trims dead air from the sounds, says where each gun's handling is recorded, and
+fetches the raw gun recordings for ``build_gun_spaces.py``, which builds the shots.
 
-Gunshots are split into three layers that the game plays together:
-
-- ``snap``: the first ~200 ms above 1.5 kHz. The crack that makes a shot feel crisp.
-- ``body``: the first ~200 ms below 1.5 kHz. The punch.
-- ``tail``: everything after that, faded in from 60 ms. The echo.
-
-Each gun's own shot lays the near microphone's crack over the recording from
-behind the shooter (where the shooter's ears are: the blast, the chest, the
-real terrain echo), with a synthesized outdoor room and low body, a darker
-tail with distance, and soft-clipping for density (see ``Blend``, ``Room``,
-``Weight``, ``air_hz``, and ``drive_db``). Two more layers per gun:
-
-- ``tail_indoor``: the shot through a synthesized room (early reflections and
-  a 0.55 s decay, no terrain echo), played instead of ``tail`` when the
-  listener is inside a reverb zone.
-- ``mid`` and ``far``: real recordings of the gun from down the range, cut at
-  the blast, for other players' gunfire heard from across the map.
-
-The split is a Linkwitz-Riley crossover and a complementary fade, so the three
-layers played at 0 dB add back up to the original recording. Each layer then
-gets its own volume in game, and the tail plays one at a time so full auto does
-not smear. Every shot is cut so its first sample is the transient: no dead air
-between the click and the sound.
-
-Sources are the raw master tracks (24-bit, 192 kHz) of bart's Free Firearm
-Sound Library (CC0), fetched and checked by hash:
-https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
-
-    uv run tools/build_weapon_audio.py layers [--cache DIR] [--only m40]
     uv run tools/build_weapon_audio.py trim
 
 ``trim`` removes leading silence from every other sound in godot/assets/audio.
 
-The action's own sound under every shot (``mech``) and the last rounds of a
-magazine (``hollow``) come from ``tools/sound_design/mech.scd`` and
-``low_mag.scd``.
+The last rounds of a magazine (``hollow``) come from
+``tools/sound_design/low_mag.scd``.
 
 Handling sounds are made by ``tools/build_sfx.py`` (``tools/sfx/handling.py``) and
 ``tools/sound_design/``. The first reads ``FOLEY`` here, which says where each
@@ -72,221 +43,8 @@ AUDIO = ROOT / "godot" / "assets" / "audio"
 WEAPONS = AUDIO / "weapons"
 RATE = 48_000
 
-CROSSOVER_HZ = 1_500.0
-# The early (snap + body) window is full until EARLY_HOLD, then fades out by EARLY_END.
-EARLY_HOLD = 0.060
-EARLY_END = 0.200
 PRE_ROLL = 0.0005
 FADE_IN = 0.0005
-# A shot starts at the first sample within this many dB of its peak.
-ONSET_DB = -30.0
-# Shots quieter than this (relative to the loudest in the file) are handling noise or echoes.
-MIN_SHOT_DB = -6.0
-MAX_VARIATIONS = 4
-# Skip shots whose early window has a second hit this close to the first one's level.
-MAX_SECOND_HIT_DB = -8.0
-
-
-@dataclass(frozen=True)
-class Blend:
-    """Recordings from down the range, laid under a weapon's near-microphone shot.
-
-    A microphone beside the shooter catches a crisp crack but little of the
-    muzzle blast and terrain echo that make a big rifle sound big. A microphone
-    forward of the shooter catches both. It also hears the bullet's own crack
-    about 25 ms before the blast, so each of these shots is cut at its blast
-    (see ``find_blasts``). Blend shot ``i % n`` goes under near shot ``i``, so
-    list recordings of the same rifles in the same order.
-    """
-
-    # "Folder/File" names in the library.
-    files: tuple[str, ...]
-    # The blast's peak relative to the near shot's peak.
-    gain_db: float
-    # The near shot fades out over this window, in seconds from the shot, so its
-    # own dry reflections do not flam against the blend's.
-    near_fade: tuple[float, float] = (0.05, 0.16)
-    # Recordings from behind the shooter hear no bullet crack before the
-    # blast, so their shots are found like near ones ("shots"); down-range
-    # recordings are cut at the blast ("blasts").
-    find: str = "blasts"
-
-
-@dataclass(frozen=True)
-class Room:
-    """A synthesized outdoor tail: the shot's first 250 ms through decaying
-    stereo noise whose highs die before its lows. It fills the gap between the
-    blast and the first terrain echo and widens the roll."""
-
-    # Level of the room's first half second (after it fades in) relative to the
-    # shot's opening loudness.
-    gain_db: float
-    high_decay: float = 0.25
-    low_decay: float = 0.5
-    # Fades in over this window, in seconds from the shot, so the crack stays dry.
-    fade_in: tuple[float, float] = (0.03, 0.15)
-
-
-@dataclass(frozen=True)
-class Weight:
-    """Low body under the shot, where the recordings have little and small
-    speakers can still play it: band-passed noise that follows the shot's own
-    envelope, plus a short tone falling from ``start_hz`` to ``end_hz``."""
-
-    # Relative to the shot's opening loudness.
-    gain_db: float
-    band_hz: tuple[float, float] = (75.0, 230.0)
-    start_hz: float = 190.0
-    end_hz: float = 72.0
-    # Seconds for the body (noise) and the thump (tone) to fall by 1/e.
-    decay: float = 0.12
-    thump_decay: float = 0.08
-
-
-@dataclass(frozen=True)
-class Weapon:
-    key: str
-    # "Folder/File" names in the library.
-    files: tuple[str, ...]
-    tail_seconds: float
-    # RMS of the first 150 ms, in dBFS. Matches the single-file shots these layers
-    # replaced, so the weapons keep the balance they were mixed at.
-    loudness_db: float
-    blend: Blend | None = None
-    room: Room | None = None
-    weight: Weight | None = None
-    # The tail darkens to this low-pass cutoff from 0.3 s to 1 s, as distance
-    # absorbs the highs, and isolated ticks in it (a struck target, a hard
-    # reflection) are tamed. 0 leaves the tail as recorded.
-    air_hz: float = 0.0
-    # Soft-clips the shot's peaks by about this much. A crisp crack peaks far
-    # above its average level, which caps how loud it can be; saturation trades
-    # that peak for density.
-    drive_db: float = 0.0
-    # Recordings from mid and far distance in front of the shooter (raw track
-    # names), for other players' gunfire heard from across the map: written as
-    # ``mid_N.ogg`` and ``far_N.ogg``. With no mid recordings, the far ones
-    # serve both (filtered less for mid).
-    mid: tuple[str, ...] = ()
-    far: tuple[str, ...] = ()
-    # Takes to keep (each layer is picked on its own in game, so 5 takes give
-    # 125 different shots before pitch).
-    takes: int = 5
-
-
-# Every gun is cut from the library's raw master tracks (24-bit, 192 kHz; see
-# ``RAW_SHA256``). The near microphone beside the muzzle gives the crack; the
-# one behind the shooter, where a shooter's own ears are, gives the blast, the
-# chest, and the real terrain echo, faded in under the crack. Where the
-# library has no such gun, the closest one stands in, with its own voice: the
-# BR-3 is an SKS (7.62x39 carbine), and the LSW-6 a Mosin-Nagant (a full-power
-# 7.62x54R rifle round, as a light machine gun fires), weighted and driven.
-GUNS = (
-    Weapon(
-        "m4",
-        ("D_31", "D_32"),
-        1.6,
-        -19.6,
-        blend=Blend(("D_27", "D_29"), gain_db=-5.0, find="shots"),
-        room=Room(gain_db=-26.0),
-        weight=Weight(gain_db=-6.0, start_hz=170.0, end_hz=68.0),
-        drive_db=2.0,
-        mid=("D_23", "D_24"),
-        far=("D_25", "D_26"),
-    ),
-    Weapon(
-        "br3",
-        ("U_12", "U_14"),
-        1.6,
-        -19.8,
-        blend=Blend(("U_13", "U_15"), gain_db=-5.0, find="shots"),
-        room=Room(gain_db=-26.0),
-        weight=Weight(gain_db=-6.0, start_hz=165.0, end_hz=64.0),
-        drive_db=3.0,
-        far=("U_16", "U_18"),
-    ),
-    Weapon(
-        "ak47",
-        ("C_25", "C_28"),
-        1.6,
-        -20.0,
-        blend=Blend(("C_39", "C_42"), gain_db=-4.0, find="shots"),
-        room=Room(gain_db=-25.0),
-        weight=Weight(gain_db=-5.0, start_hz=160.0, end_hz=60.0),
-        drive_db=3.0,
-        mid=("C_31", "C_37"),
-        far=("C_17", "C_23", "C_24"),
-    ),
-    Weapon(
-        "lsw6",
-        ("M_19", "M_21"),
-        2.2,
-        -18.5,
-        blend=Blend(("M_20", "M_22"), gain_db=-3.0, find="shots"),
-        room=Room(gain_db=-23.0),
-        weight=Weight(gain_db=-5.0, start_hz=150.0, end_hz=55.0, decay=0.14),
-        air_hz=3_500.0,
-        drive_db=5.0,
-        mid=("M_24", "M_26"),
-        far=("M_23", "M_25"),
-    ),
-    Weapon(
-        "pdw9",
-        ("G_25", "G_31"),
-        1.3,
-        -20.6,
-        blend=Blend(("G_26", "G_32"), gain_db=-6.0, find="shots"),
-        room=Room(gain_db=-27.0),
-        weight=Weight(gain_db=-8.0, start_hz=190.0, end_hz=80.0, decay=0.08),
-        mid=("G_14", "G_20"),
-        far=("G_13", "G_19"),
-    ),
-    Weapon(
-        "m1911",
-        ("A_41", "A_42"),
-        1.3,
-        -17.3,
-        blend=Blend(("A_35", "A_36"), gain_db=-5.0, find="shots"),
-        room=Room(gain_db=-26.0),
-        weight=Weight(gain_db=-6.0, start_hz=180.0, end_hz=70.0, decay=0.09),
-        mid=("A_33", "A_34"),
-        far=("A_39", "A_40"),
-    ),
-    # A pump 12 gauge: the Benelli Nova, and the Charles Daly for more takes.
-    Weapon(
-        "m870",
-        ("O_19", "O_21", "H_19", "H_21"),
-        2.0,
-        -15.5,
-        blend=Blend(("O_18", "O_20", "H_18", "H_20"), gain_db=-3.0, find="shots"),
-        room=Room(gain_db=-23.0),
-        weight=Weight(gain_db=-4.0, start_hz=140.0, end_hz=50.0, decay=0.14),
-        air_hz=3_500.0,
-        drive_db=4.0,
-        mid=("O_14", "O_16"),
-        far=("O_15", "O_17"),
-    ),
-    # The M40 is a Remington 700 in .308; the closest recordings are the Tikka
-    # T3 and the Springfield 1917, both bolt actions in .30-06. The weight puts
-    # chest under it; driven, it stays as loud as the others at its peak limit.
-    Weapon(
-        "m40",
-        ("W_27", "W_29", "B_23", "B_24"),
-        3.2,
-        -17.0,
-        blend=Blend(("W_26", "W_28", "B_17", "B_18"), gain_db=-3.0, find="shots"),
-        room=Room(gain_db=-22.0),
-        weight=Weight(gain_db=-5.0),
-        air_hz=3_000.0,
-        drive_db=6.0,
-        mid=("W_22", "W_24"),
-        far=("W_23", "W_25", "B_21", "B_22"),
-    ),
-)
-
-
-def db(x: float) -> float:
-    return 20.0 * np.log10(max(x, 1e-12))
 
 
 def read(path: Path) -> np.ndarray:
@@ -298,70 +56,6 @@ def read(path: Path) -> np.ndarray:
         g = np.gcd(rate, RATE)
         data = signal.resample_poly(data, RATE // g, rate // g, axis=0)
     return data
-
-
-def find_shots(x: np.ndarray, min_gap: float) -> list[int]:
-    """Returns the onset sample of each loud shot with no other shot within ``min_gap``.
-
-    Quieter events (echoes, handling noise) may fall inside a shot's tail. Shots
-    with a strong second hit soon after the first (a close reflection) are
-    skipped: the doubled transient sounds like a flam, not a crisp crack.
-    """
-    mono = np.abs(x).max(axis=1)
-    hop = RATE // 1000
-    env = mono[: len(mono) // hop * hop].reshape(-1, hop).max(axis=1)
-    peak = env.max()
-    loud = np.flatnonzero(env > peak * 10 ** (-20 / 20))
-    # A new event starts after 150 ms below the threshold.
-    events: list[int] = []
-    previous = -1_000
-    for i in loud:
-        if i - previous > 150:
-            events.append(int(i))
-        previous = int(i)
-    candidates = [
-        ms for ms in events if db(env[ms : ms + 50].max() / peak) >= MIN_SHOT_DB
-    ]
-    shots = []
-    for k, ms in enumerate(candidates):
-        following = candidates[k + 1] if k + 1 < len(candidates) else len(env)
-        if (following - ms) / 1000 < min_gap:
-            continue
-        # Refine to the first sample within ONSET_DB of this shot's peak.
-        lo, hi = max(ms - 5, 0) * hop, (ms + 50) * hop
-        window = mono[lo:hi]
-        onset = lo + int(
-            np.flatnonzero(window > window.max() * 10 ** (ONSET_DB / 20))[0]
-        )
-        if has_second_hit(mono[onset : onset + int(EARLY_END * RATE)]):
-            continue
-        shots.append(onset)
-    return shots
-
-
-def has_second_hit(early: np.ndarray) -> bool:
-    """True when the level dips and then rises back near the first peak."""
-    step = RATE // 500
-    env = 20 * np.log10(
-        early[: len(early) // step * step].reshape(-1, step).max(axis=1) + 1e-9
-    )
-    start = int(np.argmax(env[:4]))
-    first = env[start]
-    lowest = first
-    for level in env[start + 1 :]:
-        if level > first + MAX_SECOND_HIT_DB and level - lowest > 12.0:
-            return True
-        lowest = min(lowest, level)
-    return False
-
-
-def crossover(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Fourth-order Linkwitz-Riley split; low + high sums to an all-pass of x."""
-    low = signal.butter(2, CROSSOVER_HZ, "low", fs=RATE, output="sos")
-    high = signal.butter(2, CROSSOVER_HZ, "high", fs=RATE, output="sos")
-    lo = signal.sosfilt(low, signal.sosfilt(low, x, axis=0), axis=0)
-    hi = signal.sosfilt(high, signal.sosfilt(high, x, axis=0), axis=0)
-    return lo, hi
 
 
 def raised_cosine(n: int) -> np.ndarray:
@@ -376,20 +70,6 @@ def cut_shot(x: np.ndarray, onset: int, length: float) -> np.ndarray:
     fade_out = int(0.15 * len(shot))
     shot[-fade_out:] *= raised_cosine(fade_out)[::-1, None]
     return shot
-
-
-def split(shot: np.ndarray) -> dict[str, np.ndarray]:
-    n = len(shot)
-    early = np.zeros(n)
-    hold, end = int(EARLY_HOLD * RATE), int(EARLY_END * RATE)
-    early[:hold] = 1.0
-    early[hold:end] = raised_cosine(end - hold)[::-1]
-    lo, hi = crossover(shot * early[:, None])
-    return {
-        "snap": hi[:end],
-        "body": lo[:end],
-        "tail": shot * (1.0 - early)[:, None],
-    }
 
 
 def highpass(x: np.ndarray, hz: float) -> np.ndarray:
@@ -427,65 +107,6 @@ def find_blasts(x: np.ndarray, min_gap: float) -> list[int]:
     return blasts
 
 
-def blend(near: np.ndarray, under: np.ndarray, spec: Blend) -> np.ndarray:
-    """The near shot's crack over the blend shot's blast and echo, both trimmed
-    of rumble and matched by peak. The blast lands 1.5 ms after the crack."""
-    near, under = highpass(near, 35.0), highpass(under, 35.0)
-    fade = np.zeros(len(near))
-    a, b = (int(t * RATE) for t in spec.near_fade)
-    fade[:a] = 1.0
-    fade[a:b] = raised_cosine(b - a)[::-1]
-    near = near * fade[:, None] / np.abs(near).max()
-    under = under * 10 ** (spec.gain_db / 20) / np.abs(under).max()
-    delay = int(0.0015 * RATE)
-    shot = near.copy()
-    shot[delay:] += under[: len(shot) - delay]
-    return shot
-
-
-def room(shot: np.ndarray, spec: Room, seed: int) -> np.ndarray:
-    """The ``Room`` tail for one shot. Seeded, so rebuilds are identical."""
-    n = len(shot)
-    t = np.arange(n) / RATE
-    noise = np.random.default_rng(seed).standard_normal((n, 2))
-    bright = signal.butter(2, (300.0, 2_500.0), "band", fs=RATE, output="sos")
-    dark = signal.butter(2, (60.0, 500.0), "band", fs=RATE, output="sos")
-    ir = signal.sosfilt(bright, noise, axis=0) * np.exp(-t / spec.high_decay)[:, None]
-    ir += (
-        1.6 * signal.sosfilt(dark, noise, axis=0) * np.exp(-t / spec.low_decay)[:, None]
-    )
-    attack = int(0.03 * RATE)
-    ir[:attack] *= raised_cosine(attack)[:, None]
-    early = shot[: int(0.25 * RATE)]
-    wet = np.stack(
-        [signal.fftconvolve(early[:, c], ir[:, c])[:n] for c in range(2)], axis=1
-    )
-    a, b = (int(s * RATE) for s in spec.fade_in)
-    gate = np.ones(n)
-    gate[:a] = 0.0
-    gate[a:b] = raised_cosine(b - a)
-    wet *= gate[:, None]
-    return wet * rms(shot, 0.15) * 10 ** (spec.gain_db / 20) / rms(wet[b:], 0.5)
-
-
-def weight(shot: np.ndarray, spec: Weight, seed: int) -> np.ndarray:
-    """The ``Weight`` layer for one shot. Seeded, so rebuilds are identical."""
-    n = len(shot)
-    t = np.arange(n) / RATE
-    smooth = signal.butter(2, 40.0, "low", fs=RATE, output="sos")
-    envelope = np.clip(signal.sosfilt(smooth, np.abs(shot).max(axis=1)), 0.0, None)
-    envelope *= np.exp(-t / spec.decay)
-    band = signal.butter(2, spec.band_hz, "band", fs=RATE, output="sos")
-    noise = np.random.default_rng(seed).standard_normal((n, 2))
-    body = signal.sosfilt(band, noise, axis=0) * envelope[:, None]
-    hz = spec.end_hz + (spec.start_hz - spec.end_hz) * np.exp(-t / 0.04)
-    thump = np.sin(2 * np.pi * np.cumsum(hz) / RATE)
-    thump *= np.exp(-t / spec.thump_decay) * (1.0 - np.exp(-t / 0.0015))
-    thump = np.repeat(thump[:, None], 2, axis=1)
-    low = body / rms(body, 0.15) + 0.8 * thump / rms(thump, 0.15)
-    return low * rms(shot, 0.15) * 10 ** (spec.gain_db / 20) / rms(low, 0.15)
-
-
 def declick(shot: np.ndarray, start: float = 0.3) -> np.ndarray:
     """Tames isolated ticks in the tail: wherever the level above 1.5 kHz jumps
     more than 9 dB over its running median, that band is turned down to it."""
@@ -504,20 +125,8 @@ def declick(shot: np.ndarray, start: float = 0.3) -> np.ndarray:
     return shot - high + high * gain[:, None]
 
 
-def darken(shot: np.ndarray, hz: float) -> np.ndarray:
-    """Crossfades the shot into a low-passed copy of itself from 0.3 s to 1 s."""
-    dark = signal.sosfilt(
-        signal.butter(2, hz, "low", fs=RATE, output="sos"), shot, axis=0
-    )
-    mix = np.ones(len(shot))
-    a, b = int(0.3 * RATE), int(1.0 * RATE)
-    mix[:a] = 0.0
-    mix[a:b] = raised_cosine(b - a)
-    return shot + (dark - shot) * mix[:, None]
-
-
 def collect(
-    tracks: dict[str, Path], files: tuple[str, ...], length: float, find=find_shots
+    tracks: dict[str, Path], files: tuple[str, ...], length: float
 ):
     """Shots from each raw track in turn, interleaved, so the first few takes
     come from different recordings."""
@@ -525,19 +134,11 @@ def collect(
     for name in files:
         x = read(tracks[name])
         per_file.append(
-            [cut_shot(x, onset, length) for onset in find(x, min_gap=length * 0.6)]
+            [cut_shot(x, onset, length) for onset in find_blasts(x, min_gap=length * 0.6)]
         )
     return [
         s for group in itertools.zip_longest(*per_file) for s in group if s is not None
     ]
-
-
-def whole(layer: dict[str, np.ndarray]) -> np.ndarray:
-    """The layers summed back into one shot, as the game plays them at 0 dB."""
-    shot = layer["tail"].copy()
-    early = layer["snap"] + layer["body"]
-    shot[: len(early)] += early
-    return shot
 
 
 def rms(x: np.ndarray, seconds: float) -> float:
@@ -573,47 +174,9 @@ def write(path: Path, data: np.ndarray, *, ogg: bool) -> None:
         )
 
 
-def indoor_tail(
-    shot: np.ndarray, seed: int, rt60: float = 0.55, gain_db: float = -9.0
-) -> np.ndarray:
-    """The shot as a room answers it, for when the listener is indoors: its
-    first 150 ms through a synthesized room (six early reflections 6-45 ms
-    apart, then a dense decay with ``rt60`` seconds to fall 60 dB, darker as
-    it goes), with none of the outdoor terrain echo. Starts with the first
-    reflection; the dry crack and punch are the snap and body layers."""
-    rng = np.random.default_rng(seed)
-    n = int(rt60 * 1.4 * RATE)
-    t = np.arange(n) / RATE
-    ir = rng.standard_normal((n, 2)) * np.exp(-6.9 * t / rt60)[:, None]
-    ir[: int(0.004 * RATE)] = 0.0
-    dense = ir.std()
-    for delay, gain in (
-        (0.006, -3),
-        (0.011, -5),
-        (0.017, -6),
-        (0.024, -8),
-        (0.033, -10),
-        (0.045, -12),
-    ):
-        at = int(delay * RATE) + int(rng.integers(0, 30))
-        ir[at] += 10 ** (gain / 20) * dense * 40 * rng.choice([-1.0, 1.0], 2)
-    ir = signal.sosfilt(
-        signal.butter(2, 6_000, "low", fs=RATE, output="sos"), ir, axis=0
-    )
-    ir = highpass(ir, 90.0)
-    early = shot[: int(0.15 * RATE)]
-    wet = np.stack(
-        [signal.fftconvolve(early[:, c], ir[:, c])[:n] for c in range(2)], axis=1
-    )
-    wet *= rms(shot, 0.15) * 10 ** (gain_db / 20) / max(rms(wet, 0.3), 1e-12)
-    fade = int(0.1 * n)
-    wet[-fade:] *= raised_cosine(fade)[::-1, None]
-    return wet
-
-
 def distant(x: np.ndarray, cutoff: float) -> np.ndarray:
-    """A shot heard from across the map, for another player's gunfire: mono,
-    rumble trimmed, the highs above ``cutoff`` taken by the air."""
+    """A shot recorded down the range: mono, rumble trimmed, the highs above
+    ``cutoff`` taken by the air."""
     mono = x.mean(axis=1)
     mono = signal.sosfilt(signal.butter(2, 45.0, "high", fs=RATE, output="sos"), mono)
     mono = signal.sosfilt(signal.butter(2, cutoff, "low", fs=RATE, output="sos"), mono)
@@ -622,116 +185,32 @@ def distant(x: np.ndarray, cutoff: float) -> np.ndarray:
     return mono[:, None]
 
 
-# Opening loudness (RMS of the first 300 ms) of the mid and far layers; the
-# game sets their level by distance.
-MID_DB = -20.0
-FAR_DB = -22.0
+# Raw tracks made in front of the shooter, at middling and long range. The library
+# has no middling ones of the SKS, whose far ones serve both.
+DOWN_RANGE = {
+    "m4": {"mid": ("D_23", "D_24"), "far": ("D_25", "D_26")},
+    "br3": {"mid": ("U_16", "U_18"), "far": ("U_16", "U_18")},
+    "ak47": {"mid": ("C_31", "C_37"), "far": ("C_17", "C_23", "C_24")},
+    "lsw6": {"mid": ("M_24", "M_26"), "far": ("M_23", "M_25")},
+    "pdw9": {"mid": ("G_14", "G_20"), "far": ("G_13", "G_19")},
+    "m1911": {"mid": ("A_33", "A_34"), "far": ("A_39", "A_40")},
+    "m870": {"mid": ("O_14", "O_16"), "far": ("O_15", "O_17")},
+    "m40": {"mid": ("W_22", "W_24"), "far": ("W_23", "W_25", "B_21", "B_22")},
+}
 
 
-def near_layers(tracks: dict[str, Path], gun: Weapon) -> dict[str, np.ndarray]:
-    """The snap, body, tail and indoor tail of each take, by file name."""
-    shots = collect(tracks, gun.files, gun.tail_seconds)
-    if not shots:
-        sys.exit(f"{gun.key}: no clean shots found")
-    shots = shots[: gun.takes]
-    if gun.blend:
-        finder = find_shots if gun.blend.find == "shots" else find_blasts
-        under = collect(tracks, gun.blend.files, gun.tail_seconds, finder)
-        if not under:
-            sys.exit(f"{gun.key}: no shots found in the blend recordings")
-        shots = [
-            blend(s, under[i % len(under)], gun.blend) for i, s in enumerate(shots)
-        ]
-    if gun.room:
-        shots = [s + room(s, gun.room, seed=i) for i, s in enumerate(shots)]
-    if gun.weight:
-        shots = [s + weight(s, gun.weight, seed=i) for i, s in enumerate(shots)]
-    if gun.air_hz:
-        shots = [darken(declick(s), gun.air_hz) for s in shots]
-    if gun.blend or gun.room:
-        # The parts were cut at the same length; fade out what they added.
-        fade_out = int(0.15 * len(shots[0]))
-        for s in shots:
-            s[-fade_out:] *= raised_cosine(fade_out)[::-1, None]
-    if gun.drive_db:
-        drive = 10 ** (gun.drive_db / 20)
-        shots = [np.tanh(s * drive / np.abs(s).max()) for s in shots]
-
-    # Match each shot's opening loudness, then the weapon's loudness to the old mix.
-    target = 10 ** (gun.loudness_db / 20)
-    shots = [s * target / rms(s, 0.15) for s in shots]
-    layers = [split(s) for s in shots]
-    indoors = [indoor_tail(s, seed=100 + i) for i, s in enumerate(shots)]
-    peak = max(np.abs(s).max() for s in shots)
-    headroom = min(1.0, 10 ** (-1 / 20) / peak)
-
-    files = {}
-    for i, layer in enumerate(layers, start=1):
-        files[f"snap_{i}.wav"] = layer["snap"] * headroom
-        files[f"body_{i}.wav"] = layer["body"] * headroom
-        files[f"tail_{i}.ogg"] = layer["tail"] * headroom
-        files[f"tail_indoor_{i}.ogg"] = indoors[i - 1] * headroom
-    return files
-
-
-def whole_shot_guns() -> set[str]:
-    """Guns whose shot ``build_gun_spaces.py`` writes (a close layer and four
-    space tails): this tool only builds their distance layers."""
-    from build_gun_spaces import RECIPES
-
-    return set(RECIPES)
-
-
-def build_layers(cache: Path, only: set[str]) -> None:
-    names = set()
-    for gun in GUNS:
-        names.update(gun.files, gun.mid, gun.far)
-        if gun.blend:
-            names.update(gun.blend.files)
-    tracks = fetch_raw(cache, names)
-    for gun in GUNS:
-        if only and gun.key not in only:
-            continue
-        # A gun built by build_gun_spaces.py keeps its close layer and space
-        # tails; this only rebuilds its mid and far.
-        whole = gun.key in whole_shot_guns()
-        files = {} if whole else near_layers(tracks, gun)
-        # Other players' gunfire from mid and far away: real recordings from
-        # down the range, cut at the blast (the bullet's crack, which reaches
-        # a microphone down range first, is the near-miss system's job).
-        far = collect(tracks, gun.far, gun.tail_seconds * 1.4, find_blasts)[: gun.takes]
-        mid = (
-            collect(tracks, gun.mid, gun.tail_seconds * 1.2, find_blasts)[: gun.takes]
-            if gun.mid
-            else far
-        )
-        for kind, takes, cutoff, level in (
-            ("mid", mid, 7_000.0, MID_DB),
-            ("far", far, 3_200.0, FAR_DB),
-        ):
-            for i, take in enumerate(takes, start=1):
-                x = distant(take, cutoff)
-                x *= 10 ** (level / 20) / max(rms(x, 0.3), 1e-12)
-                files[f"{kind}_{i}.ogg"] = x * min(
-                    1.0, 10 ** (-1 / 20) / np.abs(x).max()
-                )
-
-        out = WEAPONS / gun.key
-        # Remove sounds this build no longer makes (the mechanical layers are
-        # another command's, a four-space gun's shot build_gun_spaces.py's), but keep
-        # the .import files of the ones it rewrites, so their Godot UIDs stay
-        # the same.
-        spaces = tuple(f"tail_{s}_" for s in ("open", "walls", "small", "hall"))
-        keep = ("mech_", "hollow_", "snap_", *spaces) if whole else ("mech_", "hollow_")
-        for old in out.glob("*") if out.exists() else []:
-            name = old.name.removesuffix(".import")
-            if old.is_file() and name not in files and not name.startswith(keep):
-                old.unlink()
-        for name, data in files.items():
-            write(out / name, data, ogg=name.endswith(".ogg"))
-        takes = sum(name.startswith("snap_") for name in files)
-        near = "four-space shot kept" if whole else f"{takes} takes"
-        print(f"{gun.key}: {near}, {len(mid)} mid, {len(far)} far")
+def distant_recordings(cache: Path, gun: str) -> dict[str, list[np.ndarray]]:
+    """Real recordings of ``gun`` from down the range, cut at the blast (the
+    bullet's crack, which reaches a microphone there first, is the near-miss
+    system's job)."""
+    out = {}
+    for kind, cutoff in (("mid", 7_000.0), ("far", 3_200.0)):
+        files = DOWN_RANGE[gun][kind]
+        found = collect(fetch_raw(cache, set(files)), files, 2.0)
+        if not found:
+            sys.exit(f"{gun}: no {kind} shots found")
+        out[kind] = [distant(x, cutoff) for x in found[:5]]
+    return out
 
 
 # Sounds whose quiet lead-in is room noise rather than part of the sound.
@@ -990,10 +469,29 @@ RAW_SHA256 = {
     "X_39": "5d13e71a119f9836d3f2492d36653eb3b555130c239f65a5e25acb911b0e0c0b",
     "X_40": "1c02cae1c59ac08778f302cbea90388a86e3457ff11cff03b4fbef79ba8dc8ef",
     "X_41": "87eb45c115c50483cf4eebe431ddd6317955f5c2df630a6d926614d2e71049ca",
+    "A_6": "dfc7d4169c74992f1c66ed959d1d574585caa23aea58977c688e04f1489449be",
+    "A_9": "a858093234c8b105ec6504d1ed3c286a14a91fcf0ab285ac1967a504ff22ad14",
+    "A_10": "a93451ad0d347bbfaf7f87243bd025fbed45048c85450ca7aaa7f2758014c87b",
+    "A_12": "189a8042af0ca57b04fc2527082e7cdc75ff48c7a298158509035ecc1e3cf66a",
+    "A_13": "557c8c806a27d37243e173920eb0634a6e4b877663e2b169e5beddfa3bf17ea3",
+    "C_0": "55fb54357909093dd0909d8a068c58ac0b31c3e0d9e2c0efa6095d1ba77485f3",
+    "C_1": "0d0bfc9ffd62167a0054dfea97a2f26b13800e49be547f5d286293d21dc736b4",
+    "D_6": "ddb028de23a6f1cbb5ffbf560b3f8bd6c2f50925797b9226bc8c26c2cae17119",
+    "D_7": "465c32075d4e030e872e84060b9d9d2ef848fe1b605f50f5d7ea7099eca1892c",
+    "D_12": "ced068bd4f547ad6806904b1b241a9fc5bbadc5454dadc766848488ba8c9e7bb",
+    "P_1": "164ea01dab9aa7d3ee6a7612bd9a2efc460a250e5b3ffcf5944cee0a24fceacb",
+    "T_15": "7a3fca3907d44dc76b57cfa69b0670afe04411557860ebb022a59db5618706fc",
+    "U_1": "7fea911e1a7d5e43b2b7a3bc5e50815b03163ce630dcaaa8c0168dcedc567699",
+    "U_2": "61594936ccfeb9b08ad040d560b80a2661f96d1f971415bf6612a331d91a2130",
+    "X_6": "2ece1d0ed205a5323913f66bc7b0da110f345c0e8bcf5a62e008483b006291bb",
+    "X_9": "9cd0acb2a93bb0630687d2fd4c93af7f2a435c68928af09208c094f9581ddfae",
+    "X_10": "6786ea5e2780f01db89a8cffba592eeaeab21f09af73f25d4e6998ecfe4b921e",
+    "X_12": "840f8402cdae4f66eb4af1adf62ee251f01ebf62278d979eb03048554874640f",
+    "X_15": "8ca9bd122d5e5fd5ca85bedfc9b8837262b6ba73826e3898129e5d32a74a2021",
+    "X_29": "072754fdc1ead5ffb0f842b4f01eedcd0556842f195aab8963d544b6377fb69a",
 }
 
 FOLEY_RATE = 48_000
-FOLEY_TAKES = 4
 
 
 @dataclass(frozen=True)
@@ -1224,37 +722,22 @@ def foley_take(
     return take * min(1.0, 10 ** (-1 / 20) / np.abs(take).max())
 
 
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    layers = sub.add_parser("layers", help="build every gun's gunshot layers")
-    layers.add_argument(
-        "--cache",
-        type=Path,
-        default=Path.home() / ".cache" / "shooter-weapon-foley",
-        help="where the raw tracks are kept between builds",
-    )
-    layers.add_argument(
-        "--only", nargs="+", default=[], metavar="KEY", help="rebuild only these guns"
-    )
     sub.add_parser("trim", help="trim leading silence from every other sound")
-    args = parser.parse_args()
-    if args.command == "layers":
-        build_layers(args.cache, set(args.only))
-    else:
-        layered = {gun.key for gun in GUNS}
-        paths = [
+    parser.parse_args()
+    trim(
+        [
             p
             for p in sorted(AUDIO.rglob("*"))
             if p.suffix in {".ogg", ".wav"}
-            and p.parent.name not in layered
+            and p.parent.parent != WEAPONS
             and "foley" not in p.parts
         ]
-        trim(paths)
+    )
 
 
 if __name__ == "__main__":

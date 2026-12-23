@@ -14,10 +14,11 @@ release = 0.08
 
 [sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_g28q7"]
 resource_name = "Compressor"
-threshold = -12.0
-gain = 3.0
-attack_us = 2000.0
-release_ms = 120.0
+threshold = -14.0
+ratio = 1.5
+gain = 2.0
+attack_us = 5000.0
+release_ms = 90.0
 
 [sub_resource type="AudioEffectHighPassFilter" id="AudioEffectHighPassFilter_team"]
 resource_name = "TeamLight"
@@ -28,6 +29,14 @@ db = 1
 resource_name = "TeamSoft"
 cutoff_hz = 2500.0
 gain = 0.7
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_tails"]
+resource_name = "TailsUnderFire"
+threshold = -24.0
+ratio = 1.7
+attack_us = 3000.0
+release_ms = 200.0
+sidechain = &"Weapons"
 
 [sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_duck"]
 resource_name = "GunfireDuck"
@@ -116,6 +125,8 @@ bus/11/mute = false
 bus/11/bypass_fx = false
 bus/11/volume_db = 0.0
 bus/11/send = &"Weapons"
+bus/11/effect/0/effect = SubResource("AudioEffectCompressor_tails")
+bus/11/effect/0/enabled = true
 bus/12/name = &"Casings"
 bus/12/solo = false
 bus/12/mute = false
@@ -134,3 +145,15 @@ bus/14/mute = false
 bus/14/bypass_fx = false
 bus/14/volume_db = 0.0
 bus/14/send = &"Master"
+bus/15/name = &"WeaponMech"
+bus/15/solo = false
+bus/15/mute = false
+bus/15/bypass_fx = false
+bus/15/volume_db = 0.0
+bus/15/send = &"Weapons"
+bus/16/name = &"WeaponBody"
+bus/16/solo = false
+bus/16/mute = false
+bus/16/bypass_fx = false
+bus/16/volume_db = 0.0
+bus/16/send = &"Weapons"

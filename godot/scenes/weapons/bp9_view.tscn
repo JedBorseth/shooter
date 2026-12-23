@@ -9,11 +9,14 @@ size = Vector2(0.16, 0.16)
 
 [node name="BP9" type="WeaponView"]
 weapon = "bp9"
+snap_db = -4.1
+body_db = -4.1
+tail_db = 3.9
+mech_db = -14.1
+hollow_db = 1.0
+mid_db = -1.2
+far_db = -5.0
 front_sight = Vector2(-0.12, 0.0775)
-snap_db = 5.5
-mid_db = 2.5
-far_db = 2.0
-tail_db = 5.5
 sound_from = "m1911"
 grip_rake = 20.0
 hip_position = Vector3(0.058, -0.05, -0.32)

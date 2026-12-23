@@ -9,12 +9,13 @@ size = Vector2(0.25, 0.25)
 
 [node name="M40" type="WeaponView"]
 weapon = "m40"
-grip_rake = 38.0
 fire_volume_db = -2.5
-snap_db = 7.5
-mid_db = 3.0
-far_db = 2.5
-tail_db = 7.5
+snap_db = -1.3
+body_db = -1.3
+tail_db = 6.7
+mid_db = 1.7
+far_db = -3.0
+grip_rake = 38.0
 hip_position = Vector3(0.145, -0.100, -0.16)
 hip_rotation = Vector3(0, 5, 4)
 ads_position = Vector3(0, 0, -0.07)

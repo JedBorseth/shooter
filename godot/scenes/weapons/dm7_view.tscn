@@ -9,13 +9,16 @@ size = Vector2(0.25, 0.25)
 
 [node name="DM7" type="WeaponView"]
 weapon = "dm7"
+fire_volume_db = -2.5
+snap_db = -4.9
+body_db = -4.9
+tail_db = 3.1
+mech_db = -14.9
+hollow_db = -3.5
+mid_db = -1.2
+far_db = -5.1
 sound_from = "br3"
 grip_rake = 32.0
-fire_volume_db = -2.5
-snap_db = 4.0
-mid_db = 1.0
-far_db = 1.5
-tail_db = 4.0
 hip_position = Vector3(0.145, -0.100, -0.16)
 hip_rotation = Vector3(0, 5, 4)
 ads_position = Vector3(0, 0, -0.07)

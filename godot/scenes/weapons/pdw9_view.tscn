@@ -9,11 +9,14 @@ size = Vector2(0.16, 0.16)
 
 [node name="PDW9" type="WeaponView"]
 weapon = "pdw9"
+snap_db = -7.3
+body_db = -7.3
+tail_db = 0.7
+mech_db = -17.3
+hollow_db = 1.0
+mid_db = -5.5
+far_db = -8.7
 front_sight = Vector2(-0.2945, 0.0865)
-snap_db = 5.0
-mid_db = -1.5
-far_db = -0.5
-tail_db = 5.0
 grip_rake = 22.0
 hip_position = Vector3(0.135, -0.070, -0.26)
 hip_rotation = Vector3(0, 5, 4)
