@@ -1,7 +1,7 @@
 # New map prompt
 
 Fill in the brief, paste the whole block into a new thread, and an agent builds a
-map the way Breakwater was built. The rules it follows are in the
+map the way Breakwater was built. The fuller guidance is in the
 [map-design skill](../.agents/skills/map-design/SKILL.md), so improve them there and
 every later map gets them.
 
@@ -35,45 +35,73 @@ played on one map.
 
 HOW TO WORK
 Read and follow the map-design skill (.agents/skills/map-design/SKILL.md) from
-start to finish, then docs/map-design.md and docs/maps.md. Reuse Breakwater's tools and materials, not its buildings or its
-layout.
+start to finish, then docs/map-design.md and docs/maps.md. Reuse Breakwater's tools
+and materials, not its buildings or its layout.
 
-WHAT I CARE ABOUT
-1. Room to move. Ways between spawns and objectives are 4 m or wider, and doorways
-   2.4 m. Nobody squeezes past anything. Nobody has to jump to get onto the
-   landmark.
-2. Nothing mirrored. Every area is a different place. It is fair because the
-   walking times and sightlines match.
-3. No prop spam. Everything has a reason to stand where it does. The middle has
-   cover, but is not cluttered.
-4. Photorealistic and colourful, not grey. No wall is one repeated texture. It
-   looks lived in, worn, and overgrown where that suits the place.
-5. Height that belongs: ramps, rock, broken ground, upper floors. No stairs to
-   nowhere, no random walls, nothing floating.
-6. All three lanes are finished to the same standard, not only the middle.
-7. It works for Hardpoint, Domination, and Search and Destroy, with bots.
+WHAT MAKES A MAP GOOD
+These are guidelines, not a checklist. Use your judgement: a map can pass every
+check and still be dull, cramped, or fake. If a number and the feel of the map
+disagree, trust the feel, and tell me why.
 
-Place things in the map editor by looking at them, not blind from code. Judge the
-look from eye-level pictures with the game's own lighting.
+It is easy to move around. This matters most. I should be able to sprint, slide,
+and turn a corner at full speed without catching on anything or thinking about my
+feet. Lanes feel open, with a choice of where to go next, and two players can pass
+or fight in them. No lane should squeeze down to a small gap to carry on. Doors,
+stairs, and corners on busy routes are generous. If a place looks as though you can
+walk there, you can, and getting onto the landmark is a walk, not a jump. Things
+piled up at the sides make a wide street feel narrow, so look at the space that is
+left, not only the plan. Open does not mean empty: there is always cover to move
+to, and room to get round it.
 
-STOP AND SHOW ME TWICE
-1. The plan, before you build: the minimap, the sightlines, the measurements beside
-   the targets, where the spawns and objectives go, and which Call of Duty map each
+Everything has a reason to be there. Before you place a prop, know who put it
+there, what they were doing, and why it is in that exact spot. A crate belongs by
+the door it was unloaded at. A bench has the tools of the person who worked at it.
+Rubble lies under the hole it fell from. Think in small scenes that tell you what
+the place was, not in single objects spread around to fill space. If you cannot
+give a reason, leave it out. A clear floor is better than a random barrel. Nothing
+stands in the middle of a room or a route unless it is cover somebody will use, and
+even then it has to belong. If taking something away changes nothing, take it away.
+
+It is not basic. A box with a texture on it is not a building. Every building was
+built for a job, in its own time, from its own materials, and then changed, mended,
+and damaged. Show that in its shape: roofs, openings, ledges, pipes, signs, wear.
+Break up big plain walls. Do not repeat a texture, a poster, or a room. The ground
+has as much going on as the walls, but stays smooth to run on. Put the detail in
+the walls, roofs, ground, and edges, where it costs nobody any room.
+
+It feels like a real place. It was lived in, then something happened to it, and
+time has passed. It has its own colours, not grey, its own weather, and its own
+sounds. No part is a mirror of another, so you always know where you are from what
+is around you. Height comes from the place itself: slopes, rock, upper floors,
+broken ground. No stairs to nowhere and no walls without a purpose.
+
+It is good to play. Every lane has its own kind of fight and is finished as well as
+the middle. The middle is worth fighting over and has several ways in. It works for
+Hardpoint, Domination, and Search and Destroy, with bots, and is fair to both sides.
+
+HOW TO JUDGE IT
+Place things in the map editor by looking, never blind from code. Keep walking the
+map from eye level, with the game's own lighting, and ask of every spot: could I
+run through here without slowing down? Why is each thing here? Would I remember
+this place? Does it look like someone made it, or like it was filled in? Fix what
+fails, and take things out as readily as you put them in.
+
+SHOW ME TWICE BEFORE YOU GO ALL IN
+1. The plan, before you build: the minimap, where people will fight, where the
+   spawns and objectives go, the story of the place, and which Call of Duty map each
    idea came from.
-2. The first look, before you dress the whole map: the grey map walked and passing
-   its checks, with the landmark and one stretch of each side lane finished, in
-   pictures from eye level.
+2. The first look, before you dress the whole map: a plain version that is already
+   good to run around, with the landmark and one stretch of each side lane finished,
+   in pictures from eye level.
 
-After I approve the first look, keep going without asking. Polish in rounds: walk
-it, play bot matches on it, look at every area with fresh eyes, fix the worst
-things, and repeat until a round finds nothing a player would notice. Send me a
-few words and a picture as you go.
+After that, keep going without asking. Polish in rounds: walk it, play bot matches
+on it, look at it with fresh eyes, fix the worst things, and repeat until you find
+nothing a player would notice. Send me a few words and a picture as you go.
 
 DONE MEANS
-- It passes the layout checks, walk test, route test, bot matches, and full test
-  suite.
-- Frame time was measured from the grey map onward and is inside
-  docs/perf/budgets.json. If you cannot measure on the reference card, say so.
+- You would be proud to show it next to a real Call of Duty map.
+- The checks and tests in the skill pass, and it runs smoothly. If you could not
+  measure that on the reference card, say so.
 - The minimap, map card, match opening, menus, docs, and credits include it.
 - It is merged with every CI check passing, and you have told me what is still weak.
 ```

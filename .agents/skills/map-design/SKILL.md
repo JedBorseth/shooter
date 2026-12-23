@@ -16,6 +16,56 @@ Breakwater is the game's one multiplayer map ([SCOPE.md](../../../SCOPE.md));
 the Testing Area is for practice. A new or second map needs the owner's yes
 first.
 
+## What matters most
+
+These are guidelines to think with, not boxes to tick. The numbers later on catch
+mistakes; they do not make a map good. Breakwater's plan passed every one and the
+owner still found the map claustrophobic. When a number and the feel disagree,
+trust the feel and say why.
+
+**Easy to move around.** The owner's first complaint about the built Breakwater
+was that they had to squeeze through small gaps to keep going. A player at full
+sprint should never catch on something, slow for a doorway, or stop to work out
+the way.
+
+- Judge the space that is left after dressing, not the space on the plan. A wide
+  street with things along both sides is a narrow street.
+- Widen the busiest places first: doors, corners, stair heads, and where two routes
+  meet. One tight spot spoils the whole lane.
+- A place that feels tight usually needs something removed or a wall moved, not a
+  smaller prop in the same spot.
+- Give people a choice. A route with one way on feels cramped at any width; a side
+  door or a view into the next space opens it up.
+- Open is not empty. Cover stands apart, with room to go round either side of it.
+- Low ceilings, dark rooms, and tall walls close to each other feel tight too. Let in
+  sky, light, and long views where the sightlines allow.
+- If it looks walkable, it is. If it is not, make it look that way.
+
+**Every prop has a reason.** The maps before Breakwater failed on this: props
+spread about to fill space. Work from the story, not the catalogue.
+
+- Decide what each area was for and what happened to it. Then dress it as small
+  scenes: a net being mended, a lorry half unloaded, a bar left in a hurry.
+- Ask of each thing: who put it here, what for, and why in this spot? "It looked
+  empty" is not a reason.
+- Things gather where people use them and leave the floor clear where people walk.
+  That is true of real places, and it is also what makes a map easy to play.
+- Damage has a cause: rubble under the hole, soot above the fire, glass below the
+  window.
+- Take one thing away and look again. If nothing is lost, it should not come back.
+
+**Not basic.** A plain box with a texture on it is a grey build, not a building.
+Give each one a job, an age, and a history, and let its shape show them. Put the
+richness in walls, roofs, ground, and edges, where it takes no room from the player.
+Detail and open space are not a trade: Breakwater got better as its floors were
+cleared and its walls got richer.
+
+**A real place.** It has its own colours, weather, and sound, no part mirrors
+another, and there is at least one thing people will talk about.
+
+Walk every area at eye height, as a player, and ask: could I run through here
+without slowing? Why is each thing here? Would I know where I am from one picture?
+
 ## 1. Study the references
 
 The user wants maps that play like real Call of Duty maps. Look at real ones
@@ -83,9 +133,9 @@ Breakwater's approved plan measured:
 | Longest line anywhere | 60 m or less | 55 m |
 | From a spawn area | no line into the enemy's half | longest line 38 m |
 
-Draw the ways wide from the start: 4 m or more between spawns and objectives,
-doorways 2.4 m, stairs 2 m. Breakwater's plan met every number above and still
-played cramped, because nothing here measures width.
+None of these measures width, so draw the ways generous from the start. What felt
+right on Breakwater was about 4 m on the main ways, 2.4 m doorways, and 2 m stairs.
+Go wider where a lot of people meet.
 
 Iterate on the plan until it meets them. Fix the biggest problem each round
 (the longest lines, an unbalanced spot, a lane that merges with another), not
@@ -126,15 +176,15 @@ Prove the grey map plays before any art goes on:
 
 ## 6. Dress it
 
-The owner's words for what they want: photorealistic, no prop spam, everything
-belongs, lived in, overgrown, colourful, never mirrored.
+The owner's words for Breakwater: photorealistic, no prop spam, everything belongs,
+lived in, overgrown, colourful, never mirrored. What suits another place may differ;
+the reasons do not.
 
 - **Place by eye.** Put props in with the open editor (`tools/map_edit.py`,
   `godot/tools/dress.gd`) and look at each group from eye height. Positions set
   blind in code are how the old map got props in the middle of rooms.
-- **A reason for each thing.** Say whose it is, what it was being used for, or
-  what fell. If you cannot, leave it out. Things stand against walls; what stands
-  in a lane is cover someone fights from.
+- **Dress in small scenes,** each with a reason (see [above](#what-matters-most)).
+  Walk the route again after each area and take out what narrows it.
 - **The centre stays open.** Breakwater's trawler deck was cleared of its winch,
   hatch, and boxes, because people need room to move there.
 - **Colour comes from the place:** painted fronts, doors, boats, signs, plants.
