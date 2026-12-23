@@ -9,13 +9,17 @@ size = Vector2(0.3, 0.3)
 
 [node name="SG12" type="WeaponView"]
 weapon = "sg12"
+fire_volume_db = -3.0
+snap_db = -1.2
+body_db = -1.2
+tail_db = 6.8
+mech_db = -11.2
+hollow_db = -4.0
+mid_db = 0.0
+far_db = -4.8
 front_sight = Vector2(-0.484, -0.028)
-snap_db = 5.0
-mid_db = 0.5
-tail_db = 5.0
 sound_from = "m870"
 grip_rake = 22.0
-fire_volume_db = -3.0
 hip_position = Vector3(0.135, -0.090, -0.2)
 hip_rotation = Vector3(0, 5, 4)
 ads_position = Vector3(0, 0, -0.19)

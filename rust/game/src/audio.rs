@@ -31,8 +31,10 @@ pub const WHOLE_SHOT_VOICES: i32 = 14;
 /// last one's ring.
 pub const TAIL_VOICES: i32 = 8;
 
-/// Voices for the close layer of a four-space gun (its first ~50 ms).
-pub const CLOSE_VOICES: i32 = 6;
+/// Voices for the close layer of a four-space gun and the thump under it: up to
+/// 0.6 s long, and full auto lays one over the next every 50 to 100 ms, so a
+/// burst runs together instead of each round cutting the last one's weight.
+pub const CLOSE_VOICES: i32 = 8;
 
 /// The script that waits for the mixer on a thread of its own. It is GDScript
 /// because this library only calls the engine from the main thread.

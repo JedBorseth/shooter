@@ -43,7 +43,7 @@ import pyloudnorm
 import soundfile as sf
 from scipy import signal
 
-BUSES = ("Weapons", "Effects", "Footsteps", "Ambience", "UI", "Player")
+BUSES = ("Weapons", "Effects", "Footsteps", "Ambience", "UI", "Player", "Voice")
 #: The bus each kind of case is judged on, by the start of its name; anything
 #: not listed is judged on the bus with the most energy.
 JUDGED = {
@@ -68,7 +68,7 @@ SIGNALS = {
     "hit": ("ui/hit", "UI", -6.0),
     "headshot": ("ui/hit_head", "UI", -6.0),
     "kill": ("ui/kill", "UI", -6.0),
-    "low ammo (last rounds)": ("weapons/m4/hollow", "Weapons", -14.0),
+    "low ammo (last rounds)": ("weapons/m4/hollow", "Weapons", -6.0),
     "next hill": ("ui/hardpoint_call", "UI", -10.0),
     "30 s left": ("ui/time_warning", "UI", -6.0),
     "bomb planted": ("ui/charge_planted", "UI", -6.0),
@@ -264,11 +264,13 @@ def busiest(
     first = int(np.convolve(guns, np.ones(10), "valid").argmax())
     cut = slice(first * rate, (first + 10) * rate)
     mix = master[cut]
-    dry = sum(x[cut] for x in stems.values())
+    # The Master slider comes after the limiter, and is not its doing.
+    dry = sum(x[cut] for x in stems.values()) * 10 ** (levels["Master"] / 20)
     loudness = pyloudnorm.Meter(rate).integrated_loudness(mix)
     print(f"\nbusiest 10 s, from {first} s: {loudness:.1f} LUFS, true peak {true_peak(mix):.1f} dBTP")
     # The limiter looks ahead, so the mix comes out late. Then what it took off,
     # 10 ms at a time, where anything was playing.
+    peak = db(np.abs(dry).max()) - levels["Master"]
     late = signal.correlate(mix.mean(axis=1), dry.mean(axis=1), mode="full", method="fft")
     late = int(np.abs(late).argmax()) - (len(dry) - 1)
     before = frames(dry[max(-late, 0) :], rate, 0.01)
@@ -277,7 +279,7 @@ def busiest(
     on = before > 10 ** (-50 / 20)
     down = 20 * np.log10(before[on] / np.maximum(after[on], 1e-7))
     print(
-        f"  before the limiter it peaks at {db(np.abs(dry).max()):+.1f} dBFS; the limiter takes off"
+        f"  before the limiter it peaks at {peak:+.1f} dBFS; the limiter takes off"
         f" over 1 dB {100 * np.mean(down > 1):.1f}% of the time, at most {down.max():.1f} dB"
     )
     print(f"  {'over the fight, in its clearest third of an octave':52} {'median':>7} {'worst 10%':>10}")

@@ -1,22 +1,22 @@
 extends SceneTree
 ## How loud every gun is against the others, measured from its recordings and
-## the levels its view scene plays them at: up close (`snap` and `tail_open`),
-## and from down the range (`mid`, `far`). Each gun must sit where `LADDER` puts
+## the levels its view scene plays them at: up close (`snap`, `body` and
+## `tail_open`), and from down the range (`mid`, `far`). Each gun must sit where `LADDER` puts
 ## it in all three, so no gun is loud at one distance and faint at the next, and
 ## the M40 must be the loudest at every range. A gun that is off prints the
-## levels to set.
+## levels to set: the near layers are snap_db, body_db, tail_db and mech_db together.
 ##
 ##   godot --headless --path godot --script res://tests/gun_levels_test.gd
 
 ## Decibels over the M4, from Black Ops 3 (docs/audio.md, "How loud each gun is").
 const LADDER := {
-	"m40": 6.0,
-	"m870": 4.0,
-	"sg12": 4.0,
-	"rl4": 4.0,
-	"dm7": 3.5,
+	"m40": 8.0,
+	"m870": 6.0,
+	"sg12": 5.5,
+	"rl4": 5.0,
+	"dm7": 5.0,
 	"lsw6": 2.0,
-	"m1911": 2.0,
+	"m1911": 3.0,
 	"bp9": 2.0,
 	"br3": 1.5,
 	"ak47": 1.0,
@@ -52,7 +52,7 @@ func _run() -> void:
 		_check(
 			off.abs()[off.abs().max_axis_index()] <= SLACK,
 			(
-				"%s sits on the ladder (change snap_db and tail_db by %+.1f, mid_db %+.1f, far_db %+.1f)"
+				"%s sits on the ladder (change the near layers by %+.1f, mid_db %+.1f, far_db %+.1f)"
 				% [gun, off.x, off.y, off.z]
 			)
 		)
@@ -67,16 +67,23 @@ func _levels(gun: String) -> Vector3:
 	var view: Node = load("res://scenes/weapons/%s_view.tscn" % VIEWS.get(gun, gun)).instantiate()
 	var volume: float = view.get("fire_volume_db")
 	var lender: String = view.get("sound_from")
-	var snaps := _takes([gun, lender], "snap")
-	var tails := _takes([gun, lender], "tail_open")
+	# Up close a gun plays one gun's layers together: its own, or its lender's.
+	var shot := gun if not _takes([gun], "snap").is_empty() else lender
+	var snaps := _takes([shot], "snap")
+	var bodies := _takes([shot], "body")
+	var tails := _takes([shot], "tail_open")
 	if tails.is_empty():
-		tails = _takes([gun, lender], "tail")
+		tails = _takes([shot], "tail")
 	var near := 0.0
 	for i in mini(snaps.size(), tails.size()):
 		var close := _samples(snaps[i], volume + float(view.get("snap_db")))
 		var tail := _samples(tails[i], volume + float(view.get("tail_db")))
 		for j in close.size():
 			close[j] += tail[j]
+		if i < bodies.size():
+			var body := _samples(bodies[i], volume + float(view.get("body_db")))
+			for j in close.size():
+				close[j] += body[j]
 		near += _power(close) / mini(snaps.size(), tails.size())
 	var out := Vector3(linear_to_db(near) / 2.0, 0, 0)
 	for layer: Array in [[1, "mid"], [2, "far"]]:

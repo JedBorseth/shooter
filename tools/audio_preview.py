@@ -1,15 +1,17 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1"]
+# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1", "numba>=0.60"]
 # ///
 """Renders listening clips of your own gunfire, mixed the way the game plays it.
 
-The agents that build the sounds cannot hear them, so every change to the
-gunshots goes to a person as a clip first. This plays a weapon's layers the
-way ``viewmodel.rs`` does (snap, body, tail and mech, each picked from its
-numbered takes without repeating, with the same pitch spread, per-layer
-offsets and the tail cut by the next shot), then through an approximation of
-the Weapons bus compressor and the master limiter.
+This plays a weapon's layers the way ``viewmodel.rs`` does (each picked from its
+numbered takes without repeating, with the same pitch spread and levels), then
+through the game's buses: the tails under their sidechain compressor, everything
+through the Weapons compressor, and the master limiter. The compressor and the
+limiter are Godot's own arithmetic, written out: its compressor counts every dB
+over the threshold as 2.08, so a ratio of 1.5 is a slope of about 3:1 and the old
+ratio of 4 made loud shots come out quieter than soft ones. A spray rendered here
+measures the same as one recorded in the game (``godot/tests/audio_bench.gd``).
 
 Each clip is three single shots, then a burst at the weapon's fire rate.
 ``compare`` puts several builds of the same gun one after another, with a
@@ -18,6 +20,7 @@ spoken-free gap of silence between them, and prints loudness numbers for each.
     uv run tools/audio_preview.py compare OUT.mp3 m4 godot/assets/audio/weapons /tmp/new
     uv run tools/audio_preview.py compare OUT.mp3 m4 old=DIR new=DIR
     uv run tools/audio_preview.py compare OUT.mp3 m4 --space hall DIR
+    uv run tools/audio_preview.py compare OUT.mp3 m4 --suppressed DIR
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from pathlib import Path
 import numpy as np
 import pyloudnorm
 import soundfile as sf
+from numba import njit
 from scipy import signal
 
 RATE = 48_000
@@ -44,8 +48,17 @@ DEFAULTS = {
     "snap_db": 2.0,
     "body_db": 0.0,
     "tail_db": -3.0,
-    "mech_db": -10.0,
+    "mech_db": -16.0,
 }
+# gunfire.rs: what a suppressor takes off the close layer (its own recording),
+# the body, the tails and the action; how much louder the thump of a first shot
+# is, and after how long a pause a shot is one; and the last round's action.
+SUPPRESSED = {"snap": 4.0, "body": 17.0, "tail": 17.0, "mech": 3.0}
+FIRST_SHOT_DB, FIRST_SHOT_GAP = 2.0, 0.3
+LAST_ROUND_DB = 4.0
+# default_bus_layout.tres: threshold, ratio, attack, release, makeup gain.
+WEAPONS_BUS = (-14.0, 1.5, 0.005, 0.09, 2.0)
+TAILS_BUS = (-24.0, 1.7, 0.003, 0.2, 0.0)
 # Single shots, then (shots, seconds between shots) for the burst.
 SEMI = {"m1911": (6, 0.17), "m870": (3, 1.0), "m40": (3, 1.3), "br3": (3, 0.075)}
 
@@ -122,6 +135,22 @@ def repitch(x: np.ndarray, pitch: float) -> np.ndarray:
     return np.stack([np.interp(src, np.arange(len(x)), x[:, c]) for c in range(2)], 1)
 
 
+@njit(cache=True)
+def _reduction(
+    level: np.ndarray, threshold: float, ratio: float, attack: float, release: float
+) -> np.ndarray:
+    """``AudioEffectCompressor``'s gain for each sample's peak level."""
+    a, r = np.exp(-1 / (attack * RATE)), np.exp(-1 / (release * RATE))
+    held, out = 0.0, np.empty(len(level))
+    for i, v in enumerate(level):
+        over = 2.08136898 * 20 * np.log10(max(v, 1e-12) / threshold)
+        over = max(over, 0.0)
+        c = a if over > held else r
+        held = over + c * (held - over)
+        out[i] = 10 ** (-held * (ratio - 1) / ratio / 20)
+    return out
+
+
 def compressor(
     x: np.ndarray,
     threshold_db: float,
@@ -129,35 +158,53 @@ def compressor(
     attack: float,
     release: float,
     gain_db: float,
+    key: np.ndarray | None = None,
 ) -> np.ndarray:
-    level = np.abs(x).max(axis=1)
-    a, r = np.exp(-1 / (attack * RATE)), np.exp(-1 / (release * RATE))
-    env = np.empty_like(level)
-    e = 0.0
-    for i, v in enumerate(level):
-        c = a if v > e else r
-        e = c * e + (1 - c) * v
-        env[i] = e
-    over = np.maximum(20 * np.log10(np.maximum(env, 1e-9)) - threshold_db, 0.0)
-    gain = 10 ** ((gain_db - over * (1 - 1 / ratio)) / 20)
-    return x * gain[:, None]
+    """Godot's compressor, listening to ``key`` instead when it has a sidechain."""
+    level = np.abs(x if key is None else key).max(axis=1)
+    gain = _reduction(level, 10 ** (threshold_db / 20), ratio, attack, release)
+    return x * gain[:, None] * 10 ** (gain_db / 20)
+
+
+@njit(cache=True)
+def _limited(
+    x: np.ndarray, ceiling: float, release: float, attack: float, sustain: float
+) -> np.ndarray:
+    """``AudioEffectHardLimiter``: a 2 ms look-ahead, held over 20 ms."""
+    n = len(x)
+    out = np.empty_like(x)
+    delay = int(np.ceil(RATE * attack)) + 1
+    line, at = np.zeros((delay, 2)), 0
+    step = int(RATE * attack)
+    size = int(np.ceil(RATE * (attack + sustain) + 1))
+    lows, mark = np.ones((size + step - 1) // step), 0
+    gain = target = 1.0
+    releasing = attacking = 0.0
+    for i in range(n):
+        peak = max(abs(x[i, 0]), abs(x[i, 1]))
+        releasing = min(max(0.0, releasing - 1 / RATE), release)
+        if releasing > 0:
+            gain = target + (1 - target) * (1 - releasing / release)
+        if peak * gain > ceiling:
+            target, releasing, attacking = ceiling / peak, release, attack
+        attacking = max(0.0, attacking - 1 / RATE)
+        if attacking > 0:
+            gain = target + (gain - target) * (1 - attacking / attack)
+        k = mark // step
+        if mark % step == 0:
+            lows[k] = 1.0
+        lows[k] = min(lows[k], gain)
+        mark = (mark + 1) % size
+        for low in lows:
+            gain = min(gain, low)
+        out[i] = line[at] * gain
+        line[at] = x[i]
+        at = (at + 1) % delay
+    return out
 
 
 def limiter(x: np.ndarray, ceiling_db: float = -0.5) -> np.ndarray:
-    ceiling = 10 ** (ceiling_db / 20)
-    level = np.abs(x).max(axis=1)
-    need = np.minimum(1.0, ceiling / np.maximum(level, 1e-12))
-    # Instant attack (looking 1 ms ahead), 80 ms release.
-    look = int(0.001 * RATE)
-    padded = np.pad(need, (0, look), constant_values=1.0)
-    need = np.lib.stride_tricks.sliding_window_view(padded, look + 1).min(axis=1)
-    r = np.exp(-1 / (0.08 * RATE))
-    g = np.empty_like(need)
-    cur = 1.0
-    for i, v in enumerate(need):
-        cur = v if v < cur else r * cur + (1 - r) * v
-        g[i] = cur
-    return x * g[:, None]
+    return _limited(np.ascontiguousarray(x), 10 ** (ceiling_db / 20), 0.08, 0.002, 0.02)
 
 
 # Voices per space tail, as `audio::TAIL_VOICES`.
@@ -170,11 +217,12 @@ def render(
     seed: int = 7,
     space: str = "open",
     times: list[float] | None = None,
+    suppressed: bool = False,
 ) -> np.ndarray:
     """``space`` picks a four-space gun's tail (open, walls, small, hall);
     ``times`` overrides the shots (seconds), else three singles and a burst."""
     if (folder / gun / "tail_open_1.ogg").exists():
-        return render_spaces(folder, gun, seed, space, times)
+        return render_spaces(folder, gun, seed, space, times, suppressed)
     rng = np.random.default_rng(seed)
     s = settings(gun)
     layers = {}
@@ -221,38 +269,65 @@ def render(
                 tail_end = at + len(x)
             end = min(at + len(x), total)
             mix[at:end] += x[: end - at]
-    mix = compressor(mix, -12.0, 4.0, 0.002, 0.12, 3.0)  # Weapons bus
-    return limiter(mix)  # Master
+    return limiter(compressor(mix, *WEAPONS_BUS))
 
 
 def render_spaces(
-    folder: Path, gun: str, seed: int, space: str, times: list[float] | None
+    folder: Path,
+    gun: str,
+    seed: int,
+    space: str,
+    times: list[float] | None,
+    suppressed: bool = False,
 ) -> np.ndarray:
-    """A four-space gun: the close layer on every shot, overlapping in full,
+    """A four-space gun: the close layer, the thump and the action on every shot
     and the space's tail with `TAIL_VOICES` voices (the oldest cut with a 5 ms
-    fade), as `viewmodel.rs` plays them."""
+    fade), as `viewmodel.rs` plays them. The last shot is the magazine's last."""
     rng = np.random.default_rng(seed)
     s = settings(gun)
-    close = Picker(takes(folder / gun, "snap"), rng)
-    tail = Picker(takes(folder / gun, f"tail_{space}"), rng)
-    g_close = 10 ** ((s["fire_volume_db"] + s["snap_db"]) / 20)
-    g_tail = 10 ** ((s["fire_volume_db"] + s["tail_db"]) / 20)
+    names = {
+        "snap": "sup" if suppressed else "snap",
+        "body": "body",
+        "tail": f"tail_{space}",
+        "mech": "mech",
+        "last": "last",
+    }
+    layers, gains = {}, {}
+    for layer, name in names.items():
+        found = takes(folder / gun, name)
+        if not found:
+            continue
+        kind = "mech" if layer == "last" else layer
+        level = s["fire_volume_db"] + s[f"{kind}_db"]
+        level -= SUPPRESSED[kind] if suppressed else 0.0
+        level += LAST_ROUND_DB if layer == "last" else 0.0
+        layers[layer], gains[layer] = Picker(found, rng), 10 ** (level / 20)
     if times is None:
         count, gap = burst(gun)
         times = [0.0, 0.7, 1.4] + [2.6 + i * gap for i in range(count)]
     total = int((times[-1] + 5.0) * RATE)
-    mix = np.zeros((total, 2))
+    close, tails = np.zeros((total, 2)), np.zeros((total, 2))
     voices: list[tuple[np.ndarray, int]] = []
 
-    def place(x: np.ndarray, at: int) -> None:
+    def place(bus: np.ndarray, x: np.ndarray, at: int) -> None:
         end = min(at + len(x), total)
-        mix[at:end] += x[: end - at]
+        bus[at:end] += x[: end - at]
 
+    before = -np.inf
     for t in times:
         at = int(t * RATE)
         pitch = rng.uniform(0.96, 1.04)
-        place(repitch(close.pick(), pitch) * g_close, at)
-        y = repitch(tail.pick(), pitch) * g_tail
+        first = 10 ** (FIRST_SHOT_DB / 20) if t - before > FIRST_SHOT_GAP else 1.0
+        before = t
+        for layer, louder in (("snap", 1.0), ("body", first)):
+            if layer in layers:
+                y = repitch(layers[layer].pick(), pitch) * gains[layer] * louder
+                place(close, y, at)
+        action = "last" if t == times[-1] and "last" in layers else "mech"
+        if action in layers:
+            y = repitch(layers[action].pick(), rng.uniform(0.97, 1.03)) * gains[action]
+            place(close, y, at)
+        y = repitch(layers["tail"].pick(), pitch) * gains["tail"]
         if len(voices) >= TAIL_VOICES:
             old, old_at = voices.pop(0)
             off = at - old_at
@@ -261,11 +336,11 @@ def render_spaces(
                 f = min(int(0.005 * RATE), len(rest))
                 ramp = np.ones(len(rest))
                 ramp[:f] = np.linspace(0, 1, f)
-                place(-rest * ramp[:, None], at)
+                place(tails, -rest * ramp[:, None], at)
         voices.append((y, at))
-        place(y, at)
-    mix = compressor(mix, -12.0, 4.0, 0.002, 0.12, 3.0)  # Weapons bus
-    return limiter(mix)  # Master
+        place(tails, y, at)
+    tails = compressor(tails, *TAILS_BUS, key=close)
+    return limiter(compressor(close + tails, *WEAPONS_BUS))
 
 
 def numbers(x: np.ndarray) -> str:
@@ -287,7 +362,12 @@ def numbers(x: np.ndarray) -> str:
 
 
 def compare(
-    out: Path, gun: str, sources: list[str], match: bool = False, space: str = "open"
+    out: Path,
+    gun: str,
+    sources: list[str],
+    match: bool = False,
+    space: str = "open",
+    suppressed: bool = False,
 ) -> None:
     """With ``match``, every build is brought to the first one's integrated
     loudness, so a comparison is not won by whichever is louder."""
@@ -297,7 +377,7 @@ def compare(
     for i, src in enumerate(sources):
         label, _, path = src.rpartition("=")
         label = label or f"#{i + 1}"
-        x = render(Path(path), gun, space=space)
+        x = render(Path(path), gun, space=space, suppressed=suppressed)
         if match:
             lufs = meter.integrated_loudness(x)
             if reference is None:
@@ -346,8 +426,9 @@ def main() -> None:
         choices=["open", "walls", "small", "hall"],
         help="which tail of a four-space gun",
     )
+    c.add_argument("--suppressed", action="store_true", help="with a suppressor on")
     args = parser.parse_args()
-    compare(args.out, args.gun, args.sources, args.match, args.space)
+    compare(args.out, args.gun, args.sources, args.match, args.space, args.suppressed)
 
 
 if __name__ == "__main__":
