@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://xeyqxrnl5vbo"]
+[gd_scene format=3 uid="uid://gpcfqtu7lvpv"]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" uid="uid://btfleu611wl4" path="res://assets/maps/saffron/city.gltf" id="2_city"]
