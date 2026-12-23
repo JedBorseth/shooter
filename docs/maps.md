@@ -20,23 +20,35 @@ minimap (`godot/assets/minimaps/`).
 
 ## Breakwater
 
-![Breakwater in the rain: the trawler shored up in the sunken dock, the containers round it, and the town behind](media/breakwater.jpg)
+![Breakwater in the rain: the trawler shored up in the sunken dock, the crane over it, and the painted town behind](media/breakwater.jpg)
 
 A working fishing harbour that has been shelled, in late-morning rain.
 84 x 74 m, for 4v4. The halves are different places, balanced by walking times
 and sightlines, not by a twin: nothing on the map is mirrored or turned. The
-plan is `tools/map_blockout/breakwater_2026_12.py`. The owner asked for this
-map in December 2026 in place of the fuel terminal that had the name before.
+first plan is `tools/map_blockout/breakwater_2026_12.py`; the map has since been
+opened up from it. The owner asked for this map in December 2026 in place of the
+fuel terminal that had the name before.
 
 - **Three lanes.** *North*, long: the open quay, past the fish market, the
   pier head and the freight quay. *Middle*, short to mid: Market Lane, the
   hard, and Freight Lane. *South*, mid: Harbour Street, bending round the
   memorial. Passages join them on both sides of every building.
-- **The hard** is the landmark: a trawler shored up in a sunken dock, among
-  shipping containers, a crane, broken concrete and rock. Its deck (up one
-  gangway) looks over the middle, and the dock's floor (one ramp, and
-  rubble to climb) goes under it. The containers give it the pace of Black
-  Ops 2's Cargo: short lines, and height to climb to.
+- **The hard** is the landmark: a trawler shored up in a sunken dock under a
+  portal crane. Everyone walks up onto its deck, nobody has to jump: a bank of
+  rock and gravel from Market Lane, and a wide gangplank on each side. The deck
+  is bare but for its wheelhouse, mast and net drum, so it is a place to move
+  through, not to camp: it sees most of the middle, and most of the middle sees
+  it. The dock's floor goes under the hull, by a ramp on one side and a slope of
+  fallen wall on the other.
+- **Room to move.** The owner found the first build claustrophobic. Ways between
+  spawns and objectives are 4 m or wider nearly everywhere, and doorways on them
+  2.4 m. What stands in a lane is cover someone fights from, set to one side;
+  everything else stands against a wall. This is what Treyarch calls path
+  clarity ([dev talk on maps](https://xboxera.com/2025/09/09/call-of-duty-black-ops-7-dev-talk-discussion-on-multiplayer-maps)):
+  three lanes with a purpose each, and cover placed one piece at a time
+  ([Xbox Wire](https://news.xbox.com/en-us/2025/10/27/how-treyarch-crafts-multiplayer-maps-call-of-duty-black-ops-7/)).
+  `godot/tools/walk_map.gd` walks the map on foot and lists what still pinches,
+  floats, or cannot be walked onto.
 - **West, the town's side:** the fish market and its ice house, and Pascoe
   Bros net loft, two floors with half its roof burnt off. **East, the freight
   side:** the cold store with its loading platform, and the boat shed with a
@@ -49,16 +61,9 @@ map in December 2026 in place of the fuel terminal that had the name before.
   Harbour Street ([spawns.md](spawns.md)).
 - **Height.** The dock is 1.2 m down, the trawler's deck 2.4 m up, the upper
   floors 3.8 m, the boat shed's gallery 3.2 m, the cold store's platform 1.1 m,
-  and rock banks climb out of the paving at the edges. 21 shell craters, 0.3 to
+  and rock banks climb out of the paving. 20 shell craters, 0.3 to
   0.6 m deep and none wider than 3.2 m, are real holes in the ground
   (`CRATERS` in `tools/harbour/plan.py`), and they hold water.
-
-| Measure (plan, `blockout.py`) | Value |
-| --- | --- |
-| Spawn to spawn | 82.1 m |
-| Median longest eye-height line | 27.0 m |
-| Floor that sees past 40 m | 8% |
-| Longest line | 54.8 m |
 
 Objectives (all in `tools/breakwater_layout.py`):
 
@@ -79,19 +84,19 @@ spawn rules put each team with every hill or set of flags held.
 
 | Hill | Blue / Red from their starts | Rotation to it | Respawn to it, Blue / Red (nearest point) |
 | --- | --- | --- | --- |
-| The Hard | 5.6 / 5.6 s | 3.9 s | 5.4 / 5.6 s |
-| Harbour Office | 7.5 / 5.1 s | 6.9 s | 6.7 / 5.8 s |
-| Net Loft | 3.6 / 9.0 s | 7.9 s | 3.5 / 8.5 s |
-| Boat Shed | 8.8 / 4.4 s | 5.2 s | 8.0 / 4.4 s |
-| Ice House | 4.5 / 8.0 s | 8.3 s | 4.5 / 7.9 s |
+| The Hard | 5.5 / 5.4 s | 4.5 s | 5.2 / 5.3 s |
+| Harbour Office | 7.4 / 5.0 s | 5.2 s | 6.5 / 4.4 s |
+| Net Loft | 3.6 / 8.8 s | 7.7 s | 3.4 / 8.3 s |
+| Boat Shed | 8.6 / 3.4 s | 5.1 s | 7.5 / 3.4 s |
+| Ice House | 4.4 / 7.8 s | 7.5 s | 4.2 / 7.3 s |
 
 | Objective | Time |
 | --- | --- |
-| Site A, attackers / defenders | 9.6 / 5.5 s (lead 4.1) |
-| Site B, attackers / defenders | 9.2 / 5.5 s (lead 3.7) |
-| Flag A, Blue / Red | 0.9 / 11.1 s |
-| Flag B, Blue / Red | 6.1 / 6.1 s |
-| Flag C, Blue / Red | 11.4 / 0.7 s |
+| Site A, attackers / defenders | 9.4 / 5.3 s (lead 4.2) |
+| Site B, attackers / defenders | 8.9 / 5.3 s (lead 3.5) |
+| Flag A, Blue / Red | 0.9 / 10.6 s |
+| Flag B, Blue / Red | 6.1 / 5.9 s |
+| Flag C, Blue / Red | 10.8 / 0.7 s |
 
 `godot/tests/map_routes_test.gd` walks a player from both spawns to every
 objective, up every stair, and up the climbs. Power positions and what answers
@@ -99,13 +104,13 @@ them:
 
 | Position | Sees | Ways up |
 | --- | --- | --- |
-| Harbour office, over the dock | Hill 1 41%, hill 3 15%, hill 4 50%, site B 26%, flag B 70% | 2 |
-| Harbour office, over the pier head | Hill 4 6%, site B 26% | 3 |
-| Net loft, over Market Lane | Hill 1 18%, hill 2 2%, flag A 38% | 1 |
-| Net loft, over Harbour Street | Hill 1 1% | 3 |
-| Boat shed gallery | Hill 1 16%, hill 4 65%, flag B 22% | 1 |
-| Trawler deck | Hill 1 59%, hill 2 18%, hill 4 6%, hill 5 32%, flag A 21%, flag B 96%, flag C 60% | 1 |
-| Cold store platform | Site A 100% | 3 |
+| Harbour office, over the dock | Hill 1 84%, hill 3 16%, hill 4 80%, site B 54%, flag B 88% | 1 |
+| Harbour office, over the pier head | Hill 4 13%, site B 54% | 3 |
+| Net loft, over Market Lane | Hill 1 100%, hill 4 24%, flag A 40%, flags B and C 100% | 3 |
+| Net loft, over Harbour Street | Hill 1 5% | 3 |
+| Boat shed gallery | Hill 1 6%, hill 4 59% | 1 |
+| Trawler deck | Hill 1 100%, hill 2 26%, hill 3 51%, hill 4 50%, hill 5 56%, site A 9%, site B 3%, flag A 68%, flags B and C 100% | 2 |
+| Cold store platform | Site A 97% | 1 |
 
 **Ground.** The ground is a surface of its own (`tools/harbour/terrain.py`),
 not slabs: paving with joint lines and worn patches, broken along each crater's

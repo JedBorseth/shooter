@@ -1,6 +1,6 @@
 """Breakwater: the map's layout, and the markers every mode reads.
 
-A working harbour in late-morning sun that has been shelled: the quay along the
+A working harbour in late-morning rain that has been shelled: the quay along the
 north, a trawler shored up in a sunken dock in the middle, Harbour Street along
 the south. The plan, its levels, and its craters are in tools/harbour/plan.py;
 each area's walls, floors, stairs, fittings, collision and lamps are in a module
@@ -41,6 +41,7 @@ def build(only=None):
     for area in AREAS:
         if not only or area.__name__.rpartition(".")[2] in only:
             area.build()
+    draw_bands()
 
 
 # --- Markers ---------------------------------------------------------------------------
@@ -54,16 +55,17 @@ def build(only=None):
 SPAWN_AREAS = {
     "west": {
         "forecourt": [(-37.3, -2.8, 0), (-37.3, -5.0, -105), (-37.3, -0.6, -30), (-37.3, 1.6, 90),
-                      (-35.4, 1.7, -105), (-35.0, -0.4, 105), (-39.6, -4.2, -15), (-39.6, -2.0, -15)],
+                      (-34.9, 1.7, -105), (-35.0, -0.4, 105), (-33.8, -1.6, -65), (-39.6, -2.0, -15)],
         "quay": [(-40.4, -31.6, 60), (-40.4, -30.1, 45), (-40.4, -28.0, 15), (-38.3, -32.2, 75), (-38.3, -30.4, 75),
                  (-36.2, -32.2, 90), (-36.2, -30.1, 90)],
-        "street": [(-38.6, 22.0, 0), (-40.4, 23.2, -15), (-36.9, 21.4, -90), (-36.9, 23.4, -90), (-35.0, 22.0, 0),
-                   (-38.7, 24.2, -45), (-34.8, 24.4, -105), (-36.3, 25.1, -90)],
+        "street": [(-38.6, 22.0, 0), (-33.0, 21.8, 0), (-36.9, 21.4, -90), (-36.9, 23.4, -90), (-35.0, 22.0, 0),
+                   (-38.7, 24.2, -45), (-36.9, 25.1, -90), (-34.0, 25.0, -100)],
     },
     "east": {
         "gate": [(35.2, -1.7, 180), (36.9, -3.2, 180), (36.5, -0.1, -170), (36.6, 2.0, 90),
-                 (35.3, -3.2, 90), (37.5, -1.6, 90), (37.8, 0.6, -165), (34.5, -4.45, 75)],
+                 (35.3, -3.2, 90), (33.4, -5.7, 180), (34.2, -7.4, 75), (35.6, -5.9, 75)],
         "quay": [(39.3, -30.2, 90), (40.4, -29.2, 90), (39.3, -28.2, 90), (40.4, -27.2, 90), (39.3, -26.2, 90),
+                 (32.6, -26.6, -165),
                  (40.6, -30.8, 90)],
         "street": [(36.9, 20.9, -90), (35.4, 21.9, -90), (36.8, 23.7, -90),
                    (33.6, 21.2, 180), (39.0, 23.0, -165), (34.6, 23.6, -75), (33.0, 24.4, -15)],
@@ -90,15 +92,15 @@ BOT_LANES = [
     ("North", [(-37, -4), (-39.6, -14), (-37, -26), (-30, -28), (-24.5, -27.6), (-16.5, -28.2), (-15.5, -31), (-6, -31),
                (1.0, -30), (7.5, -29), (12, -28.8), (17, -27.6), (24, -28.6), (30.5, -30), (38, -26.5), (39.5, -22),
                (39.5, -12), (37, -5)]),
-    ("Middle", [(-36, 0), (-34, -3.6), (-28, -6.5), (-21, -7.2), (-15.5, -5), (-12.5, -4), (-12, 5), (-5, 8.6),
-                (5, 8.6), (10.5, 5.5), (12.8, 0), (20, -2.2), (28, -2.2), (34, -2), (37, -5)]),
+    ("Middle", [(-36, 0), (-34, -3.6), (-28, -6.5), (-21, -7.2), (-14, -5), (-12.6, 0), (-11, 6), (-5, 7.6),
+                (4, 7.6), (9.8, 6.5), (10.3, 0), (13, -1), (20, -2.2), (28, -2.2), (34, -2), (37, -5)]),
     ("South", [(-36.5, 6), (-35.4, 12), (-36.6, 21), (-30, 21), (-22.6, 22), (-15, 24.6), (-9, 27.4), (-5, 31.5),
                (1.6, 32), (7, 28), (10.4, 26), (14.5, 22.4), (22, 24), (29, 20.2), (35, 21), (37, 16), (37, 6), (37, -2)]),
 ]
 # Practice targets for offline play (Red's half): name, position, yaw, weapon, extra.
 TARGETS = [
-    ("Deck", (-0.6, TRAWLER, -9.6), PI / 2, "m4", {}),
-    ("Dock", (5.4, -1.2, -7.0), PI / 2, "m870", {"crouching": "true"}),
+    ("Deck", (1.2, TRAWLER, 1.2), PI / 2, "m4", {}),
+    ("Dock", (5.4, -1.2, -6.0), PI / 2, "m870", {"crouching": "true"}),
     ("FreightLane", (28.6, STREET, -1.6), PI / 2, "ak47", {"crouching": "true"}),
     ("Office", (6.5, UPPER, -18.0), PI / 2, "m40", {}),
     ("FreightQuay", (28.0, STREET, -29.6), PI / 2, "m4", {"crouching": "true"}),
@@ -125,8 +127,8 @@ REVERB_ROOMS = [
 # label, the plant zone's centre and size, and the marker crate's feet position
 # and yaw (gear_models.charge_site_a and _b).
 CHARGE_SITES = [
-    ("SiteA", "A", (13.0, 1.6, -27.4), (6.6, 3.6, 4.6), (13.4, STREET, -27.2), PI / 2),
-    ("SiteB", "B", (12.6, 1.6, 20.6), (5.0, 3.6, 5.6), (12.4, STREET, 20.4), 0.0),
+    ("SiteA", "A", (13.0, 1.6, -28.2), (6.6, 3.6, 4.6), (12.2, STREET, -29.6), PI / 2),
+    ("SiteB", "B", (12.6, 1.6, 20.6), (5.0, 3.6, 5.6), (14.0, STREET, 20.4), 0.0),
 ]
 # The marker crate's collision box: size and centre height above its feet.
 CHARGE_CRATE = ((1.16, 0.89, 0.76), 0.445)
@@ -134,14 +136,14 @@ CHARGE_CRATE = ((1.16, 0.89, 0.76), 0.445)
 # centre, and radius.
 DOM_FLAGS = [
     ("FlagA", "A", (-29.0, STREET, -5.0), 3.0),
-    ("FlagB", "B", (-1.4, STREET, 6.8), 3.0),
+    ("FlagB", "B", (-1.4, STREET, 7.2), 3.0),
     ("FlagC", "C", (28.0, STREET, -1.6), 3.0),
 ]
 # Hardpoint zones in rotation order: name, HUD label, centre, size. The first is
 # in the middle, so both sides reach it together; the others alternate between
 # the halves. The boxes reach 0.3 m under the floor.
 HARDPOINTS = [
-    ("P1_Hard", "The Hard", (-1.4, 1.4, 6.6), (12.0, 3.4, 6.4)),
+    ("P1_Hard", "The Hard", (-1.4, 1.4, 7.2), (12.0, 3.4, 5.6)),
     ("P2_Office", "Harbour Office", (4.6, 1.7, -21.5), (10.4, 3.6, 12.2)),
     ("P3_Loft", "Net Loft", (-18.9, 1.7, 14.1), (7.2, 3.6, 9.2)),
     ("P4_Shed", "Boat Shed", (15.6, 1.5, 13.6), (8.6, 3.2, 8.0)),

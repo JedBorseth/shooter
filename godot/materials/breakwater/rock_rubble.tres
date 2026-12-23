@@ -10,7 +10,7 @@
 
 [resource]
 shader = ExtResource("1_shader")
-shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tint = Color(1.063, 0.9912, 0.8962, 1)
 shader_parameter/textured = true
 shader_parameter/albedo_tex = ExtResource("2_albedo")
 shader_parameter/normal_tex = ExtResource("3_normal")
@@ -26,7 +26,7 @@ shader_parameter/specular = 0.5
 shader_parameter/variation = 0.2
 shader_parameter/grime = 0
 shader_parameter/detail = 0.5
-shader_parameter/tint_b = Color(0.9163, 0.9357, 0.964, 1)
+shader_parameter/tint_b = Color(0.9777, 0.9163, 0.8323, 1)
 shader_parameter/tile_size_b = 2
 shader_parameter/normal_strength_b = 1
 shader_parameter/roughness_scale_b = 1

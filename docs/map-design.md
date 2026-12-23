@@ -176,6 +176,7 @@ Heights and widths that matter (`MoveParams` in `rust/sim/src/movement.rs`):
 | Crouch and slide height | 1.1 m | A 1.4 m gap is a crouch tunnel: crouch or slide through, never stand |
 | Prone height | 0.72 m | |
 | Mantle | 0.5 to 1.35 m | Ledges to climb onto; stack cover in steps under 1.35 m to make a way up |
+| A way people take | 4 m or wider; doorways 2.4 m, stairs 2 m | Two players pass, and nobody scrapes a wall; `godot/tools/walk_map.gd` lists what is narrower |
 | Bot doorway | 1.4 m or wider | The bots' navigation mesh (0.375 m radius, 0.125 m cells) stays open through it at any grid alignment |
 
 A collider's `surface` metadata sets its footsteps, impacts, and

@@ -1,7 +1,7 @@
 """The harbour office: the harbour master's house of the 1890s, between the
 pier head and the dock.
 
-Four fronts, as such a house weathers: the pier side is the public one, white
+Four fronts, as such a house weathers: the pier side is the public one, ochre
 render and stone with a clock gable and a pilots' lookout bay; the weather side
 over the ice passage is hung with slate and carries the big chimney; the dock
 side is limewashed brick with the pipes, the tide board and the hole a shell
@@ -24,9 +24,11 @@ from .plan import (
 EAVE = 7.98
 RIDGE = 10.55
 CEIL_DOWN, CEIL_UP = 3.6, 7.4
-HOLE = (-8.6, -2.0, OFFICE[2] + T, OFFICE[2] + T + 1.4)  # the stair well
+HOLE = (-8.1, -2.4, OFFICE[2] + T, OFFICE[2] + T + 2.0)  # the stair well
+STAIR_WAY, WIDE_WAY = (-27.3, -24.7), (-22.9, -19.5)  # upstairs, the two ways between the rooms
 WHITE, NAVY, BROWN, GREEN = "timber_painted_white", "timber_painted_blue", "floor_timber", "timber_painted_green"
 STONE, IRON, BRASS = "kerb_stone", "steel_painted_dark", "brass"
+COAT = "render_ochre"  # the public fronts: ochre limewash behind white stone and navy joinery
 CLOTH = "fabric_white"  # plain matt colour: its vertices carry the paint
 
 
@@ -451,9 +453,9 @@ def drawers(face, a0, a1, y0, y1, d, cols, rows, look=BROWN, pull=BRASS):
 # --- The house ------------------------------------------------------------------------------
 def outside():
     x0, x1, z0, z1 = OFFICE
-    house = Block(x0, x1, z0, z1, 8.0, "render_white", inner="plaster_painted_light", inner_top=CEIL_UP,
-                  looks={"S": "brick_painted", "W": "render_grey", "E": "brick_warehouse"})
-    for side, a0, a1 in (("N", 1.5, 3.3), ("S", 6.0, 7.8), ("W", -20.0, -18.2), ("E", -18.6, -16.8)):
+    house = Block(x0, x1, z0, z1, 8.0, COAT, inner="plaster_painted_light", inner_top=CEIL_UP,
+                  looks={"S": "brick_ochre", "W": "render_grey", "E": "brick_warehouse"})
+    for side, a0, a1 in (("N", 1.2, 3.6), ("S", 5.9, 8.3), ("W", -20.6, -18.2), ("E", -18.9, -16.5)):
         house.door(side, a0, a1, h=2.3, frame=NAVY if side != "W" else "timber_weathered")
     house.opening("S", -7.5, -4.5, 0.95, 2.6, trim="kerb_stone")
     for a0, a1 in ((-7.0, -5.0), (-3.0, -1.4), (3.0, 5.0)):
@@ -471,7 +473,7 @@ def outside():
 
 def pier_front(house):
     n = house.face["N"]
-    door = (1.5, 3.3)
+    door = (1.2, 3.6)
     n.course(-10, 10, STREET, 0.5, 0.07, "kerb_stone", cuts=[(1.0, 3.8)])
     n.course(-10, 10, 3.66, 0.2, 0.08, cuts=[(1.0, 3.8)])
     n.course(-10, 10, 4.5, 0.08, 0.05, cuts=[(1.0, 3.8), (7.0, 9.4)])
@@ -497,7 +499,7 @@ def pier_front(house):
     # The door bay: stone, standing a little forward, up to the clock in its gable.
     m0, m1 = 1.0, 3.8
     for b in ((m0, door[0] - 0.02, 0.0, 2.75), (door[1] + 0.02, m1, 0.0, 2.75), (m0, m1, 2.45, 4.6), (m0, 1.75, 4.6, 6.5), (3.05, m1, 4.6, 6.5), (m0, m1, 6.5, 8.05)):
-        n.box(*b, -0.01, 0.13, "render_white" if b[2] > 2 else "kerb_stone", detail=False)
+        n.box(*b, -0.01, 0.13, COAT if b[2] > 2 else "kerb_stone", detail=False)
     for a, side in ((m0, 1), (m1, -1)):
         rng = random.Random(3)
         for k in range(12):
@@ -525,7 +527,7 @@ def pier_front(house):
     n.solid(1.0, 3.8, STREET, WALK, 0.0, 0.42, None, "concrete", sight=False)
     n.box(1.0, 3.8, -0.02, WALK, 0.0, 0.42, "kerb_stone", bevel=0.03, detail=False)
     # The gable and its clock, stopped when the shell came.
-    n.hull([(a, y, d) for d in (0.13, -3.2) for a, y in ((m0, 8.0), (m1, 8.0), (m1, 8.75), (2.4, 9.75), (m0, 8.75))], "render_white", detail=False)
+    n.hull([(a, y, d) for d in (0.13, -3.2) for a, y in ((m0, 8.0), (m1, 8.0), (m1, 8.75), (2.4, 9.75), (m0, 8.75))], COAT, detail=False)
     for s in (-1, 1):
         n.hull([(a, y + k, d) for a, y in ((2.4 + s * 1.62, 8.6), (2.4, 9.75)) for k in (0.0, 0.13) for d in (-3.3, 0.24)], "roof_slate", detail=False)
         n.hull([(a, y + k, d) for a, y in ((2.4 + s * 1.68, 8.6), (2.4, 9.8)) for k in (-0.02, 0.15) for d in (0.1, 0.27)], STONE, detail=False)
@@ -546,7 +548,7 @@ def pier_front(house):
     # What fell and what ran: patches down to the brick, thickest where the damp gets in.
     for a, y, ra, ry, s in ((-8.0, 6.6, 0.75, 0.6, 1), (-3.9, 3.0, 0.5, 0.9, 2), (-7.1, 1.1, 0.8, 0.5, 3), (-1.0, 6.6, 0.9, 0.55, 4),
                             (4.6, 3.1, 0.42, 0.4, 5), (6.7, 5.0, 0.24, 0.55, 6), (9.0, 0.95, 0.5, 0.4, 7), (0.2, 1.2, 0.5, 0.6, 8), (4.5, 1.0, 0.45, 0.35, 9)):
-        fallen(n, a, y, ra, ry, s)
+        fallen(n, a, y, ra, ry, s, coat=COAT)
     n.downpipe(0.55, STREET, 7.5, look="paint_navy")
     n.gutter(-10.4, 10.4, 7.98, look="paint_navy", d=0.2)
     # A lamp on a swan neck by the door.
@@ -582,10 +584,10 @@ def lookout(n):
 
 def dock_front(house):
     s = house.face["S"]
-    s.course(-10, 10, STREET, 0.42, 0.05, "kerb_stone", cuts=[(6.0, 7.8)])
-    s.course(-10, 10, 3.62, 0.15, 0.03, "brick_painted")
+    s.course(-10, 10, STREET, 0.42, 0.05, "kerb_stone", cuts=[(5.9, 8.3)])
+    s.course(-10, 10, 3.62, 0.15, 0.03, "brick_ochre")
     for k in range(3):  # corbelled brick eaves
-        s.course(-10 - k * 0.05, 10 + k * 0.05, 7.6 + k * 0.1, 0.1, 0.05 + 0.05 * k, "brick_painted", bevel=0.0)
+        s.course(-10 - k * 0.05, 10 + k * 0.05, 7.6 + k * 0.1, 0.1, 0.05 + 0.05 * k, "brick_ochre", bevel=0.0)
     s.gutter(-10.4, 10.4, 7.98, look=IRON, d=0.2)
     s.downpipe(-9.4, STREET, 7.75)
     # The lavatory's soil pipe and its waste, the way such things are added on.
@@ -594,9 +596,9 @@ def dock_front(house):
     for y in (0.7, 2.6, 4.6, 6.6):
         s.box(2.37, 2.53, y - 0.03, y + 0.03, 0.0, 0.15, IRON)
     house.window("S", 0.95, 1.65, 4.95, 5.9, frame=WHITE, panes=(2, 2), lintel="", trim="kerb_stone")
-    s.arch(0.95, 1.65, 5.9, look="brick_painted")
+    s.arch(0.95, 1.65, 5.9, look="brick_ochre")
     house.window("S", -2.9, -1.9, 1.3, 2.4, frame=NAVY, panes=(2, 2), lintel="", trim="kerb_stone")
-    s.arch(-2.9, -1.9, 2.4, look="brick_painted")
+    s.arch(-2.9, -1.9, 2.4, look="brick_ochre")
     for k in range(7):
         a = -2.85 + k * 0.15
         s.tube([(a, 1.28, 0.03), (a, 2.45, 0.03)], 0.011, IRON, sides=5)
@@ -606,16 +608,15 @@ def dock_front(house):
     s.boards(7.25, 9.0, 4.55, 6.5, seed=12, d=-0.05, gap=0.8)
     for a in (7.55, 8.8):
         s.box(a - 0.06, a + 0.06, 4.25, 6.75, 0.02, 0.06, "timber_weathered", detail=False)
-    s.course(5.75, 8.05, 2.5, 0.2, 0.05, "kerb_stone")
+    s.course(5.65, 8.55, 2.5, 0.2, 0.05, "kerb_stone")
     # By the door: the tide board, the barometer in its case, the letter box.
     tide_board(s, 3.1, 4.9, 0.95, 2.65)
-    s.box(5.2, 5.62, 1.15, 2.35, 0.0, 0.14, BROWN, bevel=0.012, detail=False)
-    s.box(5.25, 5.57, 1.2, 2.3, 0.14, 0.15, "paint_cream")
-    s.box(5.385, 5.435, 1.3, 2.0, 0.15, 0.165, BRASS)
-    x, y, z = s.point(5.41, 2.08, 0.15)
-    s.tube([(5.41, 2.08, 0.15), (5.41, 2.08, 0.18)], 0.1, BRASS, sides=18)
-    s.tube([(5.41, 2.08, 0.18), (5.41, 2.08, 0.183)], 0.082, "paint_white", sides=18)
-    s.hull([(5.13, 2.35, 0.0), (5.69, 2.35, 0.0), (5.13, 2.35, 0.2), (5.69, 2.35, 0.2), (5.41, 2.52, 0.0), (5.41, 2.52, 0.2)], "paint_grey")
+    s.box(5.08, 5.5, 1.15, 2.35, 0.0, 0.14, BROWN, bevel=0.012, detail=False)
+    s.box(5.13, 5.45, 1.2, 2.3, 0.14, 0.15, "paint_cream")
+    s.box(5.265, 5.315, 1.3, 2.0, 0.15, 0.165, BRASS)
+    s.tube([(5.29, 2.08, 0.15), (5.29, 2.08, 0.18)], 0.1, BRASS, sides=18)
+    s.tube([(5.29, 2.08, 0.18), (5.29, 2.08, 0.183)], 0.082, "paint_white", sides=18)
+    s.hull([(5.01, 2.35, 0.0), (5.57, 2.35, 0.0), (5.01, 2.35, 0.2), (5.57, 2.35, 0.2), (5.29, 2.52, 0.0), (5.29, 2.52, 0.2)], "paint_grey")
     s.text("PILOTS & DUES", -1.2, 4.0, 0.002, 0.42, "timber_painted_navy", depth=0.003)
     # Conduit from the meter to the lamp and the crane's cable, looped along the wall.
     s.box(0.3, 0.85, 1.2, 1.95, 0.0, 0.16, "paint_grey", bevel=0.02)
@@ -631,7 +632,7 @@ def dock_front(house):
     lathe(x, z, [(0.075, y + 0.12), (0.08, y - 0.03), (0.0, y - 0.08)], "lamp_warm", sides=10)
     # Cement over old damp, brick where the limewash has blown.
     for a, y, ra, ry, k in ((-8.7, 1.0, 0.8, 0.6, 1), (-0.6, 0.9, 0.9, 0.45, 2), (9.0, 1.3, 0.55, 0.8, 3), (6.2, 6.9, 0.8, 0.3, 4), (-4.0, 5.6, 0.45, 0.5, 5)):
-        fallen(s, a, y, ra, ry, k + 20, under="render_grey" if k % 2 else "brick_warehouse", coat="brick_painted", lip=0.01)
+        fallen(s, a, y, ra, ry, k + 20, coat="brick_ochre", lip=0.01)
 
 
 def tide_board(face, a0, a1, y0, y1):
@@ -656,7 +657,7 @@ def tide_board(face, a0, a1, y0, y1):
 def weather_side(house):
     w = house.face["W"]
     z0, z1 = OFFICE[2], OFFICE[3]
-    w.course(z0, z1, STREET, 0.6, 0.06, "kerb_stone", cuts=[(-20.0, -18.2)])
+    w.course(z0, z1, STREET, 0.6, 0.06, "kerb_stone", cuts=[(-20.6, -18.2)])
     # Slate hung over the upper storey, its foot kicked out over the render.
     stack = (-23.5, -21.9)
     pane = (-17.6, -16.6, 5.0, 6.2)
@@ -687,15 +688,15 @@ def weather_side(house):
     house.window("W", -26.0, -24.9, 1.25, 2.5, frame=NAVY, panes=(2, 2), trim="kerb_stone")
     for k in range(7):
         w.tube([(-25.9 + k * 0.15, 1.22, 0.04), (-25.9 + k * 0.15, 2.52, 0.04)], 0.011, IRON, sides=5)
-    w.hull([(a, y, d) for a in (-20.35, -17.85) for y, d in ((3.12, 0.0), (3.2, 0.0), (2.78, 0.72), (2.7, 0.72))], "roof_slate", detail=False)
-    for a in (-20.25, -17.95):
+    w.hull([(a, y, d) for a in (-20.95, -17.85) for y, d in ((3.12, 0.0), (3.2, 0.0), (2.78, 0.72), (2.7, 0.72))], "roof_slate", detail=False)
+    for a in (-20.85, -17.95):
         w.tube([(a, 2.2, 0.02), (a, 2.68, 0.62)], 0.025, "timber_weathered", sides=6)
         w.tube([(a, 2.72, 0.0), (a, 2.68, 0.68)], 0.03, "timber_weathered", sides=6)
-    w.text("PILOTS", -21.0, 2.2, 0.02, 0.24, "timber_painted_navy", depth=0.01)
-    w.box(-21.42, -20.58, 2.12, 2.46, 0.0, 0.02, "timber_painted_white")
+    w.text("PILOTS", -21.4, 2.2, 0.02, 0.24, "timber_painted_navy", depth=0.01)
+    w.box(-21.82, -20.98, 2.12, 2.46, 0.0, 0.02, "timber_painted_white")
     w.downpipe(-15.35, STREET, 7.75, look="paint_navy")
     w.gutter(z0 - 0.4, z1 + 0.4, 7.98, look="paint_navy", d=0.2)
-    for a, y, ra, ry, k in ((-16.4, 1.9, 0.7, 0.9, 1), (-24.6, 3.1, 0.6, 0.35, 2), (-21.0, 1.1, 0.5, 0.4, 3)):
+    for a, y, ra, ry, k in ((-16.4, 1.9, 0.7, 0.9, 1), (-24.6, 3.1, 0.6, 0.35, 2), (-21.45, 1.15, 0.38, 0.42, 3)):
         fallen(w, a, y, ra, ry, k + 40, coat="render_grey")
 
 
@@ -707,12 +708,12 @@ def kiosk_side(house):
     # The other one was bricked up long ago, its sill left.
     e.box(-22.6, -21.5, 4.8, 6.4, -0.01, 0.012, "brick_painted", detail=False)
     e.sill(-22.6, -21.5, 4.8)
-    ragged(e, z0, z1, 3.75, 7.8, "render_white", holes=[(a - 0.02, b + 0.02, c - 0.09, d + 0.22) if a < -25 else (a, b, c - 0.09, d) for a, b, c, d in holes], seed=6, wild=0.5)
+    ragged(e, z0, z1, 3.75, 7.8, COAT, holes=[(a - 0.02, b + 0.02, c - 0.09, d + 0.22) if a < -25 else (a, b, c - 0.09, d) for a, b, c, d in holes], seed=6, wild=0.5)
     e.quoins(z0, 1, 0.6, 7.6, seed=9)
-    e.course(z0, z1, STREET, 0.45, 0.05, "kerb_stone", cuts=[(-18.6, -16.8)])
-    e.lintel(-18.6, -16.8, 2.46, "kerb_stone", h=0.26, over=0.2)
+    e.course(z0, z1, STREET, 0.45, 0.05, "kerb_stone", cuts=[(-18.9, -16.5)])
+    e.lintel(-18.9, -16.5, 2.46, "kerb_stone", h=0.26, over=0.2)
     # Render still holding low down by the corner.
-    ragged(e, -28.0, -24.2, 0.45, 1.7, "render_white", seed=12, wild=0.45, top=True)
+    ragged(e, -28.0, -24.2, 0.45, 1.7, COAT, seed=12, wild=0.45, top=True)
     # A doorway filled with blocks, a vent over it; the kiosk's mains coming in.
     e.box(-24.1, -22.9, WALK, 2.4, -0.01, 0.015, "blockwork_painted", detail=False)
     e.lintel(-24.1, -22.9, 2.4, "kerb_stone")
@@ -728,7 +729,7 @@ def kiosk_side(house):
     e.gutter(z0 - 0.4, z1 + 0.4, 7.98, look=IRON, d=0.2)
     for a, y, ra, ry, k in ((-19.6, 6.7, 0.7, 0.5, 1), (-24.2, 5.4, 0.4, 0.7, 2), (-16.3, 5.6, 0.6, 0.8, 3)):
         # Over the coat, not the wall: the patch sits on its face.
-        fallen(Face("z", 10.031, 1), a, y, ra, ry, k + 60)
+        fallen(Face("z", 10.031, 1), a, y, ra, ry, k + 60, coat=COAT)
 
 
 def slates():
@@ -755,7 +756,7 @@ def slates():
             k = (RIDGE - EAVE) / 6.95
             PARTS.append({"kind": "hull", "look": "timber_tarred", "detail": True, "points": [
                 (x + u, y + v * k + h, z + v) for u in (0, 0.26) for v in (0, 0.19) for h in (0.0, 0.008)]})
-    chimney(5.6, -18.2, slope(5.6, -17.6) - 0.3, 11.9, look="brick_painted", pots=2, axis="x", w=0.6, l=1.0)
+    chimney(5.6, -18.2, slope(5.6, -17.6) - 0.3, 11.9, look="brick_ochre", pots=2, axis="x", w=0.6, l=1.0)
     # The mast: yard, stays, halyards, the storm cone still hoisted, a flag in rags.
     mx, mz, top = -4.6, -20.2, 16.4
     foot = slope(mx, mz)
@@ -794,9 +795,10 @@ def rooms(house):
     for a0, a1, b0, b1 in ((x0 + T, x1 - T, HOLE[3], z1 - T), (x0 + T, HOLE[0], HOLE[2], HOLE[3]), (HOLE[1], x1 - T, HOLE[2], HOLE[3])):
         solid(a0, a1, UPPER - 0.2, UPPER, b0, b1, "floor_timber")
     roof(x0 + T, x1 - T, z0 + T, z1 - T, CEIL_UP, False, look="timber_tarred", ceiling="plaster_painted_light")
-    for y0, y1, cut in ((WALK, CEIL_DOWN, (-24.0, -22.2)), (UPPER, CEIL_UP, (-21.5, -19.5))):
+    for y0, y1, cuts in ((WALK, CEIL_DOWN, [(-24.6, -21.9)]), (UPPER, CEIL_UP, [STAIR_WAY, WIDE_WAY])):
         wall = Wall("z", z0 + T, z1 - T, y0, y1, west, east, "plaster_painted_light", inner="plaster_painted_light")
-        wall.door(*cut, y0 + 2.2, frame=False)
+        for cut in cuts:
+            wall.door(*cut, y0 + 2.2, frame=False)
         wall.emit()
     n, s, w, e = (house.room[k] for k in "NSWE")
     p_hall, p_pilots = Face("z", east, 1), Face("z", west, -1)
@@ -836,16 +838,16 @@ def hall(n, s, e, p):
         for s_, c in ((-1, oxide if k % 4 == 0 else (0.42, 0.33, 0.18)), (1, slate)):
             inlay([(cx, cz), (cx + in_ * math.cos(t + s_ * w_ / 1.6), cz + in_ * math.sin(t + s_ * w_ / 1.6)), (cx + long * math.cos(t), cz + long * math.sin(t))],
                   y + (0.005 if k % 4 == 0 else 0.004 if k % 4 == 2 else 0.0035), c, 0.75)
-    dado(n, -0.65, 9.65, y, GREEN, cuts=[(1.39, 3.41)], **kw)
-    dado(s, -0.65, 9.65, y, GREEN, cuts=[(5.89, 7.91)], **kw)
-    dado(e, -27.65, -15.35, y, GREEN, cuts=[(-18.71, -16.69)], **kw)
-    dado(p, -27.65, -15.35, y, GREEN, cuts=[(-24.11, -22.09)], **kw)
-    for f, a0, a1, h in ((n, 1.5, 3.3, 2.45), (s, 6.0, 7.8, 2.45), (e, -18.6, -16.8, 2.45), (p, -24.0, -22.2, 2.35)):
+    dado(n, -0.65, 9.65, y, GREEN, cuts=[(1.09, 3.71)], **kw)
+    dado(s, -0.65, 9.65, y, GREEN, cuts=[(5.79, 8.41)], **kw)
+    dado(e, -27.65, -15.35, y, GREEN, cuts=[(-19.01, -16.39)], **kw)
+    dado(p, -27.65, -15.35, y, GREEN, cuts=[(-24.71, -21.79)], **kw)
+    for f, a0, a1, h in ((n, 1.2, 3.6, 2.45), (s, 5.9, 8.3, 2.45), (e, -18.9, -16.5, 2.45), (p, -24.6, -21.9, 2.35)):
         architrave(f, a0, a1, y, h, BROWN)
-    leaf(n, 0.5, 1.37, y, 2.42, NAVY, d=0.05)
-    leaf(n, 3.43, 4.3, y, 2.42, NAVY, d=0.05, knob=-1)
-    leaf(s, 7.93, 8.8, y, 2.42, NAVY, d=0.05, knob=-1)
-    leaf(e, -19.6, -18.73, y, 2.42, NAVY, d=0.05)
+    leaf(n, -0.12, 1.07, y, 2.42, NAVY, d=0.05)
+    leaf(n, 3.73, 4.92, y, 2.42, NAVY, d=0.05, knob=-1)
+    leaf(s, 8.43, 9.62, y, 2.42, NAVY, d=0.05, knob=-1)
+    leaf(e, -20.2, -19.03, y, 2.42, NAVY, d=0.05)
     shutters(n, 5.2, 6.3, 1.1, 2.95, WHITE)
     shutters(n, 7.65, 8.75, 1.1, 2.95, WHITE)
     # The counter: panelled, its flap up, an iron grille on the cash end.
@@ -867,6 +869,19 @@ def hall(n, s, e, p):
     for yy in (0.02, 0.45, 0.62):
         tube([(c0, top + yy, -18.9), (0.6, top + yy, -18.9)], 0.011, BRASS, sides=6)
     tube([(0.6, top, -18.9), (0.6, top + 0.66, -18.9)], 0.018, BRASS, sides=8)
+    # The writing desk callers stood at to fill their forms, sloped both ways.
+    x0, x1, b0, b1, dt = 6.0, 6.7, -20.7, -18.5, y + 1.02
+    clip(x0, x1, y, dt + 0.06, b0, b1, "wood")
+    deco(x0 + 0.05, x1 - 0.05, y + 0.1, dt - 0.02, b0 + 0.05, b1 - 0.05, BROWN)
+    deco(x0 + 0.09, x1 - 0.09, y, y + 0.1, b0 + 0.09, b1 - 0.09, "timber_tarred")
+    PARTS.append({"kind": "hull", "look": "timber_tarred", "points": [(x, yy, z) for z in (b0, b1) for x, yy in (
+        (x0, dt - 0.05), (x1, dt - 0.05), (x0, dt), (x1, dt), (x0 + 0.27, dt + 0.12), (x1 - 0.27, dt + 0.12))]})
+    for side in (Face("z", x0 + 0.05, -1), Face("z", x1 - 0.05, 1)):
+        for i in range(3):
+            a = b0 + 0.12 + i * 0.67
+            side.box(a, a + 0.6, y + 0.2, dt - 0.12, 0.0, 0.018, GREEN, bevel=0.008)
+    for z in (b0 + 0.45, b1 - 0.4):
+        lathe(6.35, z, [(0.045, dt + 0.12), (0.05, dt + 0.15), (0.03, dt + 0.18), (0.0, dt + 0.18)], BRASS, sides=12)
     # Behind it: the pigeonholes over cupboards, a ledger shelf.
     s.solid(-0.6, 3.6, y, y + 0.86, 0.02, 0.5, BROWN, "wood")
     s.box(-0.62, 3.64, y + 0.86, y + 0.9, 0.02, 0.54, "timber_tarred", bevel=0.01, detail=False)
@@ -874,11 +889,11 @@ def hall(n, s, e, p):
     pigeonholes(s, -0.5, 2.7, y + 1.08, y + 2.38, 12, 6, seed=5)
     # Waiting: benches along the east wall and by the door, the pipes warm once.
     bench(e, -26.9, -24.0, y)
-    bench(e, -22.9, -20.4, y)
+    bench(e, -23.3, -20.8, y)
     radiator(n, 5.0, 6.5, y)
-    radiator(p, -21.4, -20.2, y)
+    radiator(p, -21.3, -20.2, y)
     # What people came to read: the tide tables, the port chart, the notices' board.
-    picture(p, -21.6, -19.9, 1.35, 2.6, "chart", seed=3)
+    picture(p, -21.45, -19.75, 1.35, 2.6, "chart", seed=3)
     e.box(-24.9, -22.3, 1.55, 2.6, 0.0, 0.03, "fabric_green", detail=False)
     for b in ((-24.96, -22.24, 1.49, 1.55), (-24.96, -22.24, 2.6, 2.66), (-24.96, -24.9, 1.55, 2.6), (-22.3, -22.24, 1.55, 2.6)):
         e.box(*b, 0.0, 0.05, BROWN, bevel=0.008)
@@ -948,26 +963,25 @@ def pilots(n, s, w, p):
     y = WALK
     # The floor above is the ceiling here: joists, blackened over the stove.
     for i in range(9):
-        z = -26.0 + i * 1.25
+        z = -25.4 + i * 1.19
         deco(-9.65, -0.85, 3.4, 3.6, z - 0.045, z + 0.045, "timber_tarred", bevel=0.008)
     kw = {"h": 1.2, "rail": BROWN}
     smoke = (0.92, 0.78, 0.5)
     coat(s, -9.65, -0.85, y + 1.2, 3.6, smoke, [(-7.5, -4.5, 0.95, 2.6)])
-    coat(w, -27.65, -15.35, y + 1.2, 3.6, smoke, [(-20.0, -18.2, 0.1, 2.45), (-23.55, -21.85, 0.1, 3.6)])
-    coat(p, -27.65, -15.35, y + 1.2, 3.6, smoke, [(-24.0, -22.2, 0.1, 2.35)])
+    coat(w, -27.65, -15.35, y + 1.2, 3.6, smoke, [(-20.6, -18.2, 0.1, 2.45), (-23.55, -21.85, 0.1, 3.6)])
+    coat(p, -27.65, -15.35, y + 1.2, 3.6, smoke, [(-24.6, -21.9, 0.1, 2.35)])
     coat(n, -9.65, -0.85, y, 7.4, smoke, [(-7.0, -5.4, 4.75, 6.1)])
-    carpet(-8.6, -6.5, -23.6, -21.9, y, (0.12, 0.05, 0.04), (0.05, 0.06, 0.08), seed=3)
+    carpet(-8.4, -6.3, -23.6, -21.9, y, (0.12, 0.05, 0.04), (0.05, 0.06, 0.08), seed=3)
     dado(s, -9.65, -0.85, y, NAVY, cuts=[(-7.62, -4.38)], **kw)
     s.box(-7.62, -4.38, y + 0.18, 0.88, 0.0, 0.018, NAVY, detail=False)
-    dado(w, -27.65, -15.35, y, NAVY, cuts=[(-20.11, -18.09), (-23.6, -21.8)], **kw)
-    dado(p, -26.2, -15.35, y, NAVY, cuts=[(-24.11, -22.09)], **kw)
+    dado(w, -27.65, -15.35, y, NAVY, cuts=[(-20.71, -18.09), (-23.6, -21.8)], **kw)
+    dado(p, -25.6, -15.35, y, NAVY, cuts=[(-24.71, -21.79)], **kw)
     architrave(s, -7.5, -4.5, 0.95, 2.6, NAVY, sill=True)
-    architrave(w, -20.0, -18.2, y, 2.45, NAVY)
-    architrave(p, -24.0, -22.2, y, 2.35, NAVY)
+    architrave(w, -20.6, -18.2, y, 2.45, NAVY)
+    architrave(p, -24.6, -21.9, y, 2.35, NAVY)
     shutters(s, -2.9, -1.9, 1.3, 2.4, NAVY)
-    shutters(n, -5.7, -4.6, 1.1, 2.95, NAVY)
     shutters(w, -26.0, -24.9, 1.25, 2.5, NAVY)
-    leaf(w, -18.07, -17.17, y, 2.42, "timber_weathered", d=0.05, knob=-1)
+    leaf(w, -18.07, -16.9, y, 2.42, "timber_weathered", d=0.05, knob=-1)
     # The chimney breast and the stove on its hearth.
     w.solid(-23.55, -21.85, y, 3.6, 0.0, 0.3, "brick_painted")
     w.box(-23.62, -21.78, 1.72, 1.82, 0.0, 0.5, "timber_tarred", bevel=0.012, detail=False)
@@ -987,7 +1001,7 @@ def pilots(n, s, w, p):
     w.box(-26.05, -23.8, 2.12, 2.15, 0.0, 0.26, "timber_tarred", detail=False)
     for i, (c, ln) in enumerate((((0.42, 0.25, 0.02), 1.1), ((0.36, 0.20, 0.02), 1.0), ((0.035, 0.045, 0.06), 0.95), ((0.45, 0.27, 0.03), 1.08))):
         oilskin(w, -25.82 + (i + (i > 1)) * 0.358, 1.9, c, ln, seed=i * 3 + 1)
-    # Lockers along the partition, one door hanging.
+    # Lockers along the partition, one door gone.
     q0, q1 = -21.4, -18.7
     p.solid(q0, q1, y, y + 1.95, 0.02, 0.48, None, "metal")
     p.box(q0, q1, y + 0.08, y + 1.95, 0.02, 0.46, "paint_grey", detail=False)
@@ -997,7 +1011,6 @@ def pilots(n, s, w, p):
         a0, a1 = q0 + 0.45 * i + 0.012, q0 + 0.45 * (i + 1) - 0.012
         if i == 3:
             p.box(a0 + 0.01, a1 - 0.01, y + 0.12, y + 1.9, 0.44, 0.463, "paint_black", detail=False)
-            p.hull([(a0 + u * 0.10, yy, 0.47 + u * 0.4) for u in (0, 1) for yy in (y + 0.1, y + 1.92)] + [(a0 + 0.02 + u * 0.10, yy, 0.465 + u * 0.4) for u in (0, 1) for yy in (y + 0.1, y + 1.92)], "paint_green")
             continue
         p.box(a0, a1, y + 0.1, y + 1.92, 0.46, 0.48, "paint_green" if i != 4 else "paint_grey", bevel=0.004)
         for k in range(4):
@@ -1032,6 +1045,13 @@ def pilots(n, s, w, p):
 def the_stair():
     """Up from the ready room: closed string, panelled under, turned newels."""
     x0, x1, z1 = HOLE[0] + 0.1, HOLE[1], HOLE[3]
+    # The well's end, over the foot of the flight.
+    clip(HOLE[0] - 0.04, HOLE[0] + 0.04, UPPER, UPPER + 1.05, HOLE[2], z1, "wood", sight=False)
+    for y0, y1, w in ((0.98, 1.04, 0.035), (0.0, 0.06, 0.03)):
+        deco(HOLE[0] - w, HOLE[0] + w, UPPER + y0, UPPER + y1, HOLE[2], z1, BROWN, bevel=0.01)
+    for i in range(1, 16):
+        z = HOLE[2] + (z1 - HOLE[2]) * i / 16
+        deco(HOLE[0] - 0.013, HOLE[0] + 0.013, UPPER + 0.06, UPPER + 0.98, z - 0.013, z + 0.013, WHITE, detail=True)
     stair("x", HOLE[2] + 0.05, z1 - 0.05, x0, x1, WALK, UPPER, tread="floor_timber", frame=BROWN, rails=(False, False), solid=True,
           fill="floor_timber", surface="wood")
     side = Face("x", z1, 1)
@@ -1080,16 +1100,17 @@ def radio_room(n, s, w, p):
     y = UPPER
     coat(s, -9.65, -0.85, y, CEIL_UP, (1.0, 1.0, 0.95), [(-7.0, -5.0, 4.75, 6.1), (-3.0, -1.4, 4.75, 6.1)])
     coat(w, -27.65, -15.35, y, CEIL_UP, (1.0, 1.0, 0.95))
-    coat(p, -27.65, -15.35, y, CEIL_UP, (1.0, 1.0, 0.95), [(-21.5, -19.5, 3.7, 6.0)])
+    coat(p, -27.65, -15.35, y, CEIL_UP, (1.0, 1.0, 0.95), [(*w_, 3.7, 6.0) for w_ in (STAIR_WAY, WIDE_WAY)])
     cornice(((n, -9.65, -0.85), (s, -9.65, -0.85), (w, -27.65, -15.35), (p, -27.65, -15.35)), CEIL_UP)
-    for f, a0, a1, cuts in ((n, -9.65, -0.85, []), (s, -9.65, -0.85, []), (w, -27.65, -15.35, []), (p, -27.65, -15.35, [(-21.61, -19.39)])):
+    for f, a0, a1, cuts in ((n, -9.65, -0.85, []), (s, -9.65, -0.85, []), (w, -27.65, -15.35, []), (p, -27.65, -15.35, [(w_[0] - 0.11, w_[1] + 0.11) for w_ in (STAIR_WAY, WIDE_WAY)])):
         for q0, q1 in spans_of(a0, a1, cuts):
             f.box(q0, q1, y, y + 0.2, 0.0, 0.03, WHITE, bevel=0.008, detail=False)
         f.box(a0, a1, y + 2.5, y + 2.55, 0.0, 0.035, WHITE, bevel=0.01, detail=False)
     for q0, q1 in ((-7.0, -5.0), (-3.0, -1.4)):
         architrave(s, q0, q1, 4.75, 6.1, WHITE, sill=True)
     architrave(n, -7.0, -5.4, 4.75, 6.1, WHITE, sill=True)
-    architrave(p, -21.5, -19.5, y, y + 2.2, WHITE)
+    for w_ in (STAIR_WAY, WIDE_WAY):
+        architrave(p, *w_, y, y + 2.2, WHITE)
     shutters(w, -17.6, -16.6, 5.0, 6.2, WHITE)
     shutters(n, -3.5, -2.4, 4.75, 6.4, WHITE)
     # The radio desk under the coast chart: sets, a rack, the log, a lead to the mast.
@@ -1119,16 +1140,16 @@ def radio_room(n, s, w, p):
     pigeonholes(p, -18.78, -16.42, y + 0.1, y + 1.87, 10, 7, d=0.34, seed=9, fill="flags")
     p.box(-18.8, -16.4, y, y + 0.1, 0.02, 0.36, BROWN, detail=False)
     p.text("FLAGS", -17.6, y + 2.05, 0.01, 0.13, "paint_navy", depth=0.006, detail=True)
-    # Pilot books and rolled charts by the stair head.
-    p.solid(-25.6, -23.6, y, y + 1.9, 0.02, 0.3, None, "wood")
-    for a in (-25.6, -24.6, -23.62):
+    # Pilot books, between the two ways through.
+    p.solid(-24.45, -23.15, y, y + 1.9, 0.02, 0.3, None, "wood")
+    for a in (-24.43, -23.8, -23.17):
         p.box(a - 0.02, a + 0.02, y, y + 1.9, 0.02, 0.3, BROWN, detail=False)
-    p.box(-25.6, -23.6, y, y + 1.9, 0.0, 0.03, BROWN, detail=False)
+    p.box(-24.45, -23.15, y, y + 1.9, 0.0, 0.03, BROWN, detail=False)
     for j in range(6):
         yy = y + 0.06 + j * 0.36
-        p.box(-25.6, -23.6, yy, yy + 0.025, 0.02, 0.3, BROWN, detail=False)
-        a = -25.55
-        while a < -23.75 and j < 5:
+        p.box(-24.45, -23.15, yy, yy + 0.025, 0.02, 0.3, BROWN, detail=False)
+        a = -24.4
+        while a < -23.3 and j < 5:
             t = rng.uniform(0.03, 0.075)
             if rng.random() < 0.86:
                 p.box(a, a + t - 0.004, yy + 0.025, yy + 0.025 + rng.uniform(0.2, 0.3), 0.05, rng.uniform(0.2, 0.27),
@@ -1144,24 +1165,25 @@ def chart_room(n, s, e, p):
     coat(n, -0.65, 9.65, y + 0.86, CEIL_UP, blue, [(4.0, 6.0, 4.75, 6.1)])
     coat(s, -0.65, 9.65, y + 0.86, CEIL_UP, blue, [(3.0, 5.0, 4.75, 6.1)])
     coat(e, -27.65, -15.35, y + 0.86, CEIL_UP, blue)
-    coat(p, -27.65, -15.35, y + 0.86, CEIL_UP, blue, [(-21.5, -19.5, 3.7, 6.0)])
+    coat(p, -27.65, -15.35, y + 0.86, CEIL_UP, blue, [(*w_, 3.7, 6.0) for w_ in (STAIR_WAY, WIDE_WAY)])
     carpet(2.2, 6.6, -23.6, -20.1, y, (0.13, 0.03, 0.025), (0.03, 0.045, 0.08))
     cornice(((n, -0.65, 9.65), (s, -0.65, 9.65), (e, -27.65, -15.35), (p, -27.65, -15.35)), CEIL_UP)
     kw = {"h": 0.86, "picture": y + 2.78}
     dado(n, -0.65, 9.65, y, BROWN, **kw)
     dado(s, -0.65, 9.65, y, BROWN, **kw)
     dado(e, -27.65, -15.35, y, BROWN, **kw)
-    dado(p, -27.65, -15.35, y, BROWN, cuts=[(-21.61, -19.39)], **kw)
+    dado(p, -27.65, -15.35, y, BROWN, cuts=[(w_[0] - 0.11, w_[1] + 0.11) for w_ in (STAIR_WAY, WIDE_WAY)], **kw)
     architrave(n, 4.0, 6.0, 4.75, 6.1, BROWN, sill=True)
     architrave(s, 3.0, 5.0, 4.75, 6.1, BROWN, sill=True)
-    architrave(p, -21.5, -19.5, y, y + 2.2, BROWN)
+    for w_ in (STAIR_WAY, WIDE_WAY):
+        architrave(p, *w_, y, y + 2.2, BROWN)
     shutters(n, 1.75, 3.05, 4.75, 6.4, BROWN)
     shutters(s, 0.95, 1.65, 4.95, 5.9, BROWN)
     shutters(e, -26.2, -25.1, 4.8, 6.4, BROWN)
     # The shell's hole from inside: boards, the lath bare round them, the dirt it left.
     fallen(s, 8.15, 5.72, 1.1, 0.95, 81, coat="plaster_dado")
     s.boards(7.2, 9.1, 4.7, 6.3, seed=15, d=0.03, gap=0.2)
-    fallen(p, -23.2, 6.0, 0.7, 0.6, 83, coat="plaster_dado", under="timber_weathered")
+    fallen(p, -16.1, 5.6, 0.5, 0.6, 83, coat="plaster_dado", under="timber_weathered")
     fallen(n, 0.5, 5.9, 0.6, 0.5, 84, coat="plaster_dado", under="timber_weathered")
     # The chart table under the east wall, plan drawers below, the harbour spread on it.
     a0, a1, d = -25.0, -21.0, 1.3
@@ -1176,7 +1198,7 @@ def chart_room(n, s, e, p):
     e.tube([(-22.0, y + 1.0, 0.2), (-21.1, y + 1.0, 0.24)], 0.035, "paper_sheet", sides=10)
     e.tube([(-22.1, y + 0.99, 0.3), (-21.15, y + 0.99, 0.31)], 0.028, "paper_white", sides=10)
     picture(e, -24.6, -22.2, 5.15, 6.1, "chart", seed=12)
-    signal_flags(e, -19.35, -17.45, 5.12, 6.22)
+    signal_flags(e, -19.35, -17.45, 5.22, 6.32)
     picture(e, -16.75, -16.05, 5.3, 5.85, "ship", seed=9)
     # A lamp on a long arm over it.
     e.tube([(-23.3, y + 2.42, 0.0), (-23.3, y + 2.4, 0.75), (-23.3, y + 2.2, 0.8)], 0.012, BRASS, sides=6)
@@ -1188,19 +1210,18 @@ def chart_room(n, s, e, p):
         s.box(q0, q1, y, y + 0.73, 0.05, 0.8, BROWN, detail=False)
         drawers(s, q0, q1, y + 0.06, y + 0.72, 0.8, 1, 3)
     picture(s, -0.4, 0.6, 5.2, 5.9, "ship", seed=2)
-    # Map drawers along the partition, rolls on top.
-    p.solid(-26.9, -24.7, y, y + 1.12, 0.03, 0.8, "timber_tarred", "wood")
-    drawers(p, -26.86, -24.74, y + 0.08, y + 1.08, 0.8, 2, 7, look=BROWN)
+    # Map drawers under the flags, rolls on top.
+    e.solid(-19.5, -17.3, y, y + 1.12, 0.03, 0.75, "timber_tarred", "wood")
+    drawers(e, -19.46, -17.34, y + 0.08, y + 1.08, 0.75, 2, 7, look=BROWN)
     rng = random.Random(6)
     for i in range(7):
-        c = 0.14 + i * 0.085
+        c = 0.14 + i * 0.08
         r = rng.uniform(0.025, 0.045)
-        p.tube([(-26.8 + rng.uniform(0, 0.2), y + 1.12 + r, c), (-25.6 + rng.uniform(0, 0.4), y + 1.12 + r, c + rng.uniform(-0.03, 0.03))], r, rng.choice(("paper_white", "paper_sheet", "paper_brown")), sides=9)
-    picture(p, -26.4, -25.2, 5.35, 6.1, "ship", seed=6)
+        e.tube([(-19.4 + rng.uniform(0, 0.2), y + 1.12 + r, c), (-18.2 + rng.uniform(0, 0.4), y + 1.12 + r, c + rng.uniform(-0.03, 0.03))], r, rng.choice(("paper_white", "paper_sheet", "paper_brown")), sides=9)
     picture(p, -19.0, -17.0, 4.85, 6.1, "chart", seed=21)
     # The leak: a hole in the ceiling's plaster by the pier wall.
     lath(0.9, -26.6)
-    telescope(6.75, -26.75)
+    telescope(7.1, -27.1)
     pendant(3.2, -23.2, CEIL_UP, energy=1.35, shade="paint_navy")
     pendant(4.6, -18.4, CEIL_UP, energy=1.35, shade="paint_navy")
     x, yy, z = e.point(-23.3, y + 2.1, 0.8)
@@ -1283,9 +1304,5 @@ def build():
                              (1.35, UPPER + 0.78, -16.0, "paint_white", 0.2)):
         mug(x, y, z, look, t)
     # What the dressing stands on the floor, where a player could walk into it.
-    for x, z, w, d, y, h in ((1.5, -17.75, 0.4, 0.4, WALK, 0.88), (-0.25, -17.6, 0.5, 0.9, WALK, 0.6), (3.3, -18.95, 0.6, 0.5, WALK, 0.65),
-                             (-6.7, -17.15, 0.4, 0.4, WALK, 0.88), (-5.3, -17.3, 0.4, 0.4, WALK, 0.88), (-9.35, -16.3, 0.45, 0.85, WALK, 0.35),
-                             (-8.2, -20.0, 0.4, 0.4, UPPER, 0.88), (-9.4, -16.75, 0.5, 1.1, UPPER, 0.34), (1.1, -16.85, 0.4, 0.4, UPPER, 0.88), (7.75, -23.7, 0.4, 0.4, UPPER, 0.88),
-                             (-0.25, -18.3, 0.5, 1.0, UPPER, 0.6), (0.3, -17.3, 0.6, 0.6, UPPER, 0.42), (-3.75, -14.55, 0.7, 0.7, STREET, 0.92)):
+    for x, z, w, d, y, h in ((-9.35, -16.3, 0.45, 0.85, WALK, 0.35), (-9.4, -16.75, 0.5, 1.1, UPPER, 0.34), (7.1, -27.1, 0.6, 0.6, UPPER, 1.3)):
         blocker(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, surface="wood")
-    blocker(2.75, 5.25, STREET, 0.86, -14.98, -14.28, surface="wood")  # the pilots' bench under the tide board

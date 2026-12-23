@@ -74,7 +74,7 @@ for _i, (_x, _z) in enumerate(((-35.0, -33.6), (-20.5, -33.6), (-7.0, -36.6), (7
 emitter("DockWest", "harbour_dock", (-5.4, -0.8, -3.0), -22.5, 13.0)
 emitter("DockEast", "harbour_dock", (5.4, -0.8, -8.5), -23.0, 12.0)
 # Lines against masts: the trawler's, over its wheelhouse, and the quay's.
-emitter("TrawlerHalyard", "harbour_halyard_1", (SHIP[0] + 0.7, TRAWLER + 5.0, SHIP[1] + 2.0), -17.5, 20.0)
+emitter("TrawlerHalyard", "harbour_halyard_1", (SHIP[0] - 0.3, TRAWLER + 5.0, SHIP[1] - 1.1), -17.5, 20.0)
 emitter("QuayHalyard", "harbour_halyard_2", (-1.5, 7.0, -33.2), -17.5, 20.0)
 # Canvas: a tarpaulin over the crated machinery, another on the fish boxes, a flag.
 emitter("CrateTarp", "harbour_tarp", (35.9, 2.5, -9.9), -21.0, 13.0)

@@ -1,12 +1,12 @@
 """The two yards beside The Anchor, and nothing alike.
 
-West, the net yard: bedrock coming up through the gravel along the chandler's
-wall, a few worn steps cut to it, nets hung across from wall to wall, a boat
-laid keel up, an anchor nobody has moved since it was landed. East, the pub's
-yard: cracked concrete, the cellar flaps, kegs, a wall a lorry or a shell
-brought half down, bottled gas behind bars, somebody's washing.
+West, the net yard: an open way of gravel from the hard to the street, two
+granite runs in it for the barrows, nets hung across from wall to wall over
+heads, a boat laid keel up, an anchor nobody has moved since it was landed.
+East, the pub's yard: cracked concrete, the cellar flaps, kegs, bottled gas
+behind bars, somebody's washing. What stands in either stands against a wall.
 
-street.py has the creel stack, the whitewashed outhouse, the bins and barrels.
+street.py has the bins and the oil drums.
 """
 
 from __future__ import annotations
@@ -14,68 +14,27 @@ from __future__ import annotations
 import math
 import random
 
-from .kit import Face, rubble
+from .kit import Face
 from .net_loft import IRON, ball, baulk, beam, cloth, hull, net
 from .plan import COLLIDERS, DAMP, OIL, PI, STREET, blocker, clip, cyl, deco, place, stain, streak, tube
-from .terrain import Rock, _noise, bays
+from .terrain import bays
 
 LOFT, SHOP, PUB, SHED = -15.0, -10.0, 10.0, 15.0  # the walls either side: net loft and chandler's, pub and boat shed
 
 
 # --- The net yard ----------------------------------------------------------------------
-def _beds(x, z, cx, cz, beds, seed):
-    """Beds of rock lying back into a corner at (cx, cz): (reach, top) each."""
-    d = math.hypot(x - cx, (z - cz) * 0.9)
-    a = math.atan2(z - cz, x - cx)
-    h = -0.05
-    for i, (reach, top) in enumerate(beds):
-        r = reach * (0.86 + 0.34 * _noise(2.4 * math.cos(a) + seed, 2.4 * math.sin(a) + i, seed + i))
-        if d < r:
-            h = max(h, top * min(1.0, (r - d) / 0.2))
-    return h
-
-
-def _long(x, z):
-    """The low back of rock along the chandler's wall, north of its door."""
-    u = (z - 12.7) / 2.2
-    if not 0.0 < u < 1.0:
-        return -0.05
-    r = 1.25 * math.sin(PI * u) ** 0.6 * (0.7 + 0.5 * _noise(z * 1.4, 2.0, 61.0))
-    d = SHOP - x
-    low = 0.27 * min(1.0, (r - d) / 0.2) if d < r else -0.05
-    return max(low, 0.56 * min(1.0, (r * 0.6 - d) / 0.2)) if d < r * 0.6 else low
-
-
-def _corner(x, z):
-    return _beds(x, z, SHOP + 0.1, 19.1, ((2.35, 0.32), (1.7, 0.64), (1.1, 0.96)), 7.0)
-
-
-def _kind(_x, _z, _h):
-    return "gravel_yard"
-
-
-def _edge(x, z, h):
-    """Rock where it stands clear of the gravel, along a broken line."""
-    return h - 0.02 - 0.08 * _noise(x * 2.3, z * 2.3, 62.0)
-
-
-BANKS = [Rock((-12.4, -9.9, 16.95, 19.2), 0.25, _corner, _kind, _edge), Rock((-11.5, -9.9, 12.65, 14.95), 0.25, _long, _kind, _edge)]
-
-
-def bank():
-    for rock in BANKS:
-        rock.collide()
-        rock.mesh(0.1)
-    # Three steps cut and laid up the rock by the end house, hollowed by boots.
-    for x0, x1, top, z0 in ((-12.35, -11.85, 0.27, 17.95), (-11.95, -11.45, 0.56, 18.05), (-11.55, -11.0, 0.86, 18.12)):
-        z1 = 18.97
-        clip(x0, x1, STREET, top, z0, z1, "concrete", sight=False)
-        n = 5
-        for i in range(n):  # worn: lowest where the foot falls
-            a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
-            dip = [0.035 * math.sin(PI * (v - z0) / (z1 - z0)) for v in (a, b)]
-            hull([(x, y, z) for x in (x0, x1) for z, d in ((a, dip[0]), (b, dip[1])) for y in (STREET - 0.05, top - d - (0.012 if x == x0 else 0.0))],
-                 "kerb_stone")
+def wheelers():
+    """Two runs of granite laid in the gravel for the barrows, from the hard to
+    the street: level, worn hollow along the middle, the odd one cracked."""
+    rng = random.Random(27)
+    for x in (-12.75, -11.45):
+        z = 10.05
+        while z < 23.9:
+            n = min(24.0, z + rng.uniform(0.75, 1.35))
+            w, e = 0.21 + rng.uniform(-0.015, 0.015), rng.uniform(-0.02, 0.02)
+            for a, b in (((z, n),) if rng.random() < 0.8 else ((z, z + (n - z) * 0.45), (z + (n - z) * 0.45, n))):
+                hull([(x + e + s * w, y, q) for s in (-1, 1) for q in (a + 0.012, b - 0.012) for y in (-0.05, 0.012 + rng.uniform(-0.004, 0.004))], "kerb_stone")
+            z = n
 
 
 def anchor_on_wall():
@@ -106,10 +65,10 @@ def anchor_on_wall():
 
 
 def net_yard():
-    bank()
+    wheelers()
     # Laid up by the loft's wall, just north of the yard, clear of both doors.
-    place("rowing_boat", -14.2, STREET, 9.02, PI / 2, upturned=True, hue=1)
-    blocker(-14.86, -13.54, STREET, 1.3, 7.45, 10.55, surface="wood")
+    place("rowing_boat", -14.2, STREET, 8.1, PI / 2, upturned=True, hue=1)
+    blocker(-14.86, -13.54, STREET, 1.3, 6.53, 9.63, surface="wood")
     # Nets on ropes from the loft's hooks to the chandler's, over heads.
     for z, y0, y1, drop, look, seed in ((13.7, 4.55, 4.2, 1.35, "paint_teal", 21), (18.45, 4.9, 4.65, 1.6, "paint_orange", 22)):
         net((LOFT + 0.12, y0, z), (SHOP - 0.02, y1, z - 0.35), drop, look, sag=0.35, seed=seed, corks=11)
@@ -161,40 +120,9 @@ def keg(x, y, z, lying=None):
         tube([(x, y + r, z + k - 0.012), (x, y + r, z + k + 0.012)], r + 0.01, "steel_galv", sides=16)
 
 
-def broken_wall():
-    """A blockwork wall off the shed, knocked down in steps, its blocks where they fell."""
-    z0, z1 = 12.1, 12.32
-    rng = random.Random(4)
-    tops = {}
-    cols = 9
-    for row in range(9):
-        for i in range(-1, cols):
-            off = 0.225 * (row % 2)
-            x1 = SHED - i * 0.225 * 2 + off - 0.0
-            a, b = max(SHED - 1.95, x1 - 0.45), min(SHED, x1)
-            if b - a < 0.05:
-                continue
-            u = (SHED - (a + b) / 2) / 1.95
-            if row * 0.225 > 2.02 - 1.75 * u ** 0.75 + rng.uniform(-0.12, 0.12) and row > 1:
-                continue
-            j = rng.uniform(-0.006, 0.006)
-            deco(a + 0.004, b - 0.004, row * 0.225 + 0.004, row * 0.225 + 0.221, z0 + j, z1 + j, "blockwork_painted" if rng.random() < 0.35 else "concrete_wall", bevel=0.006)
-            for k in range(8):
-                p = SHED - 1.95 * (k + 0.5) / 8
-                if a < p < b:
-                    tops[k] = max(tops.get(k, 0.0), row * 0.225 + 0.225)
-    for k, top in tops.items():
-        clip(SHED - 1.95 * (k + 1) / 8, SHED - 1.95 * k / 8, STREET, top, z0, z1, "concrete")
-    for x, y, z, yaw, lean in ((13.0, 0.11, 11.75, 0.4, 0.1), (13.5, 0.11, 11.6, 1.1, -0.1), (12.75, 0.1, 12.45, 0.2, 0.0), (13.35, 0.31, 11.68, 0.7, 0.35), (14.1, 0.11, 11.8, 2.0, 0.05)):
-        c, s = math.cos(yaw), math.sin(yaw)
-        hull([(x + u * c + w * s, y + v + u * lean, z - u * s + w * c) for u in (-0.22, 0.2) for v in (-0.105, 0.105) for w in (-0.1, 0.1)], "concrete_wall")
-    rubble(13.35, 11.75, 0.65, 0.2, look="concrete_wall", seed=12, chunks=22, dust="concrete_cracked")
-    tube([(SHED - 0.9, 1.1, z0 + 0.1), (SHED - 1.15, 1.32, z0 + 0.05), (SHED - 1.3, 1.62, z0 - 0.05)], 0.008, "rust_heavy", sides=5)
-
-
 def gas_cage():
     """Bottled gas behind bars against the shed, a padlock and a warning on it."""
-    x0, x1, z0, z1, h = 14.2, SHED - 0.03, 16.75, 18.0, 1.75
+    x0, x1, z0, z1, h = 14.2, SHED - 0.03, 13.3, 14.55, 1.75
     clip(x0, SHED, STREET, h, z0, z1, "metal")
     deco(x0 - 0.05, SHED, 0.0, 0.06, z0 - 0.05, z1 + 0.05, "concrete_wall", bevel=0.01)
     for x in (x0, x1):
@@ -214,11 +142,11 @@ def gas_cage():
             tube([(x, 0.12, z), (x, h, z)], 0.006, "steel_galv", sides=4)
     hull([(x, y + e, z) for x, y in ((x0 - 0.08, h + 0.02), (SHED, h + 0.14)) for z in (z0 - 0.08, z1 + 0.08) for e in (0.0, 0.03)], "roof_sheet_x")
     f = Face("z", x0, -1)
-    f.box(17.12, 17.62, 1.1, 1.4, 0.02, 0.03, "paint_yellow")
-    f.text("DANGER", 17.37, 1.27, 0.031, 0.1, "paint_black", depth=0.002)
-    f.text("NO NAKED LIGHTS", 17.37, 1.15, 0.031, 0.055, "paint_black", depth=0.002)
-    f.box(17.33, 17.41, 0.84, 0.94, 0.0, 0.05, "paint_yellow", bevel=0.01)
-    for i, (x, z) in enumerate(((14.43, 16.98), (14.43, 17.37), (14.43, 17.76), (14.78, 17.0), (14.78, 17.4), (14.78, 17.78))):
+    f.box(13.67, 14.17, 1.1, 1.4, 0.02, 0.03, "paint_yellow")
+    f.text("DANGER", 13.92, 1.27, 0.031, 0.1, "paint_black", depth=0.002)
+    f.text("NO NAKED LIGHTS", 13.92, 1.15, 0.031, 0.055, "paint_black", depth=0.002)
+    f.box(13.88, 13.96, 0.84, 0.94, 0.0, 0.05, "paint_yellow", bevel=0.01)
+    for i, (x, z) in enumerate(((14.43, 13.53), (14.43, 13.92), (14.43, 14.31), (14.78, 13.55), (14.78, 13.95), (14.78, 14.33))):
         look = ("paint_orange", "paint_red", "paint_blue")[(i * 2) % 3]
         tall = 1.15 if x > 14.6 else 0.72
         cyl(x, 0.06, 0.06 + tall, z, 0.155, look, sides=14)
@@ -255,7 +183,6 @@ def pub_yard():
     keg(10.9, 0.0, 17.2, lying=1)
     blocker(PUB, 10.85, STREET, 0.6, 16.36, 17.18)
     blocker(PUB, 10.46, 0.6, 1.16, 16.42, 16.82)
-    broken_wall()
     gas_cage()
     washing()
     f = Face("z", PUB, 1)
@@ -268,12 +195,12 @@ def pub_yard():
     for y in (3.4, 4.6, 5.8):
         f.box(12.02, 12.34, y - 0.02, y + 0.02, 0.0, 0.33, IRON)
     f.hull([(12.18 + r * math.cos(t), y, 0.18 + r * math.sin(t)) for r, y in ((0.24, 6.85), (0.03, 7.0)) for t in (2 * PI * i / 14 for i in range(14))], "steel_galv")
-    streak(PUB, 2.45, 12.18, PI / 2, 0.5, 1.7, "brick_cream", False, color=(0.12, 0.08, 0.04), w=0.7, rough=0.6, seed=3)
+    streak(PUB, 2.45, 12.12, PI / 2, 0.3, 1.7, "brick_teal", False, color=(0.12, 0.08, 0.04), w=0.7, rough=0.6, seed=3)
     # The yard's own drain, and what has been poured down it.
     deco(11.55, 11.95, 0.008, 0.022, 14.55, 14.95, "steel_painted_dark")
     for k in range(6):
         deco(11.59, 11.91, 0.022, 0.03, 14.58 + k * 0.06, 14.61 + k * 0.06, "rust_heavy", detail=True)
-    for x, z, r, c, s in ((11.7, 14.9, 0.7, DAMP, 1), (11.3, 13.4, 0.8, OIL, 2), (13.4, 16.6, 0.8, (0.03, 0.03, 0.03), 3), (11.0, 16.9, 0.7, DAMP, 4), (12.2, 11.4, 0.9, OIL, 5)):
+    for x, z, r, c, s in ((11.7, 14.9, 0.7, DAMP, 1), (11.3, 13.4, 0.8, OIL, 2), (11.0, 16.9, 0.7, DAMP, 4), (12.2, 11.4, 0.9, OIL, 5)):
         stain(x, z, r, "concrete_cracked", False, y=0.01, color=c, w=0.3, rough=0.5, seed=s, stretch=1.6)
 
 

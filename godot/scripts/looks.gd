@@ -113,10 +113,10 @@ const MAPS := {
 		},
 		"flare": 1.0,
 	},
-	# Breakwater: a late morning of steady rain off the sea. The light is the
-	# whole sky's, cool and soft, with only a hint of sun through thin cloud;
-	# wet ground mirrors the bright sky, and the lamps indoors are the warm
-	# accents. Haze takes the far quay a step back without hiding anyone.
+	# Breakwater: a late morning of steady rain off the sea. The shade is
+	# the sky's, cool and blue, and a low warm sun gets through a break in the
+	# cloud; wet ground mirrors both, and the lamps indoors are warm. Haze takes
+	# the far quay a step back without hiding anyone.
 	"res://scenes/breakwater.tscn":
 	{
 		"env":
@@ -141,7 +141,7 @@ const MAPS := {
 			"fog_depth_end": 170.0,
 			"fog_depth_curve": 0.85,
 			"fog_density": 0.8,
-			"fog_light_color": Color(0.6, 0.66, 0.73),
+			"fog_light_color": Color(0.52, 0.66, 0.82),
 			"fog_light_energy": 0.27,
 			"fog_sun_scatter": 0.0,
 			"fog_aerial_perspective": 0.0,
@@ -153,23 +153,24 @@ const MAPS := {
 			"adjustment_contrast": 1.0,
 			"adjustment_saturation": 1.0,
 		},
-		# What sun gets through: enough to model shapes and lay soft shadows.
-		"sun": {"light_energy": 0.7, "light_color": Color(1.0, 0.99, 0.97)},
+		# Sun through a break in the rain: warm against the sky's blue shade,
+		# so wet stone and paint show two colours of light, not one grey.
+		"sun": {"light_energy": 1.15, "light_color": Color(1.0, 0.87, 0.68)},
 		"exposure": {"reference": 1.0, "darker": 0.4, "brighter": 0.6},
 		"wetness": 1.0,
 		# What a falling drop shows: a soft average of the sky.
 		"rain_light": Color(0.86, 0.89, 0.93),
 		"grade":
-		# Gentle and neutral: wet stone is dark and the sky's glint on it
-		# bright, but shade stays open enough to show dark clothing against
+		# Cool shade against warm light, and the harbour's paint at full
+		# strength. Shade stays open enough to show dark clothing against a
+		# wet wall.
 		{
-			# a wet wall, and grey rock stays grey under a grey sky.
 			"contrast": 1.1,
 			"highlight_contrast": 1.05,
 			"pivot": 0.4,
-			"saturation": 1.05,
-			"shadows": Color(1.0, 1.0, 1.0),
-			"highlights": Color(1.0, 1.0, 1.0),
+			"saturation": 1.12,
+			"shadows": Color(0.94, 1.0, 1.07),
+			"highlights": Color(1.05, 1.0, 0.94),
 			"balance": 0.5,
 			"toe": 0.1,
 			"lift": 0.2,

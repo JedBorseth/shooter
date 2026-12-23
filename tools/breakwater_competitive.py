@@ -343,7 +343,7 @@ PERCHES = [
     ("net loft, over Market Lane", L.UPPER, (-32.6, -15.4, -1.6, 9.2)),
     ("net loft, over Harbour Street", L.UPPER, (-31.0, -15.4, 9.6, 18.6)),
     ("boat shed gallery", L.GALLERY, (15.5, 33.6, 3.4, 5.6)),
-    ("trawler deck", L.TRAWLER, (-4.0, 4.0, -12.0, 3.0)),
+    ("trawler deck", L.TRAWLER, (-4.0, 4.0, -11.0, 4.0)),
     ("cold store platform", L.PLATFORM, (20.5, 30.0, -26.6, -24.0)),
 ]
 

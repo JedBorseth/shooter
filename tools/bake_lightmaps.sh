@@ -42,7 +42,11 @@ for file in "${keep[@]}"; do
 done
 exr_of() { local file="${1#res://}"; echo "${file%.tscn}.exr"; }
 bake() {
-	BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | grep -E "lightmap baker|[Cc]ommand ?[Bb]uffer|GPU (Timeout|Hang|Error)" || true
+	# Out of video memory the baker carries on for minutes and ends black: stop
+	# at once. BAKE_LOG keeps the editor's whole output.
+	BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | tee "${BAKE_LOG:-/dev/null}" |
+		awk '/lightmap baker|[Cc]ommand ?[Bb]uffer|GPU (Timeout|Hang|Error)/ { print; fflush() }
+			/VkResult error -2/ { print "out of video memory: close what else uses the GPU, or lower the LightmapGI texel_scale"; exit }' || true
 }
 bake
 # macOS drops a few of the bake's GPU jobs, each a dark square in the atlas, at

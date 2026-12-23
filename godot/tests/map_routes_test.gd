@@ -24,8 +24,10 @@ const MAPS := {
 		"climbs":
 		{
 			"down into the dock by the ramp": [Vector3(12.8, 0.0, -2.0), Vector3(6.6, -1.2, -2.0)],
-			"the terrace's plank to the trawler":
-			[Vector3(9.8, 1.2, 4.95), Vector3(8.8, 1.25, 4.35), Vector3(2.2, 2.4, 0.5)],
+			"up the rock bank from Market Lane onto the trawler":
+			[Vector3(-14.5, 0.0, -1.4), Vector3(-6.6, 2.3, -1.35), Vector3(-0.8, 2.4, -1.1)],
+			"up the slope and the plank from the terrace onto the trawler":
+			[Vector3(9.8, 1.2, 6.0), Vector3(7.7, 1.25, 4.4), Vector3(2.0, 2.4, -1.2)],
 		},
 	},
 	"res://scenes/saffron.tscn":

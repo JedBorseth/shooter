@@ -20,8 +20,9 @@ import harbour_boats as boats
 
 from .containers import HEIGHT, Local, container
 from .harbour_office import CLOTH, beam, fallen, lathe, noise1, surf
+from .fish_market import lamp_shade
 from .kit import Face
-from .plan import COLLIDERS, PARTS, PI, SEA, STREET, blocker, clip, deco, ladder_down, place, round_solid, solid, text, tube
+from .plan import COLLIDERS, PARTS, PI, SEA, STREET, blocker, clip, deco, ladder_down, light, place, round_solid, solid, text, tube
 
 GRANITE, IRON, ROPE = "kerb_stone", "steel_painted_dark", "timber_weathered"
 BLUE_BOX, WHITE_BOX, YELLOW_BOX, RED_BOX = (0.035, 0.085, 0.17), (0.30, 0.31, 0.28), (0.27, 0.165, 0.035), (0.17, 0.028, 0.02)
@@ -169,27 +170,28 @@ def stack_of(x, z, w, d, n, colour, yaw, rng, y=0.0):
 
 def fish_boxes():
     """The market's boxes, stacked high at the end of the last good week."""
-    blocker(-34.8, -32.6, STREET, 2.4, -33.0, -28.8, surface="wood")
+    blocker(-35.6, -34.5, STREET, 2.4, -33.0, -29.55, surface="wood")
     rng = random.Random(11)
-    hues = (BLUE_BOX, BLUE_BOX, WHITE_BOX, BLUE_BOX, YELLOW_BOX, BLUE_BOX, WHITE_BOX, RED_BOX, BLUE_BOX, WHITE_BOX, BLUE_BOX, YELLOW_BOX)
-    for i in range(12):
-        x, z = -34.25 + 1.1 * (i % 2), -32.65 + 0.7 * (i // 2)
-        stack_of(x, z, 1.02, 0.64, (10, 10, 10, 10, 10, 10, 10, 10, 10, 9, 9, 10)[i], hues[i], rng.uniform(-0.06, 0.06), rng, y=0.02)
-    # A tarpaulin roped over the seaward half.
+    hues = (BLUE_BOX, WHITE_BOX, BLUE_BOX, YELLOW_BOX, BLUE_BOX)
+    for i, n in enumerate((10, 10, 10, 9, 10)):
+        stack_of(-35.05, -32.65 + 0.7 * i, 1.02, 0.64, n, hues[i], rng.uniform(-0.06, 0.06), rng, y=0.02)
+    # A tarpaulin roped over the seaward three.
+    mid, half = -35.05, 0.6
     nx, nz, verts, cols = 16, 18, [], []
     for i in range(nx + 1):
         for k in range(nz + 1):
-            u, v = -1.62 + 3.24 * i / nx, -33.12 + 2.3 * k / nz
-            over = max(0.0, abs(u) - 1.16)
+            u, v = -1.06 + 2.12 * i / nx, -33.12 + 2.2 * k / nz
+            over = max(0.0, abs(u) - half)
             y = 2.485 - 2.9 * over + 0.02 * math.sin(v * 9) * (over > 0) - 0.035 * noise1(u * 2 + v * 1.4, 4)
-            x = -33.7 + math.copysign(min(abs(u), 1.16 + over * 0.25), u) + 0.05 * math.sin(v * 7 + i) * (over > 0)
+            x = mid + math.copysign(min(abs(u), half + over * 0.25), u) + 0.05 * math.sin(v * 7 + i) * (over > 0)
             verts.append((x, y, v))
             k_ = 0.6 + 0.5 * noise1(u * 3 + 0.6 * v, 2) + 0.15 * math.sin(v * 9)
             cols.append((0.030 * k_, 0.045 * k_, 0.036 * k_, 0.85))
     faces = [(i * (nz + 1) + k, i * (nz + 1) + k + 1, (i + 1) * (nz + 1) + k + 1, (i + 1) * (nz + 1) + k) for i in range(nx) for k in range(nz)]
-    surf(CLOTH, verts, faces, lambda c: (c[0] + 33.7, 0.8, 0.0), colors=cols, smooth=True)
+    surf(CLOTH, verts, faces, lambda c: (c[0] - mid, 0.8, 0.0), colors=cols, smooth=True)
     for z in (-32.4, -31.4):
-        tube([(-34.84, 0.8, z), (-35.03, 1.25, z), (-34.94, 2.33, z), (-34.86, 2.49, z), (-33.7, 2.5, z), (-32.54, 2.49, z), (-32.46, 2.33, z), (-32.37, 1.25, z), (-32.56, 0.8, z)], 0.012, ROPE, sides=5)
+        tube([(mid + s * d, y, z) for s, d, y in ((-1, 0.6, 0.8), (-1, 0.77, 1.25), (-1, 0.68, 2.33), (-1, 0.6, 2.49), (0, 0, 2.5),
+                                                  (1, 0.6, 2.49), (1, 0.68, 2.33), (1, 0.77, 1.25), (1, 0.6, 0.8))], 0.012, ROPE, sides=5)
 
 
 def tubs():
@@ -247,7 +249,7 @@ def net_heap(x, z, rx, rz, y, h, colour, seed):
 def crane():
     """No. 3, ten tons, 1931: a riveted house on a granite plinth, its jib
     still out over the potter's berth."""
-    x0, x1, z0, z1 = -28.0, -23.5, -33.0, -29.3
+    x0, x1, z0, z1 = -28.0, -23.5, -33.0, -30.2
     blocker(x0, x1, STREET, 4.0, z0, z1)
     look = "paint_green"
     faces = {"S": Face("x", z1, 1), "N": Face("x", z0, -1), "E": Face("z", x1, 1), "W": Face("z", x0, -1)}
@@ -285,13 +287,13 @@ def crane():
         s.box(-24.8, -24.2, 0.27 + i * 0.27, 0.3 + i * 0.27, 0.0, 0.14, "rust_heavy", detail=False)
     s.text("No. 3", -26.4, 2.72, -0.055, 0.5, "paint_cream", depth=0.01)
     s.text("SAFE LOAD 10 TONS", -26.4, 2.52, -0.055, 0.17, "paint_cream", depth=0.01)
-    for f, c in ((faces["E"], -31.2), (faces["W"], -31.2)):
+    for f, c in ((faces["E"], -31.6), (faces["W"], -31.6)):
         f.box(c - 0.55, c + 0.55, 2.55, 3.4, -0.1, -0.05, "paint_black", detail=False)
         for i in range(3):
             f.box(c - 0.55 + i * 0.36, c - 0.51 + i * 0.36 + 0.03, 2.55, 3.4, -0.05, -0.02, look)
         f.box(c - 0.6, c + 0.6, 2.94, 2.99, -0.05, -0.02, look)
-    cx, cz = -25.75, -31.15
-    lathe(cx, cz, [(1.55, 4.0), (1.55, 4.16), (1.38, 4.2), (1.38, 4.42), (1.6, 4.46), (1.6, 4.6)], "rust_heavy", sides=28)
+    cx, cz = -25.75, -31.6
+    lathe(cx, cz, [(1.36, 4.0), (1.36, 4.16), (1.22, 4.2), (1.22, 4.42), (1.4, 4.46), (1.4, 4.6)], "rust_heavy", sides=28)
     # Above the slewing ring: the cabin, the counterweight, the A-frame, the jib.
     at = Local(cx, 0.0, cz, 2.55)
     at.box(-1.35, 1.35, 4.6, 4.78, -2.5, 1.9, IRON)
@@ -495,13 +497,15 @@ def sea_wall():
 
 def light_tower():
     """The harbour light: a square keeper's base, a white shaft with a red
-    band, an iron gallery, and the lens still burning."""
-    x0, x1, z0, z1 = -3.0, 0.0, -32.6, -30.0
-    cx, cz = -1.5, -31.3
-    # Two steps all round.
+    band, an iron gallery, and the lens still burning. It stands on the sea
+    wall, clear of the way along the pier head."""
+    x0, x1, z0, z1 = -3.0, 0.0, -35.9, -33.3
+    cx, cz = -1.5, -34.6
+    # Two steps round its three landward sides.
     for k, (d, y) in enumerate(((0.95, 0.15), (0.5, 0.3))):
-        clip(x0 - d, x1 + d, STREET, y, z0 - d, z1 + d, sight=False)
-        for a0, a1, b0, b1 in ((x0 - d, x1 + d, z0 - d, z0 - d + 0.5), (x0 - d, x1 + d, z1 + d - 0.5, z1 + d), (x0 - d, x0 - d + 0.5, z0 - d + 0.5, z1 + d - 0.5), (x1 + d - 0.5, x1 + d, z0 - d + 0.5, z1 + d - 0.5)):
+        back = -35.98
+        clip(x0 - d, x1 + d, STREET, y, back, z1 + d, sight=False)
+        for a0, a1, b0, b1 in ((x0 - d, x1 + d, z1 + d - 0.5, z1 + d), (x0 - d, x0 - d + 0.5, back, z1 + d - 0.5), (x1 + d - 0.5, x1 + d, back, z1 + d - 0.5)):
             along = a1 - a0 > b1 - b0
             n = round(max(a1 - a0, b1 - b0) / 1.1)
             for i in range(n):
@@ -523,14 +527,14 @@ def light_tower():
     s.boarded_door(-2.0, -1.0, 0.32, 2.35, d=0.0, look="timber_painted_red", ledges=IRON)
     s.box(-1.12, -1.04, 1.25, 1.4, 0.035, 0.08, "paint_black")
     s.box(-2.12, -0.88, 0.3, 0.42, 0.0, 0.3, GRANITE, bevel=0.02)
-    for f, c in ((e, -31.3), (w, -31.0)):
+    for f, c in ((e, -34.6), (w, -34.3)):
         f.box(c - 0.3, c + 0.3, 1.45, 2.25, -0.01, 0.006, "glass_tint", detail=False)
         for b in ((c - 0.42, c - 0.3, 1.35, 2.37), (c + 0.3, c + 0.42, 1.35, 2.37), (c - 0.3, c + 0.3, 2.25, 2.37)):
             f.box(*b, -0.01, 0.05, GRANITE, bevel=0.01)
         f.sill(c - 0.36, c + 0.36, 1.42, GRANITE)
         f.box(c - 0.015, c + 0.015, 1.45, 2.25, 0.0, 0.03, "timber_painted_white")
         f.box(c - 0.3, c + 0.3, 1.84, 1.87, 0.0, 0.03, "timber_painted_white")
-    for f, a, y, ra, ry, k in ((e, -32.2, 1.5, 0.4, 0.5, 1), (w, -31.9, 2.3, 0.4, 0.45, 2), (s, -0.55, 1.6, 0.35, 0.6, 3), (n, -2.0, 1.6, 0.6, 0.7, 4), (w, -30.6, 1.2, 0.3, 0.25, 5)):
+    for f, a, y, ra, ry, k in ((e, -35.4, 1.5, 0.4, 0.5, 1), (w, -35.2, 2.3, 0.4, 0.45, 2), (s, -0.55, 1.6, 0.35, 0.6, 3), (n, -2.0, 1.6, 0.6, 0.7, 4), (w, -33.8, 1.2, 0.3, 0.25, 5)):
         fallen(f, a, y, ra, ry, k + 100)
     # The shaft tapers; the band is a repaint, and faded.
     round_solid(cx, cz, 1.3, 3.3, 7.5, surface="concrete", sides=12)
@@ -542,7 +546,7 @@ def light_tower():
     for x, y, z in verts:
         red = 4.71 < y < 5.71
         g = noise1(x * 2.1 + z * 1.7, 3) * 0.3 + 0.1 * noise1(y * 3, 2)
-        mix.append((0.42, 0.05, 0.04, 0.7 - 0.45 * g, 0.9) if red else (0.22, 0.21, 0.16, g * 0.5 * (1.4 if y > 6.6 or y < 4.1 else 0.7), 1.0))
+        mix.append((0.36, 0.022, 0.016, 0.95 - 0.35 * g, 0.9) if red else (0.22, 0.21, 0.16, g * 0.5 * (1.4 if y > 6.6 or y < 4.1 else 0.7), 1.0))
     surf("render_white", verts, faces, lambda c: (c[0] - cx, 0.1, c[2] - cz), mix=mix, smooth=True)
     for t, y in ((PI / 2, 4.15), (PI / 2 - 0.9, 6.0), (PI + 0.5, 5.9), (0.2, 4.3)):
         r = 1.3 - (y - 3.5) * 0.095
@@ -578,25 +582,37 @@ def light_tower():
 
 
 def ice_plant():
-    """The ice plant's tower: a concrete stage, red boarding over it, the
-    crusher under the gable, and the chute out over the berth."""
+    """The ice plant's tower: red boarding on a concrete stage that bridges
+    the way from the quay to the passage, its engine room to the east; the crusher under the gable, the chute over the berth."""
     x0, x1, z0, z1, zo, xo, top = -14.0, -9.0, -29.5, -26.0, -28.0, -10.0, 7.2
     # It stands round the corner of the harbour office, whose room it must not enter.
-    clip(x0, x1, STREET, top, z0, zo, "concrete")
-    clip(x0, xo, STREET, top, zo, z1, "concrete")
-    for a0, a1, b0, b1 in ((x0, x1, z0, zo - 0.001), (x0, xo - 0.001, zo - 0.002, z1)):
+    nose, core, under = -12.6, -11.5, 2.75
+    clip(nose, x1, STREET, under, z0, zo, "concrete")
+    clip(core, xo, STREET, under, zo, z1, "concrete")
+    clip(x0, x1, under, top, z0, zo, "concrete")
+    clip(x0, xo, under, top, zo, z1, "concrete")
+    deco(x0 - 0.06, core + 0.05, -0.1, 0.012, zo - 0.05, z1 + 0.06, "quay_concrete", faces="top")
+    deco(x0 - 0.06, nose + 0.05, -0.1, 0.012, z0 - 0.06, zo - 0.05, "quay_concrete", faces="top")
+    # The stage hangs out west of the engine room on deep joists.
+    deco(x0, core, under, 3.0, z0, z1, "concrete_wall")
+    for k in range(4):
+        z = z0 + 0.95 + k * 0.72
+        deco(x0 + 0.03, core, under - 0.13, under + 0.01, z - 0.09, z + 0.09, "concrete_wall", bevel=0.01, detail=False)
+    lamp_shade(-13.3, 2.3, -27.3, under, 0.17)
+    light(-13.3, 2.24, -27.3, 1.5, (1.0, 0.84, 0.62), 6.5, kind="spot", angle=66.0, size=0.2)
+    for a0, a1, b0, b1 in ((nose, x1, z0, zo - 0.001), (core, xo - 0.001, zo - 0.002, z1)):
         deco(a0, a1, STREET, 2.7, b0, b1, "concrete_wall")
         deco(a0 - 0.05, a1 + (0.05 if a1 > -9.5 else 0.0), STREET, 0.3, b0 - (0.05 if b0 < -29 else 0.0), b1 + (0.05 if b1 > -27 else 0.0), "concrete_wall", bevel=0.03)
     faces = {"N": Face("x", z0, -1), "W": Face("z", x0, -1), "S": Face("x", z1, 1), "E": Face("z", x1, 1)}
     spans = {"N": (x0, x1), "W": (z0, z1), "S": (x0, xo), "E": (z0, zo)}
-    deco(x0, x1, 2.7, top, z0, zo - 0.001, "cladding_oxide")
-    deco(x0, xo - 0.001, 2.7, top, zo - 0.002, z1, "cladding_oxide")
+    deco(x0, x1, 3.0, top, z0, zo - 0.001, "cladding_oxide")
+    deco(x0, xo - 0.001, 3.0, top, zo - 0.002, z1, "cladding_oxide")
     for k, f in faces.items():
         a0, a1 = spans[k]
-        f.box(a0 - 0.06, a1 + 0.06, 2.62, 2.8, -0.02, 0.09, "timber_painted_white", bevel=0.01, detail=False)
+        f.box(a0 - 0.06, a1 + 0.06, 2.72, 3.02, -0.02, 0.09, "concrete_wall", bevel=0.01, detail=False)
         f.box(a0 - 0.03, a1 + 0.03, 7.05, 7.22, -0.02, 0.07, "timber_painted_white", bevel=0.01, detail=False)
         for a in (a0, a1):
-            f.box(a - 0.07, a + 0.07, 2.8, 7.1, -0.02, 0.05, "timber_painted_white", detail=False)
+            f.box(a - 0.07, a + 0.07, 3.0, 7.1, -0.02, 0.05, "timber_painted_white", detail=False)
     # Gable roof along x, and the crusher's lantern on it.
     zm, rz0, rz1, ridge = -27.75, z0 - 0.35, z1 + 0.35, 8.75
     for s, foot in ((-1, rz0), (1, rz1)):
@@ -633,20 +649,21 @@ def ice_plant():
         deco(cx - 0.47, cx + 0.47, y - 0.09, y - 0.03, z - 0.035, z + 0.035, "rust_heavy", detail=True)
     PARTS.append({"kind": "hull", "look": "rubber", "points": [(cx + u, y, z) for u in (-0.36, 0.36) for y, z in ((3.02, -37.25), (3.32, -37.25), (1.9, -37.75), (2.0, -37.95))]})
     # A door on the quay, the ammonia pipes, a window, the conveyor from the ice house.
-    n.box(-13.5, -12.5, 0.0, 2.1, 0.0, 0.012, "paint_black", detail=False)
-    n.boarded_door(-13.49, -12.51, 0.02, 2.08, d=0.012, look="timber_painted_green")
-    n.box(-13.6, -12.4, 2.1, 2.22, 0.0, 0.12, "concrete_wall", bevel=0.01)
-    n.box(-12.25, -10.95, 1.72, 2.08, 0.0, 0.02, "timber_painted_white", bevel=0.006, detail=False)
-    n.text("NO SMOKING", -11.6, 1.83, 0.022, 0.19, "timber_painted_red", depth=0.004)
+    n.box(-10.75, -9.75, 0.0, 2.1, 0.0, 0.012, "paint_black", detail=False)
+    n.boarded_door(-10.74, -9.76, 0.02, 2.08, d=0.012, look="timber_painted_green")
+    n.box(-10.85, -9.65, 2.1, 2.22, 0.0, 0.12, "concrete_wall", bevel=0.01)
+    inner, end = Face("z", core, -1), Face("z", nose, -1)
+    end.box(-29.4, -28.1, 1.52, 1.88, 0.0, 0.02, "timber_painted_white", bevel=0.006, detail=False)
+    end.text("NO SMOKING", -28.75, 1.63, 0.022, 0.19, "timber_painted_red", depth=0.004)
     e.box(-29.1, -28.35, 3.6, 4.9, -0.01, 0.015, "glass_tint", detail=False)
     for b in ((-29.2, -29.1, 3.5, 5.0), (-28.35, -28.25, 3.5, 5.0), (-29.1, -28.35, 4.9, 5.0), (-29.2, -28.25, 3.42, 3.5), (-28.74, -28.7, 3.6, 4.9)):
         e.box(*b, -0.01, 0.06, "timber_painted_white")
     for k in range(3):
-        y, d = 3.05 + k * 0.17, 0.12 + 0.02 * k
-        w.tube([(-26.4 - 0.25 * k, 0.0, d), (-26.4 - 0.25 * k, y, d), (-29.2, y, d)], 0.045, ("paint_yellow", "steel_galv", "steel_galv")[k], sides=8, detail=False)
-    s.box(-13.4, -12.2, 0.9, 2.2, 0.0, 0.03, "paint_grey", detail=False)
+        y, d = 2.08 + k * 0.17, 0.12 + 0.02 * k
+        inner.tube([(-26.4 - 0.25 * k, 0.0, d), (-26.4 - 0.25 * k, y, d), (-28.0, y, d)], 0.045, ("paint_yellow", "steel_galv", "steel_galv")[k], sides=8, detail=False)
+    s.box(-11.35, -10.15, 0.9, 2.2, 0.0, 0.03, "paint_grey", detail=False)
     for k in range(9):
-        s.box(-13.34, -12.26, 0.98 + k * 0.13, 1.05 + k * 0.13, 0.03, 0.06, "paint_grey")
+        s.box(-11.29, -10.21, 0.98 + k * 0.13, 1.05 + k * 0.13, 0.03, 0.06, "paint_grey")
     solid(-15.0, -14.0, 3.5, 5.0, -27.3, -26.1, "corrugated_rusty", "metal")
     deco(-15.02, -13.98, 5.0, 5.08, -27.4, -26.0, "roof_sheet")
 
@@ -674,15 +691,16 @@ def rubble_bank(x0, x1, edge, reach, seed, top=0.1, step=0.28):
 
 
 def freight_quay():
-    # The pier's flank under the containers, which overhang the old line of the quay.
+    # The pier's flank, stacked with boxes that close its corner: two along the
+    # sea wall, two short ones at the turn onto the freight quay.
     deco(13.0, 15.95, SEA - 1.0, STREET, -36.6, -31.0, "concrete_wall")
     coping("z", -36.6, -31.0, 15.55, 15.95, look="concrete_wall", top=0.06, seed=5)
-    for x, yaw, base, colour, doors, mark, number, seed, look in (
-            (11.02, 0.1, STREET, "paint_navy", "shut", "CORMORANT", "CMRU 330 918 5", 31, "paint_white"),
-            (13.98, PI - 0.1, STREET, "paint_oxide", "shut", "TERN & CO", "TRNU 512 007 1", 32, "paint_white"),
-            (11.12, 0.03, HEIGHT, "paint_yellow", "ajar", "GREYLAG", "GLGU 077 341 6", 33, "paint_navy"),
-            (13.88, -0.05, HEIGHT, "paint_grey", "shut", "PELAGIC", "PLGU 640 182 9", 34, "paint_navy")):
-        container(x, -32.9, yaw, colour, base=base, doors=doors, mark=mark, number=number, seed=seed, text_look=look)
+    for x, z, yaw, base, colour, doors, mark, number, seed, look, length in (
+            (12.85, -34.74, PI / 2 + 0.004, STREET, "paint_navy", "shut", "CORMORANT", "CMRU 330 918 5", 31, "paint_white", 6.06),
+            (12.7, -34.78, PI / 2 - 0.02, HEIGHT, "paint_yellow", "shut", "GREYLAG", "GLGU 077 341 6", 33, "paint_navy", 6.06),
+            (14.24, -31.98, 0.0, STREET, "paint_oxide", "shut", "TERN & CO", "TRNU 512 007 1", 32, "paint_white", 2.99),
+            (14.3, -32.0, 0.05, HEIGHT, "paint_teal", "shut", "PELAGIC", "PLGU 640 182 9", 34, "paint_white", 2.99)):
+        container(x, z, yaw, colour, base=base, doors=doors, mark=mark, number=number, seed=seed, text_look=look, length=length)
     # The kerb beam: cast in lengths, striped once, missing where the edge went.
     rng = random.Random(7)
     x = 23.3
@@ -711,8 +729,8 @@ def freight_quay():
     reach_stacker()
     container(17.4, -39.6, 1.25, "paint_orange", base=SEA - 1.55, doors="shut", mark="NORDHAV", number="NHVU 226 940 8", seed=36, collide=False)
     # The quay's end: a refrigerated box, its machinery to the sea.
-    container(37.3, -28.15, 0.0, "paint_white", mark="NORDHAV", number="NHVU 881 004 3", seed=35, length=5.7, text_look="paint_navy")
-    at = Local(37.3, 0.0, -28.15, 0.0)
+    container(36.5, -28.15, 0.0, "paint_white", mark="NORDHAV", number="NHVU 881 004 3", seed=35, length=5.7, text_look="paint_navy")
+    at = Local(36.5, 0.0, -28.15, 0.0)
     at.box(-1.0, 1.0, 0.25, 2.4, -2.9, -2.84, "paint_grey")
     for x in (-0.5, 0.5):
         tube([at((x, 1.75, -2.9)), at((x, 1.75, -2.95))], 0.33, "paint_black", sides=18, detail=False)
@@ -723,7 +741,7 @@ def rails():
     """The gantry's track: let into the quay, cut by the shells."""
     for z, cuts in ((-30.45, [(26.9, 30.6)]), (-27.0, [(33.1, 35.3)])):
         a0 = 21.2 if z < -30 else 15.6
-        spans = [(a0, 35.6)]
+        spans = [(a0, 34.8)]
         for c0, c1 in cuts:
             spans = [q for s0, s1 in spans for q in ((s0, min(s1, c0)), (max(s0, c1), s1)) if q[1] - q[0] > 0.1]
         for s0, s1 in spans:
@@ -731,7 +749,9 @@ def rails():
             deco(s0, s1, STREET, 0.024, z - 0.035, z + 0.035, "rust_heavy")
             deco(s0, s1, STREET, 0.017, z + 0.1, z + 0.14, "rust_heavy")
         # The buffer at its end.
-        PARTS.append({"kind": "hull", "look": "paint_yellow", "points": [(x, y, zz) for zz in (z - 0.13, z + 0.13) for x, y in ((35.5, 0.0), (36.0, 0.0), (35.95, 0.55), (35.7, 0.55))]})
+        PARTS.append({"kind": "hull", "look": "paint_yellow", "points": [(x, y, zz) for zz in (z - 0.13, z + 0.13) for x, y in ((34.7, 0.0), (35.2, 0.0), (35.15, 0.55), (34.9, 0.55))]})
+    blocker(34.7, 35.2, STREET, 0.55, -27.13, -26.87)
+    blocker(34.7, 35.2, STREET, 0.55, -30.58, -30.32)
     # An end torn up and bent.
     tube([(26.9, 0.0, -30.45), (27.3, 0.1, -30.5), (27.75, 0.42, -30.68), (28.0, 0.95, -30.95)], 0.045, "rust_heavy", sides=6, detail=False)
 
@@ -770,20 +790,21 @@ def broken_edge():
         bend = rng.uniform(-0.5, 0.35)
         tube([(x, y, z + 0.1), (x + rng.uniform(-0.05, 0.05), y + 0.02, z - 0.25), (x + rng.uniform(-0.2, 0.2), y + bend, z - rng.uniform(0.45, 0.8))], 0.011, "rust_heavy", sides=5)
     # Slabs that slid off it, half in the bank.
-    for x, y, z, sx, sz, yaw, tx, tz in ((22.4, -0.1, -32.4, 0.9, 0.7, 0.4, 0.5, 0.2), (28.4, -1.0, -33.3, 1.1, 0.8, -0.2, 0.62, -0.1), (31.2, -0.25, -31.9, 0.7, 0.6, 0.8, 0.35, -0.3), (16.6, -0.5, -32.3, 0.6, 0.8, 0.2, 0.55, 0.3)):
+    for x, y, z, sx, sz, yaw, tx, tz in ((22.4, -0.1, -32.4, 0.9, 0.7, 0.4, 0.5, 0.2), (28.4, -1.0, -33.3, 1.1, 0.8, -0.2, 0.62, -0.1), (31.2, -0.25, -31.9, 0.7, 0.6, 0.8, 0.35, -0.3), (20.1, -0.5, -32.3, 0.6, 0.8, 0.2, 0.55, 0.3)):
         at = Local(x, y, z, yaw)
         PARTS.append({"kind": "hull", "look": "quay_concrete", "points": [at((u, v + w * tx + u * tz, w)) for u, w in ((-sx, -sz), (sx * 0.8, -sz * 1.1), (sx * 1.1, sz * 0.4), (sx * 0.3, sz), (-sx * 0.9, sz * 0.8)) for v in (-0.16, 0.16)]})
 
 
 def reach_stacker():
     """Forty tons of it, nose down over the broken edge: rear wheels on the
-    quay, belly on the lip, the boom out over a box it dropped."""
-    blocker(17.5, 20.0, STREET, 3.0, -31.0, -28.6)
-    px, pz, th = 18.75, -31.2, 0.255  # the pivot (the lip of the quay) and how far she has tipped
+    quay, belly on the lip, the boom out over a box it dropped. It has slid far
+    enough to leave the quay open between its tail and the loading platform."""
+    blocker(16.2, 18.7, STREET, 2.9, -31.0, -29.3)
+    px, pz, th = 17.45, -31.2, 0.42  # the pivot (the lip of the quay) and how far she has tipped
     c, s = math.cos(th), math.sin(th)
 
     def at(x, y, z):  # x across, y up, z forward along her
-        y, z = y - 0.6, z - 0.4
+        y, z = y - 0.6, z + 0.35
         return (px - x, y * c - z * s + 0.05, pz - (y * s + z * c))
 
     def hull(pts, look, detail=False):
@@ -823,12 +844,12 @@ def reach_stacker():
     bx(-1.2, -0.15, 2.72, 2.82, -1.0, 0.65, body)
     tube([at(-0.7, 2.82, -0.5), at(-0.7, 2.95, -0.5)], 0.06, "paint_orange", sides=10)
     # The boom, in two lengths, its rams, and the spreader hanging off the end.
-    up0, up1, mid = (0.35, 2.55, -1.9), (0.35, 3.75, 5.6), (0.35, 3.2, 2.2)
+    up0, up1, mid = (0.35, 2.55, -1.9), (0.35, 5.0, 5.6), (0.35, 3.89, 2.2)
     beam(at(*up0), at(*mid), 0.52, 0.66, body)
     beam(at(*mid), at(*up1), 0.4, 0.5, "paint_yellow")
     for x in (0.02, 0.68):
         tube([at(x, 1.2, 1.4), at(x, 2.2, 2.0)], 0.11, dark, sides=12, detail=False)
-        tube([at(x, 2.2, 2.0), at(x, 3.0, 2.5)], 0.06, "steel_galv", sides=10, detail=False)
+        tube([at(x, 2.2, 2.0), at(x, 3.65, 2.6)], 0.06, "steel_galv", sides=10, detail=False)
     e = at(*up1)
     deco(e[0] - 0.35, e[0] + 0.35, e[1] - 1.0, e[1] + 0.2, e[2] - 0.35, e[2] + 0.3, dark, bevel=0.04)
     arm = Local(e[0], e[1] - 1.15, e[2], 0.25)
@@ -843,7 +864,7 @@ def reach_stacker():
 # --- The quay roads' small buildings ----------------------------------------------------------------
 def kilns():
     """Three smoke kilns in a row, tar-black round every door."""
-    x0, x1, z0, z1, top = -41.0, -37.8, -23.5, -20.0, 3.4
+    x0, x1, z0, z1, top = -41.0, -39.2, -23.5, -20.0, 3.4
     solid(x0, x1, STREET, top, z0, z1, "brick_warehouse")
     e, n, s = Face("z", x1, 1), Face("x", z0, -1), Face("x", z1, 1)
     e.course(z0, z1, STREET, 0.3, 0.05, GRANITE)
@@ -861,7 +882,7 @@ def kilns():
         surf("brick_warehouse", soot, [(j * 4 + k, j * 4 + k + 1, j * 4 + k + 5, j * 4 + k + 4) for j in range(2) for k in range(3)], lambda c_: (1, 0, 0),
              mix=[(0.02, 0.02, 0.02, (0.0, 0.85, 0.85, 0.0)[k % 4] * (0.9, 1.0, 0.25)[k // 4], 1.2) for k in range(12)])
     # A tiled roof with a louvred smoke vent over each kiln.
-    zm, ridge = (x0 + x1) / 2, 4.75
+    zm, ridge = (x0 + x1) / 2, 4.3
     for sx, foot in ((-1, x0 - 0.2), (1, x1 + 0.3)):
         PARTS.append({"kind": "hull", "look": "corrugated_rusty", "points": [
             (x, y, z) for z in (z0 - 0.2, z1 + 0.2) for x, y in ((foot, top - 0.1), (zm, ridge), (zm, ridge + 0.05), (foot, top - 0.05))]})
@@ -876,30 +897,31 @@ def kilns():
                 PARTS.append({"kind": "hull", "look": "timber_weathered", "detail": True, "points": [
                     (zm + sx * d, ridge + 0.05 + k * 0.11 + y, z) for z in (c - 0.33, c + 0.33) for d, y in ((0.4, 0.07), (0.5, 0.0), (0.5, 0.02), (0.4, 0.09))]})
         PARTS.append({"kind": "hull", "look": "timber_tarred", "points": [(zm + u, ridge + y, z) for z in (c - 0.45, c + 0.45) for u, y in ((-0.6, 0.62), (0.6, 0.62), (0.0, 0.92), (0.0, 0.98), (-0.6, 0.68), (0.6, 0.68))]})
-    s.text("OAK SMOKED", -39.4, 2.3, 0.004, 0.42, "timber_painted_cream", depth=0.004)
-    s.text("HERRING  HADDOCK  EEL", -39.4, 1.95, 0.004, 0.2, "timber_painted_cream", depth=0.004)
+    s.text("OAK SMOKED", -40.05, 2.32, 0.004, 0.27, "timber_painted_cream", depth=0.004)
+    s.text("HERRING  HADDOCK  EEL", -40.05, 2.08, 0.004, 0.125, "timber_painted_cream", depth=0.004)
     # The rods the fish hang on, racked under the eave.
     for k in range(6):
-        n.tube([(-40.6, 1.2 + 0.07 * k, 0.09 + 0.02 * (k % 2)), (-38.2, 1.21 + 0.07 * k, 0.1)], 0.014, "timber_weathered", sides=5)
-    for a in (-40.3, -38.5):
+        n.tube([(-40.8, 1.2 + 0.07 * k, 0.09 + 0.02 * (k % 2)), (-39.35, 1.21 + 0.07 * k, 0.1)], 0.014, "timber_weathered", sides=5)
+    for a in (-40.6, -39.55):
         n.box(a - 0.03, a + 0.03, 1.1, 1.75, 0.0, 0.05, "rust_heavy")
         n.box(a - 0.03, a + 0.03, 1.12, 1.16, 0.0, 0.2, "rust_heavy")
 
 
 def weigh_office():
     """A tarred hut against the market's wall, its weighbridge in the road."""
-    x0, x1, z0, z1, top = -38.0, -35.0, -14.0, -10.0, 2.75
+    x0, x1, z0, z1, top = -36.9, -35.0, -14.0, -10.0, 2.75
     clip(x0, x1, STREET, 3.0, z0, z1, "wood")
-    deco(x0, x1, STREET, top, z0, z1, "timber_tarred")
+    deco(x0, x1, STREET, top, z0, z1, "timber_painted_blue")
     deco(x0 - 0.05, x1, STREET, 0.28, z0 - 0.05, z1 + 0.05, "brick_warehouse", bevel=0.01)
     w, n, s = Face("z", x0, -1), Face("x", z0, -1), Face("x", z1, 1)
-    for f, a0, a1 in ((w, z0, z1), (n, x0, x1), (s, x0, x1)):  # cover strips over the boards
-        k = round((a1 - a0) / 0.21)
-        for i in range(k + 1):
-            a = a0 + (a1 - a0) * i / k
-            f.box(a - 0.02, a + 0.02, 0.28, top, 0.0, 0.018, "timber_tarred")
+    for f, a0, a1 in ((w, z0, z1), (n, x0, x1), (s, x0, x1)):  # weatherboards, each lapping the one below
+        for i in range(15):
+            y = 0.28 + i * 0.16
+            f.hull([(a, yy, d) for a in (a0, a1) for yy, d in ((y, 0.0), (y, 0.026), (y + 0.17, 0.006), (y + 0.17, 0.0))], "timber_painted_blue", detail=False)
+        for a in (a0, a1):  # corner boards
+            f.box(a - 0.05, a + 0.05, 0.28, top, -0.01, 0.032, "timber_painted_white", detail=False)
         f.box(a0 - 0.03, a1 + 0.03, top - 0.12, top, -0.01, 0.05, "timber_painted_white", detail=False)
-    for f, a0, a1, y0, y1, k in ((w, -13.0, -11.0, 1.05, 2.15, 4), (s, -36.0, -35.3, 1.25, 2.05, 1), (n, -37.3, -36.2, 1.2, 2.1, 2)):
+    for f, a0, a1, y0, y1, k in ((w, -13.0, -11.0, 1.05, 2.15, 4), (n, -36.5, -35.4, 1.2, 2.1, 2)):
         f.box(a0, a1, y0, y1, 0.0, 0.02, "glass_tint", detail=False)
         for b in ((a0 - 0.09, a0, y0 - 0.09, y1 + 0.09), (a1, a1 + 0.09, y0 - 0.09, y1 + 0.09), (a0, a1, y1, y1 + 0.09)):
             f.box(*b, 0.0, 0.06, "timber_painted_white", bevel=0.008, detail=False)
@@ -908,27 +930,27 @@ def weigh_office():
             a = a0 + (a1 - a0) * i / k
             f.box(a - 0.02, a + 0.02, y0, y1, 0.01, 0.045, "timber_painted_white")
         f.box(a0, a1, (y0 + y1) / 2 - 0.018, (y0 + y1) / 2 + 0.018, 0.01, 0.04, "timber_painted_white")
-    s.boarded_door(-37.55, -36.6, 0.12, 2.1, d=0.018, look="timber_painted_green")
-    s.box(-37.7, -36.45, 0.0, 0.14, 0.0, 0.4, GRANITE, bevel=0.02)
-    s.box(-37.62, -36.53, 2.1, 2.2, 0.0, 0.07, "timber_painted_white")
+    s.boarded_door(-36.5, -35.55, 0.12, 2.1, d=0.026, look="timber_painted_green")
+    s.box(-36.65, -35.4, 0.0, 0.14, 0.0, 0.4, GRANITE, bevel=0.02)
+    s.box(-36.57, -35.48, 2.1, 2.2, 0.0, 0.07, "timber_painted_white")
     w.box(-13.4, -10.6, 2.24, 2.58, 0.018, 0.05, "timber_painted_white", detail=False)
     w.text("ALL CATCHES TO BE WEIGHED", -12.0, 2.35, 0.052, 0.165, "timber_painted_navy", depth=0.006)
     PARTS.append({"kind": "hull", "look": "roof_felt", "points": [(x, top - 0.03, z) for x in (x0 - 0.3, x1) for z in (z0 - 0.3, z1 + 0.3)] + [(x, top + 0.05, z) for x in (x0 - 0.3, x1) for z in (z0 - 0.3, z1 + 0.3)] +
-                  [(-36.4, top + 0.95, -12.6), (-36.4, top + 0.95, -11.4), (x1, top + 0.95, -12.6), (x1, top + 0.95, -11.4)]})
-    COLLIDERS.append(("convex", "wood", [(x, 3.0, z) for x in (x0, x1) for z in (z0, z1)] + [(-36.4, top + 0.95, -12.6), (-36.4, top + 0.95, -11.4), (x1, top + 0.95, -12.6), (x1, top + 0.95, -11.4)]))
+                  [(-35.9, top + 0.8, -12.6), (-35.9, top + 0.8, -11.4), (x1, top + 0.8, -12.6), (x1, top + 0.8, -11.4)]})
+    COLLIDERS.append(("convex", "wood", [(x, 3.0, z) for x in (x0, x1) for z in (z0, z1)] + [(-35.9, top + 0.8, -12.6), (-35.9, top + 0.8, -11.4), (x1, top + 0.8, -12.6), (x1, top + 0.8, -11.4)]))
     tube([(-35.6, 3.3, -13.1), (-35.6, 4.6, -13.1)], 0.07, "rust_heavy", sides=10, detail=False)
     lathe(-35.6, -13.1, [(0.17, 4.6), (0.0, 4.75)], "rust_heavy", sides=10)
     # The bridge: a steel deck flush in its frame.
-    deco(-40.7, -38.25, -0.02, 0.012, -14.4, -9.9, "rust_heavy", faces="top")
+    deco(-40.2, -37.75, -0.02, 0.012, -14.4, -9.9, "rust_heavy", faces="top")
     for k in range(3):
-        deco(-40.6, -38.35, STREET, 0.02, -14.3 + k * 1.47, -12.87 + k * 1.47, "quay_concrete" if k == 1 else "rust_heavy", faces="top")
-    for x in (-40.72, -38.27):
+        deco(-40.1, -37.85, STREET, 0.02, -14.3 + k * 1.47, -12.87 + k * 1.47, "quay_concrete" if k == 1 else "rust_heavy", faces="top")
+    for x in (-40.22, -37.77):
         deco(x - 0.05, x + 0.05, STREET, 0.026, -14.45, -9.85, "rust_heavy")
 
 
 def ice_bunker():
     """The passage's bunker: boarded, strapped, its lid up, the last ice in it."""
-    x0, x1, z0, z1, top = -14.5, -12.8, -21.5, -19.5, 1.1
+    x0, x1, z0, z1, top = -14.98, -13.65, -21.5, -19.5, 1.1
     clip(x0, x1, STREET, top, z0, z1, "wood")
     deco(x0 + 0.07, x1 - 0.07, 0.1, 0.8, z0 + 0.07, z1 - 0.07, "timber_tarred")
     for f, a0, a1 in ((Face("x", z1, 1), x0, x1), (Face("x", z0, -1), x0, x1), (Face("z", x1, 1), z0, z1), (Face("z", x0, -1), z0, z1)):
@@ -951,7 +973,7 @@ def ice_bunker():
 
 def kiosk():
     """The transformer house: rendered, steel doors, louvres, humming no longer."""
-    x0, x1, z0, z1, top = 12.0, 14.0, -21.5, -19.0, 2.5
+    x0, x1, z0, z1, top = 13.1, 14.0, -21.5, -19.0, 2.5
     solid(x0, x1, STREET, 2.6, z0, z1, "render_grey")
     deco(x0 - 0.12, x1, top, top + 0.16, z0 - 0.12, z1 + 0.12, "concrete_wall", bevel=0.02)
     w, n, s = Face("z", x0, -1), Face("x", z0, -1), Face("x", z1, 1)
@@ -966,21 +988,21 @@ def kiosk():
     w.text("DANGER", -20.75, 1.28, 0.066, 0.075, "paint_black", depth=0.003, detail=True)
     w.hull([(a, y, d) for d in (0.064, 0.068) for a, y in ((-20.8, 1.1), (-20.74, 1.18), (-20.79, 1.18), (-20.72, 1.26), (-20.7, 1.26), (-20.73, 1.2), (-20.68, 1.2))], "paint_black")
     for f in (n, s):
-        f.box(12.5, 13.5, 1.5, 2.1, -0.01, 0.01, "paint_black", detail=False)
+        f.box(13.3, 13.82, 1.5, 2.1, -0.01, 0.01, "paint_black", detail=False)
         for k in range(7):
-            f.hull([(a, 1.52 + k * 0.083 + dy, d) for a in (12.48, 13.52) for d, dy in ((0.01, 0.06), (0.06, 0.0), (0.01, 0.01))], "paint_grey")
-    s.tube([(12.25, 0.0, 0.06), (12.25, 2.5, 0.06)], 0.04, "steel_galv", sides=8)
-    for f, a, y, ra, ry, k in ((s, 13.4, 0.7, 0.5, 0.4, 1), (n, 12.6, 0.9, 0.4, 0.5, 2)):
+            f.hull([(a, 1.52 + k * 0.083 + dy, d) for a in (13.28, 13.84) for d, dy in ((0.01, 0.06), (0.06, 0.0), (0.01, 0.01))], "paint_grey")
+    s.tube([(13.2, 0.0, 0.06), (13.2, 2.5, 0.06)], 0.04, "steel_galv", sides=8)
+    for f, a, y, ra, ry, k in ((s, 13.6, 0.7, 0.3, 0.4, 1), (n, 13.5, 0.8, 0.3, 0.45, 2)):
         fallen(f, a, y, ra, ry, k + 130, under="blockwork_painted", coat="render_grey")
     for k in range(3):  # insulators where the lines come in
-        x = 12.35 + k * 0.45
+        x = 13.3 + k * 0.25
         lathe(x, -20.9, [(0.05, 2.66), (0.09, 2.7), (0.05, 2.76), (0.09, 2.8), (0.05, 2.86), (0.09, 2.9), (0.03, 2.96)], "paint_oxide", sides=10)
-        tube([(x, 2.96, -20.9), (12.05, 3.3 + 0.02 * k, -20.7 + k * 0.12)], 0.014, "rubber", sides=5)
+        tube([(x, 2.96, -20.9), (10.12, 3.3 + 0.02 * k, -20.7 + k * 0.12)], 0.014, "rubber", sides=5)
 
 
 def gate_cabin():
     """The gate: a cabin glazed all round the front, its barrier up for good."""
-    x0, x1, z0, z1, top = 38.6, 41.0, -18.5, -14.0, 2.85
+    x0, x1, z0, z1, top = 39.4, 41.0, -18.5, -14.0, 2.85
     clip(x0, x1, STREET, 3.0, z0, z1, "metal")
     deco(x0, x1, 0.15, 1.05, z0, z1, "cladding_grey")
     deco(x0 + 0.03, x1, 1.05, 2.2, z0 + 0.03, z1 - 0.03, "glass_tint")
@@ -992,7 +1014,7 @@ def gate_cabin():
         for z in (z0 + 0.15, -16.2, z1 - 0.35):
             deco(x, x + 0.25, STREET, 0.16, z, z + 0.2, "concrete_wall")
     w, n, s = Face("z", x0, -1), Face("x", z0, -1), Face("x", z1, 1)
-    for f, marks in ((w, (-18.5, -17.4, -16.3, -15.2, -14.0)), (n, (38.6, 39.8, 41.0)), (s, (38.6, 39.6, 40.6, 41.0))):
+    for f, marks in ((w, (-18.5, -17.4, -16.3, -15.2, -14.0)), (n, (39.4, 40.2, 41.0)), (s, (39.4, 40.6, 41.0))):
         for a in marks:
             f.box(a - 0.05, a + 0.05, 0.15, 2.6, -0.04, 0.03, "paint_white", detail=False)
         f.box(marks[0], marks[-1], 1.02, 1.1, -0.04, 0.06, "paint_white", detail=False)
@@ -1004,7 +1026,7 @@ def gate_cabin():
     w.text("ALL DRIVERS REPORT", -16.25, 2.33, 0.027, 0.22, "timber_painted_navy", depth=0.004)
     w.box(-15.95, -15.35, 0.98, 1.02, 0.0, 0.28, "paint_grey")
     # The barrier, wound up.
-    bx, bz = 38.15, -19.15
+    bx, bz = 39.6, -19.0
     deco(bx - 0.16, bx + 0.16, STREET, 1.05, bz - 0.2, bz + 0.2, "paint_yellow", bevel=0.02)
     for k in range(9):
         deco(bx - 0.045, bx + 0.045, 0.95 + k * 0.42, 0.95 + (k + 1) * 0.42, bz - 0.06, bz + 0.06, "paint_white" if k % 2 else "paint_red")
@@ -1014,9 +1036,8 @@ def gate_cabin():
 
 def build():
     # What the dressing stands about the quay, where a player could walk into it.
-    for x0, x1, z0, z1, h, m in ((-32.45, -31.75, -29.6, -28.9, 0.8, "metal"), (-35.75, -34.9, -30.65, -28.9, 0.85, "wood"), (-23.5, -23.05, -30.65, -29.75, 0.4, "wood"),
-                                 (-39.95, -37.6, -20.0, -19.1, 0.6, "wood"), (-9.05, -8.4, -29.5, -28.0, 0.9, "metal"), (-11.05, -10.45, -26.0, -25.35, 0.8, "metal"),
-                                 (35.2, 36.05, -29.85, -29.25, 0.4, "metal"), (-15.95, -15.3, -30.2, -29.6, 0.8, "wood"), (35.45, 36.05, -26.0, -24.9, 0.9, "metal")):
+    for x0, x1, z0, z1, h, m in ((-23.5, -23.05, -31.75, -30.85, 0.4, "wood"),
+                                 (-40.95, -39.2, -20.0, -19.35, 0.6, "wood"), (-11.05, -10.45, -26.0, -25.35, 0.8, "metal")):
         blocker(x0, x1, STREET, h, z0, z1, surface=m)
     fish_quay()
     pier_head()
