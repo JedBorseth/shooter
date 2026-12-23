@@ -12,21 +12,21 @@ from __future__ import annotations
 import math
 import random
 
-from .containers import Local, _sheet
+from .containers import Local
+from . import machines
 from .fish_market import (
     BLUE, GREY, ICE, WHITE, YELLOW, bar, box_stack, fish_box, frustum, lamp_shade, lump, slab_of, vent,
 )
 from .kit import Face
 from .plan import (
-    COLLIDERS, OIL, PARTS, PI, RUST, STREET, band, blocker, clip, cyl, deco, light, oriented, road_paint, shaded, solid,
+    COLLIDERS, OIL, PARTS, PI, STREET, band, blocker, clip, cyl, deco, light, oriented, road_paint, shaded, solid,
     stain, streak, tube,
 )
 from .plan import text as _text
 from .tints import TINTS
 
 # The painted-steel tints, as colours for parts with their own vertices.
-CREAM, NAVY, WHITE_P, YARD, OXIDE = (TINTS[f"paint_{k}"]["tint"] for k in ("cream", "navy", "white", "yellow", "oxide"))
-CAB = (0.055, 0.125, 0.19)
+OXIDE = TINTS["paint_oxide"]["tint"]
 CLOTH = (0.030, 0.050, 0.038)  # tarpaulin
 DARK = (0.05, 0.05, 0.055)
 PAINT = "steel_painted"
@@ -58,281 +58,59 @@ class Rig(Local):
     def rod(self, points, r, look, sides=8, detail=True):
         tube([self(p) for p in points], r, look, sides=sides, detail=detail)
 
-    def wheel(self, x, y, z, r, w, hub=(0.3, 0.3, 0.29), flat=0.0):
-        s = 1 if x > 0 else -1
-        y -= flat
-        self.rod([(x - w / 2, y, z), (x + w / 2, y, z)], r, "rubber", 20, False)
-        self.rod([(x + s * (w / 2 - 0.02), y, z), (x + s * (w / 2 + 0.006), y, z)], r * 0.62, "steel_painted_dark", 16)
-        self.rod([(x + s * (w / 2 - 0.02), y, z), (x + s * (w / 2 + 0.03), y, z)], r * 0.3, "rust_heavy", 10)
-        for k in range(6):
-            t = 2 * PI * k / 6
-            self.rod([(x + s * (w / 2), y + 0.44 * r * math.sin(t), z + 0.44 * r * math.cos(t)),
-                      (x + s * (w / 2 + 0.018), y + 0.44 * r * math.sin(t), z + 0.44 * r * math.cos(t))], r * 0.05, "steel_galv", 5)
-
     def text(self, body, x, y, z, side, size, look):
         """Lettering on the side facing `side` (+1/-1 along x; 0 the back, 2 the front)."""
         turn = {1: PI / 2, -1: -PI / 2, 0: PI, 2: 0.0}[side]
         px, py, pz = self((x, y, z))
         _text(body, px, py, pz, self.yaw + turn, size, look, depth=0.004)
 
-    def rust(self, x, y, z, side, width, length, colour=RUST, w=0.6, seed=0, look="paint_white"):
-        px, py, pz = self((x, y, z))
-        streak(px, py, pz, self.yaw + (PI / 2 if side > 0 else -PI / 2), width, length, look, False, color=colour, w=w, seed=seed)
-
 
 # --- Vehicles -----------------------------------------------------------------------
 def van():
-    """The market's delivery van, backed up to the loading bank: ribbed sides, a
-    snub nose, a tyre down."""
+    """The market's delivery van, backed up to the loading bank, its off front
+    wheel gone down the shell hole and packed with what came out of it."""
     x, z, yaw = -22.9, -3.4, PI + 0.05
-    oriented(x, z, 2.3, 1.0, yaw, STREET, 2.1)
-    v = Rig(x, STREET, z, yaw + PI / 2)
-    rng = random.Random(2)
-    # Load body: a rounded roof on ribbed panels, the lower half blue.
-    roof = [(-0.97, 1.5), (0.97, 1.5), (0.97, 1.84), (0.9, 1.98), (0.74, 2.06), (0.0, 2.11), (-0.74, 2.06), (-0.9, 1.98), (-0.97, 1.84)]
-    v.along(roof, -2.24, 0.55, CREAM)
-    v.block(-0.86, 0.86, 0.42, 1.52, -2.22, 0.55, CREAM)
-    v.block(-0.975, 0.975, 0.40, 0.46, -2.24, 0.55, NAVY, detail=False)
-    for a, b in ((-2.25, -2.17), (0.47, 0.56)):
-        v.block(-0.985, 0.985, 0.42, 1.52, a, b, CREAM, detail=False)
-    for s in (-1, 1):
-        _sheet(v, rng, "paint_cream", -2.2, 0.5, 1.02, 1.8, lambda u, y, d, s=s: (s * (0.985 - d), y, u), (s, 0, 0), pitch=0.135, depth=0.014, rust=0.35, dented=False)
-        _sheet(v, rng, "paint_navy", -2.2, 0.5, 0.44, 0.98, lambda u, y, d, s=s: (s * (0.985 - d), y, u), (s, 0, 0), pitch=0.135, depth=0.014, rust=0.8, dented=False)
-        v.block(*sorted((s * 0.965, s * 0.995)), 0.97, 1.04, -2.24, 2.0, CREAM, detail=False)
-        # Wheel arches and wheels.
-        for wz, flat in ((-1.45, 0.0), (1.42, 0.05 if s < 0 else 0.0)):
-            arch = [(wz + 0.45 * math.cos(PI * k / 8), 0.36 + 0.45 * math.sin(PI * k / 8)) for k in range(9)]
-            v.side(arch, *sorted((s * 0.72, s * 0.992)), DARK, "plate", 0.9)
-            v.wheel(s * 0.86, 0.33, wz, 0.33, 0.19, flat=flat)
-            v.rod([(s * 0.985, y, zz) for zz, y in arch], 0.018, "paint_navy", 6)
-        # Cab side: door line, glass, handle, mirror.
-        v.side([(0.55, 0.42), (1.0, 0.42), (1.0, 0.9), (1.74, 0.9), (1.74, 1.18), (0.55, 1.18)], *sorted((s * 0.94, s * 0.975)), NAVY)
-        v.side([(0.62, 1.22), (1.5, 1.22), (1.2, 1.86), (0.62, 1.88)], *sorted((s * 0.93, s * 0.952)), (0.012, 0.016, 0.018), "plate", 0.12)
-        for p in (((0.58, 1.18), (0.66, 1.18), (0.66, 1.96), (0.58, 1.96)), ((1.46, 1.18), (1.62, 1.18), (1.26, 1.96), (1.16, 1.96)),
-                  ((0.58, 1.86), (1.26, 1.86), (1.22, 1.97), (0.58, 1.97))):
-            v.side(list(p), *sorted((s * 0.93, s * 0.972)), CREAM)
-        v.block(*sorted((s * 0.975, s * 1.0)), 1.05, 1.08, 0.68, 0.84, (0.5, 0.5, 0.5), "steel_galv")
-        v.block(*sorted((s * 0.6, s * 0.95)), 0.3, 0.42, -0.95, 0.9, DARK, "plate", 0.9)
-        # The name on a flat board screwed over the ribs.
-        v.block(*sorted((s * 0.96, s * 1.004)), 1.24, 1.76, -2.0, 0.3, CREAM, detail=False)
-        v.block(*sorted((s * 0.96, s * 1.002)), 1.035, 1.24, -2.2, 0.5, CREAM, detail=False)
-        v.text("HARBOUR FISH MARKET", s * 1.004, 1.46, -0.85, s, 0.2, "paint_navy")
-        v.text("FRESH EVERY MORNING", s * 1.004, 1.27, -0.85, s, 0.11, "paint_navy")
-        for k, zz in enumerate((-1.9, -0.6, 0.3)):
-            v.rust(s * 0.996, 0.96, zz, s, 0.1, 0.4, seed=k, look="paint_navy")
-    # Nose: a sloping bonnet, slatted grille, round lamps standing on the wings.
-    v.along([(-0.95, 0.42), (0.95, 0.42), (0.95, 1.18), (0.55, 1.33), (-0.55, 1.33), (-0.95, 1.18)], 0.55, 1.5, CREAM)
-    v.side([(1.45, 0.5), (2.12, 0.5), (2.16, 0.98), (2.02, 1.14), (1.45, 1.33)], -0.52, 0.52, CREAM)
-    for s in (-1, 1):
-        v.side([(1.45, 0.62), (2.08, 0.5), (2.1, 0.82), (1.92, 0.95), (1.45, 1.02)], *sorted((s * 0.52, s * 0.96)), NAVY)
-        v.rod([(s * 0.72, 0.98, 1.86), (s * 0.72, 0.98, 2.1)], 0.105, "paint_cream", 14, False)
-        v.rod([(s * 0.72, 0.98, 2.09), (s * 0.72, 0.98, 2.115)], 0.112, "steel_galv", 14)
-        v.rod([(s * 0.72, 0.98, 2.1), (s * 0.72, 0.98, 2.122)], 0.092, "light_lens", 14)
-        v.block(*sorted((s * 0.72, s * 0.86)), 0.6, 0.66, 2.06, 2.11, (0.5, 0.2, 0.02), "plate", 0.3)
-        v.rod([(s * 0.95, 1.4, 1.42), (s * 1.1, 1.45, 1.46), (s * 1.1, 1.62, 1.46)], 0.012, "steel_painted_dark", 5)
-        v.block(*sorted((s * 1.02, s * 1.16)), 1.5, 1.72, 1.44, 1.47, DARK, "plate")
-    for k in range(8):
-        y = 0.56 + k * 0.05
-        v.block(-0.44, 0.44, y, y + 0.022, 2.12, 2.175, (0.55, 0.56, 0.56), "steel_galv", detail=True)
-    v.block(-0.95, 0.95, 0.34, 0.46, 2.12, 2.24, (0.6, 0.6, 0.6), "steel_galv", detail=False)
-    v.block(-0.26, 0.26, 0.46, 0.57, 2.2, 2.215, (0.62, 0.62, 0.58), "plate")
-    v.text("BKW 227", 0.0, 0.475, 2.216, 2, 0.1, "paint_black")
-    # Windscreen: two panes in a raked frame, one of them starred by a stone.
-    v.side([(1.5, 1.3), (1.58, 1.3), (1.24, 1.98), (1.16, 1.98)], -0.93, 0.93, CREAM)
-    for a, b in ((-0.86, -0.03), (0.03, 0.86)):
-        v.side([(1.545, 1.38), (1.555, 1.38), (1.285, 1.92), (1.27, 1.92)], a, b, (0.012, 0.016, 0.018), "plate", 0.12)
-    for a in (-0.4, 0.45):
-        v.rod([(a, 1.36, 1.57), (a + 0.28, 1.66, 1.43)], 0.008, "paint_black", 4)
-    v.along([(-0.95, 1.94), (0.95, 1.94), (0.74, 2.06), (0.0, 2.11), (-0.74, 2.06)], 0.5, 1.28, CREAM)
-    # Tail: two doors, one a hand's width open on a stack of boxes.
-    v.block(-0.93, -0.01, 0.5, 1.96, -2.29, -2.25, CREAM, detail=False)
-    v.block(0.01, 0.93, 0.5, 1.96, -2.29, -2.25, CREAM, detail=False)
-    for a in (-0.72, 0.2):
-        v.block(a, a + 0.52, 1.45, 1.8, -2.3, -2.285, (0.012, 0.016, 0.018), "plate", 0.15)
-    v.block(-0.95, 0.95, 0.34, 0.45, -2.32, -2.22, (0.5, 0.5, 0.5), "steel_galv", detail=False)
-    v.rod([(0.05, 0.6, -2.31), (0.05, 1.9, -2.31)], 0.012, "steel_galv", 6)
-    v.text("NO FISH LEFT IN VAN OVERNIGHT", 0.0, 1.2, -2.292, 0, 0.075, "paint_navy")
-    for s in (-1, 1):
-        v.block(s * 0.82 - 0.05, s * 0.82 + 0.05, 0.62, 0.78, -2.31, -2.285, (0.25, 0.01, 0.01), "plate", 0.25)
+    c, s = math.cos(yaw), math.sin(yaw)
+    oriented(x - 0.45 * c, z + 0.45 * s, 1.85, 1.0, yaw, STREET, 2.1)
+    oriented(x + 1.75 * c, z - 1.75 * s, 0.35, 0.95, yaw, STREET, 1.2)  # its bonnet
+    at = Local(x, STREET, z, yaw + PI / 2)
+    machines.market_van(at, 0.19)
+    rng = random.Random(3)
+    for k in range(9):  # setts packed under it, to get it out again
+        a, r = 2.4 * k, 0.1 + 0.03 * k
+        c = Local(*at((-0.86 + r * math.cos(a), -0.26 + 0.05 * (k < 4), 1.44 + r * math.sin(a) * 0.9)), k * 1.3)
+        c.hull([(u * (0.075 - 0.012 * (y > 0)), y * 0.05, w * (0.055 - 0.01 * (y > 0))) for u in (-1, 1) for w in (-1, 1) for y in (-1, rng.uniform(0.7, 1.1))], "kerb_stone", True)
 
 
 def lorry():
-    """A refrigerated lorry backed into the forecourt: a white insulated body, its
-    unit over the cab, a splinter pattern across one side."""
+    """The haulier's refrigerated lorry, backed into the forecourt."""
     blocker(-41.0, -38.2, STREET, 3.8, 0.0, 7.5)
-    v = Rig(-39.6, STREET, 3.75, PI)
-    hw = 1.36
-    # Body, its frame, ribs, doors at the tail.
-    v.block(-hw, hw, 1.12, 3.78, -3.68, 1.42, WHITE_P, detail=False)
-    for s in (-1, 1):
-        for y0, y1 in ((1.06, 1.24), (3.66, 3.82)):
-            v.block(*sorted((s * (hw - 0.02), s * (hw + 0.025))), y0, y1, -3.72, 1.46, (0.75, 0.77, 0.78), "steel_galv", detail=False)
-        for zz in (-3.72, 1.4):
-            v.block(*sorted((s * (hw - 0.03), s * (hw + 0.028))), 1.06, 3.82, zz, zz + 0.07, (0.75, 0.77, 0.78), "steel_galv", detail=False)
-        for k in range(1, 9):
-            zz = -3.68 + k * 0.567
-            v.block(*sorted((s * hw, s * (hw + 0.006))), 1.24, 3.66, zz - 0.012, zz + 0.012, (0.6, 0.62, 0.62), detail=True)
-        for a, b in ((-0.55, 0.45), (0.6, 0.82)):
-            v.side([(a, 1.26), (b, 1.26), (b + 0.55, 3.64), (a + 0.55, 3.64)], *sorted((s * hw, s * (hw + 0.008))), CAB)
-        v.text("NORTHWAY", s * (hw + 0.008), 2.62, -2.05, s, 0.56, "paint_navy")
-        v.text("CHILLED DISTRIBUTION", s * (hw + 0.008), 2.28, -2.05, s, 0.2, "paint_navy")
-        for k, zz in enumerate((-3.2, -2.1, -0.4, 0.9)):
-            v.rust(s * (hw + 0.006), 3.62, zz, s, 0.3, 1.4, colour=(0.45, 0.45, 0.38), w=0.5, seed=k)
-        rng = random.Random(8 + s)
-        if s < 0:
-            for _ in range(16):  # splinters
-                y, zz, r = rng.uniform(1.5, 3.1), rng.gauss(-0.4, 0.7), rng.uniform(0.012, 0.04)
-                v.rod([(s * hw, y, zz), (s * (hw + 0.008), y, zz)], r, "paint_black", 7)
-                v.rod([(s * hw, y, zz), (s * (hw + 0.005), y, zz)], r * 1.9, "steel_galv", 7)
-        # Chassis side: guards, tanks, wheels.
-        for zz in (-2.7, -1.65, 2.55):
-            v.wheel(s * 1.12, 0.5, zz, 0.5, 0.42 if zz < 0 else 0.3)
-        for zz in (-2.7, -1.65):
-            v.side([(zz - 0.56, 0.98), (zz + 0.56, 0.98), (zz + 0.56, 1.02), (zz - 0.56, 1.02)], *sorted((s * 0.86, s * 1.35)), DARK, "plate")
-        v.block(*sorted((s * 0.75, s * 1.32)), 0.46, 0.98, -0.75, 0.5, (0.55, 0.57, 0.58) if s > 0 else OXIDE, "steel_galv" if s > 0 else PAINT, detail=False)
-        for y in (0.55, 0.85):
-            v.block(*sorted((s * 1.3, s * 1.34)), y, y + 0.09, -1.0, 1.3, (0.7, 0.7, 0.7), "steel_galv", detail=False)
-        v.block(*sorted((s * 1.12, s * 1.3)), 0.42, 0.62, -3.72, -3.6, (0.3, 0.012, 0.01), "plate", 0.3)
-    for s in (-0.45, 0.45):
-        v.block(s - 0.05, s + 0.05, 0.7, 1.06, -3.6, 3.2, DARK, "plate", detail=False)
-    for zz in (-2.7, -1.65, 2.55):
-        v.rod([(-1.0, 0.5, zz), (1.0, 0.5, zz)], 0.07, "steel_painted_dark", 8, False)
-    v.block(-0.01, 0.01, 1.2, 3.68, -3.7, -3.675, DARK, "plate")
-    for s in (-1, 1):
-        for u in (0.25, 1.0):
-            v.rod([(s * u, 1.2, -3.73), (s * u, 3.7, -3.73)], 0.018, "steel_galv", 6)
-            v.block(s * u - 0.03, s * u + 0.03, 2.0, 2.1, -3.76, -3.68, (0.6, 0.6, 0.6), "steel_galv")
-    v.block(-1.3, 1.3, 0.5, 0.62, -3.74, -3.64, (0.6, 0.05, 0.03), detail=False)
-    # Cab: a flat-fronted cab-over with its glass, grille and step.
-    cab = [(1.5, 0.78), (3.62, 0.78), (3.68, 1.75), (3.44, 2.86), (3.2, 2.98), (1.5, 2.98)]
-    v.side(cab, -1.22, 1.22, CAB)
-    v.side([(3.695, 1.83), (3.705, 1.83), (3.485, 2.77), (3.47, 2.77)], -1.12, 1.12, (0.012, 0.016, 0.018), "plate", 0.1)
-    for s in (-1, 1):
-        v.side([(2.35, 1.8), (3.5, 1.8), (3.3, 2.66), (2.35, 2.66)], *sorted((s * 1.2, s * 1.232)), (0.012, 0.016, 0.018), "plate", 0.12)
-        v.rod([(s * 1.228, y, zz) for zz, y in ((2.25, 0.95), (2.25, 2.72), (3.34, 2.72), (3.58, 1.75), (3.54, 0.95), (2.25, 0.95))], 0.008, "paint_black", 4)
-        v.block(*sorted((s * 1.225, s * 1.25)), 1.6, 1.64, 2.35, 2.52, DARK, "plate")
-        v.rod([(s * 1.2, 2.6, 3.45), (s * 1.32, 2.6, 3.6), (s * 1.32, 2.0, 3.62), (s * 1.2, 2.0, 3.6)], 0.014, "paint_black", 5)
-        v.block(*sorted((s * 1.22, s * 1.4)), 2.05, 2.52, 3.58, 3.64, DARK, "plate", detail=True)
-        arch = [(2.55 + 0.64 * math.cos(PI * k / 8), 0.5 + 0.64 * math.sin(PI * k / 8)) for k in range(9)]
-        v.side(arch, *sorted((s * 0.9, s * 1.235)), DARK, "plate", 0.9)
-        v.block(*sorted((s * 0.8, s * 1.12)), 0.82, 1.02, 3.62, 3.7, (0.7, 0.7, 0.66), "plate", 0.12)
-        v.block(*sorted((s * 1.02, s * 1.25)), 0.36, 0.42, 1.9, 3.1, DARK, "plate", detail=True)
-    v.block(-1.25, 1.25, 0.46, 0.8, 3.5, 3.73, DARK, "plate", 0.8, detail=False)
-    for k in range(6):
-        v.block(-0.72, 0.72, 0.98 + k * 0.105, 1.04 + k * 0.105, 3.62, 3.725, DARK, "plate", 0.6, detail=True)
-    v.text("NORTHWAY", 0.0, 1.66, 3.705, 2, 0.16, "paint_white")
-    v.block(-0.3, 0.3, 0.56, 0.68, 3.73, 3.742, (0.62, 0.62, 0.58), "plate")
-    v.text("NW 61 RFR", 0.0, 0.575, 3.743, 2, 0.1, "paint_black")
-    for a in (-0.7, 0.2):
-        v.rod([(a, 1.78, 3.72), (a + 0.55, 2.2, 3.63)], 0.01, "paint_black", 4)
-    # The refrigeration unit on the bulkhead, above the cab's roof.
-    v.side([(1.42, 3.02), (2.1, 3.02), (2.2, 3.2), (2.1, 3.7), (1.42, 3.72)], -0.95, 0.95, WHITE_P)
-    for k in range(5):
-        v.block(-0.8, 0.8, 3.16 + k * 0.09, 3.2 + k * 0.09, 2.08, 2.215, DARK, "plate", detail=True)
-    px, _, pz = v((0.6, 0, 2.6))
+    v = machines.cab_lorry(Local(-39.6, STREET, 3.75, PI))
+    px, _, pz = v.at((0.6, 0, 2.6))
     stain(px, pz, 0.7, "asphalt_worn", False, color=OIL, w=0.4, seed=4)
 
 
 def trailer():
     """A flatbed trailer standing at the gate, a lift of steel and timber still
     strapped to it."""
-    blocker(38.2, 41.0, STREET, 1.7, -7.5, 0.0)
-    v = Rig(39.6, STREET, -3.75, 0.0)
-    hw = 1.32
-    for s in (-1, 1):
-        v.side([(-3.7, 0.98), (-2.0, 0.78), (2.4, 0.78), (3.0, 0.95), (3.7, 0.95), (3.7, 1.12), (-3.7, 1.12)], *sorted((s * 0.42, s * 0.52)), OXIDE)
-        v.block(*sorted((s * (hw - 0.07), s * hw)), 1.02, 1.2, -3.7, 3.7, OXIDE, detail=False)
-        for zz in (-2.75, -1.65):
-            v.wheel(s * 1.05, 0.46, zz, 0.46, 0.44, flat=0.04 if s > 0 and zz < -2 else 0)
-            v.side([(zz - 0.52, 0.9), (zz + 0.52, 0.9), (zz + 0.52, 0.93), (zz - 0.52, 0.93)], *sorted((s * 0.8, s * 1.3)), DARK, "plate")
-        v.block(s * 0.75 - 0.06, s * 0.75 + 0.06, 0.12, 1.02, 2.3, 2.42, OXIDE, detail=False)  # landing legs
-        v.block(s * 0.75 - 0.16, s * 0.75 + 0.16, 0.0, 0.05, 2.2, 2.52, DARK, "plate")
-        v.block(*sorted((s * 0.86, s * 0.94)), 0.68, 1.1, -3.7, -3.62, OXIDE)
-        v.block(*sorted((s * 0.99, s * 1.23)), 0.74, 0.88, -3.735, -3.69, (0.3, 0.012, 0.01), "plate", 0.3)
-        for k in range(12):
-            v.block(*sorted((s * hw, s * (hw + 0.006))), 1.07, 1.12, -3.5 + k * 0.6, -3.3 + k * 0.6, (0.6, 0.05, 0.03) if k % 2 else (0.75, 0.75, 0.7), "plate", 0.4)
-        for zz in (-2.4, -0.4, 1.6, 3.1):  # rope hooks
-            v.rod([(s * (hw - 0.02), 1.04, zz), (s * (hw + 0.03), 0.98, zz), (s * (hw + 0.03), 1.06, zz)], 0.01, "rust_heavy", 5)
-    v.block(-1.28, 1.28, 0.68, 0.94, -3.69, -3.64, OXIDE, detail=False)
-    v.rod([(0.0, 0.62, 2.42), (0.7, 0.62, 2.36), (-0.7, 0.62, 2.36)], 0.03, "rust_heavy", 6)
-    for zz in (-3.2, -1.4, 0.4, 2.2):
-        v.block(-hw + 0.05, hw - 0.05, 0.95, 1.12, zz - 0.04, zz + 0.04, OXIDE, detail=False)
-    rng = random.Random(6)
-    for k in range(9):  # deck boards, one gone
-        a = -hw + 0.08 + k * 0.276
-        if k == 6:
-            v.block(a, a + 0.262, 1.12, 1.2, -3.68, -0.6, (0.9, 0.85, 0.8), "timber_weathered", detail=False)
-            continue
-        q = rng.uniform(0.7, 1.0)
-        v.block(a, a + 0.262, 1.12, 1.2, -3.68, 3.68, (q, q * 0.96, q * 0.9), "timber_weathered", detail=False)
-    v.block(-hw, hw, 1.12, 1.72, 3.6, 3.7, OXIDE, detail=False)  # headboard
-    for a in (-0.9, 0.0, 0.9):
-        v.block(a - 0.04, a + 0.04, 1.2, 1.74, 3.54, 3.6, OXIDE)
-    # The load: bundled channel on bearers, two baulks, ratchet straps.
-    for zz in (-2.6, -0.2, 2.2):
-        v.block(-1.15, 1.15, 1.2, 1.28, zz - 0.05, zz + 0.05, (1, 0.95, 0.85), "timber_weathered", detail=False)
-    for j in range(2):
-        for k in range(6 - j):
-            a = -1.12 + k * 0.21 + j * 0.105
-            v.block(a, a + 0.19, 1.28 + j * 0.13, 1.4 + j * 0.13, -3.2 + rng.uniform(-0.15, 0.15), 2.9 + rng.uniform(-0.2, 0.2), (1, 1, 1), "rust_heavy", detail=False)
-    for k in range(3):
-        a = 0.28 + k * 0.3
-        v.block(a, a + 0.27, 1.28, 1.55, -2.9 + 0.2 * k, 3.1 - 0.35 * k, (0.95, 0.85, 0.7), "timber_weathered", detail=False)
-    for k in range(2):
-        a = 0.42 + k * 0.3
-        v.block(a, a + 0.27, 1.55, 1.7, -2.4 + 0.2 * k, 2.4 - 0.35 * k, (0.8, 0.72, 0.6), "timber_weathered", detail=False)
-    for zz in (-2.0, 0.6, 2.0):
-        v.rod([(-1.31, 1.05, zz), (-1.16, 1.44, zz), (-0.98, 1.56, zz), (0.36, 1.72, zz), (1.0, 1.72, zz), (1.2, 1.5, zz), (1.31, 1.05, zz)], 0.02, "paint_yellow", 4)
+    blocker(38.2, 41.0, STREET, 1.7, -7.5, 0.0, surface="body")  # over an eye: no peeking across it
+    clip(38.24, 40.96, 0.95, 1.2, -7.5, 0.0, "metal", sight=False)  # the bed, and its load
+    clip(38.44, 40.9, 1.2, 1.7, -7.0, -0.5, "wood", sight=False)
+    for a in (38.3, 40.4):  # wheels and landing legs, daylight between them
+        clip(a, a + 0.5, STREET, 0.95, -7.05, -4.85, "metal", sight=False)
+        clip(a + 0.42 if a < 39 else a - 0.1, a + 0.6 if a < 39 else a + 0.08, STREET, 0.95, -1.5, -1.28, "metal", sight=False)
+    machines.flatbed(Local(39.6, STREET, -3.75, 0.0))
 
 
 def forklift():
-    """The cold store's heavy forklift, stopped with a crate still on its forks."""
+    """The cold store's forklift, stopped with a crate still on its forks."""
     x, z, yaw = 31.4, 1.85, -0.04
-    oriented(x, z, 2.3, 1.0, yaw, STREET, 2.1)
+    c, s = math.cos(yaw), math.sin(yaw)
+    for a, b, half, y0, y1 in ((-2.3, 0.4, 0.87, STREET, 1.2),  # the truck to its bonnet, its guard, the mast and the load
+                               (-1.25, 0.1, 0.66, 1.98, 2.12), (0.4, 0.8, 0.7, STREET, 2.12), (0.8, 2.3, 0.97, STREET, 1.85)):
+        oriented(x + (a + b) / 2 * c, z - (a + b) / 2 * s, (b - a) / 2, half, yaw, y0, y1)
     v = Rig(x, STREET, z, yaw + PI / 2)
-    # Counterweight, engine cover, frame.
-    v.side([(-2.28, 0.36), (-1.2, 0.36), (-1.2, 1.12), (-1.95, 1.14), (-2.22, 0.98), (-2.3, 0.7)], -0.86, 0.86, YARD)
-    v.side([(-1.25, 1.1), (-0.7, 1.1), (-0.7, 1.18), (-1.9, 1.2), (-1.95, 1.12)], -0.62, 0.62, DARK, "plate", 0.8)
-    v.side([(-1.25, 0.34), (0.3, 0.34), (0.3, 0.72), (-0.35, 0.78), (-0.35, 1.05), (-1.25, 1.12)], -0.8, 0.8, YARD)
-    for k in range(5):
-        v.block(-0.5, 0.5, 0.5 + k * 0.09, 0.55 + k * 0.09, -2.31, -2.26, DARK, "plate", detail=True)
-    for s in (-1, 1):
-        v.wheel(s * 0.78, 0.42, 0.22, 0.42, 0.34)
-        v.wheel(s * 0.76, 0.32, -1.6, 0.32, 0.26)
-        v.side([(0.22 + 0.52 * math.cos(PI * k / 8), 0.42 + 0.5 * math.sin(PI * k / 8)) for k in range(9)], *sorted((s * 0.58, s * 0.98)), YARD)
-        v.block(*sorted((s * 0.62, s * 0.86)), 0.3, 0.36, -0.95, -0.35, DARK, "plate")
-        # Overhead guard.
-        v.rod([(s * 0.66, 0.75, 0.32), (s * 0.66, 1.5, 0.2), (s * 0.62, 2.02, 0.0), (s * 0.62, 2.06, -1.1), (s * 0.66, 1.12, -1.42)], 0.04, "paint_black", 8, False)
-        v.block(*sorted((s * 0.55, s * 0.7)), 1.62, 1.76, 0.14, 0.22, (0.7, 0.68, 0.55), "plate", 0.15)
-        v.text("CS 3", s * 0.862, 0.78, -1.7, s, 0.2, "paint_black")
-        v.rust(s * 0.803, 1.0, -0.9, s, 0.35, 0.5, seed=3, look="paint_yellow")
-        # Hazard stripes round the counterweight.
-        for k in range(4):
-            v.side([(-1.35 - k * 0.2, 0.38), (-1.45 - k * 0.2, 0.38), (-1.52 - k * 0.2, 0.56), (-1.42 - k * 0.2, 0.56)], *sorted((s * 0.86, s * 0.865)), DARK, "plate")
-    for k in range(8):
-        v.block(-0.62, 0.62, 2.03, 2.07, -1.05 + k * 0.145, -1.0 + k * 0.145, DARK, "plate", detail=True)
-    # Seat, wheel, levers.
-    v.block(-0.27, 0.27, 1.14, 1.26, -1.15, -0.62, DARK, "plate", 0.8, detail=False)
-    v.side([(-1.2, 1.26), (-1.08, 1.26), (-1.2, 1.72), (-1.29, 1.72)], -0.26, 0.26, DARK, "plate", 0.8)
-    v.rod([(0.0, 0.75, 0.05), (0.0, 1.25, -0.22)], 0.03, "paint_black", 6)
-    v.rod([(0.17 * math.cos(2 * PI * k / 12), 1.27 + 0.08 * math.sin(2 * PI * k / 12), -0.23 + 0.15 * math.sin(2 * PI * k / 12)) for k in range(13)], 0.014, "paint_black", 5)
-    for k in range(3):
-        v.rod([(0.3 + k * 0.07, 0.8, 0.05), (0.3 + k * 0.07, 1.12, -0.02)], 0.009, "steel_galv", 4)
-    # The mast, its rams, carriage, backrest and forks.
-    for s in (-1, 1):
-        v.block(*sorted((s * 0.42, s * 0.54)), 0.1, 2.12, 0.42, 0.56, DARK, detail=False)
-        v.block(*sorted((s * 0.32, s * 0.42)), 0.14, 2.06, 0.5, 0.62, DARK, detail=False)
-        v.rod([(s * 0.2, 0.2, 0.48), (s * 0.2, 1.2, 0.48)], 0.045, "steel_painted_dark", 8, False)
-        v.rod([(s * 0.2, 1.2, 0.48), (s * 0.2, 2.0, 0.48)], 0.028, "steel_galv", 8)
-        v.block(s * 0.34 - 0.07, s * 0.34 + 0.07, 0.12, 0.72, 0.68, 0.73, DARK, detail=False)
-        v.block(s * 0.34 - 0.07, s * 0.34 + 0.07, 0.12, 0.17, 0.68, 1.95, DARK, detail=False)
-    for y in (0.35, 0.66):
-        v.block(-0.62, 0.62, y, y + 0.1, 0.62, 0.68, DARK, detail=False)
-    for a in range(6):
-        v.block(-0.6 + a * 0.232, -0.56 + a * 0.232, 0.76, 1.25, 0.63, 0.67, DARK, detail=True)
-    v.block(-0.6, 0.6, 1.25, 1.3, 0.63, 0.67, DARK)
-    for y in (0.2, 1.98):
-        v.block(-0.5, 0.5, y, y + 0.1, 0.44, 0.56, DARK, detail=False)
+    machines.fork_truck(v)
     # The load: a crate of tubs on a pallet, wrapped and sheeted.
     pallet(v, 0.0, 0.17, 1.52, 1.9, 1.45)
     rng = random.Random(12)
@@ -435,7 +213,7 @@ def hoist_bridge():
     chain((-17.72, 4.62, m - 0.06), (-17.72, 3.5, m - 0.06), r=0.006)
     # Joists and boards underneath, the bearings in the two walls.
     for k in range(int((z1 - z0) / 0.2)):
-        deco(x0 + 0.07, x1 - 0.07, y0 - 0.025, y0 + 0.02, z0 + 0.2 * k, z0 + 0.2 * k + 0.19, "boards_bare")
+        deco(x0 + 0.07, x1 - 0.07, y0 - 0.025, y0 + 0.02, z0 + 0.2 * k, z0 + 0.2 * k + 0.19, "timber_painted_cream")
     for x in (x0 + 0.25, x1 - 0.25):
         deco(x - 0.09, x + 0.09, y0 - 0.2, y0, z0, z1, "rust_heavy")
         deco(x - 0.02, x + 0.02, y0 - 0.2, y0, z0, z1, "rust_heavy")
@@ -453,6 +231,7 @@ def hoist_bridge():
     # A lamp under it, for the bank.
     lamp_shade(-16.0, 2.36, -5.4, 2.7, 0.16)
     light(-16.0, 2.3, -5.4, 1.5, (1.0, 0.82, 0.58), 7.0, kind="spot", angle=66.0, size=0.2)
+    light(-16.0, 1.9, -5.4, 0.5, (1.0, 0.82, 0.58), 4.0, shadow=False)  # what the wet setts throw back up at the boards
 
 
 def chain(a, b, r=0.011, look="rust_heavy"):
@@ -740,6 +519,7 @@ def conveyor_bridge():
     deco(mid + 0.66, mid + 0.76, y0 - 0.12, y0 - 0.04, -1.2, 0.3, "steel_galv")
     deco(mid + 0.67, mid + 0.75, y0 - 0.15, y0 - 0.12, -1.15, 0.25, "diffuser_lit", detail=True)
     light(mid + 0.7, y0 - 0.25, -0.45, 1.5, (0.90, 0.96, 1.0), 7.5, kind="spot", angle=68.0, size=0.5)
+    light(mid, 1.9, -0.45, 0.4, (0.90, 0.96, 1.0), 4.0, shadow=False)
 
 
 def pallets():

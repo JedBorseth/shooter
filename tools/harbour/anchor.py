@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import math
 
-from . import anchor_rooms
+from . import anchor_rooms, finish
 from .containers import Local
-from .kit import Block, chimney, pitched_roof, rubble
-from .plan import ANCHOR, COLLIDERS, PARTS, PI, STREET, T, WALK, blocker, coping, cyl, deco, floor, roof, solid, text, tube
+from .kit import Block, chimney, glaze, pitched_roof, rubble
+from .plan import ANCHOR, COLLIDERS, PARTS, PI, STREET, T, WALK, blocker, clip, coping, cyl, deco, roof, solid, text, tube
 
 PARTY = -0.75  # the party wall's west face
 CUT = 2.6  # how far back from the corner the pub's splayed door is
@@ -23,9 +23,10 @@ CEILING = 3.4
 GREEN, GOLD = "timber_painted_green", "paint_yellow"
 
 
-def shopfront(face, a0, a1, bays, look, fascia, sign=None, sign_look="paint_cream", door=None, stall=0.62, top=2.75, glass="window_dark", boards=False, seed=0):
+def shopfront(face, a0, a1, bays, look, fascia, sign=None, sign_look="paint_cream", door=None, stall=0.62, top=2.75, glass="window_dark", boards=False, seed=0, dress=()):
     """A joinery shopfront on a wall's face: stallriser, pilasters, panes over
-    a deep sill, and a fascia with its cornice. `door` (a0, a1) stays clear."""
+    a deep sill, and a fascia with its cornice. `door` (a0, a1) stays clear;
+    `dress` names what stands in each bay's window (kit.glaze)."""
     span = (a1 - a0) / bays
     for i in range(bays + 1):
         a = a0 + span * i
@@ -51,6 +52,8 @@ def shopfront(face, a0, a1, bays, look, fascia, sign=None, sign_look="paint_crea
         from .plan import K
         plane = face.plane + face.out * 0.02
         K.pane(p0, p1, stall + 0.06, top - 0.05, plane, face.axis, face.out, False, glass)
+        if dress:
+            glaze(face, p0, p1, stall + 0.06, top - 0.05, 0.02, dress[i % len(dress)], bars=0.032)
         n = max(2, round((p1 - p0) / 0.5))
         for j in range(1, n):
             a = p0 + (p1 - p0) * j / n
@@ -83,7 +86,7 @@ def build():
     s.quoins(x0, 1, 3.75, 7.25, seed=1)
     s.downpipe(PARTY - 0.18, WALK, 7.2)
     p = pub.face["S"]
-    shopfront(p, 0.1, 7.2, 4, GREEN, GREEN, "THE ANCHOR", GOLD, glass="window_room")
+    shopfront(p, 0.1, 7.2, 4, GREEN, GREEN, "THE ANCHOR", GOLD, dress=("cafe", "bottles", "tape", "lamp"))
     for a in (0.7, 3.0, 5.85, 8.1):
         pub.window("S", a, a + 1.0, 4.1, 5.7, pane="window_room" if a == 3.0 else "window_dark", frame="timber_painted_white", panes=(2, 4))
     p.gutter(PARTY + 0.05, x1 + 0.1, 6.5)
@@ -144,9 +147,18 @@ def build():
     coping(x0, PARTY, z0, z1, 8.0, False, look="sandstone_trim")
     deco(x0 + T, PARTY - T, 6.9, 7.4, z0 + T, z1 - T, "timber_tarred", faces=("y-",))
     # Inside: floors, a beamed ceiling, the party wall's opening propped with timber.
-    floor(x0 + T, x1 - T, z0 + T, z1 - T, "floor_timber", "wood", False)
-    for a0, a1 in ((x0 + T, PARTY - T), (PARTY + T, x1 - T)):
-        roof(a0, a1, z0 + T, z1 - T, CEILING, False, look="floor_timber", ceiling="plaster_painted_light")
+    clip(x0 + T, x1 - T, STREET, WALK, z0 + T, z1 - T, "wood", sight=False)
+    # The shop: boards oiled dark, bare from the dock to the counter. The bar: varnish near black, worn by the drinkers.
+    finish.laid(x0 + T, PARTY, z0 + T, z1 - T, WALK, "floor_timber", (0.40, 0.28, 0.19), (1.0, 0.92, 0.80), [
+        [(-3.0, z0 + T), (-3.8, 13.0), (PARTY, 15.0)], [(x0 + T, 16.2), (-6.0, 16.0), (PARTY, 15.0)], [(-6.0, 16.0), (-7.0, 20.2)]],
+        blots=((-2.4, 22.4, 1.4, (0.62, 0.56, 0.48), 0.6), (-8.6, 12.4, 0.8, (0.08, 0.07, 0.06), 0.6)), wide=0.85, seed=15)
+    finish.laid(PARTY, x1 - T, z0 + T, z1 - T, WALK, "floor_timber", (0.34, 0.15, 0.08), (0.96, 0.80, 0.62), [
+        [(PARTY, 15.0), (4.0, 15.4), (x1 - T, 13.6)], [(4.0, 15.4), (6.6, 18.6), (8.6, 22.6)], [(6.6, 18.6), (2.4, 19.9), (0.4, 19.9)]],
+        blots=((8.1, 11.3, 0.9, (0.09, 0.07, 0.06), 0.7), (2.3, 19.8, 0.7, (0.14, 0.08, 0.05), 0.4)), wide=0.8, seed=16)
+    for a0, a1, tone in ((x0 + T, PARTY - T, (0.88, 0.82, 0.68)), (PARTY + T, x1 - T, (0.74, 0.50, 0.24))):
+        roof(a0, a1, z0 + T, z1 - T, CEILING, False, look="floor_timber", ceiling="soffit")
+        # Its skin: old distemper in the shop, eighty years of pipe smoke in the bar.
+        finish.laid(a0, a1, z0 + T, z1 - T, CEILING - 0.022, "plaster_painted_light", tone, edge=0.2, step=1.4, gloss=(1.0, 1.0), seed=17, up=-1)
         k = round((z1 - z0) / 1.55)
         for i in range(1, k):
             z = z0 + (z1 - z0) * i / k

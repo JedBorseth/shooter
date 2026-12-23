@@ -191,7 +191,7 @@ it sprays there in bursts while backing off. It cannot see through smoke.
 ## Navigation
 
 The server bakes a navigation mesh from the map's static colliders on the
-world layer on its second tick (`BotNavigation::bake`; the map must be the
+world and bodies layers (what stops a player stops a bot) on its second tick (`BotNavigation::bake`; the map must be the
 server's first child). The agent radius is 0.375 m with 0.125 m voxels (0.1 m
 up), fine enough that a 1.4 m doorway stays open whatever the grid's
 alignment; agents are 1.8 m tall, climb 0.4 m, and walk slopes to 40°. The
@@ -204,7 +204,9 @@ bake.
   give lines of points from one side to the other. With no objective, a bot
   follows a lane three times in four, picking the one with the fewest
   teammates on it; otherwise it heads for an enemy spawn (45%) or anywhere
-  on the mesh.
+  on the mesh it can walk to. The mesh also covers roofs, so a random place
+  counts only when a path from the bot's feet arrives there
+  (`BotNavigation::random_reachable_point`).
 - **Detours**: a hunted objective over 35 m away gets a detour, once a life,
   through a random point in the middle third of the way, so attackers spread
   over the routes.

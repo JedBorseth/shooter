@@ -312,7 +312,7 @@ SLAMCITY_LOOKS: dict[str, dict] = {
     "window_curtain": {"special": "pane", "room_light": 0.16, "lit": 0.12, "depth": 3.0, "blinds": 0.95},
     "window_shop": {"special": "pane", "room_light": 0.45, "lit": 1.0, "depth": 3.0, "blinds": 0.0},
     "window_office": {"special": "pane", "room_light": 0.5, "lit": 1.0, "depth": 2.5, "blinds": 0.0},
-    "window_dark": {"special": "pane", "room_light": 0.05, "lit": 0.0, "depth": 2.0, "blinds": 0.8},
+    "window_dark": {"special": "pane", "room_light": 0.05, "lit": 0.0, "depth": 2.0, "blinds": 0.3},
     "glass_clear": {"special": "glass", "color": (0.75, 0.85, 0.85), "alpha": 0.26},
     "glass_tint": {"special": "glass", "color": (0.05, 0.07, 0.08), "alpha": 0.72},
     # Standing water in the pit: dark and see-through, so the gravel shows

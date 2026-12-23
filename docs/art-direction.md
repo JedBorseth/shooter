@@ -85,11 +85,15 @@ Breakwater has its own build tools, which run on the shared generator kit first 
 
 **Breakwater's weathering** is laid by the area modules: a `shaded` part (`tools/build_slamcity_city.py`) carries a colour and a weight per vertex, and `tools/build_breakwater_city.py` blends the look's own tint toward that colour by the weight, so a stain sits in the surface's material and fades into it at the rim. `stain` lays oil and damp, `streak` rust and dirt running down a wall, and `band` the weed-black tide line on the quay. A streak is a quad on the wall's face, so one that would run past a door head stops on the lintel. Weights are authored for sRGB tints and lifted by `STAIN_GAIN`, because the blend happens in linear colour. Streaks and bands bake into the lightmap with their surface and cost nothing per pixel. Stains on the ground are drawn in a multiply-blend material instead (`shaders/stain_mul.gdshader`, in `_stain` meshes out of the bake), because each small fan's lightmap chart came out with dark rims.
 
+**Breakwater's ground** has a history, all of it flat and none of it with collision (`tools/harbour/ground.py`). Concrete bays differ in age and tone (`bays` in `terrain.py`: pale, buff, dark, green with damp, iron-stained). A `sheet` lets another paving show through along a torn edge: old setts round the crane rails and at the passages' mouths, asphalt over service trenches. `stroke` and `lettering` lay marking paint that fades and flakes, `drain` a run of gratings, and `film` whatever darkens the ground: rust beside rails, tyre tracks, and algae along the foot of every wall (`FEET`, listed from the map's collision; list a wall again when it moves). Each kind keeps to its own height, given at the top of the file, so no two share a plane, and every piece stops at craters, the dock, its ramp and the terrace.
+
 **Breakwater's water** is one flat plane in a dark harbour green-grey (`shaders/sea.gdshader`: two scrolling noise normal maps, a little lighter at grazing angles, the engine's Fresnel reflection of the sky). Where it meets the quay face, the boats' hulls, and the rocks, a strip laid just over it (`shore` in the layout, `shaders/sea_shore.gdshader`) draws a broken line of foam at the wall, clumps drifting out about a quarter of the strip, and churned, silty water fading out across 1.3 to 1.6 m, so the water reads as meeting the wall. Both are cheap: no depth or screen reads.
 
 **Rock and broken ground.** Craters, heaved slabs, and rock banks are meshes, not decals. A crater cuts the paving along a broken, angular lip; the slabs left at its edge have real thickness, tilt inward, and lie over soil and rubble (`tools/harbour/terrain.py`). Boulders and rubble piles are photoscans (`tools/build_quay_rubble.py`), sunk into the ground, never set on it.
 
 **Decals on Breakwater** were made for it (`tools/harbour_decals.py`, `tools/harbour_prints.py`): soot fans, leaks, moss, cracks, bullet pocks, stencils, painted shop signs, tide tables, auction bills, and posters, each printed or torn its own way. A decal goes where its cause is: a leak under a gutter, soot over a burnt window, a bill beside a door.
+
+**Bernard**, the bronze harbour cat on Harbour Street, is Breakwater's street landmark, the job the statue does on Call of Duty 4's Strike: one shape everybody knows and calls. He is our own sculpture (`uv run tools/build_bernard.py`): a signed distance field built up the way a sculptor adds clay, meshed to 13,000 triangles, with a colour per vertex that turns the bronze green in the open folds and wears it back to gold on the nose and paws people touch. `tools/harbour/street.py` stands him on his plinth.
 
 **Plants** (`tools/build_plants.py`) are ivy, bramble, nettle, dry grass, ferns, saplings, and moss from one leaf atlas. They grow where the harbour has been let go: wall feet, gutters, yard corners, the rims of old craters. They never stand on a path or hide a player.
 
@@ -131,7 +135,7 @@ The final picture of a map is set in `godot/scripts/looks.gd`, not its scene, so
 | Map | Grade |
 | --- | --- |
 | Testing Area | Hard midday: a filmic curve, a strong sun, deep shade, cool shadows, warm highlights, and a sun flare |
-| Breakwater | Rain: a warm sun (1.15) under a blue-grey overcast, contrast 1.1, saturation 1.12, shadows a little cool and highlights a little warm, shade open enough to show dark clothing against a wet wall, and haze only from 28 m on: 60 m is softer, and nothing in a fight is veiled. No sun flare |
+| Breakwater | Rain: a warm sun (1.15) under a blue-grey overcast, contrast 1.1, saturation 1.25, shadows a little cool and highlights a little warm, shade lifted (0.45) so paint keeps its colour in it and dark clothing shows against a wet wall, and haze only from 28 m on: 60 m is softer, and nothing in a fight is veiled. No sun flare |
 
 On top of that:
 
@@ -158,7 +162,7 @@ It rains on Breakwater, at the owner's request. The reference is Call of Duty's 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Wet surfaces | `WORLD_WET` in `shaders/world.gdshaderinc` | Porous stone darkens most; paint and steel mostly shine. Puddles fill joints and hollows first. Medium and High add ripple rings, run-off on walls, and a short march over the cover map that darkens the sky's reflection where a building stands in it |
+| Wet surfaces | `WORLD_WET` in `shaders/world.gdshaderinc` | Porous stone darkens most; paint and steel mostly shine. Puddles fill joints and hollows first. Medium and High add ripple rings, run-off on walls, and a short march over the cover map that darkens the sky's reflection where a building stands in it. A pitched roof sheds its water: it darkens but keeps no film, which would mirror the sky and read as snow |
 | Falling rain | `rain_fall`, `rain_sheet` | Single drops near the eye, cards of streaks farther off, leaning with the wind and the player's own speed |
 | Splashes | `rain_splash`, `rain_event` | Crowns where drops land: ground, containers, rails, the nearest eight soldiers' heads and shoulders. Boots and bullets in water throw up a bigger splash and a ring |
 | Drips | `rain_drip` (Medium and High) | Up to 3,600 points along roof, container, crane, and gangplank edges, quicker under a downpipe |

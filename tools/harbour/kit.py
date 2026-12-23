@@ -186,6 +186,168 @@ class Face:
             a += 1.4
 
 
+# --- What stands behind a window's glass --------------------------------------------------
+# The panes themselves are all dark glass: these are the things pressed up to
+# it, thin painted shapes a few millimetres in front of the pane and behind the
+# glazing bars, so a street of windows never repeats.
+CLOTHS = ((0.300, 0.050, 0.035), (0.340, 0.270, 0.150), (0.060, 0.120, 0.190), (0.100, 0.170, 0.090), (0.320, 0.180, 0.050),
+          (0.210, 0.085, 0.100))
+LACE, HOLLAND, BLACKOUT, TAPE = (0.300, 0.295, 0.260), (0.270, 0.205, 0.105), (0.018, 0.019, 0.022), (0.330, 0.280, 0.170)
+DRESSED = {
+    "window_curtain": ("nets", "drapes", "plant", "blind", "one", "tape"),
+    "window_room": ("lamp", "drapes", "blind", "nets", "plant"),
+    "window_dark": ("bare", "tape", "one", "blackout", "crack", "bare", "blind", "boards"),
+}
+_last: list[str] = []
+
+
+def _flat(face, polys, d):
+    """Flat painted shapes: [(points (a, y), colour)], `d` out from the wall."""
+    verts, faces, cols = [], [], []
+    for pts, colour in polys:
+        k = len(verts)
+        verts += [face.point(a, y, d) for a, y in pts]
+        cols += [(*colour, 1.0)] * len(pts)
+        faces += [(k, k + i, k + i + 1) for i in range(1, len(pts) - 1)]
+    _painted(face, verts, faces, cols)
+
+
+def _painted(face, verts, faces, cols):
+    from .plan import _wound
+    out = tuple(q - p for p, q in zip(face.point(0, 0, 0), face.point(0, 0, 1)))
+    faces = [f if _wound(verts, f, out) else tuple(reversed(f)) for f in faces]
+    PARTS.append({"kind": "painted", "look": "canvas_tan", "verts": verts, "faces": faces, "colors": cols, "smooth": False,
+                  "detail": True})
+
+
+def drape(face, rows, d, colour, folds, rng):
+    """Hung cloth in folds: `rows` of (a0, a1, y) from the foot up."""
+    n = folds * 2
+    verts, cols = [], []
+    phase = [rng.uniform(-0.25, 0.25) for _ in range(n + 1)]
+    tone = [rng.uniform(0.85, 1.12) for _ in range(n + 1)]
+    for j, (a0, a1, y) in enumerate(rows):
+        for i in range(n + 1):
+            u = i / n + (phase[i] / n if 0 < i < n else 0.0)
+            deep = i % 2
+            verts.append(face.point(a0 + (a1 - a0) * u, y + (0.006 * deep if j == 0 else 0.0), d + (0.0 if deep else 0.014)))
+            k = tone[i] * (0.38 if deep else 1.0) * (0.8 if j == len(rows) - 1 else 1.0)
+            cols.append((*(c * k for c in colour), 1.1))
+    m = n + 1
+    _painted(face, verts, [(j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i) for j in range(len(rows) - 1) for i in range(n)], cols)
+
+
+def glaze(face, a0, a1, y0, y1, d, kind=None, pane="window_dark", bars=0.05):
+    """What shows in one window whose glass is `d` out from the wall. `kind`
+    names it; without one it is chosen for the sort of room `pane` names, never
+    the kind either of the last two windows had."""
+    rng = random.Random(round(a0 * 131 + y0 * 57 + face.plane * 17))
+    if kind is None:
+        kind = rng.choice([k for k in DRESSED.get(pane, DRESSED["window_dark"]) if k not in _last[-2:]])
+    _last.append(kind)
+    w, h = a1 - a0, y1 - y0
+    f, c = d + 0.004, d + 0.006
+    if kind in ("drapes", "lamp", "one"):
+        colour = rng.choice(CLOTHS)
+        sides = (rng.choice((-1, 1)),) if kind == "one" else (-1, 1)
+        for s in sides:
+            q = a0 if s < 0 else a1
+            top, tie, foot = (w * v * rng.uniform(0.9, 1.1) for v in ((0.62, 0.3, 0.42) if kind == "one" else (0.36, 0.17, 0.26)))
+            rows = [(*sorted((q, q - s * v)), y) for v, y in ((foot, y0), (tie, y0 + h * 0.36), (top * 0.8, y0 + h * 0.66), (top, y1))]
+            drape(face, rows, c, colour, max(3, round(top / 0.09)), rng)
+    if kind == "lamp":  # a table lamp in the gap, its shade the one warm thing in the room
+        m, y = (a0 + a1) / 2 + rng.uniform(-0.06, 0.06) * w, y0 + min(0.42, h * 0.3)
+        _flat(face, [([(m - 0.02, y0), (m + 0.02, y0), (m + 0.02, y), (m - 0.02, y)], (0.05, 0.03, 0.02)),
+                     ([(m - 0.16, y), (m, y), (m, y + 0.21), (m - 0.09, y + 0.21)], (0.80, 0.42, 0.11)),
+                     ([(m, y), (m + 0.16, y), (m + 0.09, y + 0.21), (m, y + 0.21)], (0.95, 0.56, 0.18))], f)
+    elif kind in ("nets", "cafe"):
+        colour = LACE if kind == "nets" else CLOTHS[0]
+        top = y0 + h * (rng.uniform(0.52, 0.6) if kind == "nets" else 0.5)
+        drape(face, [(a0, a1, y0), (a0, a1, top)], c, colour, max(4, round(w / 0.11)), rng)
+        face.box(a0, a1, top - 0.005, top + 0.012, d + 0.012, d + 0.026, "paint_yellow")
+        if kind == "nets" and rng.random() < 0.5:  # and the good curtains either side of them
+            cloth = rng.choice(CLOTHS)
+            for q, s in ((a0, -1), (a1, 1)):
+                drape(face, [(*sorted((q, q - s * w * v)), y) for v, y in ((0.15, y0), (0.2, y1))], c + 0.012, cloth, 3, rng)
+    elif kind in ("blind", "blackout"):
+        colour = BLACKOUT if kind == "blackout" else HOLLAND
+        drop = y1 - h * rng.uniform(0.3, 0.62)
+        slip = rng.uniform(-0.025, 0.025) if kind == "blind" else 0.0
+        mid = (drop + y1) / 2
+        dark = tuple(v * 0.55 for v in colour)
+        verts = [face.point(a, y, f) for a, y in ((a0, drop - slip), (a1, drop + slip), (a1, mid), (a0, mid), (a1, y1), (a0, y1))]
+        _painted(face, verts, [(0, 1, 2, 3), (3, 2, 4, 5)], [(*(colour if i < 4 else dark), 1.0) for i in range(6)])
+        face.hull([(a, drop + s * slip + v, e) for a, s in ((a0, -1), (a1, 1)) for v in (-0.022, 0.012) for e in (d, d + 0.016)], "timber_weathered")
+        m = (a0 + a1) / 2 + 0.03
+        _flat(face, [([(m - 0.004, drop - 0.16), (m + 0.004, drop - 0.16), (m + 0.004, drop), (m - 0.004, drop)], LACE),
+                     ([(m + 0.018 * math.cos(PI * i / 4), drop - 0.17 + 0.018 * math.sin(PI * i / 4)) for i in range(8)], LACE)], f)
+    elif kind == "tape":  # gummed paper across the glass against the blast
+        polys, n = [], max(1, round(w / 0.52))
+        for i in range(n):
+            b0, b1 = a0 + w * i / n + 0.03, a0 + w * (i + 1) / n - 0.03
+            for (p, q), (r, t) in (((b0, y0 + 0.04), (b1, y1 - 0.04)), ((b0, y1 - 0.04), (b1, y0 + 0.04))):
+                ln = math.hypot(r - p, t - q)
+                u, v = -(t - q) / ln * 0.024, (r - p) / ln * 0.024
+                if rng.random() < 0.16:  # one end has let go
+                    r, t = p + (r - p) * 0.7, q + (t - q) * 0.7
+                polys.append(([(p - u, q - v), (r - u, t - v), (r + u, t + v), (p + u, q + v)], tuple(z * rng.uniform(0.8, 1.05) for z in TAPE)))
+        _flat(face, polys, f)
+    elif kind == "crack":
+        m, y = a0 + w * rng.uniform(0.3, 0.7), y0 + h * rng.uniform(0.35, 0.7)
+        polys, n = [], 9
+        for i in range(n):
+            t, ln, p, q = 2 * PI * (i + rng.uniform(-0.3, 0.3)) / n, rng.uniform(0.2, 0.75) * min(w, h), m, y
+            for step in range(3):
+                r, e, t = ln * (0.5, 0.3, 0.2)[step], 0.0045 * (1 - step / 3), t + rng.uniform(-0.3, 0.3)
+                x1, z1 = p + r * math.cos(t), q + r * math.sin(t)
+                x1, z1 = min(a1, max(a0, x1)), min(y1, max(y0, z1))
+                u, v = -math.sin(t) * e, math.cos(t) * e
+                polys.append(([(p - u, q - v), (x1 - u * 0.6, z1 - v * 0.6), (x1 + u * 0.6, z1 + v * 0.6), (p + u, q + v)], (0.42, 0.47, 0.47)))
+                p, q = x1, z1
+        _flat(face, polys, f)
+        hole = [(m + rng.uniform(0.045, 0.13) * math.cos(2 * PI * i / 9), y + rng.uniform(0.045, 0.13) * math.sin(2 * PI * i / 9)) for i in range(9)]
+        _flat(face, [([(m, y)] + [hole[i], hole[(i + 1) % 9]], (0.004, 0.004, 0.005)) for i in range(9)], f + 0.002)
+    elif kind == "boards":  # a few planks over the worst of it
+        for u in (0.18, 0.46, 0.8):
+            y, tilt, b = y0 + h * u + rng.uniform(-0.05, 0.05), rng.uniform(-0.09, 0.09), rng.uniform(0.06, 0.085)
+            face.hull([(a, y + s * tilt + v, d + bars + e) for a, s in ((a0 - 0.0, -1), (a1 + 0.0, 1)) for v in (-b, b) for e in (0.0, 0.022)], "timber_weathered")
+    elif kind == "plant":
+        m = a0 + w * rng.uniform(0.3, 0.7)
+        polys = [([(m - 0.055, y0), (m + 0.055, y0), (m + 0.08, y0 + 0.14), (m - 0.08, y0 + 0.14)], (0.26, 0.085, 0.04))]
+        for i in range(9):
+            t, ln = PI * (0.1 + 0.8 * i / 8) + rng.uniform(-0.1, 0.1), rng.uniform(0.18, 0.36)
+            p, q, e = m + ln * math.cos(t), y0 + 0.13 + ln * math.sin(t), 0.035
+            polys.append(([(m, y0 + 0.13), ((m + p) / 2 + e * math.sin(t), (y0 + 0.13 + q) / 2 - e * math.cos(t)), (p, q),
+                           ((m + p) / 2 - e * math.sin(t), (y0 + 0.13 + q) / 2 + e * math.cos(t))], (0.035, rng.uniform(0.08, 0.15), 0.03)))
+        _flat(face, polys, f)
+        cloth = rng.choice(CLOTHS)
+        for q, s in ((a0, -1), (a1, 1)):
+            drape(face, [(*sorted((q, q - s * w * v)), y) for v, y in ((0.12, y0), (0.2, y1))], c, cloth, 3, rng)
+    elif kind == "bottles":  # a shelf across the light: bottles, a jug, a gap where one was
+        shelf, polys, labels, a = y0 + h * 0.36, [], [], a0 + 0.1
+        face.box(a0, a1, shelf - 0.03, shelf, d, d + 0.03, "timber_painted_cream")
+        while a < a1 - 0.1:
+            r, t = rng.uniform(0.032, 0.045), rng.uniform(0.2, 0.3)
+            colour = rng.choice(((0.03, 0.10, 0.035), (0.14, 0.05, 0.012), (0.20, 0.24, 0.22), (0.03, 0.10, 0.035)))
+            if rng.random() < 0.8:
+                k = r * 0.35
+                polys.append(([(a - r, shelf), (a + r, shelf), (a + r, shelf + t * 0.6), (a + k, shelf + t * 0.76), (a - k, shelf + t * 0.76), (a - r, shelf + t * 0.6)], colour))
+                polys.append(([(a - k, shelf + t * 0.76), (a + k, shelf + t * 0.76), (a + k, shelf + t), (a - k, shelf + t)], colour))
+                labels.append(([(a - r * 0.8, shelf + t * 0.18), (a + r * 0.8, shelf + t * 0.18), (a + r * 0.8, shelf + t * 0.46), (a - r * 0.8, shelf + t * 0.46)], TAPE))
+            a += rng.uniform(0.1, 0.17)
+        _flat(face, polys, f)
+        _flat(face, labels, f + 0.002)
+    elif kind == "notices":
+        polys, a = [], a0 + 0.12
+        while a < a1 - 0.35:
+            pw, ph = rng.uniform(0.2, 0.32), rng.uniform(0.26, 0.42)
+            y, lean = y0 + h * rng.uniform(0.3, 0.55), rng.uniform(-0.02, 0.02)
+            polys.append(([(a, y), (a + pw, y + lean), (a + pw - lean, y + ph + lean), (a - lean, y + ph)],
+                          rng.choice(((0.36, 0.33, 0.24), (0.32, 0.22, 0.08), (0.26, 0.32, 0.36), (0.38, 0.12, 0.08)))))
+            a += pw + rng.uniform(0.06, 0.4)
+        _flat(face, polys, f)
+
+
 class Block:
     """A building's four outside walls. N faces -z, S +z, W -x, E +x."""
 
@@ -213,13 +375,17 @@ class Block:
             self.face[side].frame(a0, a1, y, y + h, frame)
 
     def window(self, side, a0, a1, y0, y1, pane="window_dark", frame="timber_painted_blue", panes=(2, 2), sill=True,
-               lintel="stone", trim="sandstone_trim"):
-        """A window you cannot get through or shoot out: a sash over a dark room."""
+               lintel="stone", trim="sandstone_trim", dress=None):
+        """A window you cannot get through or shoot out: a sash over a dark room.
+        `pane` says what sort of room, and so what may hang in it (`glaze`);
+        `dress` names the thing itself."""
         wall, face = self.walls[side], self.face[side]
         wall.holes.append((a0, a1, y0, y1, False))
         plane = face.plane - face.out * 0.17
         from .plan import K
-        K.pane(a0, a1, y0, y1, plane, wall.axis, wall.out, False, pane)
+        K.pane(a0, a1, y0, y1, plane, wall.axis, wall.out, False, pane if pane not in DRESSED else "window_dark")
+        if pane in DRESSED:
+            glaze(face, a0, a1, y0, y1, -0.17, dress, pane)
         if frame:
             face.sash(a0, a1, y0, y1, frame, panes)
         if sill:

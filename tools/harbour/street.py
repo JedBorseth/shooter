@@ -17,7 +17,7 @@ from pathlib import Path
 from .containers import Local
 from .harbour_office import lathe
 from .kit import Face, pavement, pitched_roof, rubble
-from .plan import COLLIDERS, CRATERS, OIL, PARTS, PI, STREET, WALK, blocker, clip, cyl, deco, light, oriented, shaded, stain, tube
+from .plan import COLLIDERS, CRATERS, OIL, PARTS, PI, SIGHT, STREET, WALK, blocker, clip, cyl, deco, light, oriented, shaded, stain, tube
 from .terrain import _dirt
 
 STONE = "sandstone_trim"
@@ -85,7 +85,8 @@ def fish_box(at, x, y, z, along="x", look=OLD, full=False):
 
 
 def lamp_post(x, z, y=STREET, lean=(0.0, 0.0), on=False, broken=False):
-    """A cast-iron lamp standard with a square lantern, 3.7 m tall."""
+    """A cast-iron lamp standard with a square lantern, 3.7 m tall. The lit ones
+    burn all day in weather like this, and warm the street's shade."""
     def at(px, h, pz):
         return x + px + lean[0] * h, y + h, z + pz + lean[1] * h
 
@@ -100,11 +101,11 @@ def lamp_post(x, z, y=STREET, lean=(0.0, 0.0), on=False, broken=False):
             for sz in (-1, 1):
                 tube([at(sx * 0.1, 3.08, sz * 0.1), at(sx * 0.17, 3.52, sz * 0.17)], 0.013, "paint_green", sides=4, detail=False)
         PARTS.append({"kind": "hull", "look": "paint_green", "points": [at(sx * r, h, sz * r) for h, r in ((3.52, 0.21), (3.56, 0.21), (3.72, 0.07)) for sx in (-1, 1) for sz in (-1, 1)]})
-        tube([at(0, 3.1, 0), at(0, 3.32, 0)], 0.035, "lamp_warm" if on else "paint_cream", sides=8)
+        tube([at(0, 3.1, 0), at(0, 3.32, 0)], 0.06 if on else 0.035, "lamp_warm" if on else "paint_cream", sides=8)
         PARTS.append({"kind": "hull", "look": "glass_clear", "detail": True, "points": [at(sx * r, h, sz * r) for h, r in ((3.09, 0.095), (3.51, 0.162)) for sx in (-1, 1) for sz in (-1, 1)]})
         if on:
             lx, ly, lz = at(0, 3.0, 0)
-            light(lx, ly, lz, 1.5, (1.0, 0.8, 0.52), 7.5, False, size=0.04)
+            light(lx, ly, lz, 3.6, (1.0, 0.76, 0.46), 11.0, False, size=0.04)
     clip(x - 0.09, x + 0.09, y, y + 3.0, z - 0.09, z + 0.09, "metal", sight=False)
 
 
@@ -277,14 +278,22 @@ def net_store():
     pitched_roof(x0 - 0.1, x1, z0, z1, 2.7, 3.9, "z", look="roof_slate", gable="timber_painted_blue", verge=OLD, collide=False)
     for k in range(5):  # poles on its south wall
         s.tube([(-40.6 + k * 0.17, 0.0, 0.45 - 0.04 * k), (-40.3 + k * 0.1, 2.9 + 0.1 * k, 0.1)], 0.035, OLD, sides=6, detail=False)
+    COLLIDERS.append(("convex", "wood", [(x, y, z1 + d) for y, d, a, b in ((0.0, 0.47, -40.65, -39.88), (2.9, 0.13, -40.35, -39.85)) for x in (a, b) for d in (0.0, d)]))
 
 
 def fuel_point():
     """The yard's gas oil: a riveted tank over a brick bund, its gauge and
     dip, and a hand pump at the front where the vans pull up."""
     x0, x1, z0, z1 = 38.0, 41.0, 9.8, 13.0
-    clip(x0, x1, STREET, 2.8, z0, z1, "metal")
+    clip(x0, x1, STREET, 1.17, z0, z1, "concrete")  # the bund, and the tank lying over it
+    COLLIDERS.append(("convex", "metal", [(x, 2.05 + 0.98 * math.sin(t), 11.4 + 0.98 * math.cos(t)) for x in (38.6, x1) for t in (PI * i / 6 for i in range(12))]))
+    SIGHT.append((38.6, x1, 1.17, 2.95, 10.55, 12.25))
+    clip(x0, x0 + 0.5, 1.17, 3.0, z0, z1, "body", sight=False)  # the rim is nowhere to stand
     deco(x0 + 0.05, x1, STREET, 1.05, z0 + 0.05, z1 - 0.05, "brick_blue")
+    # A fire wall between the tank and the houses. It also keeps the gate from seeing the east street.
+    clip(x0, x1, 1.17, 2.5, z1 - 0.3, z1, "concrete")
+    deco(x0 + 0.05, x1, 1.15, 2.4, z1 - 0.27, z1 - 0.03, "brick_blue")
+    deco(x0, x1, 2.4, 2.5, z1 - 0.31, z1 + 0.01, GRANITE, bevel=0.02)
     for a0, a1, b0, b1 in ((x0, x1, z0, z0 + 0.3), (x0, x1, z1 - 0.3, z1), (x0, x0 + 0.3, z0 + 0.3, z1 - 0.3)):
         deco(a0, a1, 1.05, 1.17, b0, b1, GRANITE, bevel=0.02)
     deco(x0 + 0.3, x1, 1.05, 1.08, z0 + 0.3, z1 - 0.3, "gravel_yard", faces="top")
@@ -349,6 +358,7 @@ def memorial():
     clip(cx - r - 0.05, cx + r + 0.05, 0.36, 2.2, cz - r - 0.05, cz + r + 0.05)
     clip(cx - 0.45, cx + 0.65, 2.2, 3.4, cz - 0.42, cz + 0.42)
     clip(cx - 0.4, cx + 0.15, 3.4, 4.1, cz - 0.24, cz + 0.24)
+    clip(cx - r - 0.05, cx + r + 0.05, 2.2, 7.0, cz - r - 0.05, cz + r + 0.05, "body", sight=False)  # nobody stands on his block
     for q, y0, y1 in ((r + 0.26, 0.0, 0.18), (r + 0.17, 0.18, 0.36)):
         n = 3
         for i in range(n):  # steps in three stones a side
@@ -414,7 +424,7 @@ def bernard(x, y, z, yaw):
     """Bronze gone green, paler where the rain runs and gathers, and kept bright
     where people reach up to touch him."""
     cat = BERNARD["cat"]
-    dark, green, pale, bright = (0.105, 0.080, 0.042), (0.085, 0.215, 0.165), (0.210, 0.450, 0.370), (0.640, 0.380, 0.120)
+    dark, green, pale, bright = (0.150, 0.125, 0.070), (0.130, 0.330, 0.255), (0.290, 0.600, 0.490), (0.780, 0.480, 0.150)
 
     def patina(i):
         p, q, w = cat["verts"][i]
@@ -440,8 +450,19 @@ def vehicles():
     from .van import pryde_van
     x, z, yaw = -30.7, 24.95, -PI / 2 - 0.01
     pryde_van(x, z, yaw)
-    oriented(x, z, 1.0, 2.4, yaw, STREET, 2.3)
+    c, s = math.cos(yaw), math.sin(yaw)
+    oriented(x - 0.55 * s, z - 0.55 * c, 1.0, 1.85, yaw, STREET, 2.2)
+    oriented(x + 1.75 * s, z + 1.75 * c, 0.95, 0.45, yaw, STREET, 1.35)  # its bonnet
     stain(-30.3, 24.6, 0.75, "setts", False, color=OIL, w=0.7, rough=0.4, seed=5)
+    # His last load, unpacked against her bumper: enough to hide a man coming in
+    # behind the van from the street's far end.
+    blocker(-33.53, -33.11, STREET, 1.7, 23.93, 24.68, surface="wood")
+    rng, lean = random.Random(8), 0.0
+    for k in range(8):  # stacked in a hurry: each a little askew, the pile leaning back on the bumper
+        lean += rng.uniform(-0.004, 0.012)
+        at = Local(-33.33 + lean, STREET, 24.305, rng.uniform(-0.09, 0.09))
+        look = (OLD, "timber_painted_blue", OLD, OLD, "timber_painted_green", OLD, OLD, "timber_painted_blue")[k]
+        fish_box(at, rng.uniform(-0.03, 0.03), k * 0.21, rng.uniform(-0.03, 0.03), "z", look, full=k == 7)
 
 
 def balk(at, axis, a0, a1, u0, u1, y0, y1, tone, seed):
@@ -581,32 +602,20 @@ def kiln_wood():
 def skip():
     """The skip under the corner house, half full of its ceilings, and the
     chute from the first-floor window that fills it."""
+    from .machines import skip_body
     x0, x1, z0, z1, h = -18.3, -15.5, 24.1, 25.98, 1.25
     blocker(x0, x1, STREET, h, z0, z1)
-    look = "paint_yellow"
-    for pts in ([(x0 + 0.28, 0.14, z) for z in (z0 + 0.15, z1 - 0.3)] + [(x0, h, z) for z in (z0, z1)] + [(x0 + 0.32, 0.14, z) for z in (z0 + 0.15, z1 - 0.3)] + [(x0 + 0.04, h, z) for z in (z0, z1)],
-                [(x1 - 0.28, 0.14, z) for z in (z0 + 0.15, z1 - 0.3)] + [(x1, h, z) for z in (z0, z1)] + [(x1 - 0.32, 0.14, z) for z in (z0 + 0.15, z1 - 0.3)] + [(x1 - 0.04, h, z) for z in (z0, z1)]):
-        PARTS.append({"kind": "hull", "look": look, "points": pts})
-    for za, zb, s in ((z0 + 0.35, z0, 1), (z1 - 0.35, z1 - 0.03, -1)):
-        PARTS.append({"kind": "hull", "look": look, "points": [(x, y, z + d) for x in (x0 + 0.05, x1 - 0.05) for y, z in ((0.14, za), (h, zb)) for d in (0.0, 0.04 * s)]})
-    deco(x0 + 0.28, x1 - 0.28, 0.1, 0.18, z0 + 0.3, z1 - 0.3, IRON)
-    for x in (x0 + 0.45, x1 - 0.55):
-        deco(x, x + 0.1, 0.0, 0.12, z0 + 0.3, z1 - 0.3, IRON)
-    for a, b in (((x0 - 0.02, h, z0), (x0 - 0.02, h, z1)), ((x1 + 0.02, h, z0), (x1 + 0.02, h, z1)), ((x0, h, z0), (x1, h, z0)), ((x0, h, z1 - 0.02), (x1, h, z1 - 0.02))):
-        tube([a, b], 0.045, look, sides=6, detail=False)
-    for x, s in ((x0 + 0.1, -1), (x1 - 0.1, 1)):  # ribs and lifting lugs
-        for z in (z0 + 0.55, z0 + 0.95, z0 + 1.4):
-            PARTS.append({"kind": "hull", "look": look, "points": [(x + s * (0.12 - 0.27 * (1 - t)) + s * d, 0.16 + 1.05 * t, z + u) for t in (0.0, 1.0) for d in (-0.02, 0.05) for u in (-0.04, 0.04)]})
-        tube([(x + s * 0.02, 0.8, z0 + 0.75), (x + s * 0.14, 0.8, z0 + 0.75)], 0.05, IRON, sides=8)
-    w = Face("x", z0 + 0.18, -1)
-    w.text("NORTH  QUAY  SKIPS", (x0 + x1) / 2, 0.68, 0.05, 0.17, "paint_black", depth=0.0)
+    skip_body(Local((x0 + x1) / 2, STREET, (z0 + z1) / 2, 0.0), x1 - x0, z1 - z0, h)
+    w = Face("x", z0, -1)
+    for body, y, d in (("NORTH QUAY", 0.77, -0.009), ("SKIPS", 0.53, -0.018)):
+        w.text(body, (x0 + x1) / 2, y, d, 0.22, "paint_black", depth=0.0)
     # What came down the chute: a mound of plaster and lath, joists, a door, a mattress.
     from .hard import beam
     mid = (x0 + x1) / 2
     deco(x0 + 0.12, x1 - 0.12, 0.86, 0.9, z0 + 0.14, z1 - 0.14, "crater_rubble", faces="top")
     rubble(mid + 0.1, z1 - 0.9, 0.72, 0.5, look="brick_cream", seed=5, base=0.88, collide=False, chunks=40)
     # Joists stand on the skip's floor and lean out over its rim, clear of the sides.
-    for k, (xa, xb, zb, over) in enumerate(((-0.72, -0.5, 0.15, 0.55), (-0.5, -0.62, 0.0, 0.8), (-0.28, -0.2, 0.2, 0.4), (-0.05, 0.12, 0.05, 0.95), (0.2, 0.3, 0.2, 0.5), (0.62, 0.55, 0.0, 0.7))):
+    for k, (xa, xb, zb, over) in enumerate(((-0.72, -0.5, 0.15, 0.4), (-0.5, -0.62, 0.0, 0.15), (-0.28, -0.2, 0.2, 0.4), (-0.05, 0.12, 0.05, 0.2), (0.2, 0.3, 0.2, 0.35), (0.62, 0.55, 0.0, 0.15))):
         p, q = (mid + xa, 0.95, z0 + 1.35 + 0.1 * (k % 3)), (mid + xb, h + 0.1 + 0.03 * k, z0 + zb)
         q = tuple(e + (e - g) * over / 1.5 for g, e in zip(p, q))
         beam(p, q, 0.05, 0.13, OLD if k % 3 else WHITE)
@@ -716,7 +725,7 @@ def lamps():
     lamp_post(-20.9, 20.25, WALK, on=True)
     lamp_post(-33.6, 25.72, STREET, lean=(0.05, -0.04), broken=True)
     lamp_post(-12.2, 31.75, HIGH, on=True)
-    lamp_post(2.9, 25.25, WALK, lean=(0.02, 0.03))
+    lamp_post(2.9, 25.25, WALK, lean=(0.02, 0.03), on=True)
     lamp_post(-0.2, 31.8, WALK, lean=(-0.03, -0.11), broken=True)
     lamp_post(33.3, 18.95, WALK, on=True)
 

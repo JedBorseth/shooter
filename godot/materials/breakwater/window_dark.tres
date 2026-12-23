@@ -7,4 +7,4 @@ shader = ExtResource("1_shader")
 shader_parameter/room_light = 0.05
 shader_parameter/lit_rooms = 0
 shader_parameter/room_depth = 2
-shader_parameter/blinds = 0.8
+shader_parameter/blinds = 0.3

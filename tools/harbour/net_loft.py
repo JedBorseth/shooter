@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 import random
 
+from . import finish
 from .containers import painted
 from .kit import Block, Face, rubble
 from .plan import (
@@ -38,6 +39,7 @@ HATCH = (-28.4, -25.6)  # and what is handed through it
 LOFT_WAYS = ((-29.4, -26.8), (-20.2, -17.6))  # and through the partition above
 SPLIT = (9.3, 9.55)  # the cross wall
 TRUSSES = (1.6, 5.4, 12.7, 16.2)
+BLIND_S = ((-28.6, -27.3), (-26.2, -24.9))  # the ground floor's south windows, shuttered inside
 DRY = 0.4  # the net store's floor, over the flags
 BRICK, LIME, TIMBER, TAR = "brick_warehouse", "brick_painted", "timber_weathered", "timber_tarred"
 STONE, IRON = "sandstone_trim", "steel_painted_dark"
@@ -117,11 +119,13 @@ def lining(block, side, y0, y1, look, a0=None, a1=None, d=0.014, shut=()):
     seen_only(skin.emit)
 
 
-def patch(face, a0, a1, y0, y1, d, look, colour, seed=0, ragged=0.0, step=0.3, wear=0.25):
+def patch(face, a0, a1, y0, y1, d, look, colour, seed=0, ragged=0.0, step=0.3, wear=0.25, under="brick_warehouse"):
     """A thin patch on a wall in its own paint (vertex colours over `look`):
-    newer brick, a faded sign's ground, lime render. Its edge breaks by `ragged`."""
+    newer brick, a faded sign's ground, lime render. With `ragged` it is lost
+    from its edges a brick at a time, and `under` shows in the same plane: the
+    wall itself, hidden behind the patch, bakes black."""
     rng = random.Random(seed)
-    nx, ny = max(1, round((a1 - a0) / step)), max(1, round((y1 - y0) / step))
+    nx, ny = max(1, round((a1 - a0) / step)), max(1, round((y1 - y0) / (0.075 if ragged else step)))
     verts, cols = [], []
     for j in range(ny + 1):
         for i in range(nx + 1):
@@ -129,17 +133,20 @@ def patch(face, a0, a1, y0, y1, d, look, colour, seed=0, ragged=0.0, step=0.3, w
             f = max(0.3, 1.0 - wear * _noise(a * 0.9 + seed, y * 1.3, 3.0) - wear * 0.6 * _noise(a * 3.1, y * 0.7 + seed, 5.0))
             verts.append(face.point(a, y, d))
             cols.append((*(c * f for c in colour), 1.0))
-    faces = []
+    faces, lost = [], []
     for j in range(ny):
         for i in range(nx):
-            edge = min(i, nx - 1 - i, j, ny - 1 - j)
-            if ragged and edge < 2 and rng.random() < ragged * (1.0 if edge == 0 else 0.35):
-                continue
+            a, y = a0 + (a1 - a0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny
+            deep = min(a - a0, a1 - a, y - y0, y1 - y) / 0.4
+            n = 0.55 * _noise(a * 1.4 + seed, y * 1.6, 21.0) + 0.3 * _noise(a * 4.7, y * 5.3 + seed, 22.0) + 0.15 * rng.random()
             k = j * (nx + 1) + i
-            faces.append((k, k + 1, k + nx + 2, k + nx + 1))
+            (lost if ragged and n + 0.35 * deep < 0.2 + 0.6 * ragged else faces).append((k, k + 1, k + nx + 2, k + nx + 1))
     out = face.point(0, 0, 1)
     base = face.point(0, 0, 0)
-    painted(look, verts, faces, cols, tuple(p - q for p, q in zip(out, base)))
+    way = tuple(p - q for p, q in zip(out, base))
+    painted(look, verts, faces, cols, way)
+    if lost:
+        painted(under, verts, lost, [(1.0, 1.0, 1.0, 1.0)] * len(verts), way)
 
 
 def ghost(face, a0, a1, y0, y1, d):
@@ -334,11 +341,13 @@ def plinth(face, a0, a1, h, d, cuts=(), seed=0, look="kerb_stone"):
                 a = b
 
 
-def flags(x0, x1, z0, z1, y=WALK, seed=0, look="quay_concrete", size=0.8):
-    """Stone flags in courses of differing width over a dark bed, worn and
-    rocked a little. Seen only: the floor's slab carries feet."""
+def flags(x0, x1, z0, z1, y=WALK, seed=0, look="quay_concrete", size=0.8, paths=()):
+    """Stone flags in courses of differing width over a dark bed, rocked a
+    little, each its own tone: scrubbed along `paths`, black with tar and damp
+    away from them. Seen only: the floor's slab carries feet."""
     rng = random.Random(seed)
     deco(x0, x1, y - 0.06, y - 0.022, z0, z1, "crater_soil", faces="top")
+    stones = {look: ([], [], []), "kerb_stone": ([], [], [])}
     z = z0
     while z < z1 - 0.01:
         w = rng.uniform(size * 0.75, size * 1.15)
@@ -348,10 +357,19 @@ def flags(x0, x1, z0, z1, y=WALK, seed=0, look="quay_concrete", size=0.8):
             xb = x + rng.uniform(size * 0.7, size * 1.5)
             xb = x1 if x1 - xb < size * 0.5 else xb
             g = 0.007
-            top = [(px, y + rng.uniform(-0.013, 0.002), pz) for px, pz in ((x + g, z + g), (xb - g, z + g), (xb - g, zb - g), (x + g, zb - g))]
-            hull(top + [(px, y - 0.05, pz) for px, _, pz in top], look if rng.random() < 0.8 else "kerb_stone")
+            verts, cols, faces = stones[look if rng.random() < 0.8 else "kerb_stone"]
+            tone, warm, k = rng.uniform(0.78, 1.0), rng.uniform(0.90, 1.0), len(verts)
+            for px, pz in ((x + g, z + g), (xb - g, z + g), (xb - g, zb - g), (x + g, zb - g)):
+                verts.append((px, y + rng.uniform(-0.013, 0.002), pz))
+                run = max((math.exp(-((finish._near(px, pz, line) / 1.1) ** 2)) for line in paths), default=1.0)
+                f = tone * (0.40 + 0.55 * run) * rng.uniform(0.92, 1.0)
+                cols.append((f, f * (0.96 * warm + 0.04), f * warm * 0.94, 0.75 + 0.35 * run))
+            faces.append((k, k + 1, k + 2, k + 3))
             x = xb
         z = zb
+    for name, (verts, cols, faces) in stones.items():
+        if faces:
+            painted(name, verts, faces, cols, (0, 1, 0))
 
 
 def pendant(x, y, z, top, energy=1.6, rng=8.0, lit=True):
@@ -621,7 +639,7 @@ def porch(f):
     leaf(fr, x0 + 0.35, x0 + 1.3, 0.34, 2.3, 0.0, look="timber_painted_cream", seed=50, hinge=-1)
     fr.box(x0 + 1.55, x1 - 0.2, 1.25, 2.15, -0.02, 0.03, "timber_painted_cream", bevel=0.01)
     from .plan import K
-    K.pane(x0 + 1.61, x1 - 0.26, 1.31, 2.09, z1 + 0.032, "x", 1, False, "window_room")
+    K.pane(x0 + 1.61, x1 - 0.26, 1.31, 2.09, z1 + 0.032, "x", 1, False, "window_dark")
     fr.box(x0 + 1.9, x0 + 1.925, 1.3, 2.1, 0.03, 0.045, "timber_painted_cream")
     fr.box(x0 + 1.6, x1 - 0.26, 1.69, 1.715, 0.03, 0.045, "timber_painted_cream")
     hull([(x, y + e, z) for x in (x0 - 0.12, x1 + 0.12) for y, z in ((3.3, Z1), (2.62, z1 + 0.18)) for e in (0.0, 0.06)], "roof_slate")
@@ -635,9 +653,15 @@ def west(b):
     """The forecourt: rendered to the first floor, an annexe of the 1950s, meters, bins."""
     f = b.face["W"]
     b.door("W", 6.0, 8.0, h=2.3, frame="timber_painted_blue")
-    patch(f, Z0, 6.0, 0.35, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=51, ragged=0.3, step=0.11, wear=0.35)
-    patch(f, 8.0, 14.0, 0.35, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=52, ragged=0.35, step=0.11, wear=0.35)
-    patch(f, 6.0, 8.0, 2.45, 3.55, 0.02, "render_white", (0.80, 0.76, 0.62), seed=53, step=0.25, wear=0.35)
+    # The render, cut round the windows, and where it has come away.
+    for a0, a1, y0, y1 in ((Z0, 6.0, 0.35, 1.1), (Z0, 0.4, 1.1, 2.4), (1.9, 3.2, 1.1, 2.4), (4.2, 6.0, 1.1, 2.4), (Z0, 6.0, 2.4, 3.55),
+                           (6.0, 8.0, 2.4, 3.55), (8.0, 14.0, 0.35, 1.1), (8.0, 9.4, 1.1, 2.4), (10.9, 14.0, 1.1, 2.4), (8.0, 14.0, 2.4, 3.55)):
+        patch(f, a0, a1, y0, y1, 0.02, "render_white", (1.75, 0.83, 0.52), seed=51, step=0.25, wear=0.3)
+    from .harbour_office import fallen
+    coat = Face(f.axis, f.plane + 0.02 * f.out, f.out)
+    for i, (a, y, ra, ry) in enumerate(((Z0 + 0.75, 0.95, 0.5, 0.42), (2.55, 3.05, 0.6, 0.36), (2.6, 0.75, 0.45, 0.26), (5.4, 2.7, 0.3, 0.45),
+                                        (8.75, 0.85, 0.5, 0.36), (11.4, 3.0, 0.55, 0.36), (13.4, 2.1, 0.4, 0.6))):
+        fallen(coat, a, y, ra, ry, i + 160, coat="render_cream")
     f.course(Z0, 14.0, 3.55, 0.13, 0.07, "concrete_wall")
     f.box(Z0, 6.0, 0.0, 0.4, 0.0, 0.05, "render_grey", detail=False)
     f.box(8.0, 14.0, 0.0, 0.4, 0.0, 0.05, "render_grey", detail=False)
@@ -951,11 +975,17 @@ def inside(b):
     band((X0 + T, z1), (x1, z1), PI, WALK, 1.1, LIME, False, color=WEED, w=0.45, fade=0.8, seed=15, out=0.018)
     # Ground floor: flags in the working rooms, sealed concrete by the forecourt, the net store a step up.
     clip(x0, x1, STREET, WALK, z0, z1, "concrete", sight=False)
-    deco(x0, -23.0, WALK - 0.1, WALK, z0, SPLIT[0], "floor_concrete_sealed", faces="top")
-    flags(-23.0, x1, 3.9, SPLIT[0], seed=1)
-    flags(x0, x1, SPLIT[0], z1, seed=2)
+    # Red oxide paint under the fitters' feet, worn to the concrete from door to door.
+    finish.laid(x0, -23.0, z0, SPLIT[0], WALK, "floor_concrete_sealed", (0.46, 0.085, 0.045), (0.74, 0.60, 0.50), [
+        [(-27.5, z0), (-27.2, 3.0), (-26.0, 6.4), (-23.0, 7.2)], [(x0, 7.0), (-29.0, 6.9), (-26.0, 6.4)]],
+        blots=((-29.4, 5.0, 0.9, (0.07, 0.06, 0.05), 0.75), (-30.6, 7.9, 1.0, (0.10, 0.08, 0.07), 0.6), (-24.6, 2.2, 0.8, (0.16, 0.12, 0.10), 0.5)), wear=0.8, seed=2)
+    for a in ((-30.9, 2.2), (-28.6, 2.2)):  # the bay a van backs into
+        finish.strip([(a[0], z0 + 0.3), (a[0], 4.4)], WALK + 0.003, 0.09, (0.85, 0.52, 0.06), "floor_concrete_sealed")
+    ways = [[(-23.0, 7.2), (-19.6, 7.0), (-17.6, SPLIT[0]), (-17.6, 11.4), (x1, 12.0)], [(-21.6, 3.9), (-21.0, 7.0)], [(-17.6, 11.4), (-19.0, z1)], [(-17.6, 11.4), (-24.0, 11.6), (-31.4, 10.9)]]
+    flags(-23.0, x1, 3.9, SPLIT[0], seed=1, paths=ways)
+    flags(x0, x1, SPLIT[0], z1, seed=2, paths=ways)
     clip(-22.75, x1, STREET, WALK + DRY, z0, 4.0, "wood", sight=False)
-    deco(-22.75, x1, WALK, WALK + DRY, z0, 3.93, "floor_timber", faces="top")
+    finish.laid(-22.75, x1, z0, 3.93, WALK + DRY, "floor_timber", (0.40, 0.30, 0.22), (1.0, 0.94, 0.86), [[(-21.6, 3.9), (-20.6, 0.6), (-17.6, 0.6)]], seed=3)
     deco(-22.75, x1, WALK, WALK + DRY - 0.05, 3.9, 3.95, TAR)
     baulk(-22.75, x1, WALK + DRY - 0.06, WALK + DRY, 3.86, 4.01)
     for x in (-22.6, -20.8, -19.0, -17.2, -15.5):
@@ -966,6 +996,9 @@ def inside(b):
     h = HOLE
     for a0, a1, b0, b1 in ((h[1], x1, z0, z1), (h[0], h[1], z0, h[2]), (h[0], h[1], h[3], z1)):
         solid(a0, a1, low, UPPER, b0, b1, "floor_timber", "wood")
+    # The boards overhead limewashed between the joists, to throw the lamps' light about.
+    finish.laid(x0, x1, z0, z1, low - 0.003, "plaster_painted_light", (0.80, 0.70, 0.50), edge=0.3, step=1.2, gloss=(1.0, 1.0), seed=23, up=-1, holes=(HOLE,),
+                blots=((-28.8, 9.0, 1.3, (0.20, 0.13, 0.08), 0.6), (-19.4, 15.0, 1.0, (0.16, 0.11, 0.08), 0.6)))
     k = 36
     for i in range(k):
         z = z0 + 0.25 + (z1 - z0 - 0.5) * i / (k - 1)
@@ -985,6 +1018,30 @@ def inside(b):
         for a in spots:
             look = "brick_cream" if side == "W" else BRICK if a < 4 else LIME
             b.room[side].box(a - 0.24, a + 0.24, WALK, low, 0.0, 0.13, look, detail=False)
+    # Blue boarding to the elbow round the store, as the walls' damp made them do.
+    room = b.room
+    for side, a0, a1, ways in (("S", -28.9, x1, ((-20.0, -18.0), *BLIND_S)), ("E", SPLIT[1], z1, ((10.75, 13.25),)), ("E", 4.05, SPLIT[0], ())):
+        for p, q in _runs(a0, a1, ways):
+            room[side].box(p, q, WALK + 0.16, WALK + 1.05, 0.014, 0.04, "timber_painted_blue", detail=False)
+            room[side].box(p, q, WALK, WALK + 0.16, 0.014, 0.05, TAR, detail=False)
+            room[side].box(p, q, WALK + 1.05, WALK + 1.1, 0.014, 0.065, TIMBER, bevel=0.008, detail=False)
+    from .harbour_office import shutters
+    for a0, a1 in BLIND_S:
+        shutters(Face("x", z1 - 0.014, -1), a0, a1, 1.05, 2.5, "timber_painted_blue")
+    # The room's mark: a drifter's bronze screw on the cross wall, and the firm's board.
+    cross = Face("x", SPLIT[0], -1)
+    finish.propeller(cross, -21.6, 2.32, 0.78)
+    finish.board(cross, -24.3, 2.75, "FITTERS", 0.26, "timber_painted_red", "sign_white")
+    south = Face("x", SPLIT[1], 1)
+    finish.board(south, -22.4, 2.72, "NET STORE", 0.3, "timber_painted_navy", "sign_white")
+    # Nets slung under the beams to dry, over everyone's heads.
+    for p, q, look, k in (((-32.2, 3.12, 10.6), (-25.0, 3.12, 10.6), "paint_green", 1), ((-24.2, 3.12, 14.6), (-20.1, 3.12, 14.6), "paint_orange", 2),
+                          ((-24.2, 3.12, 6.0), (-20.2, 3.12, 6.0), "paint_teal", 4)):
+        finish.swag(p, q, look, sag=0.28, tail=0.0, seed=k, floats="paint_yellow" if look == "paint_orange" else "paint_orange")
+    # Conduit to the switches, and a water main round the forecourt side.
+    w = room["W"]
+    finish.conduit(w, [(5.6, 3.35), (5.6, 1.6)])
+    room["N"].tube([(-32.5, 3.05, 0.1), (-29.2, 3.05, 0.1), (-29.2, 2.85, 0.1), (-25.9, 2.85, 0.1), (-25.9, 3.05, 0.1), (-23.2, 3.05, 0.1)], 0.045, "paint_red", sides=8)
     cross_walls()
     steps()
     boiler()
@@ -997,7 +1054,15 @@ def inside(b):
     for x, z, y, top, lit in ((-28.0, 3.2, 2.7, low - 0.19, True), (-19.0, 5.6, 2.75, low - 0.19, True), (-26.0, 14.2, 2.7, low - 0.19, True),
                               (-19.0, 14.6, 2.75, low - 0.19, True), (-28.8, 5.4, 6.1, 7.0, True), (-19.8, 1.6, 6.15, 7.0, True),
                               (-26.3, 12.7, 6.1, 7.0, True), (-18.6, 12.7, 6.1, 7.0, True)):
-        pendant(x, y, z, top, 1.5 if y < 3 else 1.2, 7.5, lit)
+        pendant(x, y, z, top, 2.0 if y < 3 else 1.2, 7.5, lit)
+
+
+def _runs(a0, a1, ways):
+    """What is left of a0..a1 once the ways through are cut out, with their frames."""
+    spans = [(a0, a1)]
+    for c0, c1 in ways:
+        spans = [q for p0, p1 in spans for q in ((p0, min(p1, c0 - 0.1)), (max(p0, c1 + 0.1), p1)) if q[1] - q[0] > 0.1]
+    return spans
 
 
 def cross_walls():
@@ -1033,8 +1098,11 @@ def cross_walls():
             deco(X0 + T, LOFT_WAYS[0][0] - 0.05, y, y + 0.1, *t, TIMBER)
             deco(LOFT_WAYS[0][1] + 0.05, LOFT_WAYS[1][0] - 0.05, y, y + 0.1, *t, TIMBER)
             deco(LOFT_WAYS[1][1] + 0.05, X1 - T, y, y + 0.1, *t, TIMBER)
+    # Which loft it is, in letters you read from the far window.
+    for z, sg in ((SPLIT[0] - 0.052, -1), (SPLIT[1] + 0.052, 1)):
+        Face("x", z, sg).text("LOFT 2", -23.5, 4.75 if sg > 0 else 5.0, 0.0, 0.85, "timber_painted_cream", depth=0.004)
     # The net store's own wall, below.
-    wall = Wall("z", Z0 + T, 4.0, WALK, low, -23.0, -22.75, LIME, inner=LIME)
+    wall = Wall("z", Z0 + T, 4.0, WALK, low, -23.0, -22.75, "brick_cream", inner=LIME, out=-1)
     wall.emit()
     deco(-23.03, -22.72, WALK, low - 0.2, 3.98, 4.03, TIMBER, bevel=0.01)
 
@@ -1180,7 +1248,9 @@ def cage():
 def cart():
     """The two-wheeled barrow that takes a net down to the boats."""
     x0, x1, z0, z1 = -24.2, -21.7, 17.05, 18.55
-    blocker(x0, x1, WALK, WALK + 1.1, z0, z1, surface="wood")
+    blocker(x0, x1, WALK + 0.68, WALK + 0.98, z0 + 0.15, z1 - 0.15, surface="wood")  # its bed and wheels
+    for z in (z0, z1 - 0.17):
+        blocker(x0 + 0.47, x0 + 1.43, WALK, WALK + 1.0, z, z + 0.17, surface="wood")
     y, cz = WALK + 0.72, (z0 + z1) / 2
     for i in range(7):
         a, c = z0 + 0.2 + (z1 - z0 - 0.4) * i / 7, z0 + 0.2 + (z1 - z0 - 0.4) * (i + 1) / 7
@@ -1330,6 +1400,15 @@ def corking():
 
 def loft():
     """The long loft: mending benches by the windows, a stove, a bed."""
+    # The boards: black with net tar and linseed at the walls, pale down the middle.
+    x0, x1, z0, z1 = X0 + T, X1 - T, Z0 + T, Z1 - T
+    ways = [[(-31.5, 11.0), (-28.1, 9.4), (-27.6, 5.0), (-22.0, 3.6), (-18.4, 5.0), (-18.9, 9.4), (-20.5, 13.0), (-27.5, 13.2), (-29.5, 17.4)], [(-27.6, 5.0), (-27.0, 0.6)], [(-28.1, 9.4), (-27.5, 13.2)]]
+    finish.laid(x0, x1, z0, z1, UPPER + 0.004, "floor_timber", (0.36, 0.25, 0.17), (1.0, 0.93, 0.84), ways, holes=(HOLE,), step=0.8, wide=1.15, wear=0.9,
+                blots=((-31.0, 17.6, 1.6, (0.06, 0.05, 0.05), 0.8), (-23.0, 8.2, 0.8, (0.08, 0.07, 0.06), 0.7), (-17.2, 11.0, 0.9, (0.05, 0.16, 0.18), 0.45)), seed=5)
+    # Nets hauled up to the ties to dry, a colour to each boat.
+    for p, q, look, k in (((-32.2, 6.95, 1.6), (-25.4, 6.95, 1.6), "paint_orange", 11), ((-23.8, 6.95, 1.6), (-15.8, 6.95, 1.6), "paint_teal", 12), ((-32.2, 6.95, 5.4), (-25.4, 6.95, 5.4), "paint_navy", 14),
+                          ((-23.8, 6.95, 12.7), (-15.8, 6.95, 12.7), "paint_green", 16)):
+        finish.swag(p, q, look, r=0.1, sag=0.42, tail=0.35, seed=k, floats="paint_yellow" if look == "paint_orange" else "paint_orange")
     bench(-22.7, -20.3, Z0 + T, Z0 + T + 0.62)
     bench(X1 - T - 0.6, X1 - T, 1.9, 4.4)
     bench(-27.2, -25.0, Z1 - T - 0.62, Z1 - T)

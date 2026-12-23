@@ -16,6 +16,7 @@ import random
 
 from .kit import Face
 from .net_loft import IRON, ball, baulk, beam, cloth, hull, net
+from .hard import upturned_boat
 from .plan import COLLIDERS, DAMP, OIL, PI, STREET, blocker, clip, cyl, deco, place, stain, streak, tube
 from .terrain import bays
 
@@ -61,14 +62,15 @@ def anchor_on_wall():
             else:
                 tube([p, (p[0] + w, p[1], p[2]), (q[0] + w, q[1], q[2]), q], 0.01, "rust_heavy", sides=4)
             k += 1
-    blocker(LOFT, x + 0.2, STREET, 1.9, z - 0.4, z + 0.4)
+    blocker(LOFT, x + 0.2, STREET, 0.8, z - 0.55, z + 0.55)
+    blocker(LOFT, x - 0.1, 0.8, 1.8, z - 0.12, z + 0.12)  # its shank
 
 
 def net_yard():
     wheelers()
     # Laid up by the loft's wall, just north of the yard, clear of both doors.
     place("rowing_boat", -14.2, STREET, 8.1, PI / 2, upturned=True, hue=1)
-    blocker(-14.86, -13.54, STREET, 1.3, 6.53, 9.63, surface="wood")
+    upturned_boat(-14.2, 8.1, PI / 2)
     # Nets on ropes from the loft's hooks to the chandler's, over heads.
     for z, y0, y1, drop, look, seed in ((13.7, 4.55, 4.2, 1.35, "paint_teal", 21), (18.45, 4.9, 4.65, 1.6, "paint_orange", 22)):
         net((LOFT + 0.12, y0, z), (SHOP - 0.02, y1, z - 0.35), drop, look, sag=0.35, seed=seed, corks=11)

@@ -181,7 +181,7 @@ penetration: `glass` stops players but keeps up to 95% of a round's damage
 cover. Ladders are `LadderVolume` nodes (`rust/sim/src/movement/ladder.rs`).
 
 Bots bake their navigation mesh from the map's static colliders on the world
-layer when the server loads the map (`BotNavigation::bake` in
+and bodies layers when the server loads the map (`BotNavigation::bake` in
 `rust/game/src/net/bots.rs`), inside a box round every spawn point, bot lane,
 and objective, widened by 40 m sideways, 20 m down, and 40 m up. Keep spawns
 and objectives inside the playable space and the box covers it; far scenery
