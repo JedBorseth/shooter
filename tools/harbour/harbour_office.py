@@ -93,9 +93,10 @@ def noise1(t, seed=0.0):
     return h(i) * (1 - u) + h(i + 1) * u
 
 
-def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_white", lip=0.022):
+def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_white", lip=0.022, paint=None):
     """Render that has come away: the wall under it, and the broken edge of
-    what still holds standing proud round the hole."""
+    what still holds standing proud round the hole. `paint` is the coat's own
+    vertex colour, where it was laid with one (net_loft.patch)."""
     rng = random.Random(seed * 77 + round(a * 13 + y * 7))
     n = 34
     s = rng.uniform(0, 50)
@@ -106,7 +107,7 @@ def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_whi
         for _ in range(rng.randint(2, 4)):  # chips round it
             t = rng.uniform(0, 2 * PI)
             q = rng.uniform(1.0, 1.35)
-            fallen(face, a + ra * q * math.cos(t), y + ry * q * math.sin(t), rng.uniform(0.08, 0.2), rng.uniform(0.06, 0.16), seed + 5, under, coat, lip)
+            fallen(face, a + ra * q * math.cos(t), y + ry * q * math.sin(t), rng.uniform(0.08, 0.2), rng.uniform(0.06, 0.16), seed + 5, under, coat, lip, paint)
     out = face.point(0, 0, 1)
     base = face.point(0, 0, 0)
     nrm = tuple(p - q for p, q in zip(out, base))
@@ -117,6 +118,9 @@ def fallen(face, a, y, ra, ry, seed=0, under="brick_warehouse", coat="render_whi
             [(u + math.copysign(0.09, u) * abs(u) / ra, v + math.copysign(0.09, v) * abs(v) / ry, 0.0015) for u, v in ring]]
     verts = [face.point(a + u, y + v, d) for row in rows for u, v, d in row]
     faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in (0, 1) for i in range(n)]
+    if paint:
+        surf(coat, verts, faces, lambda c: nrm, colors=[(*(c * (0.8 if j < 2 else 0.9) for c in paint), 1.0) for j in range(3) for _ in range(n)])
+        return
     surf(coat, verts, faces, lambda c: nrm, mix=[(0.16, 0.15, 0.13, 0.22 if j < 2 else 0.05, 1.0) for j in range(3) for _ in range(n)])
 
 

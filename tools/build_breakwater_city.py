@@ -22,6 +22,7 @@ shadows in one draw.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -350,6 +351,11 @@ def main():
         export_apply=False,
         export_yup=True,
     )
+    # Godot imports again only when the .gltf itself changes, and new paint alone
+    # changes just the .bin: carry its hash, or the old colours stay on screen.
+    gltf = json.loads(OUT.read_text())
+    gltf["asset"]["extras"] = {"bin": hashlib.sha256(OUT.with_suffix(".bin").read_bytes()).hexdigest()[:16]}
+    OUT.write_text(json.dumps(gltf, separators=(",", ":")))
     C.MESH_HASH.write_text(C.mesh_hash() + "\n")
     log(f"wrote {OUT.relative_to(REPO)}")
 

@@ -653,15 +653,16 @@ def west(b):
     """The forecourt: rendered to the first floor, an annexe of the 1950s, meters, bins."""
     f = b.face["W"]
     b.door("W", 6.0, 8.0, h=2.3, frame="timber_painted_blue")
+    lime = (1.0, 0.73, 0.483)
     # The render, cut round the windows, and where it has come away.
     for a0, a1, y0, y1 in ((Z0, 6.0, 0.35, 1.1), (Z0, 0.4, 1.1, 2.4), (1.9, 3.2, 1.1, 2.4), (4.2, 6.0, 1.1, 2.4), (Z0, 6.0, 2.4, 3.55),
                            (6.0, 8.0, 2.4, 3.55), (8.0, 14.0, 0.35, 1.1), (8.0, 9.4, 1.1, 2.4), (10.9, 14.0, 1.1, 2.4), (8.0, 14.0, 2.4, 3.55)):
-        patch(f, a0, a1, y0, y1, 0.02, "render_white", (1.75, 0.83, 0.52), seed=51, step=0.25, wear=0.3)
+        patch(f, a0, a1, y0, y1, 0.02, "render_white", lime, seed=51, step=0.25, wear=0.3)
     from .harbour_office import fallen
     coat = Face(f.axis, f.plane + 0.02 * f.out, f.out)
     for i, (a, y, ra, ry) in enumerate(((Z0 + 0.75, 0.95, 0.5, 0.42), (2.55, 3.05, 0.6, 0.36), (2.6, 0.75, 0.45, 0.26), (5.4, 2.7, 0.3, 0.45),
                                         (8.75, 0.85, 0.5, 0.36), (11.4, 3.0, 0.55, 0.36), (13.4, 2.1, 0.4, 0.6))):
-        fallen(coat, a, y, ra, ry, i + 160, coat="render_cream")
+        fallen(coat, a, y, ra, ry, i + 160, coat="render_white", paint=lime)
     f.course(Z0, 14.0, 3.55, 0.13, 0.07, "concrete_wall")
     f.box(Z0, 6.0, 0.0, 0.4, 0.0, 0.05, "render_grey", detail=False)
     f.box(8.0, 14.0, 0.0, 0.4, 0.0, 0.05, "render_grey", detail=False)

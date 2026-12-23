@@ -10,7 +10,8 @@ from __future__ import annotations
 
 
 def _of(look, colour, mean=0.5, rough=1.0):
-    """`colour` in linear albedo over a look whose own mean albedo is `mean`."""
+    """`colour` in linear albedo over a look whose own mean albedo is `mean`. A
+    channel over `mean` is cut off there, which turns a warm colour green."""
     return {"special": "harbour", "of": look, "tint": tuple(c / mean for c in colour), "rough": rough}
 
 
@@ -37,7 +38,7 @@ TINTS: dict[str, dict] = {
     "brick_teal": _of("brick_painted", (0.050, 0.112, 0.106), 0.29),
     "render_ochre": _of("render_white", (0.340, 0.190, 0.060), 0.29),
     "render_pink": _of("render_white", (0.330, 0.150, 0.105), 0.29),
-    "render_cream": _of("render_white", (0.570, 0.265, 0.165), 0.29),
+    "render_cream": _of("render_white", (0.290, 0.212, 0.140), 0.29),
     "render_sea": _of("render_white", (0.095, 0.170, 0.190), 0.29),
     "render_grey": _of("render_white", (0.170, 0.172, 0.165), 0.29),
     # Clay pantiles, for the town on the hill.
