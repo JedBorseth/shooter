@@ -40,34 +40,11 @@ keep=(project.godot default_bus_layout.tres)
 for file in "${keep[@]}"; do
 	cp "$file" "$repo/.bake-keep-$(basename "$file")"
 done
-exr_of() { local file="${1#res://}"; echo "${file%.tscn}.exr"; }
-bake() {
-	# Out of video memory the baker carries on for minutes and ends black: stop
-	# at once. BAKE_LOG keeps the editor's whole output.
-	BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | tee "${BAKE_LOG:-/dev/null}" |
-		awk '/lightmap baker|[Cc]ommand ?[Bb]uffer|GPU (Timeout|Hang|Error)/ { print; fflush() }
-			/VkResult error -2/ { print "out of video memory: close what else uses the GPU, or lower the LightmapGI texel_scale"; exit }' || true
-}
-bake
-# macOS drops a few of the bake's GPU jobs, each a dark square in the atlas, at
-# random: bake BAKES times (4 there, since two can lose the same one) and keep
-# the brightest of them.
-bakes="${BAKES:-$([[ "$(uname)" == Darwin ]] && echo 4 || echo 1)}"
-if ((bakes > 1)); then
-	kept="$(mktemp -d)"
-	for ((i = 2; i <= bakes; i++)); do
-		for scene in "${scenes[@]}"; do
-			cp "$(exr_of "$scene")" "$kept/$(basename "$scene" .tscn)-$i.exr"
-		done
-		bake
-	done
-	for scene in "${scenes[@]}"; do
-		uv run -q --with OpenEXR --with numpy python "$repo/tools/merge_lightmaps.py" \
-			"$(exr_of "$scene")" "$kept/$(basename "$scene" .tscn)"-*.exr
-	done
-	rm -r "$kept"
-	import_all
-fi
+# Out of video memory the baker carries on for minutes and ends black: stop at
+# once. BAKE_LOG keeps the editor's whole output.
+BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | tee "${BAKE_LOG:-/dev/null}" |
+	awk '/lightmap baker/ { print; fflush() }
+		/VkResult error -2/ { print "out of video memory: close what else uses the GPU, or lower the LightmapGI texel_scale"; exit }' || true
 for file in "${keep[@]}"; do
 	mv "$repo/.bake-keep-$(basename "$file")" "$file"
 done
