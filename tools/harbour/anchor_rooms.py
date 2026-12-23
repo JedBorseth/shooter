@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import math
 
-from .harbour_office import carpet, dado, drawers, lathe, pegs, pendant, picture, pigeonholes
+from . import finish
+from .harbour_office import architrave, carpet, dado, drawers, lathe, pegs, pendant, picture, pigeonholes
 from .kit import Face, rubble
 from .plan import PI, WALK, T, blocker, deco, tube
 
 WOOD, OXBLOOD = "timber_tarred", "timber_oxblood"
 CEILING = 3.4
+PARTY_EDGE = -0.4
 
 
 # --- The bar ---------------------------------------------------------------------------
@@ -157,6 +159,21 @@ def bar_room(b):
     picture(n, 4.75, 5.95, 1.7, 2.4, "chart", seed=6, frame=WOOD)
     pegs(e, 10.75, 12.05, 1.95, 6, look=WOOD)
     carpet(6.55, 9.4, 11.35, 13.0, WALK, (0.16, 0.028, 0.022), (0.03, 0.035, 0.05), seed=3)
+    # Red and black tile where the beer is spilled, and a mat's worth at each door.
+    red, black, ends = (0.30, 0.028, 0.018), (0.035, 0.035, 0.04), [[(PARTY_EDGE, 19.9), (6.6, 19.2)]]
+    finish.chequer(-0.36, 6.3, 18.95, 20.6, WALK + 0.003, red, black, 0.33, ends, seed=2)
+    finish.chequer(8.4, 9.65, 12.3, 14.9, WALK + 0.003, red, black, 0.33, seed=3)
+    for a0, a1, b0, b1 in ((-0.36, 6.33, 18.92, 18.96), (6.29, 6.33, 18.92, 20.6), (8.37, 8.41, 12.3, 14.9)):
+        deco(a0, a1, WALK, WALK + 0.007, b0, b1, "brass", faces="top")
+    # The regulars' flags along the beams, one for every boat that came home.
+    for k, z in enumerate((13.11, 16.22, 19.33)):
+        finish.flags((-0.2, CEILING - 0.24, z + 0.1), (9.5, CEILING - 0.24, z + 0.1), 13, size=0.36, sag=0.1, seed=k * 2)
+    # The bell for last orders, off the wreck it is named for.
+    x, z = 5.6, 21.0
+    tube([(x, CEILING - 0.02, z), (x, 2.82, z)], 0.012, "brass", sides=6)
+    lathe(x, z, [(0.02, 2.84), (0.07, 2.80), (0.085, 2.70), (0.11, 2.60), (0.145, 2.55), (0.13, 2.55), (0.0, 2.62)], "brass", sides=16)
+    tube([(x, 2.62, z), (x, 2.52, z), (x, 2.34, z)], 0.012, "rope_tan", sides=5)
+    finish.board(s, 2.75, 3.12, "WINES  ALES  SPIRITS", 0.2, OXBLOOD, "sign_white", w=3.6, frame=WOOD)
     counter_dressings()
     grate()
     for x, z, drop, energy in ((1.2, 20.9, 0.6, 1.5), (3.9, 20.9, 0.6, 1.5), (4.6, 13.6, 0.8, 1.45), (7.9, 19.0, 0.85, 1.4)):
@@ -231,8 +248,52 @@ def fallen_ceiling():
     rubble(-2.2, 22.65, 1.0, 0.42, seed=21, base=WALK, dust="crater_rubble")
 
 
+def overhead():
+    """What will not go on the shelves hangs from the beams, as in every
+    chandler's: fenders, buoys, lanterns, coils, oars. All of it over 2.35 m."""
+    y = CEILING - 0.2
+    beams = [10.0 + 14.0 * i / 9 for i in range(1, 9)]
+    items = ((-8.7, 0, "fender"), (-7.9, 0, "buoy_o"), (-7.2, 0, "lamp"), (-6.3, 0, "coil"), (-5.4, 0, "buoy_y"), (-8.6, 2, "coil"), (-7.7, 2, "lamp"), (-6.7, 2, "fender"), (-6.2, 2, "fender"), (-5.0, 2, "buoy_o"),
+             (-2.0, 2, "coil"), (-9.0, 4, "buoy_y"), (-8.2, 4, "buoy_o"), (-7.2, 4, "lamp"), (-5.6, 4, "coil"), (-4.6, 4, "fender"), (-2.4, 4, "lamp"), (-8.8, 6, "lamp"), (-7.4, 6, "lamp"), (-6.0, 6, "lamp"), (-4.2, 6, "buoy_o"), (-3.3, 6, "buoy_y"))
+    for x, k, kind in items:
+        z = beams[k]
+        if kind == "lamp":
+            tube([(x, y, z), (x, y - 0.16, z)], 0.008, "paint_black", sides=4)
+            lathe(x, z, [(0.0, y - 0.15), (0.07, y - 0.2), (0.075, y - 0.24)], "paint_red" if x < -7 else "brass", sides=10)
+            lathe(x, z, [(0.06, y - 0.24), (0.065, y - 0.36)], "glass_clear", sides=10)
+            lathe(x, z, [(0.078, y - 0.36), (0.085, y - 0.42), (0.0, y - 0.42)], "paint_red" if x < -7 else "brass", sides=10)
+        elif kind == "coil":
+            for r, dz, look in ((0.23, -0.02, "rope_tan"), (0.20, 0.035, "fabric_blue" if k == 2 else "rope_tan")):
+                tube([(x + r * math.cos(2 * PI * i / 11), y - 0.27 + r * math.sin(2 * PI * i / 11), z + dz) for i in range(12)], 0.032, look, sides=5)
+            tube([(x, y, z), (x, y - 0.05, z)], 0.012, "rope_tan", sides=4)
+        elif kind == "fender":
+            tube([(x, y, z), (x, y - 0.1, z)], 0.012, "rope_tan", sides=4)
+            lathe(x, z, [(0.03, y - 0.08), (0.10, y - 0.15), (0.11, y - 0.45), (0.05, y - 0.55), (0.0, y - 0.56)], "paint_navy" if k else "rope_tan", sides=10)
+        else:
+            colour = (0.62, 0.13, 0.02) if kind == "buoy_o" else (0.66, 0.40, 0.03)
+            tube([(x, y, z), (x, y - 0.12, z)], 0.012, "rope_tan", sides=4)
+            finish.loft([[(x + r * math.cos(2 * PI * i / 12), y - d, z + r * math.sin(2 * PI * i / 12)) for i in range(12)]
+                         for r, d in ((0.035, 0.07), (0.045, 0.13), (0.11, 0.17), (0.112, 0.172), (0.175, 0.27), (0.17, 0.37), (0.11, 0.48), (0.04, 0.52))], "fabric_white",
+                        [(0.02, 0.05, 0.16, 0.6)] * 3 + [(*(c * (1.0 if q < 3 else 0.6) for c in colour), 0.6) for q in range(5)])  # a moulded blue eye, as they all have
+    # Oars and a boathook laid across the beams' undersides on hooks.
+    for i, x in enumerate((-9.35, -9.2, -4.0, -3.85)):
+        tube([(x, y - 0.07, 14.6), (x, y - 0.07, 18.2)], 0.024, "boards_bare", sides=7, detail=False)
+        deco(x - 0.07, x + 0.07, y - 0.08, y - 0.055, 17.6, 18.5, ("paint_red", "paint_cream", "paint_teal", "paint_cream")[i])
+
+
 def shop(b):
     n, s, e, w = (b.room[k] for k in "NSEW")
+    # Navy matchboard to the elbow, and the ways and the window cased to match.
+    for room, a0, a1, cuts in ((n, -9.65, -1.1, [(-4.3, -1.7)]), (w, 13.75, 23.65, [(14.9, 17.5)]), (e, 10.35, 17.2, [(13.4, 16.6)]), (e, 20.7, 23.65, [])):
+        for c0, c1 in _clear(a0, a1, cuts):
+            room.box(c0, c1, WALK + 0.16, WALK + 0.92, 0.0, 0.018, "timber_painted_navy", detail=False)
+            room.box(c0, c1, WALK + 0.92, WALK + 0.97, 0.0, 0.045, WOOD, bevel=0.01, detail=False)
+    architrave(n, -4.2, -1.8, WALK, WALK + 2.35, "timber_painted_navy")
+    architrave(w, 15.0, 17.4, WALK, WALK + 2.35, "timber_painted_navy")
+    finish.board(s, -6.95, 3.02, "ROPE  CHAIN  LAMPS  OILS", 0.24, "timber_painted_navy", "sign_white", w=4.6, frame=WOOD)
+    # Cream and navy lino along the counter, the worst of the wear cut out of it.
+    finish.chequer(-9.65, -4.4, 18.9, 20.62, WALK + 0.003, (0.46, 0.36, 0.20), (0.03, 0.06, 0.17), 0.43, [[(-6.0, 17.6), (-7.0, 20.2)]], seed=5, lost=0.03)
+    overhead()
     for room, a0, a1, cuts in ((n, -9.65, -1.1, [(-4.3, -1.7)]), (s, -9.65, -1.1, []), (w, 10.35, 23.65, [(14.9, 17.5)]), (e, 10.35, 23.65, [(13.4, 16.6)])):
         for c0, c1 in _clear(a0, a1, cuts):
             room.box(c0, c1, WALK, WALK + 0.16, 0.0, 0.025, "timber_painted_navy", bevel=0.006, detail=False)

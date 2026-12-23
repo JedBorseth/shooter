@@ -122,7 +122,7 @@ const MAPS := {
 		{
 			"tonemap_mode": Environment.TONE_MAPPER_ACES,
 			"tonemap_white": 6.0,
-			"tonemap_exposure": 1.0,
+			"tonemap_exposure": 1.12,
 			# The sky's light on what the lightmap does not light (soldiers, the
 			# first-person weapon, small props).
 			"ambient_light_energy": 0.9,
@@ -167,12 +167,12 @@ const MAPS := {
 			"contrast": 1.1,
 			"highlight_contrast": 1.05,
 			"pivot": 0.4,
-			"saturation": 1.12,
+			"saturation": 1.25,
 			"shadows": Color(0.94, 1.0, 1.07),
 			"highlights": Color(1.05, 1.0, 0.94),
 			"balance": 0.5,
 			"toe": 0.1,
-			"lift": 0.2,
+			"lift": 0.45,
 		},
 		# The harbour beyond the walls: the mole's tank farms, container
 		# cranes and refinery, ships at anchor, a breakwater and lighthouse,

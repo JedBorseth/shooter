@@ -25,6 +25,7 @@ const STEP := 0.45  # body.rs, STEP_HEIGHT
 const DROP := 0.7  # A longer fall is a drop, not a walk.
 const JUMP := 1.25  # What a jump or a mantle gets over.
 const WORLD := 1
+const BODY := WORLD | 1 << 4  # and what stops players but not bullets
 const SEEN := 1 << 19
 const REACH := 12.0  # Metres past the spawn's bounds nobody looks.
 
@@ -131,7 +132,7 @@ func _marks(scene: Node) -> Dictionary:
 func _stand(x: float, z: float, y: float) -> Variant:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _body
-	query.collision_mask = WORLD
+	query.collision_mask = BODY
 	var top := y + STEP + HEIGHT / 2.0 + 0.01
 	query.transform = Transform3D(Basis.IDENTITY, Vector3(x, top, z))
 	if not _space.intersect_shape(query, 1).is_empty():

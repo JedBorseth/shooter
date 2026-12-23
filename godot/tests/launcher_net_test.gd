@@ -10,6 +10,8 @@ extends SceneTree
 const BOTS := 2
 ## How far apart the two stand.
 const RANGE := 14.0
+## What a player cannot stand in: the map, and what stops only players (its edge).
+const SOLID := 1 | 1 << 4
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -43,7 +45,7 @@ func _run() -> void:
 		_check(false, "the bots are on opposite sides")
 		return _finish()
 	# Somewhere open: a spot on the map's floor with a clear line at chest
-	# height to another RANGE m off (the map only, collision layer 1).
+	# height to another RANGE m off (the map only).
 	var space := _server.get_world_3d().direct_space_state
 	var from := Vector3.INF
 	var to := Vector3.INF
@@ -56,7 +58,7 @@ func _run() -> void:
 			var line := PhysicsRayQueryParameters3D.create(
 				a + Vector3.UP * 1.2, b + Vector3.UP * 1.2
 			)
-			line.collision_mask = 1
+			line.collision_mask = SOLID
 			if space.intersect_ray(line).is_empty():
 				from = a
 				to = b
@@ -94,7 +96,7 @@ func _run() -> void:
 ## The floor under `at` (from 40 m up), or INF if none.
 func _floor(space: PhysicsDirectSpaceState3D, at: Vector3) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 40.0, at + Vector3.DOWN * 5.0)
-	query.collision_mask = 1
+	query.collision_mask = SOLID
 	var hit := space.intersect_ray(query)
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.9:
 		return Vector3.INF

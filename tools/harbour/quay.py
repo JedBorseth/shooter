@@ -22,6 +22,7 @@ from .containers import HEIGHT, Local, container
 from .harbour_office import CLOTH, beam, fallen, lathe, noise1, surf
 from .fish_market import lamp_shade
 from .kit import Face
+from .machines import reach_truck
 from .plan import COLLIDERS, PARTS, PI, SEA, STREET, blocker, clip, deco, ladder_down, light, place, round_solid, solid, text, tube
 
 GRANITE, IRON, ROPE = "kerb_stone", "steel_painted_dark", "timber_weathered"
@@ -799,58 +800,22 @@ def reach_stacker():
     """Forty tons of it, nose down over the broken edge: rear wheels on the
     quay, belly on the lip, the boom out over a box it dropped. It has slid far
     enough to leave the quay open between its tail and the loading platform."""
-    blocker(16.2, 18.7, STREET, 2.9, -31.0, -29.3)
+    for a in (16.3, 18.0):  # the tail wheels, and the machine over them
+        blocker(a, a + 0.62, STREET, 1.2, -31.0, -29.7)
+    COLLIDERS.append(("convex", "metal", [(x, y, z) for x in (16.35, 18.58) for z, y in ((-29.36, 1.36), (-29.36, 1.7), (-29.9, 2.15), (-31.0, 2.0), (-31.0, 0.9))]))
+    COLLIDERS.append(("convex", "metal", [(x, y, z) for x in (16.95, 17.4) for z, y in ((-30.2, 1.9), (-30.4, 2.6), (-31.0, 2.75), (-31.0, 1.9))]))
     px, pz, th = 17.45, -31.2, 0.42  # the pivot (the lip of the quay) and how far she has tipped
     c, s = math.cos(th), math.sin(th)
 
-    def at(x, y, z):  # x across, y up, z forward along her
-        y, z = y - 0.6, z + 0.35
-        return (px - x, y * c - z * s + 0.05, pz - (y * s + z * c))
+    class Tipped(Local):  # x across, y up, z forward along her
+        def __call__(self, p):
+            x, y, z = p[0], p[1] - 0.6, p[2] + 0.35
+            return (px - x, y * c - z * s + 0.05, pz - (y * s + z * c))
 
-    def hull(pts, look, detail=False):
-        PARTS.append({"kind": "hull", "look": look, "points": [at(*p) for p in pts], **({"detail": True} if detail else {})})
-
-    def bx(x0, x1, y0, y1, z0, z1, look, detail=False):
-        hull([(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], look, detail)
-
-    body, dark = "paint_red", "paint_black"
-    bx(-0.75, 0.75, 0.6, 1.25, -2.0, 3.3, body)
-    hull([(x, y, z) for x in (-1.06, 1.06) for y, z in ((0.65, -2.05), (0.75, -2.5), (1.75, -2.55), (2.0, -2.2), (2.0, -1.1), (0.65, -1.1))], body)  # counterweight and engine
-    for k in range(7):
-        bx(-0.9, 0.9, 0.98 + k * 0.1, 1.02 + k * 0.1, -2.57, -2.53, dark, True)
-    for x in (-1.0, 0.72):
-        bx(x, x + 0.28, 1.5, 1.66, -2.58, -2.54, "paint_orange", True)
-    bx(-1.06, 1.06, 2.0, 2.05, -2.2, -1.1, dark)
-    for z, r in ((-1.55, 0.62), (2.55, 0.8)):
-        for sx in (-1, 1):
-            for o in ((0.86,) if z < 0 else (0.72, 1.12)):
-                a, b = at(sx * o, r, z), at(sx * (o + 0.34), r, z)
-                tube([a, b], r, "rubber", sides=22, detail=False)
-                for q, w, look in ((0.93, 0.33, "rubber"), (0.80, 0.355, "rubber"), (0.60, 0.345, dark), (0.56, 0.36, "paint_yellow"), (0.42, 0.362, dark), (0.40, 0.366, "paint_yellow"), (0.18, 0.41, "paint_yellow"), (0.10, 0.44, dark)):
-                    tube([at(sx * (o + 0.25), r, z), at(sx * (o + w), r, z)], r * q, look, sides=22, detail=q < 0.5)
-                for k in range(22 if z < 0 else 0):  # lugs and wheel nuts
-                    t = 2 * PI * k / 22
-                    p, q = math.cos(t), math.sin(t)
-                    hull([(sx * (o + w), r + (r * h) * p + m * q, z + (r * h) * q - m * p) for w in (0.06, 0.315) for h in (0.97, 1.03) for m in (-0.05, 0.05)], "rubber", True)
-                    if k % 2:
-                        tube([at(sx * (o + 0.355), r + r * 0.3 * p, z + r * 0.3 * q), at(sx * (o + 0.385), r + r * 0.3 * p, z + r * 0.3 * q)], 0.022, "rust_heavy", sides=6)
-            hull([(sx * w, y + 2 * r, z + d * r) for w in (0.76, 1.24) for d in (-0.7, 0.7) for y in (0.06, 0.11)], body)
-    # Cab: offset beside the boom, glass on every side.
-    bx(-1.15, -0.2, 1.25, 1.75, -0.9, 0.55, body)
-    bx(-1.12, -0.23, 1.75, 2.72, -0.87, 0.52, "glass_tint")
-    for x in (-1.15, -0.27):
-        for z in (-0.9, 0.48):
-            bx(x, x + 0.07, 1.75, 2.75, z, z + 0.07, dark)
-    bx(-1.2, -0.15, 2.72, 2.82, -1.0, 0.65, body)
-    tube([at(-0.7, 2.82, -0.5), at(-0.7, 2.95, -0.5)], 0.06, "paint_orange", sides=10)
-    # The boom, in two lengths, its rams, and the spreader hanging off the end.
-    up0, up1, mid = (0.35, 2.55, -1.9), (0.35, 5.0, 5.6), (0.35, 3.89, 2.2)
-    beam(at(*up0), at(*mid), 0.52, 0.66, body)
-    beam(at(*mid), at(*up1), 0.4, 0.5, "paint_yellow")
-    for x in (0.02, 0.68):
-        tube([at(x, 1.2, 1.4), at(x, 2.2, 2.0)], 0.11, dark, sides=12, detail=False)
-        tube([at(x, 2.2, 2.0), at(x, 3.65, 2.6)], 0.06, "steel_galv", sides=10, detail=False)
-    e = at(*up1)
+    at = Tipped(px, 0.0, pz, PI)
+    reach_truck(at)
+    dark = "paint_black"
+    e = at((0.35, 5.0, 5.6))
     deco(e[0] - 0.35, e[0] + 0.35, e[1] - 1.0, e[1] + 0.2, e[2] - 0.35, e[2] + 0.3, dark, bevel=0.04)
     arm = Local(e[0], e[1] - 1.15, e[2], 0.25)
     arm.box(-2.9, 2.9, -0.15, 0.13, -0.28, 0.28, "paint_yellow")
@@ -858,7 +823,6 @@ def reach_stacker():
         arm.box(x - 0.13, x + 0.13, -0.2, 0.1, -1.15, 1.15, "paint_yellow")
         for z in (-1.1, 1.1):
             arm.box(x - 0.07, x + 0.07, -0.42, -0.15, z - 0.07, z + 0.07, dark)
-    text("RS 7", *at(-1.075, 1.55, -1.62)[:3], PI / 2, 0.3, "paint_white", depth=0.01)
 
 
 # --- The quay roads' small buildings ----------------------------------------------------------------

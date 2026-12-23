@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import random
 
+from . import ground
 from .plan import (
     BASIN, BOUNDS, COLLIDERS, CRATERS, DOCK, GROUND, PARTS, PI, RAMPS, SIGHT, STREET, clip, deco, shaded,
 )
@@ -157,15 +158,15 @@ def _near(rect):
 def _thrown(craters, tone):
     """A tone with the soil each crater threw over the paving round it, in rays."""
     def out(x, z):
-        r, g, b, w, rough = tone(x, z)
+        own = tone(x, z)
+        soil = 0.0
         for cx, cz, radius, _ in craters:
             d = math.hypot(x - cx, z - cz) / radius
             if d < 1.7:
                 a = math.atan2(z - cz, x - cx)
                 ray = _noise(3.0 * math.cos(a) + cx, 3.0 * math.sin(a) + cz, 9.0)
-                w = max(w, min(0.8, max(0.0, (1.0 + 1.1 * ray - d)) * 0.9))
-                r, g, b = min(r, 0.12), min(g, 0.11), min(b, 0.095)
-        return r, g, b, w, rough
+                soil = max(soil, min(0.62, max(0.0, (1.0 + 1.1 * ray - d)) * 0.8))
+        return ground.over(own[:4], (0.2, 0.17, 0.13, soil), rough=own[4]) if soil else own
     return out
 
 
@@ -265,13 +266,15 @@ def bays(rect, look, holes=(), size=3.4, y=STREET):
         for k in range(nz):
             bay = (x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx, z0 + (z1 - z0) * k / nz, z0 + (z1 - z0) * (k + 1) / nz)
             rng = random.Random(round(bay[0] * 131 + bay[2] * 37))
-            own, cold = rng.uniform(0.0, 0.3), rng.random() < 0.5
+            # What it was cast from, and when: pale, buff, dark and old, green with damp, or iron-stained.
+            cast, sheen = rng.choice(((None, 0.9), ((1.0, 0.86, 0.66, 0.5), 1.1), ((1.0, 0.9, 0.74, 0.55), 1.2), ((0.56, 0.52, 0.45, 0.45), 1.3),
+                                      ((0.78, 0.8, 0.6, 0.34), 1.15), ((0.9, 0.7, 0.52, 0.4), 1.25)))
             edge = [rng.uniform(0.1, 0.35) for _ in range(4)]
 
-            def tone(x, z, bay=bay, own=own, cold=cold, edge=edge):
-                r, g, b, w, rough = _dirt(x, z)
+            def tone(x, z, bay=bay, cast=cast, sheen=sheen, edge=edge):
+                r, g, b, w, _ = _dirt(x, z)
                 near = max(e * max(0.0, 1 - d / 0.5) for e, d in zip(edge, (x - bay[0], bay[1] - x, z - bay[2], bay[3] - z)))
-                return ((r, g, b * 1.1) if cold else (r * 1.15, g * 1.08, b)) + (min(0.8, w + own + near), rough)
+                return ground.over(*((cast,) if cast else ()), (r * 1.1, g, b, min(0.8, w + near)), rough=sheen)
 
             parts = [bay]
             for hole in holes:
@@ -369,10 +372,8 @@ def _mesh():
         patch(rect, "slipway_concrete", y=DOCK)
     for a0, a1, b0, b1, start in RAMPS:
         ya, yb = (STREET, DOCK) if start == "W" else (DOCK, STREET)
-        n = 6
-        verts = [(a0 + (a1 - a0) * i / n, ya + (yb - ya) * i / n, z) for z in (b0, b1) for i in range(n + 1)]
-        faces = [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)]
-        shaded("slipway_concrete", verts, faces, [_dirt(x, z) for x, _, z in verts], (0.0, 1.0, 0.0), False)
+        ground.slope("slipway_concrete", (a0, a1, b0, b1), lambda x, z, a0=a0, a1=a1, ya=ya, yb=yb: ya + (yb - ya) * (x - a0) / (a1 - a0),
+                     DOCK, STREET, seed=5.0)
         for z in (b0, b1):
             a, b = (b0 - 0.3, b0) if z == b0 else (b1, b1 + 0.3)
             deco(a0, a1, DOCK - 0.1, STREET + 0.004, a, b, "kerb_stone")
@@ -595,15 +596,17 @@ ROCKS = [Rock((-13.2, -4.2, -9.3, 1.2), 0.5, _west, _west_kind, _west_edge)]
 
 
 def _edges():
-    """What closes the map: the buildings and water round it stop players."""
+    """What closes the map: the buildings and water round it stop players, and
+    let a shot out to sea fly on."""
     x0, x1, z0, z1 = BOUNDS
     for a0, a1, b0, b1 in ((x0 - 1, x0 + 1, z0, z1), (x1 - 1, x1 + 1, z0, z1),
                            (x0, -13.0, z0 - 1, -33.0), (-13.0, 13.0, z0 - 1, -36.0), (13.0, x1, z0 - 1, -31.0),
                            (x0, -13.0, 26.0, z1 + 1), (-13.0, 13.0, 33.0, z1 + 1), (13.0, x1, 25.0, z1 + 1)):
-        clip(a0, a1, STREET, 16.0, b0, b1)
+        clip(a0, a1, STREET, 16.0, b0, b1, "body")
 
 
 def build():
     _collision()
     _mesh()
+    ground.build()
     _edges()
