@@ -160,9 +160,11 @@ const MAPS := {
 			"highlight_contrast": 1.06,
 			"pivot": 0.42,
 			"saturation": 1.08,
-			"shadows": Color(0.85, 0.95, 1.15),
-			"highlights": Color(1.04, 1.0, 0.95),
-			"balance": 0.5,
+			# Strong enough to turn the concrete's warm bounce cool: shaded
+			# slabs measured (95, 92, 74), olive, at 0.85, 0.95, 1.15.
+			"shadows": Color(0.79, 0.94, 1.28),
+			"highlights": Color(1.03, 1.0, 0.97),
+			"balance": 0.58,
 			"toe": 0.0,
 			"lift": 0.45,
 		},

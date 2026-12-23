@@ -25,3 +25,4 @@ shader_parameter/edge_wear = 0.75
 shader_parameter/cavity_grime = 0.7
 shader_parameter/rust_runs = 0.7
 shader_parameter/rust_share = 0.75
+shader_parameter/detail = 0

@@ -4,12 +4,15 @@
 # ///
 """Build the world texture sets and the surface material library.
 
-Downloads pinned CC0 PBR texture sets from ambientCG, packs each into three
-images, and writes one ShaderMaterial per surface look:
+Downloads pinned CC0 PBR scans, packs each set into three images, and writes one
+ShaderMaterial per surface look. The surfaces players stand against are composed
+from several scans with their wear (tools/surface_recipes.py RECIPES); the rest
+are one ambientCG scan each (tools/world_looks.py SETS):
 
     godot/assets/textures/<set>/albedo.jpg   colour (greyscale for tintable sets)
     godot/assets/textures/<set>/normal.jpg   OpenGL-style normal map
     godot/assets/textures/<set>/orm.jpg      R: ambient occlusion, G: roughness, B: metallic
+                                             (or, on a set that chips, where the paint has gone)
     godot/materials/world/<look>.tres        res://shaders/world.gdshader with a set,
                                              a tint, a texture size, and tuning
 
@@ -22,7 +25,10 @@ again with --fix-imports so the generated textures are VRAM compressed with mipm
     uv run tools/build_textures.py --fix-imports
     godot --headless --path godot --import
 
-Edit SETS and LOOKS below to add a surface. Downloads are cached in
+`--materials` only gives the maps' and models' materials their sets' parameters
+(tools/world_detail.py); run it after a Blender build rewrites them.
+
+Edit RECIPES, SETS, and LOOKS to add a surface. Downloads are cached in
 ~/.cache/shooter-textures. Every set is CC0; credit it in godot/assets/CREDITS.md.
 """
 
@@ -40,7 +46,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prop_library import PROPS, folder  # noqa: E402
-from world_detail import detail_for  # noqa: E402
+from surface_recipes import RECIPES, build as build_recipe  # noqa: E402
+from world_detail import apply_folder, surface_params  # noqa: E402
 from world_looks import LOOKS, SETS  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -141,7 +148,6 @@ def write_look(name: str, look: dict) -> None:
         lines.append('shader_parameter/orm_tex = ExtResource("4_orm")')
         lines.append("shader_parameter/textured = true")
         lines.append(f"shader_parameter/tile_size = {look.get('size', 2.0):g}")
-        lines.append(f"shader_parameter/detail = {look.get('detail', detail_for(tex_set)):g}")
     else:
         lines.append("shader_parameter/textured = false")
     lines.append(f"shader_parameter/roughness_scale = {look.get('rough', 1.0):g}")
@@ -159,7 +165,7 @@ def write_look(name: str, look: dict) -> None:
         lines.append(f"shader_parameter/lit_rooms = {w['lit']:g}")
         lines.append(f"shader_parameter/window_min_y = {w['min_y']:g}")
     MATERIALS.mkdir(parents=True, exist_ok=True)
-    (MATERIALS / f"{name}.tres").write_text("\n".join(lines) + "\n")
+    (MATERIALS / f"{name}.tres").write_text(surface_params("\n".join(lines) + "\n", MATERIALS.name, name))
 
 
 # Weapon ORM maps import at most this size; the AK pattern's colour maps
@@ -179,7 +185,7 @@ def fix_imports(assets: Path = REPO / "godot/assets") -> None:
     count = 0
     props = assets / "props"
     weapons = assets / "weapons"
-    texture_dirs = [assets / "textures" / name for name in (*SETS, "decals", "noise", "slamcity")]
+    texture_dirs = [assets / "textures" / name for name in (*SETS, *RECIPES, "decals", "noise", "slamcity")]
     texture_dirs.extend(props / name for name in sorted({folder(name) for name in PROPS}))
     paths = [
         path
@@ -206,6 +212,10 @@ def fix_imports(assets: Path = REPO / "godot/assets") -> None:
             replacements["compress/normal_map=0"] = "compress/normal_map=1"
         else:
             replacements["compress/normal_map=1"] = "compress/normal_map=0"
+        if path.name == "macro.png.import":
+            # Two unrelated noises: as a colour they would share one block's
+            # endpoints. This keeps each its own (BC5, EAC RG).
+            replacements["compress/channel_pack=0"] = "compress/channel_pack=1"
         if path.parent.parent == weapons:
             # Weapon roughness and occlusion read the same at 1K (every gun
             # is preloaded, so their VRAM adds up); the tiling micro-detail
@@ -269,11 +279,14 @@ def fix_imports(assets: Path = REPO / "godot/assets") -> None:
 
 def macro_noise(size: int = 512) -> None:
     """The world shader's large-scale brightness variation, as a tiling texture
-    (one fetch per pixel instead of two octaves of value noise in the shader):
-    16 cells of smooth value noise across the image plus 64 finer ones."""
+    (one fetch per pixel instead of two octaves of value noise in the shader).
+    R: 16 cells of smooth value noise across the image plus 64 finer ones. G:
+    the anti-tiling patches, 48 cells plus 192, which the shader reads with the
+    same fetch."""
     rng = np.random.default_rng(11)
+    patches = np.random.default_rng(12)
 
-    def octave(cells: int) -> np.ndarray:
+    def octave(cells: int, rng: np.random.Generator = rng) -> np.ndarray:
         grid = rng.random((cells, cells))
         t = np.arange(size) / size * cells
         i = t.astype(int)
@@ -287,32 +300,50 @@ def macro_noise(size: int = 512) -> None:
         return top * (1 - f[:, None]) + bottom * f[:, None]
 
     noise = octave(16) * 0.65 + octave(64) * 0.35
+    blend = octave(48, patches) * 0.65 + octave(192, patches) * 0.35
     out = TEXTURES / "noise"
     out.mkdir(parents=True, exist_ok=True)
-    Image.fromarray((noise * 255).astype(np.uint8), "L").save(out / "macro.png", optimize=True)
+    image = np.stack((noise, blend, np.zeros_like(noise)), -1)
+    Image.fromarray((image * 255).astype(np.uint8), "RGB").save(out / "macro.png", optimize=True)
     print("noise: macro.png")
+
+
+def patch_materials(materials: Path = MATERIALS.parent) -> int:
+    """The materials the Blender builds wrote, given their sets' parameters."""
+    changed = sum(apply_folder(folder) for folder in sorted(materials.iterdir()) if folder.is_dir())
+    print(f"patched {changed} materials")
+    return changed
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fix-imports", action="store_true", help="only patch .import files")
     parser.add_argument("--only", nargs="*", help="build only these sets")
+    parser.add_argument("--materials", action="store_true", help="only patch the maps' and models' materials")
     parser.add_argument("--looks", action="store_true", help="only write the materials (sets already built)")
     args = parser.parse_args()
     if args.fix_imports:
         fix_imports()
         return
-    if not args.looks:
+    if args.materials:
+        patch_materials()
+        return
+    if not args.looks and not args.only:
         macro_noise()
-    for name, (asset, options) in SETS.items():
+    for name in (*SETS, *(n for n in RECIPES if n not in SETS)):
         if args.looks or (args.only and name not in args.only):
             continue
-        build_set(name, asset, options)
+        if name in RECIPES:
+            print(f"{name}: recipe")
+            build_recipe(name, TEXTURES / name)
+        else:
+            build_set(name, *SETS[name])
     for look in LOOKS.values():
-        if look.get("set") and look["set"] not in SETS:
+        if look.get("set") and look["set"] not in {**SETS, **RECIPES}:
             sys.exit(f"unknown set {look['set']}")
     for name, look in LOOKS.items():
         write_look(name, look)
+    patch_materials()
     print(f"wrote {len(LOOKS)} materials to {MATERIALS.relative_to(REPO)}")
 
 

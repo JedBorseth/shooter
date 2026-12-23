@@ -4,7 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_textures import fix_imports
+from build_textures import TEXTURES, fix_imports
+from surface_recipes import RECIPES
+from world_detail import surface_params
+
+MATERIALS = TEXTURES.parents[1] / "materials"
 
 
 class FixImportsTest(unittest.TestCase):
@@ -40,3 +44,32 @@ class FixImportsTest(unittest.TestCase):
             for name, (_, expected) in fixtures.items():
                 with self.subTest(name=name):
                     self.assertEqual((assets / name).read_text(), expected)
+
+
+class SurfaceParamsTest(unittest.TestCase):
+    def test_committed_materials_have_their_sets_parameters(self):
+        """A Blender build rewrites its materials without them; run
+        `build_textures.py --materials` after one."""
+        paths = [p for p in MATERIALS.glob("*/*.tres") if "shaders/world" in p.read_text()]
+        self.assertGreater(len(paths), 50)
+        for path in paths:
+            with self.subTest(material=str(path.relative_to(MATERIALS))):
+                text = path.read_text()
+                self.assertEqual(surface_params(text, path.parent.name, path.stem), text)
+
+    def test_a_chipped_set_marks_the_material(self):
+        text = (
+            '[ext_resource path="res://shaders/world.gdshader"]\n'
+            '[ext_resource path="res://assets/textures/corrugated/albedo.jpg"]\n'
+            "shader_parameter/metallic_scale = 1\n"
+        )
+        new = surface_params(text)
+        self.assertIn("shader_parameter/chips = 1\n", new)
+        self.assertIn("shader_parameter/metal_base = 1\n", new)
+        self.assertEqual(surface_params(new), new)
+
+    def test_every_recipe_is_built(self):
+        for name in RECIPES:
+            for file in ("albedo", "normal", "orm"):
+                with self.subTest(set=name, file=file):
+                    self.assertTrue((TEXTURES / name / f"{file}.jpg.import").exists())

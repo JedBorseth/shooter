@@ -34,6 +34,7 @@ sys.path.insert(0, str(repo / "tools"))
 import breakwater_checks as checks  # noqa: E402
 import breakwater_layout as L  # noqa: E402
 import prop_library  # noqa: E402
+import world_detail  # noqa: E402
 
 L.build()
 
@@ -282,6 +283,9 @@ node("Soundscape", "Soundscape", ".", {"outdoor": '"day"', "outdoor_db": f(-15.0
 node("Player", None, ".", {"position": vec(x0, 0.05, z0), "rotation": vec(0, -PI / 2, 0)}, instance="1_player")
 node("HUD", None, ".", instance="19_hud")
 node("PauseMenu", None, ".", {"player_path": 'NodePath("../Player")'}, instance="5_pause")
+
+# The mesh build wrote the map's materials: give them their sets' parameters.
+world_detail.apply_folder(repo / "godot/materials/breakwater")
 
 # --- Checks ----------------------------------------------------------------------
 HIDDEN = checks.run_all()
