@@ -4,7 +4,7 @@
 # ///
 """Builds the body's movement sounds from real recordings.
 
-What a jump, a landing, a mantle, a vault, and the weapon coming back up out
+What a jump, a mantle, a vault, and the weapon coming back up out
 of a sprint sound like, the way tools/build_gun_spaces.py builds a gun: real
 CC0 recordings, fetched and checked against pinned hashes, cut, layered and
 processed in code (EQ, compression, loudness). Nothing is synthesized.
@@ -12,7 +12,6 @@ processed in code (EQ, compression, loudness). Nothing is synthesized.
 Modern Call of Duty (Modern Warfare 2019 onward) is the reference:
 
 - a jump is a boot scuffing off the ground and the kit jostling, short;
-- a landing is the boots' weight and the kit coming down after them;
 - a mantle is two hands slapping onto the ledge, the body and boots
   scraping up over it, cloth, and kit;
 - a vault is one hand planted on the cover and the body swinging over it
@@ -80,12 +79,6 @@ SOURCES: dict[int, Source] = {
         "https://cdn.freesound.org/previews/558/558477_9250976-hq.ogg",
         "47da9ead3f88cb09aff6b104fac994fc27050e8671e5ad80a5460ce5c380a322",
     ),
-    614064: Source(
-        "magnuswaker",
-        "Bodyfall",
-        "https://cdn.freesound.org/previews/614/614064_11537497-hq.ogg",
-        "042b4622ef462471a9d8ba7f1f73f46ed4cd5b0e5808029f28ce6c3fc88861c9",
-    ),
     430599: Source(
         "Juandamb",
         "Hands on a wall",
@@ -150,16 +143,14 @@ class Sound:
 
 
 NOX = 558477  # boots: jump and land on rock, six takes
-DROP = 614064  # heavy boots dropped
 HANDS = 430599  # hands slapping a wall
 LEDGE = 812599  # climbing onto a concrete roof
 NYLON = 658410  # nylon jacket movement
 RATTLE = 719241  # a rifle moved and rattled
 HARDWARE = 393732  # AR-15 hardware and magazine handled
 
-# The push-off peaks and landings in the Nox_Sound sequence.
+# The push-off peaks in the Nox_Sound sequence.
 PUSH = (0.181, 1.698, 3.170, 4.689, 6.259, 7.601)
-LAND = (0.469, 2.002, 3.433, 4.961, 6.514, 7.883)
 # Clean single hand slaps.
 SLAPS = (0.638, 1.137, 5.204, 1.649, 0.104, 5.685)
 
@@ -170,16 +161,6 @@ def jump(i: int, rattle: float, cloth: float) -> tuple[Cut, ...]:
         Cut(NOX, p - 0.06, p + 0.2, 0.0, 0.0, hp=150),
         Cut(RATTLE, rattle - 0.005, rattle + 0.16, 0.05, -5.0, hp=300),
         Cut(NYLON, cloth, cloth + 0.24, 0.0, -9.0, hp=200, fade_out=0.12),
-    )
-
-
-def landing(i: int, weight: float, clank: float, rattle: float) -> tuple[Cut, ...]:
-    land = LAND[i]
-    return (
-        Cut(NOX, land - 0.005, land + 0.38, 0.0, 0.0, hp=50),
-        Cut(DROP, weight - 0.003, weight + 0.25, 0.0, -7.0, hp=45, lp=1_500),
-        Cut(HARDWARE, clank - 0.003, clank + 0.12, 0.012, -3.0, hp=400),
-        Cut(RATTLE, rattle - 0.005, rattle + 0.2, 0.05, -8.0, hp=300),
     )
 
 
@@ -221,18 +202,6 @@ SOUNDS: dict[str, Sound] = {
         ),
         lufs=-19.0,
     ),
-    "land": Sound(
-        "player/land",
-        (
-            landing(0, 0.023, 1.043, 4.010),
-            landing(1, 0.133, 5.008, 6.649),
-            landing(3, 0.023, 9.213, 12.280),
-            landing(5, 0.133, 16.683, 0.196),
-        ),
-        lufs=-18.0,
-        squash_db=-20.0,
-        ratio=4.0,
-    ),
     "mantle": Sound(
         "player/mantle",
         (
@@ -266,9 +235,6 @@ SOUNDS: dict[str, Sound] = {
         lufs=-19.0,
     ),
 }
-
-# Files a sound replaces (the old single landing).
-REPLACED = {"land": ("player/land.ogg",)}
 
 
 # --- Recordings ---------------------------------------------------------------
@@ -466,9 +432,6 @@ def build(cache: Path, originals: Path | None) -> None:
             if number.isdigit() and int(number) > len(takes):
                 old.unlink()
                 old.with_suffix(".ogg.import").unlink(missing_ok=True)
-        for rel in REPLACED.get(name, ()):
-            (AUDIO / rel).unlink(missing_ok=True)
-            (AUDIO / f"{rel}.import").unlink(missing_ok=True)
         for i, x in enumerate(takes, 1):
             write_ogg(folder / f"{stem}_{i}.ogg", x)
         print(f"  {sound.path}: {len(takes)} takes, {SOUNDS[name].lufs} LUFS")
@@ -486,8 +449,6 @@ def old_takes(folder: Path, path: str) -> list[np.ndarray]:
 
 # What the game played before a sound existed: a vault played the mantle.
 OLD_STANDIN = {"vault": "player/mantle"}
-# A jump's air time before its landing in the jump-and-land section, seconds.
-AIR = 0.55
 
 
 def preview(
@@ -498,8 +459,7 @@ def preview(
     only: list[str] | None = None,
 ) -> None:
     """For each sound, the old takes, a pause, then the new takes; every take
-    at the new sound's loudness so only the character differs. With both the
-    jump and the landing, then a jump and its landing together, old then new."""
+    at the new sound's loudness so only the character differs."""
     new = build_all(cache, originals)
     names = only or list(new)
     gap = np.zeros(int(0.45 * RATE))
@@ -520,19 +480,6 @@ def preview(
             if group:
                 clip.append(pause)
         print(f"  {name}: {len(olds)} old, {len(new[name])} new")
-    if "jump" in names and "land" in names:
-        for jumps, lands in (
-            (before("jump"), before("land")),
-            (new["jump"], new["land"]),
-        ):
-            for i in range(min(len(jumps), 3)):
-                j, land = at(jumps[i], "jump"), at(lands[i % len(lands)], "land")
-                pair = np.zeros(int(AIR * RATE) + len(land))
-                pair[: len(j)] += j
-                pair[int(AIR * RATE) :] += land
-                clip += [pair, gap]
-            clip.append(pause)
-        print("  jump and land: old, new")
     mix = np.concatenate(clip) * 10 ** (-3 / 20)
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "clip.wav"

@@ -45,7 +45,7 @@ const SITE_HIDE_DISTANCE := 3.0
 const MARKER_LIFT := 1.6
 ## The planted charge's lamp blinks this many times a second.
 const BLINK_RATE := 1.0
-## `tools/build_world_audio.py charge`; the explosion is `tools/sound_design/charge.scd`.
+## `tools/build_world_audio.py`; the explosion is `tools/sfx/blasts.py`.
 const BEEP_SOUND := preload("res://assets/audio/world/charge_beep.ogg")
 const EXPLOSION_SOUND := preload("res://assets/audio/world/charge_explosion.ogg")
 ## The same blast through a real room's impulse response, for a charge inside.
@@ -234,7 +234,7 @@ func _on_charge_changed() -> void:
 
 ## The charge's explosion for a blast at `point`: the indoor one inside an
 ## indoor reverb zone, by the rule the rest of the sound uses
-## (`acoustics::is_indoors_at`: the smallest zone around the point, and only
+## (`acoustics::place_at`: the smallest zone around the point, and only
 ## an enclosed one, not an outdoor reflection zone).
 static func explosion_at(tree: SceneTree, point: Vector3) -> AudioStream:
 	return EXPLOSION_INDOOR_SOUND if indoors_at(tree, point) else EXPLOSION_SOUND

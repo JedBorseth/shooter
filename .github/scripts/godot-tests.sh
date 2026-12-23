@@ -43,8 +43,9 @@ set -uo pipefail
 REALTIME=(join_server_test local_pause_test)
 # Real-time tests whose server takes a port from the test's process id
 # (30000 + pid % 20000) with no query port (--query-port -1), and that use
-# no fixed port.
-REALTIME_OWN_PORT=(net_test server_stall_test button_modes_test killcam_test lobby_switch_test)
+# no fixed port. A client starts a killcam by the wall clock, so a test that
+# waits one out belongs here too.
+REALTIME_OWN_PORT=(net_test server_stall_test button_modes_test killcam_test lobby_switch_test next_match_test)
 # Extra argument sets: a test listed here runs once per entry instead of once
 # with no arguments.
 declare -A RUNS=(

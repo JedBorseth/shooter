@@ -136,7 +136,7 @@ pub fn draw_set(weapon: WeaponId) -> String {
 
 /// Level of the handling sounds against the gun (whose own layers sit around
 /// -6 dB): present, as they are right at the ear, but well under a shot.
-const BASE_DB: f32 = -11.0;
+const BASE_DB: f32 = -9.0;
 
 /// The layers of each event.
 fn layers(event: &str) -> Vec<Layer> {

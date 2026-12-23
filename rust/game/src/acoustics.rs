@@ -366,6 +366,12 @@ pub struct ReverbZone {
     #[export(enum = (Auto = 0, SmallRoom = 1, Hall = 2))]
     #[init(val = 0)]
     space: i32,
+    /// What this place sounds like when nothing happens in it: a loop in
+    /// `assets/audio/ambience` (`town_tile`, `town_courtyard`) that plays while
+    /// the listener is here. Empty: the soundscape's indoor bed, or in an
+    /// outdoor zone only the outdoor one.
+    #[export]
+    bed: GString,
     base: Base<Node3D>,
 }
 
@@ -1244,10 +1250,13 @@ pub fn zone_at(tree: &Gd<SceneTree>, point: Vector3) -> Option<Gd<ReverbZone>> {
         .min_by(|a, b| a.bind().volume().total_cmp(&b.bind().volume()))
 }
 
-/// True if `point` lies inside an enclosed (indoor) reverb zone, ignoring
-/// outdoor reflection zones.
-pub fn is_indoors_at(tree: &Gd<SceneTree>, point: Vector3) -> bool {
-    zone_at(tree, point).is_some_and(|z| z.bind().is_indoor())
+/// Whether `point` is in an enclosed (indoor) reverb zone, and the room bed the
+/// zone around it names (often none; an outdoor zone can name one too).
+pub fn place_at(tree: &Gd<SceneTree>, point: Vector3) -> (bool, String) {
+    zone_at(tree, point).map_or_else(Default::default, |zone| {
+        let zone = zone.bind();
+        (zone.is_indoor(), zone.bed.to_string())
+    })
 }
 
 /// Turns the `DUCKS` down by `gunfire` and `focus` (0 to 1 each), with effects

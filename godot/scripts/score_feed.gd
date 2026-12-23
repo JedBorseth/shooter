@@ -63,6 +63,14 @@ const VIOLET := Color(0.74, 0.45, 1.0)
 const TEAL := Color(0.3, 0.9, 0.84)
 const SKY := Color(0.45, 0.78, 1.0)
 
+## A medal's chime: one for most, and bigger ones for kills in quick succession
+## and for a streak.
+const MEDAL_SOUND := preload("res://assets/audio/ui/medal.ogg")
+const MEDAL_SOUNDS := {
+	"multi": preload("res://assets/audio/ui/medal_multi.ogg"),
+	"streak": preload("res://assets/audio/ui/medal_streak.ogg"),
+}
+
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
@@ -157,8 +165,8 @@ func _add_medal(label: String, points: int) -> void:
 		_medals.append(entry)
 	while _medals.size() > MAX_MEDALS:
 		_medals.remove_at(0)
-	if _chime.stream != null:
-		_chime.play()
+	_chime.stream = MEDAL_SOUNDS.get(_family(label), MEDAL_SOUND)
+	_chime.play()
 
 
 ## Medals on screen, including any just arrived (for tests).

@@ -22,7 +22,6 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const GroundMark := preload("res://scripts/net/ground_mark.gd")
 const MatchState := preload("res://scripts/net/match_state.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
-const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
 const CONTESTED := Color("ffd34d")
 const NEUTRAL := UiTheme.TEXT
 ## How high over a flag's floor its marker floats, in metres.
@@ -44,7 +43,6 @@ var _last_swapped := false
 
 var _layer: CanvasLayer
 var _overlay: Control
-var _sound: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -57,11 +55,6 @@ func _ready() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.draw.connect(_draw_overlay)
 	_layer.add_child(_overlay)
-	_sound = AudioStreamPlayer.new()
-	_sound.stream = CALL_SOUND
-	_sound.volume_db = -9.0
-	_sound.bus = &"UI"
-	add_child(_sound)
 	_set_shown(false)
 
 
@@ -172,23 +165,20 @@ func _announce(info: Dictionary) -> void:
 			if now == "ally":
 				_say(&"flag_captured", "WE TOOK %s" % letter, letter, "ours")
 			elif now == "enemy":
-				_say(&"flag_taken", "ENEMY TOOK %s" % letter, letter, "theirs", 0.85)
+				_say(&"flag_taken", "ENEMY TOOK %s" % letter, letter, "theirs")
 			elif was == "ally":
-				_say(&"flag_lost", "WE LOST %s" % letter, letter, "theirs", 0.85)
+				_say(&"flag_lost", "WE LOST %s" % letter, letter, "theirs")
 			else:
 				_say(&"flag_neutral", "%s NEUTRALISED" % letter, letter, "ours")
 	_last_owners = owners
 	_last_swapped = info.swapped
 
 
-func _say(event: StringName, text: String, letter: String, side: String, pitch := 1.0) -> void:
+func _say(event: StringName, text: String, letter: String, side: String) -> void:
 	calls.append(text)
 	var match_calls := MatchCalls.of(self)
 	if match_calls != null:
 		match_calls.say(event, text, "", side, {"letter": letter})
-	_sound.pitch_scale = pitch
-	if _sound.is_inside_tree():
-		_sound.play()
 
 
 # --- The overlay ----------------------------------------------------------------

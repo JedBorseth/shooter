@@ -19,7 +19,6 @@ const OptionText := preload("res://scripts/ui/option_text.gd")
 const BindCells := preload("res://scripts/ui/bind_cells.gd")
 const KeyNames := preload("res://scripts/ui/key_names.gd")
 const PadMap := preload("res://scripts/ui/pad_map.gd")
-const MenuSounds := preload("res://scripts/ui/menu_sounds.gd")
 
 const PAUSE_ACTION := &"pause"
 const TAB_NAMES: Array[String] = ["Controls", "Keybinds", "Graphics", "Audio", "General"]
@@ -75,7 +74,6 @@ var _choices: Dictionary[StringName, OptionButton] = {}
 var _scale_option: OptionButton
 ## The rows a section is building into, while `_build_settings` runs.
 var _collect: Array[OptionRow] = []
-var _sounds: MenuSounds
 var _owns_pause := false
 var _footer: HBoxContainer
 var _select_prompt: Control
@@ -102,10 +100,6 @@ func _ready() -> void:
 	_player = _find_player()
 	_build_settings()
 	_build_footer()
-	_sounds = MenuSounds.new()
-	_sounds.name = "Sounds"
-	add_child(_sounds)
-	_sounds.attach(_root, _sliders.values())
 
 	_resume_button.pressed.connect(close)
 	_settings_button.pressed.connect(_show_settings)
@@ -419,9 +413,7 @@ func _quit() -> void:
 
 
 func _focus(control: Control) -> void:
-	_sounds.quiet = true
 	control.grab_focus()
-	_sounds.quiet = false
 
 
 ## The mouse moved onto an item or row: it takes the focus, unless a binding

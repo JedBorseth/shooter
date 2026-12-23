@@ -1,5 +1,6 @@
 # What close.scd is made of, and how each of its sets is finished.
 # tools/build_sound_design.py says what every field means.
+# The sets it used to finish that are not below are made by tools/build_sfx.py now.
 
 [sources.grenade]
 id = 876008
@@ -232,45 +233,10 @@ title = "Cloth_And_Shoes_On_Concrete_21"
 file = "778501_8927049"
 sha256 = "669c344296fa5cc97de97c6262ee6011a3c7d3037bae3fc6dbab2f12db37a27d"
 
-[sets.pin]
-path = "foley/pin"
-lufs = -29.0
-longest = 0.36
-
 [sets.spoon]
 path = "foley/spoon"
 lufs = -24.0
 longest = 0.45
-
-[sets.bounce]
-path = "equipment/bounce"
-lufs = -21.0
-longest = 0.3
-
-[sets.frag_close]
-path = "equipment/frag_close"
-lufs = -15.0
-longest = 2.6
-fade = 0.5
-play_db = 0.0
-gap = 1.6
-was = "ambience/explosion_far"
-
-[sets.frag_indoor]
-path = "equipment/frag_indoor"
-lufs = -15.0
-longest = 2.6
-fade = 0.5
-play_db = 0.0
-gap = 1.6
-was = "ambience/explosion_far"
-
-[sets.metal]
-path = "footsteps/metal"
-lufs = -24.0
-longest = 0.5
-fade = 0.06
-gap = 0.31
 
 [sets.breath_in]
 path = "player/breath_in"

@@ -46,6 +46,8 @@ from recorded_audio import AUDIO, RATE  # noqa: E402
 
 CACHE = Path.home() / ".cache/shooter-harbour-audio"
 AMBIENCE = AUDIO / "ambience"
+# A step in a puddle, as loud as the game's other steps from 1 to 8 kHz.
+WATER_LUFS = -20.0
 #: FSD50K's copy on Hugging Face, at one revision.
 FSD50K = (
     "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/"
@@ -669,9 +671,9 @@ def build_one(name: str) -> str:
         ra.write_ogg(AMBIENCE / f"{name}.ogg", ra.limit(ra.at_lufs(x - x.mean(axis=0), lufs), -3.0))
         return f"  {name}: {len(x) / RATE:.0f} s"
     if name == "water":
-        # At the loudness of the other surfaces' steps.
+        # Level with the other surfaces' steps where steps are heard (1 to 8 kHz).
         for i, x in enumerate(puddle_steps(), 1):
-            ra.write_ogg(AUDIO / f"footsteps/water_{i}.ogg", ra.limit(ra.at_lufs(x, -24.0), -2.0))
+            ra.write_ogg(AUDIO / f"footsteps/water_{i}.ogg", ra.limit(ra.at_lufs(x, WATER_LUFS), -2.0))
         return "  footsteps/water: 8 takes"
     make, lufs = ONE_SHOTS[name]
     takes = make()

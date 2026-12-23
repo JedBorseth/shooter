@@ -2,41 +2,19 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "pyloudnorm>=0.1.1"]
 # ///
-"""Builds player feedback and match stings.
+"""Synthesizes the beep of Search and Destroy's charge.
 
-Footsteps, the kit and cloth under them, being hit, and rounds into a body
-are built from real recordings by tools/build_steps_and_hits.py.
+One short electronic chirp, ``audio/world/charge_beep.ogg``; the client repeats it
+faster as the fuse runs down. Every other sound of the match, its stings, and
+the hit and kill markers are made by ``tools/build_sfx.py``.
 
-The map's background, its gusts and creaks are recordings
-(``tools/sound_design/beds.scd`` and ``weather.scd``).
+    uv run tools/build_world_audio.py
 
-    uv run tools/build_world_audio.py player
-    uv run tools/build_world_audio.py stings
-    uv run tools/build_world_audio.py mode-stings
-    uv run tools/build_world_audio.py charge
-
-``player`` synthesizes the feedback sounds, seeded: hit, headshot, and kill
-markers (a dry tick, a struck-helmet ring, a thump and short ding). The body's
-own sounds are real recordings (tools/build_movement_audio.py,
-``tools/sound_design``).
-
-``stings`` synthesizes the match stings (start, win, loss, draw, round start,
-round win and loss, the time warning, the hardpoint call: drums, a riser, and
-brass-like chords that open as they swell).
-
-``charge`` synthesizes the sounds of Search and Destroy's charge before it goes
-off: its beep (one short electronic chirp; the client repeats it faster as the
-fuse runs down) and the planted sting (a defuse ends the round, so the round's
-sting covers it). It writes only those files. The explosion is recorded
-(``tools/sound_design/charge.scd``).
-
-Then run
-``godot --headless --path godot --import`` to import the new files.
+Then run ``godot --headless --path godot --import`` to import it.
 """
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import numpy as np
@@ -45,22 +23,8 @@ from scipy import signal
 
 REPO = Path(__file__).resolve().parent.parent
 AUDIO = REPO / "godot/assets/audio"
+WORLD = AUDIO / "world"
 RATE = 48_000
-
-
-# --- Shaping ------------------------------------------------------------------
-
-
-def env_decay(n: int, tau: float, rate: int = RATE) -> np.ndarray:
-    return np.exp(-np.arange(n) / (tau * rate))
-
-
-def bandpass(x: np.ndarray, lo: float, hi: float, order: int = 2, rate: int = RATE) -> np.ndarray:
-    return signal.sosfilt(signal.butter(order, (lo, hi), "band", fs=rate, output="sos"), x)
-
-
-def lowpass(x: np.ndarray, hz: float, order: int = 2, rate: int = RATE) -> np.ndarray:
-    return signal.sosfilt(signal.butter(order, hz, "low", fs=rate, output="sos"), x)
 
 
 def highpass(x: np.ndarray, hz: float, order: int = 2, rate: int = RATE) -> np.ndarray:
@@ -71,209 +35,9 @@ def normalized(x: np.ndarray, peak: float) -> np.ndarray:
     return x / (np.abs(x).max() + 1e-12) * peak
 
 
-def modal(rng: np.random.Generator, n: int, freqs: list[float], tau: float) -> np.ndarray:
-    t = np.arange(n) / RATE
-    out = np.zeros(n)
-    for i, f in enumerate(freqs):
-        out += (
-            np.sin(2 * np.pi * f * rng.uniform(0.97, 1.03) * t + rng.uniform(0, 6.3))
-            * env_decay(n, tau / (1 + 0.4 * i))
-            / (1 + i)
-        )
-    return out
-
-
 def write_ogg(path: Path, x: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(path, np.clip(x, -1, 1).astype(np.float32), RATE, format="OGG", subtype="VORBIS")
-
-
-# --- Feedback: hits and kills --------------------------
-
-UI = AUDIO / "ui"
-WORLD = AUDIO / "world"
-
-
-def sine_sweep(n: int, f0: float, f1: float, tau: float) -> np.ndarray:
-    """A tone gliding from f0 toward f1 with time constant tau."""
-    t = np.arange(n) / RATE
-    f = f1 + (f0 - f1) * np.exp(-t / tau)
-    return np.sin(2 * np.pi * np.cumsum(f) / RATE)
-
-
-def tick_click(rng: np.random.Generator, n: int, hz: float, tau: float) -> np.ndarray:
-    """A dry, hard click: a short burst of noise around `hz`."""
-    return bandpass(rng.standard_normal(n), hz * 0.6, min(hz * 1.6, 20_000)) * env_decay(n, tau)
-
-
-def hit_marker(rng: np.random.Generator) -> np.ndarray:
-    """A hit landing: a dry plastic-metal tick over a short low knock."""
-    n = int(0.14 * RATE)
-    tick = tick_click(rng, n, rng.uniform(4_200, 4_800), 0.004)
-    knock = sine_sweep(n, 260, 180, 0.01) * env_decay(n, 0.025)
-    out = normalized(tick, 1) + 0.55 * normalized(knock, 1)
-    fade = int(0.03 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.8)
-
-
-def head_marker(rng: np.random.Generator) -> np.ndarray:
-    """A headshot: the tick, brighter, with a short hard ring (a struck
-    helmet), so it reads apart from a body hit without a chime."""
-    n = int(0.25 * RATE)
-    base = hit_marker(rng)
-    ring = modal(rng, n, [rng.uniform(3_000, 3_300), rng.uniform(5_000, 5_300), 7_400], 0.06)
-    out = np.zeros(n)
-    out[: len(base)] += base
-    out += 0.45 * normalized(ring, 1)
-    fade = int(0.04 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.85)
-
-
-def kill_marker(rng: np.random.Generator) -> np.ndarray:
-    """A kill: the tick, a low thump under it, and a short metallic ding
-    whose partials (1.2, 2.7, 4.1 kHz) die in a tenth of a second."""
-    n = int(0.42 * RATE)
-    base = hit_marker(rng)
-    thump = sine_sweep(n, 120, 72, 0.03) * env_decay(n, 0.07)
-    ding = modal(rng, n, [1_200, 2_700, 4_100], 0.12)
-    ding[: int(0.012 * RATE)] *= np.linspace(0, 1, int(0.012 * RATE))
-    out = np.zeros(n)
-    out[: len(base)] += base
-    out += 0.8 * normalized(thump, 1)
-    d = int(0.008 * RATE)
-    out[d:] += 0.5 * normalized(ding, 1)[: n - d]
-    fade = int(0.05 * RATE)
-    out[-fade:] *= np.linspace(1, 0, fade)
-    return normalized(out, 0.9)
-
-
-def write_wav(path: Path, x: np.ndarray) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, np.clip(x, -1, 1).astype(np.float32), RATE, subtype="PCM_16")
-
-
-def player() -> None:
-    """Hit, headshot, and kill markers (audio/ui/). The heartbeat and death are
-    recordings (build_sound_design.py)."""
-    makers = (("hit", hit_marker, 4), ("hit_head", head_marker, 3), ("kill", kill_marker, 3))
-    for name, make, takes in makers:
-        for i in range(1, takes + 1):
-            rng = np.random.default_rng(sum(map(ord, name)) * 101 + i)
-            write_wav(UI / f"{name}_{i}.wav", make(rng))
-        print(f"  {UI.relative_to(REPO)}/{name}: {takes}")
-
-
-# --- Match stings ------------------------------------------------------------
-
-
-def brass(t: np.ndarray, freqs: list[float], attack: float, release: float, bright: float) -> np.ndarray:
-    """A brass-like chord: detuned saws through a low-pass that opens with the
-    swell, so it blooms rather than buzzes."""
-    n = len(t)
-    x = np.zeros(n)
-    for f in freqs:
-        for detune in (0.997, 1.0, 1.004):
-            x += signal.sawtooth(2 * np.pi * f * detune * t + np.random.default_rng(int(f)).uniform(0, 6))
-    swell = np.minimum(t / attack, 1.0) ** 2 * np.exp(-np.maximum(t - attack, 0) / release)
-    # A time-varying low-pass, approximated by blending a dark and a bright copy.
-    dark = lowpass(x, 400)
-    light = lowpass(x, bright)
-    return (dark + (light - dark) * swell) * swell
-
-
-def drum_hit(t: np.ndarray, hz: float, decay: float) -> np.ndarray:
-    """A big low drum: a falling sine with a noise skin."""
-    n = len(t)
-    f = hz * (1 + 1.5 * np.exp(-t / 0.02))
-    body = np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-t / decay)
-    skin = lowpass(np.random.default_rng(int(hz * 10)).standard_normal(n), 1_500) * np.exp(-t / 0.03)
-    return body + 0.4 * skin
-
-
-def riser(t: np.ndarray, length: float) -> np.ndarray:
-    """Filtered noise rising into the hit."""
-    n = len(t)
-    noise = np.random.default_rng(int(length * 1000)).standard_normal(n)
-    shape = np.clip(t / length, 0, 1) ** 3 * (t < length)
-    return bandpass(noise, 300, 6_000) * shape
-
-
-def sting(kind: str) -> np.ndarray:
-    seconds = {
-        "match_start": 3.2,
-        "win": 3.6,
-        "loss": 3.6,
-        "draw": 3.0,
-        "round_start": 1.8,
-        "round_win": 2.2,
-        "round_loss": 2.2,
-        "time_warning": 1.1,
-        "hardpoint_call": 0.7,
-        "halftime": 1.9,
-    }[kind]
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    x = np.zeros(n)
-
-    def at(sound: np.ndarray, start: float, gain: float = 1.0) -> None:
-        a = int(start * RATE)
-        x[a:] += gain * sound[: n - a]
-
-    def tt(start: float) -> np.ndarray:
-        return np.maximum(t - start, 0)
-
-    if kind == "match_start":
-        # A riser into two drum hits and a low brass chord with a ringing bell.
-        at(riser(t, 0.9), 0.0, 0.3)
-        at(drum_hit(t, 55, 0.5), 0.9)
-        at(drum_hit(t, 49, 0.6), 1.25, 0.9)
-        at(brass(t, [73.4, 110.0, 146.8, 220.0], 0.25, 1.2, 2_500), 0.9, 0.35)
-        at(modal(np.random.default_rng(1), n, [440, 1_046, 1_580], 0.8), 0.9, 0.15)
-    elif kind in ("win", "round_win"):
-        short = kind == "round_win"
-        at(drum_hit(t, 55, 0.5), 0.0)
-        # D major, rising a fourth: a resolved, open chord.
-        at(brass(t, [73.4, 146.8, 185.0, 220.0], 0.3, 0.9 if short else 1.4, 3_000), 0.0, 0.4)
-        at(brass(t, [98.0, 196.0, 246.9, 293.7], 0.35, 0.8 if short else 1.5, 3_500), 0.45 if short else 0.7, 0.35)
-    elif kind in ("loss", "round_loss"):
-        short = kind == "round_loss"
-        at(drum_hit(t, 46, 0.7), 0.0)
-        # D minor, falling: dark and heavy.
-        at(brass(t, [73.4, 146.8, 174.6, 220.0], 0.35, 1.0 if short else 1.6, 1_600), 0.0, 0.4)
-        at(brass(t, [65.4, 130.8, 155.6, 196.0], 0.4, 0.9 if short else 1.6, 1_300), 0.5 if short else 0.8, 0.35)
-    elif kind == "draw":
-        at(drum_hit(t, 50, 0.5), 0.0)
-        at(brass(t, [73.4, 146.8, 196.0, 220.0], 0.35, 1.3, 2_200), 0.0, 0.4)
-    elif kind == "round_start":
-        at(riser(t, 0.5), 0.0, 0.3)
-        at(drum_hit(t, 52, 0.45), 0.5)
-        at(brass(t, [73.4, 110.0, 146.8], 0.2, 0.7, 2_200), 0.5, 0.3)
-    elif kind == "time_warning":
-        # Two short radio-style pulses over a low thud: time is short.
-        for k in range(2):
-            gate = np.clip(np.minimum(t / 0.004, (0.12 - t) / 0.01), 0, 1)
-            beep = np.sin(2 * np.pi * 1_320 * t) * gate
-            at(beep, 0.25 * k, 0.35)
-        at(drum_hit(t, 60, 0.25), 0.0, 0.6)
-    elif kind == "hardpoint_call":
-        for k, f in enumerate((990, 1_320)):
-            gate = np.clip(np.minimum(t / 0.003, (0.09 - t) / 0.008), 0, 1)
-            chirp = np.sin(2 * np.pi * f * t) * gate * np.exp(-t / 0.08)
-            at(chirp, 0.11 * k, 0.5)
-        at(bandpass(np.random.default_rng(3).standard_normal(n), 1_000, 4_000) * np.exp(-t / 0.01), 0.0, 0.2)
-    elif kind == "halftime":
-        # Halftime: two drum hits under a held open fifth, neither won nor
-        # lost.
-        at(drum_hit(t, 52, 0.45), 0.0)
-        at(brass(t, [73.4, 110.0, 146.8, 220.0], 0.2, 0.9, 2_600), 0.0, 0.38)
-        at(drum_hit(t, 49, 0.5), 0.55, 0.85)
-        at(modal(np.random.default_rng(5), n, [587, 880, 1_318], 0.6), 0.55, 0.1)
-    fade = int(0.08 * RATE)
-    x[-fade:] *= np.linspace(1, 0, fade)
-    stereo = np.stack([x, np.roll(x, int(0.0007 * RATE))], axis=1)
-    return normalized(stereo, 0.8)
 
 
 def charge_beep() -> np.ndarray:
@@ -287,84 +51,9 @@ def charge_beep() -> np.ndarray:
     return normalized(tone + 0.3 * click, 0.7)
 
 
-def charge_sting(kind: str) -> np.ndarray:
-    """Planted: two low drum hits under a tense, unresolved brass cluster
-    with the charge's beep on top. The beep is the part a firefight does not
-    cover, so its level decides how clearly the sting is heard."""
-    seconds = {"charge_planted": 2.2}[kind]
-    n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    x = np.zeros(n)
-
-    def at(sound: np.ndarray, start: float, gain: float = 1.0) -> None:
-        a = int(start * RATE)
-        x[a:] += gain * sound[: n - a]
-
-    if kind == "charge_planted":
-        at(drum_hit(t, 48, 0.45), 0.0)
-        at(drum_hit(t, 44, 0.6), 0.32, 0.9)
-        # D, E flat and A: a clash that wants to move.
-        at(brass(t, [73.4, 77.8, 110.0, 155.6], 0.25, 0.9, 1_800), 0.0, 0.35)
-        beep = np.zeros(n)
-        b = charge_beep()
-        beep[: len(b)] = b
-        at(beep, 0.05, 0.55)
-        at(beep, 0.37, 0.55)
-    fade = int(0.08 * RATE)
-    x[-fade:] *= np.linspace(1, 0, fade)
-    stereo = np.stack([x, np.roll(x, int(0.0007 * RATE))], axis=1)
-    return normalized(stereo, 0.8)
-
-
-def charge_audio() -> None:
-    """Search and Destroy's charge: the audio/ui/charge_planted.ogg sting,
-    and audio/world/charge_beep.ogg. Its explosion is recorded
-    (tools/sound_design/charge.scd)."""
-    write_ogg(UI / "charge_planted.ogg", charge_sting("charge_planted"))
+def main() -> None:
     WORLD.mkdir(parents=True, exist_ok=True)
     write_ogg(WORLD / "charge_beep.ogg", charge_beep())
-    print("  audio/ui: charge sting; audio/world: charge beep")
-
-
-def stings() -> None:
-    """Match stings in audio/ui/."""
-    for kind in (
-        "match_start",
-        "win",
-        "loss",
-        "draw",
-        "round_start",
-        "round_win",
-        "round_loss",
-        "time_warning",
-        "hardpoint_call",
-    ):
-        write_ogg(UI / f"{kind}.ogg", sting(kind))
-    print("  audio/ui: match stings")
-
-def mode_stings() -> None:
-    """The halftime sting, in audio/ui/ (only this, so the older stings are
-    not rewritten)."""
-    write_ogg(UI / "halftime.ogg", sting("halftime"))
-    print("  audio/ui: mode stings")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("player", help="hit, headshot, and kill markers")
-    sub.add_parser("stings", help="match stings")
-    sub.add_parser("mode-stings", help="halftime sting")
-    sub.add_parser("charge", help="Search and Destroy's charge: beep, explosion, stings")
-    args = parser.parse_args()
-    if args.command == "player":
-        player()
-    elif args.command == "stings":
-        stings()
-    elif args.command == "mode-stings":
-        mode_stings()
-    else:
-        charge_audio()
 
 
 if __name__ == "__main__":

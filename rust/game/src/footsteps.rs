@@ -77,18 +77,19 @@ pub const LAND_RANGE: f32 = 32.0;
 /// The local player's own landings, slides, jumps, and climbs, against
 /// someone else's at the same spot (dB).
 pub const OWN_BODY_DB: f32 = -8.0;
-/// A slide's scrape. The sample is a loud broadband scrape, so it plays
-/// well below full level.
+/// A slide's scrape: long and dirty, so it plays below a step's level or it
+/// would bury the steps that follow it.
 pub const SLIDE_RANGE: f32 = 28.0;
-pub const SLIDE_DB: f32 = -9.0;
+pub const SLIDE_DB: f32 = -3.0;
 /// Climbing over a ledge.
 pub const MANTLE_RANGE: f32 = 20.0;
 /// A reload, a bolt worked, or a weapon drawn: close enough to push someone
 /// whose hands are busy.
 pub const RELOAD_RANGE: f32 = 16.0;
 /// The level (dB) of another player's reload and bolt, and of their draw
-/// (cloth and a sling, a quieter recording).
-const HANDLING_DB: f32 = -4.0;
+/// (cloth and a sling, a quieter recording). A reload is a set of hard clacks:
+/// this keeps it no louder than the same player's steps.
+const HANDLING_DB: f32 = -10.0;
 const DRAW_DB: f32 = -2.0;
 /// Where a player's hands are above their feet.
 const HANDS: Vector3 = Vector3::new(0.0, 1.2, 0.0);

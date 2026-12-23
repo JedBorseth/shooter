@@ -4,6 +4,11 @@ extends RefCounted
 ## them: they are held until `done`. Godot keeps what it read, and leaks a
 ## little, for a request nobody collects, so whoever asked calls `done` when
 ## it leaves the tree too.
+##
+## Without a display it reads on the spot: the headless renderer hands out
+## material and mesh ids with no lock (Godot 4.7, `servers/rendering/dummy`), so
+## two threads making them at once now and then lose one, which a test counts
+## as a leak.
 
 var _asked: PackedStringArray = []
 var _held: Array[Resource] = []
@@ -12,6 +17,9 @@ var _held: Array[Resource] = []
 func ask(paths: PackedStringArray) -> void:
 	for path in paths:
 		if path in _asked or not ResourceLoader.exists(path):
+			continue
+		if DisplayServer.get_name() == "headless":
+			_held.append(load(path))
 			continue
 		if ResourceLoader.load_threaded_request(path) == OK:
 			_asked.append(path)

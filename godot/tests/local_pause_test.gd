@@ -59,16 +59,16 @@ func _run() -> void:
 	await process_frame
 	_check(net.is_online(), "Leave Match asks before it leaves")
 	(menu.get_node("%Confirm").get("yes_button") as Button).pressed.emit()
-	var sounds := root.get_children().filter(
-		func(n: Node) -> bool: return n is AudioStreamPlayer and n.playing
-	)
-	_check(sounds.size() == 1, "Leave Match's confirm sound outlives its menu")
 	await process_frame
 	await process_frame
 	_check(
 		not paused and not net.is_online() and not net.is_local_match(),
 		"leave while paused cleans up and resumes menus"
 	)
+	# Played by the autoload, so leaving, which frees the menu, does not cut it.
+	# Whether it still sounds depends on how long leaving took.
+	var menu_sounds := root.get_node("MenuSounds")
+	_check(menu_sounds.get("played").back() == &"click", "Leave Match's confirm clicks")
 	_check(not FileAccess.file_exists(path), "leave removes the private pause flag")
 	await _server_outlives_no_one(net)
 	_finish()
