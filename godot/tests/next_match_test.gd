@@ -103,10 +103,11 @@ func _typing_is_no_vote() -> void:
 	await _seconds(0.5)
 	_check(_phase() == "ended" and _votes() == 0, "a space typed in chat asks for nothing")
 	hud.call(&"_close_chat")
-	var left := _left()
+	# The server lets the final killcam's time run out first.
+	var replay := maxf(_left() - RESULTS, 0.0)
 	await _press(&"jump")
-	await _until(func() -> bool: return _phase() == "countdown", 1.5)
-	_check(_phase() == "countdown" and left > 1.5, "jump asks once the chat is shut")
+	await _until(func() -> bool: return _phase() == "countdown", replay + 1.5)
+	_check(_phase() == "countdown", "jump asks once the chat is shut")
 	hud.queue_free()
 
 
