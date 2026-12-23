@@ -177,10 +177,18 @@ func _feet_on_a_step() -> void:
 	var rig := SOLDIER.instantiate() as SoldierRig
 	root.add_child(rig)
 	rig.position = Vector3(0, 0.18, 0)
+	# A second soldier on flat ground, clear of the step, gives the standing
+	# hip height that the stepped one is measured against.
+	var flat := SOLDIER.instantiate() as SoldierRig
+	root.add_child(flat)
+	flat.position = Vector3(3, 0, 0)
 	var still := {"weapon": "m4"}
 	for i in 60:
 		rig.drive(still, DT)
+		flat.drive(still, DT)
 		await process_frame
+	var standing := (await _posed(flat, "Hips", still)).y
+	flat.queue_free()
 	var left := await _posed(rig, "LeftFoot", still)
 	var right := await _posed(rig, "RightFoot", still)
 	# The animation's ankles stand about 8 cm over the soles.
@@ -195,8 +203,8 @@ func _feet_on_a_step() -> void:
 	_check(toe.y < 0.07, "the toe reaches down to the lower ground (ball %.3f)" % toe.y)
 	var hips := await _posed(rig, "Hips", still)
 	_check(
-		hips.y > 0.18 + 0.87 - 0.095,
-		"the hips drop no more than 9 cm for it (%.3f)" % (hips.y - 0.18)
+		hips.y - 0.18 > standing - 0.095,
+		"the hips drop no more than 9 cm for it (%.3f from %.3f)" % [hips.y - 0.18, standing]
 	)
 	rig.queue_free()
 	step.queue_free()

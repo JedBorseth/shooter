@@ -37,14 +37,14 @@ impl Team {
 }
 
 /// Every role, in the order the build tool numbers them (at most 16).
-pub const ROLES: [&str; 13] = [
+pub const ROLES: [&str; 14] = [
     "skin", "uniform", "gloves", "pants", "boots", "mask", "helmet", "visor", "vest", "webbing",
-    "accent", "eyes", "metal",
+    "accent", "eyes", "metal", "scarf",
 ];
 
 /// Roles whose albedo is shading detail, coloured per team.
-const TINTED: [&str; 9] = [
-    "uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent",
+const TINTED: [&str; 10] = [
+    "uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent", "scarf",
 ];
 
 /// A character mesh and its texture atlas. The model's material is named
@@ -84,15 +84,16 @@ pub fn colour(team: Team, role: &str) -> Color {
     let rgb = |r, g, b| Color::from_rgb(r, g, b);
     match (team, role) {
         // Allies: tan combat shirt and trousers, a darker coyote carrier and
-        // ranger-green webbing, so the kit reads apart from the shirt.
-        (Team::Allies, "uniform") => rgb(0.6, 0.53, 0.4),
-        (Team::Allies, "pants") => rgb(0.5, 0.45, 0.34),
+        // olive-drab webbing, so the kit reads apart from the shirt.
+        (Team::Allies, "uniform") => rgb(0.58, 0.512, 0.386),
+        (Team::Allies, "pants") => rgb(0.51, 0.46, 0.345),
         (Team::Allies, "gloves") => rgb(0.24, 0.21, 0.17),
         (Team::Allies, "boots") => rgb(0.46, 0.38, 0.28),
-        (Team::Allies, "mask") => rgb(0.5, 0.46, 0.36),
+        (Team::Allies, "mask") => rgb(0.41, 0.375, 0.285),
+        (Team::Allies, "scarf") => rgb(0.53, 0.47, 0.34),
         (Team::Allies, "helmet") => rgb(0.52, 0.46, 0.34),
-        (Team::Allies, "vest") => rgb(0.43, 0.375, 0.27),
-        (Team::Allies, "webbing") => rgb(0.34, 0.355, 0.265),
+        (Team::Allies, "vest") => rgb(0.47, 0.41, 0.3),
+        (Team::Allies, "webbing") => rgb(0.43, 0.4, 0.29),
         (Team::Allies, "accent") => rgb(0.16, 0.56, 1.0),
         // Enemies: charcoal shirt and trousers, near-black kit, and a lighter
         // helmet so the head reads apart from the body.
@@ -101,6 +102,7 @@ pub fn colour(team: Team, role: &str) -> Color {
         (Team::Enemies, "gloves") => rgb(0.17, 0.17, 0.17),
         (Team::Enemies, "boots") => rgb(0.165, 0.155, 0.145),
         (Team::Enemies, "mask") => rgb(0.2, 0.2, 0.21),
+        (Team::Enemies, "scarf") => rgb(0.235, 0.23, 0.225),
         (Team::Enemies, "helmet") => rgb(0.225, 0.235, 0.225),
         (Team::Enemies, "vest") => rgb(0.175, 0.18, 0.185),
         (Team::Enemies, "webbing") => rgb(0.19, 0.195, 0.2),
@@ -264,6 +266,13 @@ pub fn material_for(name: &str, team: Team, viewmodel: bool) -> Option<Gd<Shader
 const SKIN_DETAIL: &str = "res://assets/characters/skin_detail.png";
 const SKIN_DETAIL_SCALE: f32 = 30.0;
 
+/// The tiling cloth micro-detail (tools/build_cloth_detail.py) and how many of
+/// its tiles fit across the soldier atlas: its cloth is packed at about 3 m
+/// per atlas unit, so 34 lay each 6 cm tile over 9 cm, half again life size,
+/// so the weave still breaks up the light at two or three metres.
+const CLOTH_DETAIL: &str = "res://assets/characters/cloth_detail.png";
+const CLOTH_DETAIL_SCALE: f32 = 34.0;
+
 /// How deep the first-person arms' normal map is drawn (1 is as baked).
 const ARMS_NORMAL_STRENGTH: f32 = 2.2;
 
@@ -325,6 +334,12 @@ fn build_character(team: Team, kit: Kit, viewmodel: bool) -> Gd<ShaderMaterial> 
     {
         m.set_shader_parameter("skin_detail", &detail.to_variant());
         m.set_shader_parameter("skin_detail_scale", &SKIN_DETAIL_SCALE.to_variant());
+    }
+    if kit == Kit::Soldier
+        && let Ok(detail) = try_load::<Texture2D>(CLOTH_DETAIL)
+    {
+        m.set_shader_parameter("cloth_detail", &detail.to_variant());
+        m.set_shader_parameter("cloth_detail_scale", &CLOTH_DETAIL_SCALE.to_variant());
     }
     let dir = kit.dir();
     for (param, map) in [

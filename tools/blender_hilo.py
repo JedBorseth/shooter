@@ -1222,9 +1222,7 @@ def contact_shadow(pairs: list, lows: list, highs: list, size: int, ao_samples: 
     for k, (lo, hi) in enumerate(chosen):
         for other in highs:
             other.hide_render = other is not hi
-        for other in lows:
-            other.visible_camera = other.visible_diffuse = other.visible_glossy = other is not lo
-            other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = other is not lo
+        show_only(lo, lows)
         for o in bpy.context.selected_objects:
             o.select_set(False)
         lo.select_set(True)
@@ -1246,6 +1244,65 @@ def contact_shadow(pairs: list, lows: list, highs: list, size: int, ao_samples: 
     log(f"contact shadow baked on {', '.join(lo.name for lo, _ in chosen)}")
 
 
+def batched(pairs: list) -> tuple[list, list]:
+    """The kit's many small pieces joined into a few pairs, so the bake runs
+    a dozen times and not a hundred. Pieces share a batch only when they stand
+    further apart than any bake ray reaches, so none picks up its neighbour's
+    detail. Returns (pairs to bake, joined objects to delete after)."""
+    out, batches = [], []
+    for lo, hi in pairs:
+        if hi.get("kind") != "gear":
+            out.append((lo, hi))
+            continue
+        co = np.vstack([coords(lo), coords(hi)])
+        box = (co.min(axis=0), co.max(axis=0))
+        gap = 2.0 * max(hi.get("cage", 0.0018), 0.004) + hi.get("ray", 0.0045)
+        settings = (hi.get("cage", 0.0018), hi.get("ray", 0.0045), hi.get("contact", 0.0))
+        for batch in batches:
+            if batch["settings"] == settings and all(np.any(box[0] > b[1] + gap) or np.any(box[1] < b[0] - gap) for b in batch["boxes"]):
+                break
+        else:
+            batch = {"settings": settings, "boxes": [], "pairs": []}
+            batches.append(batch)
+        batch["boxes"].append(box)
+        batch["pairs"].append((lo, hi))
+    temporary = []
+    for k, batch in enumerate(batches):
+        joined = []
+        for which in (0, 1):
+            copies = [duplicate(q[which], f"batch_{k}_{which}") for q in batch["pairs"]]
+            for o in bpy.context.selected_objects:
+                o.select_set(False)
+            for o in copies:
+                o.hide_render = o.hide_viewport = False
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = copies[0]
+            if len(copies) > 1:
+                bpy.ops.object.join()
+            joined.append(bpy.context.view_layer.objects.active)
+        lo, hi = joined
+        hi["kind"] = "gear"
+        hi["cage"], hi["ray"], contact = batch["settings"]
+        if contact:
+            hi["contact"] = contact
+        # The pieces it stands for are not drawn while it is.
+        lo["stands_for"] = [q[0].name for q in batch["pairs"]]
+        temporary += joined
+        out.append((lo, hi))
+    log(f"{len(pairs)} pairs baked in {len(out)} rounds")
+    return out, temporary
+
+
+def show_only(lo, lows: list):
+    """Hides `lo` (and, for a batch, the pieces it stands for) from every ray
+    but the bake's own, and shows the other game meshes."""
+    own = {lo.name, *lo.get("stands_for", [])}
+    for other in lows:
+        drawn = other.name not in own and not other.get("stands_for")
+        other.visible_camera = other.visible_diffuse = other.visible_glossy = drawn
+        other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = drawn
+
+
 def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str, np.ndarray]:
     """Bakes each high-detail mesh onto its game mesh's "atlas" UVs. Returns
     the baked maps and the mask of texels they own: the game meshes' texels
@@ -1253,9 +1310,11 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    lows = [lo for lo, _ in pairs]
-    highs = [hi for _, hi in pairs]
-    mine = coverage(lows, size)
+    every = pairs
+    pairs, temporary = batched(pairs)
+    lows = [lo for lo, _ in every] + [lo for lo, _ in pairs if lo.get("stands_for")]
+    highs = [hi for _, hi in every] + [hi for _, hi in pairs if hi in temporary]
+    mine = coverage([lo for lo, _ in every], size)
     others = coverage([o for o in parts if o not in lows], size)
     result = {"mask": dilate(mine, 8) & ~(others & ~mine)}
     for hi in highs:
@@ -1277,9 +1336,7 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
             # The game mesh lies on its high-detail mesh: hidden from rays,
             # or it occludes it (black occlusion wherever the detail dips
             # under the game mesh). Other pieces still occlude it.
-            for other in lows:
-                other.visible_camera = other.visible_diffuse = other.visible_glossy = other is not lo
-                other.visible_shadow = other.visible_transmission = other.visible_volume_scatter = other is not lo
+            show_only(lo, lows)
             for o in bpy.context.selected_objects:
                 o.select_set(False)
             lo.select_set(True)
@@ -1303,7 +1360,10 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
         log(f"baked high-to-low {name}")
         result[name] = read_pixels(img)
     contact_shadow(pairs, lows, highs, size, ao_samples, result)
-    for hi in highs:
+    for o in temporary:
+        bpy.data.objects.remove(o)
+    pairs = every
+    for _, hi in pairs:
         hi.hide_render = True
     # Occlusion baked in the rest pose can be wrong where the body parts
     # there (the thighs touch, and part as the soldier walks): those parts
@@ -1328,10 +1388,44 @@ def bake_pairs(pairs: list, parts: list, size: int, ao_samples: int) -> dict[str
     return result
 
 
-def composite(baked: dict[str, np.ndarray], images: dict[str, bpy.types.Image]):
+def boxed(a: np.ndarray, r: int) -> np.ndarray:
+    """The image averaged over (2r+1)-texel squares."""
+    for ax in (0, 1):
+        ends = [np.repeat(np.take(a, [k], ax), r + (k == 0), ax) for k in (0, -1)]
+        c = np.cumsum(np.concatenate([ends[0], a, ends[1]], ax), axis=ax, dtype=np.float64)
+        n = a.shape[ax]
+        a = (np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), ax) - np.take(c, np.arange(n), ax)) / (2 * r + 1)
+    return a
+
+
+def mended(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """A baked normal map without what draped cloth leaves in it: lone texels
+    that hit the inside of a fold or a seam's crack take their neighbours'
+    median, and places where most do (cloth crumpled into itself at the
+    crotch and armpits) are smoothed out."""
+    n = image[..., :3] * 2 - 1
+    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+    steps = [(y, x) for r in (2, 4) for y in (-r, 0, r) for x in (-r, 0, r)]
+    mid = np.median(np.stack([np.roll(n, s, (0, 1)) for s in steps]), axis=0)
+    mid /= np.maximum(np.linalg.norm(mid, axis=2, keepdims=True), 1e-6)
+    odd = ((n * mid).sum(axis=2) < 0.72) & mask
+    crumpled = np.clip((boxed(odd.astype(np.float64), 6) - 0.12) / 0.15, 0, 1)[..., None]
+    out = np.where(odd[..., None], mid, n)
+    smooth = boxed(out * mask[..., None], 6) / np.maximum(boxed(mask[..., None].astype(np.float64), 6), 1e-6)
+    out = out * (1 - crumpled) + (smooth * 0.6 + np.array([0, 0, 0.4])) * crumpled
+    out /= np.maximum(np.linalg.norm(out, axis=2, keepdims=True), 1e-6)
+    result = image.copy()
+    result[mask, :3] = (out * 0.5 + 0.5)[mask]
+    log(f"mended {odd.mean() * 100:.2f}% of the normal map")
+    return result
+
+
+def composite(baked: dict[str, np.ndarray], images: dict[str, bpy.types.Image], mend: bool = False):
     """Replaces the kit's regular bakes with the high-to-low bakes wherever a
     game glove or sleeve owns the texels."""
     mask = baked["mask"]
+    if mend:
+        baked["normal"] = mended(baked["normal"], mask)
     for name, _ in PASSES:
         img = images[name]
         a = read_pixels(img)
@@ -1341,10 +1435,11 @@ def composite(baked: dict[str, np.ndarray], images: dict[str, bpy.types.Image]):
         log(f"composited {name}: {mask.mean() * 100:.1f}% of the atlas from high-detail meshes")
 
 
-def build(spec: dict, human, frames: dict, clothes: list = ()):
+def build(spec: dict, human, frames: dict, clothes: list = (), garments: list = ()):
     """Every glove and sleeve the kit asks for. Returns (game meshes, (game
-    mesh, high-detail mesh) pairs)."""
-    lows, pairs = [], []
+    mesh, high-detail mesh) pairs). `garments` are pairs already made
+    (blender_garments.py)."""
+    lows, pairs = [lo for lo, _ in garments], list(garments)
     if spec.get("shirt"):
         import blender_wardrobe
 
@@ -1364,7 +1459,7 @@ def build(spec: dict, human, frames: dict, clothes: list = ()):
         # Boots over the fitted shoe, which is then dropped (see main in
         # blender_characters.py).
         template = next(o for o in clothes if o.get("source") == "boots")
-        pants = trousers or next(o for o in clothes if o.get("role") == "pants")
+        pants = None if garments else trousers or next(o for o in clothes if o.get("role") == "pants")
         for lo, hi in blender_wardrobe.combat_boots(template, pants, frames, pants_high=trousers_high, **spec["boots"]):
             lows.append(lo)
             pairs.append((lo, hi))

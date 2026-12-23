@@ -256,6 +256,19 @@ def fit_to_skeleton(human, rig, clothes, ual):
 HAND_BONES = ("DEF-hand.", "DEF-f_", "DEF-thumb.")
 
 
+def fold_weights(obj, source: str, target: str):
+    """Moves every vertex's share of one bone onto another."""
+    a = obj.vertex_groups.get(source)
+    if a is None:
+        return
+    b = obj.vertex_groups.get(target) or obj.vertex_groups.new(name=target)
+    for v in obj.data.vertices:
+        w = next((g.weight for g in v.groups if g.group == a.index), 0.0)
+        if w > 0.0:
+            b.add([v.index], w, "ADD")
+    obj.vertex_groups.remove(a)
+
+
 def transfer_weights(obj, mannequin, allowed: tuple[str, ...] | None = None, rigid: str | None = None, smooth: int = 0):
     """The soldier mannequin's weights, from its nearest surface, for everything
     but the hands; MPFB's own weights for the hands and fingers, which are far
@@ -355,6 +368,17 @@ def smooth_weights(obj, weights: np.ndarray, iterations: int) -> np.ndarray:
         w = 0.5 * w + 0.5 * mean
     total = w.sum(axis=1, keepdims=True)
     return np.where(total > 1e-9, w / np.maximum(total, 1e-9), w)
+
+
+def fix_weights(obj, shares: list[str]):
+    """Gives the whole of `obj` one set of weights ("bone=share"), so it moves
+    as a stiff piece."""
+    for g in list(obj.vertex_groups):
+        obj.vertex_groups.remove(g)
+    every = list(range(len(obj.data.vertices)))
+    for share in shares:
+        bone, w = share.split("=")
+        obj.vertex_groups.new(name=bone).add(every, float(w), "REPLACE")
 
 
 def frame(y: Vector, x: Vector) -> Matrix:
@@ -593,6 +617,27 @@ def waist_on_hips(obj, start: float, full: float):
         for v in nz:
             g.add([int(v)], float(w[v, i]), "REPLACE")
     log(f"{obj.name}: waist on the hips above {start:.2f} m")
+
+
+def hem_on_hips(obj, full: float, end: float):
+    """A tucked-in shirt's hem stays in the trousers: below `full` it follows
+    the pelvis alone, as the belt does, and by `end` up its own bones, but
+    never a thigh (a stride pulled the hem up out of the belt)."""
+    for side in "LR":
+        fold_weights(obj, f"DEF-thigh.{side}", "DEF-hips")
+    hips = obj.vertex_groups["DEF-hips"]
+    for v in obj.data.vertices:
+        z = (obj.matrix_world @ v.co).z
+        k = min(max((end - z) / (end - full), 0.0), 1.0)
+        if k <= 0.0:
+            continue
+        moved = 0.0
+        for g in [(g.group, g.weight) for g in v.groups]:
+            if g[0] != hips.index:
+                moved += g[1] * k
+                obj.vertex_groups[g[0]].add([v.index], g[1] * (1 - k), "REPLACE")
+        hips.add([v.index], moved, "ADD")
+    log(f"{obj.name}: hem on the hips below {full:.2f} m")
 
 
 def blades_on_shoulders(obj, frames: dict, reach: float, to_collar: float):
@@ -1456,6 +1501,68 @@ def export_npz(obj, path: Path, roles: list[str]):
 GEAR_PAIRS: list = []
 
 
+def aimed_garments(spec: dict, human, ual, config: dict) -> list:
+    """The shirt and trousers, draped while the soldier raises their weapon
+    (tools/blender_garments.py), as (game mesh, dense mesh) pairs."""
+    import blender_garments as garments
+
+    if config.get("drape_cache"):
+        garments.CACHE = Path(config["drape_cache"])
+        garments.CACHE.mkdir(parents=True, exist_ok=True)
+    frames = rest_frames(ual)
+    pal = garments.palette()
+
+    def trousers_weights(o):
+        legs_by_side(o, 0.9)
+        shin_rigid(o, frames, 0.10, 0.07)
+        waist_on_hips(o, 0.95, 1.01)
+
+    body = garments.bare(human, frames, blades_on_shoulders)
+    out = [garments.shirt(human, body, ual, pal, frames, lambda o: blades_on_shoulders(o, frames, 0.06, 0.5), **spec.get("shirt", {})),
+           garments.trousers(human, body, ual, pal, frames, trousers_weights, **spec.get("trousers", {}))]
+    bpy.data.objects.remove(body)
+    return out
+
+
+def operator_kit(human, clothes, ual) -> list:
+    """The soldier's whole kit (tools/blender_operator.py) over the draped
+    clothes. The body under it is never seen."""
+    import blender_gear as gear
+    import blender_operator as operator
+    import blender_vest as vest
+
+    frames = rest_frames(ual)
+
+    def joint(name: str):
+        return frames[f"DEF-{name}"][0]
+
+    worn = {o["role"]: o for o in clothes if o["role"] in ("uniform", "pants")}
+    # The collar turns with the neck, never with the head.
+    fold_weights(worn["uniform"], "DEF-head", "DEF-neck")
+    hem_on_hips(worn["uniform"], 1.065, 1.15)
+    dressed = gear.Body(list(worn.values()))
+    legs = gear.Body([worn["pants"]])
+    out = operator.helmet() + operator.headset() + operator.goggles() + operator.face_mask(human) + operator.scarf(dressed, human)
+    out += operator.carrier(dressed, worn["uniform"])
+    out += operator.belt(dressed)
+    out += operator.holster(legs, joint("thigh.R"), joint("shin.R"))
+    out += operator.knee_pads(legs, {s: (joint(f"shin.{s}"), joint(f"foot.{s}")) for s in "LR"})
+    out += operator.arm_bands(gear.Body([worn["uniform"]]), {s: (joint(f"upper_arm.{s}"), joint(f"forearm.{s}")) for s in "LR"})
+    out += gear.boot_soles([o for o in clothes if o["role"] == "boots"])
+    GEAR_PAIRS.extend(vest.PAIRS)
+    # What nothing can see: the mask under the helmet and the goggles, and
+    # the shirt under the plates.
+    named = {o.name: o for o in out}
+    gear.remove_hidden(named["face_mask"], [named["helmet_shell"], named["goggle_lens"]], 0.06)
+    plates = [o for o in out if o.name.startswith(("plate_", "cummerbund"))]
+    gear.remove_hidden(worn["uniform"], plates, 0.045, margin=3)
+    operator.trim(out)
+    for o in out:
+        if not o.get("uv_done"):
+            gear.unwrap(o)
+    return out
+
+
 def build_kit(spec: dict, human, clothes, ual, head_pieces=()) -> list:
     """The modelled gear (tools/blender_gear.py) around the dressed body."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1575,7 +1682,8 @@ def main():
         import blender_hilo
 
         blender_hilo.FABRIC_SCAN = config["assets"].get("fabric_scan")
-        lows, pairs = blender_hilo.build(spec["hilo"], human, rest_frames(ual), clothes)
+        garments = aimed_garments(spec["garments"], human, ual, config) if spec.get("garments") else []
+        lows, pairs = blender_hilo.build(spec["hilo"], human, rest_frames(ual), clothes, garments)
         for o in lows:
             if o.get("bones"):
                 transfer_weights(o, mannequin, allowed=tuple(o["bones"]), smooth=4 if o["role"] == "boots" else 0)
@@ -1621,11 +1729,19 @@ def main():
         clothes.remove(o)
         parts.remove(o)
         bpy.data.objects.remove(o)
-    kit = build_kit(gear_spec, human, clothes, ual, head_pieces) if gear_spec else []
+    if spec.get("operator"):
+        kit = operator_kit(human, clothes, ual)
+        for o in [human, *(o for o in clothes if o["role"] == "eyes")]:
+            parts.remove(o)
+            bpy.data.objects.remove(o)
+    else:
+        kit = build_kit(gear_spec, human, clothes, ual, head_pieces) if gear_spec else []
     for o in kit:
         if o["role"] == "skin" or o.get("prebound"):
             continue  # head pieces keep the head's weights; some gear binds itself
-        if o.get("rigid"):
+        if o.get("fixed"):
+            fix_weights(o, list(o["fixed"]))
+        elif o.get("rigid"):
             transfer_weights(o, mannequin, rigid=o["rigid"])
         else:
             transfer_weights(o, mannequin, allowed=tuple(o["bones"]), smooth=GEAR_WEIGHT_SMOOTHING)
@@ -1659,7 +1775,7 @@ def main():
     parts = [join_parts(objs, roles) for objs in by_group.values()]
     images = bake_maps(parts, out, config["size"], config.get("ao_samples", 64), config.get("ao_rounds"))
     if baked is not None:
-        blender_hilo.composite(baked, images)
+        blender_hilo.composite(baked, images, mend=bool(spec.get("operator")))
     joined = join_parts(parts, roles)
     parts = [joined]
     export_npz(joined, out / "mesh.npz", roles)

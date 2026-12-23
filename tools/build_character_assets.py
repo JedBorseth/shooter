@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "godot" / "assets" / "characters"
@@ -96,9 +96,10 @@ ROLES = [
     "accent",
     "eyes",
     "metal",
+    "scarf",
 ]
 # Roles whose albedo is shading detail only; the game colours them per team.
-TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent"}
+TINTED = {"uniform", "gloves", "pants", "boots", "mask", "helmet", "vest", "webbing", "accent", "scarf"}
 # The baked luminance that takes the palette's own colour, for tinted roles
 # whose median is not it: half a glove is black rubber and leather, and its
 # median would land between them and the cloth (PANELS in blender_hilo.py).
@@ -516,10 +517,16 @@ MATERIALS = {
     "rubber": {"colour": GREY, "detail": {"kind": "grain", "scale": 900, "strength": 0.2, "distance": 0.0006}, "roughness": 0.7},
     "polymer": {"colour": (0.05, 0.05, 0.048), "detail": {"kind": "grit", "scale": 500, "strength": 0.15, "distance": 0.0005, "fade": 0.15}, "roughness": 0.5},
     "metal": {"colour": (0.06, 0.06, 0.062), "detail": {"kind": "grit", "scale": 800, "strength": 0.1, "distance": 0.0003, "fade": 0.2}, "roughness": 0.42, "metallic": 0.6},
-    # Mirror-coated lenses: metallic, so they reflect the sky (a smoked grey
-    # mirror) rather than reading as black slabs.
-    "lens": {"colour": (0.2, 0.21, 0.23), "roughness": 0.08, "metallic": 1.0},
+    # Smoked lenses with a faint mirror coat: they pick up the sky's edge, and
+    # stay dark against a light mask.
+    "lens": {"colour": (0.055, 0.06, 0.07), "roughness": 0.12, "metallic": 0.8},
 }
+
+def knit_torso(p: np.ndarray) -> np.ndarray:
+    """Points of the combat shirt inside its raglan seams (as in
+    blender_garments.shirt), in glTF's axes."""
+    return (np.abs(p[:, 0]) < np.minimum(0.075 + (1.505 - p[:, 1]) * 0.62, 0.19)) & (p[:, 1] < 1.46)
+
 
 KITS = {
     "soldier": {
@@ -555,63 +562,30 @@ KITS = {
                 **{f"{s}-upperleg-scale-horiz-incr": 0.2 for s in "lr"},
             },
             "skin": "skin_young_caucasian_male",
-            # Other faces on the same head, blended per soldier (blend shapes;
-            # add_head_shapes in blender_characters.py). SoldierRig picks one
-            # and a skin tone to go with it (HEAD_TONES in palette.rs).
-            "heads": [
-                {"age": 0.45, "weight": 0.6, "race": {"caucasian": 0.05, "african": 0.9, "asian": 0.05}},
-                {"age": 0.4, "weight": 0.5, "muscle": 0.6, "race": {"caucasian": 0.1, "african": 0.05, "asian": 0.85}},
-                {"age": 0.78, "weight": 0.7, "muscle": 0.55, "race": {"caucasian": 1.0, "african": 0.0, "asian": 0.0}},
-                {"age": 0.32, "weight": 0.4, "muscle": 0.85, "race": {"caucasian": 0.45, "african": 0.3, "asian": 0.25}},
-            ],
+            # The body is only the pattern: the mask, the clothes, and the
+            # gloves cover all of it (operator_kit in blender_characters.py).
+            "operator": True,
             "parts": [
                 # Only the shape of the foot for the modelled boots.
                 {"asset": "boots", "role": "boots"},
                 {"asset": "eyes", "role": "eyes", "type": "Eyes"},
             ],
-            "keep_body": {"bones": ["DEF-head", "DEF-neck"], "threshold": 0.35},
-            # The neck skin's cut edge rides the chest with the collar, its
-            # sawtooth smoothed, and it goes on 18 mm down inside the collar
-            # (neck_edge_on_chest).
-            "neck_on_chest": {"band": 0.025, "tuck": 0.003, "skirt": 0.018},
-            # A modelled combat shirt and boots (tools/blender_wardrobe.py),
-            # and the first-person arms' gloves with fewer triangles
-            # (tools/blender_hilo.py), baked from their high-detail sources.
-            # The shirt and trousers are draped by Blender's cloth solver
-            # (tools/blender_cloth.py; fixed settings and seed). The shirt
-            # gives up a few triangles to the carrier's side flaps (the
-            # soldier's budget is 48,000).
-            "hilo": {"shirt": {"hem": 1.02, "waist": 1.07, "collar": [1.535, 1.56], "ratio": 0.155,
-                               "drape": {"level": 1, "frames": 60, "seed": 1}},
-                     "trousers": {"waist": 1.07, "ratio": 0.4, "drape": {"level": 1, "frames": 90, "seed": 1}},
-                     "boots": {"faces": 1150},
-                     "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
-            "body_decimate": 0.32,
-            # A close crop under the helmet and stubble on bare faces (paint_hair).
-            "hair": {"colour": (0.12, 0.085, 0.06), "front": 0.05, "nape": 0.055, "density": 0.85, "stubble": 0.65},
-            "gear": {
-                "helmet": 0,
-                "glasses": 0,
-                "balaclava": 0,
-                "gaiter": 0,
-                "cover_decimate": 0.75,
-                "plate_carrier": [1.1, 1.4],
-                "belt": 0.99,
-                "drop_holster": 0,
-                "knee_pads": 0,
-                "blouses": 0.19,
-                "boot_soles": 0,
-                "arm_bands": 0,
-            },
+            # The shirt and trousers settle as cloth while the soldier raises
+            # their weapon (tools/blender_garments.py); the boots, gloves, and
+            # gear are baked from dense sources too.
+            "garments": {"shirt": {"triangles": 11000}, "trousers": {"triangles": 9000}},
+            "hilo": {"boots": {"faces": 1700, "top": 0.105}, "gloves": True, "glove_ratio": 0.17, "glove_tuck": 0.005},
         },
-        "density": {"skin": 3.0, "eyes": 2.0, "uniform": 1.6, "gloves": 1.6},
-        # Face coverings and the skin they replace never occlude each other.
-        "ao_rounds": [[[0, 3, 4], [0, 3, 4]], [[1], [0, 1]], [[2], [0, 2]]],
+        "density": {"helmet": 1.5, "accent": 1.3, "uniform": 1.25, "gloves": 1.4, "metal": 1.2},
         "size": 2048,
         "poses": [["Crouch_Idle_Loop", 10], ["Sprint_Loop", 6]],
         # BodyFar, past FAR_DISTANCE in rig.rs: about a fifth of the triangles.
         "far_ratio": 0.2,
         "meshes": {"Body": None},
+        # The combat shirt's knit body is the mask's darker, greyer cloth; in
+        # the sleeves' tan it read as a bare waist between carrier and belt.
+        "tucked": True,
+        "recolour": [("uniform", "mask", knit_torso)],
     },
     # The first-person arms: modelled gloves and cloth-simulated sleeves with
     # high-detail sources baked onto them (tools/blender_hilo.py), and a
@@ -678,6 +652,7 @@ def bake_kit(name: str, kit: dict, cache: Path, ual1: Path, assets: dict[str, st
         "ao_rounds": kit.get("ao_rounds"),
         "poses": kit.get("poses", []),
         "far_ratio": kit.get("far_ratio"),
+        "drape_cache": str(cache / "work" / "drape"),
     }
     (work / "config.json").write_text(json.dumps(config, indent=1))
     subprocess.run(
@@ -713,6 +688,67 @@ def load_parts(work: Path, name: str = "mesh.npz") -> list[dict]:
     return parts
 
 
+def recoloured(parts: list[dict], rules: list[tuple]) -> tuple[list[dict], list[tuple]]:
+    """Gives part of a role's cloth another role's team colour: each rule is
+    (role, new role, test on triangle centres). Returns the parts and, for the
+    atlas, (new role, UV triangles)."""
+    painted = []
+    for role, new, test in rules:
+        out = []
+        for part in parts:
+            tri = part["indices"].reshape(-1, 3)
+            chosen = test(part["positions"][tri].mean(axis=1)) if part["role"] == role else np.zeros(len(tri), dtype=bool)
+            for mask, r in ((~chosen, part["role"]), (chosen, new)):
+                if mask.any():
+                    used, index = np.unique(tri[mask], return_inverse=True)
+                    cut = {k: part[k][used] for k in ("positions", "normals", "tangents", "uvs", "weights")}
+                    morphs = {k: None if part[k] is None else part[k][:, used] for k in ("morph_pos", "morph_nrm")}
+                    out.append({**part, **cut, **morphs, "role": r, "indices": index.reshape(-1, 3)})
+            if chosen.any():
+                painted.append((new, part["uvs"][tri[chosen]]))
+        parts = out
+    return parts, painted
+
+
+# Where the helmet's back begins, in metres behind the ankle line (+Z is forward).
+HELMET_BACK = -0.055
+# The darkest baked occlusion on the soldier.
+LEAST_SHADE = 0.45
+
+
+def tucked(parts: list[dict]) -> tuple[list[dict], list[tuple]]:
+    """Two corrections to the soldier after the bake. What rides on the back
+    of the helmet sits closer to the shell, inside the head's hit zone in every
+    pose (hitbox_fit_test). Between the thighs, where the trousers fold through
+    themselves, the cloth is shaded as one taut seat: its folded faces point
+    sideways and caught the rim light as a pale patch. Returns the parts and
+    the seat's UV triangles with how far each one is flattened."""
+    out, seat = [], []
+    for part in parts:
+        p = part["positions"]
+        head = part["weights"][:, part["bones"].index("DEF-head")]
+        if head.max() > 0.5:
+            p = p.copy()
+            proud = np.maximum(HELMET_BACK - p[:, 2], 0.0) * (p[:, 1] > 1.68)
+            p[:, 2] += 0.25 * proud * head
+            part = {**part, "positions": p}
+        if part["role"] == "pants":
+            k = np.exp(-((p[:, 0] / 0.05) ** 4 + ((p[:, 1] - 0.875) / 0.065) ** 4))[:, None]
+            taut = np.column_stack([p[:, 0] * 4.0, np.full(len(p), -0.6), np.clip(p[:, 2] / 0.03, -1.0, 1.0)])
+            taut /= np.linalg.norm(taut, axis=1, keepdims=True)
+            normals = part["normals"] * (1 - k) + taut * k
+            normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-6)
+            tangents = part["tangents"].copy()
+            t = tangents[:, :3] - normals * (tangents[:, :3] * normals).sum(axis=1, keepdims=True)
+            tangents[:, :3] = t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6)
+            part = {**part, "normals": normals.astype(np.float32), "tangents": tangents.astype(np.float32)}
+            tri = part["indices"].reshape(-1, 3)
+            depth = k[tri, 0].mean(axis=1)
+            seat += [(part["uvs"][tri[i]], float(depth[i])) for i in np.nonzero(depth > 0.05)[0]]
+        out.append(part)
+    return out, seat
+
+
 def skin_texel_scale(parts: list[dict]) -> float | None:
     """Metres of skin per atlas unit, for `SKIN_DETAIL_SCALE` in
     rust/game/src/character/palette.rs (tiles of the 5 cm skin detail per
@@ -745,10 +781,12 @@ def write_kit_model(name: str, ual: Gltf, meshes: dict[str, list[dict]], path: P
     w.save(path)
 
 
-def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None) -> None:
+def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = None, painted: list[tuple] = (), seat: list[tuple] = ()) -> None:
     """albedo (tinted roles reduced to detail centred on 0.5), normal, and ORM.
     `tones` scales a role's detail, for cloth that must read darker than its
-    palette colour."""
+    palette colour. `painted` triangles take their new role (`recoloured`),
+    centred on their own middle tone. `seat` triangles (`tucked`) lose their
+    relief and most of their baked shade."""
     albedo = np.asarray(Image.open(work / "albedo.png").convert("RGB"), dtype=np.float32) / 255.0
     role_map = np.asarray(Image.open(work / "role.png").convert("L"), dtype=np.float32) / 255.0
     roles = np.clip((role_map * 16.0).astype(int), 0, 15)
@@ -763,10 +801,37 @@ def write_textures(name: str, work: Path, out_dir: Path, tones: dict | None = No
         mean = MIDTONES.get(role) or float(np.median(lum[mask]))
         detail = np.clip(lum[mask] / max(mean, 1e-4) * 0.5 * (tones or {}).get(role, 1.0), 0.0, 1.0)
         linear[mask] = detail[:, None]
+    for role, triangles in painted:
+        size = albedo.shape[0]
+        canvas = Image.new("L", (size, size))
+        draw = ImageDraw.Draw(canvas)
+        for uv in triangles:
+            draw.polygon([(float(u) * size, float(v) * size) for u, v in uv], fill=255, outline=255)
+        mask = np.asarray(canvas) > 0
+        detail = lum[mask] / max(float(np.median(lum[mask])), 1e-4) * 0.5 * (tones or {}).get(role, 1.0)
+        linear[mask] = np.clip(detail, 0.0, 1.0)[:, None]
+    shade = np.zeros(lum.shape, dtype=np.float32)
+    if seat:
+        canvas = Image.new("L", lum.shape[::-1])
+        draw = ImageDraw.Draw(canvas)
+        for uv, k in seat:
+            draw.polygon([(float(u) * lum.shape[1], float(v) * lum.shape[0]) for u, v in uv], fill=int(k * 255), outline=int(k * 255))
+        shade = np.asarray(canvas.filter(ImageFilter.GaussianBlur(3)), dtype=np.float32) / 255.0
+        # The bake darkened these folds, which now shade as one smooth piece.
+        linear *= 1.0 + 0.45 * shade[:, :, None]
     out_dir.mkdir(parents=True, exist_ok=True)
     save_rgb(linear_to_srgb(linear), out_dir / f"{name}_albedo.png")
-    shutil.copy(work / "normal.png", out_dir / f"{name}_normal.png")
+    if seat:
+        normal = np.asarray(Image.open(work / "normal.png").convert("RGB"), dtype=np.float32) / 255.0
+        flat = np.array([0.5, 0.5, 1.0], np.float32)
+        save_rgb(normal + (flat - normal) * shade[:, :, None], out_dir / f"{name}_normal.png")
+    else:
+        shutil.copy(work / "normal.png", out_dir / f"{name}_normal.png")
     ao = np.asarray(Image.open(work / "ao.png").convert("L"), dtype=np.float32) / 255.0
+    if seat:
+        # What the belt and holster cover at rest, running uncovers: worn
+        # cloth is never baked to black.
+        ao = np.maximum(ao, LEAST_SHADE) * (1.0 - 0.5 * shade) + 0.5 * shade
     rough = np.asarray(Image.open(work / "rough.png").convert("L"), dtype=np.float32) / 255.0
     metal = np.asarray(Image.open(work / "metal.png").convert("L"), dtype=np.float32) / 255.0
     save_rgb(np.dstack([ao, rough, metal]), out_dir / f"{name}_orm.png")
@@ -829,19 +894,23 @@ def main() -> None:
         work = args.cache / "work" / name
         if not args.reuse:
             work = bake_kit(name, kit, args.cache, args.ual1, assets)
-        parts = load_parts(work)
+        rules = kit.get("recolour", [])
+        tuck = tucked if kit.get("tucked") else lambda loaded: (loaded, [])
+        loaded, seat = tuck(load_parts(work))
+        parts, painted = recoloured(loaded, rules)
         out_dir = OUT / name
         meshes = {}
         for mesh_name, select in kit["meshes"].items():
             meshes[mesh_name] = parts if select is None else select(parts)
         if kit.get("far_ratio"):
             # Past 15 m a face's shape does not show: no blend shapes there.
-            meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in load_parts(work, "mesh_far.npz")]
+            far = recoloured(tuck(load_parts(work, "mesh_far.npz"))[0], rules)[0]
+            meshes["BodyFar"] = [{**part, "morph_pos": None, "morph_nrm": None} for part in far]
         write_kit_model(name, ual1, meshes, out_dir / f"{name}.glb")
         scale = skin_texel_scale(parts)
         if scale:
             print(f"{name}: skin is {scale:.3f} m per atlas unit (SKIN_DETAIL_SCALE {scale / 0.05:.1f})")
-        write_textures(name, work, out_dir, kit.get("tones"))
+        write_textures(name, work, out_dir, kit.get("tones"), painted, seat)
     if not args.no_animations:
         build_animations(ual1, UAL1_ANIMATIONS, OUT / "animations" / "ual1.glb")
         build_animations(Gltf(args.ual2), UAL2_ANIMATIONS, OUT / "animations" / "ual2.glb")

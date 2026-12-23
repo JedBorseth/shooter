@@ -586,7 +586,9 @@ def shirt_shape(p: np.ndarray, n: np.ndarray, arms: list[Arm], hem: float, colla
 
 
 def bisect(bm: bmesh.types.BMesh, co, no, faces, clear_outer: bool):
-    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + list(faces)
+    # In the mesh's own order: a set's order changes from run to run, and with
+    # it the order of the vertices the cut makes.
+    geom = [*dict.fromkeys(v for f in faces for v in f.verts), *dict.fromkeys(e for f in faces for e in f.edges), *faces]
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector(co), plane_no=Vector(no), clear_outer=clear_outer,
                            clear_inner=not clear_outer, dist=1e-5)
 
@@ -801,7 +803,7 @@ class Leg:
 
 
 def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, detail: bool,
-                  parts: tuple[str, ...] = ("ease", "folds", "pose_folds", "features")):
+                  parts: tuple[str, ...] = ("ease", "folds", "pose_folds", "features"), pocket_fill: float = 1.0):
     """How far each point of the smoothed body moves out along its normal to
     become the trousers and, for the high-detail trousers, the panel it is
     on. Combat trousers: ripstop, a waistband with belt loops, a seat with a
@@ -871,7 +873,7 @@ def trouser_shape(p: np.ndarray, n: np.ndarray, legs: list[Leg], waist: float, d
         edge = 0.003 if detail else 0.008
         pocket = smoothstep(edge, -edge, d) * on
         fill = np.clip(1.0 - (u / 0.085) ** 2, 0.0, 1.0) * smoothstep(-0.095, 0.07, v)
-        disp += pocket * (0.005 + 0.006 * fill) * X
+        disp += pocket * (0.005 + 0.006 * fill) * X * pocket_fill
         fv = v + 0.07
         fd = rounded_rect(u, fv, 0.078, 0.03, 0.01)
         flap = smoothstep(edge * 0.6, -edge * 0.6, fd) * on
@@ -1462,9 +1464,11 @@ def tuck_trousers(pants, boot, foot: Foot, high=None):
     log(f"{pants.name}: tucked into the {foot.side} boot ({len(gone)} faces inside it removed)")
 
 
-def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=None):
+def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=None, top: float | None = None):
     """A combat boot per foot and its high-detail source, built over the
-    fitted shoe `template` and the trouser leg `pants`."""
+    fitted shoe `template` and the trouser leg `pants`. With `top` (metres
+    above the ankle joint) the shaft ends there, under trousers bloused over
+    it, and the trousers are left alone."""
     pts = np.array([tuple(template.matrix_world @ v.co) for v in template.data.vertices])
     leg = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Mannequin"))
     out = []
@@ -1472,7 +1476,14 @@ def combat_boots(template, pants, frames: dict, faces: int = 1150, pants_high=No
         foot = Foot(pts, side, frames)
         base = boot_base(template, leg, foot, 0.004)
         foot.measure_lacing(hl.coords(base))
-        tuck_trousers(pants, base, foot, pants_high)
+        if top is None:
+            tuck_trousers(pants, base, foot, pants_high)
+        else:
+            bm = bmesh.new()
+            bm.from_mesh(base.data)
+            bisect(bm, tuple(foot.ankle + foot.up * top), tuple(foot.up), list(bm.faces), clear_outer=True)
+            bm.to_mesh(base.data)
+            bm.free()
         low = hl.duplicate(base, f"boot_{side}")
         p, n = hl.coords(low), hl.vertex_normals(low)
         disp, _ = boot_shape(p, n, foot, detail=False)
