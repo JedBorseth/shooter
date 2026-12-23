@@ -16,6 +16,10 @@ extends SceneTree
 ##   BENCH_FRAMES   frames measured per viewpoint (default 120).
 ##   BENCH_CAPTURE  directory for a screenshot of each viewpoint (optional).
 ##   BENCH_MOTION_BLUR  1 to measure with motion blur on (off by default).
+##   BENCH_SCALE    render scale over every preset's own, up to 2.0 (4 times
+##                  the pixels): on Apple's GPUs, where Metal gives the renderer
+##                  no timestamps and the display caps the frame rate, frame
+##                  time at 2.0 is what compares two maps.
 ##
 ## GPU time comes from the renderer's own timestamps, so it is the most stable
 ## number under Xvfb. Frame time is wall clock and includes Xvfb's copy.
@@ -92,6 +96,10 @@ func _run() -> void:
 		await _frames(5)
 	for preset: String in presets:
 		settings.set_graphics_preset(PRESET_KEYS[preset])
+		var scale := OS.get_environment("BENCH_SCALE").to_float()
+		if scale > 0.0:
+			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			root.scaling_3d_scale = minf(scale, 2.0)
 		for map: String in maps:
 			await _bench_map(map, preset)
 	settings.reset_to_defaults()
