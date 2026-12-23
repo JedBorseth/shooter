@@ -19,8 +19,9 @@
 
 
 uniform vec4 tint : source_color = vec4(1.0);
-// Large-scale brightness variation: tiling value noise, 16 cells across
-// (assets/textures/noise/macro.png, a project shader global).
+// Tiling value noise (assets/textures/noise/macro.png, a project shader
+// global): R is the large-scale brightness variation, 16 cells across, and G
+// the anti-tiling patches, 48 cells across, so one fetch serves both.
 global uniform sampler2D world_noise : filter_linear_mipmap, repeat_enable;
 // Smudges and wear for the untextured materials (assets/textures/noise/wear.png,
 // ambientCG SurfaceImperfections008), so painted, plastic, and laminate
@@ -62,11 +63,19 @@ uniform float grime_height = 0.7;
 uniform float dust : hint_range(0.0, 1.0) = 0.0;
 #endif
 // Breaks up visible tiling on big isotropic surfaces (asphalt, concrete,
-// plaster): a second albedo sample, shifted by a fraction of a repeat (same
-// scale and the same way up, so its features match the relief and the light
-// baked into the texture), blended in patches by the world noise. One extra
-// texture fetch where it is on.
+// plaster): a second albedo sample, shifted by half a repeat (same scale and
+// the same way up, so its features match the relief and the light baked into
+// the texture; half, so the slab joints of concrete_floor land on joints),
+// blended in patches by the world noise. One extra texture fetch where it is
+// on.
 uniform float anti_tile : hint_range(0.0, 1.0) = 0.0;
+// 1 on the tintable sets whose ORM blue channel is a mask of where the paint
+// has gone (tools/surface_recipes.py): the tint stops at a chip, so blue
+// cladding chips to grey primer and rust, not to darker blue.
+uniform float chips : hint_range(0.0, 1.0) = 0.0;
+// The least metal on a surface before `metallic_scale`: 1 for bare steel that
+// uses a painted set (rails, galvanised parts), whose blue channel is chips.
+uniform float metal_base : hint_range(0.0, 1.0) = 0.0;
 // How strongly this material takes the close-up detail on High: 1 for broad,
 // rough surfaces, less for ones with their own relief or a smooth finish
 // (tools/world_detail.py DETAIL, written by the material tools).
@@ -190,6 +199,10 @@ void fragment() {
 		albedo = mix(albedo, checker_color.rgb, mod(cell.x + cell.y, 2.0));
 	}
 #endif
+	// Value noise over the floor plan and height: no two walls or floor bays
+	// come out exactly alike (R), and where the anti-tiling blends (G).
+	vec2 macro = texture(world_noise, (world_position.xz * 0.11 + vec2(world_position.y * 0.07)) / 16.0).rg;
+	float noise = macro.r;
 	float ao = 1.0;
 	float rough = 0.85;
 	float metal = 0.0;
@@ -203,17 +216,15 @@ void fragment() {
 			// Shifted, not turned or scaled: a turned copy's shading fell on
 			// the wrong side of its bumps, and a scaled one's grain did not
 			// match. The same gradients as the first sample, so no extra cost.
-			vec2 uv2 = uv + vec2(0.37, 0.71);
-			float patches = texture(world_noise, world_position.xz * 0.021 + world_position.y * 0.013).r;
-			base = mix(base, texture(albedo_tex, uv2).rgb, anti_tile * smoothstep(0.35, 0.65, patches));
+			base = mix(base, texture(albedo_tex, uv + 0.5).rgb, anti_tile * smoothstep(0.35, 0.65, macro.g));
 		}
 		vec3 orm = texture(orm_tex, uv).rgb;
 		// Normal maps import as two-channel (RGTC) textures: rebuild z.
 		vec2 nxy = texture(normal_tex, uv).rg * 2.0 - 1.0;
-		albedo *= base;
+		albedo = base * mix(albedo, vec3(1.0), orm.b * chips);
 		ao = orm.r;
 		rough = orm.g;
-		metal = orm.b;
+		metal = max(orm.b, metal_base);
 		vec3 nm;
 		nm.xy = nxy * normal_strength;
 #if WORLD_DETAIL
@@ -248,10 +259,6 @@ void fragment() {
 		albedo *= 1.0 - max(worn, 0.0) * 0.14;
 	}
 
-	// Two octaves of value noise over the floor plan and height: no two walls
-	// or floor bays come out exactly alike.
-	vec2 macro = world_position.xz * 0.11 + vec2(world_position.y * 0.07);
-	float noise = texture(world_noise, macro / 16.0).r;
 	albedo *= 1.0 + (noise - 0.5) * 2.0 * variation;
 	if (vertex_roughness) {
 		rough = COLOR.a;

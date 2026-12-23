@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://shaders/range_floor.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://assets/textures/concrete_floor/albedo.jpg" id="2"]
-[ext_resource type="Texture2D" path="res://assets/textures/concrete_floor/normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_plain/albedo.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_plain/normal.jpg" id="3"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_masks.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_a.png" id="5"]
 [ext_resource type="Texture2D" path="res://assets/textures/range/floor_layout_b.png" id="6"]
