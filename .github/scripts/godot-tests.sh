@@ -144,11 +144,14 @@ run_one() {
   local i=$1 mode=$2 name=${names[$1]} start status seconds
   local flags=(--headless --path godot)
   [[ $mode == fixed ]] && flags+=(--fixed-fps "$tick_rate")
-  local env_vars=()
+  # The machine's own gamepads stay out of the tests: another program's virtual
+  # pad once pressed B in the middle of title_screen_test. SDL ignores every pad
+  # but one that does not exist; a test's own Input.parse_input_event still works.
+  local env_vars=(SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0xffff/0xffff)
   if [[ $name == benchmark ]]; then
     # The benchmark needs a GPU to measure anything; this run only keeps the
     # script, its maps, and every graphics preset loading.
-    env_vars=(BENCH_FRAMES=10)
+    env_vars+=(BENCH_FRAMES=10)
   fi
   start=$(date +%s%N)
   # shellcheck disable=SC2086 # the argument set holds several words on purpose.
