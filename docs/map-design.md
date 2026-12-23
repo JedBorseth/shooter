@@ -3,7 +3,8 @@
 How we lay out multiplayer maps, what we learned from real Call of Duty maps,
 and the rules a map scene follows. Agents follow the
 [map-design skill](../.agents/skills/map-design/SKILL.md); this page is the
-background. Each shipped map is described in [maps.md](maps.md).
+background. To start a new map, fill in [new-map-prompt.md](new-map-prompt.md).
+Each shipped map is described in [maps.md](maps.md).
 
 ## References
 
@@ -48,8 +49,8 @@ agree on these:
 3. Streets that bend, jog, or run diagonally; no line runs the length of the
    map.
 4. Balance from matched walking times and sightlines, not identical halves.
-   Each area has its own identity. A 180 degree turn about the centre,
-   dressed differently, is a good middle ground.
+   Each area has its own identity. A 180 degree turn about the centre still
+   reads as a mirror, however it is dressed (see the lessons below).
 5. A strong central landmark with four or more ways in.
 6. Two-storey buildings you can enter that overlook streets and link lanes,
    with a place to hold near each team's side.
@@ -142,6 +143,10 @@ they cut a line the checks refused.
   dressed twice, and the owner read it as mirrored too. The harbour has a
   different building in every place, and its tests check that it is not a twin:
   equal walking times are what make it fair.
+- **A plan that measures well can still play cramped.** Breakwater's plan met every
+  target for walking times and sightlines, and the owner found the built map
+  claustrophobic: the targets say nothing about width. Ways are now 4 m or wider,
+  and the walk test looks for what is not.
 - **High ground faces its own fight.** A roof or upper floor that sees across
   the map to the enemy's high ground or spawn turns into a sniper duel; give
   it walls or screens so it covers its own lane.

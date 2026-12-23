@@ -273,6 +273,7 @@ Making the game:
 - [audio.md](docs/audio.md): how sound is built, placed, and mixed.
 - [performance.md](docs/performance.md): the frame budget, the benchmark, and the baseline.
 - [map-design.md](docs/map-design.md): how maps are laid out, and what we took from Call of Duty's.
+- [new-map-prompt.md](docs/new-map-prompt.md): the brief to fill in and give an agent to build a new map.
 - [maps.md](docs/maps.md): each map's layout and features.
 - [editor-mcp.md](docs/editor-mcp.md): driving the Godot editor from a coding agent.
 - [ci.md](docs/ci.md): the CI workflow, its jobs, and how it stays fast.
