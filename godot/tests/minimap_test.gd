@@ -7,7 +7,7 @@ extends SceneTree
 
 const Minimap := preload("res://scripts/net/minimap.gd")
 const MinimapData := preload("res://scripts/net/minimap_data.gd")
-const MAP_KEYS := ["arena", "breakwater"]
+const Maps := preload("res://scripts/maps.gd")
 
 var _failures := 0
 
@@ -25,12 +25,13 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	_check_plans()
 	_check_turning()
+	_check_compass()
 	print("Minimap test: %d failure(s)" % _failures)
 	quit(1 if _failures > 0 else 0)
 
 
 func _check_plans() -> void:
-	for key: String in MAP_KEYS:
+	for key: String in Maps.MAPS:
 		_check(MinimapData.MAPS.has(key), "%s has a minimap square" % key)
 		var path := Minimap.PLANS % key
 		_check(ResourceLoader.exists(path), "%s has a plan image" % key)
@@ -86,3 +87,25 @@ func _check_turning() -> void:
 	var arrow := Vector2(0, -1).rotated(minimap.window_angle(-PI / 2.0))
 	_check(arrow.distance_to(Vector2(1, 0)) < 0.001, "north up: facing +X points right")
 	minimap.free()
+
+
+## The compass letters ride the window's edge, at their own bearings.
+func _check_compass() -> void:
+	var size: Vector2 = Minimap.WINDOW
+	var edge := {
+		0.0: Vector2(size.x / 2.0, 0.0),
+		PI / 2.0: Vector2(size.x, size.y / 2.0),
+		PI: Vector2(size.x / 2.0, size.y),
+		-PI / 2.0: Vector2(0.0, size.y / 2.0),
+	}
+	for angle: float in edge:
+		var at: Vector2 = Minimap.compass_point(angle)
+		_check(
+			at.distance_to(edge[angle]) < 0.01,
+			"%.2f rad is at %s, got %s" % [angle, edge[angle], at]
+		)
+	for i in 24:
+		var at: Vector2 = Minimap.compass_point(i * TAU / 24.0)
+		var inside := Rect2(Vector2.ZERO, size).grow(0.01).has_point(at)
+		var off := minf(minf(at.x, size.x - at.x), minf(at.y, size.y - at.y))
+		_check(inside and off < 0.01, "a letter at %d degrees is on the edge" % (i * 15))

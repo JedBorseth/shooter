@@ -22,13 +22,12 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const GroundMark := preload("res://scripts/net/ground_mark.gd")
 const MatchState := preload("res://scripts/net/match_state.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
-const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
 const CONTESTED := Color("ffd34d")
 const NEUTRAL := UiTheme.TEXT
 ## How high over a flag's floor its marker floats, in metres.
 const MARKER_LIFT := 2.6
-const CALL_SECONDS := 2.6
+
 var client: NetClient
 var player: FpsPlayer
 ## Calls made, in order (tests).
@@ -45,8 +44,6 @@ var _last_swapped := false
 
 var _layer: CanvasLayer
 var _overlay: Control
-var _call: Control
-var _call_left := 0.0
 var _sound: AudioStreamPlayer
 
 
@@ -60,12 +57,6 @@ func _ready() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.draw.connect(_draw_overlay)
 	_layer.add_child(_overlay)
-	_call = Control.new()
-	_call.name = "DominationCall"
-	_call.set_script(MatchBanner)
-	_call.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_call.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_call)
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = CALL_SOUND
 	_sound.volume_db = -9.0
@@ -74,7 +65,7 @@ func _ready() -> void:
 	_set_shown(false)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	var info := _info()
 	var running := not info.is_empty()
 	if running != _was_running:
@@ -85,18 +76,16 @@ func _process(delta: float) -> void:
 			_last_owners = []
 	if not running:
 		return
-	# A killcam has the screen to itself.
-	_layer.visible = not client.in_killcam()
+	# A killcam, or the match's result, has the screen to itself.
+	_layer.visible = not (
+		client.in_killcam() or info.phase == "ended" or MatchIntro.from_front(self)
+	)
 	var flags: Array = info.flags
 	if flags.map(func(f: Dictionary) -> Vector3: return f.center) != _built_for:
 		_build_world(flags)
 	for i in flags.size():
 		_lines[i].modulate = flag_colour(flags[i])
 	_announce(info)
-	_call_left = maxf(_call_left - delta, 0.0)
-	_call.callout_alpha = clampf(_call_left / 0.5, 0.0, 1.0)
-	if _call_left <= 0.0:
-		_call.callout = ""
 	_overlay.queue_redraw()
 
 
@@ -181,23 +170,22 @@ func _announce(info: Dictionary) -> void:
 				continue
 			var letter: String = flags[i].name
 			if now == "ally":
-				_say("WE TOOK %s" % letter, "", TeamColours.ally)
+				_say(&"flag_captured", "WE TOOK %s" % letter, letter, "ours")
 			elif now == "enemy":
-				_say("ENEMY TOOK %s" % letter, "", TeamColours.enemy, 0.85)
+				_say(&"flag_taken", "ENEMY TOOK %s" % letter, letter, "theirs", 0.85)
 			elif was == "ally":
-				_say("WE LOST %s" % letter, "", TeamColours.enemy, 0.85)
+				_say(&"flag_lost", "WE LOST %s" % letter, letter, "theirs", 0.85)
 			else:
-				_say("%s NEUTRALISED" % letter, "", TeamColours.ally)
+				_say(&"flag_neutral", "%s NEUTRALISED" % letter, letter, "ours")
 	_last_owners = owners
 	_last_swapped = info.swapped
 
 
-func _say(text: String, sub: String, colour: Color, pitch := 1.0) -> void:
+func _say(event: StringName, text: String, letter: String, side: String, pitch := 1.0) -> void:
 	calls.append(text)
-	_call.callout = text
-	_call.callout_detail = sub
-	_call.callout_colour = colour
-	_call_left = CALL_SECONDS
+	var match_calls := MatchCalls.of(self)
+	if match_calls != null:
+		match_calls.say(event, text, "", side, {"letter": letter})
 	_sound.pitch_scale = pitch
 	if _sound.is_inside_tree():
 		_sound.play()

@@ -11,6 +11,7 @@ extends Control
 ## dark, with the ground a shade lighter than what blocks it, so the marks are
 ## the brightest things on it. On it:
 ##
+## - N, E, S and W round its frame, turning with it;
 ## - us, a yellow arrow in the middle;
 ## - teammates, cyan chevrons pointing where they look;
 ## - the mode's objectives as hexagons: the live
@@ -43,6 +44,10 @@ const ARROW := 9.5
 ## Your arrow: the game's one "you" yellow.
 const SELF_ARROW := UiTheme.SELF
 const FRAME := Color(1, 1, 1, 0.22)
+const CORNER_LINE := Color(1, 1, 1, 0.75)
+const CORNER_ARM := 16.0
+## The compass points, clockwise. The map's north is -z.
+const COMPASS: Array[String] = ["N", "E", "S", "W"]
 ## An objective's hexagon, centre to corner.
 const MARK_R := 17.0
 
@@ -117,7 +122,13 @@ func _process(_delta: float) -> void:
 	var ended: bool = client.match_info().phase == "ended"
 	# Held scoreboard: the board takes the screen, as in Black Ops 3.
 	var board := Input.is_action_pressed(&"scoreboard")
-	visible = has_plan() and not client.in_killcam() and not ended and not board
+	visible = (
+		has_plan()
+		and not client.in_killcam()
+		and not ended
+		and not board
+		and not MatchIntro.on(self)
+	)
 	if not visible:
 		return
 	var feet := player.global_position
@@ -190,7 +201,7 @@ func window_angle(yaw: float) -> float:
 func _place_icons() -> void:
 	if not visible:
 		return
-	_icons.draw_rect(Rect2(Vector2.ZERO, WINDOW), FRAME, false, 1.0)
+	_draw_frame()
 	var my_team := client.team_of(client.player_id())
 	_blips.start()
 	for blip: Dictionary in client.radar_blips():
@@ -225,6 +236,33 @@ func _place_icons() -> void:
 		var look := _ring_mark.slice(1)
 		_us.put(look, Transform2D(0.0, WINDOW / 2.0), 1.0, _ring.bindv(look))
 	_us.finish()
+
+
+## The window's frame: a fine line with heavier corners, and the compass
+## points riding its edge as the map turns.
+func _draw_frame() -> void:
+	var box := Rect2(Vector2.ZERO, WINDOW)
+	_icons.draw_rect(box, FRAME, false, 1.0)
+	for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+		var at := corner * WINDOW
+		var inward := Vector2.ONE - corner * 2.0
+		_icons.draw_line(at, at + Vector2(CORNER_ARM * inward.x, 0), CORNER_LINE, 2.5)
+		_icons.draw_line(at, at + Vector2(0, CORNER_ARM * inward.y), CORNER_LINE, 2.5)
+	for i in COMPASS.size():
+		var at := compass_point(i * PI / 2.0 + _turn)
+		var ink := UiTheme.TEXT if i == 0 else UiTheme.TEXT_DIM
+		_icons.draw_rect(
+			Rect2(at - Vector2(9, 9), Vector2(18, 18)), Color(0.02, 0.026, 0.034, 0.86)
+		)
+		Paint.text_centred(_icons, Paint.LABEL, COMPASS[i], at + Vector2(0, 6), 17, ink, 0.0, false)
+
+
+## Where a bearing (clockwise from the window's top) meets the window's edge.
+static func compass_point(angle: float) -> Vector2:
+	var way := Vector2(sin(angle), -cos(angle))
+	var half := WINDOW / 2.0
+	var reach := minf(half.x / maxf(absf(way.x), 0.0001), half.y / maxf(absf(way.y), 0.0001))
+	return half + way * reach
 
 
 ## The objective under our arrow: a hollow ring round the arrow in its

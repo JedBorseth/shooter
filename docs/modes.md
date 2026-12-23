@@ -74,8 +74,11 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    joining and holds the Ready button; the match counts down once every
    human is ready. `--auto-start` skips the ready-up, and a match started
    from the title screen readies its one player at once.
-2. **Countdown.** 5 s. The banner reads MATCH STARTS IN N with the mode and
-   its limit ("Hardpoint", "first to 250"). Everyone stands at their side's
+2. **Countdown.** 5 s, counted down in big numbers. A short opening plays in
+   it (`net/match_intro.gd`): your squad, then over your shoulder, then your
+   own eyes, beside a card with the map, the mode, your side, and what wins it.
+   It costs nobody any time: it is over more than a second before the start,
+   and moving, aiming, firing, or looking round ends it at once. Everyone stands at their side's
    start spawns with full health and ammo and is held still, as in Call of
    Duty's pre-match timer: you can look around, aim, reload, switch weapons,
    and change class, which applies at once. The score, the scoreboard, the
@@ -85,11 +88,16 @@ A match goes through four phases (`tdm::Phase`), which the server sends in
    first hill.
 3. **Playing.** Scores and clocks count. The first to the limit
    wins; when the clock runs out the leader wins, and level is a draw.
-4. **Ended.** 15 s of results: VICTORY, DEFEAT, or DRAW, and the final
-   killcam first. The match stops with the result, as Call of Duty freezes
+4. **Ended.** VICTORY, DEFEAT, or DRAW, the final killcam, then 15 s of the
+   match report: the winning side's best lined up and both teams' figures. The match stops with the result, as Call of Duty freezes
    players at game end: everyone is held still, nothing hurts, bots stand as
-   they were, and the dead stay dead. Then the next match counts down by itself; only a server's first
-   match waits for ready-ups.
+   they were, and the dead stay dead. Then the next match counts down by
+   itself; only a server's first match waits for ready-ups. Players can ask
+   for it sooner (Jump; `NetClient::set_ready`): once more than half of the
+   people on the server have, what is left of the 15 s is skipped
+   (`tdm::enough_ask`), never the final killcam. Bots have no say, and one
+   who leaves takes their vote with them (`godot/tests/next_match_test.gd`).
+   Alone against bots one press is a rematch, and Reload plays the next mode.
 
 A fight leaves nothing for the next one. When a match counts down, a second
 half starts, or a Search and Destroy round's freeze begins, every client clears
@@ -130,6 +138,8 @@ A client knows its match from these, and a HUD needs nothing else
 | Alive, and players, per team | `match_info()`: `alive`, `players` (by team, like `scores`) |
 | Hill time left, and the next hill | `hardpoint_info()`: `seconds_to_move`, `active`, `next`, `holder` |
 | Round | `round_info()`: `number`, `phase`, `seconds_left`, `winner`, `reason` |
+| Our last death | `last_death()`: `killer`, the `health` they had left, `distance` |
+| Each player's figures | `roster()`: kills, deaths, score, `damage`, `best_streak`, `shots`, `hits`, `headshots`, and the mode's own |
 | Charge | `charge_info()`: `status`, the carrier, the site, and a plant's or defuse's progress |
 
 A clock standing still goes grey behind a pause mark in the match bar, and
@@ -223,6 +233,28 @@ players do not. See [bots.md](bots.md).
 
 ## Calls across modes
 
-Every mode calls the same moments the same way: the countdown banner names
-the mode and its limit, the match HUD calls halftime from the period, Search and Destroy's round results use the same banner, and the
-result is VICTORY, DEFEAT, or DRAW with its sting.
+Every call a match makes goes through `MatchCalls`
+(`godot/scripts/net/match_calls.gd`), so each mode speaks the same way: one
+call at a time under the match bar, large, with a line of detail. A more
+important one cuts in, news about the same thing (the hill, flag B) replaces
+the old, and one that has waited 3 s is dropped rather than shown late.
+
+| Call | Modes |
+| --- | --- |
+| Hill captured, lost, contested, open, moving | Hardpoint |
+| Flag captured, lost, neutral | Domination |
+| Bomb planted, defused, dropped, picked up, yours | Search and Destroy |
+| Match point; last alive; one enemy left | Search and Destroy |
+| Lead taken or lost, at most every 12 s and never for the first points | Hardpoint, Domination |
+| The end in sight: 25 points to go in Hardpoint, 10 in Team Deathmatch | those |
+| 30 seconds left | all but Search and Destroy |
+| Halftime | Domination |
+
+The mode views call what is theirs (`MatchCalls.say`); the rest is worked out
+from the match state. `godot/tests/match_calls_test.gd` checks each.
+
+**For sound.** `MatchCalls` (group `match_calls`) has a signal for each moment,
+fired once as it reaches the screen: `intro_started`, `counted(second)` for 5
+to 1, `released` as the weapons come free, `called(event, side)` with the call
+and "ours", "theirs", or "", `concluded(result)` with "victory", "defeat", or
+"draw", and `report_opened`.

@@ -194,7 +194,8 @@ Esc or B goes back a step; the class key closes it from the keyboard. The class
 list sits on the left (`godot/scripts/net/class_menu.gd`): five custom classes,
 then the defaults, as in Black Ops 2. Choosing one equips it from the next spawn
 (a white tick marks it); focusing one shows its loadout in the middle
-(`loadout_grid.gd`) and its primary large on the right, with Edit Class under it
+(`loadout_grid.gd`) and its primary large on the right, the real model with its
+attachments under studio lights (`godot/scripts/ui/gun_stage.gd`), with Edit Class under it
 for a custom one. The death screen's hint opens the same menu. In a server's
 lobby the two teams sit on the right with Switch Team, and Ready below
 (`lobby_teams.gd`). While the item list has focus, the slot being edited stays

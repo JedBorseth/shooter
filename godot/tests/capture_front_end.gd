@@ -32,7 +32,12 @@ func _run() -> void:
 
 func _title() -> void:
 	var title := await _open("res://scenes/title_screen.tscn")
-	await _seconds(0.6)
+	# The soldier behind the page loads after it: wait for them to stand.
+	for i in 900:
+		await process_frame
+		if title.get("_hero") != null and (title.get("_hero") as Control).visible:
+			break
+	await _seconds(1.2)
 	await _shot("fe_01_title")
 	(title.get("cards")["dom"] as Control).grab_focus()
 	await _seconds(0.2)

@@ -241,7 +241,10 @@ use crate::weapon::{self, Action, CombatState, LoadStage, Raise, WeaponId, Weapo
 // Version 106 slows a player who fires from the hip and quickens the CQ-10,
 // which the client predicts; the messages are the same.
 // Version 107 adds battle chatter (`GameEvent::Said`).
-pub const PROTOCOL_VERSION: u16 = 107;
+// Version 108 adds the match report's numbers to `ScoreRow` (damage, the best
+// streak, shots, hits, and headshots), and `Hurt` says how much health the
+// killer had left.
+pub const PROTOCOL_VERSION: u16 = 108;
 /// Longest build name a welcome carries, in bytes.
 pub const MAX_BUILD_BYTES: usize = 32;
 /// Cap on redundant inputs per packet (200 ms at 120 Hz).
@@ -352,6 +355,9 @@ pub enum GameEvent {
         from: Vec3,
         damage: f32,
         killed: bool,
+        /// The attacker's health (0 to 100) when this hit killed, for the death
+        /// card; 0 otherwise, so a fight never tells what the enemy has left.
+        attacker_health: u8,
     },
     /// To everyone: a kill, for the kill feed.
     Kill {
@@ -626,6 +632,14 @@ pub struct ScoreRow {
     /// in `captures`).
     pub defends: u32,
     pub alive: bool,
+    /// The match report's numbers (`ScoreState`): health taken off enemies,
+    /// the longest streak, trigger pulls, the ones that hit, and headshot
+    /// kills.
+    pub damage: u32,
+    pub best_streak: u32,
+    pub shots: u32,
+    pub hits: u32,
+    pub headshots: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1599,12 +1613,16 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
             from,
             damage,
             killed,
+            attacker_health,
         } => {
             w.bits(1, EVENT_TAG_BITS);
             w.u8(*attacker);
             write_vec3(w, *from);
             w.f32(*damage);
             w.bool(*killed);
+            if *killed {
+                w.u8(*attacker_health);
+            }
         }
         GameEvent::Kill {
             killer,
@@ -1708,6 +1726,11 @@ fn write_event(w: &mut BitWriter, event: &GameEvent) {
                 w.varint(row.hill_seconds);
                 w.varint(row.defends);
                 w.bool(row.alive);
+                w.varint(row.damage);
+                w.varint(row.best_streak);
+                w.varint(row.shots);
+                w.varint(row.hits);
+                w.varint(row.headshots);
             }
         }
         GameEvent::Spawned { yaw } => {
@@ -1995,12 +2018,19 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
             headshot: r.bool()?,
             killed: r.bool()?,
         }),
-        1 => Ok(GameEvent::Hurt {
-            attacker: r.u8()?,
-            from: read_finite_vec3(r)?,
-            damage: read_finite(r)?,
-            killed: r.bool()?,
-        }),
+        1 => {
+            let attacker = r.u8()?;
+            let from = read_finite_vec3(r)?;
+            let damage = read_finite(r)?;
+            let killed = r.bool()?;
+            Ok(GameEvent::Hurt {
+                attacker,
+                from,
+                damage,
+                killed,
+                attacker_health: if killed { r.u8()? } else { 0 },
+            })
+        }
         2 => Ok(GameEvent::Kill {
             killer: r.u8()?,
             victim: r.u8()?,
@@ -2105,6 +2135,11 @@ fn read_event(r: &mut BitReader) -> DecodeResult<GameEvent> {
                     hill_seconds: r.varint()?,
                     defends: r.varint()?,
                     alive: r.bool()?,
+                    damage: r.varint()?,
+                    best_streak: r.varint()?,
+                    shots: r.varint()?,
+                    hits: r.varint()?,
+                    headshots: r.varint()?,
                 });
             }
             Ok(GameEvent::Scoreboard { rows })
@@ -4370,6 +4405,7 @@ mod tests {
                 from: Vec3::new(1.0, 1.6, -20.25),
                 damage: 27.0,
                 killed: true,
+                attacker_health: 64,
             },
             GameEvent::Kill {
                 killer: 3,
@@ -4542,6 +4578,11 @@ mod tests {
                         hill_seconds: 74,
                         defends: 3,
                         alive: true,
+                        damage: 1387,
+                        best_streak: 6,
+                        shots: 412,
+                        hits: 97,
+                        headshots: 3,
                     },
                     ScoreRow {
                         id: 203,

@@ -27,6 +27,7 @@ static func fill(banner: Control, phase: String, info: Dictionary, won: bool) ->
 	banner.plate = Color.TRANSPARENT
 	banner.colour = UiTheme.TEXT
 	banner.countdown = 0.0
+	banner.slam = phase == "ended"
 	match phase:
 		"countdown":
 			banner.countdown = float(info.seconds_left)

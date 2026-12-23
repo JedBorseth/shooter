@@ -2,10 +2,12 @@ extends CanvasLayer
 ## The killcam's overlay, added by `Net` beside the match HUD. Ranked play has
 ## no killcam on a death; the kill that ends a round or the match plays for
 ## everyone. While the client plays it (`NetClient.killcam_info`), the rest of
-## the HUD steps aside and this draws two things, leaving the middle of the
+## the HUD steps aside and this draws three things, leaving the middle of the
 ## replay clear:
 ##
-## - the title, top centre: FINAL KILLCAM or ROUND WINNING KILL, with the side
+## - black bars along the top and foot, closing in as it starts, so it reads as
+##   a replay and not as play;
+## - the title, top centre: FINAL KILL or ROUND WINNING KILL, with the side
 ##   that won under it, and a thin line that fills as the replay plays;
 ## - across the bottom, one card: the killer, the weapon that did it (with its
 ##   attachment, and a headshot named), and the victim, each player with their
@@ -19,12 +21,15 @@ const DeathCard := preload("res://scripts/net/death_card.gd")
 
 ## The card at the 1600x900 design size: a half for each player either side of
 ## the weapon.
-const CARD_TOP := 756.0
+const CARD_TOP := 804.0
 const CARD_H := 92.0
 const NAME_W := 330.0
 const WEAPON_W := 300.0
-const TITLE_Y := 82.0
+const TITLE_Y := 50.0
 const ARRIVE := 0.15
+## The bars' height at the design size, and the seconds they take to close.
+const LETTERBOX := 100.0
+const CLOSE := 0.35
 
 var client: NetClient
 var player: FpsPlayer
@@ -66,7 +71,7 @@ func _on_started(_started: Dictionary) -> void:
 
 
 func _title() -> String:
-	return "FINAL KILLCAM" if _info.get("kind", "") == "final" else "ROUND WINNING KILL"
+	return "FINAL KILL" if _info.get("kind", "") == "final" else "ROUND WINNING KILL"
 
 
 ## The team that won the match (or the round, in Search and Destroy), or -1
@@ -111,10 +116,27 @@ func _draw_overlay() -> void:
 	var view := _canvas.size
 	var scale := MatchPaint.design_scale(view)
 	_canvas.draw_set_transform(MatchPaint.design_origin(view), 0.0, Vector2(scale, scale))
+	var closed := 1.0 - pow(1.0 - clampf(_age / CLOSE, 0.0, 1.0), 3.0)
+	_draw_bars(closed)
 	var alpha := clampf(_age / ARRIVE, 0.0, 1.0)
 	_draw_title(alpha)
 	_draw_card(alpha)
 	_canvas.draw_set_transform(Vector2.ZERO)
+
+
+## The bars, across the whole window whatever its shape.
+func _draw_bars(closed: float) -> void:
+	var view := _canvas.size
+	# Down to the design's own edge on a taller screen, so the title and the card
+	# sit inside them on any shape.
+	var tall := (
+		(LETTERBOX * MatchPaint.design_scale(view) + MatchPaint.design_origin(view).y) * closed
+	)
+	_canvas.draw_set_transform(Vector2.ZERO)
+	_canvas.draw_rect(Rect2(0, 0, view.x, tall), Color.BLACK)
+	_canvas.draw_rect(Rect2(0, view.y - tall, view.x, tall), Color.BLACK)
+	var scale := MatchPaint.design_scale(view)
+	_canvas.draw_set_transform(MatchPaint.design_origin(view), 0.0, Vector2(scale, scale))
 
 
 func _draw_title(alpha: float) -> void:

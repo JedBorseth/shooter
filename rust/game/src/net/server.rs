@@ -2934,6 +2934,7 @@ impl NetServer {
             let Some(victim) = self.avatars.iter_mut().find(|a| a.id == id) else {
                 continue;
             };
+            let health = victim.predicted.state.health;
             let killed =
                 player::apply_damage(&mut victim.predicted.state, damage, false, &mut Vec::new());
             let travel = victim.predicted.position - at;
@@ -2947,6 +2948,8 @@ impl NetServer {
             {
                 brain.on_hurt(attacker, center, self.tick);
             }
+            self.credit_damage(attacker, id, damage, health);
+            let attacker_health = self.health_of(attacker);
             self.send_event(
                 id,
                 GameEvent::Hurt {
@@ -2954,6 +2957,7 @@ impl NetServer {
                     from: at,
                     damage,
                     killed,
+                    attacker_health,
                 },
             );
             if let Some(attacker) = attacker.filter(|a| *a != id) {
@@ -3259,7 +3263,38 @@ impl NetServer {
                 self.log_flag(shot.shooter, flag);
             }
         }
+        // The match report's accuracy: a trigger pull that touched an enemy.
+        let hit = hits.iter().any(|h| !self.teammates(shot.shooter, h.id));
+        if self.match_state.scoring()
+            && let Some(shooter) = self.avatars.iter_mut().find(|a| a.id == shot.shooter)
+        {
+            shooter.score.on_shot(hit);
+        }
         self.apply_hits(&attack, &hits);
+    }
+
+    /// Counts a hit's damage for the match report: what it took off an enemy
+    /// who had `health` left, in a match.
+    fn credit_damage(&mut self, attacker: Option<u8>, victim: u8, damage: f32, health: f32) {
+        let Some(attacker) = attacker.filter(|a| *a != victim) else {
+            return;
+        };
+        if !self.match_state.scoring() || self.teammates(attacker, victim) {
+            return;
+        }
+        if let Some(avatar) = self.avatars.iter_mut().find(|a| a.id == attacker) {
+            avatar.score.on_damage(damage, health);
+        }
+    }
+
+    /// A player's health for the death card (0 for nobody, or the dead).
+    fn health_of(&self, id: Option<u8>) -> u8 {
+        self.avatars
+            .iter()
+            .find(|a| Some(a.id) == id)
+            .map_or(0, |a| {
+                a.predicted.state.health.clamp(0.0, 255.0).ceil() as u8
+            })
     }
 
     /// Applies the hits decided for one attack (a shot's pellets or a knife
@@ -3278,6 +3313,7 @@ impl NetServer {
             let Some(victim) = self.avatars.iter_mut().find(|a| a.id == hit.id) else {
                 continue;
             };
+            let health = victim.predicted.state.health;
             let killed = player::apply_damage(
                 &mut victim.predicted.state,
                 hit.damage,
@@ -3294,6 +3330,8 @@ impl NetServer {
             victim.hit_heading = protocol::heading_to_u8(travel.x, travel.z);
             victim.hit_part =
                 protocol::HitPart::new(Some(hit.part), hit.damage, attack.melee).to_u8();
+            self.credit_damage(Some(attack.attacker), hit.id, hit.damage, health);
+            let attacker_health = self.health_of(Some(attack.attacker));
             self.send_event(
                 attack.attacker,
                 GameEvent::Hit {
@@ -3311,6 +3349,7 @@ impl NetServer {
                     from: origin,
                     damage: hit.damage,
                     killed,
+                    attacker_health,
                 },
             );
             let teamkill = self.teammates(attack.attacker, hit.id);
@@ -3514,6 +3553,7 @@ impl NetServer {
             let Some(victim) = self.avatars.iter_mut().find(|a| a.id == id) else {
                 continue;
             };
+            let health = victim.predicted.state.health;
             let killed =
                 player::apply_damage(&mut victim.predicted.state, damage, false, &mut Vec::new());
             if let Some(attacker) = attacker
@@ -3522,6 +3562,8 @@ impl NetServer {
             {
                 brain.on_hurt(attacker, to_godot(from), self.tick);
             }
+            self.credit_damage(attacker, id, damage, health);
+            let attacker_health = self.health_of(attacker);
             self.send_event(
                 id,
                 GameEvent::Hurt {
@@ -3531,6 +3573,7 @@ impl NetServer {
                     from: from,
                     damage,
                     killed,
+                    attacker_health,
                 },
             );
             if killed {
@@ -3745,6 +3788,10 @@ impl NetServer {
             return;
         }
         let all_ready = self.auto_start || humans.iter().all(|c| c.ready);
+        let asked = humans.iter().filter(|c| c.ready).count();
+        if tdm::enough_ask(asked, humans.len()) {
+            self.match_state.skip_results(&self.rules);
+        }
         let phase = self.match_state.phase;
         let leader = self.match_state.team_leader();
         // Hardpoint's clock stands still while a team holds the hill.
@@ -4112,9 +4159,10 @@ impl NetServer {
                     self.match_state.scores[0],
                     self.match_state.scores[1]
                 );
-                // Ready-up again only before the first match of a session.
+                // Ready now asks for the next match without waiting out the
+                // results.
                 for client in &mut self.clients {
-                    client.ready = true;
+                    client.ready = false;
                 }
                 // The kill that ended the match, for everyone (Search and
                 // Destroy plays its own when the last round is won).
@@ -4125,6 +4173,10 @@ impl NetServer {
             // Nothing of the last match, or of the warm-up, shows behind the
             // countdown.
             Transition::CountingDown => {
+                // Ready-up again only before the first match of a session.
+                for client in &mut self.clients {
+                    client.ready = true;
+                }
                 self.round = None;
                 self.charge = None;
                 self.last_kill = None;
@@ -4482,6 +4534,11 @@ impl NetServer {
                     hill_seconds: a.hill.whole_seconds(),
                     defends: a.score.defends,
                     alive: a.predicted.state.alive(),
+                    damage: a.score.damage,
+                    best_streak: a.score.best_streak,
+                    shots: a.score.shots,
+                    hits: a.score.hits,
+                    headshots: a.score.headshots,
                 }
             })
             .collect();

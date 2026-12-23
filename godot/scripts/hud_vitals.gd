@@ -12,8 +12,8 @@ const HURT := 0.35
 ## Seconds the trail of a hit holds before it drains.
 const TRAIL_HOLD := 0.45
 const PLATE := Color(0.02, 0.026, 0.034, 0.66)
-const NUMBER_W := 66.0
-const BAR_H := 12.0
+const NUMBER_W := 78.0
+const BAR_H := 14.0
 
 var player: FpsPlayer
 
@@ -50,8 +50,8 @@ func _draw() -> void:
 		self,
 		Paint.DISPLAY,
 		_number,
-		Vector2(NUMBER_W / 2.0 + 2.0, size.y / 2.0 + 11.0),
-		31,
+		Vector2(NUMBER_W / 2.0 + 2.0, size.y / 2.0 + 13.5),
+		38,
 		colour,
 		0.0,
 		false

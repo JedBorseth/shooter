@@ -4,7 +4,8 @@ extends Control
 ## on a dark plate that hugs the row. Names are in their side's colour (enemies
 ## in a lighter shade that reads on any sky) and ours in yellow, and a kill of
 ## ours or on us has a yellow edge. The newest row sits at the bottom and the
-## others slide up to make room; each lives five seconds, then fades.
+## others slide up to make room, and it
+## lands with a flash; each lives five seconds, then fades.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
@@ -15,12 +16,14 @@ const SECONDS := 5.0
 const FADE := 0.4
 ## Seconds the rows take to slide up for a new one.
 const SHIFT := 0.12
+## Seconds a new row's flash takes to go.
+const LAND := 0.22
 const LINES := 5
-const LINE_H := 26.0
-## The weapon silhouette's box: every gun fits the same 40 by 14.
-const ICON_BOX := Vector2(48.0, 17.0)
-const TEXT_SIZE := 19
-const SMALL_SIZE := 17
+const LINE_H := 30.0
+## The weapon silhouette's box: every gun fits the same box.
+const ICON_BOX := Vector2(60.0, 20.0)
+const TEXT_SIZE := 22
+const SMALL_SIZE := 19
 
 ## Each line: {"parts": Array, "mine": bool, "left": float, "age": float}.
 ## A part is [text, colour], [text, colour, true] for small print, or
@@ -67,7 +70,7 @@ func _process(delta: float) -> void:
 
 ## What `_draw` shows of a line: it holds still between coming in and fading.
 func _shown(line: Dictionary) -> Array:
-	return [line.parts, minf(line.left, FADE), minf(line.age, SHIFT + 0.1)]
+	return [line.parts, minf(line.left, FADE), minf(line.age, SHIFT + LAND)]
 
 
 func _draw() -> void:
@@ -91,10 +94,15 @@ func _draw_line(line: Dictionary, at: Vector2, alpha: float) -> void:
 		width += _part_width(part) + gap
 	width += 16.0 - gap
 	draw_rect(Rect2(at, Vector2(width, LINE_H)), Color(0.02, 0.026, 0.034, 0.78 * alpha))
+	# Lands lit, then settles to the plate.
+	var lit := clampf(1.0 - (line.age - SHIFT) / LAND, 0.0, 1.0)
+	if lit > 0.0:
+		draw_rect(Rect2(at, Vector2(width, LINE_H)), Color(1, 1, 1, 0.3 * lit * alpha))
 	if line.mine:
-		draw_rect(Rect2(at, Vector2(3.0, LINE_H)), Color(UiTheme.SELF, alpha))
+		draw_rect(Rect2(at, Vector2(width, LINE_H)), Color(UiTheme.SELF, 0.1 * alpha))
+		draw_rect(Rect2(at, Vector2(4.0, LINE_H)), Color(UiTheme.SELF, alpha))
 	var x := at.x + 8.0
-	var baseline := at.y + LINE_H / 2.0 + 6.5
+	var baseline := at.y + LINE_H / 2.0 + 7.5
 	for part: Variant in line.parts:
 		if part is Dictionary:
 			if part.has("icon"):
