@@ -133,6 +133,20 @@ def desk(run, a, d, w=1.5, deep=0.8, look="st_green", inward=False, seed=0):
     run.clip(a - w / 2, a + w / 2, 0.0, 0.76, d - deep / 2, d + deep / 2)
 
 
+def settle(x0, x1, z0, z1, cushion=None, wood="tb_dark", y=WALK):
+    """Two benches back to back, a waist-high board between them: something to
+    crouch behind in the middle of a room."""
+    along_x = x1 - x0 > z1 - z0
+    m = (z0 + z1) / 2 if along_x else (x0 + x1) / 2
+    a0, a1 = (x0, x1) if along_x else (z0, z1)
+    depth = ((z1 - z0) if along_x else (x1 - x0)) / 2 - 0.04
+    for side, face in (("N", m + 0.04), ("S", m - 0.04)) if along_x else (("W", m + 0.04), ("E", m - 0.04)):
+        bench(Run(side, face, y), a0 + 0.04, a1 - 0.04, cushion, wood, depth)
+    back = Run("N" if along_x else "W", m - 0.04, y)
+    back.solid(a0, a1, 0.0, 1.0, 0.0, 0.08, wood)
+    back.box(a0 - 0.02, a1 + 0.02, 1.0, 1.05, -0.03, 0.11, wood + "_h")
+
+
 def cafe(x, y, z, seed=0, chairs=False, game=True):
     """A round tea table and what people sat on round it."""
     place("saf_cafe_table", x, y, z, seed * 1.3, seed=seed, chairs=chairs, game=game)
@@ -262,6 +276,9 @@ def hotel(b):
     frame(n, -25.0, 1.8, 0.7, 0.9, "card")
     n.put("saf_rug_stack", -33.9, 1.2, seed=1)
     rug(-32.2, -28.8, -21.6, -18.4, WALK, "cl_red", "cl_saffron", 0)
+    settle(-31.2, -29.8, -21.2, -18.9, "cushion_teal", "tb_walnut")
+    place("saf_luggage", -25.3, WALK, -19.4, 0.4, count=6, w=1.3, cart=True, seed=12)
+    clip(-26.0, -24.6, WALK, 0.6, -19.9, -18.9)
     chair(w, -17.0, 0.7, 0.3)
     chair(w, -18.4, 1.6, -0.4, fallen=True)
     # The lounge: a bench down the west wall, tables, a carpet.
@@ -278,8 +295,8 @@ def hotel(b):
     wardrobe(n2, -22.4, 1.5, 2.1)
     # Upstairs: two bedrooms a side, cut off by thin walls, and the landing.
     up = UPPER
-    dado((a, c, -15.7, e), "pl_blue", {"S": [(-28.4, -27.1), (-24.4, -23.1)], "N": [(-32.6, -31.2), (-26.6, -25.0)], "W": [], "E": []}, up)
-    dado((a, c, d, -16.0), "pl_terracotta", {"S": [(-32.6, -31.2), (-26.6, -25.0)], "W": [], "N": [], "E": []}, up, skip="E")
+    dado((a, c, -15.7, e), "pl_blue", {"S": [(-28.6, -26.9), (-24.6, -22.9)], "N": [(-32.7, -31.0), (-26.7, -24.9)], "W": [], "E": []}, up)
+    dado((a, c, d, -16.0), "pl_terracotta", {"S": [(-32.7, -31.0), (-26.7, -24.9)], "W": [], "N": [], "E": []}, up, skip="E")
     stub("z", -15.7, -9.4, -29.3, up, 7.05, "pl_mint", 1)
     stub("z", -15.7, -9.4, -24.0, up, 7.05, "pl_mint", 2, out=-1)
     stub("z", d, -21.4, -29.2, up, 7.05, "pl_mint", 3)
@@ -415,7 +432,7 @@ def cinema(b):
     deco(18.9, 33.6, WALK + 0.003, WALK + 0.015, -18.4, -17.0, "carpet_red", bevel=0.0, faces="top")
     east.prop("ladder", -26.0, 0.3)
     lived_in((a, c, d + 2.0, e), WALK, 34, 47)
-    for p in (24.6, 28.0, 31.2):
+    for p in (24.6, 28.0, 30.7):
         frame(s, p, 2.35, 0.9, 1.3, ("gl_blue", "gl_saffron", "cl_teal")[int(p) % 3], "brass_old")
 
 
@@ -455,7 +472,7 @@ def garage(b):
     # Tyres, drums, a bonnet against the wall.
     tyres(-20.95, 12.2, 5)
     tyres(-20.95, 12.95, 3)
-    tyres(-21.7, 13.0, 4)
+    tyres(-21.35, 12.55, 4)
     east.prop("barrel_blue", 5.2, 0.45)
     east.prop("barrel_red", 5.85, 0.5)
     east.prop("barrel_steel", 5.5, 1.1)
@@ -467,7 +484,7 @@ def garage(b):
     n.put("saf_shelving", -22.9, 0.2, w=2.2, d=0.38, h=1.9, goods="files", wood="tb_grey", double=False, feet=False, lite=True, seed=9)
     n.clip(-24.0, -21.8, 0.0, 1.9, 0.0, 0.4)
     lived_in((a, c, d, e), WALK, 18, 49)
-    frame(w, 9.4, 1.8, 0.55, 0.8, "cl_red", "st_iron")
+    frame(n, -21.0, 1.8, 0.55, 0.8, "cl_red", "st_iron")
     frame(n, -30.4, 1.8, 0.55, 0.8, "gl_teal", "st_iron")
     s.put("saf_wall_clock", -26.2, 0.0, 2.6)
     radio(s, -26.2, "tb_turquoise", 2)
@@ -530,7 +547,7 @@ def date_store(b):
     n.put("saf_wall_paint", -26.4, 0.0, 2.1, name="stencil_flour", w=1.3)
     pipes(n, -24.4, 3.4, 7)
     w.put("saf_folded_trestle", 17.6, 0.3, seed=3)
-    east.put("saf_pottery", 21.4, 0.5, seed=11, w=1.6)
+    east.put("saf_pottery", 22.6, 0.5, seed=11, w=1.0)
 
 
 def tea_house(b):
@@ -565,7 +582,7 @@ def tea_house(b):
 def bakery(b):
     x0, x1, z0, z1 = L.BAKERY
     n, s, east, w = Run("N", z0 + T), Run("S", z1 - T), Run("E", x1 - T), Run("W", x0 + 0.2)
-    dado((x0 + 0.2, x1 - T, z0 + T, z1 - T), "pl_mint", {"N": spans(b, "N"), "E": spans(b, "E"), "S": spans(b, "S"), "W": [(19.0, 21.0)]})
+    dado((x0 + 0.2, x1 - T, z0 + T, z1 - T), "pl_mint", {"N": spans(b, "N"), "E": spans(b, "E"), "S": spans(b, "S"), "W": [(18.8, 21.2)]})
     shelves(east, 15.8, 19.8, 2.0, 0.42, "tb_bare", "bread", 1)
     shelves(s, 9.0, 13.4, 2.0, 0.42, "tb_bare", "bread", 2)
     w.put("saf_flour_sacks", 17.0, 0.7, seed=5)
@@ -574,6 +591,15 @@ def bakery(b):
     w.clip(22.6, 24.2, 0.0, 0.8, 0.05, 1.2)
     n.put("saf_dough_table", 12.6, 0.62, w=2.0)
     n.clip(11.6, 13.6, 0.0, 0.86, 0.2, 1.05)
+    # The counter in front of the dough table, and a pallet of flour just in.
+    place("saf_shop_counter", 12.1, WALK, 19.1, 0.0, w=2.2, d=0.7, kind="bread", wood="tb_green", seed=7)
+    clip(11.0, 13.2, WALK, 1.13, 18.75, 19.45)
+    pallet = Run("N", 19.3)
+    for d in (0.05, 0.52, 1.0):
+        pallet.box(4.75, 6.25, 0.0, 0.1, d, d + 0.12, "tb_bare_h")
+    pallet.box(4.7, 6.3, 0.1, 0.13, 0.0, 1.2, "tb_grey_h")
+    pallet.put("saf_flour_sacks", 5.5, 0.6, 0.13, seed=11)
+    pallet.clip(4.75, 6.25, 0.0, 0.93, 0.05, 1.15)
     s.put("saf_bread_rack", 7.6, 0.42, seed=1)
     s.clip(7.2, 8.0, 0.0, 1.75, 0.1, 0.75, "metal")
     fan(8.6, 18.0, 3.65, 13)
@@ -587,13 +613,14 @@ def bakery(b):
     frame(back, 7.75, 1.62, 0.5, 0.72, "cl_red")
     back.put("saf_framed", 8.9, 0.0, 1.62, name="plate_menu", w=0.8, seed=6)
     s.put("saf_framed", 8.5, 0.0, 1.9, name="plate_menu", w=0.6, seed=4)
-    n.put("saf_wall_clock", 10.8, 0.0, 2.5)
+    n.put("saf_wall_clock", 12.3, 0.0, 2.5)
     frame(w, 21.8, 1.8, 0.5, 0.75, "cl_red")
     pipes(s, 7.6, 3.4, 8)
     pipes(n, 11.6, 3.4, 9)
 
 
 def police(b):
+    from saffron_dressing import crate
     x0, x1, z0, z1 = L.POLICE
     a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
     dado((a, c, d, 16.0), "pl_blue", {"N": spans(b, "N"), "W": spans(b, "W"), "E": [], "S": [(23.6, 26.0)]})
@@ -601,6 +628,11 @@ def police(b):
     n, w, east, s = Run("N", d), Run("W", a), Run("E", c), Run("S", e)
     bench(east, 5.2, 9.4, wood="tb_grey")
     bench(w, 6.6, 9.6, wood="tb_grey")
+    settle(29.4, 30.6, 10.8, 13.2, None, "tb_grey")
+    # What was seized last, by the desk.
+    for k, x in enumerate((23.9, 25.0)):
+        crate(x, WALK, 13.1, 1.06, 1.0, 0.98, ("tb_bare", "tb_green")[k], k)
+    clip(23.35, 25.55, WALK, WALK + 0.98, 12.6, 13.6)
     mid = Run("S", 16.0)
     files(mid, 28.0, 3, seed=1)
     files(mid, 31.6, 2, "st_grey", seed=2)
@@ -616,8 +648,8 @@ def police(b):
     files(s, 23.0, 3, "st_grey", seed=3)
     # Upstairs: the office over the street and the mess behind it.
     up = UPPER
-    dado((a, c, d, 16.0), "pl_blue", {"N": [(22.4, 23.7), (26.6, 27.9)], "S": [(25.0, 26.6), (31.4, 32.8)], "W": [], "E": []}, up)
-    dado((a, c, 16.3, e), "pl_terracotta", {"N": [(25.0, 26.6), (31.4, 32.8)], "S": [], "W": [], "E": []}, up, skip="W")
+    dado((a, c, d, 16.0), "pl_blue", {"N": [(22.3, 24.0), (26.4, 28.1)], "S": [(24.9, 26.7), (31.2, 32.9)], "W": [], "E": []}, up)
+    dado((a, c, 16.3, e), "pl_terracotta", {"N": [(24.9, 26.7), (31.2, 32.9)], "S": [], "W": [], "E": []}, up, skip="W")
     stub("z", 10.0, 16.0, 29.4, up, 6.9, "pl_grey", 5)
     stub("z", 18.8, e, 28.6, up, 6.9, "pl_mint", 6)
     eu, wu, su, mu, nu = Run("E", c, up), Run("W", a, up), Run("S", e, up), Run("S", 16.0, up), Run("N", d, up)
@@ -631,6 +663,10 @@ def police(b):
     pair = Run("W", 24.9, up)
     desk(pair, 10.2, 0.0, 1.5, 0.8, seed=5)
     desk(pair, 10.2, 0.84, 1.5, 0.8, "st_grey", inward=True, seed=6)
+    # A screen between them: nobody finds room to stand on the desks.
+    pair.solid(9.45, 10.95, 0.72, 1.22, 0.39, 0.45, "st_grey", "metal")
+    place("saf_shelving", 28.6, up, 7.6, 0.0, w=2.0, d=0.7, h=1.05, goods="files", wood="tb_grey", double=True, feet=False, lite=True, seed=12)
+    clip(27.6, 29.6, up, up + 1.05, 7.25, 7.95)
     st = Run("E", 29.3, up)
     files(st, 14.6, 3, seed=7)
     st.put("saf_notice_board", 12.2, 0.0, 1.85, w=2.2, h=1.1)
@@ -657,7 +693,7 @@ def police(b):
     lived_in((a, c, d, 16.0), up, 26, 55)
     lived_in((a, c, 16.3, e), up, 12, 56)
     mid.put("saf_wall_clock", 30.2, 0.0, 2.6)
-    for run, p, look in ((n, 25.4, "paper"), (east, 10.6, "paper"), (w, 10.6, "vote"), (eu, 9.4, "board_notices"), (wu, 9.4, "board_notices"),
+    for run, p, look in ((n, 25.4, "paper"), (east, 10.6, "paper"), (w, 13.4, "vote"), (eu, 9.4, "board_notices"), (wu, 9.4, "board_notices"),
                          (nu, 25.1, "paper"), (su, 28.0, "cl_red"), (mu, 28.4, "paper")):
         frame(run, p, 1.8, *((1.5, 1.0) if look == "board_notices" else (0.5, 0.72)), "poster_vote" if look == "vote" else look, "tb_grey")
     for run, p in ((n, 28.4), (w, 12.6), (mid, 22.8), (eu, 9.0), (wu, 11.8), (su, 23.6)):

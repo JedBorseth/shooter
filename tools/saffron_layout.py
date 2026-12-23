@@ -266,15 +266,15 @@ def hotel():
         "hotel", *HOTEL, 8.3, "pl_rose", ceil=7.05, inner="pl_chalk", seed=11, wood="tb_turquoise", trim="stone_pale",
         dado="pl_terracotta", roof_y=7.4, bay=2.6, upper=("shutter", "ajar", "shutter"), ground=("grille", "shutter"),
         storeys=[up], shape="horseshoe_pointed", stones="ablaq", quoins="pale", vigas=False, crown="step", open={
-            "N": [door(-29, -27, 2.7, 0.9), window(-27.9, -26.8, up + 0.95, up + 2.5, tag="up"),
+            "N": [door(-29.2, -26.8, 2.7, 0.9), window(-27.9, -26.8, up + 0.95, up + 2.5, tag="up"),
                   window(-24.2, -22.9, up + 0.95, up + 2.5, tag="up")],
-            "S": [door(-31, -29, 2.7, 0.9), window(-25.5, -22.4, 1.05, 2.5, tag="mantle"),
-                  door(-28.4, -27.1, up + 2.5, 0.5, y0=up, tag="up"), door(-24.4, -23.1, up + 2.5, 0.5, y0=up, tag="up")],
-            "W": [door(-24, -22, 2.7, 0.9), window(-20.4, -19.1, up + 0.95, up + 2.5, tag="up"),
+            "S": [door(-31.2, -28.8, 2.7, 0.9), window(-25.5, -22.4, 1.05, 2.5, tag="mantle"),
+                  door(-28.6, -26.9, up + 2.5, 0.5, y0=up, tag="up"), door(-24.6, -22.9, up + 2.5, 0.5, y0=up, tag="up")],
+            "W": [door(-24.2, -21.8, 2.7, 0.9), window(-20.4, -19.1, up + 0.95, up + 2.5, tag="up"),
                   window(-10.4, -9.1, up + 0.95, up + 2.5, tag="up")],
-            "E": [door(-12, -10, 2.7, 0.9)]})
+            "E": [door(-12.2, -9.8, 2.7, 0.9)]})
     a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
-    hole = (c - 1.55, c, -25.0, -19.6)
+    hole = (c - 2.05, c, -25.0, -19.6)
 
     def inside():
         S.room_floor(a, c, d, e, "cement_tile", seed=11, sand=0.1)
@@ -283,10 +283,10 @@ def hotel():
         joists(a, c, d, -16.15, up - 0.25, "x", 1.2, holes=[hole])
         joists(a, c, -15.85, e, up - 0.25, "x", 1.2)
         partition("x", a, c, -15.85, up, 7.05,
-                  [door(-32.6, -31.2, up + 2.3, y0=up), door(-26.6, -25.0, up + 2.3, y0=up)], "pl_saffron", seed=14)
+                  [door(-32.7, -31.0, up + 2.3, y0=up), door(-26.7, -24.9, up + 2.3, y0=up)], "pl_saffron", seed=14)
         ceiling(a, c, d, e, 7.05, 7.4, seed=15, beams="x")
-        steps("z", c - 1.5, c, -18.0, -25.0, WALK, up, mass="pl_chalk")
-        S.iron_rail([(c - 1.6, up, -25.0), (c - 1.6, up, -19.55), (c, up, -19.55)], collide=True)
+        steps("z", c - 2.0, c, -18.0, -25.0, WALK, up, mass="pl_chalk")
+        S.iron_rail([(c - 2.1, up, -25.0), (c - 2.1, up, -19.55), (c, up, -19.55)], collide=True)
     balcony(z1, 1, -29.4, -21.0, (-22.2, -21.0))
     return b, inside
 
@@ -301,12 +301,12 @@ def tailors():
     b = Building(
         "tailors", x0, x1, z0, z1, 5.1, "pl_saffron", ceil=3.9, inner="pl_chalk", seed=31, wood="tb_deepblue",
         faces="NW", ground=("shop", "door", "shutter"), storeys=[], roof=False, bay=3.2, shape="pointed", stones="mixed", vigas=True,
-        open={"N": [door(-6, -4, 2.8, 0.95), door(5, 7, 2.8, 0.95)],
-              "W": [door(-18, -16, 2.7, 0.9)]})
+        open={"N": [door(-6.2, -3.8, 2.8, 0.95), door(4.8, 7.2, 2.8, 0.95)],
+              "W": [door(-18.2, -15.8, 2.7, 0.9)]})
     # The east end is cut back for cinema street: two short fronts and a step.
     east = Building("tailors east", 11.0, x1, z0, -14.0, 5.1, "pl_saffron", ceil=3.9, seed=33, wood="tb_deepblue",
                     faces="ES", ground=("shutter",), storeys=[], roof=False, bay=2.6,
-                    open={"E": [door(-17, -15, 2.7, 0.9)]})
+                    open={"E": [door(-17.2, -14.8, 2.7, 0.9)]})
 
     def inside():
         a, c, d, e = -9.0, 9.0, z0 + T, -12.5
@@ -314,10 +314,10 @@ def tailors():
         S.sheet_floor(11.0, x1 - T, z0 + T, -14.0 - T, 4.25, "roof_earth", seed=31, sand=0.4)
         S.room_floor(x0 + T, x1 - T, z0 + T, -14.5, "tb_grey_h", surface="wood", seed=31, sand=0.15)
         S.room_floor(x0 + T, 11.0, -14.5, e, "tb_grey_h", surface="wood", seed=31, sand=0.15)
-        partition("z", d, e, a, WALK, 3.9, [door(-18, -16, 2.7, 0.9, y0=WALK)], seed=34)
-        partition("z", d, e, c, WALK, 3.9, [door(-17, -15, 2.7, 0.9, y0=WALK)], seed=35, out=-1)
+        partition("z", d, e, a, WALK, 3.9, [door(-18.2, -15.8, 2.7, 0.9, y0=WALK)], seed=34)
+        partition("z", d, e, c, WALK, 3.9, [door(-17.2, -14.8, 2.7, 0.9, y0=WALK)], seed=35, out=-1)
         ceiling(a, c, d, e, 3.9, 4.25, seed=36, beams="z")
-        for x_0, x_1, zn, zs in ((x0 + T, a - 0.3, -18.0, -16.0), (c + 0.3, x1 - T, -17.0, -15.0)):
+        for x_0, x_1, zn, zs in ((x0 + T, a - 0.3, -18.0, -16.0), (c + 0.3, x1 - T, -17.2, -14.8)):
             # The covered ways in: masonry either side, a low vault over.
             clip(x_0, x_1, WALK, 4.25, d, zn - 0.25)
             clip(x_0, x_1, WALK, 4.25, zs + 0.25, e if x_0 < 0 else -14.5)
@@ -403,11 +403,11 @@ def court_linings():
                                                          "seed": seed + 20 + k}) for k, c in enumerate(windows[1])],
                holes[1], seed=seed + 1, dado="pl_blue")
 
-    merchants(-10.34, 1, -11.5, 8.9, (-4.6, -1.6, 1.4, 7.2), ((-9.0, -3.4, 2.2), (-6.2, -0.6, 4.6)), (-11.5, 8.9),
-              ([door(-9.5, -6.8, 3.4, kind=arch), door(3, 5, 2.8, kind=arch)],
+    merchants(-10.34, 1, -11.5, 8.4, (-4.6, -1.6, 1.4, 7.2), ((-9.0, -3.4, 2.2), (-6.2, -0.6, 4.6)), (-11.5, 8.4),
+              ([door(-9.5, -6.8, 3.4, kind=arch), door(2.8, 5.2, 2.8, kind=arch)],
                [window(6.6, 7.8, up + 1.0, up + 2.3, kind=arch)]), 501)
-    merchants(10.34, -1, -9.9, 10.5, (-7.6, -1.6, 1.2, 9.6), ((-5.4, 0.6, 6.4), (-2.6, 3.4, 9.0)), (-9.9, 10.5),
-              ([door(5.6, 8.3, 3.4, kind=arch), door(-5.5, -3.5, 2.8, kind=arch)],
+    merchants(10.34, -1, -9.3, 10.5, (-7.6, -1.6, 1.2, 9.6), ((-5.4, 0.6, 6.4), (-2.6, 3.4, 9.0)), (-9.3, 10.5),
+              ([door(5.6, 8.3, 3.4, kind=arch), door(-5.7, -3.3, 2.8, kind=arch)],
                [window(-8.6, -7.4, up + 1.0, up + 2.3, kind=arch)]), 531)
     # North, beside the way through to the tailors; south, beside the gate.
     niche = {"kind": arch}
@@ -433,9 +433,9 @@ def caravanserai():
         trim="stone_pale", ground=("grille", "vent", "none"), upper=("grille", "vent"), storeys=[up], roof=False, bay=2.9,
         damage=0.4, rough=0.14, shape="horseshoe_pointed", stones="ablaq", quoins="pale", vigas=False, under="fieldstone",
         surrounds=("stone",), open={
-            "W": [door(-9.5, -6.8, 3.4, 1.5, tag="court gate bare"), door(3, 5, 2.8, 1.0, tag="court"),
+            "W": [door(-9.5, -6.8, 3.4, 1.5, tag="court gate bare"), door(2.8, 5.2, 2.8, 1.0, tag="court"),
                   window(6.6, 7.8, up + 1.0, up + 2.3, 0.45, tag="up")],
-            "E": [door(5.6, 8.3, 3.4, 1.5, tag="court gate bare"), door(-5.5, -3.5, 2.8, 1.0, tag="court"),
+            "E": [door(5.6, 8.3, 3.4, 1.5, tag="court gate bare"), door(-5.7, -3.3, 2.8, 1.0, tag="court"),
                   window(-8.6, -7.4, up + 1.0, up + 2.3, 0.45, tag="up")],
             "S": [door(-3, 0, 3.4, 1.5, tag="court gate")]})
 
@@ -456,10 +456,10 @@ def caravanserai():
             inner = side * 7.0
             lo, hi = sorted((side * 10.5, inner))
             # The stair hole: west at the south end, east at the north end.
-            hole = (lo + 1.3, hi, 9.0, e) if side < 0 else (lo, hi - 1.3, d, -10.0)
+            hole = (lo + 1.3, hi, 8.5, e) if side < 0 else (lo, hi - 1.3, d, -9.4)
             slab(lo, hi, d, e, up, 0.3, "flags_dark", "pl_ochre", [hole], seed=54, sand=0.25)
-            joists(lo, hi, d if side < 0 else -10.0, 9.0 if side < 0 else e, up - 0.3, "x", 0.9, "tb_dark_h")
-            run = (d, 8.9) if side < 0 else (-9.9, e)
+            joists(lo, hi, d if side < 0 else -9.4, 8.5 if side < 0 else e, up - 0.3, "x", 0.9, "tb_dark_h")
+            run = (d, 8.4) if side < 0 else (-9.3, e)
             n = 6
             w = (run[1] - run[0]) / n
             arches = [door(run[0] + w * k + 0.36, run[0] + w * (k + 1) - 0.36, 3.3, 1.3) for k in range(n)]
@@ -471,13 +471,13 @@ def caravanserai():
             S.band("z", run[0], run[1], up - 0.16, up + 0.02, inner, -side, 0.1, "stone_pale", bevel=0.02)
             edge = inner + side * 0.12
             if side < 0:
-                S.iron_rail([(edge, up, d), (edge, up, 9.0)], collide=True)
-                S.iron_rail([(-9.2, up, 9.0), (edge, up, 9.0)], collide=True)
-                steps("x", 9.1, e, -3.2, -9.2, STREET, up, mass="pl_ochre", rail=(-1,))
+                S.iron_rail([(edge, up, d), (edge, up, 8.5)], collide=True)
+                S.iron_rail([(-9.2, up, 8.5), (edge, up, 8.5)], collide=True)
+                steps("x", 8.6, e, -3.2, -9.2, STREET, up, mass="pl_ochre", rail=(-1,))
             else:
-                S.iron_rail([(edge, up, -10.0), (edge, up, e)], collide=True)
-                S.iron_rail([(edge, up, -10.0), (9.2, up, -10.0)], collide=True)
-                steps("x", d, -10.1, 3.9, 9.2, STREET, up, mass="pl_ochre", rail=(1,))
+                S.iron_rail([(edge, up, -9.4), (edge, up, e)], collide=True)
+                S.iron_rail([(edge, up, -9.4), (9.2, up, -9.4)], collide=True)
+                steps("x", d, -9.5, 3.9, 9.2, STREET, up, mass="pl_ochre", rail=(1,))
             # A tiled lean-to over the gallery, on timber posts.
             for k in range(n + 1):
                 z = min(max(run[0] + w * k, d + 0.1), e - 0.1)
@@ -537,14 +537,14 @@ def spice():
     b = Building(
         "spice", *SPICE, 5.4, "pl_terracotta", ceil=4.0, inner="pl_ochre", seed=61, wood="tb_green", faces="WES",
         ground=("shop", "door", "shutter"), storeys=[], bay=3.0, trim="stone_pale", shape="horseshoe_pointed", stones="ablaq", vigas=True,
-        open={"W": [door(-33, -31, 2.7, 0.9)], "E": [door(-34.5, -32.5, 2.7, 0.9)],
-              "S": [door(-7, -5, 2.7, 0.9), door(3, 5, 2.7, 0.9), window(-4, -1.5, 1.05, 2.5, tag="mantle")]})
+        open={"W": [door(-33.2, -30.8, 2.7, 0.9)], "E": [door(-34.7, -32.3, 2.7, 0.9)],
+              "S": [door(-7.2, -4.8, 2.7, 0.9), door(2.8, 5.2, 2.7, 0.9), window(-4, -1.5, 1.05, 2.5, tag="mantle")]})
 
     def inside():
         a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
         S.room_floor(a, c, d, e, "cement_tile", seed=61, sand=0.2)
         wall("x", a, c, WALK, 4.0, d, 1, "pl_ochre", 0.4, seed=62, caps=(False, False), top=False, indoor=True)
-        partition("z", d, e, 0.15, WALK, 4.0, [door(-35.2, -33.2, 2.8, 1.0, y0=WALK)], "pl_ochre", seed=63)
+        partition("z", d, e, 0.15, WALK, 4.0, [door(-35.4, -33, 2.8, 1.0, y0=WALK)], "pl_ochre", seed=63)
         ceiling(a, c, d, e, 4.0, 4.55, seed=64, beams="z")
     return b, inside
 
@@ -554,16 +554,16 @@ def cinema():
     hall = Building(
         "cinema", *CINEMA, 10.2, "pl_chalk", ceil=6.6, inner="pl_rose", seed=71, wood="tb_red", trim="stone_rose", shape="flat", quoins=None, vigas=False,
         surrounds=("band",), ground=("vent", "none"), upper=("vent", "none", "none"), bay=3.4, dado="pl_terracotta", open={
-            "N": [door(20, 22, 2.7)], "S": [door(31.4, 33.9, 2.8, tag="bare")], "W": [door(-25, -23, 2.7, tag="bare")],
-            "E": [door(-24, -22, 2.7)]})
+            "N": [door(19.8, 22.2, 2.7)], "S": [door(31.4, 33.9, 2.8, tag="bare")], "W": [door(-25.2, -22.8, 2.7, tag="bare")],
+            "E": [door(-24.2, -21.8, 2.7)]})
     fx0, fx1, fz0, fz1 = FOYER
     foyer = Building(
         "foyer", *FOYER, 8.2, "pl_chalk", ceil=4.4, roof_y=5.55, inner="pl_rose", seed=73, wood="tb_red", trim="stone_rose", faces="WES",
         ground=("shop", "none"), upper=(), storeys=[], bay=3.2, dado="pl_terracotta",
-        open={"W": [door(-12, -10, 2.8)], "S": [door(25.5, 28, 2.8)]})
+        open={"W": [door(-12.2, -9.8, 2.8)], "S": [door(25.5, 28, 2.8)]})
     lobby = Building("side entrance", 13, 17, -28, -22, 5.8, "pl_blue", ceil=3.0, inner="pl_blue", seed=75, wood="tb_blue",
                      faces="NWS", ground=("shutter", "door"), storeys=[], bay=2.6,
-                     open={"W": [door(-25, -23, 2.7, 0.9)]})
+                     open={"W": [door(-25.2, -22.8, 2.7, 0.9)]})
 
     def inside():
         a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
@@ -587,14 +587,14 @@ def garage():
     b = Building(
         "garage", *GARAGE, 5.4, "pl_grey", ceil=4.1, inner="pl_chalk", seed=81, wood="tb_blue", ground=("grille", "vent"),
         storeys=[], bay=3.0, dado="pl_blue", damage=0.45, open={
-            "N": [door(-28.4, -25, 3.1)], "E": [door(9, 11, 2.7)], "W": [door(9, 11, 2.7)],
-            "S": [door(-24, -22, 2.7, tag="bare")]})
+            "N": [door(-28.4, -25, 3.1)], "E": [door(8.8, 11.2, 2.7)], "W": [door(8.8, 11.2, 2.7)],
+            "S": [door(-24.2, -21.8, 2.7, tag="bare")]})
     x0, x1, z0, z1 = STORE
     s = Building(
         "date store", *STORE, 5.0, "pl_mud", ceil=3.8, inner="pl_mud", seed=83, wood="tb_green", ground=("grille", "vent", "door"),
         storeys=[], bay=3.1, damage=0.6, rough=0.14, open={
-            "E": [door(19.5, 21.5, 2.7, 0.9)], "S": [door(-30, -27, 3.0), window(-23.2, -21.0, 1.05, 2.4, tag="mantle")],
-            "N": [door(-24, -22, 2.7, tag="bare")]})
+            "E": [door(19.3, 21.7, 2.7, 0.9)], "S": [door(-30, -27, 3.0), window(-23.2, -21.0, 1.05, 2.4, tag="mantle")],
+            "N": [door(-24.2, -21.8, 2.7, tag="bare")]})
     Building("granary", -35, -32, 12, 23, 6.8, "pl_ochre", seed=85, wood="tb_bare", ground=("vent", "grille"),
              upper=("vent",), bay=2.8, storeys=[3.8], damage=0.55, rough=0.12)
 
@@ -613,20 +613,20 @@ def tea_and_bakery():
         "tea house", *TEA, 5.6, "pl_blue", ceil=3.8, inner="pl_chalk", seed=91, wood="tb_deepblue", trim="stone_pale",
         ground=("shutter", "door", "grille"), storeys=[], bay=2.9, dado="pl_indigo", shape="pointed", stones="pale", quoins=None,
         crown="wave", open={
-            "N": [door(-3, -1, 2.7, 0.9)], "W": [door(21, 23, 2.7, 0.9)], "S": [door(-4, -2, 2.7, 0.9), window(-0.6, 1.2, 1.05, 2.4, tag="mantle")],
-            "E": [door(19, 21, 2.7, 0.9, tag="bare"), window(26.2, 28.0, 1.05, 2.4, tag="mantle")]})
+            "N": [door(-3.2, -0.8, 2.7, 0.9)], "W": [door(20.8, 23.2, 2.7, 0.9)], "S": [door(-4.2, -1.8, 2.7, 0.9), window(-0.6, 1.2, 1.05, 2.4, tag="mantle")],
+            "E": [door(18.8, 21.2, 2.7, 0.9, tag="bare"), window(26.2, 28.0, 1.05, 2.4, tag="mantle")]})
     bx0, bx1, bz0, bz1 = BAKERY
     bak = Building(
         "bakery", *BAKERY, 4.9, "pl_ochre", ceil=3.7, inner="pl_chalk", seed=93, wood="tb_turquoise", ground=("shutter", "shop"),
         storeys=[], bay=3.0, faces="NES", open={
-            "N": [door(9, 11, 2.7, 0.9), window(4.2, 6.4, 1.05, 2.4, tag="mantle")], "E": [door(21, 23, 2.7, 0.9)],
-            "S": [door(5, 7, 2.7, 0.9)]})
+            "N": [door(8.8, 11.2, 2.7, 0.9), window(4.2, 6.4, 1.05, 2.4, tag="mantle")], "E": [door(20.8, 23.2, 2.7, 0.9)],
+            "S": [door(4.8, 7.2, 2.7, 0.9)]})
 
     def inside():
         S.room_floor(x0 + T, x1 - T, z0 + T, z1 - T, "cement_tile", seed=91, sand=0.15)
         ceiling(x0 + T, x1 - T, z0 + T, z1 - T, 3.8, 4.75, "pl_mint", seed=92, beams="z", step=1.2)
         S.room_floor(bx0, bx1 - T, bz0 + T, bz1 - T, "cement_tile_rose", seed=93, sand=0.15)
-        wall("z", bz0 + T, bz1 - T, WALK, 3.7, bx0, 1, "pl_chalk", 0.2, [door(19, 21, 2.7, 0.9, y0=WALK)], seed=94,
+        wall("z", bz0 + T, bz1 - T, WALK, 3.7, bx0, 1, "pl_chalk", 0.2, [door(18.8, 21.2, 2.7, 0.9, y0=WALK)], seed=94,
              caps=(False, False), top=False, indoor=True)
         ceiling(bx0, bx1 - T, bz0 + T, bz1 - T, 3.7, 4.05, seed=95, beams="x", step=1.1)
     return [tea, bak], inside
@@ -639,13 +639,13 @@ def police():
         "police", *POLICE, 8.0, "pl_sand", ceil=6.9, inner="pl_chalk", seed=101, wood="tb_blue", trim="stone_pale",
         dado="pl_blue", roof_y=7.25, bay=2.7, ground=("grille",), upper=("grille", "shutter"), storeys=[up], shape="flat", stones="pale",
         quoins="pale", vigas=False, surrounds=("stone", "band"), open={
-            "N": [door(29, 31, 2.7), window(22, 25.5, 1.05, 2.5, tag="mantle"),
-                  door(22.4, 23.7, up + 2.4, y0=up, tag="up"), door(26.6, 27.9, up + 2.4, y0=up, tag="up")],
-            "W": [door(10, 12, 2.7), window(7.2, 8.5, up + 0.95, up + 2.4, tag="up")],
-            "S": [door(27, 29, 2.7), window(24.0, 25.4, up + 0.95, up + 2.4, tag="up"), window(30.6, 32.0, up + 0.95, up + 2.4, tag="up")],
-            "E": [door(19.5, 21.5, 2.7), window(10.0, 11.3, up + 0.95, up + 2.4, tag="up")]})
+            "N": [door(28.8, 31.2, 2.7), window(22, 25.5, 1.05, 2.5, tag="mantle"),
+                  door(22.3, 24.0, up + 2.4, y0=up, tag="up"), door(26.4, 28.1, up + 2.4, y0=up, tag="up")],
+            "W": [door(9.8, 12.2, 2.7), window(7.2, 8.5, up + 0.95, up + 2.4, tag="up")],
+            "S": [door(26.8, 29.2, 2.7), window(24.0, 25.4, up + 0.95, up + 2.4, tag="up"), window(30.6, 32.0, up + 0.95, up + 2.4, tag="up")],
+            "E": [door(19.3, 21.7, 2.7), window(10.0, 11.3, up + 0.95, up + 2.4, tag="up")]})
     a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
-    hole = (a, a + 1.55, 19.2, 23.2)
+    hole = (a, a + 2.05, 19.2, 23.2)
 
     def inside():
         S.room_floor(a, c, d, e, "cement_tile", seed=101, sand=0.15)
@@ -653,11 +653,11 @@ def police():
         slab(a, c, d, e, up, 0.25, "cement_tile", "pl_chalk", [hole], seed=103, sand=0.12)
         joists(a, c, d, 15.85, up - 0.25, "x", 1.3)
         joists(a, c, 16.15, e, up - 0.25, "x", 1.3, holes=[hole])
-        partition("x", a, c, 16.15, up, 6.9, [door(25.0, 26.6, up + 2.3, y0=up), door(31.4, 32.8, up + 2.3, y0=up)],
+        partition("x", a, c, 16.15, up, 6.9, [door(24.9, 26.7, up + 2.3, y0=up), door(31.2, 32.9, up + 2.3, y0=up)],
                   "pl_mint", seed=104)
         ceiling(a, c, d, e, 6.9, 7.25, seed=105, beams="x")
-        steps("z", a, a + 1.5, 17.5, 23.2, WALK, up, mass="pl_grey")
-        S.iron_rail([(a, up, 19.15), (a + 1.6, up, 19.15), (a + 1.6, up, 23.2)], collide=True)
+        steps("z", a, a + 2.0, 17.5, 23.2, WALK, up, mass="pl_grey")
+        S.iron_rail([(a, up, 19.15), (a + 2.1, up, 19.15), (a + 2.1, up, 23.2)], collide=True)
     balcony(z0, -1, 21.2, 29.0, (21.2, 22.3))
     return b, inside
 

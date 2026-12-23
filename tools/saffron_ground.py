@@ -234,10 +234,10 @@ def fallen():
 def left_behind():
     """Cases, a pushchair's worth of bundles, shoes: the way to the buses."""
     for x, z, turn, look, open_, seed in (
-            (-37.0, -5.2, 0.3, "leather", False, 1), (-36.4, -5.4, 1.2, "leather_dark", False, 2), (-37.4, 3.9, 2.0, "plastic_blue", True, 3),
+            (-37.0, -5.2, 0.3, "leather", False, 1), (-36.4, -5.4, 1.2, "leather_dark", False, 2), (-37.4, 3.9, 2.0, "book_green", True, 3),
             (-31.0, 2.6, 0.8, "leather", True, 4), (-26.2, -3.2, 2.4, "leather_dark", False, 5), (-12.3, 3.2, 0.5, "plastic_red", True, 6),
             (36.9, -5.6, 0.2, "leather", False, 7), (36.4, -5.0, 1.7, "plastic_green", False, 8), (30.4, 3.0, 2.8, "leather", True, 9),
-            (18.8, -0.6, 0.9, "leather_dark", False, 10), (-10.2, 28.6 + 0.9, 1.0, "leather", True, 11), (33.0, -29.3, 0.4, "plastic_blue", False, 12)):
+            (18.8, -0.6, 0.9, "leather_dark", False, 10), (-10.2, 28.6 + 0.9, 1.0, "leather", True, 11), (33.0, -29.3, 0.4, "tb_walnut", False, 12)):
         suitcase(x, z, turn, look, open_=open_, seed=seed)
 
 

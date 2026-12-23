@@ -60,6 +60,11 @@ def shade_lamps():
                 for s in (-1, 1):
                     dx, dz = (a, s * d * 0.3) if along else (s * d * 0.3, a)
                     light((x0 + x1) / 2 + dx, y + h - 0.35, (z0 + z1) / 2 + dz, 2.2, BULB, 4.2)
+    # Inside the two kiosks' hatches.
+    for name in ("tea kiosk", "newsstand"):
+        (x0, x1, z0, z1), h, _s, y = L.COVER[name]
+        for z in (z0 + 0.7, z1 - 0.7):
+            light(x0 + 0.75, y + h - 0.65, z, 0.9, BULB, 2.6)
 
 
 def fills():

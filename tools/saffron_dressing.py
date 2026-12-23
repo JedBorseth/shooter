@@ -133,7 +133,7 @@ def souk():
     for name, model, rect, h, yaw, params in (
             ("sacks", "saf_spice_sacks", (-11.9, -10.3, -28.0, -27.0), 0.7, 0.0, {"seed": 3}),
             ("pots", "saf_pottery", (0.2, 2.2, -28.0, -27.3), 0.55, 0.0, {"seed": 4}),
-            ("baskets", "saf_baskets", (18.2, 20.0, -28.9, -28.0), 0.55, PI, {"seed": 5, "count": 5}),
+            ("baskets", "saf_baskets", (17.6, 19.4, -28.9, -28.0), 0.55, PI, {"seed": 5, "count": 5}),
             ("flour", "saf_flour_sacks", (24.0, 25.6, -29.1, -28.0), 0.8, PI, {"seed": 6}),
             ("crates", "saf_fruit_crates", (-31.0, -28.8, -35.0, -34.1), 0.75, 0.0, {"seed": 8, "stacks": 4})):
         x0, x1, z0, z1 = rect

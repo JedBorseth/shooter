@@ -35,7 +35,7 @@ FONTS = Path.home() / ".cache/shooter-textures/fonts"
 SOURCE = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
 FACES = {
     "kufi": "notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf", "lalezar": "lalezar/Lalezar-Regular.ttf", "ruqaa": "amiri/Amiri-Bold.ttf",
-    "rakkas": "rakkas/Rakkas-Regular.ttf", "changa": "changa/Changa%5Bwght%5D.ttf", "oswald": "oswald/Oswald%5Bwght%5D.ttf",
+    "changa": "changa/Changa%5Bwght%5D.ttf", "oswald": "oswald/Oswald%5Bwght%5D.ttf",
     "limelight": "limelight/Limelight-Regular.ttf", "lobster": "lobster/Lobster-Regular.ttf",
 }
 CREAM, INK, RED, TEAL, BLUE, GOLD, GREEN, BROWN = (236, 224, 196), (34, 30, 28), (164, 42, 28), (18, 112, 116), (24, 58, 118), (222, 156, 40), (36, 92, 58), (92, 56, 34)
@@ -110,6 +110,16 @@ def aged(im, r, dust=0.25, flake=0.25, bare=(150, 128, 100), rust=None, soft=Fal
     return out.filter(ImageFilter.GaussianBlur(0.6)) if soft else out
 
 
+def faded(im, r, dust=0.1):
+    """Lettering with no board, worn by sun and thin in patches. It never
+    breaks: an Arabic word that loses a dot or a join is another word."""
+    w, h = im.size
+    rgba = np.array(aged(im, r, dust, 0.0), dtype=np.float32)
+    thin = 0.55 * cloudy(w, h, r, 40) + 0.45 * cloudy(w, h, r, 6)
+    rgba[..., 3] *= np.clip(1.12 - 0.62 * thin, 0.58, 1.0)
+    return Image.fromarray(rgba.clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def board(w, h, ground, edge=None, inset=8):
     im = Image.new("RGBA", (w, h), (*ground, 255))
     if edge:
@@ -129,16 +139,16 @@ def shop_sign(r, arabic, french, ground, ink, accent, face="lalezar", latin="osw
         d = ImageDraw.Draw(im)
         for s in (0.80, 0.84):
             d.line([(pad * 1.6, h * s), (w * 0.43, h * s)], fill=accent, width=3)
-    return aged(im, r, 0.25, 0.25)
+    return aged(im, r, 0.25, 0.1)
 
 
 def wall_paint(r, arabic, french, ink, second, size=(768, 300), face="ruqaa", latin="lobster"):
-    """Lettering painted straight on plaster: no board, worn through."""
+    """Lettering painted straight on plaster: no board, and faded."""
     w, h = size
     im = Image.new("RGBA", (w, h), (*ink, 0))
     put(im, arabic, face, (20, 10, w - 20, h * 0.62), ink)
     put(im, french, latin, (60, h * 0.68, w - 60, h * 0.96), second)
-    return aged(im, r, 0.2, 0.62, bare=None)
+    return faded(im, r, 0.2)
 
 
 def plate(r, lines, ground, ink, size, face=("kufi", "oswald"), edge=True, rust=(120, 66, 34)):
@@ -230,7 +240,7 @@ def poster(r, kind, size=(320, 448)):
         d.polygon([(w * 0.60, h * 0.525), (w * 0.655, h * 0.53), (w * 0.67, h * 0.575), (w * 0.60, h * 0.575)], fill=(40, 20, 24, 255))
         for x in (0.46, 0.55, 0.635):
             d.ellipse([w * x - 8, h * 0.568 - 2, w * x + 8, h * 0.568 + 14], fill=(24, 14, 18, 255))
-        put(im, "الطريق إلى الواحة", "rakkas", (18, h * 0.70, w - 18, h * 0.83), (246, 220, 160))
+        put(im, "الطريق إلى الواحة", "lalezar", (18, h * 0.70, w - 18, h * 0.83), (246, 220, 160))
         put(im, "LA ROUTE DE L'OASIS", "oswald", (30, h * 0.86, w - 30, h * 0.93), (246, 220, 160), 500)
     elif kind == "film2":
         # "Night Train".
@@ -250,7 +260,7 @@ def poster(r, kind, size=(320, 448)):
         d.ellipse([w * 0.38, h * 0.36, w * 0.62, h * 0.56], fill=(214, 150, 66, 255))
         d.ellipse([w * 0.46, h * 0.44, w * 0.54, h * 0.50], fill=(60, 30, 22, 255))
         d.polygon([(w * 0.475, h * 0.38), (w * 0.525, h * 0.38), (w * 0.515, h * 0.25), (w * 0.485, h * 0.25)], fill=(60, 30, 22, 255))
-        put(im, "حفلة موسيقية", "rakkas", (16, h * 0.70, w - 16, h * 0.83), (150, 36, 26), stroke=3, stroke_fill=CREAM)
+        put(im, "حفلة موسيقية", "lalezar", (16, h * 0.70, w - 16, h * 0.83), (150, 36, 26), stroke=3, stroke_fill=CREAM)
         put(im, "SAMEDI 20H", "oswald", (40, h * 0.86, w - 40, h * 0.94), INK, 600)
     elif kind == "travel":
         im.paste((96, 176, 184, 255), [0, 0, w, h])
@@ -421,7 +431,7 @@ def kilim(r, palette, size=(352, 560)):
 def stencil(r, text, ink, size, face="kufi", weight=800):
     im = Image.new("RGBA", size, (*ink, 0))
     put(im, text, face, (10, 8, size[0] - 10, size[1] - 8), ink, weight)
-    return aged(im, r, 0.1, 0.5, bare=None)
+    return faded(im, r)
 
 
 def scrawl(r, text, ink, size, face="ruqaa"):
@@ -435,7 +445,7 @@ def scrawl(r, text, ink, size, face="ruqaa"):
         ys = np.nonzero(a[:, x])[0]
         if len(ys):
             d.line([(x, ys[-1] - 4), (x, min(size[1] - 4, ys[-1] + r.randrange(10, 60)))], fill=(*ink, 255), width=3)
-    return aged(im.filter(ImageFilter.GaussianBlur(1.4)), r, 0.1, 0.35, bare=None)
+    return faded(im.filter(ImageFilter.GaussianBlur(1.4)), r)
 
 
 def tag_board(r):
@@ -468,15 +478,15 @@ def pictures() -> dict[str, Image.Image]:
     p = {}
     sign = lambda name, *a, **k: p.__setitem__(name, shop_sign(r, *a, **k))  # noqa: E731
     sign("sign_spices", "توابل وأعشاب", "EPICES", (176, 62, 28), (246, 214, 132), (246, 214, 132))
-    sign("sign_bakery", "مخبز الأمل", "BOULANGERIE", (232, 214, 168), (124, 50, 24), (124, 50, 24), "rakkas")
+    sign("sign_bakery", "مخبز الأمل", "BOULANGERIE", (232, 214, 168), (124, 50, 24), (124, 50, 24), "lalezar")
     sign("sign_cafe", "مقهى الواحة", "CAFE DE L'OASIS", (18, 100, 104), (244, 226, 176), (238, 178, 62), "ruqaa", "limelight")
-    sign("sign_hotel", "فندق النخيل", "HOTEL DES PALMIERS", (28, 60, 112), (242, 230, 198), (232, 176, 72), "rakkas", "limelight")
+    sign("sign_hotel", "فندق النخيل", "HOTEL DES PALMIERS", (28, 60, 112), (242, 230, 198), (232, 176, 72), "lalezar", "limelight")
     sign("sign_garage", "ورشة إصلاح السيارات", "GARAGE - MECANIQUE", (226, 170, 44), (36, 32, 30), (150, 34, 24), "kufi")
     sign("sign_pharmacy", "صيدلية", "PHARMACIE", (232, 230, 216), (24, 108, 66), (24, 108, 66), "kufi")
     sign("sign_grocer", "مواد غذائية", "ALIMENTATION GENERALE", (40, 104, 66), (244, 232, 196), (240, 190, 80))
     sign("sign_barber", "حلاق", "COIFFEUR", (228, 220, 200), (28, 62, 120), (168, 40, 30), "lalezar", "lobster")
     sign("sign_carpets", "سجاد ومفروشات", "TAPIS", (112, 26, 34), (238, 204, 128), (238, 204, 128), "ruqaa", "limelight")
-    sign("sign_cloth", "أقمشة", "TISSUS", (222, 148, 48), (74, 24, 40), (74, 24, 40), "rakkas", "lobster")
+    sign("sign_cloth", "أقمشة", "TISSUS", (222, 148, 48), (74, 24, 40), (74, 24, 40), "lalezar", "lobster")
     sign("sign_pottery", "فخار", "POTERIE", (222, 204, 168), (150, 64, 32), (24, 100, 104), "ruqaa")
     sign("sign_books", "مكتبة", "LIBRAIRIE", (36, 58, 48), (236, 222, 180), (236, 222, 180), "ruqaa", "limelight")
     sign("sign_phone", "هاتف عمومي", "TELEPHONE", (24, 74, 150), (244, 240, 226), (244, 240, 226), "kufi")
@@ -484,13 +494,13 @@ def pictures() -> dict[str, Image.Image]:
     sign("sign_station", "محطة الحافلات", "GARE ROUTIERE", (232, 224, 200), (24, 58, 110), (24, 58, 110), "kufi", size=(1024, 160))
     sign("sign_police", "الشرطة", "POLICE", (22, 48, 104), (244, 240, 228), (244, 240, 228), "kufi", swash=False)
     sign("sign_school", "المدرسة الابتدائية", "ECOLE PRIMAIRE", (232, 214, 160), (30, 84, 70), (30, 84, 70), "kufi")
-    sign("sign_cinema", "سينما النجمة", "CINEMA L'ETOILE", (142, 26, 28), (248, 220, 140), (248, 220, 140), "rakkas", "limelight", size=(1024, 192))
+    sign("sign_cinema", "سينما النجمة", "CINEMA L'ETOILE", (142, 26, 28), (248, 220, 140), (248, 220, 140), "lalezar", "limelight", size=(1024, 192))
     sign("sign_news", "جرائد ومجلات", "JOURNAUX", (222, 172, 52), (36, 30, 28), (150, 34, 24))
     sign("sign_ticket", "تذاكر", "BILLETS", (24, 104, 108), (246, 236, 204), (246, 236, 204), size=(512, 128))
-    p["paint_cafe"] = wall_paint(r, "شاي ومشروبات باردة", "The - Boissons fraiches", (26, 78, 128), (160, 48, 32))
+    p["paint_cafe"] = wall_paint(r, "شاي ومشروبات باردة", "Thé - Boissons fraîches", (26, 78, 128), (160, 48, 32))
     p["paint_tyres"] = wall_paint(r, "إطارات وزيوت", "Pneus - Vidange", (150, 36, 28), (36, 34, 34), face="kufi", latin="oswald")
     p["paint_dates"] = wall_paint(r, "تمور وزيتون", "Dattes & Olives", (30, 92, 62), (140, 62, 28))
-    p["paint_hotel"] = wall_paint(r, "غرف للإيجار", "Chambres a louer", (110, 40, 34), (30, 74, 110))
+    p["paint_hotel"] = wall_paint(r, "غرف للإيجار", "Chambres à louer", (110, 40, 34), (30, 74, 110))
     white, blue, red = (232, 226, 208), (24, 58, 118), (164, 34, 26)
     p["plate_street1"] = plate(r, [("شارع السوق", 3), ("RUE DU SOUK", 2)], blue, white, (320, 160))
     p["plate_street2"] = plate(r, [("ساحة النافورة", 3), ("PLACE DE LA FONTAINE", 2)], blue, white, (320, 160))
@@ -522,9 +532,9 @@ def pictures() -> dict[str, Image.Image]:
         put(im, city, "kufi", (148, 12, 242, 52), ink, 700)
         p[f"number_{i}"] = aged(im, r, 0.2, 0.05)
     p["taxi"] = plate(r, [("تاكسي  TAXI", 1)], (238, 232, 212), INK, (256, 64), edge=False)
-    p["coach_name"] = stencil(r, "حافلات الصحراء", (238, 224, 190), (640, 128), "rakkas", None)
+    p["coach_name"] = stencil(r, "حافلات الصحراء", (238, 224, 190), (640, 128), "lalezar", None)
     p["coach_latin"] = stencil(r, "AUTOCARS DU DESERT", (164, 44, 28), (640, 80), "oswald", 700)
-    p["van_name"] = stencil(r, "مخبز الأمل", (150, 60, 26), (448, 128), "rakkas", None)
+    p["van_name"] = stencil(r, "مخبز الأمل", (150, 60, 26), (448, 128), "lalezar", None)
     p["police_door"] = stencil(r, "الشرطة  POLICE", (24, 48, 104), (512, 96))
     p["stencil_flour"] = stencil(r, "دقيق 50 كغ", (70, 52, 40), (256, 96))
     p["stencil_fragile"] = stencil(r, "FRAGILE", (60, 44, 34), (256, 80), "oswald", 700)
@@ -532,7 +542,7 @@ def pictures() -> dict[str, Image.Image]:
     p["stencil_closed"] = stencil(r, "مغلق", (164, 34, 26), (256, 128))
     p["scrawl_a"] = scrawl(r, "ارجعوا سالمين", (28, 30, 36), (512, 224))
     p["scrawl_b"] = scrawl(r, "يحيا النجم", (150, 30, 24), (448, 256))
-    p["scrawl_c"] = scrawl(r, "الأسود", (22, 74, 96), (512, 224), "rakkas")
+    p["scrawl_c"] = scrawl(r, "الأسود", (22, 74, 96), (512, 224))
     p["scrawl_arrow"] = scrawl(r, "الملجأ >>", (190, 34, 24), (448, 192), "kufi")
     reds = [(112, 24, 26), (146, 34, 28), (28, 34, 66), (222, 196, 142), (206, 132, 44)]
     blues = [(28, 44, 86), (34, 62, 112), (110, 26, 28), (226, 206, 160), (190, 72, 40)]
