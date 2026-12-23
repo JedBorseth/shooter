@@ -91,9 +91,12 @@ STREETS = {
 COVER: dict[str, tuple] = {}
 
 
-def cover(name, x0, x1, z0, z1, h, surface="wood", y=STREET):
+def cover(name, x0, x1, z0, z1, h, surface="wood", y=STREET, solid=True):
+    """`solid` False: the dressing brings the collision (a market stand has a
+    wall down its middle and counters, not a block)."""
     COVER[name] = ((x0, x1, z0, z1), h, surface, y)
-    clip(x0, x1, y, y + h, z0, z1, surface)
+    if solid:
+        clip(x0, x1, y, y + h, z0, z1, surface)
 
 
 # --- Ground ------------------------------------------------------------------------
@@ -702,15 +705,15 @@ def covers():
     cover("fruit stall a", -33, -29.5, -32.6, -31, low)
     cover("fruit stall b", -26, -22.5, -31.6, -30, low)
     cover("corner stall", -34.6, -32.6, -35, -33.7, low)
-    cover("rug stall", -19.5, -17, -35, -30.8, 2.5)
-    cover("copper stall", -15.5, -12.6, -28, -25, 2.5)
-    cover("cloth stall", -7, -4.4, -25, -22.6, 2.4)
+    cover("rug stall", -19.5, -17, -35, -30.8, 2.5, solid=False)
+    cover("copper stall", -15.5, -12.6, -28, -25, 2.5, solid=False)
+    cover("cloth stall", -7, -4.4, -25, -22.6, 2.4, solid=False)
     cover("spice table", -1.5, 2, -24.6, -23, low)
-    cover("lamp stall", 6.5, 9, -28, -25, 2.5)
+    cover("lamp stall", 6.5, 9, -28, -25, 2.5, solid=False)
     cover("dyers vats", -16.5, -15.2, -21, -19, low, "concrete")
-    cover("pottery stall", 14.6, 17, -33, -30.4, 2.4)
+    cover("pottery stall", 14.6, 17, -33, -30.4, 2.4, solid=False)
     cover("melon stall", 20.5, 24, -31.4, -29.8, low)
-    cover("basket stall", 28.5, 31, -35.5, -30.6, 2.4)
+    cover("basket stall", 28.5, 31, -35.5, -30.6, 2.4, solid=False)
     cover("lower crates", 33.4, 35.2, -31.6, -28, 2.3)
     cover("lane truck", 36.6, 38.8, -22.5, -18.5, 2.4, "metal")
     cover("lane rubble", 39.4, 41, -15.5, -13.5, low, "concrete")
@@ -737,8 +740,8 @@ def covers():
     cover("court nw b", -5, -3, -7.5, -6, 2.4, "concrete")
     cover("court se", 5, 6.5, 2, 6.5, 2.4, "concrete")
     cover("court se b", 3, 5, 5, 6.5, 2.4, "concrete")
-    cover("court ne", 4.8, 6.3, -7.3, -4.4, 2.3)
-    cover("court sw", -6.3, -4.8, 3.2, 6.3, 2.3)
+    cover("court ne", 4.8, 6.3, -7.3, -4.4, 2.3, solid=False)
+    cover("court sw", -6.3, -4.8, 3.2, 6.3, 2.3, solid=False)
     # Cinema street and Red's main.
     cover("overturned truck", 14, 17, -5.2, -1.6, 2.5, "metal")
     cover("cinema planter", 18, 19.6, -9, -6.5, low, "concrete")
