@@ -75,6 +75,7 @@ func _run() -> void:
 	await _until(func() -> bool: return _phase() == "countdown", left + 3.0)
 	_check(left > RESULTS - 3.0, "nobody asking, the results have their own time: %.1f s" % left)
 	_check(_phase() == "countdown", "and the next match comes by itself")
+	await _typing_is_no_vote()
 	for i in _views.size():
 		_views[i].queue_free()
 	_server.queue_free()
@@ -82,6 +83,39 @@ func _run() -> void:
 		await physics_frame
 	print("Next match test: %d failure(s)" % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+## The report's keys are off while a message is typed: a space is not a vote.
+func _typing_is_no_vote() -> void:
+	# Loaded here: it reaches autoloads, which a main script cannot preload.
+	var hud := (load("res://scripts/net/tdm_hud.gd") as GDScript).new() as CanvasLayer
+	var main := _views[0].get_child(0)
+	hud.set(&"client", _clients[0])
+	hud.set(&"player", main.get_node("Player"))
+	main.add_child(hud)
+	await _results()
+	var report: Control = hud.get(&"_report")
+	# After the final killcam, when there is one.
+	await _until(func() -> bool: return report.visible, 12.0)
+	_check(report.visible, "the report opens")
+	hud.call(&"open_chat", false)
+	await _press(&"jump")
+	await _seconds(0.5)
+	_check(_phase() == "ended" and _votes() == 0, "a space typed in chat asks for nothing")
+	hud.call(&"_close_chat")
+	var left := _left()
+	await _press(&"jump")
+	await _until(func() -> bool: return _phase() == "countdown", 1.5)
+	_check(_phase() == "countdown" and left > 1.5, "jump asks once the chat is shut")
+	hud.queue_free()
+
+
+func _press(action: StringName) -> void:
+	Input.action_press(action)
+	await process_frame
+	await process_frame
+	Input.action_release(action)
+	await _seconds(0.3)
 
 
 func _start_server() -> void:

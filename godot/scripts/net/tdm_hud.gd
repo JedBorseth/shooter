@@ -313,9 +313,11 @@ func _show_report(up: bool, info: Dictionary) -> void:
 	var asked: bool = client.roster().any(
 		func(e: Dictionary) -> bool: return e.me and e.get("ready", false)
 	)
-	if Input.is_action_just_pressed(&"jump"):
+	# Typing a message presses the same keys.
+	var typing := _chat_input.visible
+	if not typing and Input.is_action_just_pressed(&"jump"):
 		client.set_ready(not asked)
-	elif local and Input.is_action_just_pressed(&"reload"):
+	elif not typing and local and Input.is_action_just_pressed(&"reload"):
 		_play_next(info)
 		return
 	var words := "Rematch" if local else "Next match  %d / %d" % [ready.x, ready.y / 2 + 1]
