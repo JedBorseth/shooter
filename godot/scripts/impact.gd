@@ -29,12 +29,20 @@ const DIRT_PUFF := ["dirt"]
 ## short, since lingering puffs add fill in a firefight.
 const DUST_LIFETIME := [1.4, 1.4, 2.4]
 ## Seconds a surface's burst (`Jet`) plays, and a hit's blood spray.
-const JET_LIFETIME := 0.75
+const JET_LIFETIME := 0.7
 const BLOOD_JET_LIFETIME := 0.42
+## The least angle (radians) a surface's burst spans on screen, and how thin
+## it may get there: past about 20 m it is drawn a little bigger, so rounds
+## walking up a far wall still show where they land.
+const JET_MIN_VIEW := 0.05
+const JET_THIN_FLOOR := 0.75
+## How bright dust raised in the shade is, against dust in the sun
+## (`billows.gd` `sunlit_at`): the puffs take no shadows of their own.
+const SHADE_SHARE := 0.88
 ## The blood spray's colour (lit, so brighter than the blood itself) and its
 ## size against the burst's quad.
 const BLOOD_JET_COLOR := Color(0.34, 0.03, 0.022, 0.75)
-const BLOOD_JET_SCALE := 0.45
+const BLOOD_JET_SCALE := 0.34
 ## Metres the blood spray is drawn toward the camera: in front of the arms
 ## and weapon held out ahead of a chest hit, so the body never cuts its
 ## card into a red patch with the body's own outline.
@@ -64,16 +72,16 @@ const SURFACES := {
 	"concrete":
 	{
 		"spark": Color(1, 0.75, 0.4),
-		"dust": Color(0.62, 0.6, 0.55, 0.6),
+		"dust": Color(0.72, 0.67, 0.58, 0.62),
 		"sparks": false,
-		"debris": Color(0.6, 0.58, 0.54),
+		"debris": Color(0.68, 0.63, 0.55),
 		"chip": "Chip",
 		"dust_scale": 1.0,
 		"jet": 0,
-		"jet_color": Color(0.64, 0.62, 0.57, 0.85),
+		"jet_color": Color(0.76, 0.7, 0.6, 0.9),
 		"jet_scale": 1.0,
 		"grit": 1.0,
-		"grit_color": Color(0.36, 0.35, 0.33),
+		"grit_color": Color(0.5, 0.46, 0.4),
 	},
 	"metal":
 	{
@@ -92,13 +100,13 @@ const SURFACES := {
 	"wood":
 	{
 		"spark": Color(0.55, 0.4, 0.25),
-		"dust": Color(0.64, 0.59, 0.51, 0.55),
+		"dust": Color(0.7, 0.62, 0.5, 0.5),
 		"sparks": false,
 		"debris": Color(0.62, 0.48, 0.3),
 		"chip": "ChipWood",
 		"dust_scale": 1.2,
 		"jet": 1,
-		"jet_color": Color(0.68, 0.62, 0.53, 0.8),
+		"jet_color": Color(0.76, 0.66, 0.52, 0.85),
 		"jet_scale": 0.85,
 		"grit": 0.6,
 		"grit_color": Color(0.55, 0.42, 0.27),
@@ -106,16 +114,16 @@ const SURFACES := {
 	"dirt":
 	{
 		"spark": Color(0.4, 0.33, 0.25),
-		"dust": Color(0.42, 0.35, 0.27, 0.7),
+		"dust": Color(0.52, 0.43, 0.32, 0.6),
 		"sparks": false,
 		"debris": Color(0.32, 0.26, 0.2),
 		"chip": "ChipDirt",
 		"dust_scale": 1.6,
 		"jet": 2,
-		"jet_color": Color(0.46, 0.39, 0.3, 0.95),
-		"jet_scale": 1.25,
+		"jet_color": Color(0.54, 0.44, 0.32, 0.9),
+		"jet_scale": 0.85,
 		"grit": 1.0,
-		"grit_color": Color(0.24, 0.19, 0.14),
+		"grit_color": Color(0.3, 0.22, 0.14),
 	},
 	"glass":
 	{
@@ -237,8 +245,8 @@ func setup(
 	_jet.lifetime = JET_LIFETIME
 	_jet.amount_ratio = 1.0 / 3.0
 	_jet.set_instance_shader_parameter(&"pull", 0.04)
-	_jet.set_instance_shader_parameter(&"min_view", 0.0)
-	_jet.set_instance_shader_parameter(&"thin_floor", 0.55)
+	_jet.set_instance_shader_parameter(&"min_view", JET_MIN_VIEW)
+	_jet.set_instance_shader_parameter(&"thin_floor", JET_THIN_FLOOR)
 	_jet.set_instance_shader_parameter(&"self_lit", 0.0)
 	(_jet.process_material as ParticleProcessMaterial).spread = 6.0
 
@@ -246,13 +254,14 @@ func setup(
 	(_sparks.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter(
 		&"color", look["spark"]
 	)
-	(_dust.process_material as ParticleProcessMaterial).color = look["dust"]
+	var sun := lerpf(SHADE_SHARE, 1.0, Billows.sunlit_at(self, global_position + up * 0.15))
+	(_dust.process_material as ParticleProcessMaterial).color = _dimmed(look["dust"], sun)
 	_dust.lifetime = DUST_LIFETIME[_quality()]
 	_dust.amount_ratio = 1.0 if exit else clampf(float(look["dust_scale"]) / 1.6, 0.25, 1.0)
 	_dust.visible = puff
 	_jet.visible = puff
 	_jet.set_instance_shader_parameter(&"variant", float(look["jet"]))
-	(_jet.process_material as ParticleProcessMaterial).color = look["jet_color"]
+	(_jet.process_material as ParticleProcessMaterial).color = _dimmed(look["jet_color"], sun)
 	var jet_scale := float(look["jet_scale"]) * (1.3 if exit else 1.0)
 	(_jet.process_material as ParticleProcessMaterial).scale_min = 0.85 * jet_scale
 	(_jet.process_material as ParticleProcessMaterial).scale_max = 1.15 * jet_scale
@@ -273,6 +282,11 @@ func setup(
 	for emitter: GPUParticles3D in [_sparks, _dust, _debris, _jet, _grit]:
 		if emitter.visible:
 			emitter.restart()
+
+
+## `color` at `share` of its brightness, its alpha kept.
+static func _dimmed(color: Color, share: float) -> Color:
+	return Color(color.r * share, color.g * share, color.b * share, color.a)
 
 
 func _quality() -> int:

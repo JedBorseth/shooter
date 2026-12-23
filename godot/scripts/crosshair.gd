@@ -35,6 +35,14 @@ const ENEMY := Color(1.0, 0.3, 0.25)
 const HIT_HOLD := 0.16
 const HIT_FADE := 0.08
 const KILL_HOLD := 0.3
+## A marker pops in this much oversized and settles over this many seconds:
+## a hit's quick tick, a kill's heavier stamp. A kill's strokes also spread
+## this share of their size apart as they fade.
+const HIT_POP := 0.45
+const HIT_SETTLE := 0.09
+const KILL_POP := 0.9
+const KILL_SETTLE := 0.13
+const KILL_SPREAD := 0.35
 ## Where the strokes start from the centre, and how long they are.
 const HIT_INNER := 8.0
 const HIT_LENGTH := 10.0
@@ -115,8 +123,13 @@ func _draw_marker(centre: Vector2) -> void:
 	var edge := Color(EDGE, EDGE.a * fade)
 	var width := 3.0 if _killed or _headshot else 2.0
 	var reach := HIT_INNER + (KILL_LENGTH if _killed else HIT_LENGTH)
-	# Each new hit lands 10% bigger and settles in 60 ms.
-	var grow := 1.0 + 0.1 * (1.0 - clampf(_hit_age / 0.06, 0.0, 1.0))
+	# Each new hit lands oversized and heavy, and snaps down to its size.
+	var settle := KILL_SETTLE if _killed else HIT_SETTLE
+	var landing := pow(1.0 - clampf(_hit_age / settle, 0.0, 1.0), 2.0)
+	var grow := 1.0 + (KILL_POP if _killed else HIT_POP) * landing
+	if _killed:
+		grow += KILL_SPREAD * (1.0 - fade)
+	width *= 1.0 + 0.5 * landing
 	for diagonal: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var d := diagonal.normalized() * grow
 		_stroke(centre + d * HIT_INNER, centre + d * reach, Color(colour, fade), edge, width)

@@ -31,13 +31,27 @@ global uniform float world_wetness;
 global uniform sampler2D rain_beads : filter_linear_mipmap_anisotropic, repeat_enable;
 // How strongly the detail shows on bare or coated metal, and on wood and
 // polymer (by the ORM map's metallic).
-const float DETAIL_METAL = 1.0;
-const float DETAIL_DIELECTRIC = 0.5;
+const float DETAIL_METAL = 0.8;
+const float DETAIL_DIELECTRIC = 0.3;
 // How much of the detail's roughness offset applies: the studio highlights
 // (viewmodel_key.gdshaderinc) turn a full offset into sparkle.
 const float DETAIL_ROUGH = 0.5;
 // How much the roughness detail lightens or darkens the colour.
-const float DETAIL_TONE = 0.8;
+const float DETAIL_TONE = 0.4;
+// The painted maps' black finishes sit far under any real one (the M4's
+// median is a linear 0.012; hard anodising, phosphate and black polymer
+// measure 0.03 to 0.06), so light only ever showed on them as a highlight and
+// the gun read as one black slab. Dark finishes are drawn this many times
+// lighter, easing back to the maps' own tone by FINISH_LIFT_END, so each
+// keeps its place against the others: polymer under anodising under bare
+// steel.
+const float FINISH_LIFT = 2.6;
+const float FINISH_LIFT_END = 0.14;
+// The painted phosphate leans green, which only shows once it is lifted (and
+// the maps' cool shade pushes it further): dark finishes keep this share of
+// their own tint and take a trace of the warm grey real gun black has.
+const float FINISH_TINT = 0.3;
+const vec3 FINISH_WARMTH = vec3(1.06, 0.99, 0.96);
 // How far the maps' roughness bends toward its square on dark finishes
 // (0 leaves it).
 const float GLOSS_REMAP = 0.5;
@@ -50,10 +64,16 @@ const float STUDIO_LIGHT_FINISH = 0.3;
 // its colour and read as blue plastic; the weapon's own near-neutral lights
 // (viewmodel_key.gdshaderinc) draw its sheen instead.
 const float DARK_SKY_REFLECTION = 0.45;
+// How metallic a dark finish is drawn to the scene's own lights and sky.
+const float COAT_METAL = 0.4;
 // How much of the weapon's own lights (the key and the studio specular,
 // viewmodel_key.gdshaderinc) the surface takes. The first-person view's fired
 // cases take none (`casing_mesh` in rust/game/src/viewmodel.rs).
 uniform float own_lights : hint_range(0.0, 1.0) = 1.0;
+// Where those lights together begin to roll off, and how far past it they
+// can reach.
+const float OWN_KNEE = 0.12;
+const float OWN_ROLL = 0.16;
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 1.0;
 // Models coloured by their vertices (Blender gear, such as the charge).
@@ -63,6 +83,10 @@ uniform bool vertex_color_srgb = false;
 // The front sight folded down under an optic (`WeaponView.front_sight`): what
 // lies ahead of x stands no higher than y.
 uniform vec2 front_sight = vec2(-1000.0, 1000.0);
+
+// The finish's own reflectance head-on, for light(): SPECULAR_AMOUNT there is
+// the light's strength, not the surface's.
+varying float base_reflectance;
 
 void vertex() {
 	if (VERTEX.z < front_sight.x) {
@@ -138,6 +162,9 @@ void fragment() {
 		float dark = (1.0 - smoothstep(0.03, 0.09, dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722))))
 				* (1.0 - smoothstep(0.35, 0.6, chroma));
 		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * ROUGHNESS * 1.1, GLOSS_REMAP * dark);
+		float tone = dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722));
+		float lift = mix(FINISH_LIFT, 1.0, smoothstep(0.0, FINISH_LIFT_END, tone));
+		ALBEDO = mix(ALBEDO, mix(vec3(tone), ALBEDO, FINISH_TINT) * FINISH_WARMTH, dark) * lift;
 		studio_share = mix(STUDIO_LIGHT_FINISH, 1.0, dark);
 		sky_share = mix(1.0, DARK_SKY_REFLECTION, dark);
 		// Under a roof the renderer still mirrors the open sky (no
@@ -151,7 +178,9 @@ void fragment() {
 		// that colour draws. The weapon's own key and studio lights keep the
 		// true metal (`metal`), so edges still glint with their colour.
 		metal = METALLIC;
-		METALLIC *= viewmodel_studio.a;
+		// A black finish is a coat over the metal, not a mirror of it: left
+		// all metal, its flats seen edge-on took the whole sky.
+		METALLIC *= viewmodel_studio.a * mix(1.0, COAT_METAL, dark);
 		n = viewmodel_key_normal(NORMAL_MAP, 1.0, NORMAL, TANGENT, BINORMAL);
 	} else {
 		ROUGHNESS = roughness;
@@ -159,13 +188,58 @@ void fragment() {
 		metal = metallic;
 	}
 	SPECULAR = 0.5 * sky_share * mix(VIEWMODEL_ROOF_SPECULAR, 1.0, viewmodel_studio.a) * mix(0.1, 1.0, open_face);
-	EMISSION = glow;
-	if (viewmodel_key.w > 0.0 && own_lights > 0.0) {
-		EMISSION += own_lights * viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
+	base_reflectance = 0.16 * SPECULAR * SPECULAR;
+	vec3 own = vec3(0.0);
+	if (viewmodel_key.w > 0.0) {
+		own = viewmodel_key_light(n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
 	}
-	// The studio lights read the normal map at 60 %: its grain and the
+	// The studio lights read the normal map at 45 %: its grain and the
 	// micro-detail would break their highlights into sparkle.
-	vec3 studio_n = normalize(mix(NORMAL, n, 0.6));
-	EMISSION += own_lights * studio_share
+	vec3 studio_n = normalize(mix(NORMAL, n, 0.45));
+	own += studio_share
 			* viewmodel_studio_light(studio_n, VIEW, VIEW_MATRIX, ALBEDO, ROUGHNESS, metal, occlusion);
+	// Flats seen edge-on under the open sky (the charging handle and the
+	// receiver's rear, right under an aimed eye) add the sheen and the
+	// softbox up to a slab as pale as concrete: they roll off as one.
+	float bright = dot(own, vec3(0.2126, 0.7152, 0.0722));
+	float past = max(bright - OWN_KNEE, 0.0);
+	own *= bright > OWN_KNEE ? (OWN_KNEE + past / (1.0 + past / OWN_ROLL)) / bright : 1.0;
+	EMISSION = glow + own_lights * own;
+}
+
+// The renderer's own light with one change: the sun is a softbox to the
+// weapon. A long, smooth, worn edge (the M4 receiver's top chamfer) mirrors a
+// point sun along its whole length at many times white, a blown streak down
+// the gun; Call of Duty's viewmodels show a bright, soft-ended sheen there.
+// So a directional light's lobe is widened as an area light's is (Karis's
+// roughness widening, energy kept), and every light's highlight rolls off
+// past SPECULAR_KNEE toward SPECULAR_KNEE + SPECULAR_ROLL.
+const float SUN_WIDTH = 0.12;
+const float SPECULAR_KNEE = 0.2;
+const float SPECULAR_ROLL = 0.22;
+
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	if (nl > 0.0) {
+		vec3 h = normalize(VIEW + LIGHT);
+		float nv = max(dot(NORMAL, VIEW), 1e-3);
+		float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
+		float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+		vec3 radiance = LIGHT_COLOR * ATTENUATION / PI;
+		DIFFUSE_LIGHT += radiance * nl;
+		float a = max(ROUGHNESS * ROUGHNESS, 0.01);
+		float wide = LIGHT_IS_DIRECTIONAL ? min(a + SUN_WIDTH, 1.0) : a;
+		float a2 = wide * wide;
+		float d = nh * nh * (a2 - 1.0) + 1.0;
+		// GGX, normalised for the widened lobe, with Hammon's joint visibility.
+		float ndf = a2 / (d * d);
+		float vis = 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 1e-3);
+		vec3 f0 = mix(vec3(base_reflectance), ALBEDO, METALLIC);
+		vec3 fresnel = f0 + (vec3(clamp(50.0 * f0.g, METALLIC, 1.0)) - f0) * pow(1.0 - lh, 5.0);
+		vec3 shine = radiance * nl * ndf * vis * fresnel * SPECULAR_AMOUNT;
+		float l = dot(shine, vec3(0.2126, 0.7152, 0.0722));
+		float over = max(l - SPECULAR_KNEE, 0.0);
+		float rolled = SPECULAR_KNEE + over / (1.0 + over / SPECULAR_ROLL);
+		SPECULAR_LIGHT += l > SPECULAR_KNEE ? shine * rolled / l : shine;
+	}
 }

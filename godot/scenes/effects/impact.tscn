@@ -17,11 +17,11 @@ lifetime_randomness = 0.5
 particle_flag_align_y = true
 direction = Vector3(0, 1, 0)
 spread = 70.0
-initial_velocity_min = 2.5
-initial_velocity_max = 11.0
+initial_velocity_min = 3.0
+initial_velocity_max = 16.0
 gravity = Vector3(0, -14, 0)
-damping_min = 1.0
-damping_max = 3.0
+damping_min = 4.0
+damping_max = 12.0
 scale_min = 0.5
 scale_max = 1.2
 
@@ -30,26 +30,27 @@ resource_local_to_scene = true
 render_priority = 1
 shader = ExtResource("2_spark")
 shader_parameter/head_color = Color(1, 0.98, 0.94, 1)
-shader_parameter/energy = 3.6
-shader_parameter/head_gain = 2.6
-shader_parameter/stretch = Vector2(1, 0.4)
-shader_parameter/vary = 0.55
+shader_parameter/energy = 5.0
+shader_parameter/head_gain = 1.2
+shader_parameter/stretch = Vector2(1, 0.22)
+shader_parameter/vary = 0.7
+shader_parameter/max_width = 0.005
 
 [sub_resource type="QuadMesh" id="Mesh_spark"]
 resource_local_to_scene = true
 material = SubResource("Mat_spark")
-size = Vector2(0.011, 0.11)
+size = Vector2(0.007, 0.26)
 
 [sub_resource type="Curve" id="Curve_grow"]
-_data = [Vector2(0, 0.45), 0.0, 1.2, 0, 0, Vector2(1, 1), 0.2, 0.0, 0, 0]
-point_count = 2
+_data = [Vector2(0, 0.3), 0.0, 4.0, 0, 0, Vector2(0.2, 0.75), 0.9, 0.9, 0, 0, Vector2(1, 1), 0.2, 0.0, 0, 0]
+point_count = 3
 
 [sub_resource type="CurveTexture" id="Texture_grow"]
 curve = SubResource("Curve_grow")
 
 [sub_resource type="Gradient" id="Gradient_fade"]
-offsets = PackedFloat32Array(0, 0.12, 0.3, 0.65, 1)
-colors = PackedColorArray(1, 1, 1, 0.15, 1, 1, 1, 0.7, 1, 1, 1, 0.8, 1, 1, 1, 0.4, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.04, 0.2, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 0.5, 1, 1, 1, 1, 1, 1, 1, 0.8, 1, 1, 1, 0.36, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_fade"]
 gradient = SubResource("Gradient_fade")
@@ -61,11 +62,11 @@ color = Color(0.55, 0.52, 0.48, 0.55)
 color_ramp = SubResource("Texture_fade")
 direction = Vector3(0, 1, 0)
 spread = 18.0
-initial_velocity_min = 0.4
-initial_velocity_max = 1.4
-gravity = Vector3(0, -0.3, 0)
-damping_min = 1.5
-damping_max = 2.5
+initial_velocity_min = 0.6
+initial_velocity_max = 3.4
+gravity = Vector3(0.1, -0.15, 0)
+damping_min = 5.0
+damping_max = 7.0
 angle_min = -180.0
 angle_max = 180.0
 scale_min = 0.6
@@ -79,11 +80,12 @@ anim_offset_max = 0.4
 shader = ExtResource("7_dust")
 shader_parameter/flipbook = ExtResource("4_puff")
 shader_parameter/flipbook_b = ExtResource("4b_puff")
-shader_parameter/stretch_along = 1.25
+shader_parameter/stretch_along = 1.35
+shader_parameter/erode = 0.8
 
 [sub_resource type="QuadMesh" id="Mesh_dust"]
 material = SubResource("Mat_dust")
-size = Vector2(0.46, 0.46)
+size = Vector2(0.72, 0.72)
 
 [sub_resource type="Gradient" id="Gradient_jet_fade"]
 offsets = PackedFloat32Array(0, 0.6, 1)
@@ -114,7 +116,7 @@ shader_parameter/flipbook_b = ExtResource("9b_jet")
 
 [sub_resource type="QuadMesh" id="Mesh_jet"]
 material = SubResource("Mat_jet")
-size = Vector2(0.9, 0.9)
+size = Vector2(1.2, 1.2)
 
 [sub_resource type="ParticleProcessMaterial" id="Process_grit"]
 resource_local_to_scene = true
@@ -123,8 +125,8 @@ particle_flag_align_y = true
 color = Color(0.4, 0.38, 0.35, 1)
 direction = Vector3(0, 1, 0)
 spread = 40.0
-initial_velocity_min = 4.0
-initial_velocity_max = 10.0
+initial_velocity_min = 3.0
+initial_velocity_max = 13.0
 gravity = Vector3(0, -9.8, 0)
 damping_min = 2.0
 damping_max = 4.0
@@ -136,7 +138,7 @@ shader = ExtResource("10_grit")
 
 [sub_resource type="QuadMesh" id="Mesh_grit"]
 material = SubResource("Mat_grit")
-size = Vector2(0.012, 0.06)
+size = Vector2(0.009, 0.07)
 
 [sub_resource type="ShaderMaterial" id="Process_debris"]
 resource_local_to_scene = true
@@ -311,8 +313,8 @@ draw_pass_1 = SubResource("Mesh_jet")
 [node name="Grit" type="GPUParticles3D" parent="."]
 cast_shadow = 0
 emitting = false
-amount = 14
-lifetime = 0.5
+amount = 22
+lifetime = 0.55
 one_shot = true
 explosiveness = 1.0
 process_material = SubResource("Process_grit")
