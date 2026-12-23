@@ -7,13 +7,13 @@ extends EditorPlugin
 ## Run it through tools/bake_lightmaps.sh, which needs a GPU (or Xvfb with one).
 
 const BAKE_SETTINGS := "rendering/lightmapping/bake_performance/"
-## macOS ends a GPU job that runs too long, and the light of that piece of the
-## lightmap is lost without an error: with 250 lamps, whole 512-pixel squares
-## came out almost black. Smaller jobs give the same light. (Not saved to
+## macOS drops some of a bake's GPU jobs, and with 250 lamps most of the 512-pixel
+## squares came out almost black. Smaller jobs give the same light and lose less
+## of it (tools/merge_lightmaps.py mends the rest). (Not saved to
 ## project.godot: tools/bake_lightmaps.sh puts that back.)
 const SMALL_STEPS := {
-	"region_size": 128,
-	"max_rays_per_pass": 8,
+	"region_size": 256,
+	"max_rays_per_pass": 16,
 	"max_rays_per_probe_pass": 16,
 }
 

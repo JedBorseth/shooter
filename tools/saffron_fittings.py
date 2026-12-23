@@ -12,7 +12,7 @@ import random
 
 import saffron_layout as L
 import saffron_masonry as S
-from slamcity_layout import clip, deco, place, prop, solid
+from slamcity_layout import clip, deco, light, place, prop, solid
 
 PI = math.pi
 
@@ -139,6 +139,10 @@ def shelving(name, goods="spice", wood="tb_bare", seed=0):
     if hd - depth > 0.35:
         for sd in (-1, 1):
             s.clip(-hl, hl, 0.0, 0.5, sd * depth, sd * hd)
+    # What light gets in among the goods (`shelf_light` in saffron_rooms.py).
+    for sd in (-1, 1):
+        x, z = s.at(0.0, sd * (depth + 0.95))
+        light(x, s.y + s.h * 0.5, z, 0.5, (1.0, 0.85, 0.66), 2.6)
 
 
 def hotel_desk():

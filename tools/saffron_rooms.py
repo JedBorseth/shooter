@@ -12,7 +12,7 @@ import random
 import saffron_facades as F
 import saffron_layout as L
 import saffron_masonry as S
-from slamcity_layout import clip, deco, place, prop, solid
+from slamcity_layout import clip, deco, light, place, prop, solid
 
 PI = math.pi
 WALK, UPPER, T = S.WALK, L.UPPER, L.T
@@ -84,6 +84,16 @@ def shelves(run, a0, a1, h=2.1, depth=0.36, wood="tb_grey", goods="spice", seed=
     """Shelves against a wall, stocked: `goods` as saf_shelving has them."""
     run.put("saf_shelving", (a0 + a1) / 2, depth / 2, w=round(a1 - a0, 2), d=depth, h=h, goods=goods, wood=wood, double=False, feet=False, lite=True, seed=seed)
     run.clip(a0, a1, 0.0, h, 0.0, depth)
+    shelf_light(run, a0, a1, h)
+
+
+def shelf_light(run, a0, a1, h):
+    """The light off the room's floor and walls that gets in among the goods,
+    which the baker leaves black."""
+    n = max(1, round((a1 - a0) / 1.8))
+    for k in range(n):
+        x, z = run.at(a0 + (a1 - a0) * (k + 0.5) / n, 1.3)
+        light(x, run.y + h * 0.5, z, 0.5, (1.0, 0.85, 0.66), 2.6)
 
 
 def turned(look, x, y, z, profile, sides=9):

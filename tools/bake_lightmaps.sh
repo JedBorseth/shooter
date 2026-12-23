@@ -40,7 +40,29 @@ keep=(project.godot default_bus_layout.tres)
 for file in "${keep[@]}"; do
 	cp "$file" "$repo/.bake-keep-$(basename "$file")"
 done
-BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | grep -E "lightmap baker|[Cc]ommand [Bb]uffer|GPU (Timeout|Hang|Error)" || true
+exr_of() { local file="${1#res://}"; echo "${file%.tscn}.exr"; }
+bake() {
+	BAKE_LIGHTMAPS="$list" "${cmd[@]}" 2>&1 | grep -E "lightmap baker|[Cc]ommand ?[Bb]uffer|GPU (Timeout|Hang|Error)" || true
+}
+bake
+# macOS drops a few of the bake's GPU jobs, each a dark square in the atlas, at
+# random: bake BAKES times (2 there) and keep the brighter of them.
+bakes="${BAKES:-$([[ "$(uname)" == Darwin ]] && echo 2 || echo 1)}"
+if ((bakes > 1)); then
+	kept="$(mktemp -d)"
+	for ((i = 2; i <= bakes; i++)); do
+		for scene in "${scenes[@]}"; do
+			cp "$(exr_of "$scene")" "$kept/$(basename "$scene" .tscn)-$i.exr"
+		done
+		bake
+	done
+	for scene in "${scenes[@]}"; do
+		uv run -q --with OpenEXR --with numpy python "$repo/tools/merge_lightmaps.py" \
+			"$(exr_of "$scene")" "$kept/$(basename "$scene" .tscn)"-*.exr
+	done
+	rm -r "$kept"
+	import_all
+fi
 for file in "${keep[@]}"; do
 	mv "$repo/.bake-keep-$(basename "$file")" "$file"
 done
