@@ -48,7 +48,7 @@ PICTURES = json.loads((Path(__file__).resolve().parent / "saffron_atlas.json").r
 
 # How far the sun and dust have bleached a paint, by texture set.
 FADE = {"saf_timber": 0.11, "saf_timber_h": 0.11, "painted_metal": 0.13}
-BARE = {k + s for k in ("tb_bare", "tb_dark", "tb_walnut", "tb_char", "tb_grey") for s in ("", "_h")} | {"st_iron"}
+BARE = {k + s for k in ("tb_bare", "tb_dark", "tb_walnut", "tb_char", "tb_grey") for s in ("", "_h")} | {"st_iron", "st_ironrust"}
 
 
 def rng(*seed) -> random.Random:

@@ -1,6 +1,6 @@
 """Build Saffron's models one by one for looking at (runs inside Blender):
 
-    blender -b --python tools/saffron_studio.py -- OUT_DIR [--only name,name] [--street]
+    blender -b --python tools/saffron_studio.py -- OUT_DIR [--only name,name]
 
 Writes OUT_DIR/models/<name>_<n>.glb for every sample in
 saffron_models.SAMPLES, their materials to OUT_DIR/materials/, and
@@ -101,13 +101,12 @@ def main():
         if only and name not in only:
             continue
         jobs += [(name, i, params) for i, params in enumerate(samples)]
-    if not only or "street" in only:
-        jobs.append(("street", 0, None))
+    jobs += [(name, 0, None) for name in SM.SCENES if not only or name in only]
     for name, i, params in jobs:
         key = f"{name}_{i}"
         model = M.Model(B.part_geo)
-        if name == "street":
-            SM.street(model, M.MODELS)
+        if name in SM.SCENES:
+            SM.scene(model, M.MODELS, name)
         else:
             M.MODELS["saf_" + name](model, **params)
         mesh, size, tris = mesh_of(key, (model.main, model.detail), mats)

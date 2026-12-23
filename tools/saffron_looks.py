@@ -78,7 +78,7 @@ def _paint(color, rough=0.3):
 
 
 def _plaster(tint, **kw):
-    return _t("saf_plaster", 3.0, tint, grime=0.25, **kw)
+    return _t("saf_plaster", 3.0, tint, grime=0.25, normal=0.6, **kw)
 
 
 def _timber(tint, **kw):
@@ -150,7 +150,7 @@ LOOKS: dict[str, dict] = {
     "st_shutter_green": _t("painted_metal", 1.5, (0.31, 0.43, 0.35), metal=0.0, rough=0.9, grime=0.4),
     "st_shutter_red": _t("painted_metal", 1.5, (0.52, 0.25, 0.18), metal=0.0, rough=0.9, grime=0.4),
     "st_iron": _t("painted_metal", 1.0, (0.15, 0.14, 0.13), metal=0.0, rough=0.95, grime=0.1),
-    "st_ironrust": _t("rusty_paint", 1.2, (0.62, 0.50, 0.42), metal=0.0, grime=0.1),
+    "st_ironrust": _t("painted_metal", 1.0, (0.42, 0.27, 0.18), metal=0.0, rough=1.0, grime=0.1),
     "st_grey": _t("painted_metal", 2.0, (0.52, 0.53, 0.51), metal=0.0, rough=0.9, grime=0.2),
     "st_white": _t("painted_metal", 2.0, (0.84, 0.82, 0.76), metal=0.0, rough=0.85, grime=0.25),
     "st_green": _t("painted_metal", 2.0, (0.20, 0.34, 0.26), metal=0.0, rough=0.85, grime=0.25),
