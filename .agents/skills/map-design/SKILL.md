@@ -60,8 +60,44 @@ richness in walls, roofs, ground, and edges, where it takes no room from the pla
 Detail and open space are not a trade: Breakwater got better as its floors were
 cleared and its walls got richer.
 
+**Solid where it looks solid.** The owner singled this out on Breakwater: props
+have good hitboxes and there are no invisible walls all over the place.
+
+- Collision follows the shape of the thing. A gap you can see through is a gap you
+  can shoot through; one big box round a lorry or a boat is an invisible wall.
+- Keep what stops a body apart from what stops a bullet. Where nobody should walk but
+  a shot should pass (under a hull, past the map's edge), use a blocker that stops
+  only bodies (`"body"` in `tools/build_breakwater.py`).
+- Anything big enough to hide behind is solid. Small dressing, weeds, and litter are
+  not, so nobody catches a foot on them.
+- End the map with something you can see: a wall, a fence, a drop to the sea. Never
+  stop a player in the open with nothing there.
+- Move something and its collision moves with it. An old blocker left behind is how
+  walls of air get in.
+
+**Things sit where they would really sit.** Put a prop down by dropping it onto the
+surface under it or fixing it to the wall it hits (`put` and `wall` in
+`godot/tools/dress.gd`), not by typing a height. Turn it the way it would be used,
+keep it at its real size, sink rocks and rubble in, and look at it from the side as
+well as the front. A chair faces its table; a shelf has its back to the wall.
+
+**Rooms are routes, and the edge is part of the place.** A building people enter is
+a way through or a position worth holding, never a dead end with furniture in it.
+Past the edge the place carries on: Breakwater has the far side of the street, a
+town on the hill, and ships out at sea, so it does not feel like a box.
+
+**Easy to read.** Each building has its own colour, material, and outline, so players
+know where they are and can call it out. The landmark shows from most of the map.
+Keep the walls behind common fights plain enough that a player stands out.
+
 **A real place.** It has its own colours, weather, and sound, no part mirrors
 another, and there is at least one thing people will talk about.
+
+**Better by being played.** Breakwater was not good at first. The first version was
+cramped, grey, and had floating rocks and a landmark you had to jump onto. It got
+good because someone walked it, said what felt wrong, and it was fixed and walked
+again. Expect that, leave time for it, and find those things before the owner does.
+Fixing one place can break another, so look at the neighbours too.
 
 Walk every area at eye height, as a player, and ask: could I run through here
 without slowing? Why is each thing here? Would I know where I am from one picture?
@@ -166,7 +202,9 @@ can be used on any map; the buildings are Breakwater's own.
 Prove the grey map plays before any art goes on:
 
 - `godot/tools/walk_map.gd` walks it and lists pinches, ledges nobody can walk
-  onto, walls of air, and floating props. Fix what is on a way people take.
+  onto, walls of air, and floating props. Fix what is on a way people take. It also
+  lists harmless things, such as a buoy at sea or the edge of a box round a shelf, so
+  go and look rather than chase the count to zero.
 - The map's own versions of `breakwater_checks.py` and `breakwater_competitive.py`
   pass, for timings, sightlines, safe spawns, and hill rotations.
 - `godot/tests/map_routes_test.gd` reaches every objective from both spawns, and

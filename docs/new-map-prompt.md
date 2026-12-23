@@ -62,6 +62,15 @@ give a reason, leave it out. A clear floor is better than a random barrel. Nothi
 stands in the middle of a room or a route unless it is cover somebody will use, and
 even then it has to belong. If taking something away changes nothing, take it away.
 
+It is solid where it looks solid. Hitboxes follow the shape of the thing, so if I
+can see through a gap I can shoot through it. No invisible walls: whatever stops me,
+I can see it. Small things on the ground never catch my feet. The map ends at a wall,
+a fence, or a drop, not at nothing.
+
+Things sit where they would really sit. Nothing floats, sinks in by mistake, or
+pokes through a wall. Everything is its real size, faces the way it would be used,
+and rests on what is under it. Check it from more than one side.
+
 It is not basic. A box with a texture on it is not a building. Every building was
 built for a job, in its own time, from its own materials, and then changed, mended,
 and damaged. Show that in its shape: roofs, openings, ledges, pipes, signs, wear.
@@ -72,7 +81,8 @@ the walls, roofs, ground, and edges, where it costs nobody any room.
 It feels like a real place. It was lived in, then something happened to it, and
 time has passed. It has its own colours, not grey, its own weather, and its own
 sounds. No part is a mirror of another, so you always know where you are from what
-is around you. Height comes from the place itself: slopes, rock, upper floors,
+is around you. Buildings you go into lead somewhere, and past the edge of the map
+the place carries on. Height comes from the place itself: slopes, rock, upper floors,
 broken ground. No stairs to nowhere and no walls without a purpose.
 
 It is good to play. Every lane has its own kind of fight and is finished as well as
