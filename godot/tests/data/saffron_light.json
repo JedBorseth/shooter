@@ -1,0 +1,37 @@
+{
+	"sky_energy": 1.0,
+	"sky_sun": 34.8,
+	"sun_energy": 3.6,
+	"sun_color": [1.0, 0.86, 0.68],
+	"bounce": 0.35,
+	"env": {
+		"tonemap_mode": 3,
+		"tonemap_white": 6.0,
+		"tonemap_exposure": 0.62,
+		"ambient_light_energy": 1.0,
+		"ssao_radius": 0.6,
+		"ssao_intensity": 2.2,
+		"ssao_power": 1.7,
+		"ssao_detail": 1.6,
+		"ssao_light_affect": 0.12,
+		"fog_light_color": [0.86, 0.76, 0.62],
+		"fog_light_energy": 1.0,
+		"fog_sun_scatter": 0.12,
+		"fog_density": 0.0022,
+		"fog_aerial_perspective": 0.7,
+		"fog_sky_affect": 0.2,
+		"glow_hdr_threshold": 1.4,
+		"glow_intensity": 0.35
+	},
+	"grade": {
+		"contrast": 1.2,
+		"highlight_contrast": 1.05,
+		"pivot": 0.44,
+		"saturation": 1.1,
+		"shadows": [0.90, 0.96, 1.10],
+		"highlights": [1.05, 1.0, 0.93],
+		"balance": 0.5,
+		"toe": 0.0,
+		"lift": 0.35
+	}
+}
