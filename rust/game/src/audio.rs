@@ -40,8 +40,9 @@ pub const CLOSE_VOICES: i32 = 8;
 /// because this library only calls the engine from the main thread.
 const FENCE_SCRIPT: &str = "res://scripts/mixer_fence.gd";
 
-/// Longest wait for the mixer on quitting; three mixes take about 40 ms.
-const MIXER_LAST_WAIT: Duration = Duration::from_millis(250);
+/// Longest wait for the mixer on quitting. Three mixes take about 40 ms; a busy
+/// machine can hold the mixing thread up for far longer.
+const MIXER_LAST_WAIT: Duration = Duration::from_secs(1);
 
 thread_local! {
     static FENCE: RefCell<Option<Gd<RefCounted>>> = const { RefCell::new(None) };
@@ -87,7 +88,9 @@ pub fn stop_mixer() {
     }
     let server = AudioServer::singleton();
     let give_up = Instant::now() + MIXER_LAST_WAIT;
-    let (mut mixes, mut last) = (0, f64::INFINITY);
+    // Only a time since the last mix that falls means a mix ran: the first
+    // reading alone says nothing.
+    let (mut mixes, mut last) = (0, server.get_time_since_last_mix());
     // One mix may have started before the last sound stopped; the next fades it
     // out.
     while mixes < 3 && Instant::now() < give_up {
