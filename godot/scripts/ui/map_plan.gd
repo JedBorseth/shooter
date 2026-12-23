@@ -27,15 +27,20 @@ static func _plan(map: String) -> Texture2D:
 ## The part of the plan's picture with a map on it, in pixels.
 static func used(map: String) -> Rect2:
 	if not _used.has(map):
-		var plan := _plan(map)
-		var box := Rect2()
-		if plan != null:
-			var image := plan.get_image()
-			if image.is_compressed():
-				image.decompress()
-			box = Rect2(image.get_used_rect())
-		_used[map] = box
+		_used[map] = used_of(_plan(map))
 	return _used[map]
+
+
+## The part of `plan` with anything on it. Empty for one without a picture: the
+## dedicated server's build carries placeholders, and it passes through the
+## title screen on its way up.
+static func used_of(plan: Texture2D) -> Rect2:
+	var image := plan.get_image() if plan != null else null
+	if image == null:
+		return Rect2()
+	if image.is_compressed():
+		image.decompress()
+	return Rect2(image.get_used_rect())
 
 
 ## Draws `map` filling as much of `box` as its shape allows, in its middle, and

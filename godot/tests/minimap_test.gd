@@ -24,6 +24,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	_check_plans()
+	_check_no_picture()
 	_check_turning()
 	_check_compass()
 	print("Minimap test: %d failure(s)" % _failures)
@@ -61,6 +62,18 @@ func _check_plans() -> void:
 					covered += 1
 		scene.free()
 		_check(covered == total, "%s's plan covers its spawns (%d of %d)" % [key, covered, total])
+
+
+## The dedicated server's build has placeholders for pictures, and draws the
+## title screen for a frame: a plan without its picture is an empty one.
+func _check_no_picture() -> void:
+	var stripped := PlaceholderTexture2D.new()
+	stripped.size = Vector2(64, 64)
+	# Loaded here: it reaches autoloads, which a main script cannot preload.
+	var plans := load("res://scripts/ui/map_plan.gd") as GDScript
+	for plan: Texture2D in [stripped, null]:
+		var region: Variant = plans.call(&"used_of", plan)
+		_check(region is Rect2 and not region.has_area(), "no picture (%s), no plan" % plan)
 
 
 func _check_turning() -> void:
