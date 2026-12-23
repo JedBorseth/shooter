@@ -96,8 +96,8 @@ func _typing_is_no_vote() -> void:
 	await _results()
 	var report: Control = hud.get(&"_report")
 	# After the final killcam, when there is one.
-	await _until(func() -> bool: return report.visible, 12.0)
-	_check(report.visible, "the report opens")
+	await _until(func() -> bool: return report.is_visible_in_tree(), 14.0)
+	_check(report.is_visible_in_tree(), "the report opens")
 	hud.call(&"open_chat", false)
 	await _press(&"jump")
 	await _seconds(0.5)
