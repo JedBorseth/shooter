@@ -1,7 +1,8 @@
 extends ShowStage
 ## The after-action report's picture: the winning side's players stood in a
 ## row with the guns they carried, the best of them a step ahead in the
-## middle. `line_up` them, then `feet` says where each stands in the picture,
+## middle, on the wet ground of the played map with the rain coming down.
+## `line_up` them, then `feet` says where each stands in the picture,
 ## for the words under them.
 
 const FOV := 26.0
@@ -20,6 +21,11 @@ const TURN := 9.0
 ## Weapons for a player whose own is not known.
 const SPARE := ["m4", "ak47", "pdw9", "m870"]
 const PUSH := 0.5
+## The map behind them: how far past the middle, how much larger than the
+## picture (it is seen from nearer as the camera pushes in), how bright.
+const MAP_AWAY := 18.0
+const MAP_SPARE := 1.02
+const MAP_ENERGY := 0.8
 const PUSH_SECONDS := 9.0
 
 var _rigs: Array[SoldierRig] = []
@@ -45,6 +51,8 @@ func _ready() -> void:
 	ground.mesh = plane
 	ground.material_override = damp_floor()
 	world.add_child(ground)
+	backdrop(MAP_ENERGY)
+	rain(Vector3(0, 1.8, 0.4), Vector3(4.5, 2.2, 4.0), 600)
 
 
 ## Stands `players` ({"weapon": key}) in their places, best first, on our side
@@ -91,6 +99,8 @@ func _process(delta: float) -> void:
 
 
 func _aim_camera() -> void:
+	camera.look_at_from_position(EYE, AIM)
+	hang_backdrop(MAP_AWAY, MAP_SPARE)
 	var near := PUSH * (1.0 - pow(1.0 - clampf(_age / PUSH_SECONDS, 0.0, 1.0), 2.0))
 	camera.look_at_from_position(EYE + Vector3(0, 0, near), AIM)
 

@@ -199,7 +199,7 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -13.
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -13.4, 0, 8.1)
 
 [node name="ivy_patch_a" type="Node3D" parent="." unique_id=2069820406 instance=ExtResource("39_8j2gu")]
-transform = Transform3D(0.08660992, 0, -0.9962423, 0, 1, 0, 0.9962423, 0, 0.08660992, -10.372505, 0.62, 13.549999)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.05, 0.62, 13.55)
 
 [node name="ivy_column_a" type="Node3D" parent="." unique_id=1441443056 instance=ExtResource("40_j8on7")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -10.75, 1, 19)

@@ -12,8 +12,13 @@ const SOLDIER := "res://scenes/characters/soldier.tscn"
 const WEAPON := "res://scenes/weapons/%s_view.tscn"
 ## The weapons whose scene is not named after their key.
 const WEAPON_FILES := {"m1911": "pistol"}
+## The played map, out of focus (tools/build_title_backdrop.py).
+const BACKDROP := "res://assets/ui/title_backdrop.jpg"
 ## No picture is drawn wider than this: a menu's set needs no more.
 const MOST_PIXELS := 2560.0
+
+## Metres a second the rain falls.
+const RAIN_SPEED := 8.0
 
 ## Draws once per `refresh` instead of every frame.
 var still := false:
@@ -25,6 +30,7 @@ var viewport: SubViewport
 var world: Node3D
 var camera: Camera3D
 var environment: Environment
+var _backdrop: MeshInstance3D
 
 
 func _init() -> void:
@@ -102,6 +108,74 @@ func soldier(team: int, at := Vector3.ZERO) -> SoldierRig:
 	rig.position = at
 	rig.set_team_index(team)
 	return rig
+
+
+## The played map's picture far behind the set, `energy` as bright as it is
+## painted. `hang_backdrop` keeps it filling the picture.
+func backdrop(energy: float) -> MeshInstance3D:
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.disable_fog = true
+	look.albedo_texture = load(BACKDROP) as Texture2D
+	look.albedo_color = Color(energy, energy, energy)
+	_backdrop = MeshInstance3D.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.mesh = QuadMesh.new()
+	_backdrop.material_override = look
+	_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(_backdrop)
+	return _backdrop
+
+
+## Hangs the backdrop `away` metres ahead of the camera as it stands now,
+## `spare` times the size of what it sees there, so there is picture left
+## where the camera drifts to.
+func hang_backdrop(away: float, spare: float) -> void:
+	if _backdrop == null or viewport.size.y == 0:
+		return
+	var picture := (_backdrop.material_override as StandardMaterial3D).albedo_texture
+	var wide := picture.get_width() / float(picture.get_height())
+	var seen := viewport.size.x / float(viewport.size.y)
+	var tall := 2.0 * away * tan(deg_to_rad(camera.fov / 2.0)) * maxf(1.0, seen / wide) * spare
+	(_backdrop.mesh as QuadMesh).size = Vector2(tall * wide, tall)
+	_backdrop.transform = camera.transform.translated_local(Vector3(camera.h_offset, 0, -away))
+
+
+## Rain falling through a box of `half` extents round `at`.
+func rain(at: Vector3, half: Vector3, amount: int) -> void:
+	var drops := GPUParticles3D.new()
+	drops.name = "Rain"
+	drops.amount = amount
+	drops.lifetime = half.y * 2.0 / RAIN_SPEED
+	drops.preprocess = drops.lifetime
+	drops.local_coords = true
+	drops.visibility_aabb = AABB(-half, half * 2.0).grow(1.0)
+	drops.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	var fall := ParticleProcessMaterial.new()
+	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	fall.emission_box_extents = Vector3(half.x, 0.2, half.z)
+	fall.emission_shape_offset = Vector3(0, half.y, 0)
+	fall.direction = Vector3(0.1, -1, 0)
+	fall.spread = 1.5
+	fall.gravity = Vector3.ZERO
+	fall.initial_velocity_min = RAIN_SPEED * 0.9
+	fall.initial_velocity_max = RAIN_SPEED * 1.1
+	fall.scale_min = 0.5
+	fall.scale_max = 1.2
+	drops.process_material = fall
+	var streak := QuadMesh.new()
+	streak.size = Vector2(0.0035, 0.2)
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	look.disable_fog = true
+	look.albedo_color = Color(0.7, 0.8, 0.92, 0.16)
+	streak.material = look
+	drops.draw_pass_1 = streak
+	drops.position = at
+	world.add_child(drops)
 
 
 ## Where weapon `key`'s scene is.

@@ -107,6 +107,7 @@ func _check_hero(title: Node) -> void:
 	_check(hero != null, "the soldier stands behind the page")
 	if hero == null:
 		return
+	_check(hero.world.has_node(^"Backdrop"), "in front of the played map")
 	_check(not hero.world.find_children("*", "SoldierRig", true, false).is_empty(), "in person")
 	var carried := ClassStore.selected()
 	var slot := "primary" if String(carried.get("primary", "")) != "" else "secondary"

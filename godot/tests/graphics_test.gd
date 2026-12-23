@@ -14,6 +14,7 @@ const Looks := preload("res://scripts/looks.gd")
 const Lens := preload("res://scripts/lens.gd")
 const LensDirt := preload("res://scripts/lens_dirt.gd")
 const Grounding := preload("res://scripts/grounding.gd")
+const GroundMark := preload("res://scripts/net/ground_mark.gd")
 const DamageOverlay := preload("res://scripts/damage_overlay.gd")
 const EyeAdaptation := preload("res://scripts/eye_adaptation.gd")
 const ViewmodelLight := preload("res://scripts/viewmodel_light.gd")
@@ -658,6 +659,10 @@ func _check_grounding() -> void:
 		_check(
 			patch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 			"the contact shadow casts no shadow of its own"
+		)
+		_check(
+			patch.layers & GroundMark.GROUND_LAYERS == 0,
+			"no decal lands on the contact shadow: it would turn black"
 		)
 		_check(
 			patch.visible and absf(patch.global_position.y - Grounding.LIFT) < 0.01,

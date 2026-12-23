@@ -35,7 +35,6 @@
 [ext_resource type="PackedScene" uid="uid://pyacq7t4dna4" path="res://assets/props/wooden_barrel/wooden_barrel.gltf" id="37_s1urd"]
 [ext_resource type="PackedScene" uid="uid://b0lrowu5g3yni" path="res://assets/props/overgrowth/dry_grass_11.gltf" id="39_4khsl"]
 [ext_resource type="PackedScene" uid="uid://c7oallpth75ck" path="res://assets/props/overgrowth/ivy_column_b.gltf" id="40_8i54d"]
-[ext_resource type="PackedScene" uid="uid://fivcwu4xpuvg" path="res://assets/props/overgrowth/ivy_patch_a.gltf" id="42_ovnyp"]
 [ext_resource type="Texture2D" uid="uid://7b6aee502cri" path="res://assets/textures/decals/scorch_ring_oval_albedo.png" id="43_uu8mb"]
 [ext_resource type="Texture2D" uid="uid://bfytf5fin5dxv" path="res://assets/textures/decals/shrapnel_burst_albedo.png" id="44_fm3oi"]
 [ext_resource type="Texture2D" uid="uid://ruqknjwey2la" path="res://assets/textures/decals/shrapnel_burst_normal.png" id="45_6ju7p"]
@@ -94,10 +93,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.9, -4.7683716e-07, 19.35)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.6, 2.9, 19.018013)
 
 [node name="ivy_patch_b" type="Node3D" parent="." unique_id=658562243 instance=ExtResource("14_ybo5m")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 0.119999886, 20.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 0.12, 19.05)
 
 [node name="ivy_column_a" type="Node3D" parent="." unique_id=1441443056 instance=ExtResource("15_6mro6")]
-transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -15.056001, 0, 20)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -14.05, 0, 20)
 
 [node name="buddleia_small" type="Node3D" parent="." unique_id=69913875 instance=ExtResource("16_uby5r")]
 transform = Transform3D(0.34202015, 0, -0.9396926, 0, 1, 0, 0.9396926, 0, 0.34202015, -14.35, -4.7683716e-07, 19.35)
@@ -320,9 +319,6 @@ transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 33.7
 
 [node name="rope_chest3" type="Node3D" parent="." unique_id=1280080009 instance=ExtResource("3_a600p")]
 transform = Transform3D(0.99939084, 0, -0.034899496, 0, 1, 0, 0.034899496, 0, 0.99939084, 24.6, 0.14741468, 18.35)
-
-[node name="ivy_patch_a" type="Node3D" parent="." unique_id=2069820406 instance=ExtResource("42_ovnyp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.1, 0.119999886, 19.15)
 
 [node name="manhole_cover5" type="Node3D" parent="." unique_id=1999274388 instance=ExtResource("21_ucgcg")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 17.4, -0.050004292, 20.4)
