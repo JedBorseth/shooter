@@ -281,7 +281,30 @@ def finish_tiles(name, color, ids, rng, glaze, chip, wear=0.12, tilt=1.0):
              Image.fromarray((orm * 255).clip(0, 255).astype(np.uint8)))
 
 
-GENERATED = {"saf_zellige": zellige, "saf_cementtile": cement_tile}
+def glaze() -> None:
+    """Small glazed tiles in broken courses, grey for tinting: every tile its
+    own depth of glaze and its own lean, so light scatters over them."""
+    rng = np.random.default_rng(23)
+    ss = 2
+    big = SIZE * ss
+    n = 8
+    s = big / n
+    color, ids = tile_canvas(big)
+    dc, di = ImageDraw.Draw(color), ImageDraw.Draw(ids)
+    for j in range(n):
+        for i in range(n):
+            v = 200 * (1 + rng.normal(0, 0.055))
+            fill = tuple(int(np.clip(v + rng.normal(0, 4), 0, 255)) for _ in range(3))
+            x0 = (i + 0.5 * (j % 2)) * s
+            q = [rng.uniform(2.5, 6.0) * ss * 0.8 for _ in range(4)]
+            for ox in (0, -big):
+                box = [x0 + ox + q[0], j * s + q[1], x0 + ox + s - q[2], (j + 1) * s - q[3]]
+                dc.rounded_rectangle(box, 7 * ss, fill=fill)
+                di.rounded_rectangle(box, 7 * ss, fill=j * n + i + 1)
+    finish_tiles("saf_glaze", color, ids, rng, glaze=0.30, chip=0.16, wear=0.18, tilt=0.8)
+
+
+GENERATED = {"saf_glaze": glaze, "saf_zellige": zellige, "saf_cementtile": cement_tile}
 
 
 def fix_imports() -> None:

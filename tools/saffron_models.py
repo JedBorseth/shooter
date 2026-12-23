@@ -44,15 +44,15 @@ arch(kind='horseshoe_pointed', w=2.0, h=3.0, depth=0.4, top=None, look='pl_sand'
 
 window(w=1.0, h=1.5, depth=0.25, kind='flat', style='louvre', state='ajar', color=None, look='pl_sand', surround='stone', grille=None, sill=True, hood=False, back=True, stones='plain', seed=0)
     A window in a hole `w` x `h`: reveal, sill, lintel or arch, frame, and two shutter leaves. `state`: closed, ajar, open (folded back on the wall), broken (a leaf hanging, slats gone), or none. `grille`: bars, belly, or lattice. `back` closes the hole with a dark room and a pane; leave it off where a player shoots through.
-    Size 1.4 x 2.5 x 0.6 m (first sample). Triangles 872-1576, far 188-348. Collide: none: the wall, or a clip across the hole.
+    Size 1.4 x 2.5 x 0.4 m (first sample). Triangles 904-1576, far 188-348. Collide: none: the wall, or a clip across the hole.
 
 door(w=1.2, h=2.3, depth=0.3, kind='flat', style='panel', state='closed', color=None, look='pl_sand', surround='stone', double=None, step=True, back=True, stones='plain', seed=0)
     A door in a hole `w` x `h`: `style` panel, studded (nail-studded leaves with a wicket and ring knockers), plank, or steel; `state` closed, ajar, open (leaves back against the reveal, the way clear), or off (one leaf down). `back` darkens the room behind a shut door.
-    Size 2.5 x 3.2 x 0.5 m (first sample). Triangles 416-4276, far 80-196. Collide: a box across the hole; open or off: the step only.
+    Size 2.5 x 3.2 x 0.5 m (first sample). Triangles 416-4433, far 80-196. Collide: a box across the hole; open or off: the step only.
 
 roll_shutter(w=2.6, h=2.7, depth=0.25, state='closed', color='st_shutter', look='pl_sand', surround='plaster', back=True, stones='plain', seed=0)
     A shop's steel roller shutter in a hole `w` x `h`: `state` closed, half (a third down: walk under it), low (waist high off the ground), open (rolled up), bent (rammed in and torn at one side).
-    Size 2.6 x 2.7 x 0.3 m (first sample). Triangles 390-2078, far 90-230. Collide: closed, bent: a box across the hole; half: none; low: a box from 1.15 m up.
+    Size 2.6 x 2.7 x 0.3 m (first sample). Triangles 439-2078, far 90-230. Collide: closed, bent: a box across the hole; half: none; low: a box from 1.15 m up.
 
 shopfront(w=3.4, h=2.8, depth=0.35, color=None, look='pl_sand', door_at='left', state='smashed', back=True, seed=0)
     A small shop's timber front in a hole `w` x `h`: stall riser, plate window with a transom, a glazed door (open, the way clear), and a fascia. `state`: glazed, or smashed (shards left in the frame).
@@ -112,7 +112,7 @@ arcade(bays=3, bay=2.4, h=3.7, spring=2.05, depth=0.42, kind='horseshoe_pointed'
 
 gate_portal(w=3.0, h=4.0, total_w=6.6, total_h=7.6, depth=1.3, leaves='open', wall=0.45, seed=0)
     The caravanserai's gate: a tall frame standing proud of its wall, a deep niche whose head steps down in tiers of small arches, bands of mosaic, and an arched doorway (`w` x `h`, clear through) with studded leaves. Origin at the threshold's centre on the frame's front face; the doorway's wall is `depth` back and `wall` thick.
-    Size 6.7 x 8.7 x 2.0 m (first sample). Triangles 16123-16123, far 4245-4245. Collide: two piers either side of `w`, a box over `h`.
+    Size 6.7 x 8.7 x 2.0 m (first sample). Triangles 16257-16257, far 4245-4245. Collide: two piers either side of `w`, a box over `h`.
 
 tiled_dome(rad=2.4, tall=2.9, drum=1.3, seed=0, ribs=16, windows=True, look='pl_chalk')
     A glazed dome on a pierced drum, with a brass finial: turquoise tile with a lattice of blue and white, some of it dropped off. Origin at the drum's foot.
@@ -136,15 +136,79 @@ wall_skin(w=6.0, h=3.4, holes=(), look='pl_ochre', low=None, low_h=1.0, patches=
 
 facade(w=8.0, h=7.0, openings=(), look='pl_ochre', low=None, low_h=1.1, depth=0.3, patches=3, under='brick_mud', course=(), cap='cornice', parapet=None, vigas=None, corners='plain', stones='plain', seed=0)
     A house front `w` x `h`, its street face at z = 0 and `depth` thick: keep the solid wall behind it at z <= -depth and collide at z = 0. `openings`: [{"type": window|door|roll|shop|arch|hole, "x": centre, "y": bottom, "w", "h", ...that model's own parameters}]; `hole` is left open, its reveal only. `course`: heights of string courses. `cap`: cornice, cavetto, string, or None. `parapet`: a `parapet` kind on top. `vigas`: a height for a row of beam ends. `corners`: plain, chipped, or quoins. `stones`: what its quoins and surrounds are cut from (plain, pale, mixed, ablaq, brick).
-    Size 9.1 x 7.9 x 1.3 m (first sample). Triangles 10544-10544, far 1378-1378. Collide: the wall at z = 0 with its openings left out.
+    Size 9.1 x 7.9 x 1.3 m (first sample). Triangles 10604-10604, far 1378-1378. Collide: the wall at z = 0 with its openings left out.
 
 house_front(w=8.0, floors=2, ground='mixed', look=None, storey=3.3, depth=0.3, seed=0)
     A house front designed from its seed: a door and shop shutters or barred windows below, shuttered windows, balconies and oriels above, a painted dado, courses, and a roof line. Nothing in it opens: for the walls of blocks nobody enters. Height is `floors` x `storey` + 0.4, plus the parapet.
-    Size 8.1 x 7.9 x 1.5 m (first sample). Triangles 5344-7394, far 1742-2148. Collide: a box.
+    Size 8.1 x 7.9 x 1.5 m (first sample). Triangles 5507-7527, far 1742-2148. Collide: a box.
 
 town_house(w=8.0, d=7.0, floors=2, sides='se', ground='mixed', look=None, storey=3.3, roof=True, seed=0)
     A whole house nobody enters, centred on its footprint: a front on each of `sides` (n is -z, s is +z, e is +x, w is -x), plain walls elsewhere, an earth roof behind a parapet, and a stair hut. Collide as a box w x d.
-    Size 8.9 x 9.4 x 7.5 m (first sample). Triangles 12745-17006, far 3459-4537. Collide: a box w x d.
+    Size 8.9 x 9.4 x 7.5 m (first sample). Triangles 13109-17556, far 3459-4537. Collide: a box w x d.
+
+canvas_span(length=6.0, width=3.0, colors='saffron', sag=0.45, rise=0.0, tears=1, patches=2, ropes=True, seed=0)
+    Canvas strung over a street: `length` along x between two walls, `width` along z, hung by ropes from its corners and middles. Origin at the middle, at the height of its anchors (`rise` lifts the +x end); it sags `sag` below. `colors`: saffron, red, teal, blue, rust, green, sand, plum, patch.
+    Size 6.0 x 0.9 x 3.2 m (first sample). Triangles 418-504, far 24-42. Collide: none.
+
+mat_span(length=5.0, width=3.0, holes=3, seed=0)
+    Reed mats laid over poles across a street, frayed and slipped, with gaps where light falls through. Origin at the middle, at the poles' height; the poles run along x from wall to wall.
+    Size 5.3 x 0.3 x 3.8 m (first sample). Triangles 568-568, far 296-296. Collide: none.
+
+stall(w=2.8, d=1.9, goods='spice', colors='saffron', h=2.15, skirt=None, lamps=True, tears=1, seed=0)
+    A market stall: rough posts, a striped canvas roof pitched forward with a cut valance, a counter of `goods` (spice, fruit, bread, pottery, brass, cloth), and things hung from its rail. The counter fills the front 1 m; the keeper stands behind it. Front +z.
+    Size 3.4 x 2.6 x 2.4 m (first sample). Triangles 3142-9658, far 612-2760. Collide: a box 0.9 m high over the counter, and its posts.
+
+hanging_rugs(w=3.2, h=2.3, count=3, rail=True, seed=0)
+    Rugs hung over a pole against a wall, a rolled pair stood by them. Origin on the wall at the ground; the pole is at `h`, 0.16 m out.
+    Size 3.6 x 2.3 x 0.3 m (first sample). Triangles 672-764, far 236-262. Collide: none.
+
+rug_stack(w=1.5, d=1.0, count=7, seed=0)
+    Folded rugs in a pile, one laid open over the top, a roll beside it.
+    Size 1.5 x 0.5 x 1.3 m (first sample). Triangles 552-552, far 188-188. Collide: a box.
+
+spice_sacks(count=6, cols=3, look='sack', seed=0)
+    Open sacks of spice, grain and dried fruit stood in rows, 0.52 m apart.
+    Size 1.6 x 0.7 x 1.0 m (first sample). Triangles 1662-1662, far 792-792. Collide: a box.
+
+fruit_crates(stacks=3, high=3, spill=True, seed=0)
+    Slatted crates in stacks along x, the top ones full of fruit, some of it rolled out on the ground.
+    Size 2.3 x 0.8 x 1.1 m (first sample). Triangles 4070-4070, far 90-90. Collide: a box.
+
+pottery(w=2.0, d=0.9, count=11, seed=0)
+    Jars, amphorae, tagines and stacked bowls set out on the ground.
+    Size 1.5 x 0.5 x 0.6 m (first sample). Triangles 1204-1204, far 574-574. Collide: a box.
+
+lamp_string(length=5.0, count=7, sag=0.5, kind='lamps', seed=0)
+    A cable slung between two walls along x, hung with brass lamps or (`kind` "bulbs") bare bulbs. Origin at the middle, at the anchors' height.
+    Size 5.0 x 1.1 x 0.3 m (first sample). Triangles 858-1176, far 0-380. Collide: none.
+
+clothes_rail(w=1.7, h=1.65, count=14, seed=0)
+    A steel rail on feet, packed with robes and shirts on hangers.
+    Size 1.7 x 1.7 x 0.5 m (first sample). Triangles 716-716, far 376-376. Collide: a box.
+
+baskets(count=5, seed=0)
+    Woven baskets: stacked, nested, and one on its side.
+    Size 2.4 x 0.5 x 1.0 m (first sample). Triangles 2100-2100, far 721-721. Collide: a box.
+
+scales(seed=0)
+    A brass balance on its stand, weights beside it: for a counter.
+    Size 0.7 x 0.4 x 0.2 m (first sample). Triangles 748-748, far 386-386. Collide: none.
+
+handcart(load='sacks', seed=0)
+    A two-wheeled market barrow, 1.9 m with its shafts, resting on its leg; `load`: sacks, crates, rugs, or None. Shafts toward -x.
+    Size 2.0 x 1.2 x 1.8 m (first sample). Triangles 2352-2492, far 940-1082. Collide: a box.
+
+folded_trestle(seed=0)
+    A stall packed up: trestles, planks and a rolled canvas leaning on a wall. Origin on the wall at the ground.
+    Size 1.9 x 2.4 x 0.6 m (first sample). Triangles 676-676, far 182-182. Collide: a box.
+
+flour_sacks(count=9, seed=0)
+    Filled sacks thrown in a pile, one split and spilling.
+    Size 1.5 x 0.8 x 1.2 m (first sample). Triangles 1428-1428, far 630-630. Collide: a box.
+
+tea_corner(stools=3, seed=0)
+    A low brass tray table with a teapot and glasses, leather poufs and stools round it.
+    Size 1.6 x 0.7 x 2.1 m (first sample). Triangles 866-866, far 372-372. Collide: a box.
 </catalogue>
 """
 
@@ -155,6 +219,7 @@ from pathlib import Path
 
 import saffron_arch  # noqa: F401
 import saffron_houses  # noqa: F401
+import saffron_souk  # noqa: F401
 import slamcity_models as SM
 
 SAMPLES: dict[str, list[dict]] = {
@@ -182,6 +247,11 @@ SAMPLES: dict[str, list[dict]] = {
                 {"type": "window", "x": -2.6, "y": 4.2, "w": 1.0, "h": 1.5}, {"type": "window", "x": 1.4, "y": 4.2, "w": 1.0, "h": 1.5, "state": "open", "kind": "horseshoe_pointed"}],
                 "course": [3.3], "parapet": "step", "corners": "quoins", "stones": "mixed", "low": "pl_terracotta"}],
     "house_front": [{"seed": i, "w": 8.0 + i % 3} for i in range(6)],
+    "canvas_span": [{}, {"colors": "red", "length": 5.0, "seed": 1, "sag": 0.6}, {"colors": "patch", "seed": 2, "width": 2.4}, {"colors": "teal", "seed": 3, "rise": 0.5}],
+    "mat_span": [{}], "stall": [{"goods": g, "colors": c, "seed": i} for i, (g, c) in enumerate((("spice", "saffron"), ("fruit", "red"), ("pottery", "sand"), ("brass", "teal"), ("cloth", "blue"), ("bread", "green")))],
+    "hanging_rugs": [{}, {"count": 2, "w": 2.4, "seed": 1}], "rug_stack": [{}], "spice_sacks": [{}], "fruit_crates": [{}], "pottery": [{}],
+    "lamp_string": [{}, {"kind": "bulbs", "count": 12, "seed": 1}], "clothes_rail": [{}], "baskets": [{}], "scales": [{}], "handcart": [{}, {"load": "rugs", "seed": 1}],
+    "folded_trestle": [{}], "flour_sacks": [{}], "tea_corner": [{}],
     "town_house": [{"seed": 1}, {"seed": 2, "floors": 3, "w": 6, "d": 6}],
 }
 
@@ -193,6 +263,7 @@ SOLID = {
     "iron_balcony": "slab and three rail boxes 1 m high", "cornice": "none", "vigas": "none", "rain_spout": "none", "brick_patch": "none", "corner_strip": "none", "tile_dado": "none",
     "parapet": "a box to 0.6 h, or whole", "stairs": "a ramp", "column": "a cylinder", "arcade": "its columns, and a box over the arches", "gate_portal": "two piers either side of `w`, a box over `h`",
     "tiled_dome": "none (roof)", "clock_tower": "a box `w` square", "ruined_wall": "boxes stepping down", "rubble_pile": "a low ramp or none", "wall_skin": "none: the wall's own",
+    "canvas_span": "none", "mat_span": "none", "lamp_string": "none", "scales": "none", "hanging_rugs": "none", "stall": "a box 0.9 m high over the counter, and its posts",
     "facade": "the wall at z = 0 with its openings left out", "house_front": "a box", "town_house": "a box w x d",
 }
 

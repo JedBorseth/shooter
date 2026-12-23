@@ -53,6 +53,7 @@ SETS: dict[str, dict] = {
     # Drawn by tools/saffron_textures.py.
     "saf_zellige": {"generated": True},
     "saf_cementtile": {"generated": True},
+    "saf_glaze": {"generated": True},
 }
 
 # Sets with no courses or grid may break up their tiling (world.gdshaderinc).
@@ -118,6 +119,9 @@ LOOKS: dict[str, dict] = {
     "stone_worn": _t("saf_stone", 1.6, (0.72, 0.62, 0.48), grime=0.2),
     # Tile.
     "zellige": _t("saf_zellige", 0.6, (1.0, 1.0, 1.0), grime=0.15),
+    # Glazed tile in courses of 12 cm, any colour: domes, dados, counters.
+    "glaze_teal": _t("saf_glaze", 1.0, (0.13, 0.50, 0.50), grime=0.2), "glaze_blue": _t("saf_glaze", 1.0, (0.10, 0.22, 0.46), grime=0.2),
+    "glaze_white": _t("saf_glaze", 1.0, (0.90, 0.86, 0.77), grime=0.2), "glaze_green": _t("saf_glaze", 1.0, (0.16, 0.42, 0.30), grime=0.2),
     "cement_tile": _t("saf_cementtile", 0.8, (1.0, 0.98, 0.95), grime=0.0),
     "cement_tile_rose": _t("saf_cementtile", 0.8, (1.0, 0.84, 0.74), grime=0.0),
     "gl_teal": _p((0.07, 0.42, 0.44), 0.22), "gl_blue": _p((0.05, 0.16, 0.40), 0.22),
@@ -133,7 +137,7 @@ LOOKS: dict[str, dict] = {
     "roof_earth": _t("saf_sand", 3.0, (0.94, 0.90, 0.84), grime=0.0),
     "roof_tile": _t("saf_rooftile", 1.8, (1.0, 1.0, 1.0), grime=0.0),
     # --- Timber: one grain scan, painted or bare.
-    "tb_turquoise": _timber((0.16, 0.56, 0.56)), "tb_blue": _timber((0.13, 0.30, 0.56)),
+    "tb_turquoise": _timber((0.20, 0.52, 0.51)), "tb_blue": _timber((0.18, 0.31, 0.50)),
     "tb_deepblue": _timber((0.08, 0.17, 0.36)), "tb_green": _timber((0.20, 0.42, 0.31)),
     "tb_white": _timber((0.86, 0.83, 0.75)), "tb_red": _timber((0.52, 0.17, 0.12)),
     "tb_bare": _timber((0.60, 0.45, 0.31)), "tb_grey": _timber((0.56, 0.50, 0.42)),
@@ -142,9 +146,9 @@ LOOKS: dict[str, dict] = {
     "tb_yellow": _timber((0.86, 0.60, 0.18)),
     # --- Metal. Painted steel is a dielectric (metal 0): see art-direction.md.
     "st_shutter": _t("painted_metal", 1.5, (0.62, 0.62, 0.58), metal=0.0, rough=0.9, grime=0.4),
-    "st_shutter_blue": _t("painted_metal", 1.5, (0.20, 0.40, 0.56), metal=0.0, rough=0.9, grime=0.4),
-    "st_shutter_green": _t("painted_metal", 1.5, (0.28, 0.46, 0.36), metal=0.0, rough=0.9, grime=0.4),
-    "st_shutter_red": _t("painted_metal", 1.5, (0.56, 0.22, 0.15), metal=0.0, rough=0.9, grime=0.4),
+    "st_shutter_blue": _t("painted_metal", 1.5, (0.24, 0.38, 0.49), metal=0.0, rough=0.9, grime=0.4),
+    "st_shutter_green": _t("painted_metal", 1.5, (0.31, 0.43, 0.35), metal=0.0, rough=0.9, grime=0.4),
+    "st_shutter_red": _t("painted_metal", 1.5, (0.52, 0.25, 0.18), metal=0.0, rough=0.9, grime=0.4),
     "st_iron": _t("painted_metal", 1.0, (0.15, 0.14, 0.13), metal=0.0, rough=0.95, grime=0.1),
     "st_ironrust": _t("rusty_paint", 1.2, (0.62, 0.50, 0.42), metal=0.0, grime=0.1),
     "st_grey": _t("painted_metal", 2.0, (0.52, 0.53, 0.51), metal=0.0, rough=0.9, grime=0.2),

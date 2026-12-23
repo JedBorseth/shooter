@@ -125,7 +125,12 @@ def main():
             far = sum(len(f) - 2 for g in (coarse_model.main, coarse_model.detail) for p in g.pieces for f in p[2])
         index[key] = {"name": name, "params": params or {}, "size": size, "triangles": tris, "coarse": far}
         print(f"[studio] {key}: {tris} triangles (far {far}), {size}", flush=True)
+    # `write` empties its folder first: keep the materials of earlier runs.
+    kept = {p.name: p.read_text() for p in B.MATERIALS.glob("*.tres")} if only else {}
     mats.write()
+    for file, text in kept.items():
+        if not (B.MATERIALS / file).exists():
+            (B.MATERIALS / file).write_text(text)
     index_path.write_text(json.dumps(index, indent=1))
     if not only:
         SM.write_catalogue(index)
