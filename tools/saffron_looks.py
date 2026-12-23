@@ -92,10 +92,10 @@ LOOKS: dict[str, dict] = {
     **W.SLAMCITY_LOOKS,
     # --- Walls. Limewash over rough plaster; one material, the tint in the
     # vertex colour. `_low` is the darker painted dado many of these walls have.
-    "pl_ochre": _plaster((0.86, 0.60, 0.30)),
+    "pl_ochre": _plaster((0.85, 0.63, 0.36)),
     "pl_saffron": _plaster((0.93, 0.64, 0.24)),
-    "pl_terracotta": _plaster((0.76, 0.42, 0.27)),
-    "pl_rose": _plaster((0.84, 0.58, 0.46)),
+    "pl_terracotta": _plaster((0.75, 0.47, 0.33)),
+    "pl_rose": _plaster((0.83, 0.62, 0.51)),
     "pl_sand": _plaster((0.86, 0.73, 0.54)),
     "pl_chalk": _plaster((0.90, 0.86, 0.77)),
     "pl_blue": _plaster((0.34, 0.54, 0.66)),

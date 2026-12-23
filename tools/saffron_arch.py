@@ -12,12 +12,15 @@ from __future__ import annotations
 import math
 
 import saffron_kit as K
-from saffron_kit import PI, TAU, add, box, coarse, crease, lathe, move, moulding, pipe, ragged, rim, rng, saf, sheet, slab, sub, vary
+from saffron_kit import PI, TAU, add, box, coarse, crease, lathe, lite, move, moulding, pipe, ragged, rim, rng, saf, sheet, slab, sub, vary
 
 PLASTERS = ["pl_ochre", "pl_sand", "pl_chalk", "pl_saffron", "pl_terracotta", "pl_rose", "pl_sand", "pl_mud", "pl_blue", "pl_mint"]
 TIMBERS = ["tb_turquoise", "tb_blue", "tb_deepblue", "tb_green", "tb_grey", "tb_bare", "tb_turquoise", "tb_white"]
 DAMP = (0.34, 0.24, 0.15)
 SALT = (0.93, 0.87, 0.76)
+# Pairs of stones that alternate round an opening or up a corner.
+STONES = {"plain": ("stone", "stone"), "pale": ("stone_pale", "stone_pale"), "mixed": ("stone_pale", "stone"), "ablaq": ("stone_pale", "stone_rose"),
+          "blue": ("stone_pale", "pl_blue"), "brick": ("brick_burnt", "brick_burnt")}
 
 
 # --- Arch curves ------------------------------------------------------------------------
@@ -99,7 +102,10 @@ def stone(b, poly, z0, z1, look, bevel=0.012, m=None, tone=None, r=None, wear=0.
     area = sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(n))
     if area < 0:
         poly = list(reversed(poly))
-    if coarse(b) or bevel <= 0:
+    if coarse(b) and z1 - z0 < 0.09:
+        sheet(b, poly, z1, look, m=m, tone=tone, detail=detail)
+        return
+    if lite(b) or bevel <= 0:
         slab(b, poly, z0, z1, look, m=m, tone=tone, detail=detail)
         return
     inner = []
@@ -143,6 +149,8 @@ def voussoirs(b, kind, w, h, r, ring=0.32, z0=0.0, z1=0.05, looks=("stone_pale",
         return
     length = sum(math.dist(curve[i], curve[i - 1]) for i in range(1, len(curve)))
     n = count or max(9, round(length / 0.24) | 1)
+    if coarse(b):
+        n = max(7, (n // 2) | 1)
     pts = resample(curve, n * 2)
     crown = max(p[1] for p in pts)
     hub = (0.0, crown - w * 0.5)
@@ -183,7 +191,7 @@ def _on(curve, x):
 
 def jamb_stones(b, w, y1, r, ring=0.32, z0=0.0, z1=0.05, looks=("stone_pale", "stone_rose"), m=None, y0=0.0, skip_at=None):
     """Long-and-short quoins up both sides of an opening."""
-    n = max(1, round((y1 - y0) / 0.32))
+    n = max(1, round((y1 - y0) / (0.5 if coarse(b) else 0.32)))
     for s in (-1, 1):
         for i in range(n):
             a, c = K.lerp(y0, y1, i / n) + 0.003, K.lerp(y0, y1, (i + 1) / n) - 0.003
@@ -199,9 +207,15 @@ def arch(b, kind="horseshoe_pointed", w=2.0, h=3.0, depth=0.4, top=None, look="p
     crown): the wall over it, its reveal, and its ring of stones."""
     r = rng("arch", seed)
     top = top or h + 0.12
-    pal = {"ablaq": ("stone_pale", "stone_rose"), "plain": ("stone", "stone"), "pale": ("stone_pale", "stone"),
-           "blue": ("stone_pale", "pl_blue"), "brick": ("brick_burnt", "brick_burnt")}[stones]
+    pal = STONES[stones]
     n = 12 if coarse(b) else 22
+    if kind == "multifoil":
+        # The lobes are cut in a plate halfway back.
+        kind = "horseshoe_pointed"
+        lobes = [(x, max(0.0005, y)) for x, y in opening("multifoil", w * 0.93, h - w * 0.06, n)]
+        for z, back in ((-depth * 0.38, False), (-depth * 0.62, True)):
+            sheet(b, opening(kind, w, h, n), z, "pl_chalk", holes=[lobes], back=back)
+        rim(b, lobes, -depth * 0.62, -depth * 0.38, "pl_chalk", inward=True, skip_floor=0.001)
     hole = opening(kind, w - 0.001, h, n)
     curve = arch_curve(kind, w - 0.001, h, n)
     # The spandrels either side of the crown.
@@ -225,16 +239,20 @@ def arch(b, kind="horseshoe_pointed", w=2.0, h=3.0, depth=0.4, top=None, look="p
         # A bead where the reveal meets the ring.
         rim(b, hole, -0.001, 0.05, pal[0], inward=True, skip_floor=0.0)
     if tiles:
-        # A raised rectangular frame (alfiz) filled with mosaic.
-        x = w / 2 + ring + 0.16
-        y1 = h + ring + 0.22
-        outer = [(-x, curve[0][1]), (x, curve[0][1]), (x, y1), (-x, y1)]
-        inner = K.LOOKS and [(px * (1 + ring * 1.9 / w), (py - curve[0][1]) * (1 + ring / (h - curve[0][1] + 0.001)) + curve[0][1])
-                             for px, py in curve]
-        hole2 = [p for p in inner if p[1] > curve[0][1] + 0.01]
-        poly = [outer[0], (hole2[0][0], curve[0][1])] + hole2 + [(hole2[-1][0], curve[0][1]), outer[1], outer[2], outer[3]]
-        poly = [p for i, p in enumerate(poly) if i == 0 or math.dist(p, poly[i - 1]) > 1e-3]
-        sheet(b, poly, 0.012, "zellige")
+        # A raised rectangular frame (alfiz) filled with mosaic, cut round
+        # the outside of the ring.
+        y0, reach = curve[0][1], ring * 1.02
+        line = arch_curve("horseshoe_pointed" if kind == "multifoil" else kind, w, h, 24)
+        outer = []
+        for k, (px, py) in enumerate(line):
+            a, c = line[max(0, k - 1)], line[min(len(line) - 1, k + 1)]
+            q = math.dist(a, c) or 1.0
+            outer.append((px - (c[1] - a[1]) / q * reach, py + (c[0] - a[0]) / q * reach))
+        outer = [p for p in outer if p[1] > y0 + 0.01]
+        x = max(p[0] for p in outer) + 0.14
+        y1 = h + ring * 1.2 + 0.24
+        cut = [(outer[0][0], y0 + 0.001), *outer, (outer[-1][0], y0 + 0.001)]
+        sheet(b, [(-x, y0), (x, y0), (x, y1), (-x, y1)], 0.012, "zellige", holes=[cut])
         frame(b, 2 * x, curve[0][1], y1, r, "stone_pale")
 
 
@@ -256,26 +274,32 @@ def _leaf(b, w, h, look, r, style, m, missing=0.0):
     tn = vary(r, 0.10)
     for x0 in (0.0, w - st):
         box(b, x0, x0 + st, 0, h, 0, t, look, 0.005, m=m, r=r, wear=0.8, tone=tn)
+    if coarse(b):
+        # Far off a leaf is a board with darker panels.
+        box(b, 0, w, 0, h, 0, t, look, m=m, tone=tn)
+        for lo, hi in ((0.08, h * 0.46), (h * 0.46 + 0.08, h - 0.08)):
+            box(b, st, w - st, lo, hi, -0.002, t + 0.002, look, m=m, tone=-0.16, skip="lrud")
+        return
     rails = (0.0, h * 0.46, h - 0.08) if h > 0.9 else (0.0, h - 0.08)
     for y0 in rails:
         box(b, st, w - st, y0, y0 + 0.08, 0.002, t - 0.002, look, 0.004, m=m, r=r, wear=0.7, tone=tn, skip="lr")
     if style == "louvre":
         for lo, hi in zip(rails, rails[1:]):
             lo += 0.08
-            n = max(3, round((hi - lo) / (0.14 if coarse(b) else 0.064)))
+            n = max(3, round((hi - lo) / (0.085 if lite(b) else 0.064)))
             for i in range(n):
                 if r.random() < missing:
                     continue
                 y = lo + (hi - lo) * (i + 0.5) / n
                 d = 0.0 if r.random() > 0.06 else r.uniform(-0.2, 0.2)
-                box(b, st, w - st, -0.033, 0.033, -0.004, 0.004, look, 0.0, m=m @ move(0, y, t / 2, pitch=-0.75 + d), tone=vary(r, 0.14), skip="lr")
+                box(b, st, w - st, -0.033, 0.033, -0.004, 0.004, look, 0.0, m=m @ move(0, y, t / 2, pitch=-0.75 + d), tone=vary(r, 0.14), skip="lrud")
     else:
-        n = max(2, round((w - 2 * st) / 0.11))
+        n = max(2, round((w - 2 * st) / (0.16 if lite(b) else 0.11)))
         for i in range(n):
             if r.random() < missing:
                 continue
             a = st + (w - 2 * st) * i / n
-            box(b, a + 0.002, a + (w - 2 * st) / n - 0.002, 0.04, h - 0.04, 0.006, t - 0.010, look, 0.004, m=m, r=r, wear=0.5, tone=vary(r, 0.14))
+            box(b, a + 0.002, a + (w - 2 * st) / n - 0.002, 0.04, h - 0.04, 0.006, t - 0.010, look, 0.004, m=m, r=r, wear=0.5, tone=vary(r, 0.14), skip="ud" if lite(b) else "")
         if style == "panel":
             for lo, hi in zip(rails, rails[1:]):
                 box(b, st + 0.05, w - st - 0.05, lo + 0.13, hi - 0.05, t - 0.012, t - 0.002, look, 0.004, m=m, r=r, wear=0.8, tone=tn, skip="b")
@@ -286,7 +310,7 @@ def _leaf(b, w, h, look, r, style, m, missing=0.0):
 
 @saf(dust=0.4, dirt=0.0, ground=False)
 def window(b, w=1.0, h=1.5, depth=0.25, kind="flat", style="louvre", state="ajar", color=None, look="pl_sand", surround="stone",
-           grille=None, sill=True, hood=False, back=True, seed=0):
+           grille=None, sill=True, hood=False, back=True, stones="plain", seed=0):
     """A window in a hole `w` x `h`: reveal, sill, lintel or arch, frame, and
     two shutter leaves. `state`: closed, ajar, open (folded back on the wall),
     broken (a leaf hanging, slats gone), or none. `grille`: bars, belly, or
@@ -301,7 +325,7 @@ def window(b, w=1.0, h=1.5, depth=0.25, kind="flat", style="louvre", state="ajar
             moulding(b, w + 0.42, [(0, 0), (0.05, 0), (0.055, 0.02), (0.055, 0.15), (0.035, 0.17), (0, 0.17)], "stone_pale",
                      m=move(0, h, 0), r=r, chip=0.02)
         else:
-            voussoirs(b, kind, w, h, r, 0.16, 0, 0.035, ("stone_pale", "stone_rose"))
+            voussoirs(b, kind, w, h, r, 0.16, 0, 0.035, STONES[stones])
     elif surround == "band":
         # A painted plaster band, as on whitewashed houses.
         band = [(x * (1 + 0.24 / w), y if y < 0.01 else h + (y - h) * (1 + 0.24 / w) + 0.12) for x, y in hole]
@@ -379,11 +403,15 @@ def window(b, w=1.0, h=1.5, depth=0.25, kind="flat", style="louvre", state="ajar
 
 def glass_sash(b, w, h, z, r, broken=False, color="tb_white"):
     """A casement behind the shutters: glazing bars and old glass."""
+    if coarse(b):
+        box(b, -0.025, 0.025, 0.03, h - 0.03, z - 0.02, z + 0.015, color, skip="udb")
+        add(b, "glass_car", [(-w / 2, 0.0, z), (w / 2, 0.0, z), (w / 2, h, z), (-w / 2, h, z)], [(0, 1, 2, 3)])
+        return
     fr = 0.045
     for x0, x1 in ((-w / 2 + 0.04, -w / 2 + 0.04 + fr), (-fr / 2, fr / 2), (w / 2 - 0.04 - fr, w / 2 - 0.04)):
-        box(b, x0, x1, 0.03, h - 0.03, z - 0.02, z + 0.015, color, r=r, skip="ud")
+        box(b, x0, x1, 0.03, h - 0.03, z - 0.02, z + 0.015, color, r=r, skip="udb" if lite(b) else "ud")
     for y in (0.04, h * 0.36, h * 0.68, h - 0.08):
-        box(b, -w / 2 + 0.05, w / 2 - 0.05, y, y + 0.03, z - 0.018, z + 0.012, color, r=r, skip="lr")
+        box(b, -w / 2 + 0.05, w / 2 - 0.05, y, y + 0.03, z - 0.018, z + 0.012, color, r=r, skip="lrudb" if lite(b) else "lr")
     if not broken:
         add(b, "glass_car", [(-w / 2 + 0.05, 0.05, z), (w / 2 - 0.05, 0.05, z), (w / 2 - 0.05, h - 0.05, z), (-w / 2 + 0.05, h - 0.05, z)],
             [(0, 1, 2, 3)])
@@ -398,6 +426,11 @@ def glass_sash(b, w, h, z, r, broken=False, color="tb_white"):
 
 def _grille(b, w, h, kind, style, r):
     look = "st_iron"
+    if coarse(b):
+        for i in range(1, 5):
+            x = -w / 2 + w * i / 5
+            box(b, x - 0.01, x + 0.01, 0, h * (1.0 if kind == "flat" else 0.85), 0.02, 0.035, look, skip="udb")
+        return
     if style == "lattice":
         n = max(3, round(w / 0.16))
         for i in range(-round(h / 0.16), n + 1):
@@ -412,7 +445,7 @@ def _grille(b, w, h, kind, style, r):
                 for t in (t0, t1):
                     x = a[0] + (c[0] - a[0]) * t
                     pts.append((x * s, h * t, 0.012 * s + 0.03))
-                pipe(b, pts, 0.007, look, 4, cap=False)
+                pipe(b, pts, 0.007, look, 3 if lite(b) else 4, cap=False)
         return
     belly = 0.22 if style == "belly" else 0.0
     n = max(3, round(w / 0.13))
@@ -437,7 +470,7 @@ def _grille(b, w, h, kind, style, r):
 # --- Doors --------------------------------------------------------------------------------------
 @saf(dust=0.3, dirt=0.75)
 def door(b, w=1.2, h=2.3, depth=0.3, kind="flat", style="panel", state="closed", color=None, look="pl_sand", surround="stone", double=None,
-         step=True, back=True, seed=0):
+         step=True, back=True, stones="plain", seed=0):
     """A door in a hole `w` x `h`: `style` panel, studded (nail-studded
     leaves with a wicket and ring knockers), plank, or steel; `state` closed,
     ajar, open (leaves back against the reveal, the way clear), or off (one
@@ -445,13 +478,13 @@ def door(b, w=1.2, h=2.3, depth=0.3, kind="flat", style="panel", state="closed",
     r = rng("door", seed)
     color = color or r.choice(TIMBERS)
     double = w > 1.25 if double is None else double
-    curve = arch_curve(kind, w, h, 18)
-    hole = opening(kind, w, h, 18)
+    curve = arch_curve(kind, w, h, 10 if coarse(b) else 18)
+    hole = opening(kind, w, h, 10 if coarse(b) else 18)
     spring = curve[0][1]
     rim(b, hole, -depth, 0.0, look, inward=True, skip_floor=0.0)
     if surround == "stone":
-        voussoirs(b, kind, w, h, r, 0.24, 0, 0.045)
-        jamb_stones(b, w, spring if kind == "flat" else spring - 0.1, r, 0.24, 0, 0.045)
+        voussoirs(b, kind, w, h, r, 0.24, 0, 0.045, STONES[stones])
+        jamb_stones(b, w, spring if kind == "flat" else spring - 0.1, r, 0.24, 0, 0.045, STONES[stones])
         if kind != "flat":
             for s in (-1, 1):
                 box(b, s * (w / 2 - 0.03), s * (w / 2 + 0.27), spring - 0.1, spring, -0.02, 0.075, "stone_pale", 0.012, r=r, wear=0.5)
@@ -481,10 +514,10 @@ def door(b, w=1.2, h=2.3, depth=0.3, kind="flat", style="panel", state="closed",
         head = [(x * 0.99, y) for x, y in curve]
         sheet(b, [(head[0][0], spring), *head[1:-1], (head[-1][0], spring)], zf - 0.03, color)
         box(b, -w / 2, w / 2, spring - 0.05, spring + 0.04, zf - 0.07, zf + 0.012, color, 0.008, r=r, wear=0.6)
-        for i in range(1, 8):
+        for i in range(1, 1 if coarse(b) else 8):
             a = PI * i / 8
             rad = min(w * 0.46, (h - spring) * 0.92)
-            pipe(b, [(0, spring + 0.04, zf - 0.015), (math.cos(a) * rad, spring + 0.04 + math.sin(a) * rad * (h - spring) / max(rad, 0.1) * 0.86, zf - 0.015)], 0.014, color, 4)
+            pipe(b, [(0, spring + 0.04, zf - 0.015), (math.cos(a) * rad, spring + 0.04 + math.sin(a) * rad * (h - spring) / max(rad, 0.1) * 0.86, zf - 0.015)], 0.024, color, 4)
         lh -= 0.05
     if back and state in ("closed", "ajar"):
         sheet(b, hole, -depth + 0.004, "v_dark")
@@ -503,6 +536,13 @@ def door_leaf(b, w, h, style, color, r, m):
     """One leaf, hinged at x = 0, reaching +x, front +z, 50 mm thick."""
     t = 0.05
     tn = vary(r, 0.08)
+    if coarse(b):
+        box(b, 0, w, 0, h, -t, 0, color, m=m, tone=tn)
+        for y in ((0.12, h * 0.40, h * 0.76) if style == "studded" else ()):
+            box(b, 0.01, w - 0.01, y - 0.035, y + 0.035, 0, 0.006, "st_iron", m=m, skip="lrudb")
+        for lo, hi in (((0.16, h * 0.34), (h * 0.34 + 0.11, h * 0.74), (h * 0.74 + 0.09, h - 0.1)) if style == "panel" else ()):
+            box(b, 0.12, w - 0.12, lo, hi, -t - 0.002, 0.002, color, m=m, tone=-0.14, skip="lrud")
+        return
     if style == "steel":
         box(b, 0, w, 0, h, -t, 0, color, 0.006, m=m, r=r, wear=0.8, tone=tn)
         for y in (0.12, h * 0.36, h * 0.66, h - 0.12):
@@ -530,7 +570,12 @@ def door_leaf(b, w, h, style, color, r, m):
                 if r.random() < 0.05:
                     continue
                 x = w * (i + 0.5) / cols
-                lathe(b, [(0.021, 0), (0.016, 0.012), (0.006, 0.018), (0.0001, 0.019)], "brass_old", 6, m=m @ move(x, y, 0.004, pitch=PI / 2), detail=True, cap=False)
+                if lite(b):
+                    q = 0.022
+                    add(b, "brass_old", [(x - q, y, 0.004), (x, y - q, 0.004), (x + q, y, 0.004), (x, y + q, 0.004), (x, y, 0.022)],
+                        [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], m=m, detail=True)
+                    continue
+                lathe(b, [(0.021, 0), (0.015, 0.013), (0.0001, 0.019)], "brass_old", 6, m=m @ move(x, y, 0.004, pitch=PI / 2), detail=True, cap=False)
         knocker(b, m @ move(w * 0.78, h * 0.66, 0.006))
         return
     # Panelled: stiles, rails, sunk panels with raised fields.
@@ -558,7 +603,7 @@ def knocker(b, m):
 
 
 @saf(dust=0.25, dirt=0.7)
-def roll_shutter(b, w=2.6, h=2.7, depth=0.25, state="closed", color="st_shutter", look="pl_sand", surround="plaster", sign=None, back=True, seed=0):
+def roll_shutter(b, w=2.6, h=2.7, depth=0.25, state="closed", color="st_shutter", look="pl_sand", surround="plaster", back=True, stones="plain", seed=0):
     """A shop's steel roller shutter in a hole `w` x `h`: `state` closed,
     half (a third down: walk under it), low (waist high off the ground), open
     (rolled up), bent (rammed in and torn at one side)."""
@@ -574,17 +619,17 @@ def roll_shutter(b, w=2.6, h=2.7, depth=0.25, state="closed", color="st_shutter"
     # The drum's housing, dented.
     box(b, -w / 2 + 0.01, w / 2 - 0.01, h - 0.32, h - 0.01, zf - 0.14, zf + 0.07, color, 0.03, r=r, wear=0.6, warp=0.015)
     bottom = {"closed": 0.02, "half": h * 0.66, "low": 1.15, "open": h - 0.40, "bent": 0.05}[state]
-    pitch = 0.105
+    pitch = 0.21 if coarse(b) else 0.105
     n = max(1, round((h - 0.3 - bottom) / pitch))
-    cols = 1 if state != "bent" else 10
-    prof = [(0.0, 0.0), (0.017, 0.022), (0.017, 0.070), (0.0, 0.092), (-0.006, 0.0985)]
-    if coarse(b):
-        prof = [(0.0, 0.0), (0.017, 0.05), (0.0, 0.1)]
+    cols = 1 if state != "bent" else 3 if coarse(b) else 5 if lite(b) else 8
+    prof = [(0.0, 0.0), (0.017, 0.022), (0.017, 0.070), (0.0, 0.092)]
+    if lite(b):
+        prof = [(0.0, 0.0), (0.017, 0.045)] if state != "bent" else [(0.0, 0.0), (0.019, 0.05)]
     ys = []
     for i in range(n):
         ys += [(bottom + (h - 0.3 - bottom) * i / n + y * (h - 0.3 - bottom) / n / pitch, z) for z, y in prof]
     ys.append((h - 0.3, 0.0))
-    dent = (r.uniform(-0.25, 0.25) * w, r.uniform(0.5, 1.1), r.uniform(0.18, 0.32))
+    dent = (r.uniform(-0.25, 0.25) * w, r.uniform(0.5, 1.1), min(r.uniform(0.18, 0.32), depth - 0.135) if back else r.uniform(0.18, 0.32))
 
     def bend(x, y):
         if state != "bent":
@@ -606,9 +651,10 @@ def roll_shutter(b, w=2.6, h=2.7, depth=0.25, state="closed", color="st_shutter"
         for k in range(cols):
             a = i * (cols + 1) + k
             faces.append((a, a + 1, a + cols + 2, a + cols + 1))
-    add(b, color, verts, faces, state == "bent", color=("tone", tones))
+    add(b, color, verts, faces, False, color=("tone", tones))
     # Backs show when it is not shut.
-    add(b, color, [(x, y, z - 0.004) for x, y, z in verts], [tuple(reversed(f)) for f in faces], state == "bent", color=("tone", tones))
+    if not (back and state in ("closed", "bent")):
+        add(b, color, [(x, y, z - 0.004) for x, y, z in verts], [tuple(reversed(f)) for f in faces], state == "bent", color=("tone", tones))
     if state != "bent":
         box(b, -w / 2 + 0.03, w / 2 - 0.03, bottom - 0.05, bottom + 0.03, zf - 0.02, zf + 0.03, color, 0.008, r=r, wear=0.9)
         box(b, -0.09, 0.09, bottom - 0.01, bottom + 0.02, zf + 0.03, zf + 0.06, "nail_iron", 0.004, detail=True)
@@ -616,8 +662,8 @@ def roll_shutter(b, w=2.6, h=2.7, depth=0.25, state="closed", color="st_shutter"
             box(b, s * w * 0.36 - 0.03, s * w * 0.36 + 0.03, bottom - 0.03, bottom + 0.05, zf + 0.03, zf + 0.045, "nail_iron", detail=True)
     box(b, -w / 2, w / 2, 0, 0.05, -depth, 0.05, "stone_worn", 0.012, r=r, wear=0.6)
     if surround == "stone":
-        voussoirs(b, "flat", w, h, r, 0.26, 0, 0.045)
-        jamb_stones(b, w, h, r, 0.24, 0, 0.045)
+        voussoirs(b, "flat", w, h, r, 0.26, 0, 0.045, STONES[stones])
+        jamb_stones(b, w, h, r, 0.24, 0, 0.045, STONES[stones])
 
 
 @saf(dust=0.35, dirt=0.6)
@@ -744,21 +790,23 @@ def mashrabiya(b, w=2.2, h=2.7, d=0.85, color="tb_walnut", roof=True, seed=0):
             slab(b, [(x0, y0), (x1, y0), (x1, arch_y), (x0, arch_y)], -0.03, 0.0, color, holes=[hole], m=m, back=True, tone=vary(r, 0.06))
             return
         # Turned lattice: crossed rods with beads at the crossings.
-        gap = 0.075 if not coarse(b) else 0.2
+        gap = 0.34 if coarse(b) else 0.10 if lite(b) else 0.075
         nx, ny = max(2, round(ww / gap)), max(2, round((y1 - y0) / gap))
         for i in range(1, nx):
             x = x0 + ww * i / nx
-            box(b, x - 0.009, x + 0.009, y0, y1, -0.022, -0.004, color, m=m, tone=vary(r, 0.12), skip="ud")
+            box(b, x - 0.009, x + 0.009, y0, y1, -0.022, -0.004, color, m=m, tone=vary(r, 0.12), skip="udb" if lite(b) else "ud")
         for j in range(1, ny):
             y = y0 + (y1 - y0) * j / ny
-            box(b, x0, x1, y - 0.009, y + 0.009, -0.020, -0.006, color, m=m, tone=vary(r, 0.12), skip="lr")
+            box(b, x0, x1, y - 0.009, y + 0.009, -0.020, -0.006, color, m=m, tone=vary(r, 0.12), skip="lrb" if lite(b) else "lr")
         if not coarse(b):
             for i in range(1, nx):
                 for j in range(1, ny):
+                    if lite(b) and (i + j) % 2:
+                        continue
                     x, y = x0 + ww * i / nx, y0 + (y1 - y0) * j / ny
                     q = 0.021
                     v = [(x, y - q, -0.012), (x + q, y, -0.012), (x, y + q, -0.012), (x - q, y, -0.012), (x, y, 0.010), (x, y, -0.032)]
-                    f = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)] + ([(1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)] if (i + j) % 2 else [])
+                    f = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)] + ([(1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)] if (i + j) % 2 and not lite(b) else [])
                     add(b, color, v, f, m=m, detail=True)
 
     front = move(0, 0, d - 0.015)
@@ -777,7 +825,7 @@ def mashrabiya(b, w=2.2, h=2.7, d=0.85, color="tb_walnut", roof=True, seed=0):
     if roof:
         box(b, -hw - 0.05, hw + 0.05, h - 0.10, h - 0.02, 0, d + 0.05, color, 0.012, r=r, wear=0.5)
         # A sloping roof of boards with a fretted eave.
-        n = max(4, round((w + 0.5) / 0.17))
+        n = max(4, round((w + 0.5) / (0.4 if coarse(b) else 0.17)))
         for i in range(n):
             x0 = -(w + 0.5) / 2 + (w + 0.5) * i / n
             x1 = x0 + (w + 0.5) / n - 0.004
@@ -789,7 +837,7 @@ def mashrabiya(b, w=2.2, h=2.7, d=0.85, color="tb_walnut", roof=True, seed=0):
             # Fretwork: a pointed drop under each board.
             xm = (x0 + x1) / 2
             poly = [(x0 + 0.006, y_f), (x0 + 0.006, y_f - 0.06), (xm, y_f - 0.15), (x1 - 0.006, y_f - 0.06), (x1 - 0.006, y_f)]
-            slab(b, poly, z_f - 0.018, z_f, color, back=True, tone=vary(r, 0.1))
+            slab(b, poly, z_f - 0.018, z_f, color, back=not lite(b), tone=vary(r, 0.1))
         for s in (-1, 1):
             xx = s * (w + 0.5) / 2
             add(b, color, [(xx, h, 0), (xx, h + 0.32, 0), (xx, h + 0.0, d + 0.28)], [(0, 1, 2) if s < 0 else (0, 2, 1), (0, 2, 1) if s < 0 else (0, 1, 2)])
@@ -813,17 +861,18 @@ def iron_balcony(b, w=2.0, d=0.8, color="st_iron", slab_look="stone_pale", rail=
         length = math.hypot(x1 - x0, z1 - z0)
         for y, t in ((0.07, 0.009), (rail * 0.80, 0.008), (rail, 0.016)):
             pipe(b, [(x0, y, z0), (x1, y, z1)], t, color, 5 if t > 0.01 else 4)
-        n = max(2, round(length / 0.115))
+        n = max(2, round(length / (0.3 if coarse(b) else 0.14 if lite(b) else 0.115)))
         for i in range(n + 1):
             x, z = K.lerp(x0, x1, i / n), K.lerp(z0, z1, i / n)
             pipe(b, [(x, 0.0, z), (x, rail, z)], 0.0075, color, 4, cap=False)
-            if i < n and not coarse(b):
+            if i < n and not coarse(b) and not (lite(b) and i % 2):
                 # An S-scroll between the upper rails.
                 xm, zm = K.lerp(x0, x1, (i + 0.5) / n), K.lerp(z0, z1, (i + 0.5) / n)
                 ux, uz = (x1 - x0) / length, (z1 - z0) / length
                 pts = []
-                for k in range(9):
-                    a = TAU * k / 8
+                steps = 5 if lite(b) else 8
+                for k in range(steps + 1):
+                    a = TAU * k / steps
                     q = 0.036 * (1 if k < 5 else 0.8)
                     pts.append((xm + ux * math.cos(a) * q, rail * 0.9 + math.sin(a) * q * 1.3, zm + uz * math.cos(a) * q))
                 pipe(b, pts, 0.004, color, 3, detail=True, cap=False)
@@ -882,7 +931,10 @@ def parapet(b, length=4.0, h=0.9, t=0.25, kind="step", look="pl_sand", cap="ston
         p = length / n
         for i in range(n):
             x = -hl + p * i
-            if kind == "step":
+            if kind == "step" and coarse(b):
+                for a, y in ((0.0, 0.55), (0.24, 0.55), (0.24, 0.9), (0.76, 0.9), (0.76, 0.55)):
+                    top.append((x + p * a, h * y))
+            elif kind == "step":
                 for a, y in ((0.0, 0.55), (0.18, 0.55), (0.18, 0.72), (0.30, 0.72), (0.30, 0.88), (0.42, 0.88), (0.42, 1.0), (0.58, 1.0), (0.58, 0.88), (0.70, 0.88), (0.70, 0.72), (0.82, 0.72), (0.82, 0.55)):
                     top.append((x + p * a, h * y))
             else:
@@ -906,9 +958,9 @@ def parapet(b, length=4.0, h=0.9, t=0.25, kind="step", look="pl_sand", cap="ston
                 for q in range(2):
                     x, y = cx + (k - 1) * 0.2 + (0.1 if q else -0.0) - 0.05, h * (0.42 + q * 0.22)
                     holes.append([(x - 0.055, y - 0.05), (x + 0.055, y - 0.05), (x + 0.0, y + 0.07)])
-    slab(b, outline, -t, 0, look, holes=holes, back=True)
+    slab(b, outline, -t, 0, look, holes=() if coarse(b) else holes, back=not coarse(b))
     # Capping: slabs on the flats.
-    if cap:
+    if cap and not (coarse(b) and kind in ("step", "crenel")):
         for (x0, y0), (x1, y1) in zip(top, top[1:]):
             if abs(y1 - y0) < 1e-4 and abs(x1 - x0) > 0.08:
                 box(b, min(x0, x1) - 0.02, max(x0, x1) + 0.02, y0 - 0.01, y0 + 0.05, -t - 0.035, 0.035, cap, 0.014, r=r, wear=0.6, warp=0.006, tone=vary(r, 0.08))
@@ -945,6 +997,10 @@ def vigas(b, length=4.0, spacing=0.75, out=0.4, rad=0.075, color="tb_dark", seed
     r = rng("viga", seed)
     n = max(1, round(length / spacing))
     for i in range(n):
+        if coarse(b):
+            x = -length / 2 + length * (i + 0.5) / n
+            box(b, x - rad * 0.9, x + rad * 0.9, -rad * 0.9, rad * 0.9, 0, out * 0.9, color, skip="b")
+            continue
         x = -length / 2 + length * (i + 0.5) / n + r.uniform(-0.05, 0.05)
         q = rad * r.uniform(0.85, 1.12)
         L = out * r.uniform(0.6, 1.15)
@@ -1003,21 +1059,23 @@ def brick_patch(b, w=1.4, h=1.0, look="pl_sand", under="brick_mud", seed=0, m=No
 
 
 @saf(dust=0.2, dirt=0.4, reach=0.15)
-def corner_strip(b, h=3.0, look="pl_sand", size=0.16, stones=False, seed=0):
+def corner_strip(b, h=3.0, look="pl_sand", size=0.16, stones=None, seed=0):
     """A building's corner, for the outer edge of two walls (-x and -z of the
-    origin): plaster chipped back to brick in bites, or alternating quoin
-    stones. Stands 12 mm proud of both faces."""
+    origin): plaster chipped back to brick in bites, or quoins of `stones`
+    (plain, pale, mixed, ablaq, brick). Stands 12 mm proud of both faces."""
     r = rng("corner", seed)
     if stones:
-        n = max(1, round(h / 0.34))
+        n = max(1, round(h / (0.68 if coarse(b) else 0.34)))
         for i in range(n):
             y0, y1 = h * i / n + 0.004, h * (i + 1) / n - 0.004
             a, c = (0.42, 0.24) if i % 2 else (0.24, 0.42)
             p = 0.03 + r.uniform(-0.006, 0.006)
-            box(b, -a, p, y0, y1, -c, p, ("stone_pale", "stone_rose")[i % 2], 0.016, r=r, wear=0.6, warp=0.004, tone=vary(r, 0.1), skip="bl")
+            box(b, -a, p, y0, y1, -c, p, STONES[stones][i % 2], 0.016, r=r, wear=0.6, warp=0.004, tone=vary(r, 0.1), skip="bl")
         return
     # Bites: runs of missing plaster, wider low down where carts hit it.
-    n = max(2, round(h / 0.16))
+    if coarse(b):
+        return
+    n = max(2, round(h / (0.30 if lite(b) else 0.16)))
     wid = [max(0.0, size * (r.random() ** 1.4) * (1.5 - y / n) - 0.03) for y in range(n + 1)]
     wid[-1] = 0.0
     p = 0.012
@@ -1084,7 +1142,7 @@ def stairs(b, w=1.4, rise=3.0, run=4.0, steps=None, look="stone_worn", side="pl_
         add(b, side, verts, faces)
 
 
-@saf(dust=0.2, dirt=0.4)
+@saf(dust=0.2, dirt=0.4, ao=0.0)
 def tile_dado(b, length=4.0, h=1.2, look="zellige", border="gl_blue", cap=True, broken=0.15, seed=0):
     """A band of mosaic along a wall from the ground up, with a row of glazed
     border tiles, a cap, and places where tiles have dropped off."""
@@ -1149,7 +1207,7 @@ def column_shape(b, h, rad, r, style="round", look="stone_pale", m=None):
     lathe(b, [(q * 0.95, y1 - 0.05), (q * 1.10, y1 - 0.03), (q * 1.10, y1 - 0.005), (q * 0.95, y1)], look, 18, m=base, cap=False)
     lathe(b, [(q * 0.95, y1), (q * 1.0, y1 + cap_h * 0.35), (q * 1.28, y1 + cap_h * 0.70), (q * 1.42, y1 + cap_h * 0.76)], look, 16, m=base, cap=False)
     if not coarse(b):
-        for tier, (n, y, tall, lean) in enumerate(((8, 0.0, 0.42, 0.18), (8, 0.24, 0.46, 0.34))):
+        for tier, (n, y, tall, lean) in enumerate(((8, 0.0, 0.42, 0.10), (8, 0.24, 0.46, 0.22))):
             for k in range(n):
                 a = TAU * (k + 0.5 * tier) / n
                 w = q * 0.36
@@ -1177,16 +1235,16 @@ def column(b, h=2.4, rad=0.16, style="round", look="stone_pale", seed=0):
 
 
 @saf(dust=0.35, dirt=0.5, reach=0.6)
-def arcade(b, bays=3, bay=2.4, h=3.4, spring=2.05, depth=0.42, kind="horseshoe_pointed", look="pl_sand", style="round", stones="ablaq", ends=True, tiles=True,
+def arcade(b, bays=3, bay=2.4, h=3.7, spring=2.05, depth=0.42, kind="horseshoe_pointed", look="pl_sand", style="round", stones="ablaq", ends=True, tiles=True,
            two_sided=True, rad=0.15, seed=0):
     """A run of arches on columns along x, centred: the caravanserai's court,
     a gallery, or a shaded street front. Columns stand at every bay line
     (`ends` puts one at each end); the wall over them is solid to `h`."""
     r = rng("arcade", seed)
     L = bays * bay
-    pal = {"ablaq": ("stone_pale", "stone_rose"), "plain": ("stone", "stone"), "pale": ("stone_pale", "stone")}[stones]
-    w = bay - rad * 2.0
-    crown = min(h - 0.25, spring + w * 0.60)
+    pal = STONES[stones]
+    w = (bay - rad * 2.0) / (1.10 if kind.startswith("horseshoe") else 1.0)
+    crown = min(h - 0.16 - 0.22 * 1.25, spring + w * 0.60)
     holes_top = []
     n = 10 if coarse(b) else 20
     curves = []
@@ -1201,7 +1259,7 @@ def arcade(b, bays=3, bay=2.4, h=3.4, spring=2.05, depth=0.42, kind="horseshoe_p
         curves.append((cx, c))
         crown_y = max(p[1] for p in c)
         holes_top.append(crown_y)
-    h = max(h, max(holes_top) + 0.2)
+    h = max(h, max(holes_top) + 0.44)
     line = [(-L / 2, spring)]
     for _cx, c in curves:
         line += c
@@ -1245,7 +1303,7 @@ def arcade(b, bays=3, bay=2.4, h=3.4, spring=2.05, depth=0.42, kind="horseshoe_p
 
 
 # --- Landmarks --------------------------------------------------------------------------------------
-@saf(dust=0.35, dirt=0.5, reach=0.8)
+@saf(dust=0.35, dirt=0.5, reach=0.4)
 def gate_portal(b, w=3.0, h=4.0, total_w=6.6, total_h=7.6, depth=1.3, leaves="open", wall=0.45, seed=0):
     """The caravanserai's gate: a tall frame standing proud of its wall, a
     deep niche whose head steps down in tiers of small arches, bands of
@@ -1256,9 +1314,11 @@ def gate_portal(b, w=3.0, h=4.0, total_w=6.6, total_h=7.6, depth=1.3, leaves="op
     hw, tw = w / 2, total_w / 2
     nw = min(tw - 0.75, hw + 0.55)          # half width of the niche
     ntop = total_h - 1.25
-    niche = opening("pointed", nw * 2, ntop, 24)
+    niche = [(x, max(y, 0.0005)) for x, y in opening("pointed", nw * 2, ntop, 24)]
     # The frame.
-    slab(b, [(-tw, 0), (tw, 0), (tw, total_h), (-tw, total_h)], -depth, 0, "pl_ochre", holes=[[(x, max(y, 0.0005)) for x, y in niche]])
+    sheet(b, [(-tw, 0), (tw, 0), (tw, total_h), (-tw, total_h)], 0, "pl_ochre", holes=[niche], grid=0.35, r=r)
+    rim(b, niche, -depth * 0.32, 0, "pl_chalk", inward=True, skip_floor=0.001)
+    add(b, "pl_ochre", [(-tw, total_h, -depth), (-tw, total_h, 0), (tw, total_h, 0), (tw, total_h, -depth)], [(0, 1, 2, 3)])
     voussoirs(b, "pointed", nw * 2, ntop, r, 0.30, 0.0, 0.055, ("stone_pale", "stone_rose"))
     spring = arch_curve("pointed", nw * 2, ntop)[0][1]
     # Mosaic borders: two uprights and a lintel panel over the arch.
@@ -1277,31 +1337,37 @@ def gate_portal(b, w=3.0, h=4.0, total_w=6.6, total_h=7.6, depth=1.3, leaves="op
     sheet(b, [(-bx + band / 2 + 0.06, y0), (bx - band / 2 - 0.06, y0), (bx - band / 2 - 0.06, total_h - 0.35), (-bx + band / 2 + 0.06, total_h - 0.35)], 0.012, "zellige")
     frame(b, 2 * (bx - band / 2 - 0.06), y0, total_h - 0.35, r, "stone_pale", size=0.05, proud=0.045)
     moulding(b, 2 * (bx - band / 2 - 0.06), [(0, 0), (0.035, 0), (0.045, 0.025), (0.035, 0.05), (0, 0.05)], "stone_pale", m=move(0, y0 - 0.025, 0), r=r, chip=0.01)
-    # The niche: its cheeks (the rim), and its head filled with stepped tiers.
-    tiers = 5
-    for k in range(tiers):
-        t0, t1 = k / tiers, (k + 1) / tiers
-        # Each tier comes forward and up: a row of small pointed cells.
-        yk = K.lerp(spring - 0.35, ntop - 0.45, t0)
-        yk1 = K.lerp(spring - 0.35, ntop - 0.45, t1)
-        z = -depth + depth * 0.80 * t0 ** 1.1
-        z1 = -depth + depth * 0.80 * t1 ** 1.1
-        half = _half_width(niche, (yk + yk1) / 2) - 0.02
-        cells = max(1, 7 - k)
-        cw = half * 2 / cells
-        for i in range(cells):
-            cx = -half + cw * (i + 0.5)
-            cell = shifted(opening("pointed", cw * 0.86, (yk1 - yk) * 0.94, 8), cx, yk)
-            slab(b, [(cx - cw / 2, yk), (cx + cw / 2, yk), (cx + cw / 2, yk1), (cx - cw / 2, yk1)], z, z + 0.09 + (z1 - z) * 0.35, ("pl_chalk", "pl_sand")[(i + k) % 2], holes=[cell], tone=vary(r, 0.05))
-            sheet(b, cell, z + 0.012, ("gl_blue", "gl_teal", "pl_saffron")[(i + k) % 3], tone=vary(r, 0.12))
-        # Its underside.
-        add(b, "pl_sand", [(-half, yk, z), (half, yk, z), (half, yk, z + 0.09 + (z1 - z) * 0.35), (-half, yk, z + 0.09 + (z1 - z) * 0.35)], [(0, 1, 2, 3)])
-        add(b, "pl_sand", [(-half, yk1, z), (half, yk1, z), (half, yk1, z1 + 0.2), (-half, yk1, z1 + 0.2)], [(0, 1, 2, 3), (3, 2, 1, 0)])
+    # The niche steps back in nested arches, each narrower and lower than the
+    # one before it, its edge picked out in stone or glaze.
+    steps = 3
+    face = 0.0
+    shape_w, shape_h = nw * 2, ntop
+    for k in range(steps):
+        z = -depth * (0.30 + 0.26 * k)
+        inner_w, inner_h = shape_w - 0.34, shape_h - 0.24
+        ring_w = opening("pointed", inner_w, inner_h, 24)
+        outer_o = opening("pointed", shape_w, shape_h, 24)
+        look_ = ("pl_chalk", "zellige", "pl_chalk")[k]
+        sheet(b, outer_o, z, look_, holes=[[(x, max(y, 0.0005)) for x, y in ring_w]])
+        rim(b, ring_w, -depth, z, ("pl_blue", "pl_chalk", "pl_blue")[k], inward=True, skip_floor=0.0)
+        # A torus moulding round each edge.
+        curve = arch_curve("pointed", inner_w + 0.03, inner_h + 0.015, 20)
+        pipe(b, [(curve[0][0], 0.0, z), *((x, y, z) for x, y in curve), (curve[-1][0], 0.0, z)], 0.035, "stone_pale", 6)
+        shape_w, shape_h = inner_w, inner_h
+    del face
+    bw, bh = shape_w, shape_h
     # The doorway wall at the niche's back.
     dhole = opening("horseshoe_pointed", w, h, 22)
     back = -depth
-    wall_shape = [(-nw, 0), (nw, 0), (nw, spring), (nw * 0.985, spring + 0.45), (-nw * 0.985, spring + 0.45), (-nw, spring)]
-    sheet(b, wall_shape, back + 0.002, "pl_chalk", holes=[[(x, max(y, 0.0005)) for x, y in dhole]], grid=0.4, r=r)
+    clear = [(x, max(y, 0.0005)) for x, y in dhole]
+    sheet(b, opening("pointed", bw, bh, 24), back + 0.002, "pl_chalk", holes=[clear], grid=0.35, r=r)
+    # Mosaic fills the head over the door.
+    top_y = arch_curve("horseshoe_pointed", w, h)[0][1] + 0.02
+    head = [p for p in arch_curve("pointed", bw - 0.16, bh - 0.12, 24) if p[1] > top_y]
+    ring_o = [(x * (1 + 0.74 / w), y + 0.36 * max(0.0, (y - top_y) / (h - top_y))) for x, y in arch_curve("horseshoe_pointed", w, h, 24) if y > top_y]
+    if len(head) > 2 and ring_o:
+        lim = max(abs(p[0]) for p in head) - 0.02
+        sheet(b, [(head[0][0], top_y), *head, (head[-1][0], top_y)], back + 0.012, "zellige", holes=[[(max(-lim, ring_o[0][0]), top_y + 0.001), *((min(lim, max(-lim, x)), y) for x, y in ring_o), (min(lim, ring_o[-1][0]), top_y + 0.001)]])
     rim(b, dhole, back - wall, back, "stone_pale", inward=True, skip_floor=0.0)
     m = move(0, 0, back)
     voussoirs(b, "horseshoe_pointed", w, h, r, 0.34, 0, 0.05, ("stone_pale", "stone_rose"), m=m)
@@ -1362,6 +1428,7 @@ class _moved:
         self._b, self._m = b, m
         self.main, self.detail = _Sink(b.main, m), _Sink(b.detail, m)
         self.coarse = coarse(b)
+        self.lite = lite(b)
         self._part_geo = b._part_geo
 
 
@@ -1384,7 +1451,7 @@ def _dome_profile(rad, tall, bulge, n):
     return pts
 
 
-@saf(dust=0.25, dirt=0.0, ground=False, reach=0.6)
+@saf(dust=0.10, dirt=0.0, ground=False, reach=0.4)
 def tiled_dome(b, rad=2.4, tall=2.9, drum=1.3, seed=0, ribs=16, windows=True, look="pl_chalk"):
     """A glazed dome on a pierced drum, with a brass finial: turquoise tile
     with a lattice of blue and white, some of it dropped off. Origin at the
@@ -1402,28 +1469,32 @@ def tiled_dome(b, rad=2.4, tall=2.9, drum=1.3, seed=0, ribs=16, windows=True, lo
             voussoirs(b, "horseshoe_pointed", 0.42, drum * 0.50, r, 0.08, 0, 0.04, ("stone_pale", "stone_pale"), m=m)
     rows = 10 if coarse(b) else 22
     prof = _dome_profile(rad, tall, 0.07, rows)
-    # Each course is its own ring of tiles, coloured by a lattice.
-    groups: dict = {}
-    for i in range(rows):
-        (r0, y0), (r1, y1) = prof[i], prof[i + 1]
-        for k in range(sides):
-            a0, a1 = TAU * k / sides, TAU * (k + 1) / sides
-            u, v = k / sides * ribs, i / rows * 5.5 * (1 + 0.35 * i / rows)
-            d1, d2 = abs((u + v) % 2 - 1), abs((u - v) % 2 - 1)
-            line = min(d1, d2)
-            look_ = "gl_white" if line < 0.16 and i < rows - 5 else "gl_blue" if (d1 + d2 < 0.75 and i < rows - 5) or i == 0 or i == rows - 4 else "gl_teal"
-            if r.random() < 0.02:
-                look_ = "render_coat"
-            v0 = [(math.cos(a0) * r0, drum + 0.07 + y0, math.sin(a0) * r0), (math.cos(a0) * r1, drum + 0.07 + y1, math.sin(a0) * r1), (math.cos(a1) * r1, drum + 0.07 + y1, math.sin(a1) * r1), (math.cos(a1) * r0, drum + 0.07 + y0, math.sin(a1) * r0)]
-            groups.setdefault(look_, []).append((v0, K._tone(vary(r, 0.14))))
-    for look_, quads in groups.items():
-        verts = [p for q, _t in quads for p in q]
-        add(b, look_, verts, [(4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3) for i in range(len(quads))], color=("ftone", [t for _q, t in quads]))
+    # Gores of turquoise courses over a belt of mosaic between two blue rings.
+    belt = max(1, rows // 6)
+
+    def skin(i, k):
+        q, y = prof[i]
+        t = i / rows
+        gore = abs(math.sin(ribs / 2 * TAU * k / sides))
+        q *= 1.0 + (0.045 * gore - 0.02) * (1 if i > belt + 1 else 0) * (1 - t ** 3)
+        a = TAU * k / sides
+        return (math.cos(a) * q, drum + 0.07 + y, math.sin(a) * q)
+
+    for look_, lo, hi in (("gl_blue", 0, 1), ("zellige", 1, belt), ("gl_blue", belt, belt + 1), ("gl_teal", belt + 1, rows)):
+        verts = [skin(i, k) for i in range(lo, hi + 1) for k in range(sides)]
+        faces, tones = [], []
+        for i in range(hi - lo):
+            shade = vary(r, 0.05)
+            for k in range(sides):
+                n_ = (k + 1) % sides
+                faces.append((i * sides + k, (i + 1) * sides + k, (i + 1) * sides + n_, i * sides + n_))
+                tones.append(K._tone(shade + vary(r, 0.05)) if r.random() > 0.012 or look_ == "zellige" else (0.55, 0.45, 0.34, 0.8))
+        add(b, look_, verts, faces, color=("ftone", tones))
     y = drum + 0.05 + tall
     lathe(b, [(0.09, y - 0.03), (0.05, y + 0.08), (0.13, y + 0.2), (0.05, y + 0.32), (0.03, y + 0.38), (0.085, y + 0.47), (0.03, y + 0.55), (0.012, y + 0.62), (0.008, y + 0.95), (0.0001, y + 0.97)], "brass_bright", 12, cap=False)
 
 
-@saf(dust=0.35, dirt=0.5, reach=0.7)
+@saf(dust=0.35, dirt=0.5, reach=0.4)
 def clock_tower(b, w=2.6, h=13.5, look="pl_sand", accent="pl_terracotta", stopped=(4, 40), seed=0):
     """The town's slim clock tower: battered ashlar foot, three stages with
     arched panels, a stopped clock on each face, an open belfry with a bell,
@@ -1440,7 +1511,7 @@ def clock_tower(b, w=2.6, h=13.5, look="pl_sand", accent="pl_terracotta", stoppe
             if i < 2:
                 pw = q * 1.15
                 hole = shifted(opening("pointed" if i else "horseshoe_pointed", pw, ph * 0.72, 16), 0, ph * 0.12)
-                sheet(b, [(-q, 0), (q, 0), (q, ph), (-q, ph)], 0, look, holes=[hole], m=m, grid=0.6, r=r)
+                sheet(b, [(-q, 0), (q, 0), (q, ph), (-q, ph)], 0, look, holes=[hole], m=m, grid=0.35, r=r)
                 rim(b, hole, -0.13, 0, look, inward=True, m=m)
                 sheet(b, hole, -0.13, accent, m=m)
                 voussoirs(b, "pointed" if i else "horseshoe_pointed", pw, ph * 0.72, r, 0.17, 0, 0.035, m=m @ move(0, ph * 0.12, 0))
@@ -1474,7 +1545,7 @@ def clock_tower(b, w=2.6, h=13.5, look="pl_sand", accent="pl_terracotta", stoppe
     lathe(b, [(0.30, by), (0.27, by + 0.06), (0.20, by + 0.24), (0.17, by + 0.42), (0.10, by + 0.52), (0.0001, by + 0.55)], "brass_old", 16, cap=False)
     box(b, -q + 0.1, q - 0.1, by + 0.55, by + 0.67, -0.07, 0.07, "tb_dark", 0.01)
     dome_b = _moved(b, move(0, s3 + bh + 0.28, 0))
-    tiled_dome.raw(dome_b, rad=q * 0.72, tall=q * 0.95, drum=0.30, windows=False, seed=seed, ribs=8)
+    tiled_dome.raw(dome_b, rad=q * 0.72, tall=q * 0.95, drum=0.30, windows=False, seed=seed, ribs=12)
 
 
 def clock_face(b, rad, m, time, r):

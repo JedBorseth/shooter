@@ -45,6 +45,8 @@ def wall_skin_shape(b, w, h, holes, look, r, low=None, low_h=1.0, patches=2, und
     tone = wall_tone(w, h, r)
     lost = []
     tries = 0
+    if coarse(b):
+        patches = min(patches, 1)
     while len(lost) < patches and tries < patches * 14:
         tries += 1
         pw, ph = r.uniform(0.35, 1.5), r.uniform(0.3, 1.0)
@@ -54,13 +56,13 @@ def wall_skin_shape(b, w, h, holes, look, r, low=None, low_h=1.0, patches=2, und
         clear = pw * 0.75 + 0.1
         if any(ax - aw / 2 - clear < cx < ax + aw / 2 + clear and ay - ph * 0.8 - 0.1 < cy < ay + ah + ph * 0.8 + 0.1 for ax, ay, aw, ah in avoid):
             continue
-        shape = ragged(cx, cy, pw, ph, r, n=12 if coarse(b) else 22)
+        shape = ragged(cx, cy, pw, ph, r, n=8 if coarse(b) else 14 if K.lite(b) else 22)
         shape = [(min(max(x, x0 + 0.02), x0 + w - 0.02), min(max(y, 0.03), h - 0.03)) for x, y in shape]
         if any(math.dist((cx, cy), o[1]) < 1.3 for o in lost):
             continue
         lost.append((shape, (cx, cy)))
     cuts = list(holes) + [s for s, _c in lost]
-    g = grid * (2.4 if coarse(b) else 1.0)
+    g = grid * (4.0 if coarse(b) else 1.15 if K.lite(b) else 1.0)
     outline = [(x0, 0), (x0 + w, 0), (x0 + w, h), (x0, h)]
     if low:
         lo = [(x0, 0), (x0 + w, 0), (x0 + w, low_h), (x0, low_h)]
@@ -103,14 +105,16 @@ FILL = {"window": A.window, "door": A.door, "roll": A.roll_shutter, "shop": A.sh
 
 @saf(dust=0.35, dirt=0.5, reach=0.5)
 def facade(b, w=8.0, h=7.0, openings=(), look="pl_ochre", low=None, low_h=1.1, depth=0.3, patches=3, under="brick_mud", course=(), cap="cornice",
-           parapet=None, vigas=None, corners="plain", seed=0):
+           parapet=None, vigas=None, corners="plain", stones="plain", seed=0):
     """A house front `w` x `h`, its street face at z = 0 and `depth` thick:
     keep the solid wall behind it at z <= -depth and collide at z = 0.
     `openings`: [{"type": window|door|roll|shop|arch|hole, "x": centre, "y":
     bottom, "w", "h", ...that model's own parameters}]; `hole` is left open,
     its reveal only. `course`: heights of string courses. `cap`: cornice,
     cavetto, string, or None. `parapet`: a `parapet` kind on top. `vigas`: a
-    height for a row of beam ends. `corners`: plain, chipped, or quoins."""
+    height for a row of beam ends. `corners`: plain, chipped, or quoins.
+    `stones`: what its quoins and surrounds are cut from (plain, pale, mixed,
+    ablaq, brick)."""
     r = rng("facade", seed)
     holes, avoid = [], []
     for i, o in enumerate(openings):
@@ -131,6 +135,8 @@ def facade(b, w=8.0, h=7.0, openings=(), look="pl_ochre", low=None, low_h=1.1, d
         params = {k: v for k, v in o.items() if k not in ("type", "x", "y")}
         params.setdefault("seed", seed * 31 + i)
         params.setdefault("look", look)
+        if o["type"] in ("window", "door", "roll"):
+            params.setdefault("stones", stones)
         m = move(o["x"], o["y"], 0)
         if o["type"] == "hole":
             rim(b, holes[i], -depth, 0, look, inward=True, skip_floor=0.0 if o["y"] < 0.01 else None)
@@ -149,7 +155,7 @@ def facade(b, w=8.0, h=7.0, openings=(), look="pl_ochre", low=None, low_h=1.1, d
     if corners != "plain":
         for s in (-1, 1):
             m = move(s * hw, 0, 0, yaw=0 if s > 0 else -PI / 2)
-            sub(b, A.corner_strip, m, h=h - 0.35, look=look, stones=corners == "quoins", seed=seed + s)
+            sub(b, A.corner_strip, m, h=h - 0.35, look=look, stones=stones if corners == "quoins" else None, seed=seed + s)
 
 
 def design(w, floors, r, ground="mixed", storey=3.3, trade=None):
@@ -157,6 +163,8 @@ def design(w, floors, r, ground="mixed", storey=3.3, trade=None):
     above, a balcony now and then. Returns (openings, extras)."""
     openings, extras = [], []
     timber = r.choice(A.TIMBERS[:6])
+    # Keep the corners clear for quoins.
+    w -= 0.5
     bays = max(1, round(w / 2.6))
     pitch = w / bays
     arched = r.random() < 0.45
@@ -201,6 +209,7 @@ def house_front(b, w=8.0, floors=2, ground="mixed", look=None, storey=3.3, depth
     painted dado, courses, and a roof line. Nothing in it opens: for the walls
     of blocks nobody enters. Height is `floors` x `storey` + 0.4, plus the
     parapet."""
+    b.lite = True
     r = rng("front", seed)
     look = look or r.choice(A.PLASTERS)
     openings, extras = design(w, floors, r, ground, storey)
@@ -209,16 +218,18 @@ def house_front(b, w=8.0, floors=2, ground="mixed", look=None, storey=3.3, depth
     facade.raw(b, w=w, h=h, openings=openings, look=look, low=low, low_h=r.choice((0.95, 1.1, 1.3)), depth=depth, patches=max(2, int(w * floors / 6)),
                under=r.choice(("brick_mud", "brick_mud", "fieldstone")), course=[storey * f - 0.05 for f in range(1, floors)] if r.random() < 0.7 else [],
                cap=r.choice(("cornice", "cavetto", "string")), parapet=r.choice(("step", "plain", "pierced", "plain", "wave")), vigas=h - 0.75 if r.random() < 0.3 else None,
-               corners=r.choice(("plain", "chipped", "quoins", "plain")), seed=seed)
+               corners=r.choice(("plain", "chipped", "quoins", "plain")),
+               stones=r.choice(("plain", "pale", "mixed", "plain", "ablaq", "brick")), seed=seed)
     for name, x, y, params in extras:
         sub(b, getattr(A, name), move(x, y, 0), **params)
 
 
 @saf(dust=0.35, dirt=0.5, reach=0.5)
-def town_house(b, w=8.0, d=7.0, floors=2, sides="nsew", ground="mixed", look=None, storey=3.3, roof=True, seed=0):
+def town_house(b, w=8.0, d=7.0, floors=2, sides="se", ground="mixed", look=None, storey=3.3, roof=True, seed=0):
     """A whole house nobody enters, centred on its footprint: a front on each
     of `sides` (n is -z, s is +z, e is +x, w is -x), plain walls elsewhere, an
     earth roof behind a parapet, and a stair hut. Collide as a box w x d."""
+    b.lite = True
     r = rng("house", seed)
     look = look or r.choice(A.PLASTERS)
     h = floors * storey + 0.4
@@ -227,7 +238,12 @@ def town_house(b, w=8.0, d=7.0, floors=2, sides="nsew", ground="mixed", look=Non
         if side in sides:
             house_front.raw(_moved(b, m), w=width, floors=floors, ground=ground, look=look, storey=storey, depth=t, seed=seed * 7 + i)
         else:
-            wall_skin_shape(_moved(b, m), width, h, [], look, r, patches=2)
+            # A side nobody faces: plain, but for small barred windows high up.
+            side_b = _moved(b, m)
+            slots = [(r.uniform(-0.38, 0.38) * width, storey * f + r.uniform(1.3, 1.7), 0.6, 0.75) for f in range(floors) if r.random() < 0.8]
+            wall_skin_shape(side_b, width, h, [[(x - a / 2, y), (x + a / 2, y), (x + a / 2, y + c), (x - a / 2, y + c)] for x, y, a, c in slots], look, r, patches=2, avoid=slots)
+            for k, (x, y, a, c) in enumerate(slots):
+                sub(side_b, A.window, move(x, y, 0), w=a, h=c, depth=0.22, state="none", grille="bars", surround="timber", look=look, seed=seed * 5 + k)
             A.parapet.raw(_moved(b, m @ move(0, h, 0)), length=width, kind="plain", look=look, h=0.6, t=0.22, seed=seed)
     if roof:
         add(b, "roof_earth", [(-w / 2 + 0.1, h + 0.02, -d / 2 + 0.1), (-w / 2 + 0.1, h + 0.02, d / 2 - 0.1), (w / 2 - 0.1, h + 0.02, d / 2 - 0.1), (w / 2 - 0.1, h + 0.02, -d / 2 + 0.1)], [(0, 1, 2, 3)])

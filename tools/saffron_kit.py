@@ -62,6 +62,13 @@ def coarse(b) -> bool:
     return bool(getattr(b, "coarse", False))
 
 
+def lite(b) -> bool:
+    """True for a model that repeats down a street (`house_front`,
+    `town_house`), or a coarse one: keep the shape and the reveals, leave out
+    chamfers and what is under a centimetre."""
+    return bool(getattr(b, "lite", False)) or coarse(b)
+
+
 def lerp(a, b, t):
     return a + (b - a) * t
 
@@ -100,6 +107,8 @@ def box(b, x0, x1, y0, y1, z0, z1, look, bevel=0.0, m=None, detail=False, r=None
     `taper` narrows the top; `warp` (metres) shoves each corner about."""
     x0, x1, y0, y1, z0, z1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1), min(z0, z1), max(z0, z1)
     look = flat(look, max(x1 - x0, z1 - z0), y1 - y0)
+    if lite(b) and bevel < 0.025:
+        bevel = 0.0
     if coarse(b):
         bevel = 0.0
         if detail and max(x1 - x0, y1 - y0, z1 - z0) < 0.25:
@@ -196,7 +205,11 @@ def lathe(b, profile, look, sides=16, m=None, detail=False, smooth=True, tone=No
     """A turned shape about +y: `profile` is [(radius, y), ...] from the bottom.
     Two points closer than a sharp turn keep a crease (repeat a point)."""
     if coarse(b):
-        sides = max(6, sides // 2)
+        sides = max(5, sides // 2)
+        if detail and max(p[0] for p in profile) < 0.12:
+            return
+    elif lite(b):
+        sides = max(6, sides * 2 // 3)
     verts, faces, smooths = [], [], []
     full = arc > TAU - 1e-3
     n = sides if full else sides + 1
@@ -240,6 +253,8 @@ def pipe(b, points, rad, look, sides=6, m=None, detail=False, tone=None, cap=Tru
         sides = max(3, sides // 2)
         if rad < 0.02 and detail:
             return
+    elif lite(b):
+        sides = max(3, min(sides, 4 if rad < 0.05 else 6))
     pts = [Vector(p) for p in points]
     verts, faces = [], []
     ref = None
@@ -281,7 +296,7 @@ def moulding(b, length, profile, look, m=None, detail=False, r=None, chip=0.0, t
     """A moulding running along x, centred: `profile` is [(z, y), ...] from
     the wall at the bottom, out, and back to the wall at the top. `chip`
     (metres) knocks bites out of its outer edges."""
-    n = max(1, round(length / step)) if r and chip and not coarse(b) else 1
+    n = max(1, round(length / (step * (2 if lite(b) else 1)))) if r and chip and not coarse(b) else 1
     xs = [-length / 2 + length * i / n for i in range(n + 1)]
     if r and chip:
         xs = [xs[0]] + [x + r.uniform(-0.3, 0.3) * length / n for x in xs[1:-1]] + [xs[-1]]
@@ -505,7 +520,7 @@ def finish(b, seed=0, dust=0.4, dirt=0.5, reach=0.45, ao=0.75, ground=True, drif
     pieces = [(geo, i, p) for geo in (b.main, b.detail) for i, p in enumerate(geo.pieces)]
     verts, tris = [], []
     for _g, _i, (look, v, f, *_rest) in pieces:
-        if look in SEE_THROUGH or look == "shadow_only" or look.startswith("gl_"):
+        if look in SEE_THROUGH or look == "shadow_only" or "glow" in LOOKS.get(look, {}):
             continue
         base = len(verts)
         verts += v
@@ -614,7 +629,8 @@ def finish(b, seed=0, dust=0.4, dirt=0.5, reach=0.45, ao=0.75, ground=True, drif
                 if special is None:
                     top = 0.5 if "set" in LOOKS[look] else 0.92
                     a = a + (max(a, top) - a) * min(1.0, w * 1.3)
-            cols.append((*(max(0.0, x) for x in c), a))
+            # The mesh stores colour as whole numbers: over 1 wraps round to 0.
+            cols.append((*(min(1.0, max(0.0, x)) for x in c), min(1.0, a)))
         geo.pieces[i] = (look, nv, nf, smooth, uvs, cols)
 
 
@@ -645,6 +661,8 @@ def sub(b, build, m=None, **params):
     inner = SM.Model(b._part_geo)
     if coarse(b):
         inner.coarse = True
+    if lite(b):
+        inner.lite = True
     getattr(build, "raw", build)(inner, **params)
     for src, dst in ((inner.main, b.main), (inner.detail, b.detail)):
         for look, v, f, smooth, uvs, color in src.pieces:

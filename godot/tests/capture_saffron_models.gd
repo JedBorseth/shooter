@@ -13,6 +13,17 @@ extends SceneTree
 ## The light tools/saffron_looks.py recommends for the map.
 const SUN_AZIMUTH := 38.0
 const SUN_ELEVATION := 28.3
+const WALLED: Array[String] = [
+	"window",
+	"mashrabiya",
+	"iron_balcony",
+	"cornice",
+	"vigas",
+	"rain_spout",
+	"brick_patch",
+	"buttress",
+	"tile_dado",
+]
 
 var _studio := OS.get_environment("STUDIO")
 var _out := OS.get_environment("CAPTURE_DIR")
@@ -64,8 +75,8 @@ func _picture(model: Node3D, key: String, entry: Dictionary, camera: Camera3D) -
 	var size: Array = entry["size"]
 	var low := Vector3(size[0][0], size[1][0], size[2][0])
 	var high := Vector3(size[0][1], size[1][1], size[2][1])
-	# Things that hang or sit on walls get a wall.
-	var on_wall := low.y < -0.02 or absf(high.y + low.y) < 0.01
+	# Things that hang on walls get a wall behind them.
+	var on_wall: bool = entry["name"] in WALLED
 	model.position.y = -low.y + 0.5 if low.y < -0.02 else 0.0
 	var centre := (low + high) * 0.5 + model.position
 	var radius := (high - low).length() * 0.5
@@ -88,8 +99,9 @@ func _picture(model: Node3D, key: String, entry: Dictionary, camera: Camera3D) -
 	label.add_theme_constant_override("outline_size", 8)
 	root.add_child(label)
 	var wall: Node3D
-	if on_wall or entry.get("wall", false):
+	if on_wall:
 		wall = _wall()
+		wall.position.z += minf(low.z, 0.0)
 		root.add_child(wall)
 	var image := await _shot()
 	label.queue_free()
