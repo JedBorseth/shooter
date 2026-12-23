@@ -59,7 +59,7 @@ def _hull():
     # The bulwark, open at the gangways, and what is bolted to the deck.
     for side in (-1, 1):
         cuts = [(a, b) for s, a, b in boats.GAPS if s == side]
-        zs = sorted({-7.3, -7.0, -6.5, -5.6, -4.4, -2.5, 1.0, 4.4, boats.STERN} | {v for c in cuts for v in c})
+        zs = sorted({-7.3, -7.0, -6.5, -5.6, -4.4, 1.0, 4.4, boats.STERN} | {v for c in cuts for v in c})
         for a, e in zip(zs, zs[1:]):
             if any(c0 <= a and e <= c1 for c0, c1 in cuts):
                 continue
@@ -70,9 +70,7 @@ def _hull():
             _convex([(boats.MAIN, ring), (boats.rail((a + e) / 2) + 0.05, ring)])
     w = boats.breadth(boats.STERN, 4.2)
     _on_deck(-w, w, boats.STERN - 0.02, boats.STERN + 0.16, 0.98, sight=False)
-    hx0, hx1, hz0, hz1 = boats.HATCH
-    _on_deck(hx0, hx1, hz0, hz1, 0.66)
-    _on_deck(-0.95, 0.95, boats.WINCH_Z - 0.32, boats.WINCH_Z + 0.32, 0.8)
+    _on_deck(*boats.HATCH, boats.HATCH_H, sight=False)
     _on_deck(-0.86, 0.86, boats.DRUM_Z - 0.4, boats.DRUM_Z + 0.4, 0.88)
     _on_deck(-0.02, 0.86, -6.17, -5.7, 0.45, sight=False)  # the windlass
     _on_deck(-0.12, 0.12, boats.MAST_Z - 0.12, boats.MAST_Z + 0.12, 3.9, sight=False)
@@ -87,4 +85,5 @@ def build():
         wx, wz = local(x, z, yaw, lx, lz)
         light(wx, DOCK + ly, wz, 0.9, (1.0, 0.86, 0.66), 5.0)
     _hull()
-    oriented(x + 0.72, z + 3.3, 1.35, 1.9, yaw, TRAWLER, TRAWLER + 2.6, surface="metal")  # its wheelhouse, aft
+    hx, hz = local(x, z, yaw, 0.0, 3.38)
+    oriented(hx, hz, 1.35, 1.9, yaw, TRAWLER, TRAWLER + 2.6, surface="metal")  # its wheelhouse, aft

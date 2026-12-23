@@ -2,9 +2,10 @@
 older than the cold store across the lane.
 
 Boarding on a granite footing, corrugated sheet above it in every state of
-repair, a sagging roof on timber trusses. A larch hull stands on the stocks;
-the benches run under the south windows, the timber lies along the north wall
-beneath the sail loft's gallery, and the slip winch sits by the big doors.
+repair, a sagging roof on timber trusses. A larch hull stands on the stocks
+toward the south-west with open floor all round her; the benches run under the
+south windows, the timber lies along the north wall beneath the sail loft's
+gallery, and the slip winch sits by the big doors.
 """
 
 from __future__ import annotations
@@ -12,7 +13,6 @@ from __future__ import annotations
 import math
 import random
 
-from .hard import gangplank
 from .kit import Block, Face
 from .plan import (
     BOAT_SHED, COLLIDERS, GALLERY, K, PARTS, PI, STREET, T, WALK, WEED, band, blocker, clip, cyl, deco, floor,
@@ -57,7 +57,9 @@ WINDOWS = {
     "E": ((4.4, 6.6), (8.0, 10.2)),
 }
 SILL = {"S": (4.25, 5.85), "N": (4.6, 5.8), "W": (4.0, 5.5), "E": (4.4, 5.9)}
-DOORS = {"W": (5.0, 9.0), "N": (21.0, 23.0), "E": (13.5, 15.5), "S": (27.0, 30.0)}
+DOORS = {"W": (5.0, 9.0), "N": (20.4, 23.4), "E": (13.2, 16.0), "S": (27.0, 30.0)}
+LOFT = 5.9  # the gallery's edge
+HULL = (22.9, 12.2, -0.12, 0.8)  # the boat on the stocks: centre x, z, turn, scale
 
 
 def bleach(f, a0, a1, y0, y1, seed, w=0.95):
@@ -224,16 +226,14 @@ def doors(block):
         w.box(a - 0.035, a + 0.035, 2.85, 3.3, 0.185, 0.21, IRON)
         w.tube([(a, 3.32, 0.09), (a, 3.32, 0.2)], 0.075, IRON, sides=12)
     # The lane door stands folded back; the street's doors slide east.
-    leaf(n, 23.05, 24.95, WALK + 0.02, 2.95, 0.05, "timber_painted_red", 3)
-    n.box(20.9, 25.1, 3.05, 3.13, 0.02, 0.14, IRON, detail=False)
+    leaf(n, 23.45, 26.4, WALK + 0.02, 2.95, 0.05, "timber_painted_red", 3)
+    n.box(20.3, 26.5, 3.05, 3.13, 0.02, 0.14, IRON, detail=False)
     leaf(s, 30.05, 33.0, WALK + 0.02, 3.02, 0.08, GREEN, 4)
     s.box(26.9, 33.1, 3.1, 3.19, 0.02, 0.17, IRON, detail=False)
     s.text("KEEP CLEAR", 31.5, 1.75, 0.13, 0.34, "paint_cream", depth=0.004)
-    leaf(e, 11.55, 13.45, WALK + 0.02, 2.95, 0.05, "timber_painted_navy", 5)
-    e.box(11.4, 15.6, 3.05, 3.13, 0.02, 0.14, IRON, detail=False)
-    e.box(13.3, 15.7, 3.2, 3.26, 0.0, 0.7, GREY, detail=False)
-    # Down off the loading terrace into the shed: the plank way the cradles use.
-    gangplank((13.9, 1.215, 6.6), (17.3, 0.18, 6.6), width=1.9)
+    leaf(e, 10.35, 13.15, WALK + 0.02, 2.95, 0.05, "timber_painted_navy", 5)
+    e.box(10.25, 16.1, 3.05, 3.13, 0.02, 0.14, IRON, detail=False)
+    e.box(13.0, 16.2, 3.2, 3.26, 0.0, 0.7, GREY, detail=False)
 
 
 def sundries(block):
@@ -244,7 +244,7 @@ def sundries(block):
     n.gutter(15.0, 34.0, EAVE - 0.05, IRON, d=0.2)
     s.downpipe(15.35, 0.0, EAVE - 0.1, IRON, d=0.13)
     n.downpipe(33.6, 0.0, EAVE - 0.1, IRON, d=0.13)
-    n.downpipe(20.5, 0.0, EAVE - 0.1, IRON, d=0.13)
+    n.downpipe(19.6, 0.0, EAVE - 0.1, IRON, d=0.13)
     s.text("ALL WORK STOPS FOR THE TIDE", 21.0, 3.45, 0.055, 0.2, "paint_cream", depth=0.004)
     # Spars and a ladder on brackets along the south wall, under the windows.
     for y, a0, a1, r in ((2.5, 16.9, 23.7, 0.07), (2.72, 17.4, 22.6, 0.05), (2.32, 17.2, 24.3, 0.045)):
@@ -254,22 +254,11 @@ def sundries(block):
         for y in (2.2, 2.42, 2.64):
             s.box(a - 0.02, a + 0.02, y, y + 0.03, 0.0, 0.32, IRON)
     e.boards(4.6, 6.4, 1.2, 2.6, look=GREY, seed=9, d=0.03, gap=0.2)
-    for f, a, b in ((w, (15.0, 9.2), (15.0, 18.0)), (s, (15.0, 18.0), (26.9, 18.0)), (e, (34.0, 3.0), (34.0, 13.4)), (n, (23.1, 3.0), (34.0, 3.0))):
+    for f, a, b in ((w, (15.0, 9.2), (15.0, 18.0)), (s, (15.0, 18.0), (26.9, 18.0)), (e, (34.0, 3.0), (34.0, 13.4)), (n, (23.5, 3.0), (34.0, 3.0))):
         # The tar bleached and washed off to grey wood, most where the rain splashes.
         u = 0 if f in (n, s) else 1
         bleach(f, *sorted((a[u], b[u])), 0.34, 3.0, round(a[0]) + 3)
         band(a, b, f.yaw(), 0.3, 0.75, TAR, False, WEED, 0.2, out=0.008, seed=round(a[0]) + 5)
-    # The compressor house on the lane, built on when the air tools came.
-    solid(17.0, 19.0, STREET, 2.4, 0.5, 3.0, "blockwork_painted")
-    hull([(x, y, z) for x in (16.85, 19.15) for z, y in ((0.3, 2.42), (0.3, 2.47), (3.0, 2.72), (3.0, 2.77))], ROOF)
-    for x in (17.0, 18.98):
-        hull([(x + q, y, z) for q in (0.0, 0.02) for z, y in ((0.5, 2.38), (3.0, 2.38), (0.5, 2.44), (3.0, 2.72))], TAR)
-    lane, end = Face("x", 0.5, -1), Face("z", 19.0, 1)
-    lane.box(17.42, 18.58, STREET, 2.14, 0.0, 0.03, IRON, detail=False)
-    louvres("x", 0.47, 0.41, 17.5, 18.5, 0.1, 2.06, False, look="paint_navy", posts=1.0, pitch=0.13)
-    end.tube([(1.4, 1.9, 0.0), (1.4, 1.9, 0.14), (1.4, 2.9, 0.14)], 0.05, "rust_heavy", sides=8)
-    end.box(1.9, 2.4, 1.1, 1.7, 0.0, 0.16, "paint_grey", bevel=0.01)
-    end.tube([(2.15, 1.7, 0.06), (2.15, 3.2, 0.06)], 0.02, ZINC, sides=6)
 
 
 def rooftop():
@@ -339,14 +328,18 @@ def frame():
             stick((x, y + 0.1, MID + s * 0.25), (x, (y + top) / 2 + 0.3, MID + s * 3.3), 0.12, 0.14, TAR)
             stick((x, y + 0.1, MID + s * 3.6), (x, (y + top) / 2 + 0.22, MID + s * 3.55), 0.1, 0.1, TAR)
             z = MID + s * 7.07
-            deco(x - 0.1, x + 0.1, WALK if s > 0 else GALLERY, y, z - 0.09, z + 0.09, TAR, bevel=0.012)
+            over = s > 0 and DOORS["S"][0] < x < DOORS["S"][1]  # the one over the street door stands on its lintel
+            foot = GALLERY if s < 0 else 3.12 if over else WALK
+            deco(x - 0.1, x + 0.1, foot, y, z - 0.09, z + 0.09, TAR, bevel=0.012)
+            if s > 0 and not over:
+                clip(x - 0.1, x + 0.1, WALK, 2.6, z - 0.09, z + 0.09, "wood", sight=False)
             stick((x, y - 1.0, z - s * 0.05), (x, y - 0.1, z - s * 0.95), 0.12, 0.14, TAR)
             for q in (0.6, 2.6):
                 deco(x - 0.092, x + 0.092, y - 0.14, y + 0.14, MID + s * q - 0.03, MID + s * q + 0.03, IRON, detail=True)
         stick((x, y, MID), (x, top + 0.1, MID), 0.15, 0.16, TAR)
         for z in (3.9, 17.1):  # bolts and straps
             deco(x - 0.095, x + 0.095, y - 0.15, y + 0.15, z - 0.035, z + 0.035, IRON, detail=True)
-        tube([(x, y - 0.12, 5.52), (x, GALLERY, 5.52)], 0.016, IRON, sides=6)  # the gallery hangs from the ties
+        tube([(x, y - 0.12, LOFT - 0.08), (x, GALLERY, LOFT - 0.08)], 0.016, IRON, sides=6)  # the gallery hangs from the ties
     # Crane rails either side, on brackets; the travelling beam with its chain block.
     for z in (5.95, 17.2):
         for y0, y1, w in ((5.4, 5.44, 0.09), (5.44, 5.66, 0.012), (5.66, 5.7, 0.09)):
@@ -358,7 +351,7 @@ def frame():
         deco(x - w, x + w, y0, y1, 5.75, 17.4, "steel_painted_yellow")
     for z in (5.95, 17.2):
         deco(x - 0.45, x + 0.45, 5.7, 5.86, z - 0.12, z + 0.12, "steel_painted_yellow", bevel=0.01)
-    z = 10.7
+    z = HULL[1]
     deco(x - 0.16, x + 0.16, 5.3, 5.72, z - 0.2, z + 0.2, "paint_red", bevel=0.03)
     for dz in (-0.05, 0.05):
         tube([(x, 5.3, z + dz), (x, 3.75, z + dz)], 0.011, IRON, sides=5)
@@ -366,16 +359,16 @@ def frame():
     deco(x - 0.06, x + 0.06, 3.56, 3.78, z - 0.09, z + 0.09, "paint_red", bevel=0.02)
     tube([(x, 3.56, z), (x, 3.46, z + 0.07), (x, 3.36, z + 0.02), (x, 3.38, z - 0.06), (x, 3.45, z - 0.07)], 0.02, IRON, sides=6)
     text_y = 5.86
-    Face("z", x + 0.014, 1).text("SWL 1 TON", 12.6, text_y, 0.0, 0.14, "paint_black", depth=0.003)
+    Face("z", x + 0.014, 1).text("SWL 1 TON", 14.2, text_y, 0.0, 0.14, "paint_black", depth=0.003)
 
 
 def gallery():
     """The sail loft: boards on joists, hung from the trusses, a timber rail."""
-    solid(15.5, 33.65, GALLERY - 0.15, GALLERY, 3.35, 5.6, None, "wood")
+    solid(15.5, 33.65, GALLERY - 0.15, GALLERY, 3.35, LOFT, None, "wood")
     rng = random.Random(8)
     z, k = 3.35, 0
-    while z < 5.58:
-        b = min(5.6, z + 0.205)
+    while z < LOFT - 0.02:
+        b = min(LOFT, z + 0.205)
         cut = 20.0 + 3.1 * (k % 4)
         for a0, a1 in ((15.5, cut), (cut + 0.006, 33.65)):
             dy = rng.uniform(-0.006, 0.0)
@@ -383,33 +376,35 @@ def gallery():
         z, k = b, k + 1
     for i in range(20):
         x = 15.6 + i * 0.94
-        deco(x - 0.035, x + 0.035, GALLERY - 0.18, GALLERY - 0.04, 3.35, 5.56, TAR)
-    deco(15.42, 33.65, GALLERY - 0.24, GALLERY + 0.03, 5.56, 5.63, TAR)
-    deco(15.42, 15.49, GALLERY - 0.24, GALLERY + 0.03, 3.35, 5.63, TAR)
+        deco(x - 0.035, x + 0.035, GALLERY - 0.18, GALLERY - 0.04, 3.35, LOFT - 0.04, TAR)
+    deco(15.42, 33.65, GALLERY - 0.24, GALLERY + 0.03, LOFT - 0.04, LOFT + 0.03, TAR)
+    deco(15.42, 15.49, GALLERY - 0.24, GALLERY + 0.03, 3.35, LOFT + 0.03, TAR)
     # The rail: collision as it was, timber to look at, one length renewed in rope.
-    clip(15.46, 31.94, GALLERY, GALLERY + 1.05, 5.56, 5.64, "wood", sight=False)
-    clip(15.46, 15.54, GALLERY, GALLERY + 1.05, 3.31, 5.64, "wood", sight=False)
-    posts = [15.5 + 16.4 * i / 10 for i in range(11)]
+    clip(15.46, 31.64, GALLERY, GALLERY + 1.05, LOFT - 0.04, LOFT + 0.04, "wood", sight=False)
+    clip(15.46, 15.54, GALLERY, GALLERY + 1.05, 3.31, LOFT + 0.04, "wood", sight=False)
+    posts = [15.5 + 16.1 * i / 10 for i in range(11)]
     for i, x in enumerate(posts):
-        deco(x - 0.04, x + 0.04, GALLERY - 0.2, GALLERY + 1.07, 5.56, 5.64, GREY, bevel=0.006)
+        deco(x - 0.04, x + 0.04, GALLERY - 0.2, GALLERY + 1.07, LOFT - 0.04, LOFT + 0.04, GREY, bevel=0.006)
         if i == len(posts) - 1:
             break
         b = posts[i + 1]
         if i == 6:
             for h in (0.95, 0.5):
-                tube([(x + (b - x) * t, GALLERY + h - 0.35 * t * (1 - t), 5.6) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 0.016, "rope_tan", sides=6)
+                tube([(x + (b - x) * t, GALLERY + h - 0.35 * t * (1 - t), LOFT) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 0.016, "rope_tan", sides=6)
             continue
-        deco(x, b, GALLERY + 0.98, GALLERY + 1.05, 5.55, 5.65, GREY, bevel=0.008)
-        deco(x, b, GALLERY + 0.5, GALLERY + 0.6, 5.585, 5.62, GREY if i != 3 else NEW)
+        deco(x, b, GALLERY + 0.98, GALLERY + 1.05, LOFT - 0.05, LOFT + 0.05, GREY, bevel=0.008)
+        deco(x, b, GALLERY + 0.5, GALLERY + 0.6, LOFT - 0.015, LOFT + 0.02, GREY if i != 3 else NEW)
     for h in (0.98, 0.5):
-        deco(15.46, 15.54, GALLERY + h, GALLERY + h + 0.07, 3.35, 5.6, GREY)
-    stair("z", 32.1, 33.4, 11.4, 5.6, WALK, GALLERY, rails=(False, False), tread=GREY, frame=TAR, surface="wood")
+        deco(15.46, 15.54, GALLERY + h, GALLERY + h + 0.07, 3.35, LOFT, GREY)
+    stair("z", 31.75, 33.6, 11.4, LOFT, WALK, GALLERY, rails=(False, False), tread=GREY, frame=TAR, surface="wood")
     for h, w in ((0.97, 0.05), (0.5, 0.035)):
-        stick((32.05, WALK + h, 11.4), (32.05, GALLERY + h, 5.6), w, w * 1.7, GREY)
+        stick((31.7, WALK + h, 11.4), (31.7, GALLERY + h, LOFT), w, w * 1.7, GREY)
     for i in range(5):
         t = i / 4
-        y, z = WALK + (GALLERY - WALK) * t, 11.4 - 5.8 * t
-        deco(32.01, 32.09, y - 0.15, y + 1.0, z - 0.04, z + 0.04, GREY)
+        y, z = WALK + (GALLERY - WALK) * t, 11.4 - (11.4 - LOFT) * t
+        deco(31.66, 31.74, y - 0.15, y + 1.0, z - 0.04, z + 0.04, GREY)
+    # The handrail stops you, as it looks as if it would; shots and sight pass through.
+    COLLIDERS.append(("convex", "wood", [(x, y + dy, z) for x in (31.66, 31.74) for y, z in ((WALK, 11.4), (GALLERY, LOFT)) for dy in (0.0, 1.02)]))
     # Rolled sails and masts on the wall over the loft, a jib hung out to dry.
     f = Face("x", 3.35, 1)
     for i, (a0, a1, y, r, look) in enumerate(((21.0, 24.1, 5.62, 0.1, "canvas_tan"), (21.3, 24.0, 5.95, 0.08, "fabric_white"), (21.1, 24.2, 5.3, 0.09, "canvas_tan"),
@@ -523,43 +518,22 @@ def benches():
 
 
 def timber():
-    """Larch in stick on the floor, boards and crooks on the rack."""
+    """Larch and oak on the rack under the loft."""
     rng = random.Random(15)
-    # The stack by the west doors: tiers with stickers between them.
-    x0, x1, z0, z1 = 18.0, 19.5, 13.5, 16.5
-    blocker(x0, x1, WALK, WALK + 1.1, z0, z1, surface="wood")
-    for z in (z0 + 0.25, 15.0, z1 - 0.25):
-        deco(x0, x1, WALK, WALK + 0.14, z - 0.07, z + 0.07, TAR)
-    y = WALK + 0.14
-    for k in range(10):
-        n = 6
-        for i in range(n):
-            if k == 9 and i in (1, 4):
-                continue
-            a = x0 + 0.02 + (x1 - x0 - 0.04) * i / n
-            deco(a + 0.008, a + (x1 - x0) / n - 0.012, y, y + 0.058, z0 + rng.uniform(-0.05, 0.12), z1 + rng.uniform(-0.12, 0.05), NEW if k > 4 else GREY)
-        y += 0.058
-        for z in (z0 + 0.3, 15.0, z1 - 0.3):
-            deco(x0 + 0.03, x1 - 0.03, y, y + 0.037, z - 0.018, z + 0.018, GREY, detail=True)
-        y += 0.037
     # The rack on the north wall under the loft.
     f = Face("x", 3.35, 1)
-    blocker(15.6, 20.7, WALK, 2.6, 3.35, 4.05, surface="wood")
-    for a in (15.75, 17.35, 18.95, 20.55):
+    blocker(15.6, 19.7, WALK, 2.6, 3.35, 4.05, surface="wood")
+    for a in (15.75, 17.0, 18.3, 19.55):
         f.box(a - 0.05, a + 0.05, WALK, 2.75, 0.0, 0.1, TAR, detail=False)
         for y in (0.55, 1.1, 1.65, 2.2):
             f.hull([(a + q, yy, d) for q in (-0.035, 0.035) for yy, d in ((y - 0.13, 0.05), (y, 0.05), (y - 0.04, 0.68), (y + 0.03, 0.68))], TAR, detail=False)
     for lv, y in enumerate((0.17, 0.58, 1.13, 1.68, 2.23)):
         for i in range(14 if lv else 9):
-            l = rng.uniform(2.4, 4.9)
-            a = rng.uniform(15.65, 20.65 - l)
+            l = rng.uniform(2.0, 3.9)
+            a = rng.uniform(15.65, 19.65 - l)
             d = 0.12 + 0.11 * (i % 5)
             yy = y + 0.036 * (i // 5)
             f.box(a, a + l, yy, yy + 0.032, d, d + 0.1, rng.choice((NEW, GREY, GREY)), detail=False)
-    # Offcuts and grown crooks leaning in the corner by the lane door.
-    for i in range(6):
-        a = 20.0 + 0.14 * i
-        stick((a, WALK, 4.35 + 0.02 * i), (a + 0.1, 2.0 + 0.25 * (i % 3), 4.1), 0.09, 0.03, NEW if i % 2 else GREY)
 
 
 def steam_box():
@@ -576,7 +550,7 @@ def steam_box():
     for x in (24.4, 25.4, 26.4, 27.4, 28.2):
         deco(x - 0.03, x + 0.03, y - 0.03, y + 0.45, 3.5, 4.0, IRON)
     deco(24.2, 24.22, y + 0.03, y + 0.39, 3.56, 3.94, "paint_black")
-    deco(23.2, 25.0, y + 0.12, y + 0.155, 3.66, 3.8, NEW)
+    deco(23.75, 25.0, y + 0.12, y + 0.155, 3.66, 3.8, NEW)
     for i, z in enumerate((3.6, 3.7, 3.85)):  # rags stuffed round it
         hull([(24.16 + a, y + 0.1 + b + 0.1 * (i % 2), z + c) for a in (0.0, 0.07) for b in (0.0, 0.12) for c in (-0.05, 0.06)], "canvas_tan", True)
     # Boiler: a drum over a fire, a hose to the box.
@@ -610,23 +584,11 @@ def winch():
     tube([(16.36, b + 0.24, 11.03), (16.36, b + 0.24, 11.09)], 0.1, IRON, sides=12)
     deco(15.62, 16.1, b, b + 0.4, 11.05, 11.36, "paint_grey", bevel=0.03)
     tube([(16.36, b + 0.24, 11.1), (16.36, b + 0.24, 11.2), (16.36, b + 0.52, 11.2), (16.36, b + 0.52, 11.36)], 0.016, IRON, sides=6)
-    tube([(16.18, b + 0.42, 10.1), (16.6, WALK + 0.03, 9.2), (15.9, WALK + 0.025, 8.4), (15.2, WALK + 0.02, 7.95)], 0.012, ZINC, sides=6)
+    tube([(16.18, b + 0.42, 10.1), (16.6, WALK + 0.03, 9.35), (16.2, WALK + 0.025, 9.15), (15.5, WALK + 0.02, 9.2)], 0.012, ZINC, sides=6)
 
 
-def machines():
-    """The band saw by the west wall in its drift of dust, and the stove corner."""
-    x, z = 15.95, 12.4
-    blocker(15.45, 16.45, WALK, WALK + 1.95, 12.05, 12.8)
-    deco(15.5, 16.4, WALK, WALK + 0.12, 12.1, 12.75, IRON, bevel=0.015)
-    for y in (WALK + 0.42, WALK + 1.6):
-        tube([(x + 0.05, y, z - 0.07), (x + 0.05, y, z + 0.07)], 0.33, "paint_green", sides=22, detail=False)
-        tube([(x + 0.05, y, z + 0.07), (x + 0.05, y, z + 0.09)], 0.07, IRON, sides=10)
-    hull([(xx, y, zz) for zz in (z - 0.09, z + 0.06) for xx, y in ((15.52, WALK + 0.1), (15.72, WALK + 0.1), (15.52, WALK + 1.75), (15.72, WALK + 1.75))], "paint_green")
-    deco(15.7, 16.42, WALK + 0.92, WALK + 0.97, z - 0.33, z + 0.36, ZINC, bevel=0.01)
-    deco(16.33, 16.342, WALK + 0.97, WALK + 1.35, z - 0.004, z + 0.004, ZINC)
-    deco(16.28, 16.39, WALK + 1.33, WALK + 1.45, z - 0.05, z + 0.05, IRON)
-    cone = [(16.3, WALK + 0.11, 12.62)] + [(16.3 + 0.52 * math.cos(t) * (0.8 + 0.3 * (i % 2)), WALK + 0.002, 12.62 + 0.42 * math.sin(t) * (0.85 + 0.25 * (i % 3) / 2)) for i, t in enumerate(2 * PI * i / 12 for i in range(12))]
-    hull([p for p in cone] + [(p[0], p[1] - 0.004, p[2]) for p in cone[1:4]], "render_ochre")
+def stove():
+    """The stove in its corner."""
     # The stove, in the corner where the flue goes up, and its hearth.
     deco(15.4, 16.45, WALK, WALK + 0.05, 16.65, 17.62, "kerb_stone", bevel=0.01)
     blocker(15.5, 16.2, WALK, WALK + 1.0, 16.8, 17.5)
@@ -658,8 +620,8 @@ def store(block):
         r.hull([(a + s * q, y + dy, d) for s in (-1, 1) for q, dy in ((w * 0.92, -0.13), (w, 0.0), (w * 0.92, 0.13)) for d in (0.02, 0.055)], look, detail=False)
         r.text(name, a, y - 0.075, 0.056, 0.22, letters, depth=0.008)
     e = block.room["E"]
-    e.box(16.0, 17.1, 2.3, 2.56, 0.0, 0.02, CREAM, bevel=0.005)
-    e.text("NO NAKED LIGHTS", 16.55, 2.37, 0.021, 0.14, "paint_red", depth=0.003)
+    e.box(16.3, 17.4, 2.3, 2.56, 0.0, 0.02, CREAM, bevel=0.005)
+    e.text("NO NAKED LIGHTS", 16.85, 2.37, 0.021, 0.14, "paint_red", depth=0.003)
     # Moulds: the frames of boats past, hung in a nest on the east wall.
     for k in range(5):
         s = 1.0 - 0.13 * k
@@ -670,41 +632,33 @@ def store(block):
 
 
 def stocks():
-    """The hull on her blocks, a staging plank along her side, the plan of her
-    chalked where the planks go next."""
-    yaw = -0.12
-    oriented(25.0, 10.9, 4.6, 1.5, yaw, WALK, WALK + 2.6, surface="wood")
-    place("hull_in_build", 25.0, WALK, 10.9, yaw)
+    """The hull on her blocks, with the floor clear all round her."""
+    cx, cz, yaw, k = HULL
+    oriented(cx, cz, 4.6 * k, 1.5 * k, yaw, WALK, WALK + 2.6 * k, surface="wood")
+    place("hull_in_build", cx, WALK, cz, yaw, scale=k)
     c, s = math.cos(yaw), math.sin(yaw)
 
     def at(u, y, v):
-        return (25.0 + u * c + v * s, WALK + y, 10.9 - u * s + v * c)
-    oriented(*[at(-1.2, 0, 2.05)[i] for i in (0, 2)], 1.9, 0.2, yaw, WALK, WALK + 0.72, surface="wood")
-    for v in (-0.1, 0.1):
-        hull([at(u, y, 2.05 + v + q) for u in (-3.1, 0.7) for y in (0.67, 0.72) for q in (-0.095, 0.095)], GREY)
-    for u in (-2.6, 0.2):
-        hull([at(u + a, y, 2.05 + q) for a in (-0.045, 0.045) for y in (0.58, 0.67) for q in (-0.28, 0.28)], GREY)
-        for q in (-0.24, 0.24):
-            for a in (-1, 1):
-                stick(at(u + a * 0.2, 0.0, 2.05 + q * 1.15), at(u + a * 0.02, 0.6, 2.05 + q), 0.06, 0.04, GREY)
+        return (cx + u * c + v * s, WALK + y, cz - u * s + v * c)
     # Shavings and dust where they plane her.
     rng = random.Random(61)
     for i in range(70):
-        u, v = rng.uniform(-4.2, 3.0), 1.35 + abs(rng.gauss(0.0, 0.5)) if i % 4 else -1.5 - abs(rng.gauss(0.0, 0.35))
+        u, v = rng.uniform(-3.4, 2.4), 1.1 + abs(rng.gauss(0.0, 0.4)) if i % 4 else -1.2 - abs(rng.gauss(0.0, 0.3))
         x, y, z = at(u, 0.004, v)
         t, l, w = rng.uniform(0, PI), rng.uniform(0.03, 0.1), rng.uniform(0.008, 0.02)
         cc, ss = math.cos(t), math.sin(t)
         hull([(x + a * l * cc + b * w * ss, y + h, z - a * l * ss + b * w * cc) for a, h in ((-1, 0.0), (0, 0.025), (1, 0.004)) for b in (-1, 1)], NEW, True)
-    for k, (u, v, r) in enumerate(((-2.0, 1.9, 0.9), (1.8, 1.7, 0.7), (-3.4, -1.7, 0.8))):
+    for n, (u, v, r) in enumerate(((-1.6, 1.5, 0.9), (1.4, 1.4, 0.7), (-2.7, -1.4, 0.8))):
         x, _, z = at(u, 0, v)
-        stain(x, z, r, "floor_timber", False, y=WALK, w=0.3, rough=1.2, seed=k)
+        stain(x, z, r, "floor_timber", False, y=WALK, w=0.3, rough=1.2, seed=n)
 
 
 def build():
     x0, x1, z0, z1 = BOAT_SHED
     block = Block(x0, x1, z0, z1, EAVE, TAR, inner=GREY, inner_top=EAVE)
     for side, (a0, a1) in DOORS.items():
-        block.door(side, a0, a1, h=3.0 - WALK, frame=GREY)
+        # The west door's head is low enough to stop the trawler's deck looking through to the street.
+        block.door(side, a0, a1, h=(2.78 if side == "W" else 3.0) - WALK, frame=GREY)
     boarding(block)
     glazing(block)
     gables(block)
@@ -725,14 +679,14 @@ def build():
     timber()
     steam_box()
     winch()
-    machines()
+    stove()
     store(block)
     stocks()
     # What stands on the floor in the dressing scene and a player would walk into.
     for x, z, hx, hz, y, h, surface in (
             (15.8, 15.9, 0.36, 0.36, WALK, 0.92, "wood"), (16.75, 17.2, 0.32, 0.32, WALK, 0.8, "wood"), (15.7, 13.35, 0.22, 0.36, WALK, 0.65, "metal"),
             (33.2, 5.2, 0.36, 0.36, WALK, 0.92, "wood"), (30.45, 3.7, 0.45, 0.24, WALK, 0.64, "metal"), (31.35, 3.85, 0.3, 0.5, WALK, 0.5, "wood"),
-            (33.25, 16.2, 0.36, 0.32, WALK, 1.3, "metal"), (25.6, 18.5, 0.36, 0.36, STREET, 1.05, "wood")):
+            (25.6, 18.5, 0.36, 0.36, STREET, 1.05, "wood")):
         blocker(x - hx, x + hx, y, y + h, z - hz, z + hz, surface=surface)
     for x in (19.0, 25.0, 31.0):
         for z in (7.5, 14.5):

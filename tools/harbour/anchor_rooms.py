@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-from .harbour_office import carpet, dado, drawers, lathe, pegs, pendant, picture, pigeonholes, shutters
+from .harbour_office import carpet, dado, drawers, lathe, pegs, pendant, picture, pigeonholes
 from .kit import Face, rubble
 from .plan import PI, WALK, T, blocker, deco, tube
 
@@ -97,20 +97,20 @@ def dartboard(room, a, y=1.88):
 def counter_dressings():
     """Over the bar: a glass rack on turned posts. On it: a slop tray and mats."""
     y = WALK + 1.1
-    for x in (1.62, 6.38):
-        tube([(x, y, 18.32), (x, y + 1.02, 18.32)], 0.032, WOOD, sides=9)
-        lathe(x, 18.32, [(0.05, y), (0.05, y + 0.05), (0.034, y + 0.09), (0.045, y + 0.5), (0.034, y + 0.55)], WOOD, sides=10)
-    deco(1.5, 6.5, y + 1.02, y + 1.07, 18.08, 18.56, WOOD, bevel=0.012)
-    deco(1.5, 6.5, y + 1.07, y + 1.2, 18.52, 18.56, WOOD, bevel=0.01)
-    deco(1.5, 6.5, y + 1.07, y + 1.2, 18.08, 18.12, WOOD, bevel=0.01)
+    for x in (-0.24, 5.13):
+        tube([(x, y, 21.12), (x, y + 1.02, 21.12)], 0.032, WOOD, sides=9)
+        lathe(x, 21.12, [(0.05, y), (0.05, y + 0.05), (0.034, y + 0.09), (0.045, y + 0.5), (0.034, y + 0.55)], WOOD, sides=10)
+    deco(-0.36, 5.25, y + 1.02, y + 1.07, 20.88, 21.36, WOOD, bevel=0.012)
+    deco(-0.36, 5.25, y + 1.07, y + 1.2, 21.32, 21.36, WOOD, bevel=0.01)
+    deco(-0.36, 5.25, y + 1.07, y + 1.2, 20.88, 20.92, WOOD, bevel=0.01)
     for i in range(17):
         if i in (4, 9, 10):
             continue
-        x = 1.95 + i * 0.255
-        lathe(x, 18.3, [(0.032, y + 1.02), (0.032, y + 1.012), (0.005, y + 1.005), (0.005, y + 0.95), (0.03, y + 0.93), (0.036, y + 0.86)],
+        x = 0.4 + i * 0.255
+        lathe(x, 21.1, [(0.032, y + 1.02), (0.032, y + 1.012), (0.005, y + 1.005), (0.005, y + 0.95), (0.03, y + 0.93), (0.036, y + 0.86)],
               "glass_clear", sides=8)
-    deco(3.2, 4.05, y, y + 0.012, 17.98, 18.2, "steel_galv")
-    for x, z, t in ((2.2, 18.0, 0.2), (2.9, 17.95, -0.3), (4.7, 18.02, 0.1), (5.35, 17.94, 0.5)):
+    deco(1.9, 2.75, y, y + 0.012, 20.78, 21.0, "steel_galv")
+    for x, z, t in ((0.9, 20.8, 0.2), (1.6, 20.75, -0.3), (3.4, 20.82, 0.1), (4.05, 20.74, 0.5)):
         lathe(x, z, [(0.0, y + 0.004), (0.05, y + 0.004), (0.05, y)], ("paint_red", "paint_navy", "paint_cream")[int(x * 7) % 3], sides=8, turn=t)
 
 
@@ -139,29 +139,27 @@ def bar_room(b):
     dado(n, 1.0, 4.0, WALK, OXBLOOD, h=0.7, rail=WOOD)
     dado(n, 4.0, 7.0, WALK, OXBLOOD, rail=WOOD, picture=2.72)
     dado(n, 9.2, east, WALK, OXBLOOD, rail=WOOD)
-    dado(s, west, east, WALK, OXBLOOD, cuts=[(0.5, 5.0), (5.4, 7.4)], rail=WOOD, picture=2.72)
-    dado(e, north, south, WALK, OXBLOOD, h=0.96, cuts=[(12.9, 14.9)], rail=WOOD, picture=2.72)
-    dado(w, north, south, WALK, OXBLOOD, cuts=[(13.3, 16.7)], rail=WOOD, picture=2.82)
-    shutters(s, 7.75, 9.3, WALK + 0.95, 2.6, OXBLOOD)
-    settle(e, 20.0, 23.3)
+    dado(s, west, 7.15, WALK, OXBLOOD, cuts=[(0.5, 5.0)], rail=WOOD, picture=2.72)
+    dado(e, north, 21.15, WALK, OXBLOOD, h=0.96, cuts=[(12.3, 14.9)], rail=WOOD, picture=2.72)
+    dado(w, north, south, WALK, OXBLOOD, cuts=[(13.3, 16.7), (20.6, 21.4)], rail=WOOD, picture=2.82)
+    settle(e, 15.3, 17.8)
     settle(n, 4.45, 6.35)
-    for x, z in ((8.45, 21.6), (5.4, 11.5), (2.3, 11.75), (8.6, 17.4)):
+    for x, z in ((5.4, 11.35), (8.65, 16.5)):
         table(x, z)
-    for x, z in ((1.55, 11.75), (3.05, 11.9), (7.72, 21.5), (8.3, 16.65), (8.55, 18.15), (5.5, 12.3)):
+    for x, z in ((8.85, 18.15),):
         seat(x, z)
-    for x in (2.0, 3.0, 4.9, 5.9):
-        seat(x, 17.42, 0.62)
+    for x in (0.75, 3.05, 4.3):
+        seat(x, 20.22, 0.62)
     piano(w, 10.75, 12.25)
     seat(0.72, 11.5)
-    dartboard(w, 20.6)
-    picture(w, 17.4, 18.5, 1.62, 2.3, "ship", seed=4, frame=WOOD)
-    picture(e, 15.3, 16.5, 1.55, 2.25, "ship", seed=11, frame=WOOD)
+    dartboard(w, 18.2)
+    picture(e, 15.95, 17.15, 1.75, 2.4, "ship", seed=11, frame=WOOD)
     picture(n, 4.75, 5.95, 1.7, 2.4, "chart", seed=6, frame=WOOD)
-    pegs(e, 11.0, 12.6, 1.95, 6, look=WOOD)
+    pegs(e, 10.75, 12.05, 1.95, 6, look=WOOD)
     carpet(6.55, 9.4, 11.35, 13.0, WALK, (0.16, 0.028, 0.022), (0.03, 0.035, 0.05), seed=3)
     counter_dressings()
     grate()
-    for x, z, drop, energy in ((2.6, 18.2, 0.6, 1.5), (5.3, 18.2, 0.6, 1.5), (4.6, 12.3, 0.8, 1.35), (8.3, 21.0, 0.85, 1.3)):
+    for x, z, drop, energy in ((1.2, 20.9, 0.6, 1.5), (3.9, 20.9, 0.6, 1.5), (4.6, 13.6, 0.8, 1.45), (7.9, 19.0, 0.85, 1.4)):
         pendant(x, z, CEILING, drop=drop, energy=energy, shade="paint_green")
 
 
@@ -204,22 +202,6 @@ def reels(room, a0, a1):
                 room.tube([(a - 0.02, y + h, 0.41), (a + 0.02, y + h, 0.41)], r - 0.008 * (k % 2), looks[(i + j * 3) % 5], sides=16)
 
 
-def stand(x0, x1, z0, z1):
-    """The display in the middle of the shop: two steps of planks on barrels."""
-    blocker(x0, x1, WALK, WALK + 0.86, z0, z1, surface="wood")
-    for y, inset in ((0.46, 0.0), (0.84, 0.28)):
-        k = 5 if inset == 0.0 else 3
-        for i in range(k):
-            a = z0 + inset + (z1 - z0 - 2 * inset) * i / k
-            deco(x0, x1, WALK + y, WALK + y + 0.032, a + 0.004, a + (z1 - z0 - 2 * inset) / k - 0.004, "timber_weathered", bevel=0.005)
-    for x in (x0 + 0.1, (x0 + x1) / 2, x1 - 0.1):
-        for z in (z0 + 0.06, z1 - 0.06):
-            deco(x - 0.04, x + 0.04, WALK, WALK + 0.46, z - 0.04, z + 0.04, "timber_weathered", bevel=0.006)
-        for z in (z0 + 0.34, z1 - 0.34):
-            deco(x - 0.035, x + 0.035, WALK + 0.49, WALK + 0.84, z - 0.035, z + 0.035, "timber_weathered", bevel=0.006)
-        deco(x - 0.03, x + 0.03, WALK + 0.3, WALK + 0.38, z0 + 0.06, z1 - 0.06, "timber_weathered", bevel=0.006)
-
-
 def shop_counter(x0, x1, z0, z1):
     """Marlow's counter: a thick worn top over drawers of shackles and nails."""
     blocker(x0, x1, WALK, WALK + 0.98, z0, z1, surface="wood")
@@ -251,10 +233,10 @@ def fallen_ceiling():
 
 def shop(b):
     n, s, e, w = (b.room[k] for k in "NSEW")
-    for room, a0, a1, cuts in ((n, -9.65, -1.1, [(-3.9, -1.9)]), (s, -9.65, -1.1, []), (w, 10.35, 23.65, [(14.9, 16.9)]), (e, 10.35, 23.65, [(13.4, 16.6)])):
+    for room, a0, a1, cuts in ((n, -9.65, -1.1, [(-4.3, -1.7)]), (s, -9.65, -1.1, []), (w, 10.35, 23.65, [(14.9, 17.5)]), (e, 10.35, 23.65, [(13.4, 16.6)])):
         for c0, c1 in _clear(a0, a1, cuts):
             room.box(c0, c1, WALK, WALK + 0.16, 0.0, 0.025, "timber_painted_navy", bevel=0.006, detail=False)
-    shop_counter(-8.3, -4.5, 19.5, 20.2)
+    shop_counter(-9.68, -5.0, 20.6, 21.3)
     # Behind it, the wall of pigeonholes over a run of deep drawers.
     s.solid(-9.3, -4.6, WALK, WALK + 0.86, 0.02, 0.45, "timber_painted_navy", "wood")
     drawers(s, -9.25, -4.65, WALK + 0.06, WALK + 0.82, 0.45, 9, 3, look="timber_painted_navy")
@@ -262,9 +244,8 @@ def shop(b):
     pigeonholes(s, -9.25, -4.65, WALK + 1.05, WALK + 2.5, 12, 5, d=0.3, seed=9, look="timber_painted_navy")
     rack(e, 17.3, 20.6, 3, 5, seed=2)
     reels(w, 11.1, 13.7)
-    stand(-7.4, -4.9, 12.2, 13.2)
-    pegs(n, -8.9, -4.6, 2.05, 9, look="timber_painted_navy")
-    pegs(w, 17.4, 19.2, 2.0, 5, look="timber_painted_navy")
+    pegs(n, -8.9, -4.8, 2.05, 9, look="timber_painted_navy")
+    pegs(w, 17.75, 19.3, 2.0, 5, look="timber_painted_navy")
     fallen_ceiling()
     for x, z, drop, energy in ((-6.4, 18.6, 0.7, 1.6), (-3.2, 13.0, 0.7, 1.4), (-8.0, 14.4, 0.7, 1.4)):
         pendant(x, z, CEILING, drop=drop, energy=energy, shade="paint_navy")

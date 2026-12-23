@@ -395,7 +395,8 @@ def _mesh():
     for rock in ROCKS:
         rock.mesh()
     # The broken end of the west wall, where the slope begins.
-    for a0, a1, top, b0, b1 in ((-7.95, -7.12, -0.34, -2.02, -1.7), (-7.92, -7.3, -0.12, -1.95, -1.76)):
+    for a0, a1, top, b0, b1 in ((-7.95, -7.12, -0.34, FALL[0] - 0.35, FALL[0]), (-7.92, -7.3, -0.12, FALL[0] - 0.3, FALL[0] - 0.08),
+                                (-7.95, -7.12, -0.3, 1.2, 1.5)):
         deco(a0, a1, DOCK - 0.1, top, b0, b1, "concrete_wall", bevel=0.04)
 
 
@@ -542,57 +543,55 @@ def relief(x, z, h):
     return out
 
 
-# --- The west side of the dock: bedrock, and the wall that fell in -----------------------
-def _bed(x, z, cx, cz, top, rx0, rx1, rz0, rz1, turn, seed):
-    """One bed of rock: a tilted slab with a broken outline and steep edges."""
-    c, s = math.cos(turn), math.sin(turn)
-    dx, dz = (x - cx) * c - (z - cz) * s, (x - cx) * s + (z - cz) * c
-    a = math.atan2(dz, dx)
-    q = math.hypot(dx / (rx0 if dx < 0 else rx1), dz / (rz0 if dz < 0 else rz1))
-    q += 0.34 * (_noise(2.2 * math.cos(a) + seed, 2.2 * math.sin(a), seed) - 0.5)
-    return (top + 0.09 * dx - 0.05 * dz) * min(1.0, max(0.0, (1.0 - q) / 0.24)) if q < 1.0 else -9.0
+# --- The west side of the dock: a way up to the trawler, and the wall that fell in --------
+# A tongue of bedrock the yard filled and rolled for a road up to the trawler's
+# deck, between the crane's legs: toe, head, the head's height, the middle line,
+# and half the width that is level across.
+WAY = (-12.7, -6.5, 2.3, -1.35, 1.5)
+FALL = (-9.3, -4.0)  # north of it the dock's wall fell in: a slope to walk down
 
 
-# The outcrop, from its foot in the south-west up to the crown beside the
-# trawler's bow: beds that lie on one another, each a step of 0.4 m or so.
-BEDS = [
-    (-7.9, -10.5, 0.34, 3.4, 3.0, 2.55, 2.82, 0.3, 1.0),
-    (-7.3, -10.8, 0.78, 2.85, 2.4, 2.46, 2.2, 0.1, 2.0),
-    (-6.8, -10.8, 1.2, 2.21, 1.8, 2.12, 1.74, 0.45, 3.0),
-    (-6.5, -10.8, 1.66, 1.75, 1.35, 1.7, 1.33, 0.2, 4.0),
-    (-6.3, -10.6, 2.16, 1.15, 1.0, 1.27, 0.91, 0.5, 5.0),
-]
+def _way(x, z):
+    """The road's height, its flanks falling away steep; -9 outside it."""
+    x0, x1, top, mid, half = WAY
+    if x < x0 - 0.3 or x > x1 + 0.35:
+        return -9.0
+    t = min(1.0, max(0.0, (x - x0) / (x1 - x0 - 0.5)))
+    h = top * t
+    # Broad at the toe, with banks that steepen towards the crane's legs.
+    out = abs(z - mid) - half - 0.85 * (1.0 - t) - 0.4 * (_noise(x * 0.9, z * 0.3 + (5.0 if z > mid else 0.0), 23.0) - 0.5)
+    return h if out <= 0 else h - out * (1.6 + 2.2 * t)
 
 
 def _west(x, z):
-    """The outcrop, and south of it the slope of the collapsed dock wall."""
-    crown = max(_bed(x, z, *bed) for bed in BEDS)
-    in_dock = x > -7.5 and z > -12.5
-    if in_dock and z > -8.3:
-        t = min(1.0, max(0.0, (x + 7.8) / 2.9))
-        ground = min(0.0, DOCK * t + 0.5 * (_noise(x * 0.8, z * 0.8, 23.0) - 0.4) * math.sin(PI * t))
-        if z > -2.3:
-            ground = DOCK
-    else:
-        ground = DOCK if in_dock and x > -5.3 else STREET
-    return max(ground, crown if crown > 0.05 else -9.0)
+    """The way up, and north of it the slope of the collapsed dock wall."""
+    in_dock = x > BASIN[0] and z > BASIN[2]
+    ground = STREET
+    if in_dock:
+        ground = DOCK
+    z0, z1 = FALL
+    if z0 < z < z1:
+        t = min(1.0, max(0.0, (x + 8.1) / 3.3))
+        ground = min(0.0, DOCK * t + 0.35 * (_noise(x * 0.8, z * 0.8, 23.0) - 0.4) * math.sin(PI * t))
+    return max(ground, _way(x, z))
 
 
 def _west_edge(x, z, h):
-    """Above zero is bedrock: the beds' own outline, not the facets', ragged
-    where the concrete breaks off against it, and the steep of the slope."""
-    beds = max(_bed(x, z, *bed) for bed in BEDS)
-    rock = beds + 0.3 * _noise(x * 2.3, z * 2.3, 33.0) + 0.1 * _noise(x * 7.0, z * 7.0, 34.0) - 0.22
-    slope = min(h - DOCK - 0.1, abs(h - STREET) - 0.01, 0.9 * _noise(x, z, 31.0) - 8.0 - z)
-    return max(min(rock, 2.0 * (h + 0.05)), h - 0.35, slope)
+    """Above zero is bedrock: the flanks of the way up and here and there its
+    middle, and the steep of the slope."""
+    x0, x1, _top, mid, half = WAY
+    way = _way(x, z)
+    up = min(way + 0.02, abs(z - mid) - half - 0.85 * (x1 - x) / (x1 - x0) + 0.35 + 0.9 * (_noise(x * 1.3, z * 1.3, 33.0) - 0.4) + 0.12 * _noise(x * 7.0, z * 7.0, 34.0))
+    slope = min(h - DOCK - 0.1, abs(h - STREET) - 0.01, 1.3 * _noise(x, z, 31.0) - 0.75) if z < FALL[1] else -1.0
+    return max(up, slope) if h > DOCK + 0.02 else -1.0
 
 
 def _west_kind(x, z, h):
-    return "slipway_concrete" if h > -0.01 or h < DOCK + 0.01 else "rock_rubble"
+    return "slipway_concrete" if h <= DOCK + 0.01 or abs(h) < 0.01 else "rock_rubble"
 
 
 ROCK = "rock_shore"
-ROCKS = [Rock((-12.6, -4.2, -14.4, -1.8), 0.6, _west, _west_kind, _west_edge)]
+ROCKS = [Rock((-13.2, -4.2, -9.3, 1.2), 0.5, _west, _west_kind, _west_edge)]
 
 
 def _edges():

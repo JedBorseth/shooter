@@ -243,9 +243,9 @@ WL0, WL1 = 2.16, 2.32  # the white boot-top band
 STERN = 7.1
 BEAM = 2.4
 # Where the bulwark stops for the two gangways: side, z0, z1.
-GAPS = ((-1, -6.9, -5.3), (1, 5.25, 6.94))
+GAPS = ((-1, -4.5, -2.0), (1, -3.3, -0.8))
 # Freeing ports along the deck edge.
-PORTS = [(s, z, z + 0.52) for s in (-1, 1) for z in (-3.9, -2.2, -0.5, 1.2, 2.9)] + [(-1, 5.4, 5.92)]
+PORTS = [(s, z, z + 0.52) for s in (-1, 1) for z in (-5.2, -0.5, 1.2, 2.9, 5.4)]
 
 
 def stem(y):
@@ -255,7 +255,7 @@ def stem(y):
 
 def rail(z):
     """The bulwark's top: a sheer rising to the bow."""
-    return 4.5 + 0.34 * step(-1.5, -7.6, z) ** 1.4 + 0.05 * step(4.0, 7.1, z)
+    return 4.5 + 0.1 * step(-1.5, -7.6, z) ** 1.4 + 0.05 * step(4.0, 7.1, z)
 
 
 def under(z):
@@ -1065,99 +1065,64 @@ def _bitts(k: Kit, x, z, along="z"):
 
 def _deck_gear(b: Model, k: Kit):
     y = MAIN
-    # The fish hatch: a welded coaming, boards, a tarpaulin wedged down one end.
+    # The fish hatch, its coaming cut down to the deck: boards in a steel lip.
     x0, x1, z0, z1 = HATCH
-    for a in ((x0, x0 + 0.03, z0, z1), (x1 - 0.03, x1, z0, z1), (x0, x1, z0, z0 + 0.03), (x0, x1, z1 - 0.03, z1)):
-        k.box(a[0], a[1], y, y + 0.62, a[2], a[3], TEAL_CHALK, rust=0.55)
-    k.box(x0 - 0.05, x1 + 0.05, y + 0.56, y + 0.6, z0 - 0.05, z1 + 0.05, TEAL_CHALK, rust=0.7)
-    for i in range(7):
-        zz = z0 + (z1 - z0) * i / 6
-        for x, s in ((x0, -1), (x1, 1)):
-            k.hull([(x + s * o, yy, zz + dz) for dz in (-0.008, 0.008) for o, yy in ((0.0, y), (0.1, y), (0.05, y + 0.56),
-                                                                                  (0.0, y + 0.56))], TEAL_CHALK, rust=0.6)
+    lip, top = y + HATCH_H - 0.02, y + HATCH_H
+    for a in ((x0, x0 + 0.05, z0, z1), (x1 - 0.05, x1, z0, z1), (x0, x1, z0, z0 + 0.05), (x0, x1, z1 - 0.05, z1)):
+        k.box(a[0], a[1], y, top, a[2], a[3], TEAL_CHALK, rust=0.5)
     wood = Kit(k.b, WOOD, 4)
-    n = 9
+    n = 10
     rng = random.Random(5)
     for i in range(n):
-        a = z0 + (z1 - z0) * i / n + 0.006
-        e = z0 + (z1 - z0) * (i + 1) / n - 0.006
-        t = 0.66 + rng.uniform(-0.006, 0.01)
-        wood.box(x0 + 0.02, x1 - 0.02, y + 0.6, y + t, a, e, shade((1.0, 0.94, 0.86), rng.uniform(0.75, 1.0)), rust=0.0)
-    for x in (-0.45, 0.45):
-        k.box((x0 + x1) / 2 + x - 0.03, (x0 + x1) / 2 + x + 0.03, y + 0.66, y + 0.68, z0 - 0.02, z1 + 0.02, GREY, rust=0.8)
-    # The mast ahead of the hatch, its boom over it.
-    mx, mz, mt = 0.0, MAST_Z, 7.52
+        a = z0 + 0.05 + (z1 - z0 - 0.1) * i / n + 0.006
+        e = z0 + 0.05 + (z1 - z0 - 0.1) * (i + 1) / n - 0.006
+        wood.box(x0 + 0.05, x1 - 0.05, y, lip + rng.uniform(-0.006, 0.01), a, e, shade((1.0, 0.94, 0.86), rng.uniform(0.75, 1.0)), rust=0.0)
+    # The mast against the wheelhouse's front, its boom forward over the deck,
+    # topped up clear of heads.
+    mx, mz, mt = 0.0, MAST_Z, 7.9
     k.lathe("y", (mx, mz), [(y, 0.2), (y + 0.03, 0.2), (y + 0.031, 0.115), (y + 2.4, 0.1), (mt - 0.15, 0.075), (mt, 0.07)],
             shade(YELLOW, 0.95), rust=0.42, sides=14)
     k.box(mx - 0.7, mx + 0.7, y + 3.05, y + 3.11, mz - 0.05, mz + 0.05, YELLOW, rust=0.5)
     for s in (-1, 1):
         k.tube([(mx + s * 0.62, y + 3.05, mz), (mx + s * 0.09, y + 2.55, mz)], 0.022, YELLOW, sides=6, rust=0.6)
-        b.box(mx + s * 0.5 - 0.09, mx + s * 0.5 + 0.09, y + 2.86, y + 3.0, mz + 0.07, mz + 0.078, "light_lens", detail=True)
-        k.box(mx + s * 0.5 - 0.11, mx + s * 0.5 + 0.11, y + 2.84, y + 3.02, mz - 0.04, mz + 0.07, GREY, rust=0.4, detail=True)
+        b.box(mx + s * 0.5 - 0.09, mx + s * 0.5 + 0.09, y + 2.86, y + 3.0, mz - 0.078, mz - 0.07, "light_lens", detail=True)
+        k.box(mx + s * 0.5 - 0.11, mx + s * 0.5 + 0.11, y + 2.84, y + 3.02, mz - 0.07, mz + 0.04, GREY, rust=0.4, detail=True)
         # Shrouds to the bulwark, with their turnbuckles.
-        for dz in (-0.75, 0.7):
+        for dz in (-0.15, 1.1):
             w = breadth(mz + dz, 4.4) - 0.1
             foot, head = (s * w, 4.32, mz + dz), (s * 0.08, mt - 0.35, mz)
             k.tube([foot, head], 0.009, WIRE, sides=4, rust=0.5)
             m1 = tuple(a + (e - a) * 0.12 for a, e in zip(foot, head))
             k.tube([foot, m1], 0.02, GREY, sides=5, rust=0.7, detail=True)
     k.cyl("y", mt, mt + 0.07, (mx, mz), 0.05, (0.75, 0.72, 0.62), sides=8, rust=0.0, detail=True)
-    for i in range(12):
+    for i in range(13):
         yy = y + 0.45 + i * 0.27
         k.tube([(mx - 0.17, yy, mz - 0.1), (mx + 0.17, yy, mz - 0.1)], 0.011, YELLOW, sides=4, rust=0.7, detail=True)
-    heel, end = (mx, y + 1.95, mz + 0.13), (0.55, y + 3.15, 0.35)
+    heel, end = (mx, y + 2.45, mz - 0.13), (0.5, y + 4.3, -3.1)
     k.tube([heel, end], 0.06, YELLOW, sides=10, rust=0.45)
-    k.box(mx - 0.07, mx + 0.07, y + 1.8, y + 2.05, mz + 0.06, mz + 0.2, GREY, rust=0.7)
+    k.box(mx - 0.07, mx + 0.07, y + 2.3, y + 2.55, mz - 0.2, mz - 0.06, GREY, rust=0.7)
     k.tube([(end[0], end[1] + 0.04, end[2]), (mx, mt - 0.12, mz)], 0.011, WIRE, sides=4, rust=0.5)
-    hang = tuple(a + (e - a) * 0.62 for a, e in zip(heel, end))
+    hang = tuple(a + (e - a) * 0.9 for a, e in zip(heel, end))
     _chain(k, (hang[0], hang[1] - 0.05, hang[2]), (hang[0], hang[1] - 0.3, hang[2]))
     _block(k, hang[0], hang[1] - 0.28, hang[2], 0.12)
     k.tube([(hang[0], hang[1] - 0.6, hang[2]), (hang[0], hang[1] - 0.75, hang[2]), (hang[0] + 0.05, hang[1] - 0.82, hang[2]),
             (hang[0] + 0.08, hang[1] - 0.76, hang[2])], 0.016, GREY, sides=6, rust=0.6)
-    _gallows(k)
-    _winch(k)
+    _gantry(k)
     _net_drum(k)
     _windlass(k)
-    for x, z in ((-1.75, -3.35), (1.7, -4.55), (-1.72, 6.3), (1.95, 4.85)):
+    for x, z in ((-1.55, -5.0), (1.55, -5.0), (-1.72, 6.6), (1.95, 4.85)):
         _bitts(k, x * 0.97, z)
-    _coil(k, 1.35, y, -5.1, 0.24, 5, (0.5, 0.44, 0.3), 1)
-    _coil(k, -1.5, y, 6.5, 0.22, 4, (0.2, 0.36, 0.42), 2)
-    # Cowl vents either side of the mast.
-    for s in (-1, 1):
-        vx, vz = s * 0.62, mz - 0.1
-        k.cyl("y", y, y + 0.42, (vx, vz), 0.075, WHITE, sides=10, rust=0.5)
-        k.lathe("z", (vx, y + 0.5), [(vz + 0.1, 0.05), (vz + 0.05, 0.105), (vz - 0.08, 0.13), (vz - 0.16, 0.15)], WHITE, rust=0.4,
-                sides=12)
-        k.cyl("z", vz - 0.165, vz - 0.15, (vx, y + 0.5), 0.125, (0.03, 0.03, 0.03), sides=12, rust=0.2, detail=True)
-    # Fish boxes and a bucket left on deck against the bulwark.
-    for i, (x, z, c) in enumerate(((1.62, 0.1, (0.62, 0.3, 0.1)), (1.62, 0.1, (0.16, 0.3, 0.5)), (1.66, 0.85, (0.62, 0.3, 0.1)))):
-        yy = y + (0.24 if i == 1 else 0.0)
-        for a in ((-0.2, -0.18, -0.34, 0.34), (0.18, 0.2, -0.34, 0.34), (-0.2, 0.2, -0.34, -0.32), (-0.2, 0.2, 0.32, 0.34)):
-            k.box(x + a[0], x + a[1], yy, yy + 0.23, z + a[2], z + a[3], c, rust=0.0, dirt=0.7)
-        k.box(x - 0.2, x + 0.2, yy, yy + 0.02, z - 0.34, z + 0.34, shade(c, 0.6), rust=0.0, dirt=0.8)
+    _coil(k, -0.75, y, -5.75, 0.24, 5, (0.5, 0.44, 0.3), 1)
+    _coil(k, -1.5, y, 5.7, 0.22, 4, (0.2, 0.36, 0.42), 2)
 
 
-HATCH = (-0.85, 0.85, -3.45, -1.95)
-MAST_Z = -3.85
+HATCH = (-0.85, 0.85, -2.4, -0.6)
+HATCH_H = 0.16  # flush enough to walk over
+MAST_Z = 1.12
 
 
-def _gallows(k: Kit):
-    """The starboard gallows (an arch over the rail for the trawl door) and the
-    gantry over the stern, each with its hanging block."""
-    z0, z1, h = -1.75, -0.65, 2.5
-    pts = []
-    for z, yy in ((z0, 0.0), (z0 + 0.04, 1.7), (z0 + 0.16, 2.2), (z0 + 0.36, h), (z1 - 0.36, h), (z1 - 0.16, 2.2),
-                  (z1 - 0.04, 1.7), (z1, 0.0)):
-        pts.append((breadth(z, MAIN) - 0.2 + 0.2 * (yy / h) ** 2, MAIN + yy, z))
-    for a, e in zip(pts, pts[1:]):
-        k.beam(a, e, 0.13, 0.13, YELLOW, rust=0.55)
-    mid = pts[3]
-    zc = (z0 + z1) / 2
-    k.tube([(pts[5][0], pts[5][1], pts[5][2]), (breadth(0.35, 4.4) - 0.12, 4.45, 0.35)], 0.035, YELLOW, sides=8, rust=0.6)
-    for z in (z0, z1):
-        k.box(pts[0][0] - 0.16, pts[0][0] + 0.14, MAIN, MAIN + 0.025, z - 0.16, z + 0.16, GREY, rust=0.8)
-    _chain(k, (mid[0], MAIN + h - 0.06, zc), (mid[0], MAIN + h - 0.28, zc))
-    _block(k, mid[0], MAIN + h - 0.26, zc, 0.15, "x")
+def _gantry(k: Kit):
+    """The gantry over the stern, with its hanging blocks."""
     # The stern gantry: legs on the quarters, a round beam, two blocks, knees.
     zg, w = 7.0, breadth(7.0, MAIN) - 0.17
     top = MAIN + 2.55
@@ -1171,34 +1136,7 @@ def _gallows(k: Kit):
     k.tube([(-(w - 0.28), top, zg - 0.05), (w - 0.28, top, zg - 0.05)], 0.075, YELLOW, sides=10, rust=0.5)
 
 
-def _winch(k: Kit):
-    """The trawl winch athwart the deck: two wire drums between cheeks, the
-    gearcase, warping heads, brake bands and levers."""
-    y, z = MAIN, WINCH_Z
-    k.box(-0.95, 0.95, y, y + 0.08, z - 0.32, z + 0.32, GREY, rust=0.7)
-    k.cyl("x", -1.12, 1.12, (y + 0.45, z), 0.045, GREY, sides=8, rust=0.5)
-    for s in (-1, 1):
-        a, e = s * 0.24, s * 0.78
-        k.lathe("x", (y + 0.45, z), [(a, 0.34), (a + s * 0.02, 0.34), (a + s * 0.021, 0.23), (e - s * 0.021, 0.23),
-                                     (e - s * 0.02, 0.34), (e, 0.34)], TEAL_CHALK, rust=0.6, sides=18)
-        # The warp: turns of wire, one lay to a ridge.
-        prof = []
-        n = 9
-        for i in range(n):
-            c = a + (e - a) * (0.07 + 0.86 * i / (n - 1))
-            prof += [(c - s * 0.022, 0.262), (c, 0.285)]
-        k.lathe("x", (y + 0.45, z), prof, WIRE, rust=0.35, sides=14)
-        k.hull([(s * x, y + yy, z + dz) for x in (0.82, 0.88) for dz, yy in ((-0.28, 0.08), (0.28, 0.08), (0.1, 0.62), (-0.1, 0.62))],
-               TEAL_CHALK, rust=0.55)
-        k.lathe("x", (y + 0.45, z), [(s * 0.9, 0.13), (s * 0.98, 0.085), (s * 1.08, 0.085), (s * 1.14, 0.13)], GREY, rust=0.6,
-                sides=12)
-        k.tube([(s * 0.52, y + 0.08, z + 0.3), (s * 0.54, y + 0.86, z + 0.36)], 0.014, RUST, sides=5, rust=0.4, detail=True)
-        k.cyl("y", y + 0.84, y + 0.9, (s * 0.54, z + 0.36), 0.026, (0.5, 0.06, 0.05), sides=6, rust=0.0, detail=True)
-    k.box(-0.2, 0.2, y + 0.08, y + 0.78, z - 0.27, z + 0.27, TEAL_CHALK, bevel=0.05, rust=0.45)
-
-
-WINCH_Z = -0.75
-DRUM_Z = 0.62
+DRUM_Z = 6.15
 
 
 def _net_drum(k: Kit):
@@ -1284,14 +1222,13 @@ def _windlass(k: Kit):
 
 def _lower_rails(k: Kit):
     """A pipe rail over the bulwark round the bow, where the sheer is highest."""
+    a, e = -7.3, -4.7
     for side in (-1, 1):
-        a = -5.1 if side < 0 else -7.3
-        zs = [a + (-4.0 - a) * i / 10 for i in range(11)] if side > 0 else []
-        if zs:
-            pts = [(side * (breadth(z, rail(z)) - 0.02), rail(z) + 0.36, z) for z in zs]
-            k.tube([(pts[0][0], rail(a) + 0.03, a)] + pts + [(pts[-1][0], rail(-4.0) + 0.03, -3.98)], 0.018, WHITE, sides=6, rust=0.55)
-            for i in range(2, 10, 3):
-                k.tube([(pts[i][0], rail(zs[i]) + 0.03, zs[i]), pts[i]], 0.015, WHITE, sides=5, rust=0.6, detail=True)
+        zs = [a + (e - a) * i / 10 for i in range(11)]
+        pts = [(side * (breadth(z, rail(z)) - 0.02), rail(z) + 0.36, z) for z in zs]
+        k.tube([(pts[0][0], rail(a) + 0.03, a)] + pts + [(pts[-1][0], rail(e) + 0.03, e + 0.02)], 0.018, WHITE, sides=6, rust=0.55)
+        for i in range(2, 10, 3):
+            k.tube([(pts[i][0], rail(zs[i]) + 0.03, zs[i]), pts[i]], 0.015, WHITE, sides=5, rust=0.6, detail=True)
 
 
 @model

@@ -2,8 +2,8 @@
 
 West, Market Lane: old setts between the market's back and the net loft, a stone
 bank under a timber hoist bridge, nets and washing across it, the market's van.
-East, Freight Lane: patched asphalt under a corrugated conveyor on steel trestles,
-a heaved road slab, a big old forklift, pallets, the gate and a flatbed trailer.
+East, Freight Lane: patched asphalt under a corrugated conveyor hung between the walls,
+a shell hole, a big old forklift, pallets, the gate and a flatbed trailer.
 The two bridges also stop the trawler's deck looking down the lanes into the yards.
 """
 
@@ -16,7 +16,7 @@ from .containers import Local, _sheet
 from .fish_market import (
     BLUE, GREY, ICE, WHITE, YELLOW, bar, box_stack, fish_box, frustum, lamp_shade, lump, slab_of, vent,
 )
-from .kit import Face, rubble
+from .kit import Face
 from .plan import (
     COLLIDERS, OIL, PARTS, PI, RUST, STREET, band, blocker, clip, cyl, deco, light, oriented, road_paint, shaded, solid,
     stain, streak, tube,
@@ -82,8 +82,9 @@ class Rig(Local):
 
 # --- Vehicles -----------------------------------------------------------------------
 def van():
-    """The market's delivery van: ribbed sides, a snub nose, a tyre down."""
-    x, z, yaw = -24.0, -4.2, -0.3
+    """The market's delivery van, backed up to the loading bank: ribbed sides, a
+    snub nose, a tyre down."""
+    x, z, yaw = -22.9, -3.4, PI + 0.05
     oriented(x, z, 2.3, 1.0, yaw, STREET, 2.1)
     v = Rig(x, STREET, z, yaw + PI / 2)
     rng = random.Random(2)
@@ -286,7 +287,7 @@ def trailer():
 
 def forklift():
     """The cold store's heavy forklift, stopped with a crate still on its forks."""
-    x, z, yaw = 24.0, 0.4, -0.3
+    x, z, yaw = 31.4, 1.85, -0.04
     oriented(x, z, 2.3, 1.0, yaw, STREET, 2.1)
     v = Rig(x, STREET, z, yaw + PI / 2)
     # Counterweight, engine cover, frame.
@@ -387,7 +388,7 @@ def pallet(v, x, y, z, l, w, seed=0, turn=False, detail=False):
 
 # --- The west: Market Lane and the forecourt ----------------------------------------------
 def hoist_bridge():
-    """The net loft's hoist bridge: tarred boards on two joists, a pantile of slate,
+    """The net loft's hoist bridge: oxide-red boards on two joists, a pantile of slate,
     a pair of doors over the bank with the chain still hanging from its beam."""
     x0, x1, y0, y1, z0, z1 = -16.8, -15.05, 2.7, 5.2, -9.0, -2.0
     clip(x0, x1, y0, y1, z0, z1, "wood")
@@ -407,7 +408,7 @@ def hoist_bridge():
             q = rng.uniform(0.5, 1.0)
             if k % 11 != 7:
                 slab_of(face, [(a, lo), (a + w - 0.008, lo + rng.uniform(-0.02, 0.02)), (a + w - 0.008, y1), (a, y1)], 0.0, 0.028 + 0.012 * (k % 2),
-                        "timber_weathered", (0.42 * q, 0.38 * q, 0.34 * q), detail=False)
+                        "plaster_painted_light", (0.44 * (0.7 + 0.3 * q), 0.085 * (0.7 + 0.3 * q), 0.05 * (0.7 + 0.3 * q)), detail=False)
             a += w
         # Small blind lights, whitewashed inside.
         for c in ((-7.6, -6.4) if out < 0 else (-7.4, -5.6, -3.7)):
@@ -433,12 +434,14 @@ def hoist_bridge():
     chain((-17.72, 4.62, m + 0.06), (-17.72, 3.5, m + 0.06), r=0.006)
     chain((-17.72, 4.62, m - 0.06), (-17.72, 3.5, m - 0.06), r=0.006)
     # Joists and boards underneath, the bearings in the two walls.
+    for k in range(int((z1 - z0) / 0.2)):
+        deco(x0 + 0.07, x1 - 0.07, y0 - 0.025, y0 + 0.02, z0 + 0.2 * k, z0 + 0.2 * k + 0.19, "boards_bare")
     for x in (x0 + 0.25, x1 - 0.25):
         deco(x - 0.09, x + 0.09, y0 - 0.2, y0, z0, z1, "rust_heavy")
         deco(x - 0.02, x + 0.02, y0 - 0.2, y0, z0, z1, "rust_heavy")
         for z, s in ((z0, 1), (z1, -1)):
             deco(x - 0.2, x + 0.2, y0 - 0.42, y0 - 0.2, *sorted((z, z + s * 0.24)), "sandstone_trim", bevel=0.02)
-            bar((x, y0 - 0.95, z + s * 0.06), (x, y0 - 0.15, z + s * 0.85), 0.12, 0.14, "timber_tarred")
+            bar((x, y0 - 0.95, z + s * 0.06), (x, y0 - 0.15, z + s * 0.85), 0.12, 0.14, "boards_bare")
     # Roof: slate to each side of a ridge, a lead cap.
     mid, ridge = (x0 + x1) / 2, y1 + 0.62
     for s, x in ((-1, x0), (1, x1)):
@@ -471,10 +474,9 @@ def hook(x, y, z, look="rust_heavy"):
 
 
 def bank():
-    """The stone loading bank under the hoist, a step at its end."""
-    x0, x1, z0, z1, top = -20.6, -17.05, -3.1, -2.0, 0.9
+    """The stone loading bank under the hoist."""
+    x0, x1, z0, z1, top = -20.3, -17.05, -3.1, -2.0, 0.9
     clip(x0, x1, STREET, top, z0, z1, "concrete")
-    clip(x0 - 0.45, x0, STREET, 0.45, z0 + 0.1, z1, "concrete")
     rng = random.Random(4)
     for row, (y0, y1) in enumerate(((0.0, 0.36), (0.36, 0.68))):
         a = x0 - (0.3 if row else 0.0)
@@ -488,7 +490,6 @@ def bank():
     for k in range(n):
         a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n
         deco(a + 0.004, b - 0.004, 0.68, top + rng.uniform(-0.012, 0.0), z0 - 0.04, z1, "kerb_stone", bevel=0.025)
-    deco(x0 - 0.45, x0, 0.0, 0.45, z0 + 0.1, z1, "kerb_stone", bevel=0.03)
     for x in (-19.7, -18.2):  # an iron ring and a timber fender
         deco(x - 0.09, x + 0.09, 0.02, 0.8, z0 - 0.1, z0 + 0.03, "timber_tarred", bevel=0.02)
     tube([(-18.95 + 0.08 * math.cos(t), 0.5 + 0.08 * math.sin(t), z0 - 0.02) for t in [k * PI / 6 for k in range(13)]], 0.012, "rust_heavy", sides=5)
@@ -505,27 +506,27 @@ def bank():
 
 def plant_room():
     """The market's refrigeration plant, in a block shed against its back wall."""
-    x0, x1, z0, z1, top = -19.0, -17.0, -9.0, -6.5, 3.0
+    x0, x1, z0, z1, top = -19.0, -17.0, -9.0, -7.4, 3.0
     clip(x0, x1, STREET, top, z0, z1, "concrete")
     s, w, e = Face("x", z1, 1), Face("z", x0, -1), Face("z", x1, 1)
     tint = (0.78, 0.82, 0.70)
     v = Rig((x0 + x1) / 2, 0.0, (z0 + z1) / 2, 0.0)
-    v.block(-1.0, 1.0, 0.0, top - 0.12, -1.25, 1.25, tint, "blockwork_painted", detail=False)
+    v.block(-1.0, 1.0, 0.0, top - 0.12, -0.8, 0.8, tint, "blockwork_painted", detail=False)
     deco(x0 - 0.03, x1 + 0.03, STREET, 0.2, z0, z1 + 0.03, "concrete_wall", bevel=0.01)
     # A sheet roof falling to the lane, on timber, weighted with stones.
     PARTS.append({"kind": "hull", "look": "corrugated_rusty", "points": [(x, y + e, z) for x in (x0 - 0.18, x1 + 0.18) for y, z in ((top + 0.42, z0), (top - 0.08, z1 + 0.22)) for e in (0.0, 0.03)]})
     PARTS.append({"kind": "hull", "look": "blockwork_painted", "points": [(x, y, z) for x in (x0, x1) for y, z in ((top - 0.13, z0), (top + 0.4, z0), (top - 0.13, z1), (top - 0.04, z1))]})
     COLLIDERS.append(("convex", "metal", [(x, y, z) for x in (x0 - 0.1, x1 + 0.1) for y, z in ((top, z0), (top + 0.45, z0), (top, z1))]))
-    for x, z in ((-18.6, -8.2), (-17.5, -7.3), (-17.9, -8.5)):
-        frustum(x, z, top + 0.42 - 0.2 * (z + 9.0) + 0.0, top + 0.56 - 0.2 * (z + 9.0), 0.15, 0.09, "sandstone_trim", 7, True)
+    for x, z in ((-18.6, -8.2), (-17.5, -7.8), (-17.9, -8.5)):
+        frustum(x, z, top + 0.45 - 0.275 * (z + 9.0), top + 0.59 - 0.275 * (z + 9.0), 0.15, 0.09, "sandstone_trim", 7, True)
     # Louvred steel doors to the west, a fan in the lane side, pipes up the wall.
-    for a0, a1 in ((-8.45, -7.72), (-7.7, -6.97)):
+    for a0, a1 in ((-8.53, -8.03), (-8.01, -7.51)):
         w.box(a0, a1, 0.2, 2.3, -0.01, 0.045, "paint_green", bevel=0.008, detail=False)
-        vent(w, (a0 + a1) / 2, 1.5, 0.5, 0.6)
-        vent(w, (a0 + a1) / 2, 0.35, 0.5, 0.3)
-        w.tube([(a1 - 0.1 if a1 < -7.5 else a0 + 0.1, 1.0, 0.07), (a1 - 0.1 if a1 < -7.5 else a0 + 0.1, 1.25, 0.07)], 0.014, "steel_galv")
-    w.box(-7.95, -7.5, 2.36, 2.62, 0.0, 0.012, "paint_yellow")
-    w.text("DANGER 415 V", -7.71, 2.44, 0.012, 0.1, "paint_black", depth=0.002, detail=True)
+        vent(w, (a0 + a1) / 2, 1.5, 0.34, 0.6)
+        vent(w, (a0 + a1) / 2, 0.35, 0.34, 0.3)
+        w.tube([(a1 - 0.1 if a1 < -7.8 else a0 + 0.1, 1.0, 0.07), (a1 - 0.1 if a1 < -7.8 else a0 + 0.1, 1.25, 0.07)], 0.014, "steel_galv")
+    w.box(-8.25, -7.8, 2.36, 2.62, 0.0, 0.012, "paint_yellow")
+    w.text("DANGER 415 V", -8.02, 2.44, 0.012, 0.1, "paint_black", depth=0.002, detail=True)
     s.box(-18.55, -17.45, 1.0, 2.1, 0.0, 0.16, "steel_galv", bevel=0.02, detail=False)
     for r in (0.12, 0.24, 0.36, 0.45):
         s.tube([(-18.0 + r * math.cos(t), 1.55 + r * math.sin(t), 0.19) for t in [k * PI / 8 for k in range(17)]], 0.006, "steel_galv", sides=4)
@@ -540,12 +541,12 @@ def plant_room():
     band((x0, z0), (x0, z1), -PI / 2, 0.2, 0.7, "blockwork_painted", False, color=(0.42, 0.58, 0.3), w=0.7, seed=6)
     for k, a in enumerate((-8.72, -8.6)):
         w.tube([(a, 2.6, 0.0), (a, 2.6, 0.1 + k * 0.02), (a, 4.4 + k * 0.1, 0.1 + k * 0.02)], 0.03, "rust_heavy" if k else "render_white", sides=8)
-    e.tube([(-7.0, 0.2, 0.06), (-7.0, 2.8, 0.06)], 0.03, "steel_galv", sides=8)
+    e.tube([(-7.75, 0.2, 0.06), (-7.75, 2.8, 0.06)], 0.03, "steel_galv", sides=8)
 
 
 def lean_to():
     """The porters' lean-to against the market's back: posts, rafters, old sheet."""
-    x0, x1, z0, z1 = -33.3, -28.5, -9.0, -6.75
+    x0, x1, z0, z1 = -33.3, -29.5, -9.0, -6.75
     hi, lo = 3.45, 2.75
     at = lambda z: hi + (lo - hi) * (z - z0) / (z1 - z0)  # noqa: E731
     for x in (x0 + 0.15, x1 - 0.15):
@@ -575,12 +576,11 @@ def lean_to():
     COLLIDERS.append(("convex", "metal", [(x, y + e, z) for x in (x0, x1) for y, z in ((hi, z0), (lo, z1)) for e in (0.0, 0.05)]))
     deco(x0 - 0.1, x1 + 0.1, hi - 0.0, hi + 0.1, z0 - 0.0, z0 + 0.05, "steel_galv")
     # The boxes it was built for.
-    blocker(-31.5, -30.0, STREET, 1.1, -8.5, -6.8, surface="wood")
-    v = Rig(-30.75, STREET, -7.65, 0.0)
-    pallet(v, 0.0, 0.0, 0.0, 1.5, 1.7, 3)
+    blocker(-31.5, -30.0, STREET, 1.1, -8.9, -8.05, surface="wood")
+    v = Rig(-30.75, STREET, -8.47, 0.0)
+    pallet(v, 0.0, 0.0, 0.0, 1.5, 0.85, 3)
     for i in range(3):
-        for j in range(2):
-            box_stack(-31.24 + i * 0.49, -8.07 + j * 0.84, 0.14, (5, 5, 4, 5, 4, 5)[i * 2 + j], PI / 2, (BLUE, WHITE, YELLOW, BLUE), seed=i * 3 + j, fill=ICE if i == 1 else None)
+        box_stack(-31.24 + i * 0.49, -8.47, 0.14, (5, 4, 5)[i], PI / 2, (BLUE, WHITE, YELLOW, BLUE), seed=i * 3, fill=ICE if i == 1 else None)
     # A kerb where the setts end at the forecourt.
     deco(-35.0, -33.0, -0.05, 0.012, -5.08, -4.92, "kerb_stone", detail=False)
     # A bench along the wall with a gutting board and a tap over it.
@@ -597,7 +597,7 @@ def lean_to():
 def creels(x0, z0, nx, nz, ny):
     """Lobster creels stacked by the net loft: laths, hoops, tarred netting."""
     rng = random.Random(31)
-    lx, lz, h = 1.7 / nx, 1.5 / nz, 0.37
+    lx, lz, h = 0.425, 0.75, 0.37
     for i in range(nx):
         for j in range(nz):
             for k in range(ny):
@@ -678,7 +678,7 @@ def setts_dressing():
 
 # --- The east: Freight Lane and the gate -------------------------------------------------------
 def conveyor_bridge():
-    """The cold store's conveyor to the boat shed: sheeted, on lattice trestles,
+    """The cold store's conveyor to the boat shed: sheeted, borne by the two walls,
     its return belt showing underneath."""
     x0, x1, y0, y1, z0, z1 = 15.1, 17.0, 2.7, 5.2, -4.0, 3.0
     clip(x0, x1, y0, y1, z0, z1, "metal")
@@ -727,58 +727,28 @@ def conveyor_bridge():
         tube([(mid - 0.56, y0 - 0.1, z), (mid + 0.56, y0 - 0.1, z)], 0.045, "steel_galv", sides=8)
         for s in (-1, 1):
             deco(mid + s * 0.6 - 0.02, mid + s * 0.6 + 0.02, y0 - 0.17, y0 + 0.05, z - 0.05, z + 0.05, "rust_heavy", detail=True)
-    for k in range(4):  # spilled ice melt and a rag of belt
+    for k in range(4):  # cross-members
         z = -2.7 + k * 1.5
         bar((x0 + 0.1, y0 - 0.02, z), (x1 - 0.1, y0 - 0.02, z), 0.08, 0.1, frame)
-    PARTS.append({"kind": "hull", "look": "rubber", "points": [(mid + dx, y0 - 0.05 - e, 1.6 + 0.06 * e + g) for dx in (-0.4, -0.1) for e in (0.0, 0.4) for g in (0.0, 0.012)]})
-    # Trestles: two legs a side, laced, on concrete pads.
-    for z in (z0 + 0.3, z1 - 0.3):
+    # Its bearings: a padstone in each wall, a raking strut under each girder.
+    for z, out in ((z0, 1), (z1, -1)):
         for x in (x0 + 0.2, x1 - 0.2):
-            deco(x - 0.09, x + 0.09, 0.2, y0, z - 0.02, z + 0.02, frame)
-            for s in (-1, 1):
-                deco(x + s * 0.09 - 0.012, x + s * 0.09 + 0.012, 0.2, y0, z - 0.09, z + 0.09, frame)
-            deco(x - 0.22, x + 0.22, STREET, 0.2, z - 0.2, z + 0.2, "concrete_wall", bevel=0.03)
-            clip(x - 0.12, x + 0.12, STREET, y0, z - 0.1, z + 0.1, "metal")
-        for p, q in ((0.35, 1.45), (1.45, 0.35), (1.5, 2.6), (2.6, 1.5)):
-            bar((x0 + 0.2, p, z), (x1 - 0.2, q, z), 0.045, 0.045, frame)
-        deco(x0 + 0.2, x1 - 0.2, 1.43, 1.52, z - 0.03, z + 0.03, frame)
-        for k in range(3):
-            deco(x1 - 0.3, x1 - 0.1, 0.22 + k * 0.3, 0.37 + k * 0.3, z - 0.095, z + 0.095, "paint_yellow", detail=True) if k % 2 == 0 else None
+            deco(x - 0.2, x + 0.2, y0 - 0.32, y0 - 0.06, *sorted((z, z + out * 0.3)), "concrete_wall", bevel=0.02)
+            bar((x, y0 - 0.75, z + out * 0.05), (x, y0 - 0.06, z + out * 0.75), 0.1, 0.1, frame)
+            deco(x - 0.12, x + 0.12, y0 - 0.95, y0 - 0.6, *sorted((z, z + out * 0.05)), frame)
     # A strip light under it.
     deco(mid + 0.66, mid + 0.76, y0 - 0.12, y0 - 0.04, -1.2, 0.3, "steel_galv")
     deco(mid + 0.67, mid + 0.75, y0 - 0.15, y0 - 0.12, -1.15, 0.25, "diffuser_lit", detail=True)
     light(mid + 0.7, y0 - 0.25, -0.45, 1.5, (0.90, 0.96, 1.0), 7.5, kind="spot", angle=68.0, size=0.5)
 
 
-def heaved_slab():
-    """A road plate the shell lifted at the crater's lip: you walk up it from the
-    boat shed's side and look down into the hole."""
-    x0, x1, z0, z1, h = 19.25, 21.0, -0.75, 1.75, 0.76  # high at z0
-    COLLIDERS.append(("convex", "concrete", [(x, y, z) for x in (x0, x1) for z, y in ((z1, 0.0), (z0, 0.0), (z0, h), (z1, 0.02))]))
-    up = lambda z: h * (z1 - z) / (z1 - z0)  # noqa: E731
-    edge = [(x0, z1), (x1 - 0.04, z1), (x1, 0.5), (x1 - 0.1, z0 + 0.15), (x1 - 0.55, z0), (x0 + 0.75, z0 + 0.2), (x0 + 0.3, z0 + 0.02), (x0 + 0.03, z0 + 0.12)]
-    top = [(x, up(z) + 0.012, z) for x, z in edge]
-    low = [(x, max(-0.05, up(z) - 0.2), z) for x, z in edge]
-    n = len(edge)
-    lump(top + low, [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [((i + 1) % n, i, i + n, (i + 1) % n + n) for i in range(n)], "quay_concrete", (1.0, 1.0, 1.0))
-    PARTS.append({"kind": "hull", "look": "crater_rubble", "points": [(x, y, z) for x, z in ((x0 + 0.1, 0.9), (x1 - 0.12, 0.9), (x1 - 0.3, z0 + 0.3), (x0 + 0.2, z0 + 0.32))
-                                                                      for y in (-0.05, up(z) - 0.17)]})
-    rng = random.Random(3)
-    for k in range(6):
-        x = x0 + 0.25 + k * 0.25
-        l = rng.uniform(0.2, 0.5)
-        tube([(x, up(z0 + 0.3) - 0.1, z0 + 0.35), (x, up(z0) - 0.08, z0), (x + rng.uniform(-0.12, 0.12), up(z0) - 0.05 + rng.uniform(-0.2, 0.12), z0 - l * 0.7)], 0.009, "rust_heavy", sides=5)
-    rubble(20.1, z0 - 0.22, 0.4, 0.16, look="concrete_wall", seed=6, chunks=16, collide=False)
-    rubble(x1 + 0.12, 0.2, 0.32, 0.12, look="concrete_wall", seed=7, chunks=10, collide=False)
-
-
 def pallets():
-    """Pallets stacked at the shed's corner, higher than a man can see over."""
-    blocker(29.6, 31.6, STREET, 2.3, 0.7, 2.7, surface="wood")
+    """Pallets stacked under the conveyor against the shed, higher than a man can see over."""
+    blocker(15.05, 17.05, STREET, 2.2, 0.75, 2.95, surface="wood")
     rng = random.Random(22)
-    for i, x in enumerate((30.1, 31.1)):
-        for j, z in enumerate((1.2, 2.2)):
-            for k in range((17, 16, 15, 17)[i * 2 + j]):
+    for i, x in enumerate((15.55, 16.55)):
+        for j, z in enumerate((1.27, 2.4)):
+            for k in range((16, 16, 15, 16)[i * 2 + j]):
                 v = Rig(x + rng.uniform(-0.02, 0.02), k * 0.137, z + rng.uniform(-0.02, 0.02), rng.uniform(-0.03, 0.03))
                 pallet(v, 0.0, 0.0, 0.0, 0.98, 0.98, i * 100 + j * 50 + k, turn=rng.random() < 0.3)
 
@@ -786,8 +756,8 @@ def pallets():
 def crated_engine():
     """A marine engine in its shipping crate, dropped off a lorry and never collected:
     boards off one corner show the block inside."""
-    blocker(34.2, 37.6, STREET, 2.3, -10.8, -9.0, surface="wood")
-    v = Rig(35.9, STREET, -9.9, PI / 2)  # z runs east
+    blocker(39.15, 40.95, STREET, 2.3, -12.3, -8.9, surface="wood")
+    v = Rig(40.05, STREET, -10.6, PI)  # z runs north, the open corner toward the road
     for x in (-0.7, 0.62):
         v.block(x, x + 0.14, 0.0, 0.16, -1.68, 1.68, (0.8, 0.7, 0.55), "timber_weathered", detail=False)
     v.block(-0.86, 0.86, 0.16, 0.26, -1.66, 1.66, (0.9, 0.82, 0.68), "timber_weathered", detail=False)
@@ -836,7 +806,7 @@ def crated_engine():
 
 def cradles():
     """Boat cradles stacked on their sides' bearers, sails and covers stowed between."""
-    x0, x1, z0, z1 = 34.2, 35.9, 6.0, 8.6
+    x0, x1, z0, z1 = 34.1, 35.8, 3.3, 5.9
     blocker(x0, x1, STREET, 2.2, z0, z1, surface="wood")
     rng = random.Random(9)
     v = Rig((x0 + x1) / 2, STREET, (z0 + z1) / 2, 0.0)
@@ -917,14 +887,14 @@ def road_marks():
         x = 21.8 if z < 0 else 21.6
         while x < 33.4:
             l = rng.uniform(0.5, 1.6)
-            if rng.random() < 0.72 and not (z > 0 and 28.8 < x < 32):
+            if rng.random() < 0.72 and not (z > 0 and 28.9 < x < 34.0):
                 road_paint(x, min(33.6, x + l), z - 0.05, z + 0.05, "paint_cream")
             x += l + rng.uniform(0.02, 0.35)
-    for k in range(9):  # keep clear: hatching between the trestles
+    for k in range(5):  # keep clear: hatching under the bridge
         a = -2.9 + k * 0.66
         PARTS.append({"kind": "hull", "look": "paint_yellow", "points": [(x, y, z) for x, z in ((15.25, a), (15.25, a + 0.12), (16.85, a + 0.72), (16.85, a + 0.6)) for y in (0.0, 0.004)]})
     track(curve((40.0, 3.4), (36.5, 1.6), (32.0, -0.9), (27.0, -1.4), (23.0, -3.0), (17.5, -1.2)), gauge=1.7)
-    track(curve((36.6, 4.6), (36.2, -1.0), (34.6, -2.6), (29.5, -2.4), (26.4, -0.3)), gauge=1.15, width=0.26)
+    track(curve((36.6, 4.6), (36.2, -1.0), (34.6, -2.6), (35.3, 1.0), (33.6, 1.8)), gauge=1.15, width=0.26)
     track(curve((-34.0, 12.0), (-36.4, 6.0), (-36.0, 0.5), (-32.5, -4.6), (-26.4, -5.0)), gauge=1.55, width=0.22, w=0.16)
     stain(28.9, -2.7, 0.8, "asphalt_worn", False, color=OIL, w=0.35, seed=7)
     stain(38.0, 1.8, 1.0, "asphalt_worn", False, color=OIL, w=0.3, seed=8)
@@ -932,19 +902,16 @@ def road_marks():
 
 def furniture():
     """What stands under the dressing (dressing_lanes.tscn)."""
-    blocker(-29.35, -28.7, STREET, 1.3, -8.95, -8.35)  # hand truck
     blocker(-20.4, -19.15, STREET, 0.9, -8.95, -8.35)  # bin and gas bottle
     blocker(-19.2, -18.3, 0.9, 1.3, -2.6, -2.1, surface="wood")  # chest on the bank
-    blocker(27.9, 29.15, STREET, 0.9, 2.35, 3.0)  # bin and bag
-    blocker(25.7, 27.45, STREET, 0.9, 2.35, 3.0)  # drums
 
 
 def build():
     furniture()
     lorry()
     van()
-    blocker(-35.0, -33.3, STREET, 1.1, 9.0, 10.5, surface="wood")
-    creels(-35.0, 9.0, 4, 2, 3)
+    blocker(-33.95, -33.1, STREET, 1.1, 10.2, 11.7, surface="wood")
+    creels(-33.95, 10.2, 2, 2, 3)
     plant_room()
     lean_to()
     bank()
@@ -957,6 +924,5 @@ def build():
     cradles()
     pallets()
     conveyor_bridge()
-    heaved_slab()
     gate()
     road_marks()

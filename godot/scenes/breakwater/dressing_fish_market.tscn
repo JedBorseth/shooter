@@ -51,8 +51,6 @@
 [ext_resource type="Texture2D" uid="uid://betg883p1or21" path="res://assets/textures/decals/fish_box_marks_orm.png" id="48_mpldt"]
 [ext_resource type="Texture2D" uid="uid://brag5140wnr3k" path="res://assets/textures/decals/shrapnel_sweep_albedo.png" id="49_flrp6"]
 [ext_resource type="Texture2D" uid="uid://cbgf7w67bsxue" path="res://assets/textures/decals/shrapnel_sweep_normal.png" id="50_g6fcb"]
-[ext_resource type="Texture2D" uid="uid://1sky8wi18fnx" path="res://assets/textures/decals/poster_dance_albedo.png" id="51_72cyk"]
-[ext_resource type="Texture2D" uid="uid://dfjk7cj2jne68" path="res://assets/textures/decals/poster_dance_normal.png" id="52_vfopu"]
 [ext_resource type="Texture2D" uid="uid://d132nv8qveolw" path="res://assets/textures/decals/algae_run_downpipe_albedo.png" id="53_ja4x1"]
 [ext_resource type="Texture2D" uid="uid://dctllrvrlxl2" path="res://assets/textures/decals/rising_damp_mossy_albedo.png" id="54_w2wj4"]
 [ext_resource type="Texture2D" uid="uid://b1utnptcf2p57" path="res://assets/textures/decals/spall_brick_albedo.png" id="55_73ttf"]
@@ -104,12 +102,6 @@ transform = Transform3D(-0.8660254, 0, 0.50000006, 0, 1, 0, -0.50000006, 0, -0.8
 
 [node name="trash_can" type="Node3D" parent="." unique_id=1149705756 instance=ExtResource("12_aaran")]
 transform = Transform3D(-0.9848077, 0, 0.1736483, 0, 1, 0, -0.1736483, 0, -0.9848077, -23.87, 0.14583492, -9.72)
-
-[node name="wooden_bucket2" type="Node3D" parent="." unique_id=882835159 instance=ExtResource("7_x1e51")]
-transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, -27.25, 0.14588928, -17.2)
-
-[node name="wet_floor_sign" type="Node3D" parent="." unique_id=465868584 instance=ExtResource("13_yq5mw")]
-transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50000006, -26.75, 0.14267874, -15.2)
 
 [node name="buddleia_small" type="Node3D" parent="." unique_id=69913875 instance=ExtResource("14_mhpng")]
 transform = Transform3D(0.57850885, 0, 0.68943995, 0, 0.9, 0, -0.68943995, 0, 0.57850885, -34, 0.39563608, -24.95)
@@ -166,10 +158,7 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -15.
 transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, -16.2, 0.15002632, -17.6)
 
 [node name="wooden_barrel2" type="Node3D" parent="." unique_id=1696008057 instance=ExtResource("11_ik8oa")]
-transform = Transform3D(-0.9848077, 0, 0.1736483, 0, 1, 0, -0.1736483, 0, -0.9848077, -25.8, 2.6226044e-05, -26.42)
-
-[node name="wooden_barrel3" type="Node3D" parent="." unique_id=576723849 instance=ExtResource("11_ik8oa")]
-transform = Transform3D(-0.34202012, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, -0.34202012, -25, 2.6226044e-05, -26.48)
+transform = Transform3D(-0.9848077, 0, 0.1736483, 0, 1, 0, -0.1736483, 0, -0.9848077, -27.95, 2.6226044e-05, -26.48)
 
 [node name="rope_chest" type="Node3D" parent="." unique_id=943902192 instance=ExtResource("26_2tftk")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -22.6, 2.6226044e-05, -26.470016)
@@ -244,7 +233,7 @@ transform = Transform3D(-2.6226834e-08, 0, 0.6, 0, 0.6, 0, -0.6, 0, -2.6226834e-
 transform = Transform3D(0.49999997, 0, 0.86602545, 0, 1, 0, -0.86602545, 0, 0.49999997, -14.64, 4.7683716e-07, -23.2)
 
 [node name="moss_patch_b3" type="Node3D" parent="." unique_id=1307242845 instance=ExtResource("19_risjf")]
-transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, -12.464993, 4.7683716e-07, -20.4)
+transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, -13.35, 4.7683716e-07, -20.4)
 
 [node name="moss_patch_b4" type="Node3D" parent="." unique_id=4657495 instance=ExtResource("19_risjf")]
 transform = Transform3D(-0.8660254, 0, -0.50000006, 0, 1, 0, 0.50000006, 0, -0.8660254, -14.64, 4.7683716e-07, -18)
@@ -253,7 +242,7 @@ transform = Transform3D(-0.8660254, 0, -0.50000006, 0, 1, 0, 0.50000006, 0, -0.8
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.740001, 0.099258855, -25.5)
 
 [node name="grass_tuft_a2" type="Node3D" parent="." unique_id=274496792 instance=ExtResource("29_k7clm")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -12.694993, 4.7683716e-07, -20.8)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -13.45, 4.7683716e-07, -20.8)
 
 [node name="buddleia_small2" type="Node3D" parent="." unique_id=427231387 instance=ExtResource("14_mhpng")]
 transform = Transform3D(-0.8, 0, -6.9938224e-08, 0, 0.8, 0, 6.9938224e-08, 0, -0.8, -34.5, 6.3050356, -26.05)
@@ -335,17 +324,6 @@ transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -34.65, 3, -22.6)
 size = Vector3(2.2, 0.25, 1.478125)
 texture_albedo = ExtResource("49_flrp6")
 texture_normal = ExtResource("50_g6fcb")
-normal_fade = 0.4
-distance_fade_enabled = true
-distance_fade_begin = 28.0
-distance_fade_length = 6.0
-cull_mask = 1
-
-[node name="poster_dance" type="Decal" parent="." unique_id=1609458014]
-transform = Transform3D(-0.99939084, 0, 0.034899496, -0.034899496, 0, -0.99939084, 0, -1, 0, -25.2, 1.75, -25.900017)
-size = Vector3(0.62, 0.25, 0.8621875)
-texture_albedo = ExtResource("51_72cyk")
-texture_normal = ExtResource("52_vfopu")
 normal_fade = 0.4
 distance_fade_enabled = true
 distance_fade_begin = 28.0
