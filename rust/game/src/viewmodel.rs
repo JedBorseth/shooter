@@ -11,6 +11,7 @@ use godot::classes::{
     AudioStreamPlayer, AudioStreamRandomizer, BaseMaterial3D, Curve, CurveTexture, CylinderMesh,
     GeometryInstance3D, GpuParticles3D, Gradient, GradientTexture1D, INode3D, Material, Mesh,
     MeshInstance3D, Node3D, OmniLight3D, ParticleProcessMaterial, QuadMesh, Shader, ShaderMaterial,
+    Time,
 };
 use godot::global::randf_range;
 use godot::prelude::*;
@@ -29,7 +30,7 @@ use crate::character::rig::{forget_section, grips_of, support_section};
 use crate::convert::to_godot;
 use crate::effects::{self, CombatEffects};
 use crate::engine_cache::{EngineCache, EngineCacheKey};
-use crate::gunfire::SUPPRESSED_DB;
+use crate::gunfire::{LAST_ROUND_DB, SUPPRESSED_DB, SUPPRESSED_MECH_DB, first_shot_db};
 use crate::sights::{self, IronSights};
 use crate::spring::{Spring, damping_for, impulse_for_peak, smoothing};
 use crate::weapon_clips::{
@@ -615,9 +616,10 @@ pub struct WeaponView {
     /// falls back to a plain cylinder in `shell_color` and `shell_size`.
     #[export]
     shell_model: GString,
-    /// Gunshot volume. The layers below are offsets from it, in dB: the crack
-    /// above 1.5 kHz, the punch below it, and the echo. At 0/0/0 they add up to
-    /// the original recording.
+    /// Gunshot volume. The layers below are offsets from it, in dB: the close
+    /// shot, the low thump under it, and the space it rings in. The files carry
+    /// their balance: the thump plays at the shot's level and the space
+    /// `TAIL_OVER_SNAP_DB` over it (docs/audio.md).
     #[export]
     #[init(val = -6.0)]
     fire_volume_db: f32,
@@ -639,9 +641,8 @@ pub struct WeaponView {
     #[export]
     far_db: f32,
     /// The action under every shot (bolt carrier or slide slamming home, and
-    /// its spring), in dB from `fire_volume_db`. A suppressor leaves it alone.
-    /// At this level it costs another player's steps under automatic fire about
-    /// half a dB (docs/audio.md).
+    /// its spring), in dB from `fire_volume_db`. It stands between the rounds of
+    /// a burst, and gives way to an enemy's steps (`acoustics::DUCKS`).
     #[export]
     #[init(val = -16.0)]
     mech_db: f32,
@@ -2166,8 +2167,8 @@ impl WeaponView {
         let dir = format!("res://assets/audio/weapons/{key}");
         let pitch = self.fire_pitch;
         let (snap_db, body_db, tail_db) = (self.snap_db, self.body_db, self.tail_db);
-        // The tails have a bus of their own, so they can make room for steps
-        // (`acoustics::DUCKS`).
+        // The body and the tails have buses of their own, so they can make room
+        // for steps between the rounds of a burst (`acoustics::DUCKS`).
         let mut layer = |name: &str, node: &str, offset_db: f32, polyphony: i32| {
             // Pitch is set per shot in `Gunshot::play`, the same for every layer.
             let stream = audio::variations(&format!("{dir}/{name}"), 1.0)?;
@@ -2177,6 +2178,8 @@ impl WeaponView {
             player.set_volume_db(self.fire_volume_db + offset_db);
             player.set_bus(if name.starts_with("tail") {
                 "WeaponTails"
+            } else if name == "body" {
+                "WeaponBody"
             } else {
                 "Weapons"
             });
@@ -2184,11 +2187,9 @@ impl WeaponView {
             self.base_mut().add_child(&player);
             Some(player)
         };
-        // A gun built by `tools/build_gunshots.py` has no body or tail: each
-        // snap is the whole shot, room and echo included, and shots overlap
-        // in full so full auto builds into one dense wall.
-        // A gun built for the four acoustic spaces (`tools/build_gun_spaces.py`)
-        // has a short close layer as its snap and one tail per space.
+        // A gun built by `tools/build_gun_spaces.py` has a crack, a body, and one
+        // tail for each acoustic space. One with a snap and no tail at all is a
+        // whole shot, room and echo included, whose shots overlap in full.
         let spaced = audio::variations(&format!("{dir}/tail_open"), 1.0).is_some();
         let whole = !spaced && audio::variations(&format!("{dir}/tail"), 1.0).is_none();
         let snap_voices = if spaced {
@@ -2207,7 +2208,8 @@ impl WeaponView {
                 audio::TAIL_VOICES,
             )
         });
-        let body = layer("body", "GunshotBody", body_db, 4);
+        let body = layer("body", "GunshotBody", body_db, audio::CLOSE_VOICES);
+        let muffled = layer("sup", "GunshotSuppressed", snap_db, audio::CLOSE_VOICES);
         // One echo at a time: each shot cuts the last one's tail, so full
         // auto stays tight instead of piling up reverb. Outdoors and indoors
         // each have their own, cross-faded by where the listener is.
@@ -2235,32 +2237,42 @@ impl WeaponView {
                 player.set_name(node);
                 player.set_stream(&stream);
                 player.set_volume_db(self.fire_volume_db + offset_db);
-                player.set_bus("Weapons");
+                player.set_bus(if name == "hollow" {
+                    "Weapons"
+                } else {
+                    "WeaponMech"
+                });
                 player.set_max_polyphony(3);
                 self.base_mut().add_child(&player);
                 Some(player)
             })
         };
         let mech = optional("mech", "GunshotMech", mech_db, false);
+        let last = optional("last", "GunshotLast", mech_db + LAST_ROUND_DB, false);
         let hollow = optional("hollow", "GunshotHollow", hollow_db, true).map(|player| {
             let volume = player.get_volume_db();
             (player, volume)
         });
         Some(Gunshot {
             mech,
+            last,
+            mech_volume: self.fire_volume_db + mech_db,
             hollow,
             pitch,
+            since: f64::NEG_INFINITY,
             volumes: [
                 snap.get_volume_db(),
                 self.fire_volume_db + body_db,
                 self.fire_volume_db + tail_db,
             ],
             snap,
+            muffled,
             body,
             tail,
             tail_indoor,
             spaces,
             distant,
+            distant_volume: self.fire_volume_db + self.mid_db,
             suppressed: false,
         })
     }
@@ -2278,13 +2290,24 @@ impl WeaponView {
 struct Gunshot {
     /// The action under every shot, if the weapon has one.
     mech: Option<Gd<AudioStreamPlayer>>,
+    /// The action on the last round, in place of `mech`: the bolt or slide
+    /// slams back and stays there.
+    last: Option<Gd<AudioStreamPlayer>>,
+    /// The action's volume with no suppressor.
+    mech_volume: f32,
     /// The last-rounds ring, if the weapon has a detachable magazine, and
     /// its volume on the last round.
     hollow: Option<(Gd<AudioStreamPlayer>, f32)>,
     pitch: f32,
+    /// When the last shot was fired (seconds), to tell a first shot from one in
+    /// the middle of a burst.
+    since: f64,
     /// Each layer's volume as built, before any suppressor.
     volumes: [f32; 3],
     snap: Gd<AudioStreamPlayer>,
+    /// The close shot through a suppressor, its own recording; plays in place of
+    /// `snap`. None for a gun that takes no suppressor.
+    muffled: Option<Gd<AudioStreamPlayer>>,
     /// The punch under the snap; none when the snap is the whole shot.
     body: Option<Gd<AudioStreamPlayer>>,
     /// The echo, one at a time; none when the snap is the whole shot.
@@ -2294,35 +2317,60 @@ struct Gunshot {
     /// One tail per acoustic space (`acoustics::SPACES`), for guns built that
     /// way; mixed by where the listener is (`acoustics::listener_space`).
     spaces: [Option<Gd<AudioStreamPlayer>>; 4],
-    /// The shot from a distance, played off nearby walls outdoors.
+    /// The shot from a distance, played off nearby walls outdoors, and the
+    /// volume that puts it level with the close shot.
     distant: Option<Gd<AudioStreamRandomizer>>,
+    distant_volume: f32,
     suppressed: bool,
 }
 
 impl Gunshot {
-    /// A suppressor takes the crack off and most of the echo.
+    /// A suppressor swaps the close shot for one of its own and takes most of
+    /// the thump and the echo.
     fn set_suppressed(&mut self, on: bool) {
         self.suppressed = on;
         let cut = if on { SUPPRESSED_DB } else { [0.0; 3] };
-        for ((player, volume), cut) in
-            [Some(&mut self.snap), self.body.as_mut(), self.tail.as_mut()]
-                .into_iter()
-                .zip(self.volumes)
-                .zip(cut)
+        for ((player, volume), cut) in [
+            Some(self.muffled.as_mut().unwrap_or(&mut self.snap)),
+            self.body.as_mut(),
+            self.tail.as_mut(),
+        ]
+        .into_iter()
+        .zip(self.volumes)
+        .zip(cut)
         {
             if let Some(player) = player {
                 player.set_volume_db(volume - cut);
             }
+        }
+        let mech = self.mech_volume - if on { SUPPRESSED_MECH_DB } else { 0.0 };
+        if let Some(player) = &mut self.mech {
+            player.set_volume_db(mech);
+        }
+        if let Some(player) = &mut self.last {
+            player.set_volume_db(mech + LAST_ROUND_DB);
         }
     }
 
     /// Plays a shot that left `rounds_left` in a magazine of `magazine`.
     fn play(&mut self, rounds_left: u16, magazine: u16, tree: &Gd<SceneTree>) {
         let pitch = randf_range(0.96, 1.04) as f32 * self.pitch;
-        for player in [Some(&mut self.snap), self.body.as_mut()]
-            .into_iter()
-            .flatten()
-        {
+        let now = Time::singleton().get_ticks_usec() as f64 / 1e6;
+        let punch = first_shot_db((now - self.since) as f32);
+        self.since = now;
+        let cut = if self.suppressed {
+            SUPPRESSED_DB[1]
+        } else {
+            0.0
+        };
+        if let Some(body) = &mut self.body {
+            body.set_volume_db(self.volumes[1] - cut + punch);
+        }
+        let close = match &mut self.muffled {
+            Some(muffled) if self.suppressed => muffled,
+            _ => &mut self.snap,
+        };
+        for player in [Some(close), self.body.as_mut()].into_iter().flatten() {
             player.set_pitch_scale(pitch);
             player.play();
         }
@@ -2366,11 +2414,15 @@ impl Gunshot {
         if let (Some(distant), Some(mut environment)) =
             (&self.distant, AudioEnvironment::find(tree))
         {
-            let level = self.volumes[0] - 8.0 - if self.suppressed { 10.0 } else { 0.0 };
+            let level = self.distant_volume - 5.0 - if self.suppressed { 10.0 } else { 0.0 };
             environment.bind_mut().slapback(distant, level);
         }
-        if let Some(mech) = &mut self.mech {
-            mech.play();
+        let action = match &mut self.last {
+            Some(last) if rounds_left == 0 => Some(last),
+            _ => self.mech.as_mut(),
+        };
+        if let Some(action) = action {
+            action.play();
         }
         if let (Some((hollow, base)), Some(ring)) =
             (&mut self.hollow, hollow_ring(rounds_left, magazine))

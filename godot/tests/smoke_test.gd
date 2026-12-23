@@ -8,6 +8,8 @@ extends SceneTree
 
 const DUMMY_SCENE := preload("res://scenes/props/target_dummy.tscn")
 const REMOTE_SCENE := preload("res://scenes/remote_player.tscn")
+## How far over a gun's close layer its view plays the tails (build_gun_spaces.py).
+const TAIL_OVER_SNAP_DB := 8.0
 
 var _failures: PackedStringArray = []
 var _hits := 0
@@ -84,7 +86,7 @@ func _gunshots(player: FpsPlayer) -> void:
 				"the RL-4 launches with its own sound"
 			)
 		# A gun built for the four acoustic spaces (tools/build_gun_spaces.py)
-		# has a short close layer and one tail per space, each with voices to
+		# has a crack, a body and one tail per space, each with voices to
 		# overlap in full auto. A gun built whole (an older recipe) is its snap
 		# alone, the recording's own action included.
 		var spaced := view.get_node_or_null("GunshotTail_open") != null
@@ -100,14 +102,33 @@ func _gunshots(player: FpsPlayer) -> void:
 					tail != null and tail.stream != null and tail.max_polyphony >= 8,
 					"%s has its %s tail" % [view.name, space]
 				)
-				# The tails carry their balance against the close layer, so the
-				# view plays them at the snap's level (tail_db = snap_db).
+				# The files carry the balance between a gun's layers, the tails'
+				# written 8 dB down so they fit under full scale.
 				if tail != null:
 					_check(
-						is_equal_approx(tail.volume_db, snap.volume_db),
-						"%s plays its %s tail at the snap's level" % [view.name, space]
+						is_equal_approx(tail.volume_db, snap.volume_db + TAIL_OVER_SNAP_DB),
+						"%s plays its %s tail level with its shot" % [view.name, space]
 					)
-			_check(view.get_node_or_null("GunshotBody") == null, "%s has no body layer" % view.name)
+			# The thump and the rest of the shot, on a bus that can make room
+			# for a step, with voices enough that a burst never cuts its weight.
+			var body := view.get_node_or_null("GunshotBody") as AudioStreamPlayer
+			_check(
+				body != null and body.stream != null and body.max_polyphony >= 8,
+				"%s has a body layer that overlaps" % view.name
+			)
+			if body != null:
+				_check(
+					is_equal_approx(body.volume_db, snap.volume_db),
+					"%s plays its body at the snap's level" % view.name
+				)
+				_check(body.bus == &"WeaponBody", "%s body has its own bus" % view.name)
+			# A suppressor is a recording of its own, not the open shot turned
+			# down. The M1911 takes none.
+			var muffled := view.get_node_or_null("GunshotSuppressed") as AudioStreamPlayer
+			_check(
+				(muffled != null and muffled.stream != null) == (key != "m1911"),
+				"%s has a suppressed shot if it takes a suppressor" % view.name
+			)
 		elif whole:
 			_check(
 				view.get_node_or_null("GunshotBody") == null and snap.max_polyphony >= 12,
@@ -134,6 +155,10 @@ func _gunshots(player: FpsPlayer) -> void:
 		if not launcher and key not in ["m40", "m870"]:
 			var mech := view.get_node_or_null("GunshotMech") as AudioStreamPlayer
 			_check(mech != null and mech.stream != null, "%s has a mechanical layer" % view.name)
+			var last := view.get_node_or_null("GunshotLast") as AudioStreamPlayer
+			_check(
+				last != null and last.stream != null, "%s locks open on its last round" % view.name
+			)
 		# A gun borrowing another's sound until its own is approved
 		# (`sound_from`) rings only if the lender does.
 		var lender: String = view.get("sound_from")

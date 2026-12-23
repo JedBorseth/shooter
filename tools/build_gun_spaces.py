@@ -1,60 +1,63 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "remotezip>=0.12", "pyloudnorm>=0.1.1"]
+# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.12", "remotezip>=0.12", "pyloudnorm>=0.1.1", "numba>=0.60"]
 # ///
-"""Builds gunshots for the four acoustic spaces, the way Black Ops layers them.
+"""Builds every gunshot the way Call of Duty layers one, from real recordings.
 
-Each gun gets:
+A modern Call of Duty gun is a stack of recordings, each doing one job, glued by
+compression. Each gun here (``gun_recipes.GUNS``) gets:
 
-- ``snap_N.wav``: the close layer, the first ~19 ms of one real shot heard by
-  every microphone that caught it at once (muzzle, beside and behind the
-  shooter), lined up to the sample, driven and EQ'd to the reference game's
-  gun. It stops before the recording range's first echo (21 ms on the
-  library's rifle sessions), which no game space has.
-- ``tail_<space>_N.ogg`` for ``open``, ``walls``, ``small`` and ``hall``: that
-  close layer fired through a real measured space (an impulse response), so
-  the space also fills the gaps between rounds in full auto:
+- ``snap_N.wav``: the crack, the first 14 to 34 ms of the shot. The muzzle of the
+  gun's own recording, over a bed of close-mic'd shots, saturated and EQ'd.
+- ``body_N.wav``: what the shot has left after the crack (150 to 500 ms), and the
+  thump under it: the low end of a cannon, a tank gun, an explosion, or a heavy
+  suppressed rifle, sped up to the gun's size.
+- ``tail_<space>_N.ogg`` for ``open``, ``walls``, ``small`` and ``hall``: the shot
+  fired through a real measured space (an impulse response), and outdoors the
+  gun's own recorded echo over the rumble of a distant explosion.
+- ``mech_N.wav`` and ``last_N.wav``: the bolt or slide going back and coming home
+  at the gun's own speed, and on the last round slamming back and staying there.
+- ``sup_N.wav``: the shot through a suppressor, from recordings of suppressed
+  guns; it plays in place of ``snap``.
+- ``mid_N.ogg`` and ``far_N.ogg``: the shot from down the range, for other
+  players' fire.
 
-  - open: the recording's own terrain echo of the same shot, plus a forest
-    (Wheldrake Wood, York);
-  - walls: open plus a limestone gorge
-    (Creswell Crags);
-  - small: a 35 m³ live room (Genesis 6, York) plus a small stone vault
-    (Falkland Palace bottle dungeon) for boom, its ring shortened;
-  - hall: a 3500 m³ concrete hall (R1 reactor hall, Stockholm), its ring
-    shortened from about 5 s to 3.5 s.
+How one is made: each band of the bed is levelled (its own envelope divided out)
+and given one hold and one fall, short in the highs and long in the lows, so
+rounds run together below and stay apart above, where a footstep is heard. Then
+saturation per band, the crack on top, the EQ that ``match`` found, and a soft
+clip. The engine crosses the crack and the body over at equal power because it
+picks their takes apart.
 
-The engine mixes the four tails by where the listener and the shooter are
-(``acoustics::listener_space``, ``acoustics::shot_space``). Nothing is
-synthesized: every layer is a recording or a recording through a recorded
-space. The gun's ``mid`` and ``far`` (distance), ``hollow`` and foley are
-untouched; its old ``body``, ``tail``, ``tail_indoor`` and ``mech`` go.
+Nothing is synthesized: every layer is a recording, or a recording through a
+recorded space. The last-rounds ring (``hollow``) and foley are other tools'.
 
-Sources: bart's Free Firearm Sound Library raw tracks (CC0), fetched and
-checked by ``build_weapon_audio.fetch_raw``; OpenAIR impulse responses
-(licences in ``IRS`` and ``godot/assets/CREDITS.md``), fetched and checked
-against pinned hashes.
+Sources, all CC0 but some spaces (``IRS``) and all pinned by hash: bart's Free
+Firearm Sound Library raw tracks (``build_weapon_audio.RAW_SHA256``), Freesound
+(``gun_recipes.FREESOUND``), and OpenAIR's impulse responses. Credits are in
+``godot/assets/CREDITS.md``.
 
-    uv run tools/build_gun_spaces.py build [--only m4] [--cache DIR]
-    uv run tools/build_gun_spaces.py center [--only m4]
-    uv run tools/build_gun_spaces.py match m4 [--refs DIR] [--cache DIR]
-    uv run tools/audio_preview.py compare OUT.mp3 m4 --space hall DIR
+    uv run tools/build_gun_spaces.py build [--only m4,ak47] [--cache DIR] [--out DIR]
+    uv run tools/build_gun_spaces.py match m4 --refs DIR [--cache DIR]
+    uv run tools/build_gun_spaces.py match m4 --suppressed --refs DIR
 
-``center`` evens the left and right of tails already built (a build does it
-too). ``match`` compares a spray, rendered the way the game plays it in open ground,
-with clips of the reference game's gun and prints the per-band EQ that closes
-the gap, for the gun's ``Recipe.eq``. The reference clips are for measuring
-only and are never committed or shipped. Then run ``godot --headless --import``.
+``match`` renders a spray as the game plays it (``audio_preview``), compares its
+third octaves with clips of the gun's Call of Duty counterpart, and prints the EQ
+and thump level that close the gap, for its recipe. The clips are for measuring
+only: they are never committed, shipped or sampled. After a build, import
+(``godot --editor --path godot --import``), run
+``godot/tests/gun_levels_test.gd`` and set the levels it prints in the view scene.
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import sys
 import tempfile
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -63,20 +66,29 @@ from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_weapon_audio as bwa
+import recorded_audio
+from gun_recipes import FREESOUND, GUNS, Action, Gun, Shot, Suppressed
 
 RATE = 48_000
 WEAPONS = bwa.WEAPONS
 CACHE = Path.home() / ".cache" / "shooter-weapon-foley"
+FREESOUND_CACHE = recorded_audio.CACHE
 IR_CACHE = Path.home() / ".cache" / "shooter-gun-spaces"
-REFS = Path.home() / ".cache" / "shooter-realism" / "evidence" / "gun-sounds-v2" / "ref"
 SPACES = ("open", "walls", "small", "hall")
 # Third-octave bands from 40 Hz to 16 kHz: the resolution of the match.
 CENTERS = 1000 * 2.0 ** (np.arange(-14, 13) / 3)
-# A tail this much louder on one side (dB) puts a shot from straight ahead off
-# to that side.
-LEAN_LIMIT = 1.5
-# Layers a four-space gun no longer has (its snap is rewritten).
-REPLACED = ("snap_", "body_", "tail_", "mech_")
+# The bands a shot's envelope and saturation are shaped in (Hz between them).
+EDGES = (180.0, 700.0, 2500.0)
+TAKES = 8
+SUPPRESSED_TAKES = 5
+ACTION_TAKES = 6
+LAST_TAKES = 3
+DISTANT_TAKES = 4
+# The view scenes play the tails this far over the close layer (`tail_db` is
+# `snap_db` + 8), so their files need no more than full scale.
+TAIL_OVER_SNAP_DB = 8.0
+# What a build writes, and so replaces.
+LAYERS = ("snap", "body", "tail", "mech", "last", "sup", "mid", "far")
 
 IR_URL = "https://webfiles.york.ac.uk/OPENAIR/IRs/"
 
@@ -132,589 +144,112 @@ IRS = {
 
 @dataclass(frozen=True)
 class Levels:
-    """Each tail part's level, dB: RMS over its early window against the close
-    layer's first 50 ms (see ``tails``)."""
+    """Each tail part's level, dB: RMS over its early window against the shot's
+    first 50 ms (see ``tails``)."""
 
-    echo: float = -24.0
+    echo: float = -15.0
     forest: float = -11.0
     gorge: float = -3.0
-    room: float = -3.0
-    vault: float = -10.0
-    hall: float = -12.0
+    room: float = -1.0
+    vault: float = -6.0
+    hall: float = -9.0
+
+
+# The far-off low end under an open tail: explosions and a cannon (recording,
+# second, speed), one per take in turn.
+RUMBLES = (
+    ("251759", 0.097, 1.0),
+    ("187767", 0.153, 1.1),
+    ("187767", 6.4, 1.15),
+    ("251759", 0.097, 0.88),
+)
+# The weight under a bolt coming home: a rifle cabinet and a door slamming.
+CLUNKS = (("218890", 2.02), ("406197", 0.324))
 
 
 @dataclass(frozen=True)
-class Recipe:
-    # Recording sessions: tracks that caught the same shots at once (muzzle,
-    # beside the shooter, behind the shooter), and each one's level in the mix.
-    sessions: tuple[tuple[str, ...], ...]
-    weights: tuple[float, ...]
-    # The game's gun this one is matched to (documentation), and where
-    # ``match`` finds it: clips under ``--refs``, each (file, start s, end s).
-    reference: str
-    reference_clips: tuple[tuple[str, float, float], ...]
-    # Per-band gains (dB at ``CENTERS``) from ``match``.
-    eq: tuple[float, ...] = ()
-    # The close layer: where it ends (before the range's first echo), drive,
-    # how far under the peak the soft clip bends, and the parallel squash.
-    close_end: float = 0.019
-    drive: float = 4.5
-    shave_db: float = 7.0
-    dense: float = 3.0
-    levels: Levels = field(default_factory=Levels)
-    # Loudness of the gun's open-ground preview (``audio_preview.render``),
-    # so guns sit level with each other.
-    lufs: float = -20.0
-    # How ``match`` fires the gun: (shots, seconds between), the reference's
-    # cadence.
-    spray: tuple[int, float] = (12, 0.08)
-    # Tame isolated ticks in the recorded echo from this many seconds on (a
-    # bullet striking a steel target downrange); 0 is off.
-    declick: float = 0.3
-    takes: int = 8
-    # ``match`` measures the reference and the gun only over frames within this
-    # many dB of the loudest (None: the whole stretch between the first and
-    # last loud sample, as the M4 was matched on clean clips).
-    gate_db: float | None = 20.0
+class Distance:
+    """A shot from down the range: what the air leaves of it (low-pass, Hz), how
+    fast it falls (dB per 100 ms), and each part's level (dB, RMS over its early
+    window against the shot's): a real recording's crack from there, the woods it
+    came through, its echo, and the thump."""
+
+    air_hz: float
+    fall: float
+    crack: float
+    woods: float
+    echo: float
+    echo_hz: float
+    thump: float
+    seconds: float
 
 
-# Black Ops 3's KN-44 (about 910 rounds a minute) and ICR-1 (about 830), from
-# an in-game weapon showcase with a silent floor.
-BO3_RIFLES = (
-    ("akZL9-CLqq0.wav", 370.2, 375.0),
-    ("akZL9-CLqq0.wav", 379.4, 385.0),
-    ("akZL9-CLqq0.wav", 418.8, 425.5),
-)
-
-
-# Black Ops showcases (in-game, measuring only): `BO3` is a Black Ops 3 gun
-# sounds video, `BO2` a Black Ops 2 weapons showcase; each segment is that
-# gun's chapter. `lufs` is each gun's preview level before it moved to the four
-# spaces (the lender's shot for a borrowing gun), so the balance between guns
-# holds. Sessions are the library's tracks that caught the same shots.
-BO3 = "eorC0mjEbCo.wav"
-BO2 = "oavLatMUc4Q.wav"
-
-
-def _gun(sessions, weights, reference, clip, lufs, spray, **kw):
-    return Recipe(
-        sessions=sessions,
-        weights=weights,
-        reference=reference,
-        reference_clips=(clip,),
-        lufs=lufs,
-        spray=spray,
-        **kw,
-    )
-
-
-OTHER_GUNS = {
-    "ak47": _gun(
-        (("C_25", "C_45", "C_39"), ("C_28", "C_48", "C_42")),
-        (0.0, -3.0, -3.0),
-        "Black Ops 3 Man-O-War",
-        (BO3, 56, 71),
-        -19.9,
-        (12, 0.1),
-        close_end=0.017,
-        # Match: largest gap 3.9 dB, rms 1.5 dB (90 Hz-12.5 kHz).
-        eq=(
-            1.0,
-            1.5,
-            4.2,
-            4.8,
-            -4.1,
-            -15.1,
-            -15.1,
-            -3.5,
-            2.5,
-            -1.0,
-            -2.2,
-            -5.8,
-            -7.3,
-            -3.5,
-            -2.1,
-            0.0,
-            1.2,
-            1.3,
-            3.2,
-            5.4,
-            9.0,
-            11.8,
-            12.2,
-            12.2,
-            12.2,
-            12.2,
-            11.9,
-        ),
-    ),
-    "kr12": _gun(
-        (("E_25", "E_20"), ("E_22",)),
-        (0.0, -3.0),
-        "Black Ops 2 Type 25",
-        (BO2, 98, 114),
-        -20.1,
-        (12, 60 / 540),
-        # Match: largest gap 2.8 dB, rms 1.0 dB (90 Hz-12.5 kHz).
-        eq=(
-            0.0,
-            1.1,
-            3.7,
-            3.0,
-            -1.0,
-            -0.9,
-            -1.1,
-            -3.7,
-            -2.2,
-            -1.3,
-            0.6,
-            4.0,
-            2.1,
-            -1.1,
-            0.0,
-            3.0,
-            0.8,
-            -4.4,
-            -6.4,
-            -3.3,
-            4.6,
-            11.4,
-            12.4,
-            12.4,
-            12.4,
-            12.4,
-            12.4,
-        ),
-    ),
-    "pdw9": _gun(
-        (("G_25", "G_26"), ("G_31", "G_32")),
-        (0.0, 0.0),
-        "Black Ops 2 MP7",
-        (BO2, 245, 260),
-        -25.8,
-        (12, 0.06),
-        # Match: largest gap 1.6 dB, rms 0.8 dB (90 Hz-12.5 kHz).
-        eq=(
-            0.3,
-            0.8,
-            1.4,
-            4.3,
-            8.1,
-            2.3,
-            -4.6,
-            -0.2,
-            1.6,
-            -2.3,
-            -1.7,
-            0.0,
-            3.2,
-            5.8,
-            3.1,
-            -1.2,
-            -5.3,
-            -6.8,
-            -7.5,
-            -7.8,
-            -3.4,
-            1.0,
-            1.9,
-            3.3,
-            4.2,
-            2.8,
-            1.9,
-        ),
-    ),
-    "cq10": _gun(
-        (("P_30", "P_31"), ("P_24", "P_25"), ("P_32", "P_33")),
-        (0.0, 0.0),
-        "Black Ops 2 Skorpion EVO",
-        (BO2, 329, 343),
-        -25.6,
-        (12, 60 / 1150),
-        # Match: largest gap 2.3 dB, rms 1.0 dB (90 Hz-12.5 kHz).
-        eq=(
-            -0.9,
-            -0.7,
-            -0.6,
-            -0.2,
-            0.0,
-            -1.8,
-            -5.0,
-            -1.5,
-            2.6,
-            -0.1,
-            -1.0,
-            -0.2,
-            2.0,
-            3.7,
-            3.4,
-            1.2,
-            -1.8,
-            -3.4,
-            -5.9,
-            -5.0,
-            1.1,
-            5.3,
-            6.8,
-            7.4,
-            6.7,
-            6.4,
-            5.5,
-        ),
-    ),
-    "bp9": _gun(
-        (("X_39", "X_38"), ("X_41", "X_40")),
-        (0.0, -3.0),
-        "Black Ops 3 L-CAR 9",
-        (BO3, 245, 270),
-        -23.4,
-        (12, 60 / 1150),
-        # Match: largest gap 3.2 dB, rms 1.0 dB (90 Hz-12.5 kHz).
-        eq=(
-            0.4,
-            0.1,
-            0.2,
-            0.7,
-            -0.6,
-            -7.9,
-            -13.7,
-            -8.7,
-            -2.9,
-            -3.1,
-            -2.0,
-            -1.0,
-            0.0,
-            4.6,
-            7.8,
-            6.0,
-            1.8,
-            -2.3,
-            -2.0,
-            5.9,
-            12.3,
-            10.9,
-            9.1,
-            10.9,
-            12.3,
-            11.3,
-            9.8,
-        ),
-    ),
-    "m1911": _gun(
-        (("A_41", "A_37", "A_35"), ("A_42", "A_38", "A_36")),
-        (0.0, -3.0, -3.0),
-        "Black Ops 2 Tac-45",
-        (BO2, 24, 36),
-        -25.9,
-        (6, 0.17),
-        # Match: largest gap 1.9 dB, rms 0.9 dB (90 Hz-12.5 kHz).
-        eq=(
-            -3.5,
-            -4.4,
-            -4.8,
-            -3.0,
-            2.4,
-            0.7,
-            -6.1,
-            -5.4,
-            -4.2,
-            -2.1,
-            1.1,
-            -0.7,
-            -0.1,
-            0.6,
-            0.9,
-            0.0,
-            -5.8,
-            -7.4,
-            -6.2,
-            -3.7,
-            1.9,
-            7.7,
-            10.7,
-            10.4,
-            11.3,
-            11.3,
-            9.4,
-        ),
-    ),
-    "br3": _gun(
-        (("U_12", "U_13"), ("U_14", "U_15")),
-        (0.0, -3.0),
-        "Black Ops 3 XR-2",
-        (BO3, 86, 100),
-        -24.0,
-        (9, 0.075),
-        # Match: largest gap 2.2 dB, rms 1.3 dB (90 Hz-12.5 kHz).
-        eq=(
-            -1.8,
-            -0.2,
-            0.5,
-            -6.1,
-            -12.5,
-            -13.4,
-            -13.6,
-            -11.2,
-            -8.6,
-            -6.7,
-            -6.8,
-            -6.0,
-            0.7,
-            0.0,
-            -2.6,
-            1.4,
-            3.2,
-            1.5,
-            -0.3,
-            2.7,
-            7.6,
-            7.0,
-            6.8,
-            8.8,
-            6.3,
-            4.6,
-            3.7,
-        ),
-    ),
-    "dm7": _gun(
-        (("I_20", "I_19"), ("I_22", "I_21")),
-        (0.0, -3.0),
-        "Black Ops 3 Sheiva",
-        (BO3, 71, 86),
-        -22.6,
-        (6, 0.2),
-        # Match: largest gap 1.1 dB, rms 0.4 dB (90 Hz-12.5 kHz).
-        eq=(
-            -0.5,
-            -0.0,
-            -1.4,
-            -2.7,
-            -2.1,
-            -3.4,
-            -5.4,
-            -3.8,
-            -4.3,
-            -5.6,
-            -3.2,
-            -2.0,
-            -0.8,
-            0.0,
-            -1.0,
-            0.0,
-            2.2,
-            2.8,
-            3.4,
-            5.7,
-            7.1,
-            8.2,
-            9.5,
-            9.6,
-            8.9,
-            6.8,
-            5.0,
-        ),
-    ),
-    "lsw6": _gun(
-        (("M_19", "M_20"), ("M_21", "M_22")),
-        (0.0, -3.0),
-        "Black Ops 3 Dingo",
-        (BO3, 469, 492),
-        -20.2,
-        (12, 60 / 650),
-        # Match: largest gap 2.3 dB, rms 1.1 dB (90 Hz-12.5 kHz).
-        eq=(
-            0.5,
-            1.7,
-            4.2,
-            3.3,
-            -1.0,
-            -4.1,
-            -6.7,
-            -5.5,
-            -3.3,
-            -3.2,
-            -3.9,
-            -5.2,
-            -2.7,
-            -2.0,
-            0.0,
-            2.7,
-            0.5,
-            1.5,
-            3.8,
-            3.3,
-            6.7,
-            9.4,
-            7.3,
-            8.7,
-            10.2,
-            6.7,
-            3.7,
-        ),
-    ),
-    "m40": _gun(
-        (("W_27", "W_26"), ("W_29", "W_28")),
-        (0.0, -3.0),
-        "Black Ops 3 Locus",
-        (BO3, 298, 320),
-        -26.6,
-        (3, 1.3),
-        # Match: largest gap 2.4 dB, rms 1.0 dB (90 Hz-12.5 kHz).
-        eq=(
-            -4.8,
-            -7.4,
-            -10.3,
-            -13.3,
-            -6.7,
-            -0.9,
-            -3.6,
-            -4.5,
-            -3.1,
-            -4.3,
-            -4.3,
-            -2.0,
-            0.4,
-            0.0,
-            -2.8,
-            -2.1,
-            0.7,
-            4.8,
-            7.2,
-            9.1,
-            12.0,
-            12.0,
-            12.0,
-            11.7,
-            12.0,
-            11.2,
-            11.5,
-        ),
-    ),
-    "m870": _gun(
-        (("O_19", "O_18"), ("H_19", "H_18"), ("H_21", "H_20")),
-        (0.0, -3.0),
-        "Black Ops 2 R870 MCS",
-        (BO2, 362, 384),
-        -27.0,
-        (3, 1.0),
-        # Match: largest gap 1.9 dB, rms 0.8 dB (90 Hz-12.5 kHz).
-        eq=(
-            -7.2,
-            -11.0,
-            -11.9,
-            -11.6,
-            -5.0,
-            -4.5,
-            -8.3,
-            -3.2,
-            -1.7,
-            -2.5,
-            1.4,
-            2.5,
-            1.9,
-            1.9,
-            0.9,
-            0.6,
-            0.0,
-            -2.9,
-            -6.2,
-            -7.4,
-            -3.0,
-            4.0,
-            9.0,
-            11.0,
-            8.0,
-            3.5,
-            0.5,
-        ),
-    ),
-    "sg12": _gun(
-        (("K_20", "K_19"), ("K_22",)),
-        (0.0, -3.0),
-        "Black Ops 3 205 Brecci",
-        (BO3, 354, 369),
-        -22.8,
-        (6, 60 / 450),
-        # Match: largest gap 1.6 dB, rms 0.8 dB (90 Hz-12.5 kHz).
-        eq=(
-            -1.5,
-            -0.3,
-            -2.8,
-            -5.2,
-            -2.7,
-            -2.5,
-            -9.3,
-            -10.8,
-            -5.4,
-            -2.0,
-            -0.7,
-            -0.5,
-            2.4,
-            3.6,
-            0.0,
-            -2.1,
-            -0.4,
-            2.0,
-            2.8,
-            3.4,
-            4.0,
-            6.1,
-            7.9,
-            8.2,
-            6.8,
-            3.5,
-            1.5,
-        ),
-    ),
-}
-
-RECIPES = {
-    # The M4: the AR-15 (5.56) from the muzzle, beside and behind the shooter,
-    # matched to Black Ops 3's KN-44 and ICR-1.
-    "m4": Recipe(
-        sessions=(("D_31", "D_28", "D_27"), ("D_32", "D_30", "D_29")),
-        weights=(0.0, -3.0, 0.0),
-        reference="Black Ops 3 KN-44 / ICR-1",
-        reference_clips=BO3_RIFLES,
-        eq=(
-            -1.5,
-            0.1,
-            -7.7,
-            -6.2,
-            -3.5,
-            -8.8,
-            -1.1,
-            0.3,
-            -1.4,
-            -5.9,
-            -0.7,
-            -5.7,
-            -1.3,
-            -4.7,
-            0.6,
-            -1.5,
-            4.9,
-            0.0,
-            5.5,
-            8.9,
-            8.2,
-            10.3,
-            12.3,
-            12.3,
-            12.3,
-            12.3,
-            12.3,
-        ),
-        spray=(12, 60 / 750),
-        # The layered M4's preview level on main, so the guns stay balanced.
-        lufs=-22.6,
-        gate_db=None,
-    ),
-    **OTHER_GUNS,
+DISTANCES = {
+    "mid": Distance(5200.0, 20.0, 4.0, -10.0, -15.0, 5000.0, -2.0, 1.8),
+    "far": Distance(1700.0, 14.0, 1.0, -6.0, -10.0, 2200.0, -1.0, 2.4),
 }
 
 
-# --- Recordings ---------------------------------------------------------------
+# --- Recordings ----------------------------------------------------------------
+
+
+def gain(db: float) -> float:
+    return 10 ** (db / 20)
+
+
+def rms(x: np.ndarray, start: float = 0.0, end: float | None = None) -> float:
+    part = x[int(start * RATE) : None if end is None else int(end * RATE)]
+    return float(np.sqrt((part**2).mean())) + 1e-9
+
+
+class Library:
+    """The recordings a build cuts from, fetched on first use and checked against
+    their pinned hashes. A name of digits is a Freesound id, any other a track of
+    the Free Firearm Sound Library."""
+
+    def __init__(self, cache: Path, freesound: Path, irs: Path):
+        self.cache, self.freesound = cache, freesound
+        self.irs = {name: load_ir(name, irs) for name in IRS}
+        self.loaded: dict[str, np.ndarray] = {}
+
+    def get(self, name: str) -> np.ndarray:
+        """A whole recording at ``RATE``, stereo."""
+        if name not in self.loaded:
+            if name.isdigit():
+                x = recorded_audio.fetch(name, FREESOUND, self.freesound, None)
+                rate = RATE
+            else:
+                x, rate = read(bwa.fetch_raw(self.cache, {name})[name])
+            if x.shape[1] == 1:
+                x = np.repeat(x, 2, 1)
+            self.loaded[name] = to_rate(x, rate)
+        return self.loaded[name]
+
+    def cut(
+        self, name: str, near: float, seconds: float, speed: float, lead: float = 0.0003
+    ) -> np.ndarray:
+        """``seconds`` of a recording from the hit near a time (seconds), played
+        at ``speed`` like a tape, its first 50 ms peaking at 1."""
+        x = self.get(name)
+        a, b = max(int((near - 0.02) * RATE), 0), int((near + 0.06) * RATE)
+        level = np.abs(x[a:b]).max(1)
+        at = a + int(np.argmax(level > level.max() * 0.15))
+        at = max(at - int(lead * RATE), 0)
+        y = varispeed(x[at : at + int(seconds * speed * RATE)], speed)
+        y = padded(y, int(seconds * RATE))
+        return y / np.abs(y[: int(0.05 * RATE)]).max()
+
+
+def padded(x: np.ndarray, n: int) -> np.ndarray:
+    return np.pad(x[:n], ((0, max(n - len(x), 0)), (0, 0)))
+
+
+def varispeed(x: np.ndarray, speed: float) -> np.ndarray:
+    if speed == 1:
+        return x
+    at = np.arange(int(len(x) / speed)) * speed
+    i = np.arange(len(x))
+    return np.stack([np.interp(at, i, x[:, c]) for c in (0, 1)], 1)
 
 
 def read(path: Path) -> tuple[np.ndarray, int]:
@@ -763,13 +298,13 @@ def shot_starts(x: np.ndarray, rate: int) -> list[int]:
 
 
 def coherent_shots(
-    tracks: dict[str, Path], recipe: Recipe, seconds: float
+    tracks: dict[str, Path], gun: Gun, seconds: float
 ) -> list[np.ndarray]:
     """Every shot in the sessions that all its microphones heard, each mixed
     from all of them, lined up and polarity-checked. A shot one microphone
     missed is left out rather than mixed with another shot."""
     out = []
-    for names in recipe.sessions:
+    for names in gun.sessions:
         loaded = [read(tracks[n]) for n in names]
         ref, rr = loaded[0]
         offsets = [0.0] + [offset(ref, rr, x, r) for x, r in loaded[1:]]
@@ -782,7 +317,7 @@ def coherent_shots(
             ):
                 continue
             parts = []
-            for (x, r), o, w in zip(loaded, offsets, recipe.weights):
+            for (x, r), o, w in zip(loaded, offsets, gun.weights):
                 at = onset_near(x, r, t + o)
                 s = max(at - int(0.0003 * r), 0)
                 y = to_rate(x[s : s + int(seconds * r)].copy(), r)
@@ -842,6 +377,65 @@ def highpass(x: np.ndarray, hz: float) -> np.ndarray:
     )
 
 
+def filtered(x: np.ndarray, order: int, hz: float, kind: str) -> np.ndarray:
+    return signal.sosfilt(
+        signal.butter(order, hz, kind, fs=RATE, output="sos"), x, axis=0
+    )
+
+
+def bands(x: np.ndarray) -> list[np.ndarray]:
+    """``x`` in the bands between ``EDGES`` (Linkwitz-Riley, so they add back up)."""
+    out, rest = [], x
+    for hz in EDGES:
+        out.append(filtered(filtered(rest, 2, hz, "low"), 2, hz, "low"))
+        rest = filtered(filtered(rest, 2, hz, "high"), 2, hz, "high")
+    return [*out, rest]
+
+
+def saturate(x: np.ndarray, drive_db: float) -> np.ndarray:
+    """Tanh, driven ``drive_db`` over full scale; the peak stays where it was."""
+    peak, drive = np.abs(x).max() + 1e-12, gain(drive_db)
+    return np.tanh(x / peak * drive) / np.tanh(drive) * peak
+
+
+@functools.lru_cache(maxsize=4)
+def _window(width: int) -> np.ndarray:
+    w = np.hanning(width + 2)[1:-1]
+    return w / w.sum()
+
+
+def envelope_of(x: np.ndarray, ms: float) -> np.ndarray:
+    width = max(int(ms * RATE / 1000), 3)
+    return np.sqrt(np.convolve((x**2).mean(1), _window(width), "same") + 1e-12)
+
+
+def ride(
+    x: np.ndarray, holds: tuple[float, ...], falls: tuple[float, ...]
+) -> np.ndarray:
+    """Levels each band of a recording (divides out its own envelope), then gives
+    it one hold (ms) and one fall (dB per 100 ms)."""
+    ms = np.arange(len(x)) * 1000 / RATE
+    out = np.zeros_like(x)
+    attacks, windows = (4.0, 1.5, 1.0, 0.6), (40, 16, 9, 6)
+    for band, hold, fall, attack, window in zip(
+        bands(x), holds, falls, attacks, windows
+    ):
+        level = envelope_of(band, window)
+        level = np.maximum(level, level[: int(0.15 * RATE)].max() * gain(-40))
+        shape = gain(-np.maximum(ms - hold, 0) * fall / 100)
+        shape = shape * np.clip(ms / attack, 0, 1) ** 0.7
+        out += band * (shape / level)[:, None]
+    return out
+
+
+def ending(x: np.ndarray, fade_s: float, length: float) -> np.ndarray:
+    """The first ``length`` seconds, the last ``fade_s`` of them faded out."""
+    x = x[: int(length * RATE)].copy()
+    n = int(fade_s * RATE)
+    x[-n:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, n)))[:, None]
+    return x
+
+
 def squash(
     x: np.ndarray, threshold_db: float, ratio: float, attack: float, release: float
 ) -> np.ndarray:
@@ -884,26 +478,12 @@ def eq_filter(gains_db: np.ndarray) -> np.ndarray:
     return signal.minimum_phase(linear)
 
 
-def split(shot: np.ndarray, close_end: float) -> tuple[np.ndarray, np.ndarray]:
-    """The close part (up to ``close_end``, 7 ms fade) and the recorded terrain
-    echo (from 0.14 s); the reflections in between are the range's furniture."""
+def split_echo(shot: np.ndarray) -> np.ndarray:
+    """The recorded terrain echo (from 0.14 s); the reflections before it are the
+    range's furniture."""
     t = np.arange(len(shot)) / RATE
-    wc = np.clip((close_end - t) / 0.007, 0, 1)
-    we = np.clip((t - 0.14) / 0.04, 0, 1)
-    return (
-        shot * (0.5 - 0.5 * np.cos(np.pi * wc))[:, None],
-        shot * (0.5 - 0.5 * np.cos(np.pi * we))[:, None],
-    )
-
-
-def close_layer(c: np.ndarray, recipe: Recipe) -> np.ndarray:
-    y = highpass(c, 45)
-    y = y + squash(y, -30, 30, 0.0003, 0.004) * recipe.dense
-    peak = np.abs(y).max()
-    y = np.tanh(y * recipe.drive / peak) / np.tanh(recipe.drive)
-    y = soft_clip(y, recipe.shave_db)
-    y = highpass(y, 45)[: int(0.05 * RATE)]
-    return y / np.abs(y).max() * 0.89
+    w = np.clip((t - 0.14) / 0.04, 0, 1)
+    return shot * (0.5 - 0.5 * np.cos(np.pi * w))[:, None]
 
 
 def until_event(
@@ -941,12 +521,6 @@ def narrow(y: np.ndarray, side: float = 0.8) -> np.ndarray:
     return np.stack([m + s, m - s], 1)
 
 
-def lean(y: np.ndarray) -> float:
-    """How much louder the right channel is than the left (dB)."""
-    left, right = np.sqrt((y**2).mean(0))
-    return float(20 * np.log10(right / left))
-
-
 def centered(y: np.ndarray) -> np.ndarray:
     """Both channels at the same level, the total unchanged. A recording made
     beside a tree line has its echo on one side; in the game that would pull
@@ -962,111 +536,297 @@ def mix(*ys: np.ndarray) -> np.ndarray:
     return out
 
 
-def takes(
-    recipe: Recipe, cache: Path, ir_cache: Path
-) -> list[tuple[np.ndarray, dict[str, np.ndarray]]]:
-    """Each take's close layer and its four space tails, at their levels
-    against each other (the close layer peaks at 0.89)."""
-    names = {n for session in recipe.sessions for n in session}
-    tracks = bwa.fetch_raw(cache, names)
-    shots = coherent_shots(tracks, recipe, 2.6)[: recipe.takes]
-    if not shots:
-        sys.exit("no shots found")
-    if recipe.declick:
-        shots = [bwa.declick(s, recipe.declick) for s in shots]
-    irs = {k: load_ir(k, ir_cache) for k in IRS}
-    fir = eq_filter(np.array(recipe.eq) if recipe.eq else np.zeros(len(CENTERS)))
-    lv = recipe.levels
-    out = []
-    for shot in shots:
-        shot = signal.lfilter(fir, 1, shot, axis=0)
-        c, echo = split(shot, recipe.close_end)
-        cl = close_layer(c, recipe)
-        ref = np.sqrt(np.mean(cl[: int(0.05 * RATE)] ** 2))
+# --- The close shot -----------------------------------------------------------
 
-        def at(
-            y: np.ndarray, db: float, a: float, b: float, ref: float = ref
-        ) -> np.ndarray:
-            rms = np.sqrt(np.mean(y[int(a * RATE) : int(b * RATE)] ** 2))
-            return y / rms * ref * 10 ** (db / 20)
 
-        e = until_event(highpass(echo, 50))
-        e = e + squash(e, -36, 20, 0.005, 0.25) * 2.0
-        end = min(len(e), int(2.6 * RATE)) / RATE
-        e = fade(e[: int(end * RATE)], end * 0.7, end)
-        open_ = mix(
-            at(e, lv.echo, 0.15, 0.5),
-            at(through(cl, irs["forest"], 1.4), lv.forest, 0.03, 0.3),
-        )
-        tails = {
-            "open": open_,
-            "walls": mix(
-                open_, at(through(cl, irs["gorge"], 1.6), lv.gorge, 0.003, 0.15)
-            ),
-            "small": mix(
-                at(through(cl, irs["room"], 0.6), lv.room, 0.003, 0.1),
-                at(through(cl, irs["vault"], 2.4), lv.vault, 0.003, 0.3),
-            ),
-            "hall": at(through(cl, irs["hall"], 5.0), lv.hall, 0.03, 0.3),
-        }
-        out.append((cl, {k: centered(narrow(v)) for k, v in tails.items()}))
+def crack(muzzle: np.ndarray, shot: Shot) -> np.ndarray:
+    t = np.arange(len(muzzle)) / RATE
+    w = np.clip((shot.crack_end - t) / 0.007, 0, 1)
+    y = muzzle * (0.5 - 0.5 * np.cos(np.pi * w))[:, None]
+    y = filtered(y[: int(0.05 * RATE)], 2, shot.crack_hz, "high")
+    y = y + squash(y, -30, 30, 0.0003, 0.004) * 2.0
+    return y / rms(y, 0, 0.01) * 0.2
+
+
+def bed(library: Library, muzzle: np.ndarray, shot: Shot, take: int) -> np.ndarray:
+    """Close-mic'd shots (and the gun's own echo, brought up) levelled into one
+    body with an even fall in each band."""
+    n = int(shot.length * RATE)
+    total = np.zeros((n, 2))
+    for part in shot.bed:
+        if part.source == "echo":
+            start = int((0.152 + 0.013 * (take % 3)) * RATE)
+            y = muzzle[start:][: int((shot.length + 0.02) * part.speed * RATE)]
+            y = varispeed(y, part.speed)
+        else:
+            near = part.near[take % len(part.near)]
+            y = library.cut(part.source, near, shot.length + 0.01, part.speed)
+        total += ride(padded(y, n), shot.holds, shot.falls) * gain(part.db)
+    out = np.zeros((n, 2))
+    for band, level, drive in zip(bands(total), shot.levels, shot.drives):
+        out += saturate(band / rms(band, 0.002, 0.02) * 0.2 * gain(level), drive)
     return out
 
 
-def write_gun(
-    folder: Path, built: list[tuple[np.ndarray, dict[str, np.ndarray]]]
-) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.iterdir():
-        if old.name.startswith(REPLACED) and old.suffix in (".wav", ".ogg"):
-            old.unlink()
-            imp = old.with_name(old.name + ".import")
-            if imp.exists():
-                imp.unlink()
-    for i, (cl, tails) in enumerate(built, 1):
-        bwa.write(folder / f"snap_{i}.wav", cl, ogg=False)
-        for space in SPACES:
-            bwa.write(folder / f"tail_{space}_{i}.ogg", tails[space], ogg=True)
+def close_shot(
+    library: Library, muzzle: np.ndarray, shot: Shot, take: int, fir: np.ndarray
+) -> np.ndarray:
+    y = bed(library, muzzle, shot, take)
+    top = crack(muzzle, shot) * gain(shot.crack_db)
+    y[: len(top)] += top
+    y = saturate(signal.lfilter(fir, 1, y, axis=0), shot.glue_db)
+    y = filtered(soft_clip(y, shot.clip_db), 2, 70, "high")
+    return ending(y, 0.05, shot.length)
 
 
-def leveled(gun: str, built: list, lufs: float) -> list:
-    """Every layer scaled together so the gun's open-ground preview reaches
-    ``lufs`` (within 0.2 dB) through the game's Weapons bus."""
-    import audio_preview
-    import pyloudnorm
+def thump(library: Library, gun: Gun, take: int) -> np.ndarray:
+    """The low end of something far bigger, sped up to the gun's size. Mono."""
+    t, length = gun.thump, gun.shot.length
+    hit = t.hits[take % len(t.hits)]
+    y = library.cut(hit.source, hit.near[0], length + 0.1, hit.speed)
+    y = y.mean(1, keepdims=True).repeat(2, 1)
+    low = signal.butter(2, t.low_hz, "low", fs=RATE, output="sos")
+    y = filtered(signal.sosfiltfilt(low, y, axis=0), 2, 32, "high")
+    ms = np.arange(len(y)) * 1000 / RATE
+    y = y * (gain(-np.maximum(ms - t.hold, 0) * t.fall / 100))[:, None]
+    y = y * np.clip(ms / 0.5, 0, 1)[:, None]
+    y = saturate(y / rms(y, 0, 0.05) * 0.2 * gain(t.db), 8.0)
+    top = signal.butter(1, t.low_hz * 2.2, "low", fs=RATE, output="sos")
+    return ending(signal.sosfiltfilt(top, y, axis=0), 0.06, length + 0.08)
 
-    meter = pyloudnorm.Meter(RATE)
-    for i in range(8):
-        with tempfile.TemporaryDirectory() as tmp:
-            write_gun(Path(tmp) / gun, built)
-            now = meter.integrated_loudness(audio_preview.render(Path(tmp), gun))
-        if i >= 1 and abs(lufs - now) <= 0.2:
-            break
-        g = 10 ** ((lufs - now) / 20)
-        built = [(c * g, {k: v * g for k, v in t.items()}) for c, t in built]
-    peak = max(
-        max(np.abs(c).max(), *(np.abs(v).max() for v in t.values())) for c, t in built
+
+def tails(
+    library: Library,
+    gun: Gun,
+    muzzle: np.ndarray,
+    dry: np.ndarray,
+    level: float,
+    take: int,
+    fir: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """The shot in each space, each part set by its level over an early window
+    against ``level``, the close shot's."""
+    lv, irs = Levels(), library.irs
+
+    def at(y: np.ndarray, db: float, start: float, end: float) -> np.ndarray:
+        return y / rms(y, start, end) * level * gain(db)
+
+    echo = signal.lfilter(fir, 1, muzzle, axis=0)
+    echo = split_echo(bwa.declick(bwa.declick(echo, 0.15), 0.15))
+    echo = until_event(highpass(echo, 50))
+    echo = echo + squash(echo, -36, 20, 0.005, 0.25) * 2
+    end = min(len(echo), int(2.6 * RATE)) / RATE
+    echo = fade(echo[: int(end * RATE)], end * 0.7, end)
+    source, near, speed = RUMBLES[take % len(RUMBLES)]
+    rumble = library.cut(source, near, 2.4, speed)
+    low = signal.butter(2, 260, "low", fs=RATE, output="sos")
+    rumble = filtered(signal.sosfiltfilt(low, rumble, axis=0), 2, 38, "high")
+    t = np.arange(len(rumble)) / RATE
+    rumble = rumble * (np.clip((t - 0.03) / 0.09, 0, 1) * np.exp(-t / 0.9))[:, None]
+    open_ground = mix(
+        at(echo, lv.echo, 0.15, 0.5),
+        at(through(dry, irs["forest"], 1.4), lv.forest, 0.03, 0.3),
+        at(fade(rumble, 1.3, 2.4), gun.rumble_db, 0.12, 0.4),
     )
-    if peak > 0.99:
-        sys.exit(
-            f"{gun}: {lufs} LUFS needs more than full scale; raise its view's snap_db"
-        )
+    built = {
+        "open": open_ground,
+        "walls": mix(
+            open_ground,
+            at(through(dry, irs["gorge"], 1.6), lv.gorge, 0.003, 0.15),
+        ),
+        "small": mix(
+            at(through(dry, irs["room"], 0.6), lv.room, 0.003, 0.1),
+            at(through(dry, irs["vault"], 2.4), lv.vault, 0.003, 0.3),
+        ),
+        "hall": at(through(dry, irs["hall"], 5.0), lv.hall, 0.03, 0.3),
+    }
+    return {space: centered(narrow(y)) for space, y in built.items()}
+
+
+def shots(library: Library, key: str, gun: Gun) -> list[np.ndarray]:
+    """The gun's own recorded shots, every microphone together."""
+    names = {n for session in gun.sessions for n in session}
+    found = coherent_shots(bwa.fetch_raw(library.cache, names), gun, 2.6)[:TAKES]
+    if not found:
+        sys.exit(f"{key}: no shots found")
+    return [bwa.declick(s, 0.3) for s in found]
+
+
+def shot_layers(
+    library: Library, key: str, gun: Gun, spaces: tuple[str, ...] = SPACES
+) -> dict[str, list[np.ndarray]]:
+    """``snap``, ``body`` and the tails, at their levels against each other: the
+    close shot peaks at 0.89."""
+    own = shots(library, key, gun)
+    fir = eq_filter(np.array(gun.shot.eq))
+    out: dict[str, list[np.ndarray]] = {}
+    peak = 0.0
+    for i in range(TAKES):
+        muzzle = own[i % len(own)]
+        close = close_shot(library, muzzle, gun.shot, i, fir)
+        low = thump(library, gun, i)
+        level = rms(close, 0, 0.05)
+        dry = mix(close, low * 0.5)
+        # The crack ends as the rest of the shot comes up, at equal power: the
+        # engine picks their takes apart, so they do not add up like one wave.
+        t = np.clip((np.arange(len(close)) / RATE - 0.014) / 0.02, 0, 1) * np.pi / 2
+        body = mix(low, close * np.sin(t)[:, None])
+        snap = ending(close * np.cos(t)[:, None], 0.002, 0.036)
+        dry = dry * np.exp(-np.arange(len(dry)) / RATE / 0.05)[:, None]
+        out.setdefault("snap", []).append(snap)
+        out.setdefault("body", []).append(body)
+        for space, y in tails(library, gun, muzzle, dry, level, i, fir).items():
+            if space in spaces:
+                y = y * gain(5.0 - TAIL_OVER_SNAP_DB)
+                out.setdefault(f"tail_{space}", []).append(y)
+        peak = max(peak, float(np.abs(snap).max()))
+    return {k: [y * 0.89 / peak for y in takes] for k, takes in out.items()}
+
+
+def suppressed_shots(library: Library, sup: Suppressed) -> list[np.ndarray]:
+    """The close shot through a suppressor, level with how ``viewmodel.rs`` plays
+    it (``gunfire::SUPPRESSED_DB`` under the open one)."""
+    fir = eq_filter(np.array(sup.shot.eq))
+    out = []
+    for i in range(SUPPRESSED_TAKES):
+        source, near = sup.recordings[i % len(sup.recordings)]
+        muzzle = library.cut(source, near, 0.5, sup.speed)
+        out.append(close_shot(library, muzzle, sup.shot, i, fir))
+    peak = max(np.abs(y).max() for y in out)
+    return [y * 0.89 / peak * gain(sup.level_db) for y in out]
+
+
+# --- The action ---------------------------------------------------------------
+
+
+def hit(
+    library: Library, source: str, near: float, speed: float, ms: float, hz: float
+) -> np.ndarray:
+    """One metal hit: its first ``ms``, dying away over the second half."""
+    y = library.cut(source, near, ms / 1000 + 0.03, speed, lead=0.004)
+    t = np.arange(len(y)) * 1000 / RATE
+    y = (
+        y
+        / np.abs(y).max()
+        * np.exp(-np.maximum(t - ms * 0.45, 0) / (ms * 0.2))[:, None]
+    )
+    return filtered(y, 2, hz, "high")
+
+
+def assembled(
+    parts: list[tuple[np.ndarray, float, float]], seconds: float
+) -> np.ndarray:
+    """Hits placed at their times (ms) and levels (dB), half to the middle, driven
+    band by band into one hard, close sound."""
+    out = np.zeros((int(seconds * RATE), 2))
+    for y, ms, db in parts:
+        at = int(ms * RATE / 1000)
+        end = min(at + len(y), len(out))
+        out[at:end] += y[: end - at] * gain(db)
+    out = 0.5 * out + 0.5 * out.mean(1, keepdims=True)
+    out = sum(saturate(b, drive) for b, drive in zip(bands(out), (4, 8, 8, 5)))
+    out = np.tanh(out / np.abs(out).max() * 2.2) / np.tanh(2.2)
+    return ending(out, 0.02, seconds) * 0.8
+
+
+def action_takes(library: Library, a: Action) -> dict[str, list[np.ndarray]]:
+    """The bolt or slide going back and coming home (``mech``), and going back to
+    stay on the last round (``last``). No two takes run at quite one speed."""
+    out: dict[str, list[np.ndarray]] = {"mech": [], "last": []}
+    for i, vary in enumerate((1.0, 0.96, 1.04, 0.98, 1.05, 0.94)[:ACTION_TAKES]):
+        speed = a.speed * vary
+        back, home = a.back[i % len(a.back)], a.home[i % len(a.home)]
+        clunk = hit(library, *CLUNKS[i % 2], 1.9 * speed, 45, 140)
+        parts = [
+            (hit(library, *back, speed, 30, 350), a.back_ms, -3.0),
+            (hit(library, *home, speed, 42, 280), a.home_ms + vary * 2 - 2, 0.0),
+            (filtered(clunk, 2, 1500, "low"), a.home_ms, a.clunk_db),
+        ]
+        out["mech"].append(assembled(parts, (a.home_ms + 75) / 1000))
+    for i, vary in enumerate((1.0, 0.97, 1.03)[:LAST_TAKES]):
+        speed = a.speed * 0.95 * vary
+        back, lock = a.back[i % len(a.back)], a.last[i % len(a.last)]
+        clunk = hit(library, *CLUNKS[i % 2], 1.6 * speed, 70, 120)
+        parts = [
+            (hit(library, *back, speed, 34, 300), a.back_ms, -2.0),
+            (hit(library, *lock, speed, 85, 220), a.home_ms + 6, 0.0),
+            (filtered(clunk, 2, 1800, "low"), a.home_ms + 6, a.clunk_db + 2),
+        ]
+        out["last"].append(assembled(parts, (a.home_ms + 170) / 1000))
+    return out
+
+
+# --- From down the range --------------------------------------------------------
+
+
+def distant_takes(
+    library: Library, recorded: list[np.ndarray], built: dict[str, list], kind: str
+) -> list[np.ndarray]:
+    """The gun's own shot as the air and the ground leave it, led by the crack of
+    a real recording made at that distance. In the middle: a stereo file from one
+    place on the map would smear where the shooter is."""
+    d = DISTANCES[kind]
+    n = int(d.seconds * RATE)
+    t = np.arange(n) / RATE
+    woods = library.irs["forest"].mean(1)[: int(0.5 * RATE)]
+    out = []
+    for i in range(DISTANT_TAKES):
+        y = padded(built["snap"][i], n) + padded(built["body"][i], n) * gain(d.thump)
+        y = y.mean(1, keepdims=True)
+        y = y * gain(-np.maximum(t - 0.012, 0) * 10 * d.fall)[:, None]
+        y = filtered(y, 2, d.air_hz, "low")
+        y = y / rms(y, 0, 0.05)
+        lead = recorded[i % len(recorded)].mean(1, keepdims=True)
+        at = int(np.argmax(np.abs(lead) > np.abs(lead).max() * 0.2))
+        lead = lead[max(at - 10, 0) :][: int(0.05 * RATE)]
+        lead = lead * np.linspace(1, 0, len(lead))[:, None] ** 2
+        y[: len(lead)] += lead / rms(lead, 0, 0.012) * gain(d.crack)
+        wood = signal.fftconvolve(y[: int(0.3 * RATE), 0], woods)[:n]
+        wood = filtered(padded(wood[:, None], n), 1, d.air_hz, "low")
+        wood = wood / rms(wood, 0.02, 0.2) * gain(d.woods)
+        y = y + wood * np.clip(t / 0.02, 0, 1)[:, None]
+        ring = built["tail_open"][(i * 2 + 1) % TAKES].mean(1, keepdims=True)
+        ring = filtered(padded(ring, n), 1, d.echo_hz, "low")
+        y = y + ring / rms(ring, 0.1, 0.4) * gain(d.echo)
+        y = y / np.abs(y).max() * gain(-1.0)
+        y = np.tanh(y * 1.8) / np.tanh(1.8)
+        y = fade(y, d.seconds * 0.55, d.seconds)
+        out.append((y * 0.89 / np.abs(y).max()).repeat(2, 1))
+    return out
+
+
+# --- Building -----------------------------------------------------------------
+
+
+def build_gun(library: Library, key: str) -> dict[str, list[np.ndarray]]:
+    """Every layer of a gun, by file stem."""
+    gun = GUNS[key]
+    built = shot_layers(library, key, gun)
+    if gun.action:
+        built |= action_takes(library, gun.action)
+    if gun.suppressed:
+        built["sup"] = suppressed_shots(library, gun.suppressed)
+    far_off = bwa.distant_recordings(library.cache, gun.down_range or key)
+    for kind in DISTANCES:
+        built[kind] = distant_takes(library, far_off[kind], built, kind)
     return built
 
 
-def center(folder: Path) -> None:
-    """Centers a built gun's tails in place where they lean by more than
-    ``LEAN_LIMIT``, as `takes` does, without the raw tracks a build needs."""
-    for path in sorted(folder.glob("tail_*.ogg")):
-        y, _ = sf.read(path, always_2d=True, dtype="float64")
-        if abs(lean(y)) <= LEAN_LIMIT:
-            continue
-        out = centered(y)
-        if np.abs(out).max() > 0.99:
-            sys.exit(f"{path}: centering it would clip")
-        bwa.write(path, out, ogg=True)
-        now, _ = sf.read(path, always_2d=True, dtype="float64")
-        print(f"{folder.name}/{path.name}: {lean(y):+.1f} dB to {lean(now):+.1f} dB")
+def write_gun(folder: Path, built: dict[str, list[np.ndarray]]) -> None:
+    """Writes a gun's layers over the ones it had. A file that keeps its name
+    keeps its ``.import``, and so its Godot UID."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*_*.*"):
+        if old.suffix != ".import" and old.name.split("_")[0] in LAYERS:
+            old.unlink()
+    for name, takes in built.items():
+        ogg = name.startswith(("tail", "mid", "far"))
+        for i, y in enumerate(takes, 1):
+            path = folder / f"{name}_{i}.{'ogg' if ogg else 'wav'}"
+            bwa.write(path, np.clip(y, -0.99, 0.99), ogg=ogg)
+    for old in folder.glob("*.import"):
+        if not old.with_suffix("").exists():
+            old.unlink()
 
 
 # --- Matching against the reference ---------------------------------------------
@@ -1096,66 +856,73 @@ def third_octaves(x: np.ndarray, gate_db: float | None = None) -> np.ndarray:
     )
 
 
-def reference_tilt(recipe: Recipe, refs: Path) -> np.ndarray:
-    tilts = []
-    for name, a, b in recipe.reference_clips:
-        info = sf.info(refs / name)
+def reference_tilt(
+    clips: tuple[tuple[str, float, float], ...], refs: Path
+) -> np.ndarray:
+    """The reference's third octaves, the mean of its clips."""
+    out = []
+    for name, start, end in clips:
+        path = refs / f"{name}.wav"
+        rate = sf.info(path).samplerate
         x, _ = sf.read(
-            refs / name,
-            start=int(a * info.samplerate),
-            stop=int(b * info.samplerate),
-            always_2d=True,
+            path, start=int(start * rate), stop=int(end * rate), always_2d=True
         )
-        x = to_rate(x, info.samplerate)
-        if recipe.gate_db is None:
-            e = 20 * np.log10(np.abs(x).max(1) + 1e-9)
-            loud = np.nonzero(e > e.max() - 30)[0]
-            x = x[loud[0] : loud[-1]]
-        tilts.append(third_octaves(x, recipe.gate_db))
-    return np.mean(tilts, 0)
+        out.append(third_octaves(to_rate(np.repeat(x, 2, 1)[:, :2], rate), 20.0))
+    return np.mean(out, 0)
 
 
-def spray(folder: Path, gun: str, cadence: tuple[int, float]) -> np.ndarray:
+def match(
+    library: Library, key: str, refs: Path, suppressed: bool, rounds: int
+) -> None:
+    """Fires the gun at its own rate as the game plays it and closes the gap to
+    the reference's tone, smoothed over neighbouring bands so the EQ stays gentle:
+    the EQ from 110 Hz up (60 with a suppressor on), the thump's level below."""
     import audio_preview
 
-    shots, gap = cadence
-    x = audio_preview.render(folder, gun, times=[k * gap for k in range(shots)])
-    return x[: int((shots * gap + 0.08) * RATE)]
-
-
-def match(gun: str, cache: Path, refs: Path, ir_cache: Path, rounds: int = 6) -> None:
-    """Fits the gun's EQ to its reference. Each round's correction is smoothed
-    over neighbouring bands, so the curve stays a gentle tilt rather than a
-    comb of narrow boosts and cuts that would ring."""
-    from dataclasses import replace
-
-    recipe = RECIPES[gun]
-    target = reference_tilt(recipe, refs)
-    eq = np.zeros(len(CENTERS))
-    sel = (CENTERS >= 90) & (CENTERS <= 12500)
-
-    def gap_for(eq: np.ndarray) -> np.ndarray:
-        built = takes(replace(recipe, eq=tuple(eq)), cache, ir_cache)
+    gun = GUNS[key]
+    if suppressed and not gun.suppressed:
+        sys.exit(f"{key} takes no suppressor")
+    clips = gun.suppressed.clips if suppressed else gun.clips
+    want = reference_tilt(clips, refs)
+    count = 5 if gun.period > 0.15 else 20
+    times = [0.1 + i * gun.period for i in range(count)]
+    span = slice(int(0.1 * RATE), int((times[-1] + gun.period) * RATE))
+    lowest = 60 if suppressed else 110
+    told = (CENTERS >= lowest) & (CENTERS <= 13_000)
+    built = shot_layers(library, key, gun, spaces=("open",))
+    if gun.action:
+        built |= action_takes(library, gun.action)
+    for i in range(rounds + 1):
+        if suppressed:
+            built["sup"] = suppressed_shots(library, gun.suppressed)
+        elif i:
+            built |= shot_layers(library, key, gun, spaces=("open",))
         with tempfile.TemporaryDirectory() as tmp:
-            write_gun(Path(tmp) / gun, built)
-            got = third_octaves(spray(Path(tmp), gun, recipe.spray), recipe.gate_db)
-        gap = target - got
-        gap -= np.median(gap[sel])
-        gap[CENTERS < 60] = np.minimum(gap[CENTERS < 60], 0)  # never chase the sub
-        return gap
-
-    for k in range(rounds):
-        gap = gap_for(eq)
-        print(f"round {k}: largest gap 90 Hz-12.5 kHz {np.abs(gap[sel]).max():.1f} dB")
-        smooth = np.convolve(np.pad(gap, 1, mode="edge"), [0.25, 0.5, 0.25], "valid")
-        eq = np.clip(eq + 0.8 * smooth, -15, 12.3)
-        eq -= np.median(eq[sel])
-    gap = gap_for(eq)
-    print(
-        f"final: largest gap {np.abs(gap[sel]).max():.1f} dB, "
-        f"rms {np.sqrt(np.mean(gap[sel] ** 2)):.1f} dB (90 Hz-12.5 kHz)"
-    )
-    print("eq=(" + ", ".join(f"{g:.1f}" for g in eq) + "),")
+            write_gun(Path(tmp) / key, built)
+            x = audio_preview.render(Path(tmp), key, times=times, suppressed=suppressed)
+        got = third_octaves(x[span], 20.0)
+        level = np.median((want - got)[told])
+        gap = want - got - level
+        print(
+            f"round {i}: rms {np.sqrt((gap[told] ** 2).mean()):.1f} dB,"
+            f" largest {np.abs(gap[told]).max():.1f} dB"
+        )
+        if i == rounds:
+            break
+        shot = gun.suppressed.shot if suppressed else gun.shot
+        step = np.convolve(np.pad(gap, 1, mode="edge"), [0.25, 0.5, 0.25], "valid")
+        eq = np.array(shot.eq) + 0.7 * np.where(CENTERS < lowest, 0.0, step)
+        eq = np.clip(eq, -12, 12)
+        shot = replace(shot, eq=tuple(np.round(eq - np.median(eq[told]), 1).tolist()))
+        if suppressed:
+            gun = replace(gun, suppressed=replace(gun.suppressed, shot=shot))
+            continue
+        low = (CENTERS >= 40) & (CENTERS < lowest)
+        power = [10 * np.log10((10 ** (v[low] / 10)).sum()) for v in (want, got)]
+        db = np.clip(gun.thump.db + 0.7 * (power[0] - power[1] - level), -6, 20)
+        gun = replace(gun, shot=shot, thump=replace(gun.thump, db=round(float(db), 1)))
+    shot = gun.suppressed.shot if suppressed else gun.shot
+    print(f"eq={shot.eq}" + ("" if suppressed else f"\nthump db={gun.thump.db}"))
 
 
 def main() -> None:
@@ -1163,29 +930,32 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    b = sub.add_parser("build", help="write the guns' layers")
-    b.add_argument("--only", action="append", choices=sorted(RECIPES))
-    c = sub.add_parser("center", help="even the left and right of built tails")
-    c.add_argument("--only", action="append", choices=sorted(RECIPES))
-    m = sub.add_parser("match", help="print the EQ that matches a gun to its reference")
-    m.add_argument("gun", choices=sorted(RECIPES))
-    m.add_argument("--refs", type=Path, default=REFS)
+    b = sub.add_parser("build", help="write every layer of the guns")
+    b.add_argument("--only", default="", help="comma-separated guns")
+    b.add_argument("--out", type=Path, default=WEAPONS)
+    m = sub.add_parser("match", help="fit a gun's tone to its reference clips")
+    m.add_argument("gun", choices=GUNS)
+    m.add_argument("--refs", type=Path, required=True, help="folder of <clip>.wav")
+    m.add_argument("--suppressed", action="store_true")
+    m.add_argument("--rounds", type=int, default=5)
     for p in (b, m):
         p.add_argument("--cache", type=Path, default=CACHE)
+        p.add_argument("--freesound-cache", type=Path, default=FREESOUND_CACHE)
         p.add_argument("--ir-cache", type=Path, default=IR_CACHE)
     args = parser.parse_args()
+    library = Library(args.cache, args.freesound_cache, args.ir_cache)
     if args.command == "match":
-        match(args.gun, args.cache, args.refs, args.ir_cache)
+        match(library, args.gun, args.refs, args.suppressed, args.rounds)
         return
-    if args.command == "center":
-        for gun in args.only or sorted(RECIPES):
-            center(WEAPONS / gun)
-        return
-    for gun in args.only or sorted(RECIPES):
-        recipe = RECIPES[gun]
-        built = leveled(gun, takes(recipe, args.cache, args.ir_cache), recipe.lufs)
-        write_gun(WEAPONS / gun, built)
-        print(f"{gun}: {len(built)} takes")
+    only = set(filter(None, args.only.split(",")))
+    if only - set(GUNS):
+        sys.exit(f"no recipe for {', '.join(sorted(only - set(GUNS)))}")
+    for key in GUNS:
+        if only and key not in only:
+            continue
+        built = build_gun(library, key)
+        write_gun(args.out / key, built)
+        print(f"{key}: " + ", ".join(f"{len(v)} {k}" for k, v in built.items()))
 
 
 if __name__ == "__main__":

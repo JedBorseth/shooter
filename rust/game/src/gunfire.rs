@@ -46,20 +46,32 @@ const FAR_UNIT: f32 = 26.0;
 /// straight ahead already plays 3 dB under a plain one (Godot splits its power
 /// between the two sides), and a rifle a room away should still stand over
 /// the boots under it.
-const REMOTE_DB: f32 = 1.0;
+const REMOTE_DB: f32 = -2.0;
 /// Where the mid and far layers start falling 6 dB per doubling (metres).
 const MID_REFERENCE: f32 = 40.0;
 const FAR_REFERENCE: f32 = 120.0;
 /// Level of the mid and far layers at the reference, before each gun's own trim
-/// (`mid_db`, `far_db` in its view scene), so a shot only ever gets quieter with
-/// distance: about 6 dB down at 50 m, 10 at 100, 13 at 150.
-const MID_DB: f32 = 2.3;
-const FAR_DB: f32 = -10.0;
+/// (`mid_db`, `far_db` in its view scene), so a shot never gets louder with
+/// distance: about 4 dB down at 50 m and 11 from 100 m on.
+const MID_DB: f32 = 0.8;
+const FAR_DB: f32 = -9.0;
 /// The bus distant layers play on; it sends into Weapons.
 const DISTANT_BUS: &str = "WeaponsDistant";
-/// What a suppressor takes off the close layer (snap), the body, and the
-/// tails (dB), for the local player's gun (`viewmodel`) and everyone else's.
-pub const SUPPRESSED_DB: [f32; 3] = [14.0, 7.0, 12.0];
+/// A suppressor swaps the close layer for its own recording (`sup`), this far
+/// under the open one, and takes this much off the body and the tails (dB): how
+/// the local player hears their own (`viewmodel`), about 6 LU down in all.
+pub const SUPPRESSED_DB: [f32; 3] = [4.0, 17.0, 17.0];
+/// What it takes off the action, which is what stands out then (dB).
+pub const SUPPRESSED_MECH_DB: f32 = 3.0;
+/// And this much more off every layer for everyone else (dB): Call of Duty lets
+/// you hear your own gun, and hides it from the other team.
+const SUPPRESSED_REMOTE_DB: f32 = 10.0;
+/// The last round's action over an ordinary one (dB).
+pub const LAST_ROUND_DB: f32 = 4.0;
+/// A shot after a pause this long (seconds) is a first shot: its thump plays
+/// this much louder (dB), and the rounds of a burst sit under it.
+const FIRST_SHOT_GAP: f32 = 0.3;
+const FIRST_SHOT_DB: f32 = 2.0;
 /// Suppressed fire falls off from this much closer, and is gone by this far
 /// (metres): heard in the same lane, not across the map.
 const SUPPRESSED_UNIT: f32 = 0.5;
@@ -89,6 +101,16 @@ pub fn layer_weights(distance: f32) -> (f32, f32, f32) {
     let mid = ramp(20.0, 45.0) * (1.0 - ramp(140.0, 220.0));
     let far = ramp(100.0, 170.0);
     (near, mid, far)
+}
+
+/// How much louder (dB) the thump of a shot plays `since` seconds after the one
+/// before it.
+pub fn first_shot_db(since: f32) -> f32 {
+    if since > FIRST_SHOT_GAP {
+        FIRST_SHOT_DB
+    } else {
+        0.0
+    }
 }
 
 /// How much of a suppressed shot is left at `distance` metres: all of it up
@@ -126,7 +148,9 @@ fn sounds(weapon: WeaponId) -> Option<GunSounds> {
 #[derive(Clone)]
 struct GunSounds {
     snap: Gd<AudioStreamRandomizer>,
-    /// None when the snap is the whole shot (`tools/build_gunshots.py`).
+    /// The close layer through a suppressor.
+    muffled: Option<Gd<AudioStreamRandomizer>>,
+    /// None for the RL-4, whose snap and tail are the whole firing.
     body: Option<Gd<AudioStreamRandomizer>>,
     tail: Option<Gd<AudioStreamRandomizer>>,
     tail_indoor: Option<Gd<AudioStreamRandomizer>>,
@@ -162,6 +186,8 @@ pub struct Gunfire {
     mid: Gd<AudioStreamPlayer3D>,
     far: Gd<AudioStreamPlayer3D>,
     pending: Vec<Pending>,
+    /// Seconds since the last shot played.
+    since: f32,
     /// Shots played (tests).
     pub shots_played: u32,
     /// The level (dB) of the latest shot's close layer (tests).
@@ -209,7 +235,7 @@ impl Gunfire {
                 "ShotBody",
                 AttenuationModel::INVERSE_SQUARE_DISTANCE,
                 NEAR_UNIT,
-                4,
+                audio::CLOSE_VOICES,
             ),
             // One echo at a time, as for the local gun, so full auto does not smear.
             tail: make("ShotTail", AttenuationModel::INVERSE_DISTANCE, FAR_UNIT, 1),
@@ -219,6 +245,7 @@ impl Gunfire {
             mid,
             far,
             pending: Vec::new(),
+            since: f32::INFINITY,
             shots_played: 0,
             last_level: 0.0,
         }
@@ -258,6 +285,7 @@ impl Gunfire {
 
     /// Plays the shots whose sound has arrived.
     pub fn update(&mut self, delta: f32) {
+        self.since += delta;
         if self.pending.is_empty() {
             return;
         }
@@ -292,6 +320,8 @@ impl Gunfire {
             gun.mid_level += TEAMMATE_DB;
             gun.far_level += TEAMMATE_DB;
         }
+        gun.levels[1] += first_shot_db(self.since);
+        self.since = 0.0;
         let suppressed = weapon.def().fitted.has(Attachment::Suppressor);
         let pitch = randf_range(0.97, 1.03) as f32 * gun.pitch;
         let (mut near, mut mid, mut far) = layer_weights(distance);
@@ -303,7 +333,10 @@ impl Gunfire {
                 return;
             }
             for (level, cut) in gun.levels.iter_mut().zip(SUPPRESSED_DB) {
-                *level -= cut;
+                *level -= cut + SUPPRESSED_REMOTE_DB;
+            }
+            if let Some(muffled) = gun.muffled.take() {
+                gun.snap = muffled;
             }
             // The recordings from down the range are of open shots.
             (near, mid, far) = (suppressed_weight(distance), 0.0, 0.0);
@@ -442,6 +475,7 @@ fn load(weapon: WeaponId) -> Option<GunSounds> {
     let volume = float("fire_volume_db", -6.0) + REMOTE_DB;
     Some(GunSounds {
         snap: layer("snap")?,
+        muffled: layer("sup"),
         body: layer("body"),
         tail: layer("tail"),
         tail_indoor: layer("tail_indoor"),
@@ -467,11 +501,11 @@ mod tests {
     /// M4's own recordings (`gun_levels_test.gd` holds every gun to them).
     fn shot_db(distance: f32) -> f32 {
         // Near (at its view's levels), mid, and far, LUFS through the mixer.
-        const M4: [f32; 3] = [-23.2, -27.5, -26.1];
+        const M4: [f32; 3] = [-23.2, -27.0, -26.6];
         let (near, mid, far) = layer_weights(distance);
-        // The crack carries about a fifth of it, the tail the rest.
-        let crack_db = M4[0] - 7.0 - 12.0 * (distance / NEAR_UNIT).max(1.0).log2();
-        let tail_db = M4[0] - 1.0 - 6.0 * (distance / FAR_UNIT).max(1.0).log2();
+        // The close shot carries two fifths of it, the tail the rest.
+        let crack_db = M4[0] - 4.2 - 12.0 * (distance / NEAR_UNIT).max(1.0).log2();
+        let tail_db = M4[0] - 2.2 - 6.0 * (distance / FAR_UNIT).max(1.0).log2();
         let mid_db = M4[1] + MID_DB + distance_db(distance, MID_REFERENCE);
         let far_db = M4[2] + FAR_DB + distance_db(distance, FAR_REFERENCE);
         let power = |db: f32, weight: f32| weight * weight * 10f32.powf(db / 10.0);
@@ -518,6 +552,13 @@ mod tests {
         assert!(suppressed_weight(20.0) > 0.7);
         assert_eq!(suppressed_weight(SUPPRESSED_RANGE), 0.0);
         assert_eq!(suppressed_weight(200.0), 0.0);
+    }
+
+    #[test]
+    fn a_first_shot_hits_harder_than_the_rounds_of_a_burst() {
+        assert_eq!(first_shot_db(0.075), 0.0);
+        assert_eq!(first_shot_db(1.0), FIRST_SHOT_DB);
+        assert_eq!(first_shot_db(f32::INFINITY), FIRST_SHOT_DB);
     }
 
     #[test]

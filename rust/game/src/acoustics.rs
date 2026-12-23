@@ -100,7 +100,7 @@ struct Duck {
     /// What a step takes off above `STEP_SHELF_HZ` as well.
     step_shelf_db: f32,
 }
-const DUCKS: [Duck; 6] = [
+const DUCKS: [Duck; 8] = [
     // The local player's own steps, and teammates' through the bus they share.
     Duck {
         bus: "FootstepsOwn",
@@ -122,14 +122,29 @@ const DUCKS: [Duck; 6] = [
         bus: "WeaponTails",
         gunfire_db: 0.0,
         step_db: 4.0,
-        step_shelf_db: 12.0,
+        step_shelf_db: 18.0,
+    },
+    // What a shot has left after its crack: it gives up the same band and keeps
+    // its weight, so a burst stays a wall with room in it for a step.
+    Duck {
+        bus: "WeaponBody",
+        gunfire_db: 0.0,
+        step_db: 0.0,
+        step_shelf_db: 15.0,
+    },
+    // The action comes home in the same gaps, all of it in a step's band.
+    Duck {
+        bus: "WeaponMech",
+        gunfire_db: 0.0,
+        step_db: 8.0,
+        step_shelf_db: 10.0,
     },
     // Fired cases hitting the floor fill the same gaps.
     Duck {
         bus: "Casings",
         gunfire_db: 0.0,
         step_db: 9.0,
-        step_shelf_db: 0.0,
+        step_shelf_db: 9.0,
     },
     // The local player's own breath sits in a step's band, and is loudest when
     // they are hurt and listening hardest.

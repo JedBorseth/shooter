@@ -136,9 +136,9 @@ func _check_remote(level: Node3D, player: FpsPlayer, env: AudioEnvironment) -> v
 		remote.apply_test_sample(at, 0, false, true, 2, false, STEP)
 		await process_frame
 	_check(remote.shots_heard() - shots == 2, "two shots, two gunshots")
-	# The M4 is built for the four acoustic spaces: its close layer, and outdoors
-	# its open-ground tail.
-	for layer in ["ShotSnap", "ShotTail_open"]:
+	# The M4 is built for the four acoustic spaces: its crack, its body, and
+	# outdoors its open-ground tail.
+	for layer in ["ShotSnap", "ShotBody", "ShotTail_open"]:
 		var node := remote.get_node(layer) as AudioStreamPlayer3D
 		_check(node.stream != null and node.bus == &"Weapons", "%s is on the Weapons bus" % layer)
 	# From 150 m, the recordings from down the range play instead, half a
@@ -199,6 +199,13 @@ func _check_information(level: Node3D, player: FpsPlayer, env: AudioEnvironment)
 	var open: float = (await _shot(remote, near, "m4")).level
 	var quiet: float = (await _shot(remote, near, "m4+suppressor")).level
 	_check(open - quiet > 10.0, "a suppressor takes %.1f dB off another's shot" % (open - quiet))
+	var close := (
+		(remote.get_node("ShotSnap") as AudioStreamPlayer3D).stream as AudioStreamRandomizer
+	)
+	_check(
+		close.get_stream(0).resource_path.contains("/m4/sup_"),
+		"and it is a recording of its own, not the open shot turned down"
+	)
 	var gone := await _shot(remote, Vector3(0, 0, -30), "m4+suppressor")
 	_check(not gone.played, "a suppressed shot 60 m away is not heard")
 	_check((await _shot(remote, Vector3(0, 0, -30), "m4")).played, "an open one is")

@@ -15,8 +15,10 @@ The layout is `godot/default_bus_layout.tres`.
 | Bus | Sends to | What plays on it |
 | --- | --- | --- |
 | Master | | `MixCompressor` (off unless the audio mix turns it on), then a hard limiter at -0.5 dBFS. |
-| Weapons | Master | Gunshots, yours and everyone else's near layers, slapback, the sentry's gun. A compressor (threshold -12 dB, 2 ms attack, 120 ms release). No engine reverb: tails are baked. |
-| WeaponTails | Weapons | The tails of your own shots and their slapback, so they can make room for an enemy's steps. |
+| Weapons | Master | Gunshots, yours and everyone else's near layers, slapback, the sentry's gun. A compressor glues them ([below](#the-gun-bus)). No engine reverb: tails are baked. |
+| WeaponBody | Weapons | What your own shots have left after the crack, so it can make room for an enemy's steps. |
+| WeaponMech | Weapons | Your own gun's action, for the same reason. |
+| WeaponTails | Weapons | The tails of your own shots and their slapback. They make room for an enemy's steps, and `TailsUnderFire`, a compressor keyed from Weapons, tucks them under a burst. |
 | WeaponsDistant | Weapons | Other players' `mid` and `far` layers. Ducked by close gunfire and enemy steps. |
 | Effects | Master | Impacts, near misses, explosions, grenades. Gets the room reverb indoors. |
 | Casings | Effects | Fired cases hitting the floor. Ducked by enemy steps. |
@@ -61,8 +63,10 @@ amplifier of the environment's own (`PriorityDuck`) so the sliders stay as set:
 | --- | --- | --- |
 | FootstepsOwn (and FootstepsTeam through it) | 4 dB | 5 dB |
 | WeaponsDistant | 6 dB | 4 dB |
-| WeaponTails | | 4 dB, and 12 dB more above 900 Hz |
-| Casings | | 9 dB |
+| WeaponTails | | 4 dB, and 18 dB more above 900 Hz |
+| WeaponBody | | 15 dB above 900 Hz |
+| WeaponMech | | 8 dB, and 10 dB more above 900 Hz |
+| Casings | | 9 dB, and 9 dB more above 900 Hz |
 | Breath | | 8 dB, and 8 dB more above 900 Hz |
 | Ambience | (its own compressor) | 8 dB |
 
@@ -74,22 +78,24 @@ amplifier of the environment's own (`PriorityDuck`) so the sliders stay as set:
 
 Enemies' steps are never ducked. Handling sounds never duck anything.
 
-**Steps under your own fire.** Your gun's crack lasts 19 ms and the next round is
-60 to 100 ms away, so the ear picks a step out in the gap between them. What
-fills that gap is the gun's own echo and its cases on the floor, so those give
-way, in the band a step is told by (1 to 8 kHz), and the shots themselves are not
-turned down: with an enemy running beside you a held M4 measures 0.1 LU quieter
-than before. An enemy sprinting while you hold the trigger, in that band:
+**Steps under your own fire.** Your gun's crack lasts about 30 ms and the next
+round is 60 to 100 ms away, so the ear picks a step out in the gap between them.
+A Call of Duty gun fills that gap with its own body, and so do these; so while an
+enemy's step sounds, the body, the action, the echo and the cases give up the
+band a step is told by (1 to 8 kHz) and keep everything under it. The crack is
+never turned down. The body's own highs also die in about 30 ms, long before its
+lows. An enemy sprinting while you hold the trigger, in that band:
 
 | Distance | Against the whole mix | In the gaps between rounds |
 | --- | --- | --- |
-| 5 m | +2 dB (was -3) | +13 dB (was +5) |
-| 10 m | -4 dB (was -7) | +10 dB (was +3) |
-| 20 m | -8 dB (was -12) | +2 dB (was -4) |
+| 5 m | -11 dB (was -8) | +4 dB (was +3) |
+| 10 m | -13 dB (was -13) | +1 dB (was +2) |
+| 20 m | -20 dB (was -21) | -7 dB (was -8) |
 
-(`audio_bench.py bench`, the mean of three runs.) So under your own fire you hear
-who is in the fight with you and not who is a room further off: past 20 m, stop
-shooting to listen. The reference is Black Ops 6, whose mix gives every sound a
+(`audio_bench.py bench` with the M4, the mean of three to four runs; "was" is the
+same bench on the guns before these.) So the fuller gun costs a step nothing in the
+gaps, where it is heard. Under your own fire you hear who is in the fight with you and
+not who is a room further off: from 20 m, stop shooting to listen. The reference is Black Ops 6, whose mix gives every sound a
 [live priority](https://www.callofduty.com/blog/2024/10/call-of-duty-black-ops-6-dynamic-soundscape-audio-intel)
 and lifts an enemy closing on you over the clutter. The steps' own level and range
 stay as they are: Modern Warfare 4's beta turned both down for being too much.
@@ -106,30 +112,35 @@ way (the Breath row above). In 1 to 8 kHz it measures -48 dBFS (it was -36)
 against -33, -35, and -43 for an enemy sprinting 5, 10, and 20 m away.
 
 **The mix as a whole.** `audio_bench.py match` checks a recorded 4v4 Hardpoint
-(`godot/tests/record_match_audio.gd`, hard bots) and its busiest 10 seconds.
-Before impacts had a ceiling, then two matches after:
+(`godot/tests/record_match_audio.gd`, hard bots) and its busiest 10 seconds. Three
+matches with the guns before these, then three with them (no two matches are alike,
+so read the spread):
 
-| | Before | After |
+| | Before | Now |
 | --- | --- | --- |
-| Effects against Weapons, whole match | +5.5 LU | -1.3, -2.6 LU |
-| Busiest 10 s | -16.0 LUFS | -19.6, -20.5 LUFS |
-| Highest true peak there | -0.2 dBTP | -0.5, -1.6 dBTP |
-| Peak going into the limiter | +5.6 dBFS | +0.2, -1.6 dBFS |
-| Limiter takes off over 1 dB | 22% of the time | under 1% |
-| Steps over everything else, in the gaps | +7.1 dB | +10.3, +8.5 dB |
+| Effects against Weapons, whole match | -3.9, -0.2, -1.3 LU | -1.1, -5.3, -4.5 LU |
+| Busiest 10 s | -22.0, -23.4, -23.5 LUFS | -23.3, -21.3, -21.6 LUFS |
+| Peak going into the limiter there | +0.1, -1.2, -3.9 dBFS | -2.6, -2.8, -1.3 dBFS |
+| Limiter takes off over 1 dB | 1, 8, 1% of the time | 0, 3, 0% |
+| Steps over everything else, voices included, in the gaps | -8, -3, -2 dB | -6, -5, +1 dB |
+
+So the guns lead the mix more, at a lower peak, and a step is as clear in it as it
+was. The gunfire itself does cover steps more than it did (they stood about 35 dB
+over it in the gaps, and stand about 24 dB over it now); voices and effects cover them
+first.
 
 Each sound a player must not miss stands this far over those seconds in its
 clearest third of an octave, at the median and at the worst tenth of moments
-(the lower of the two matches):
+(the lowest of the three matches):
 
 | Sound | Median | Worst tenth |
 | --- | --- | --- |
-| Hit, headshot, kill | +25, +22, +22 dB | +10, +13, +13 dB |
-| Low ammo (the last rounds' ring) | +18 dB | +7 dB |
-| Next hill | +24 dB | +14 dB |
-| Bomb planted | +21 dB | +10 dB |
-| Bomb beep at 5 m, 15 m | +40, +30 dB | +31, +21 dB |
-| Grenade bounce at 4 m, 8 m | +26, +20 dB | +15, +9 dB |
+| Hit, headshot, kill | +22, +26, +24 dB | +9, +16, +15 dB |
+| Low ammo (the last rounds' ring) | +28 dB | +16 dB |
+| Next hill | +28 dB | +19 dB |
+| Bomb planted | +23 dB | +11 dB |
+| Bomb beep at 5 m, 15 m | +44, +34 dB | +32, +23 dB |
+| Grenade bounce at 4 m, 8 m | +28, +22 dB | +18, +12 dB |
 
 The markers, stings, and bounces have been remade since, louder and with more of
 their pitch in the middle ([hits and kills](#hits-and-kills),
@@ -149,8 +160,8 @@ Every sound plays from a fixed set of players; nothing is made per shot.
 
 | Source | Voices |
 | --- | --- |
-| Your gun (`WeaponView`): snap, body, tail, indoor tail, mech, hollow | snap 4 (14 for a whole shot), body 4, each tail 1, mech and hollow 3 |
-| Your four-space gun: close layer, one tail per space, hollow | close 6, each space tail 8 (`audio::TAIL_VOICES`), hollow 3 |
+| Your gun (`WeaponView`): crack, body, suppressed crack, one tail per space, action, last round, hollow | crack, suppressed crack and body 8 (`audio::CLOSE_VOICES`), each tail 8 (`audio::TAIL_VOICES`), the rest 3 |
+| Your RL-4: snap, tail, indoor tail | snap 4, each tail 1 |
 | Your weapon's handling (`WeaponFoley`) | 4, round-robin |
 | Each other player's gunfire (`Gunfire`): snap, body, tail, space tails, mid, far | snap 14, body 4, tail 1, each space tail 8, mid 8, far 8 |
 | Each other player's movement (`footsteps::Foley`): steps, body, gear | 2, 3, 3 |
@@ -188,63 +199,89 @@ and slapback (4).
 
 ## Gunshots
 
+A gun here is built the way a modern Call of Duty builds one: a stack of
+recordings, each doing one job, glued into one hit by compression. What to listen
+for, and what makes it:
+
+- **The crack** hits first and hardest.
+- **The thump** lands in the chest with it, the low end of something far bigger
+  than the gun.
+- **The body** holds for a moment after the crack and then falls, so automatic
+  fire is a wall and not a row of clicks.
+- **The action** is audible between rounds.
+- **The tail** says where you are, sits under a burst, and rolls out when you let
+  go of the trigger.
+
+The targets are measured from Modern Warfare (2019) and Black Ops 6, with Black
+Ops 2 and 3 where those have the closer gun. In a spray, their guns fall 9 to 11 dB
+between rounds and peak 10 to 13 dB over their average; ours used to fall 13 to
+27 dB and peak 15 to 22 dB over. That was the "row of clicks".
+
 Each gun's shot is a folder under `godot/assets/audio/weapons/<key>/`, built by
-`tools/build_gun_spaces.py` from the raw master tracks of the CC0 Free Firearm
-Sound Library and real measured spaces (below). Every gun but the RL-4 (its own
-launcher recordings, [below](#the-rl-4-toolsbuild_launcher_audiopy)) has its
-own close layer and space tails, matched by measurement to a Black Ops 3 or 2
-gun of its class:
+`tools/build_gun_spaces.py` from the recipe in `tools/gun_recipes.py`. Every layer
+is a real recording, or one through a real measured space; nothing is synthesized,
+and no game audio is used. The RL-4 has its own launcher recordings
+([below](#the-rl-4-toolsbuild_launcher_audiopy)).
 
-| Weapon | Recording (library sessions) | Reference |
-| --- | --- | --- |
-| M4 | AR-15 (`D_27`–`D_32`) | Black Ops 3 KN-44 / ICR-1 |
-| AK-47 | AK-47 (`C_25`–`C_48`) | Black Ops 3 Man-O-War |
-| KR-12 | Arisaka (`E_20`–`E_25`) | Black Ops 2 Type 25 |
-| PDW-9 | Carl Gustav M45 (`G_25`–`G_32`) | Black Ops 2 MP7 |
-| CQ-10 | PPSh (`P_24`–`P_33`) | Black Ops 2 Skorpion EVO |
-| BP-9 | Walther PPQ (`X_38`–`X_41`) | Black Ops 3 L-CAR 9 |
-| M1911 | 1911 (`A_35`–`A_42`) | Black Ops 2 Tac-45 |
-| BR-3 | Norinco SKS (`U_12`–`U_15`) | Black Ops 3 XR-2 |
-| DM-7 | Marlin 336 (`I_19`–`I_22`) | Black Ops 3 Sheiva |
-| LSW-6 | Mosin-Nagant (`M_19`–`M_22`) | Black Ops 3 Dingo |
-| M40 | Tikka T3 (`W_26`–`W_29`) | Black Ops 3 Locus |
-| M870 | Benelli Nova, Charles Daly (`O_18`, `O_19`, `H_18`–`H_21`) | Black Ops 2 R870 MCS |
-| SG-12 | Winchester Model 12 (`K_19`–`K_22`) | Black Ops 3 205 Brecci |
+| Weapon | Its own recording | Under it, close | Reference | Should sound |
+| --- | --- | --- | --- | --- |
+| M4 | AR-15 | a rifle fired indoors | Modern Warfare M4A1, Black Ops 6 XM4 | tight, snappy, even |
+| AK-47 | AK-47 | AK-47s in an indoor range | Modern Warfare AK-47, Black Ops 6 AK-74 | heavier and slower, a bark with a wooden knock |
+| KR-12 | Arisaka | a Kalashnikov indoors, a Blaser R8 | Modern Warfare SCAR 17, Black Ops 2 Type 25 | deep, thick, a big round |
+| BR-3 | Norinco SKS | the M4's rifle, sped up; a machine gun | Black Ops 3 XR-2, Modern Warfare FR 5.56 | three shots as one rip |
+| PDW-9 | Carl Gustav M45 | a close pistol shot, a suppressed 9 mm | Modern Warfare MP7, Black Ops 6 Kompakt 92 | dry, quick, controlled |
+| CQ-10 | PPSh | a fast machine gun, a suppressed 9 mm | Modern Warfare ISO | a buzz saw |
+| BP-9 | Walther PPQ | a suppressed 9 mm, a close pistol shot | Black Ops 3 L-CAR 9 | sharp and light, a snap burst |
+| M1911 | 1911 | a pistol fired indoors | Modern Warfare 1911, Black Ops 6 GS45 | a fat .45 thud |
+| DM-7 | Marlin 336 | a Blaser R8, a shotgun | Modern Warfare's marksman rifles | one hard, long crack |
+| LSW-6 | Mosin-Nagant | an M60, AK-47s indoors | Modern Warfare M91 | the biggest wall there is |
+| M40 | Tikka T3 | a Blaser R8, a shotgun, a cannon | Modern Warfare HDR and AX-50 | the loudest thing on the map |
+| M870 | Benelli Nova, Charles Daly | shotgun blasts, a cannon | Modern Warfare Model 680 | a slab |
+| SG-12 | Winchester Model 12 | the same, faster | Modern Warfare Origin-12 | the slab, over and over |
 
-A newer gun's view still names a close gun in `sound_from`: it borrows that
-gun's distance layers (`mid`, `far`), last-rounds ring and foley where it has
-none of its own (`audio::shot_source`).
-
+A newer gun's view still names a close gun in `sound_from`: it borrows that gun's
+last-rounds ring and foley where it has none of its own (`audio::shot_source`).
 Guns are made with the
 [gun-sound-design](../.agents/skills/gun-sound-design/SKILL.md) skill.
 
-### Four-space shots (`tools/build_gun_spaces.py`)
+### The layers (`tools/build_gun_spaces.py`)
 
-The way Black Ops 3 and 2 build a gunshot: a close layer and a tail for the
-space it is fired in. Each gun's Black Ops counterpart (the table above) is
-measured only; no game audio is used. Every layer is a real recording or a
-real recording through a real measured space; nothing is synthesized.
+| File | Takes | What it is |
+| --- | --- | --- |
+| `snap_N.wav` | 8 | The crack: the first 14 to 34 ms. The muzzle of the gun's own recording (every microphone that caught the shot at once, lined up to the sample) over the bed below. |
+| `body_N.wav` | 8 | The rest of the shot, 0.3 to 0.6 s, and the thump. It crosses in under the crack at equal power, because the game picks the two takes apart. |
+| `tail_open_N.ogg` | 8 | Open ground: the shot's own recorded echo, the shot through a forest (OpenAIR Wheldrake Wood), and the rumble of a distant explosion. |
+| `tail_walls_N.ogg` | 8 | Near walls: that and the shot through a limestone gorge (OpenAIR Creswell Crags). |
+| `tail_small_N.ogg` | 8 | Small room: the shot through a 35 m³ live room (OpenAIR Genesis 6) and a stone vault (Falkland Palace bottle dungeon, its ring shortened to about 0.8 s). |
+| `tail_hall_N.ogg` | 8 | Big hall: the shot through a 3500 m³ concrete hall (OpenAIR R1 reactor hall), its ring shortened from about 5 s to 3.5 s. |
+| `mech_N.wav` | 6 | The action: the bolt or slide going back and coming home at that gun's speed. |
+| `last_N.wav` | 3 | The action on the last round: it slams back and stays there. |
+| `sup_N.wav` | 5 | The crack through a suppressor. |
+| `mid_N.ogg`, `far_N.ogg` | 4 each | The shot from down the range, for other players' fire. |
+| `hollow_N.wav` | 3 | The last-rounds ring ([below](#the-action-the-last-rounds-and-the-first)). |
 
-| File | What it is |
-| --- | --- |
-| `snap_N.wav` | The close layer: the first 19 ms (17 for the AK-47) of one shot heard by every microphone that caught it at once (muzzle, beside, behind; lined up to the sample), driven and EQ'd so a burst or string of shots has the reference's tone. It stops before the recording range's first echo (19-22 ms in every session), which no game space has. |
-| `tail_open_N.ogg` | Open ground: the same shot's own recorded terrain echo, plus the close layer through a forest (OpenAIR Wheldrake Wood). |
-| `tail_walls_N.ogg` | Near walls: the open tail plus the close layer through a limestone gorge, outdoors (OpenAIR Creswell Crags). |
-| `tail_small_N.ogg` | Small room: the close layer through a 35 m³ live room (OpenAIR Genesis 6) and a small stone vault (Falkland Palace bottle dungeon, its ring shortened to about 0.8 s) for boom. Dies by about 0.5 s. |
-| `tail_hall_N.ogg` | Big hall: the close layer through a 3500 m³ concrete hall (OpenAIR R1 reactor hall), its ring shortened from about 5 s to 3.5 s. |
+How a shot is made:
+
+1. **The bed.** The gun's own recordings were made at arm's length in a field and
+   are over in 20 ms. Close-mic'd shots from other recordings, and the gun's own
+   echo brought up, are layered under them. Each is split into four bands (at 180,
+   700 and 2500 Hz), its own envelope is divided out, and each band gets one hold
+   and one fall: long in the lows, short in the highs. So rounds run together
+   underneath and stay apart above, where a footstep is heard.
+2. **Saturation** in each band, then over the whole.
+3. **The crack** on top, then the EQ, then a soft clip under the peak.
+4. **The thump**: a tank gun, an explosion, and a heavy suppressed rifle in turn,
+   sped up to the gun's size and low-passed at 115 to 170 Hz.
+
+`build_gun_spaces.py match <gun> --refs DIR` fires the gun at its reference's
+cadence through the game's own compressor and limiter (`tools/audio_preview.py`
+does their arithmetic exactly), compares third octaves with the footage, and
+prints the EQ and the thump's level for the recipe. The footage is only measured.
 
 Each tail is centered: a recording made beside a tree line has its echo on one
-side (the AK-47's was up to 7 dB louder on the right), which would pull every
-shot that way whichever way you face. `build_gun_spaces.py center` does it to
-tails already built.
-
-The tails carry their level against the close layer, so the view scene plays
-them at the snap's level (`tail_db` = `snap_db`). Each tail has 8 voices
-(`audio::TAIL_VOICES`): a burst builds up its space instead of each shot
-cutting the last one's ring, and the space fills the gaps between rounds the
-way it does in Black Ops. A four-space gun has no body or single tail. The
-close layer ends before the bolt has moved, so its action is a layer of its own
-(`mech`, below). Its `mid`, `far`, `hollow` and foley are as before.
+side, which would pull every shot that way whichever way you face. The tails are
+stronger than a file at full scale allows, so they are written 8 dB down and the
+view scene gives it back (`tail_db` = `snap_db` + 8). Each tail has 8 voices: a burst builds up its space.
 
 Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMix`):
 
@@ -259,13 +296,17 @@ Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMi
 
 Map tags: every Breakwater room and the Testing Area's tunnel are small rooms.
 
-`build_gun_spaces.py match <gun>` prints the EQ that matches the gun, fired at
-its reference's cadence, to the reference footage (third octaves 90 Hz to
-12.5 kHz, measured over the frames within 20 dB of the loudest so reloads and
-map ambience between shots do not count; each round's correction is smoothed
-over neighbouring bands; the sub is never boosted). Every gun ends within 1-4 dB
-per band of its reference (RMS 0.4-1.5 dB), noted in its recipe. The files are levelled one gun at a time; how loud
-each gun is against the others is set in its view scene (next section).
+### The gun bus
+
+The Weapons compressor (threshold -14 dB, ratio 1.5, 5 ms attack, 90 ms release,
++2 dB) lets the crack through and leans on what follows, so rounds and layers stick
+together. It is gentle because Godot's compressor is not: it takes off about
+twice what its ratio says, and the ratio of 4 that stood here before pushed
+everything after the first 2 ms of a shot down by up to 15 dB, body and all.
+
+`TailsUnderFire` on WeaponTails is keyed from Weapons (threshold -24 dB, ratio 1.7,
+3 ms, 200 ms). While you fire, the echo tucks under the shots; let go and it comes
+up and rolls out.
 
 ### How loud each gun is
 
@@ -274,10 +315,12 @@ distance. A sniper rifle is the loudest thing on the map.
 
 | dB over the M4 | Guns |
 | --- | --- |
-| +6 | M40 |
-| +4 | M870, SG-12, RL-4 |
-| +3.5 | DM-7 |
-| +2 | LSW-6, M1911, BP-9 |
+| +8 | M40 |
+| +6 | M870 |
+| +5.5 | SG-12 |
+| +5 | RL-4, DM-7 |
+| +3 | M1911 |
+| +2 | LSW-6, BP-9 |
 | +1.5 | BR-3 |
 | +1 | AK-47, KR-12 |
 | 0 | M4 |
@@ -286,69 +329,89 @@ distance. A sniper rifle is the loudest thing on the map.
 The order is Black Ops 3's, measured from one recording of all its guns fired in
 turn (loudest 100 ms of a shot, class medians, against its assault rifles):
 snipers +7 dB, shotguns +7, single-shot rifles +6, semi-automatic pistols +4.6,
-light machine guns +2, submachine guns level. Ours is flatter at the top
-because the loudest guns already meet the limiter in your own hands.
+light machine guns +2, submachine guns level. The pistols sit lower here, so a
+sidearm never beats a rifle by much.
 
-A view scene sets it with `snap_db` and `tail_db` (up close), and `mid_db` and
+A view scene sets it with `snap_db`, `body_db` and `tail_db` (up close), and `mid_db` and
 `far_db`, which put the gun's recordings from down the range level with its close
 ones. `godot/tests/gun_levels_test.gd` measures every gun's files at those levels
 and fails if one is more than 0.8 dB off the ladder, or if anything comes within
 1 dB of the M40; it prints what to change.
 
-Another player's shot then only gets quieter with distance (LUFS over its loudest
+Another player's shot then never gets louder with distance (LUFS over its loudest
 400 ms, through the game's mixer: `audio_bench.py guns`):
 
 | | 5 m | 20 m | 50 m | 75 m | 100 m | 150 m |
 | --- | --- | --- | --- | --- | --- | --- |
-| M40 | -27.6 | -27.7 | -31.6 | -34.6 | -36.4 | -38.4 |
-| M4 | -33.5 | -34.1 | -36.7 | -40.9 | -42.8 | -44.6 |
-| AK-47 | -33.1 | -32.4 | -36.8 | -40.7 | -43.7 | -45.2 |
-| M40 before | -33.4 | -33.8 | -36.3 | -42.1 | -43.4 | -33.3 |
-| AK-47 before | -30.2 | -33.2 | -40.4 | -47.8 | -50.4 | -39.9 |
+| M40 | -20.7 | -23.5 | -25.7 | -30.0 | -32.2 | -32.7 |
+| AK-47 | -27.7 | -30.7 | -31.8 | -38.1 | -39.6 | -39.7 |
+| M4 | -28.8 | -31.1 | -32.3 | -37.5 | -40.2 | -39.5 |
+| M40 before | -27.6 | -27.7 | -31.6 | -34.6 | -36.4 | -38.4 |
+| AK-47 before | -33.1 | -32.4 | -36.8 | -40.7 | -43.7 | -45.2 |
+| M4 before | -33.5 | -34.1 | -36.7 | -40.9 | -42.8 | -44.6 |
 
-### Distance, the action, and the last rounds
+Every range is 2 to 7 dB louder than before, so a fight across the map is heard. The
+M4 is the mean of five runs, the others one, which is good to about 1 dB.
 
-| Layer | What it is |
-| --- | --- |
-| `mid`, `far` | Real recordings from down the range, for other players' fire at distance (`tools/build_weapon_audio.py layers`). |
-| `mech` | The gun's own action under each shot, in your hands only: the bolt or slide going back and coming home 32 to 66 ms later, at that gun's speed. Recordings of real guns worked by hand (`tools/sound_design/mech.scd`), six takes for each of the eleven guns that load themselves. The M40 and M870 are worked by hand, and the RL-4 has no action. |
-| `hollow` | A nearly empty magazine: a real empty gun's bolt or slide running (an M16, an Uzi, a Browning Hi-Power, a Ruger 10/22, at each gun's own speed), over the faint real ring of an empty steel clip (`tools/sound_design/low_mag.scd`; nobody had listened to it when it merged). It plays over the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to 6% in pitch. |
+### The action, the last rounds, and the first
 
-The action plays 22 dB under full level (`mech_db` in `viewmodel.rs`, -16). It
-adds 0.01 dB to the M4 and costs another player's steps under automatic M4 fire
-0.7 dB at 5 m, 0.6 at 10 m and 0.2 at 20 m, which is why it is no louder: at -19
-the worst case passes 1 dB. Nobody had listened to it when it merged.
+**The action** (`mech`, in your hands only) is the bolt or slide of a real gun
+worked by hand: back 12 to 28 ms after the shot, home at 31 to 82 ms, each gun at
+its own speed, with the weight of a heavy door under the one that comes home. It
+plays 10 dB under the crack (`mech_db`), loud enough to hear the gun run in the
+gaps, and gives way to an enemy's step. The M40 and M870 are worked by hand and
+the RL-4 has none.
 
-`layers` skips the near layers of a four-space gun and keeps its close layer and
-tails. Each layer picks from up to eight numbered takes and never plays the
-same take twice running (`audio::variations`). Your gun, and each player's steps
-and handling, remember their own last take; other players' shots share one memory
-for each gun. Older layered guns (`snap`,
-`body`, `tail`, `tail_indoor`, `mech`) still play if a folder has them.
+**The last round** plays `last` in its place, 4 dB louder (`LAST_ROUND_DB`): the bolt
+goes back and does not come home, so you hear the gun is empty before you pull the
+trigger again.
 
-A suppressor takes 14 dB off the close layer and 12 off every tail, and 10 more
-off the slapback. Other players' suppressors do the same
-(`gunfire::SUPPRESSED_DB`), and their shots fall off from half as far, never play
-the distant recordings, and are gone by 45 m (`SUPPRESSED_RANGE`).
+**The last rounds** ring (`hollow`): a real empty gun's bolt or slide running (an M16,
+an Uzi, a Browning Hi-Power, a Ruger 10/22, at each gun's own speed), over the faint
+real ring of an empty steel clip (`tools/sound_design/low_mag.scd`). It plays over
+the last 2 to 5 rounds (a fifth of the magazine), rising from -9 dB to full and up to
+6% in pitch, and stands at least 3 dB over the gun's own spray in its clearest band.
+
+**The first round** after 0.3 s of quiet has 2 dB more body (`first_shot_db`), and the
+rest of the burst sits under it. Other players' guns do the same.
+
+Each layer picks from numbered takes and never plays the same take twice running
+(`audio::variations`). Your gun, and each player's steps and handling, remember
+their own last take; other players' shots share one memory for each gun.
+
+### Suppressed
+
+A suppressor swaps the crack for a recording of its own (`sup`: suppressed .300
+Blackout and 9 mm, over heavier suppressed shots), and takes 17 dB off the body and the
+echo, 3 off the action and 10 more off the slapback (`gunfire::SUPPRESSED_DB`). What is
+left is a short, dirty thwip with the bolt clacking behind it, about 6 LU under the
+open gun in your own hands. It used to be the open shot turned down 14 dB.
+
+To everyone else it is 10 dB quieter again (`SUPPRESSED_REMOTE_DB`), falls off from
+half as far, never plays the distant recordings, and is gone by 45 m
+(`SUPPRESSED_RANGE`): Call of Duty lets you enjoy your own gun and hides it from the
+other team.
 
 ### Space around a shot
 
 Outdoors, your shot answers off the two nearest walls between 3 and 45 m (on top
-of a four-space gun's near-walls tail): the
+of its near-walls tail): the
 `AudioEnvironment` tracks the walls around the listener with one ray a frame
 over eight directions and plays the gun's `mid` recording at each wall, delayed
-by the round trip at 343 m/s, 8 dB under the snap and 6 dB quieter per doubling
-past 5 m.
+by the round trip at 343 m/s, 5 dB under the level that puts it even with the
+close shot and 6 dB quieter per doubling past 5 m.
 
 Other players' shots (`gunfire.rs`) play at their muzzle once the sound gets
-there (distance / 343 m/s), 1 dB over your own to make up for most of the 3 dB
-Godot's panning takes off a sound straight ahead; teammates' play 4 dB lower. The near layers (snap, body,
-and tail, the indoor tail if the shooter is in an indoor reverb zone) fade out
+there (distance / 343 m/s), 2 dB under your own (`REMOTE_DB`), and Godot's panning
+takes 3 dB more off a sound straight ahead; teammates' play 4 dB lower again. The near
+layers (crack, body, and the tails of the space the shooter is in) fade out
 between 30 and 70 m; snap and body fall 12 dB per doubling past 12 m, the tail
 6 dB per doubling past 26 m. The `mid` recording fades in from 20 to 45 m and
 out from 140 to 220 m, and the `far` one in from 100 to 170 m, each falling 6 dB
 per doubling past its own reference (40 and 120 m), on WeaponsDistant
-(`gunfire::layer_weights`). The near layers lose highs to the air by distance
+(`gunfire::layer_weights`). Both are the gun's own shot as the air and the ground
+leave it, led by the crack of a real recording made that far down the range, in
+the middle of the image so the shooter's direction stays sharp. The near layers lose highs to the air by distance
 alone (0.12 dB a metre above 5 kHz, at most 12 dB: `gunfire::air_filter`).
 Godot's own distance filter is not used on them, or on steps: it counts a
 player's volume as distance, and took the crack off a rifle 5 m away.
@@ -366,7 +429,7 @@ layered like the other guns, so a launch sounds like where it is fired:
 | Layer | What it is |
 | --- | --- |
 | `snap` | The dry launch: the firing's first 0.14 s (the blast as the rocket leaves the tube, the motor lighting), fading out by 0.26 s. |
-| `tail` | Outdoors: the rest of the same firing, its roar rolling away, fading in as the snap fades out. Snap and tail together are the whole recording again; the view scene plays both at the same level (`tail_db = 2.0`, as `snap_db`). |
+| `tail` | Outdoors: the rest of the same firing, its roar rolling away, fading in as the snap fades out. Snap and tail together are the whole recording again; the view scene plays both at the same level (`tail_db = 7.5`, as `snap_db`). |
 | `tail_indoor` | Indoors: the snap through a real small room ([Indoor rooms](#indoor-rooms-a-real-impulse-response)), 3 dB over the snap's own energy above 150 Hz, in place of the outdoor roar. |
 
 Outdoors a launch is the old whole shot to the sample when the snap and
@@ -624,7 +687,7 @@ All in `acoustics.rs`, judged from where the listener (the current camera) is.
 - **Reverb zones.** A map marks its rooms and tunnels with `ReverbZone` boxes.
   While the camera is inside one, a reverb blends onto Effects and Footsteps
   toward that zone's settings. Gunshots carry their own tails instead; a zone's
-  `space` (small room or hall) picks a four-space gun's tail. A zone
+  `space` (small room or hall) picks a gun's tail. A zone
   with `outdoor = true` or `wet` under 0.10 adds its
   light reflection but keeps the listener outdoors for the soundscape, the
   gunshot tails, and slapback.
@@ -1089,10 +1152,10 @@ the fight until teammates that far went to the radio.
   footsteps stand over everything else.
 - `tools/audio_preview.py compare OUT.mp3 <gun> old=DIR new=DIR` renders
   listening clips of your own gunfire mixed the way `viewmodel.rs` plays it
-  (three single shots, then a burst at the fire rate, through an approximation
-  of the Weapons compressor and the limiter), several builds back to back, with
-  loudness numbers. `--space walls|small|hall` renders a four-space gun's other
-  tails.
+  (three single shots, then a burst at the fire rate, through the same
+  arithmetic as Godot's compressors and limiter), several builds back to back,
+  with loudness numbers. `--space walls|small|hall` renders the other tails and
+  `--suppressed` the suppressed gun.
 - `tools/build_sfx.py report --old DIR` measures every set against an older copy of
   `godot/assets/audio`: loudness, peak, length, brightness, and spread.
 - `godot/tests/weapon_foley_test.gd` writes every foley event with its time when
