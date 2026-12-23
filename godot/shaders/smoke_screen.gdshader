@@ -94,6 +94,10 @@ uniform float fade_soften = 0.0;
 uniform float flatten = 0.0;
 /// The ground the cloud popped on (world height), per cloud.
 instance uniform float ground_y = -1000.0;
+/// How much of the sun reaches the blast (0 to 1; `billows.gd` `sunlit`):
+/// the dust takes no shadows, so in shade it is dimmed to SHADE_SHARE.
+instance uniform float sun_lit = 1.0;
+const float SHADE_SHARE = 0.55;
 /// The cloud's centre (world), per cloud, for `rounding` and `ragged`.
 instance uniform vec3 centre = vec3(0.0, -1000.0, 0.0);
 
@@ -148,7 +152,7 @@ void vertex() {
 	// it: none in the middle of the cloud, most at and past its radius.
 	float s1 = fract(seed * 13.17);
 	float s2 = fract(seed * 29.71);
-	shade = 1.0 - variation * 0.35 * s1;
+	shade = (1.0 - variation * 0.35 * s1) * mix(SHADE_SHARE, 1.0, sun_lit);
 	thick = 1.0 - variation * 0.25 * s2;
 	float out_of = length(MODEL_MATRIX[3].xyz - centre) / max(cloud_radius, 0.01);
 	cut = ragged * smoothstep(0.6, 1.15, out_of) * (0.6 + 0.4 * s2);

@@ -36,9 +36,16 @@ uniform float ground_fade = 0.5;
 uniform float foot = -0.05;
 /// The ground the blast went off on (world height), per explosion.
 instance uniform float ground_y = -1000.0;
+/// How much of the sun reaches the blast (0 to 1; `billows.gd` `sunlit`):
+/// the dust takes no shadows, so in shade it is dimmed to SHADE_SHARE.
+instance uniform float sun_lit = 1.0;
+const float SHADE_SHARE = 0.55;
+/// How far out (0 the middle, 1 the quad's side) the plume starts to thin.
+const float SIDE_FADE = 0.55;
 
 varying float world_y;
 varying float fade;
+varying float across;
 varying vec3 sun_cell;
 
 void vertex() {
@@ -60,6 +67,7 @@ void vertex() {
 	float grown = 1.0 - pow(1.0 - frame / 15.0, 2.4);
 	float tall = min(0.36 + 0.62 * grown, 1.0);
 	float wide = min(0.6 + 0.6 * grown, 1.0);
+	across = UV.x * 2.0 - 1.0;
 	vec2 local = vec2(VERTEX.x * wide, foot + (VERTEX.y - foot) * tall);
 	vec2 uv = vec2(0.5 + (UV.x - 0.5) * wide, 1.0 - (1.0 - UV.y) * tall);
 	vec3 world = base + axis * local.y * height + side * local.x * width * flip;
@@ -82,9 +90,12 @@ void fragment() {
 	vec4 tex = texture(flipbook, UV);
 	vec4 tex_b = texture(flipbook_b, UV);
 	float lit = mix(sixway_ambient(tex, tex_b), sixway_light(tex, tex_b, sun_cell), sun_share);
-	ALBEDO = tint.rgb * lit * light_gain;
+	ALBEDO = tint.rgb * lit * light_gain * mix(SHADE_SHARE, 1.0, sun_lit);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float ground = clamp((world_y - ground_y) / ground_fade, 0.0, 1.0);
-	ALPHA = tex.a * opacity * COLOR.a * fade * ground;
+	// The rendered plume runs out past the sides of its frames: thinned
+	// toward them, thick dust last, or it ends in a straight, upright cut.
+	float side = 1.0 - smoothstep(SIDE_FADE, 1.0, abs(across) + 0.12 * (1.0 - tex.a));
+	ALPHA = tex.a * opacity * COLOR.a * fade * ground * side;
 }

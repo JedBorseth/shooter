@@ -53,6 +53,16 @@ uniform float white_heat = 0.0;
 uniform vec2 soot = vec2(1.0, 1.0);
 uniform vec3 soot_tint : source_color = vec3(0.2, 0.18, 0.16);
 
+/// How much wider than the simulation's own the flame burns through the
+/// smoke, and how much of the smoke round it is kept: 1 draws all of it, less
+/// leaves mostly flame (a frag's opening burst, whose dark skin otherwise
+/// ringed a bright middle like an eye).
+uniform float flame_gain = 1.0;
+uniform float smoke_share = 1.0;
+/// How far the flame reddens and dims as it burns down over its life (0: its
+/// colours hold): white-yellow at the bang, orange, then deep red at the end.
+uniform float burn_down = 0.0;
+
 varying float progress;
 varying vec2 cell_x;
 varying vec4 lit_a;
@@ -95,7 +105,13 @@ void fragment() {
 	vec4 a = texture(flipbook, UV);
 	vec4 b = texture(flipbook_b, UV);
 	float heat = 1.0 - smoothstep(cooling.x, cooling.y, progress);
-	float flame = sixway_glow(b) * heat;
+	float glow = sixway_glow(b);
+	// Widened through a soft knee, so the flame keeps its own light and dark.
+	float flame = (flame_gain > 1.0 ? 1.0 - exp(-glow * flame_gain) : glow) * heat;
+	float burnt = burn_down * smoothstep(0.05, 0.75, progress);
+	// Thin flame goes out first, so a dying fireball breaks into hot pockets
+	// in its own smoke instead of fading as one flat red ball.
+	flame *= mix(1.0, smoothstep(0.05, 0.55, flame), burnt);
 	lit_a = a;
 	lit_b = b;
 	lit_mean = max(sixway_ambient(a, b), 0.02);
@@ -103,8 +119,9 @@ void fragment() {
 	// gives way to the glow.
 	vec3 tint = soot.x < 1.0 ? mix(smoke_tint, soot_tint, smoothstep(soot.x, soot.y, progress)) : smoke_tint;
 	ALBEDO = tint * lit_mean * light_gain * (1.0 - smoothstep(0.05, 0.4, flame));
-	vec3 fire = mix(fire_edge, fire_core, smoothstep(0.1, 0.8, flame));
-	fire = mix(fire, vec3(1.0, 0.95, 0.88), smoothstep(0.4, 1.0, flame) * white_heat);
+	vec3 fire = mix(fire_edge, fire_core, smoothstep(0.1, 0.8, flame) * (1.0 - 0.4 * burnt));
+	fire = mix(fire, vec3(1.0, 0.95, 0.88), smoothstep(0.4, 1.0, flame) * white_heat * (1.0 - burnt));
+	fire *= mix(vec3(1.0), vec3(0.72, 0.62, 0.5), burnt);
 	EMISSION = fire * flame * fire_energy;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
@@ -113,7 +130,7 @@ void fragment() {
 	behind.xyz /= behind.w;
 	float soft = clamp((VERTEX.z - behind.z) / soft_distance, 0.0, 1.0);
 	float gone = fade_out.x < 1.0 ? smoothstep(fade_out.x, fade_out.y, progress) : 0.0;
-	ALPHA = a.a * COLOR.a * soft * (1.0 - gone);
+	ALPHA = a.a * COLOR.a * soft * (1.0 - gone) * mix(smoke_share, 1.0, smoothstep(0.02, 0.3, flame));
 }
 
 void light() {

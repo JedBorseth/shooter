@@ -145,16 +145,18 @@ fn shot_kick(shot: u32, strength: f32, ads: f32, feel: &KickFeel) -> (Vector3, V
     let hip_pos = Vector3::new(
         0.0,
         0.002 * strength,
-        (0.013 * strength * feel.hip_back).min(0.06),
+        (0.019 * strength * feel.hip_back).min(0.075),
     );
     // No rise when aimed: 5 mm at the rear sight is 4 degrees to the eye, and
     // under one at the front sight, which put the post out of the ring.
-    let aim_pos = Vector3::new(0.0, 0.0, (AIM_SHOVE * strength).min(0.012));
+    // A gun that kicks like a shotgun shoves harder still for its size.
+    let heavy = (strength / 1.8).max(1.0);
+    let aim_pos = Vector3::new(0.0, 0.0, (AIM_SHOVE * strength * heavy).min(AIM_SHOVE_MAX));
     let lift = 0.75 + 0.25 * rng::unit(shot, 31);
     let hip_rot = Vector3::new(
-        (feel.hip_lift * strength * lift).min(9.0),
-        0.4 * strength * rng::signed(shot, 32),
-        1.0 * strength * rng::signed(shot, 33),
+        (feel.hip_lift * strength * lift).min(11.0),
+        0.65 * strength * rng::signed(shot, 32),
+        1.7 * strength * rng::signed(shot, 33),
     );
     let aim_rot = Vector3::new(
         (feel.aim_lift * strength * lift).min(AIM_LIFT_MAX),
@@ -234,8 +236,12 @@ fn scope_raise_lens(glass: f32, scope: f32) -> f32 {
 /// `kick_strength`.
 const AIM_SHOVE: f32 = 0.004;
 
+/// The most that shove can be: a shotgun's or a bolt gun's, which have most
+/// of a second to come back before the next round.
+const AIM_SHOVE_MAX: f32 = 0.018;
+
 /// The most an aimed shot lifts the sights, in degrees.
-const AIM_LIFT_MAX: f32 = 0.8;
+const AIM_LIFT_MAX: f32 = 1.8;
 
 /// How one weapon's kick looks, on top of its `kick_strength`: the hip lift
 /// and shove, the aimed lift, yaw, and roll (degrees per unit of strength),
@@ -256,7 +262,7 @@ impl KickFeel {
     /// BR-3 tight, the pump and bolt guns one big buck, and the pistol a flip.
     pub fn of(weapon: WeaponId) -> Self {
         let rifle = Self {
-            hip_lift: 1.2,
+            hip_lift: 1.7,
             hip_back: 1.0,
             aim_lift: 0.21,
             aim_yaw: 0.05,
@@ -314,9 +320,9 @@ impl KickFeel {
             // A lighter buck than the bolt gun's, settling quickly for the
             // follow-up.
             "dm7" => Self {
-                hip_lift: 2.0,
-                hip_back: 1.3,
-                aim_lift: 0.25,
+                hip_lift: 2.4,
+                hip_back: 1.2,
+                aim_lift: 0.4,
                 aim_yaw: 0.04,
                 aim_roll: 0.7,
                 zeta: 0.65,
@@ -324,33 +330,33 @@ impl KickFeel {
             // The pump's buck, a little lighter, for a gun fired as fast as
             // the trigger is pulled.
             "sg12" => Self {
-                hip_lift: 2.2,
-                hip_back: 1.4,
-                aim_lift: 0.27,
+                hip_lift: 2.8,
+                hip_back: 1.3,
+                aim_lift: 0.5,
                 aim_yaw: 0.06,
                 aim_roll: 0.8,
                 zeta: 0.62,
             },
             // A heavy shove back into the shoulder, little lift.
             "rl4" => Self {
-                hip_lift: 1.6,
-                hip_back: 2.0,
-                aim_lift: 0.225,
+                hip_lift: 1.8,
+                hip_back: 1.6,
+                aim_lift: 0.4,
                 aim_yaw: 0.05,
                 aim_roll: 0.6,
                 zeta: 0.7,
             },
             "m870" | "m40" => Self {
-                hip_lift: 2.6,
-                hip_back: 1.5,
-                aim_lift: 0.29,
+                hip_lift: 3.3,
+                hip_back: 1.35,
+                aim_lift: 0.6,
                 aim_yaw: 0.05,
                 aim_roll: 0.8,
                 zeta: 0.6,
             },
             // A burst's three rounds stack up and the pause lets it fall back.
             "bp9" => Self {
-                hip_lift: 1.8,
+                hip_lift: 2.3,
                 aim_lift: 0.3,
                 aim_yaw: 0.08,
                 aim_roll: 0.75,
@@ -358,8 +364,8 @@ impl KickFeel {
                 ..rifle
             },
             "m1911" => Self {
-                hip_lift: 2.4,
-                aim_lift: 0.425,
+                hip_lift: 3.4,
+                aim_lift: 0.8,
                 aim_yaw: 0.06,
                 aim_roll: 0.8,
                 zeta: 0.6,
@@ -372,7 +378,7 @@ impl KickFeel {
 
 /// A share of each kick that builds up under sustained fire and settles
 /// about 200 ms after the trigger is let go (`ride` springs).
-const RIDE_SHARE: f32 = 0.2;
+const RIDE_SHARE: f32 = 0.26;
 const RIDE_STIFFNESS: f32 = 180.0;
 const RIDE_ZETA: f32 = 0.9;
 /// Clip beats (a magazine seating, a bolt release) and the settle on the
@@ -520,7 +526,7 @@ const SHELL_HANDOFF: f32 = 0.09;
 /// Rounds in quick succession that heat the barrel enough to smoke once the
 /// firing stops, how fast it cools (rounds a second), and how long the wisp
 /// rises off it (seconds).
-const BARREL_HOT_ROUNDS: f32 = 6.0;
+const BARREL_HOT_ROUNDS: f32 = 5.0;
 const BARREL_COOLING: f32 = 2.0;
 /// The wisp emits over one particle lifetime and is kept until its last
 /// puffs have faded (they used to be cut off at 3.6 s, mid-fade).
@@ -2135,7 +2141,11 @@ impl WeaponView {
             self.flash_energy = self.flash_light.get_param(Param::ENERGY);
         }
         self.flash_light
-            .set_param(Param::ENERGY, self.flash_energy * (1.0 - 0.8 * ads));
+            // No two flashes burn alike: some throw half as much light again.
+            .set_param(
+                Param::ENERGY,
+                self.flash_energy * (1.0 - 0.8 * ads) * (0.8 + 0.6 * rng::unit(next, 51)),
+            );
         // Aimed, the flash draws from the atlas's smaller, tighter frames,
         // except a shotgun's, whose blast stays big round the bead.
         let shotgun = self
@@ -2642,7 +2652,7 @@ fn smoke_emitter(shader: &Gd<Shader>, viewmodel: bool) -> Gd<GpuParticles3D> {
     process.set_direction(Vector3::new(0.0, 0.0, -1.0));
     process.set_spread(18.0);
     process.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 0.6);
-    process.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 1.4);
+    process.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 2.0);
     process.set_param_min(Parameter::DAMPING, 2.0);
     process.set_param_max(Parameter::DAMPING, 3.0);
     process.set_gravity(Vector3::new(0.0, 0.25, 0.0));
@@ -2667,13 +2677,13 @@ fn smoke_emitter(shader: &Gd<Shader>, viewmodel: bool) -> Gd<GpuParticles3D> {
 
     let material = smoke_material(shader);
     let mut quad = QuadMesh::new_gd();
-    let size = if viewmodel { 0.22 } else { 0.4 };
+    let size = if viewmodel { 0.3 } else { 0.4 };
     quad.set_size(Vector2::new(size, size));
     quad.set_material(&material);
 
     let mut particles = GpuParticles3D::new_alloc();
     particles.set_amount(4);
-    particles.set_lifetime(0.9);
+    particles.set_lifetime(if viewmodel { 1.3 } else { 0.9 });
     particles.set_one_shot(true);
     particles.set_explosiveness_ratio(0.85);
     particles.set_use_local_coordinates(false);
@@ -2705,8 +2715,8 @@ fn wisp_emitter(shader: &Gd<Shader>) -> Gd<GpuParticles3D> {
     let mut process = ParticleProcessMaterial::new_gd();
     process.set_direction(Vector3::new(0.0, 1.0, -0.3));
     process.set_spread(12.0);
-    process.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 0.08);
-    process.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 0.2);
+    process.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 0.12);
+    process.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 0.34);
     process.set_gravity(Vector3::new(0.03, 0.18, 0.0));
     process.set_param_min(Parameter::ANGLE, -180.0);
     process.set_param_max(Parameter::ANGLE, 180.0);
@@ -2730,16 +2740,18 @@ fn wisp_emitter(shader: &Gd<Shader>) -> Gd<GpuParticles3D> {
     let mut quad = QuadMesh::new_gd();
     // Big and long-lived enough to read as a curl of smoke off the barrel
     // after a burst, as in Modern Warfare.
-    quad.set_size(Vector2::new(0.28, 0.28));
+    quad.set_size(Vector2::new(0.36, 0.36));
     quad.set_material(&smoke_material(shader));
 
     let mut particles = GpuParticles3D::new_alloc();
-    particles.set_amount(12);
+    particles.set_amount(14);
     // Each puff hangs for about three seconds, as Modern Warfare's barrel
     // smoke does after a spray.
     particles.set_lifetime(3.0);
     particles.set_one_shot(true);
-    particles.set_explosiveness_ratio(0.0);
+    // A third of it is off the muzzle as the trigger is let go, the rest
+    // curls up after it.
+    particles.set_explosiveness_ratio(0.35);
     particles.set_use_local_coordinates(false);
     particles.set_process_material(&process);
     particles.set_draw_pass_mesh(0, &quad);
@@ -4739,6 +4751,19 @@ mod tests {
         let m1911 = KickFeel::of(WeaponId::expect("m1911"));
         let pistol = shot_kick(2, 1.15, 1.0, &m1911);
         assert!(pistol.1.x > 0.35, "{pistol:?}");
+        // However hard one shot bucks, the sights are back on the point of
+        // aim well before the quickest follow-up it can fire.
+        for (key, strength) in [("m870", 2.75), ("m40", 3.0), ("m1911", 1.15), ("sg12", 2.0)] {
+            let feel = KickFeel::of(WeaponId::expect(key));
+            let (_, rot) = shot_kick(2, strength, 1.0, &feel);
+            let mut spring = Spring {
+                value: Vector3::ZERO,
+                velocity: peak_impulse(rot, KICK_ROT_STIFFNESS, feel.zeta),
+            };
+            let c = damping_for(KICK_ROT_STIFFNESS, feel.zeta);
+            spring.step(KICK_ROT_STIFFNESS, c, 0.14);
+            assert!(spring.value.x.abs() < 0.06, "{key}: {}", spring.value.x);
+        }
         // At the hip the muzzle always tips up, and the roll changes side
         // from shot to shot without a fixed alternation.
         let hip: Vec<Vector3> = (0..32).map(|i| shot_kick(i, 1.35, 0.0, &m4).1).collect();

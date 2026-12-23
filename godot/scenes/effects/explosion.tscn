@@ -15,10 +15,11 @@
 [ext_resource type="Shader" path="res://shaders/dust_ring.gdshader" id="10_ring"]
 [ext_resource type="Texture2D" path="res://assets/textures/effects/dust_ring_a.png" id="11_ring"]
 [ext_resource type="Texture2D" path="res://assets/textures/effects/dust_ring_b.png" id="11b_ring"]
+[ext_resource type="Shader" path="res://shaders/blast_flash.gdshader" id="12_flash"]
 
 [sub_resource type="ParticleProcessMaterial" id="Process_core"]
 emission_shape = 1
-emission_sphere_radius = 0.2
+emission_sphere_radius = 0.45
 direction = Vector3(0, 1, 0)
 spread = 40.0
 initial_velocity_min = 0.8
@@ -28,8 +29,8 @@ damping_min = 2.0
 damping_max = 3.0
 angle_min = -180.0
 angle_max = 180.0
-scale_min = 0.8
-scale_max = 1.1
+scale_min = 0.7
+scale_max = 1.15
 anim_speed_min = 1.0
 anim_speed_max = 1.0
 
@@ -40,20 +41,23 @@ shader_parameter/flipbook = ExtResource("3_flipbook")
 shader_parameter/flipbook_b = ExtResource("3b_flipbook")
 shader_parameter/first_frame = 2
 shader_parameter/fire_energy = 3.6
-shader_parameter/cooling = Vector2(0.4, 1.0)
+shader_parameter/flame_gain = 3.0
+shader_parameter/burn_down = 1.0
+shader_parameter/smoke_share = 0.55
+shader_parameter/cooling = Vector2(0.25, 0.85)
 shader_parameter/soft_distance = 0.6
-shader_parameter/fade_out = Vector2(0.2, 0.6)
+shader_parameter/fade_out = Vector2(0.3, 0.75)
 shader_parameter/smoke_tint = Color(0.5, 0.44, 0.37, 1)
 shader_parameter/soot = Vector2(0.08, 0.35)
 shader_parameter/soot_tint = Color(0.2, 0.18, 0.155, 1)
 
 [sub_resource type="QuadMesh" id="Mesh_core"]
 material = SubResource("Mat_core")
-size = Vector2(2.2, 2.2)
+size = Vector2(3.0, 3.0)
 
 [sub_resource type="ParticleProcessMaterial" id="Process_fireball"]
 emission_shape = 1
-emission_sphere_radius = 0.1
+emission_sphere_radius = 0.4
 direction = Vector3(0, 1, 0)
 spread = 20.0
 initial_velocity_min = 0.4
@@ -61,8 +65,10 @@ initial_velocity_max = 0.8
 gravity = Vector3(0, 0, 0)
 angle_min = -180.0
 angle_max = 180.0
-scale_min = 0.9
-scale_max = 1.1
+scale_min = 0.7
+scale_max = 1.2
+anim_speed_min = 1.0
+anim_speed_max = 1.0
 
 [sub_resource type="ShaderMaterial" id="Mat_fireball"]
 render_priority = 3
@@ -71,20 +77,23 @@ shader_parameter/flipbook = ExtResource("3_flipbook")
 shader_parameter/flipbook_b = ExtResource("3b_flipbook")
 shader_parameter/first_frame = 0
 shader_parameter/last_frame = 7
-shader_parameter/fire_energy = 3.4
+shader_parameter/fire_energy = 4.2
+shader_parameter/flame_gain = 2.6
+shader_parameter/burn_down = 1.0
+shader_parameter/smoke_share = 0.12
 shader_parameter/fire_edge = Color(1, 0.42, 0.1, 1)
 shader_parameter/fire_core = Color(1, 0.8, 0.45, 1)
-shader_parameter/cooling = Vector2(0.55, 1.0)
+shader_parameter/cooling = Vector2(0.35, 1.0)
 shader_parameter/soft_distance = 0.5
 shader_parameter/fade_out = Vector2(0.45, 1.0)
 shader_parameter/smoke_tint = Color(0.5, 0.44, 0.37, 1)
 shader_parameter/soot = Vector2(0.3, 0.9)
 shader_parameter/soot_tint = Color(0.24, 0.21, 0.18, 1)
-shader_parameter/white_heat = 0.15
+shader_parameter/white_heat = 0.35
 
 [sub_resource type="QuadMesh" id="Mesh_fireball"]
 material = SubResource("Mat_fireball")
-size = Vector2(2.4, 2.4)
+size = Vector2(4.0, 4.0)
 
 [sub_resource type="ParticleProcessMaterial" id="Process_dirt"]
 particle_flag_align_y = true
@@ -113,7 +122,7 @@ shader_parameter/ground_fade = 0.4
 
 [sub_resource type="QuadMesh" id="Mesh_dirt"]
 material = SubResource("Mat_dirt")
-size = Vector2(1.9, 4.0)
+size = Vector2(2.5, 4.0)
 center_offset = Vector3(0, 1.95, 0)
 
 [sub_resource type="Curve" id="Curve_billow_grow"]
@@ -129,7 +138,7 @@ curve = SubResource("Curve_column_grow")
 
 [sub_resource type="Gradient" id="Gradient_column"]
 offsets = PackedFloat32Array(0, 0.05, 0.1, 0.2, 0.4, 0.6, 0.75, 1)
-colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.85, 1, 1, 1, 0.5, 1, 1, 1, 0.2, 1, 1, 1, 0.06, 1, 1, 1, 0.015, 1, 1, 1, 0)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.95, 1, 1, 1, 0.85, 1, 1, 1, 0.5, 1, 1, 1, 0.22, 1, 1, 1, 0.1, 1, 1, 1, 0.04, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_column"]
 gradient = SubResource("Gradient_column")
@@ -215,7 +224,8 @@ render_priority = 1
 shader = ExtResource("10_ring")
 shader_parameter/flipbook = ExtResource("11_ring")
 shader_parameter/flipbook_b = ExtResource("11b_ring")
-shader_parameter/tint = Color(0.57, 0.53, 0.47, 1)
+shader_parameter/tint = Color(0.52, 0.48, 0.42, 1)
+shader_parameter/opacity = 0.85
 
 [sub_resource type="QuadMesh" id="Mesh_ring_sheet"]
 material = SubResource("Mat_ring_sheet")
@@ -223,33 +233,13 @@ size = Vector2(8, 3)
 center_offset = Vector3(0, 1.5, 0)
 subdivide_width = 12
 
-[sub_resource type="Gradient" id="Gradient_glare"]
-offsets = PackedFloat32Array(0, 0.1, 0.35, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.6, 1, 1, 1, 0.15, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="Texture_glare"]
-gradient = SubResource("Gradient_glare")
-width = 128
-height = 128
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
-
-[sub_resource type="StandardMaterial3D" id="Mat_glare"]
+[sub_resource type="ShaderMaterial" id="Mat_glare"]
 render_priority = 4
-transparency = 1
-blend_mode = 1
-shading_mode = 0
-albedo_color = Color(0, 0, 0, 1)
-albedo_texture = SubResource("Texture_glare")
-billboard_mode = 1
-disable_receive_shadows = true
-proximity_fade_enabled = true
-proximity_fade_distance = 1.0
+shader = ExtResource("12_flash")
 
 [sub_resource type="QuadMesh" id="Mesh_glare"]
 material = SubResource("Mat_glare")
-size = Vector2(5.0, 5.0)
+size = Vector2(9.0, 9.0)
 
 [sub_resource type="ShaderMaterial" id="Process_debris"]
 resource_local_to_scene = true
@@ -331,7 +321,7 @@ curve = SubResource("Curve_haze_grow")
 
 [sub_resource type="Gradient" id="Gradient_haze"]
 offsets = PackedFloat32Array(0, 0.15, 0.45, 0.7, 1)
-colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.22, 1, 1, 1, 0.12, 1, 1, 1, 0.05, 1, 1, 1, 0)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.34, 1, 1, 1, 0.24, 1, 1, 1, 0.13, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="Texture_haze"]
 gradient = SubResource("Gradient_haze")
@@ -371,22 +361,27 @@ size = Vector2(5.5, 5.5)
 [sub_resource type="ParticleProcessMaterial" id="Process_sparks"]
 particle_flag_align_y = true
 direction = Vector3(0, 1, 0)
-spread = 70.0
-initial_velocity_min = 9.0
-initial_velocity_max = 16.0
-gravity = Vector3(0, -9.8, 0)
+spread = 78.0
+initial_velocity_min = 7.0
+initial_velocity_max = 24.0
+gravity = Vector3(0, -14, 0)
+damping_min = 8.0
+damping_max = 16.0
 scale_min = 0.5
-scale_max = 1.0
+scale_max = 1.2
 
 [sub_resource type="ShaderMaterial" id="Mat_spark"]
 render_priority = 1
 shader = ExtResource("6_spark")
-shader_parameter/color = Color(1, 0.6, 0.28, 1)
-shader_parameter/energy = 3.0
+shader_parameter/color = Color(1, 0.5, 0.18, 1)
+shader_parameter/energy = 5.0
+shader_parameter/stretch = Vector2(1, 0.2)
+shader_parameter/vary = 0.6
+shader_parameter/max_width = 0.004
 
 [sub_resource type="QuadMesh" id="Mesh_spark"]
 material = SubResource("Mat_spark")
-size = Vector2(0.012, 0.16)
+size = Vector2(0.018, 0.55)
 
 [node name="Explosion" type="Node3D"]
 script = ExtResource("1_script")
@@ -395,8 +390,8 @@ script = ExtResource("1_script")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 cast_shadow = 0
 emitting = false
-amount = 2
-lifetime = 0.5
+amount = 3
+lifetime = 0.55
 one_shot = true
 explosiveness = 1.0
 visibility_aabb = AABB(-4, -2, -4, 8, 6, 8)
@@ -407,8 +402,8 @@ draw_pass_1 = SubResource("Mesh_core")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 cast_shadow = 0
 emitting = false
-amount = 1
-lifetime = 0.2
+amount = 3
+lifetime = 0.34
 one_shot = true
 explosiveness = 1.0
 visibility_aabb = AABB(-3, -2, -3, 6, 5, 6)
@@ -512,8 +507,8 @@ draw_pass_1 = SubResource("Mesh_haze")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
 cast_shadow = 0
 emitting = false
-amount = 8
-lifetime = 0.45
+amount = 40
+lifetime = 0.7
 one_shot = true
 explosiveness = 1.0
 visibility_aabb = AABB(-10, -4, -10, 20, 14, 20)
@@ -532,5 +527,5 @@ visible = false
 light_color = Color(1, 0.7, 0.45, 1)
 light_energy = 0.0
 light_specular = 0.5
-omni_range = 12.0
+omni_range = 15.0
 omni_attenuation = 1.3

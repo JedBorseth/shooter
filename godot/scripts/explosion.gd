@@ -1,12 +1,10 @@
 extends Node3D
 ## An explosion (a frag grenade's, or anything else's), built like a frag going
 ## off on dirt or concrete rather than a fuel fireball:
-## - a white-hot glare for the first tenth of a second, and a white-hot
-##   flash for a fifth of a second (the flipbook's early frames,
-##   whose bright, colourless middles burn white while their ragged edges
-##   show flame) under a short orange core (from its
-##   burning frames on, at a bounded brightness) that is gone in about half a
-##   second;
+## - a white-hot, ragged star for the first eighth of a second
+##   (`shaders/blast_flash.gdshader`) over a fireball that tumbles, burns down
+##   from yellow through orange to red and ends as soot, all in about a third
+##   of a second (`shaders/explosion.gdshader`);
 ## - jets of dark soil thrown up out of the ground in a fan
 ##   (`shaders/dirt_burst.gdshader`, a Blender-rendered six-way flipbook lit
 ##   by the sun), fanning into plumes that tear into clods and thin to dust;
@@ -20,21 +18,27 @@ extends Node3D
 ## - chips of rubble and fist-sized clods of dirt (`assets/effects/chip.glb`)
 ##   thrown high on arcs, the clods shedding dust behind them as they fly,
 ##   landing and resting on the floor;
-## - a few short sparks and a flash of warm light that lights the ground and
-##   walls round it for about a fifth of a second.
-## About 36 quads, 48 chips and 14 clods with up to 64 dust puffs on High
-## (Medium 27, 30, 12 and 32), fewer on Low (`DETAIL`).
+## - a fan of hot sparks (40 on High, 26 on Medium) and a flash of light that
+##   starts white-hot, cools to orange and lights the ground and walls round it
+##   for about a third of a second.
+## The dust and smoke take the sun only where the sun reaches the blast
+## (`Billows.sunlit`), so a grenade in the shade doesn't glow. Fewer quads,
+## chips and sparks on Medium and Low (`DETAIL`).
 ## Pooled and placed by `CombatEffects.explosion` (`rust/game/src/effects.rs`),
 ## which also leaves the scorch mark and shakes the camera; the bang plays
 ## from whoever calls it.
 
 ## Seconds the flash takes to fade, and its peak energy.
-const FLASH_TIME := 0.22
-const FLASH_ENERGY := 18.0
-## The white-hot glare over the opening frames: seconds it takes to fade and
-## its peak colour (added over the scene, above the bloom threshold).
-const GLARE_TIME := 0.1
-const GLARE_COLOR := Color(3.4, 2.7, 1.8)
+const FLASH_TIME := 0.32
+const FLASH_ENERGY := 34.0
+## The flash's light at the bang and as it dies: white-hot, then the
+## fireball's orange.
+const FLASH_HOT := Color(1.0, 0.86, 0.68)
+const FLASH_COOL := Color(1.0, 0.5, 0.2)
+## Seconds the white-hot star over the opening frames takes to fade
+## (`shaders/blast_flash.gdshader`), and its peak strength.
+const GLARE_TIME := 0.12
+const GLARE_STRENGTH := 1.0
 const CHIP_MODEL := "res://assets/effects/chip.glb"
 const Billows := preload("res://scripts/billows.gd")
 ## Per preset (Low, Medium, High): dirt jets, dust billows rising, dust
@@ -46,6 +50,7 @@ const DETAIL := {
 	&"Column": [5, 6, 7],
 	&"Ring": [3, 4, 5],
 	&"Haze": [1, 2, 3],
+	&"Sparks": [14, 26, 40],
 	&"Debris": [24, 30, 48],
 	&"Clods": [8, 12, 14],
 	&"ClodTrail": [0, 32, 64],
@@ -62,7 +67,6 @@ static var _billows_hard: ShaderMaterial
 static var _haze_hard: ShaderMaterial
 
 var _flash_left := 0.0
-var _glare_material: StandardMaterial3D
 
 @onready var _emitters: Array[GPUParticles3D] = [
 	$Fireball, $Core, $Dirt, $Column, $Ring, $RingSheet, $Haze, $Debris, $Clods, $Sparks
@@ -100,8 +104,10 @@ func setup(normal: Vector3 = Vector3.UP, floor_y := -1000.0, size := 1.0) -> voi
 	# Dirt and dust fade in above the ground the blast went off on (or just
 	# below the blast when there is no floor under it).
 	var ground := floor_y if floor_y > -999.0 else global_position.y - 0.3
+	var sun := Billows.sunlit(self, global_position)
 	for emitter: GPUParticles3D in [$Dirt, $Column, $Ring, $RingSheet, $Haze, $ClodTrail]:
 		emitter.set_instance_shader_parameter(&"ground_y", ground)
+		emitter.set_instance_shader_parameter(&"sun_lit", sun)
 	var quality := _quality()
 	_soften_billows(quality > 1)
 	for emitter_name: StringName in DETAIL:
@@ -113,16 +119,18 @@ func setup(normal: Vector3 = Vector3.UP, floor_y := -1000.0, size := 1.0) -> voi
 	$ClodTrail.emitting = true
 	_flash.visible = true
 	_flash.light_energy = FLASH_ENERGY
+	_flash.light_color = FLASH_HOT
 	_flash_left = FLASH_TIME
 	_glare.visible = true
-	_glare_material.albedo_color = GLARE_COLOR
+	_glare.scale = Vector3.ONE * 0.8
+	_glare.set_instance_shader_parameter(&"seed", randf())
+	_glare.set_instance_shader_parameter(&"strength", GLARE_STRENGTH)
 	set_process(true)
 
 
 func _ready() -> void:
 	$Debris.draw_pass_1 = chip_mesh()
 	$Clods.draw_pass_1 = chip_mesh("ChipDirt")
-	_glare_material = (_glare.mesh as QuadMesh).material as StandardMaterial3D
 	set_process(false)
 
 
@@ -162,9 +170,10 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	var t := _flash_left / FLASH_TIME
-	_flash.light_energy = FLASH_ENERGY * t * t
+	_flash.light_energy = FLASH_ENERGY * t * t * t
+	_flash.light_color = FLASH_COOL.lerp(FLASH_HOT, t * t)
 	var glare := 1.0 - (FLASH_TIME - _flash_left) / GLARE_TIME
 	_glare.visible = glare > 0.0
 	if _glare.visible:
-		_glare_material.albedo_color = GLARE_COLOR * glare * glare
-		_glare.scale = Vector3.ONE * (0.8 + 0.4 * (1.0 - glare))
+		_glare.set_instance_shader_parameter(&"strength", GLARE_STRENGTH * glare * glare)
+		_glare.scale = Vector3.ONE * (0.8 + 0.5 * (1.0 - glare))

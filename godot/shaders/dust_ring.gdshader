@@ -36,6 +36,10 @@ uniform float bow_share = 0.45;
 uniform float end_fade = 0.16;
 /// The ground the blast went off on (world height), per explosion.
 instance uniform float ground_y = -1000.0;
+/// How much of the sun reaches the blast (0 to 1; `billows.gd` `sunlit`):
+/// the dust takes no shadows, so in shade it is dimmed to SHADE_SHARE.
+instance uniform float sun_lit = 1.0;
+const float SHADE_SHARE = 0.55;
 
 varying float world_y;
 varying float fade;
@@ -97,7 +101,7 @@ void fragment() {
 	vec4 a = mix(texture(flipbook, cells.xy + UV), texture(flipbook, cells.zw + UV), blend);
 	vec4 b = mix(texture(flipbook_b, cells.xy + UV), texture(flipbook_b, cells.zw + UV), blend);
 	float lit = mix(sixway_ambient(a, b), sixway_light(a, b, sun_cell), sun_share);
-	ALBEDO = tint.rgb * lit * light_gain;
+	ALBEDO = tint.rgb * lit * light_gain * mix(SHADE_SHARE, 1.0, sun_lit);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float ground = clamp((world_y - ground_y) / ground_fade, 0.0, 1.0);
