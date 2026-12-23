@@ -390,15 +390,16 @@ def _saloon_width(s, y):
 
 
 @saf(dust=0.75, dirt=0.95, reach=0.45, ao=0.8)
-def saloon(b, state="taxi", color=None, wheels=True, length=4.25, seed=0):
+def saloon(b, state="taxi", color=None, wheels=True, bonnet=False, length=4.25, seed=0):
     """A boxy old four-door saloon, `length` x 1.7 x 1.45 m (4.7 is roomy, 4.0
     a runabout). `state`: taxi (saffron
     with white doors' band, a roof sign), parked, dusty (flat tyre, a window
     gone), burnt (rust and ash, no glass or tyres, the bonnet up), or barricade
-    (burnt, with tyres, crates, bags and a bed frame heaped on it to 2.3 m)."""
+    (burnt, with tyres, crates, bags and a bed frame heaped on it to 2.3 m).
+    `bonnet` stands its bonnet open over the engine."""
     r = rng("saloon", seed)
     burnt = state in ("burnt", "barricade")
-    open_up = state == "burnt"
+    open_up = state == "burnt" or bonnet
     paint = "burnt" if burnt else color or ("vp_taxi" if state == "taxi" else r.choice(("vp_white", "vp_turq", "vp_cream", "vp_blue", "vp_grey", "vp_red", "vp_green")))
     seat_look = "char" if burnt else r.choice(("v_seat", "v_seat_grey"))
     lean = 0.0 if state != "dusty" else -0.018
@@ -483,14 +484,16 @@ def saloon(b, state="taxi", color=None, wheels=True, length=4.25, seed=0):
         bm = m @ move(0, 0.92, 0.96, pitch=-0.95)
         v = [(x, 0.018 * (1 - (x / 0.74) ** 2), z) for z in (0.0, 0.6, 1.2) for x in (-0.74, -0.37, 0, 0.37, 0.74)]
         f = [(i * 5 + j, i * 5 + j + 1, i * 5 + j + 6, i * 5 + j + 5) for i in range(2) for j in range(4)]
-        add(b, "burnt", v, [tuple(reversed(q)) for q in f], True, m=bm)
-        add(b, "char", [(x, y - 0.02, z) for x, y, z in v], f, True, m=bm)
-        box(b, -0.25, 0.25, 0.40, 0.72, 1.05, 1.62, "char", 0.03, m=m, r=r, warp=0.02)
-        lathe(b, [(0.15, 0), (0.15, 0.08), (0.05, 0.10)], "burnt", 12, m=m @ move(0, 0.72, 1.35))
+        add(b, paint, v, [tuple(reversed(q)) for q in f], True, m=bm)
+        dark = "char" if burnt else "v_dark"
+        add(b, dark, [(x, y - 0.02, z) for x, y, z in v], f, True, m=bm)
+        box(b, -0.25, 0.25, 0.40, 0.72, 1.05, 1.62, "char" if burnt else "st_iron", 0.03, m=m, r=r, warp=0.02)
+        lathe(b, [(0.15, 0), (0.15, 0.08), (0.05, 0.10)], "burnt" if burnt else "st_blue", 12, m=m @ move(0, 0.72, 1.35))
         for x in (-0.40, 0.42):
-            box(b, x - 0.09, x + 0.09, 0.42, 0.66, 1.1, 1.4, "char", 0.01, m=m)
-        lathe(b, [(1.9, 0.004), (1.2, 0.012), (0.0001, 0.018)], "ash", 18, m=move(0.1, 0, 0) @ K.Matrix.Diagonal((0.75, 1, 1.45, 1)), cap=False, wobble=0.14, r=r)
-        for _ in range(12):
+            box(b, x - 0.09, x + 0.09, 0.42, 0.66, 1.1, 1.4, dark if x < 0 or burnt else "plastic_white", 0.01, m=m)
+        if burnt:
+            lathe(b, [(1.9, 0.004), (1.2, 0.012), (0.0001, 0.018)], "ash", 18, m=move(0.1, 0, 0) @ K.Matrix.Diagonal((0.75, 1, 1.45, 1)), cap=False, wobble=0.14, r=r)
+        for _ in range(12 if burnt else 0):
             a = r.random() * TAU
             box(b, -0.05, 0.05, 0, 0.012, -0.07, 0.07, r.choice(("char", "burnt")), m=move(math.cos(a) * r.uniform(0.9, 1.5), 0.0, math.sin(a) * r.uniform(1.4, 2.6), yaw=a, pitch=0.1), detail=True)
     else:

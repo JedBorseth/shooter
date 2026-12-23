@@ -7,8 +7,9 @@ extends SceneTree
 ##     --script res://tests/capture_saffron_models.gd
 ## Optional: ONLY (names, comma separated), SHEET (the sheet's file name),
 ## COLUMNS (default 4), YAW and PITCH (degrees, the camera's side and height),
-## GROUND=0 (no yard under it), CLOSE (closer than framing the whole, for example 2), and VIEWS for exact
-## cameras in the first model: "name:x,y,z,yaw,pitch;..." (degrees).
+## GROUND=0 (no yard under it), CLOSE (closer than framing the whole, for
+## example 2), and VIEWS for exact cameras in the first model:
+## "name:x,y,z,yaw,pitch[,fov];..." (degrees).
 
 ## The light tools/saffron_looks.py recommends for the map.
 const SUN_AZIMUTH := 38.0
@@ -33,6 +34,11 @@ const WALLED: Array[String] = [
 	"wall_cables",
 	"ac_unit",
 	"meters",
+	"washbasin",
+	"notice_board",
+	"wall_lamp",
+	"tool_wall",
+	"cinema_screen",
 ]
 
 var _studio := OS.get_environment("STUDIO")
@@ -101,9 +107,10 @@ func _picture(model: Node3D, key: String, entry: Dictionary, camera: Camera3D) -
 	eye.y = maxf(eye.y, 0.15)
 	camera.look_at_from_position(eye, centre)
 	var label := Label.new()
-	label.text = "%s  %s\n%d tris (far %s)" % [
-		key, JSON.stringify(entry["params"]), entry["triangles"], entry["coarse"]
-	]
+	label.text = (
+		"%s  %s\n%d tris (far %s)"
+		% [key, JSON.stringify(entry["params"]), entry["triangles"], entry["coarse"]]
+	)
 	label.position = Vector2(12, 8)
 	label.add_theme_font_size_override("font_size", 26)
 	label.add_theme_constant_override("outline_size", 8)

@@ -160,7 +160,7 @@ LOOKS: dict[str, dict] = {
     "burnt": _p((0.13, 0.105, 0.09), 0.88),
     "tin": _t("corrugated", 1.6, (0.62, 0.60, 0.56), metal=0.5, grime=0.1),
     "tin_rust": _t("corrugated", 1.6, (0.56, 0.38, 0.27), metal=0.0, rough=1.2, grime=0.1),
-    "brass_bright": _p((0.86, 0.60, 0.24), 0.28, 1), "brass_old": _p((0.55, 0.38, 0.17), 0.42, 1),
+    "brass_bright": _p((0.80, 0.64, 0.31), 0.28, 1), "brass_old": _p((0.52, 0.41, 0.21), 0.42, 1),
     "copper": _p((0.72, 0.36, 0.20), 0.34, 1), "nail_iron": _p((0.20, 0.18, 0.16), 0.55),
     "galv": _p((0.58, 0.59, 0.58), 0.5), "alu": _p((0.74, 0.75, 0.75), 0.38, 1),
     # --- Vehicles.
@@ -182,8 +182,9 @@ LOOKS: dict[str, dict] = {
     "cl_blue": _cloth((0.12, 0.27, 0.48)), "cl_teal": _cloth((0.09, 0.42, 0.43)),
     "cl_green": _cloth((0.18, 0.36, 0.22)), "cl_rust": _cloth((0.56, 0.27, 0.12)),
     "cl_plum": _cloth((0.36, 0.10, 0.18)), "cl_pink": _cloth((0.78, 0.38, 0.38)),
-    "cl_black": _cloth((0.07, 0.065, 0.065)), "cl_grey": _cloth((0.42, 0.40, 0.38)),
+    "cl_black": _cloth((0.07, 0.065, 0.065)), "cl_grey": _cloth((0.35, 0.375, 0.39)),
     "cl_mat": _cloth((0.62, 0.48, 0.28)),
+    "mirror": _p((0.80, 0.82, 0.81), 0.06, 1),
     # Solid soft goods in the world shader (cushions, sacks, bedding).
     "sack": _t("canvas", 0.6, (0.72, 0.58, 0.38), grime=0.0), "sack_pale": _t("canvas", 0.6, (0.84, 0.76, 0.60), grime=0.0),
     "sandbag": _t("canvas", 0.8, (0.66, 0.57, 0.42), grime=0.2),
@@ -203,7 +204,7 @@ LOOKS: dict[str, dict] = {
     "fr_date": _p((0.20, 0.09, 0.04), 0.4), "fr_melon": _p((0.24, 0.38, 0.13), 0.5),
     "fr_tomato": _p((0.68, 0.09, 0.04), 0.32), "fr_pomegranate": _p((0.54, 0.11, 0.10), 0.45),
     "fr_aubergine": _p((0.11, 0.04, 0.10), 0.25), "fr_green": _p((0.26, 0.44, 0.12), 0.5),
-    "bread": _p((0.68, 0.43, 0.20), 0.85), "bread_dark": _p((0.48, 0.26, 0.11), 0.85),
+    "bread": _p((0.62, 0.43, 0.25), 0.95), "bread_dark": _p((0.44, 0.27, 0.14), 0.95),
     "clay": _t("saf_stone", 1.2, (0.74, 0.40, 0.25), grime=0.1), "clay_pale": _t("saf_stone", 1.2, (0.84, 0.62, 0.44), grime=0.1),
     "rope": _p((0.55, 0.43, 0.27), 0.95), "leather": _p((0.36, 0.19, 0.10), 0.6),
     "leather_dark": _p((0.15, 0.09, 0.06), 0.55), "plastic_blue": _p((0.10, 0.28, 0.58), 0.45),

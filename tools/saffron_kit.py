@@ -284,10 +284,10 @@ def pipe(b, points, rad, look, sides=6, m=None, detail=False, tone=None, cap=Tru
     for i in range(len(pts) - 1):
         for k in range(sides):
             j = (k + 1) % sides
-            faces.append((i * sides + k, i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k))
+            faces.append((i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j, i * sides + j))
     smooths = [sides > 4] * len(faces)
     if cap:
-        faces += [tuple(reversed(range(sides))), tuple(range(len(verts) - sides, len(verts)))]
+        faces += [tuple(range(sides)), tuple(reversed(range(len(verts) - sides, len(verts))))]
         smooths += [False, False]
     add(b, look, verts, faces, smooths, color=("tone", [_tone(tone)] * len(verts)), detail=detail, m=m)
 
