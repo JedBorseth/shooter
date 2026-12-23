@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "af86ff5d04e26d3aa6eb309110aa011f"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "life_ring_board"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "life_ring_board",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1040,
+   "type": "VEC3",
+   "min": [
+    -0.4300000071525574,
+    -0.5,
+    0.0
+   ],
+   "max": [
+    0.4300000071525574,
+    0.5393700003623962,
+    0.1618500053882599
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1040,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1040,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3456,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1110,
+   "type": "VEC3",
+   "min": [
+    -0.4017600119113922,
+    -0.4437600076198578,
+    0.04377000033855438
+   ],
+   "max": [
+    0.4017600119113922,
+    0.35975998640060425,
+    0.09000000357627869
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1110,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 1110,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 1110,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 3120,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 12480,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 12480,
+   "byteLength": 12480,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 24960,
+   "byteLength": 8320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 33280,
+   "byteLength": 6912,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 40192,
+   "byteLength": 13320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 53512,
+   "byteLength": 13320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 66832,
+   "byteLength": 8880,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 75712,
+   "byteLength": 13320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 89032,
+   "byteLength": 6240,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "life_ring_board.bin",
+   "byteLength": 95272
+  }
+ ]
+}

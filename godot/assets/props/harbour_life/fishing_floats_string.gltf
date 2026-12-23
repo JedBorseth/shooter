@@ -1,0 +1,208 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "479e7be65cfad92da7a69329c11f5b07"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "fishing_floats_string"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "fishing_floats_string",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3070,
+   "type": "VEC3",
+   "min": [
+    -0.14499999582767487,
+    -1.274440050125122,
+    -3.9999998989515007e-05
+   ],
+   "max": [
+    0.15000000596046448,
+    0.04021000117063522,
+    0.20200000703334808
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3070,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3070,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3070,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7617,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 2650,
+   "type": "VEC3",
+   "min": [
+    -0.14889000356197357,
+    -1.3200000524520874,
+    0.007590000052005053
+   ],
+   "max": [
+    0.1544100046157837,
+    0.004449999891221523,
+    0.20638999342918396
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 2650,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 2650,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 2650,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 7104,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 36840,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36840,
+   "byteLength": 36840,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 73680,
+   "byteLength": 24560,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 98240,
+   "byteLength": 36840,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 135080,
+   "byteLength": 15234,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 150316,
+   "byteLength": 31800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 182116,
+   "byteLength": 31800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 213916,
+   "byteLength": 21200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 235116,
+   "byteLength": 31800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 266916,
+   "byteLength": 14208,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "fishing_floats_string.bin",
+   "byteLength": 281124
+  }
+ ]
+}

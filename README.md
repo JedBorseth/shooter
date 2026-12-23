@@ -6,7 +6,7 @@ A multiplayer first-person shooter in the style of Call of Duty, built on Godot 
 
 What is in the game, and what was cut on purpose, is in [SCOPE.md](SCOPE.md). The plan and the owner's decisions are in [docs/roadmap.md](docs/roadmap.md). Open tasks are in [TODO.md](TODO.md).
 
-![Breakwater from above, and at eye level: the control building, the truck loading rack, the tank farm, and the walkways](docs/media/breakwater.jpg)
+![Breakwater in the rain: the trawler in the sunken dock, the containers round it, and the town behind](docs/media/breakwater.jpg)
 
 ![Reloads in first person on the Testing Area: CQ-10, BP-9, KR-12, SG-12, and RL-4](docs/media/new-gun-reloads.jpg)
 
@@ -113,7 +113,7 @@ Matches are 4v4 with friendly fire on, by the Call of Duty League's rules ([wher
 
 | Map | `--map` | What it is |
 | --- | --- | --- |
-| Breakwater | `breakwater` | A coastal fuel terminal on a mole between two harbour basins, with a truck loading rack in the middle. The one multiplayer map. |
+| Breakwater | `breakwater` | A shelled fishing harbour in the rain, with a trawler shored up in a sunken dock in the middle. The one multiplayer map. |
 | Testing Area | `arena` | A training range kept for tests, on no menu: weapon racks, target dummies, steel plates, and a sentry that shoots back. |
 
 Every match is played on Breakwater. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).

@@ -341,6 +341,10 @@ def quad_geo(corners, normal, uv_rect=(0, 0, 1, 1)):
 _TEXT_CACHE: dict = {}
 
 
+# Lettering no thicker than this, in metres, is paint.
+PAINTED = 0.012
+
+
 def text_geo(body, size, depth, font, align, bevel, tube):
     """3D letters in local space: baseline at y = 0, facing +z, centred per
     `align`. With `tube`, only the outlines as round tubes (neon)."""
@@ -363,7 +367,10 @@ def text_geo(body, size, depth, font, align, bevel, tube):
         curve.bevel_resolution = 0
         curve.resolution_u = 2
     else:
-        curve.extrude = depth / 2
+        # Painted letters are their faces alone, and none has a back: it is on a wall.
+        flat = depth <= PAINTED and not bevel
+        curve.fill_mode = "FRONT"
+        curve.extrude = 0.0 if flat else depth / 2
         curve.bevel_depth = bevel
         curve.resolution_u = 2
     obj = bpy.data.objects.new("text", curve)
@@ -371,7 +378,8 @@ def text_geo(body, size, depth, font, align, bevel, tube):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     mesh = obj.evaluated_get(depsgraph).to_mesh()
     # Font space: x right, y up, z out of the text. That is our local space too.
-    verts = [tuple(v.co) for v in mesh.vertices]
+    lift = depth / 2 if not tube and depth <= PAINTED and not bevel else 0.0
+    verts = [(v.co.x, v.co.y, v.co.z + lift) for v in mesh.vertices]
     faces = [tuple(p.vertices) for p in mesh.polygons]
     smooth = [bool(tube) for _ in faces]
     obj.evaluated_get(depsgraph).to_mesh_clear()
@@ -433,6 +441,10 @@ def part_geo(part) -> Geo:
         # roughness scale) per vertex, resolved by the map builder.
         g.add(look, [tuple(v) for v in part["verts"]], [tuple(f) for f in part["faces"]],
               smooth=part.get("smooth", False), uvs=part.get("uvs"), color=("mix", [tuple(c) for c in part["mix"]]))
+    elif kind == "painted":
+        # Explicit faces with their own vertex colours, linear and final.
+        g.add(look, [tuple(v) for v in part["verts"]], [tuple(f) for f in part["faces"]],
+              smooth=part.get("smooth", False), color=("vertex", [tuple(c) for c in part["colors"]]))
     elif kind == "pane":
         v, f, uv = quad_geo(part["corners"], part["normal"])
         c = part["corners"]

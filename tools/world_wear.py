@@ -3,9 +3,7 @@ tools/build_breakwater_city.py).
 
 The world shader projects tiling scans in world space, so a model's paint
 knows nothing about its own shape: no chipped edges, no grime in its corners,
-no rust run under a ledge. This gives each hero model (the storage tanks, the
-road tankers, the moored ship, the pumps, skids and manifolds, the
-containers and cabins) its own UVs and bakes masks from its geometry into one
+no rust run under a ledge. This gives each hero model (`HERO`) its own UVs and bakes masks from its geometry into one
 shared atlas, `godot/assets/maps/breakwater/wear.png`:
 
 - R: ambient occlusion within 0.6 m (Cycles: the model and the ground it
@@ -20,8 +18,7 @@ shared atlas, `godot/assets/maps/breakwater/wear.png`:
 
 world_wear.gdshader turns these into chipped paint and rust along the edges,
 grime packed in the crevices, and rust runs below ledges, over the same
-scans. Models whose geometry is the same share one tile (the tankers in their
-three liveries, the containers in their colours). Each model is unwrapped with
+scans. Models whose geometry is the same share one tile (one cabinet in its colours). Each model is unwrapped with
 Blender's Smart UV Project into a square tile sized by its surface area; the
 tiles pack the atlas as a quadtree.
 
@@ -53,12 +50,7 @@ MIN_TILE, MAX_TILE = 256, 2048
 BAKE_VERSION = 9
 
 # The models that get UVs and baked wear (tools/breakwater_models.py).
-HERO = {
-    "storage_tank", "tanker_truck", "tanker_ship", "pump_unit", "additive_skid", "manifold", "loading_arm",
-    "pipe_rack", "shipping_container", "portacabin", "fuel_bowser", "pickup", "skip", "transformer",
-    "foam_unit", "meter_skid", "switch_panel", "ibc", "lathe", "light_mast", "gate_barrier", "spill_pallet",
-    "drum_rack", "cable_reel", "hose_reel", "extinguisher_trolley", "earthing_reel", "bollard",
-}
+HERO = {"switch_panel"}
 
 
 def log(*args):
@@ -473,7 +465,7 @@ LEVELS = {
     "1": {"edge_wear": 0.45, "cavity_grime": 0.5, "rust_runs": 0.3, "rust_share": 0.35},
     "2": {"edge_wear": 0.75, "cavity_grime": 0.7, "rust_runs": 0.7, "rust_share": 0.75},
 }
-LIGHT = {"tanker_truck", "pickup", "fuel_bowser", "switch_panel", "lathe", "extinguisher_trolley"}
+LIGHT = {"switch_panel"}
 
 
 def level(model: str) -> int:

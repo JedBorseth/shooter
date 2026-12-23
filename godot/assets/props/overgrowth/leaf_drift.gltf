@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "leaf_drift",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     8.0,
+     20.0
+    ],
+    "shadow": false,
+    "range": 45.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "leaf_drift",
+   "extras": {
+    "lod_triangles": [
+     504,
+     106,
+     8
+    ],
+    "min": [
+     -0.8933868408203125,
+     -0.05626432225108147,
+     -0.11694128811359406
+    ],
+    "max": [
+     0.8909640312194824,
+     0.21030926704406738,
+     0.5404056906700134
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1203,
+   "type": "VEC3",
+   "min": [
+    -0.9783055782318115,
+    -0.10349508374929428,
+    -0.1408270299434662
+   ],
+   "max": [
+    0.9113063216209412,
+    0.21030926704406738,
+    0.5983967781066895
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1203,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1203,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 1203,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1203,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1203,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 1854,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 14436,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 14436,
+   "byteLength": 14436,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 28872,
+   "byteLength": 19248,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48120,
+   "byteLength": 9624,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 57744,
+   "byteLength": 9624,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 67368,
+   "byteLength": 14436,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 81804,
+   "byteLength": 3708,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 85512,
+   "uri": "leaf_drift.bin"
+  }
+ ]
+}

@@ -213,7 +213,7 @@ one's, and most of each footprint standable.
 | Map | Rotation |
 | --- | --- |
 | Testing Area | Crossroads, The Platform, Tunnel, Target Range |
-| Breakwater | Loading Rack, Pump House, Blend Shed, Compressors, Fire Pumps |
+| Breakwater | The Hard, Harbour Office, Net Loft, Boat Shed, Ice House |
 
 A map without `Hardpoints` gets one zone halfway between the teams' spawns.
 When a zone goes live both teams' spawns move to the area nearest it on their

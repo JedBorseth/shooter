@@ -29,7 +29,9 @@ USER_AGENT = "shooter-asset-pipeline"
 
 SKIES = {
     "range_day": "kloofendal_48d_partly_cloudy_puresky",
+    # Breakwater's old weather: the look-dev scenes and the horizon render still use it.
     "breakwater_day": "sunflowers_puresky",
+    "breakwater_rain": "overcast_soil_puresky",
 }
 
 

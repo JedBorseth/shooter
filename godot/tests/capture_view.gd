@@ -16,8 +16,7 @@ extends SceneTree
 ##                    adaptation (scripts/eye_adaptation.gd) settles as it
 ##                    would in play (default 0: 30 frames).
 ## CAPTURE_FREEZE     Set to 1 to hold the exposure the first view settled
-##                    on for every later view (cube faces for a baked
-##                    reflection: tools/breakwater_reflection.py).
+##                    on for every later view, so views compare.
 
 const Benchmark := preload("res://tests/benchmark.gd")
 # MoveParams::eye_height(Standing) in rust/sim/src/movement.rs.

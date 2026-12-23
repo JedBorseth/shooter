@@ -44,7 +44,9 @@ void fragment() {
 			* smoothstep(0.0, edge_fade, to_edge);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = mix(grazing_color, deep_color, facing);
-	ROUGHNESS = 0.07;
+	// Rain roughens the water: a dull pewter, not a mirror (the sky it mirrors
+	// is drawn darker than it lights, day_sky.gdshader `seen_gain`).
+	ROUGHNESS = 0.16;
 	METALLIC = 0.0;
-	SPECULAR = 0.5;
+	SPECULAR = 0.3;
 }

@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "49ca348ddbaebae490a9079036ea5658"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "fish_box_stack"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "fish_box_stack",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8715,
+   "type": "VEC3",
+   "min": [
+    -0.4201599955558777,
+    0.0,
+    -0.2651500105857849
+   ],
+   "max": [
+    0.4406999945640564,
+    1.0019999742507935,
+    0.2651500105857849
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 8715,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 8715,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 8715,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 14205,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 104580,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 104580,
+   "byteLength": 104580,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 209160,
+   "byteLength": 69720,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 278880,
+   "byteLength": 104580,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 383460,
+   "byteLength": 28410,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "fish_box_stack.bin",
+   "byteLength": 411870
+  }
+ ]
+}

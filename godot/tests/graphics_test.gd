@@ -548,10 +548,10 @@ func _check_world_surfaces() -> void:
 	for preset: Dictionary in GraphicsQuality.PRESETS:
 		details.append(preset["world_detail"])
 	_check(details == [0, 0, 1], "surface detail on High only")
-	var wet: Array[bool] = []
+	var wet: Array[int] = []
 	for preset: Dictionary in GraphicsQuality.PRESETS:
 		wet.append(preset["wet"])
-	_check(wet == [false, true, true], "wet surfaces from Medium up")
+	_check(wet == [1, 2, 2], "plain wet surfaces on Low, rings and reflections from Medium up")
 	GraphicsQuality.set_world_detail(1)
 	_check(GraphicsQuality.world_detail() == 1, "the world shader compiles its detail in")
 	for path: String in GraphicsQuality.WORLD_SHADER_PATHS:
@@ -561,13 +561,14 @@ func _check_world_surfaces() -> void:
 		)
 	GraphicsQuality.set_world_detail(0)
 	_check(GraphicsQuality.world_detail() == 0, "and out again")
-	GraphicsQuality.set_world_wet(true)
-	_check(
-		GraphicsQuality.world_wet() and GraphicsQuality.world_detail() == 0,
-		"a wet map compiles in wet surfaces, and only those"
-	)
-	GraphicsQuality.set_world_wet(false)
-	_check(not GraphicsQuality.world_wet(), "a dry map leaves them out")
+	for level: int in [1, 2]:
+		GraphicsQuality.set_world_wet(level)
+		_check(
+			GraphicsQuality.world_wet() == level and GraphicsQuality.world_detail() == 0,
+			"a wet map compiles in wet surfaces (level %d), and only those" % level
+		)
+	GraphicsQuality.set_world_wet(0)
+	_check(GraphicsQuality.world_wet() == 0, "a dry map leaves them out")
 	var soft: Array[bool] = []
 	for preset: Dictionary in GraphicsQuality.PRESETS:
 		soft.append(preset["soft_smoke"])

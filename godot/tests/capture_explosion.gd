@@ -29,29 +29,34 @@ const MOMENTS := {
 	"flash": [1, 3, 6, 10, 20, 40, 90, 150, 240],
 }
 ## Per map and light: the scene, the player's feet, yaw, pitch, and where the
-## blast goes off. Breakwater's sun views look across the north yard at a
-## sunlit wall (6.5 m, and 4 m looking down); its shade view looks along the
-## west road into the covered gateway.
+## blast goes off. Breakwater's sun views look along the open freight yard
+## (6.5 m, and 4 m looking down); its shade view looks down Market Lane.
 const MAPS := {
 	"breakwater":
 	{
 		"sun":
-		["res://scenes/breakwater.tscn", Vector3(3, 0.1, 18.5), PI, -0.02, Vector3(4.8, 0.05, 25)],
+		[
+			"res://scenes/breakwater.tscn",
+			Vector3(37.5, 0.1, 10),
+			0.0,
+			-0.02,
+			Vector3(37.8, 0.05, 3.5)
+		],
 		"close":
 		[
 			"res://scenes/breakwater.tscn",
-			Vector3(3, 0.1, 18.5),
-			PI,
+			Vector3(37.5, 0.1, 10),
+			0.0,
 			-0.35,
-			Vector3(3.6, 0.05, 22.5)
+			Vector3(37.8, 0.05, 6)
 		],
 		"shade":
 		[
 			"res://scenes/breakwater.tscn",
-			Vector3(-37, 0.1, 3),
+			Vector3(-34, 0.1, -6),
 			-PI / 2,
 			-0.08,
-			Vector3(-29, 0.05, 3)
+			Vector3(-26, 0.05, -6)
 		],
 	},
 	"testing":

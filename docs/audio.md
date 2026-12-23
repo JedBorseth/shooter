@@ -485,7 +485,10 @@ enemy steps stand out. Measured in game, sprinting on concrete: an enemy 5 m awa
 
 Each step plays the set for the surface under the feet (`surfaces.rs`):
 concrete, wood, metal, dirt, grass, gravel, tile, and carpet, glass borrowing
-tile. A collider's `surface` metadata says what it is; untagged geometry is
+tile. `water` is a hard floor under a puddle: the concrete step with a splash
+over it, as loud in the step band as a dry one (-22.7 against -23.1 dB), so a
+puddle changes a step's character and not how far it carries. A round into it
+hits the concrete below. A collider's `surface` metadata says what it is; untagged geometry is
 judged from the hit triangle's material name (`gravel_0`, `planks_1`,
 `tread_plate_0`), so maps and props sound right without hand tagging. A sprinting soldier's kit
 rattles under every stride.
@@ -645,8 +648,8 @@ Hoffmann Lime Kiln at Langcliffe (Audiolab, University of York), position
 1 (`ir_p1.wav`, 3.8 m from the source, B-format), released in the public
 domain: a brick and stone industrial chamber from 1873 with T20 of 0.9 s at
 250 Hz, 0.6 s at 1 kHz, and 0.34 s at 4 kHz (measured from the file). That
-is a small hard room like Breakwater's pump house, control house, workshop,
-and meter shed (zones with room size 0.35 to 0.55). The other OpenAIR rooms
+is a small hard room like Breakwater's ice house, harbour office, net loft,
+and boat shed (zones with room size 0.35 to 0.55). The other OpenAIR rooms
 on hand were wrong for it: Genesis 6's live room is a treated studio
 (0.2 s), Spring Lane is a 6000 m³ atrium, the Falkland bottle dungeon rings
 at 196 Hz, and the University of York stairway (1.0 s, brighter) is CC
@@ -798,13 +801,72 @@ Nobody had listened to them when they merged.
 | Map | Outdoor bed | Distant battle |
 | --- | --- | --- |
 | Testing Area | `day` | yes |
-| Breakwater | `day` | no |
+| Breakwater | `harbour`, in the rain | no |
 
 `distant_battle` plays a fight far beyond the map on one voice, 250 to 400 m
 out: bursts of the game's own guns' `far` recordings. Multiplayer maps leave it
 off, so every gunshot heard in a match is real. It used to play a distant
 explosion too, the same recording a real grenade plays from far off, so that was
 cut: an explosion is always one that happened.
+
+### The docks
+
+Breakwater is a fishing harbour in the rain, and most of what is heard there has
+a place. `AmbientSound` nodes under the `Soundscape` say where: a loop, or a
+one-shot with random takes at random times (`every`) and in a random direction
+(`scatter`). `tools/harbour/sound.py` lists them all (`AMBIENT`), and
+`tools/build_breakwater.py` writes them into the scene. This is how Call of Duty
+builds a level: a low constant bed, and looping emitters with a short reach (Call
+of Duty 4's stock compressor, `emt_whopper_comp`, starts to fall off at 100 units
+and is gone by 720, about 2.5 to 18 m;
+[its sound aliases](https://wiki.zeroy.com/index.php/Call_of_Duty_4:_Sounds)).
+
+| Sound | Where | Reach |
+| --- | --- | --- |
+| `harbour` | The bed: light wind, far surf, a port too far off to pick anything out | the map |
+| `harbour_lap`, `harbour_dock` | Water on the quay wall; slap and drip in the sunken dock | near |
+| `harbour_halyard`, `harbour_tarp` | Rigging by the trawler and on the quay; the flag and tarpaulins | near |
+| `harbour_compressor` | The cold store and the ice plant | near |
+| `harbour_hook`, `harbour_loft`, `harbour_drips` | The boat shed's crane; wind in the net loft's windows; the cold store | the room |
+| `harbour_radio`, `buzz` | The harbour office | the room |
+| `rain_gutter`, `rain_puddles`, `rain_drips` | Downpipes; the dock's puddles; the crane and gangplanks | near |
+| `harbour_gull`, `_gull_far`, `_buoy`, `_horn`, `_timber`, `_chain`, `_door` | One-shots, minutes apart for the gulls and the horn | far |
+
+The nearest 8 loops in reach play, and fade over 0.7 s; at most 3 one-shots play,
+at least 2.5 s apart. Nothing starts without a camera, so the dedicated server
+plays none of it. It is all on the Ambience bus, so its slider, the gunfire
+compressor, and the drop for an enemy's step apply, and walls muffle it like any
+other sound (`acoustics.rs`).
+
+**Rain.** `rain` on the `Soundscape` adds three beds: `rain` in the open, and
+under cover `rain_metal`, drumming on sheet metal, or `rain_roof`, a mutter
+through slates. Five rays up from the listener, five times a second, say how much
+is overhead and what it is made of, so a container, a covered bridge, and a hole
+in a roof sound right unmarked, and the edge of a roof is a blend. `metal_roofs`
+names rooms whose collision does not say they are metal. The open rain drops 6 dB
+under cover and goes behind the walls with the outdoor bed.
+
+**Steps stay clear.** Rain is broadband and would sit on the step band (1 to 8
+kHz), so it is held down there and heard below and above. `tools/build_harbour_audio.py
+report` measures everything against an enemy walking 12 m away on concrete and
+fails if a loop comes within 9 dB of that step, a one-shot within 4 dB, or the beds
+together leave it more than 0.3 dB less clear than the dry map's did:
+
+| Listener | Beds, LUFS | Step stands over them by |
+| --- | ---: | ---: |
+| Outdoors before, on `day` | -45.5 | 21.4 dB |
+| Outdoors, harbour and rain | -44.8 | 21.4 dB |
+| Dry room | -45.7 | 18.8 dB |
+| Under sheet metal | -45.6 | 20.4 dB |
+| Under another roof | -45.6 | 19.6 dB |
+
+Loops near the listener add to that, so `report` also works it out for every
+metre of the map in the open, 1.6 m up: a step stands 21.3 dB over the beds and
+loops at the middling spot and 19.9 dB at the worst, and it fails if any spot is
+more than 1.5 dB less clear than the dry map was. Walls, which only help, are
+left out. The game takes a further 8 dB off the Ambience bus on an enemy's step.
+
+Nobody had listened to any of it when it merged.
 
 ### Stings and calls
 

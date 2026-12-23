@@ -1,6 +1,6 @@
 shader_type spatial;
 // Where Breakwater's harbour water meets the quay face, the rock revetment,
-// and the moored tanker's hull (tools/breakwater_layout.py `shore`): a strip
+// and the boats' hulls (tools/breakwater_layout.py `shore`): a strip
 // laid a few millimetres over the sea plane, its UV.y running from 0 at the
 // wall to 1 at its outer edge. It blends a broken line of foam and churned,
 // murkier water over the sea along the wall, fading out across the strip, so

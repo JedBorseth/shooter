@@ -14,7 +14,9 @@ extends SceneTree
 ##   CAPTURE_ONLY    comma list of maps: testing, breakwater (default: all).
 ##   CAPTURE_VIEWS   optional extra views for one map, as
 ##                   "name:x,y,z,yaw,pitch[,1];name:..." (feet position,
-##                   radians; a trailing 1 crouches).
+##                   radians; a trailing 1 crouches). On Breakwater, eye
+##                   positions like its own views.
+##   CAPTURE_NAMES   comma list of view names to take (default: all).
 
 const Benchmark := preload("res://tests/benchmark.gd")
 
@@ -53,18 +55,18 @@ const VIEWS := {
 			"overhead": [Vector3(0, 95, 0.01), 0.0, -PI / 2 + 0.001],
 			"overhead_west": [Vector3(-48, 46, 22), -2.2, -0.75],
 			"overhead_east": [Vector3(48, 46, -22), 0.95, -0.75],
-			"menu": [Vector3(-24, 9.5, 10), -0.75, -0.2],
-			"yard": [Vector3(-37, 1.65, 3), -PI / 2, -0.02],
-			"main_road": [Vector3(-27, 1.65, 1), -PI / 2 + 0.08, 0.0],
-			"rack_from_apron": [Vector3(-3, 1.65, -20), 0.2, 0.08],
-			"crossing": [Vector3(5.0, 1.65, 7.0), 0.62, 0.05],
-			"deck": [Vector3(-4.89, 5.25, 3.49), -0.95, -0.05],
-			"control_upper": [Vector3(-27, 5.45, -6), PI, -0.05],
-			"quay": [Vector3(-39, 1.65, -31), -PI / 2, 0.0],
-			"pump_house": [Vector3(-2, 1.8, -31), -PI / 2, -0.05],
-			"tank_farm": [Vector3(-36, 1.65, 22.5), -PI / 2 + 0.2, 0.02],
-			"roof_deck": [Vector3(-30, 6.0, 19), -PI / 2 - 0.4, -0.08],
-			"far_quay": [Vector3(38, 1.65, 31), PI / 2, 0.0],
+			"menu": [Vector3(9.5, 3.4, 2.5), 0.7, -0.1],
+			"forecourt": [Vector3(-37, 1.65, 3), 0.4, -0.02],
+			"market_lane": [Vector3(-34, 1.65, -5), -PI / 2, -0.02],
+			"hard": [Vector3(-12, 1.65, 8), -PI / 2 + 0.96, -0.05],
+			"trawler": [Vector3(0, 4.05, -8), PI, -0.05],
+			"office_upper": [Vector3(-3, 5.45, -16.5), PI, -0.15],
+			"quay": [Vector3(-39, 1.65, -29.5), -PI / 2, 0.0],
+			"pier_head": [Vector3(-2, 1.65, -34), -PI / 2, -0.05],
+			"street": [Vector3(-34.5, 1.65, 22), -PI / 2, 0.02],
+			"net_loft_upper": [Vector3(-28, 5.45, 7), -PI / 2, -0.05],
+			"boat_shed": [Vector3(17, 1.75, 11), -PI / 2, 0.0],
+			"freight_lane": [Vector3(33, 1.65, -1), PI / 2, 0.0],
 		},
 	},
 }
@@ -99,6 +101,8 @@ func _run() -> void:
 		await _load(spec["scene"])
 		var views: Dictionary = spec["views"].duplicate()
 		if spec.get("camera", false):
+			for extra in _extra_views():
+				views[extra[0]] = extra[1]
 			await _free_camera(views, map, preset)
 			_unload()
 			continue
@@ -133,6 +137,12 @@ func _free_camera(views: Dictionary, map: String, preset: String) -> void:
 	if hud != null:
 		hud.process_mode = Node.PROCESS_MODE_DISABLED
 		hud.set("visible", false)
+		# The crosshair draws on a layer of its own.
+		for layer: CanvasLayer in hud.find_children("*", "CanvasLayer", true, false):
+			layer.visible = false
+	var targets := current_scene.get_node_or_null("Targets") as Node3D
+	if targets != null:
+		targets.visible = false
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.visible = false
 	var camera := Camera3D.new()
@@ -140,7 +150,10 @@ func _free_camera(views: Dictionary, map: String, preset: String) -> void:
 	camera.far = 900.0
 	current_scene.add_child(camera)
 	camera.make_current()
+	var names := OS.get_environment("CAPTURE_NAMES").split(",", false)
 	for name: String in views:
+		if not names.is_empty() and not name in names:
+			continue
 		var v: Array = views[name]
 		camera.global_position = v[0]
 		camera.rotation = Vector3(v[2], v[1], 0.0)

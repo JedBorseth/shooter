@@ -92,7 +92,8 @@ Targets for a 6v6 core map:
 A plan only approximates the built map; Breakwater's generator checks
 (below) test the layout it is built from.
 
-Approved plans stay in `tools/map_blockout/`: `breakwater_2026_11.py`.
+Approved plans stay in `tools/map_blockout/`: `breakwater_2026_11.py` (the fuel
+terminal, since replaced) and `breakwater_2026_12.py` (the harbour).
 
 ## Generator checks
 
@@ -101,8 +102,6 @@ layout that breaks the map's rules (`tools/breakwater_checks.py`, which reuses
 the sight tests in the shared kit's `tools/slamcity_checks.py`; CI runs them
 through `tools/test_breakwater_layout.py`):
 
-- collision is the same on both halves, turned about the centre (rooms
-  dressed differently on each side are exempt);
 - no spawn point is in sight of the enemy's spawns or high ground, and no
   eye-height line runs from one spawn yard into the other;
 - no ground line at eye height runs past 55 m, nor past 50 m between the two
@@ -117,9 +116,9 @@ through `tools/test_breakwater_layout.py`):
 - whichever of our high ground or streets the enemy takes, some spawn points
   stay out of their sight, so the server always has somewhere safe to put us.
 
-The checks shape the build. Breakwater's pipe bridges across the main road,
-the control house's blank east face, and the screens round the workshop's
-roof deck all exist to pass them.
+The checks shape the build. Breakwater's stacked containers on the hard, the net
+loft's boarded windows, and the lorries across the lanes' mouths all stand where
+they cut a line the checks refused.
 
 ## Lessons from our maps
 
@@ -139,6 +138,10 @@ roof deck all exist to pass them.
   since cut) were one half turned 180 degrees; even dressed differently, the
   owner found it a mirror. Its last plan drew each half on its own
   (`twin=False`), balanced by walking times and sightlines.
+- **Not even turned.** The first Breakwater was half a map turned 180 degrees and
+  dressed twice, and the owner read it as mirrored too. The harbour has a
+  different building in every place, and its tests check that it is not a twin:
+  equal walking times are what make it fair.
 - **High ground faces its own fight.** A roof or upper floor that sees across
   the map to the enemy's high ground or spawn turns into a sniper duel; give
   it walls or screens so it covers its own lane.

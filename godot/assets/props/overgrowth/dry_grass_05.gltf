@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "dry_grass_05",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_ground.tres",
+    "lods": [
+     8.0,
+     20.0
+    ],
+    "shadow": false,
+    "range": 45.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "dry_grass_05",
+   "extras": {
+    "lod_triangles": [
+     206,
+     44,
+     10
+    ],
+    "min": [
+     -0.30491381883621216,
+     -0.046925559639930725,
+     -0.24545006453990936
+    ],
+    "max": [
+     0.259172648191452,
+     0.47565770149230957,
+     0.37439367175102234
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_ground",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_ground_albedo.png"
+  },
+  {
+   "uri": "foliage_ground_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 368,
+   "type": "VEC3",
+   "min": [
+    -0.3359529972076416,
+    -0.06258031725883484,
+    -0.3358190059661865
+   ],
+   "max": [
+    0.44994571805000305,
+    0.47565770149230957,
+    0.37439367175102234
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 368,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 368,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 368,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 368,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 368,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 780,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 4416,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 4416,
+   "byteLength": 4416,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 8832,
+   "byteLength": 5888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 14720,
+   "byteLength": 2944,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 17664,
+   "byteLength": 2944,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20608,
+   "byteLength": 4416,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 25024,
+   "byteLength": 1560,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 26584,
+   "uri": "dry_grass_05.bin"
+  }
+ ]
+}

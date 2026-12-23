@@ -1,5 +1,5 @@
 // The world surface shader with baked wear (BAKED_WEAR in
-// world.gdshaderinc): the hero models (tanks, tankers, pumps, the ship) whose
+// world.gdshaderinc): the hero models (tools/world_wear.py) whose
 // UVs index the wear mask atlas that tools/world_wear.py bakes. Every other
 // surface uses world.gdshader and skips that code.
 shader_type spatial;

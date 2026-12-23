@@ -34,3 +34,5 @@ shader_parameter/chop = SubResource("Wave2")
 shader_parameter/swell_size = 34.0
 shader_parameter/chop_size = 7.0
 shader_parameter/strength = 0.55
+shader_parameter/open_edge = Vector2(165, 470)
+shader_parameter/edge_fade = 90.0

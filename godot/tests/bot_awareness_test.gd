@@ -8,8 +8,8 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/bot_awareness_test.gd
 
 ## Where the watcher stands, and the shooter, out of each other's sight.
-const WATCHER_AT := Vector3(-20.0, 0.2, 2.0)
-const SHOOTER_AT := Vector3(14.0, 0.2, -20.0)
+const WATCHER_AT := Vector3(-24.0, 0.1, -5.5)
+const SHOOTER_AT := Vector3(12.0, 0.1, -20.0)
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0

@@ -254,9 +254,8 @@ See [domination.md](domination.md).
 server looks for raised places (2 m or more over the ground, up to 34 m away)
 that see at least a fifth of a flag's circle or of the ground 5 m outside a
 zone, and keeps the four with the best view and cover. It does one flag or
-zone a tick. On Breakwater that gives A and C the control house's upper floor
-and the rack deck, and the Pump House and Fire Pumps the rack deck. The other
-zones are indoors, with no raised place that sees their ways in.
+zone a tick. On Breakwater the trawler's deck sees flag B and most of C, and the
+harbour office's upper floor sees flag B and the hard.
 
 **Hardpoint**:
 

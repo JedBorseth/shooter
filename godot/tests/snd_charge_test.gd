@@ -45,12 +45,12 @@ func _run() -> void:
 	_check(sites.size() == 2, "Breakwater has two charge sites, got %d" % sites.size())
 	if sites.size() < 2:
 		return _finish()
-	# Both sites are in the open, by the tanks and on the quay: a charge going
-	# off there plays the outdoor explosion, in the pump house the indoor one.
+	# Both sites are in the open, on the freight quay and the street: a charge going
+	# off there plays the outdoor explosion, in the harbour office the indoor one.
 	var snd_view := load("res://scripts/net/snd_view.gd") as GDScript
-	var pump_room := Vector3(5.0, 1.0, -25.0)
-	var boom_in := snd_view.call(&"explosion_at", self, pump_room) as AudioStream
-	_check(boom_in.resource_path.ends_with("_indoor.ogg"), "a charge booms in the pump house")
+	var office := Vector3(5.0, 1.0, -22.0)
+	var boom_in := snd_view.call(&"explosion_at", self, office) as AudioStream
+	_check(boom_in.resource_path.ends_with("_indoor.ogg"), "a charge booms in the harbour office")
 	for i in 2:
 		var boom := snd_view.call(&"explosion_at", self, sites[i] + Vector3.UP * 0.5) as AudioStream
 		_check(

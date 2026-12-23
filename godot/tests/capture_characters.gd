@@ -17,9 +17,9 @@ extends SceneTree
 
 const SOLDIER := preload("res://scenes/characters/soldier.tscn")
 const MAP := "res://scenes/breakwater.tscn"
-## Where the close-up sets stand a soldier: Breakwater's north yard, in sun,
-## with open ground round it (the floor height is found by a ray).
-const STAGE := Vector3(3, 0, 16)
+## Where the close-up sets stand a soldier: Breakwater's freight yard, under
+## open sky, with open ground round it (the floor height is found by a ray).
+const STAGE := Vector3(37.5, 0, 8)
 const DISTANCES := [2.0, 10.0, 30.0]
 const TEAMS := ["ally", "enemy"]
 ## Face coverings as part groups hidden (palette.rs `hidden_parts`).
@@ -236,12 +236,11 @@ func _lineup(scene: Node, label: String, at: Vector3, dir: Vector3, distances: A
 func _lineups() -> void:
 	var scene := await _open(MAP)
 	await _frames(10)
-	# Sun: across the north yard, looking east.
-	await _lineup(scene, "sun", Vector3(-6.0, 0, 18.5), Vector3(1, 0, 0), [2.0, 6.0, 10.0])
-	# Shade: the north quay; indoors: the control house's upper floor (a
-	# benchmark viewpoint).
+	# Open sky: the freight yard, looking north.
+	await _lineup(scene, "sun", Vector3(37.5, 0, 10), Vector3(0, 0, -1), [2.0, 6.0, 10.0])
+	# Shade: the quay; indoors: the net loft's upper floor.
 	await _lineup(scene, "shade", Vector3(-40.0, 0, -28.6), Vector3(1, 0, 0), DISTANCES)
-	await _lineup(scene, "indoor", Vector3(-27, 3.85, -6), Vector3(0, 0, -1), [2.0, 3.5])
+	await _lineup(scene, "indoor", Vector3(-28, 3.85, 7), Vector3(1, 0, 0), [2.0, 3.5])
 	await _close(scene)
 
 
@@ -434,9 +433,9 @@ func _first_person() -> void:
 	if sentry != null:
 		sentry.set("enabled", false)
 	var player := scene.get_node("Player") as FpsPlayer
-	# The north yard, in sun, looking north under the terminal canopy.
+	# The freight yard, under open sky, looking north.
 	await _sixtieths(2)
-	player.global_position = Vector3(3, _floor(scene, Vector3(3, 0, 18.5)) + 0.05, 18.5)
+	player.global_position = Vector3(37.5, _floor(scene, Vector3(37.5, 0, 12)) + 0.05, 12)
 	player.set_look(0.0, -0.05)
 	await _sixtieths(60)
 	var weapons := ["m4", "ak47", "m1911", "m870", "m40", "pdw9"]

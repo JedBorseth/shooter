@@ -1,0 +1,409 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.3.47",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "wall_window_tall_large_04"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "name": "modular_factory_facade_brick",
+      "normalTexture": {
+        "index": 0
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 1
+        },
+        "metallicFactor": 0,
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "modular_factory_facade_windows",
+      "normalTexture": {
+        "index": 3
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 4
+        },
+        "metallicFactor": 0,
+        "metallicRoughnessTexture": {
+          "index": 5
+        }
+      }
+    },
+    {
+      "doubleSided": true,
+      "name": "modular_factory_facade_windows_glass",
+      "normalTexture": {
+        "index": 6
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 7
+        },
+        "metallicFactor": 0,
+        "metallicRoughnessTexture": {
+          "index": 8
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Cube.088",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        },
+        {
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "TANGENT": 13
+          },
+          "indices": 14,
+          "material": 2
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    },
+    {
+      "sampler": 0,
+      "source": 3
+    },
+    {
+      "sampler": 0,
+      "source": 4
+    },
+    {
+      "sampler": 0,
+      "source": 5
+    },
+    {
+      "sampler": 0,
+      "source": 3
+    },
+    {
+      "sampler": 0,
+      "source": 4
+    },
+    {
+      "sampler": 0,
+      "source": 5
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_brick_nor_gl_1k",
+      "uri": "modular_factory_facade_brick_nor_gl_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_brick_diff_1k",
+      "uri": "modular_factory_facade_brick_diff_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_brick_arm_1k",
+      "uri": "modular_factory_facade_brick_arm_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_windows_nor_gl_1k",
+      "uri": "modular_factory_facade_windows_nor_gl_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_windows_diff_1k",
+      "uri": "modular_factory_facade_windows_diff_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_windows_arm_1k",
+      "uri": "modular_factory_facade_windows_arm_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "name": "modular_factory_facade_windows_diff_1k",
+      "uri": "modular_factory_facade_windows_diff_1k.jpg"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 950,
+      "max": [
+        0,
+        2.999998092651367,
+        0.015000006183981895
+      ],
+      "min": [
+        -3,
+        0,
+        -0.2850000262260437
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 950,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 950,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 950,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 2697,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1525,
+      "max": [
+        -0.4999990463256836,
+        2.6249961853027344,
+        -0.12000000476837158
+      ],
+      "min": [
+        -2.5000038146972656,
+        0,
+        -0.18666671216487885
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1525,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1525,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 1525,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 3474,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 265,
+      "max": [
+        -0.5349998474121094,
+        2.589977264404297,
+        -0.15666668117046356
+      ],
+      "min": [
+        -2.46500301361084,
+        0.03475189208984375,
+        -0.16766668856143951
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 265,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 265,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 265,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 417,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 11400,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 11400,
+      "byteOffset": 11400,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7600,
+      "byteOffset": 22800,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 15200,
+      "byteOffset": 30400,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 5394,
+      "byteOffset": 45600,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 18300,
+      "byteOffset": 50996,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 18300,
+      "byteOffset": 69296,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 12200,
+      "byteOffset": 87596,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 24400,
+      "byteOffset": 99796,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 6948,
+      "byteOffset": 124196,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 3180,
+      "byteOffset": 131144,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 3180,
+      "byteOffset": 134324,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2120,
+      "byteOffset": 137504,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4240,
+      "byteOffset": 139624,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 834,
+      "byteOffset": 143864,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 144700,
+      "uri": "brick_tall_window_arch.bin"
+    }
+  ]
+}

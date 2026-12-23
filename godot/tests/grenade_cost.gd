@@ -13,7 +13,7 @@ const BLAST := preload("res://scenes/equipment/frag_blast.tscn")
 const SMOKE := preload("res://scenes/equipment/smoke_cloud.tscn")
 const VIEWS := {
 	"testing": ["res://scenes/main.tscn", Vector3(0, 0.1, 4), 0.0],
-	"breakwater": ["res://scenes/breakwater.tscn", Vector3(-37, 0.05, 3), -PI / 2],
+	"breakwater": ["res://scenes/breakwater.tscn", Vector3(-37, 0.05, 5), 0.0],
 }
 const PRESETS := {"low": 0, "medium": 1, "high": 2}
 const FRAMES := 150

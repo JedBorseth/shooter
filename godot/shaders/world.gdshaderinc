@@ -13,9 +13,10 @@
 // matched the relief that lit it.) The graphics preset compiles this in or out
 // (GraphicsQuality.set_world_detail): code a uniform switches off still slows
 // every pixel, and Low and Medium cannot spare it. A wet map (WORLD_WET, set
-// as the map loads, and `world_wetness` from scripts/looks.gd) darkens its
-// surfaces and makes them glossy, streaks its walls with run-off, and collects
-// puddles on the ground.
+// as the map loads, and `world_wetness` from scripts/looks.gd) darkens what
+// stands in the rain and makes it glossy, runs water down its walls, and
+// collects puddles with rings on them: 1 (Low) is only the darkening and the
+// plain puddles, 2 all of it.
 
 
 uniform vec4 tint : source_color = vec4(1.0);
@@ -30,6 +31,10 @@ global uniform sampler2D world_wear : filter_linear_mipmap, repeat_enable;
 #if WORLD_WET
 // 0 dry to 1 soaked, per map (scripts/looks.gd).
 global uniform float world_wetness;
+#include "res://shaders/rain.gdshaderinc"
+#if WORLD_WET > 1
+#include "res://shaders/rain_ripples.gdshaderinc"
+#endif
 #endif
 #if WORLD_DETAIL
 global uniform sampler2D world_detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -81,6 +86,48 @@ uniform float metal_base : hint_range(0.0, 1.0) = 0.0;
 // (tools/world_detail.py DETAIL, written by the material tools).
 uniform float detail : hint_range(0.0, 2.0) = 1.0;
 uniform float floor_height = 0.0;
+
+#ifdef WORLD_BLEND
+// A second surface (world_blend.gdshader) showing through the first in ragged
+// patches: bare brick under old paint, cracked asphalt in sound, rust under a
+// coat. Colour, relief, and roughness all come from the layer that shows. It
+// replaces anti_tile: patches of another texture at another scale hide both
+// textures' repeats.
+uniform vec4 tint_b : source_color = vec4(1.0);
+uniform sampler2D albedo_b_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_b_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_b_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tile_size_b = 2.0;
+uniform float normal_strength_b : hint_range(0.0, 2.0) = 1.0;
+uniform float roughness_scale_b : hint_range(0.0, 2.0) = 1.0;
+// How far the vertex colour's tint reaches the second surface: 1 when it is the
+// same stuff (stained render), 0 when it lies under the coat (bare brick).
+uniform float vertex_tint_b : hint_range(0.0, 1.0) = 1.0;
+// Roughly the share of the surface the second layer covers, and the size of
+// its patches in metres.
+uniform float blend_amount : hint_range(0.0, 1.0) = 0.3;
+uniform float blend_scale = 1.5;
+// How many times taller than wide the patches are: rust and damp run down a wall.
+uniform float blend_stretch = 1.0;
+// How ragged the edges are (the world wear map), and how much the first
+// layer's own brightness steers them: above 0 its light parts go first, below
+// 0 its dark ones (cracks and joints). blend_key is its mean brightness.
+uniform float blend_ragged : hint_range(0.0, 2.0) = 0.7;
+uniform float blend_relief : hint_range(-1.0, 1.0) = -0.2;
+uniform float blend_key = 0.2;
+// Half-width of the edge (small is a hard, flaked edge), and how much it is
+// darkened, as the lip of a coat shades what it has come away from.
+uniform float blend_soft : hint_range(0.005, 0.5) = 0.05;
+uniform float blend_edge : hint_range(0.0, 1.0) = 0.2;
+// Walls only: more of the second layer near the ground (damp, knocks), fading
+// out blend_low_height metres above floor_height, and in streaks under the
+// wall's top at blend_top_height (a world height), over blend_top_reach metres.
+uniform float blend_low : hint_range(0.0, 2.0) = 0.0;
+uniform float blend_low_height = 1.2;
+uniform float blend_top : hint_range(0.0, 2.0) = 0.0;
+uniform float blend_top_height = 6.0;
+uniform float blend_top_reach = 2.0;
+#endif
 
 #ifdef WORLD_WINDOWS
 // Windows (skyline buildings): a grid of windows on every wall, each with a
@@ -199,11 +246,26 @@ void fragment() {
 		albedo = mix(albedo, checker_color.rgb, mod(cell.x + cell.y, 2.0));
 	}
 #endif
+#ifdef WORLD_BLEND
+	vec3 albedo_b = tint_b.rgb;
+	if (use_vertex_color) {
+		albedo_b *= mix(vec3(1.0), COLOR.rgb, vertex_tint_b);
+	}
+	// The macro noise, read before the layers: on walls it is drawn out
+	// downward, so it shades them in rain streaks.
+	vec2 face = vec2(dot(world_position, u_dir), dot(world_position, v_dir));
+	vec2 macro = a.y > 0.707 ? world_position.xz * 0.11 : vec2(face.x * 0.5 + world_position.y * 0.02, face.y * 0.04);
+	float noise = texture(world_noise, macro / 16.0).r;
+#else
 	// Value noise over the floor plan and height: no two walls or floor bays
 	// come out exactly alike (R), and where the anti-tiling blends (G).
 	vec2 macro = texture(world_noise, (world_position.xz * 0.11 + vec2(world_position.y * 0.07)) / 16.0).rg;
 	float noise = macro.r;
+#endif
 	float ao = 1.0;
+#if WORLD_WET
+	float mirrored = 1.0;
+#endif
 	float rough = 0.85;
 	float metal = 0.0;
 	vec3 surface_normal = n;
@@ -212,16 +274,52 @@ void fragment() {
 		// samples with anisotropic filtering cost about 0.4 ms more per frame
 		// at 1080p on a GTX 1060.
 		vec3 base = texture(albedo_tex, uv).rgb;
+#ifndef WORLD_BLEND
 		if (anti_tile > 0.0) {
 			// Shifted, not turned or scaled: a turned copy's shading fell on
 			// the wrong side of its bumps, and a scaled one's grain did not
 			// match. The same gradients as the first sample, so no extra cost.
 			base = mix(base, texture(albedo_tex, uv + 0.5).rgb, anti_tile * smoothstep(0.35, 0.65, macro.g));
 		}
+#endif
 		vec3 orm = texture(orm_tex, uv).rgb;
 		// Normal maps import as two-channel (RGTC) textures: rebuild z.
 		vec2 nxy = texture(normal_tex, uv).rg * 2.0 - 1.0;
+#ifdef WORLD_BLEND
+		// The faces of one direction share a projection: shift the patches by
+		// how far the face lies along its axis, so parallel walls differ.
+		float depth = dot(world_position, step(max(a.yzx, a.zxy), a));
+		vec2 where = face + depth * vec2(3.7, 2.3);
+		where.y /= blend_stretch;
+		float cover = (texture(world_noise, where / (16.0 * blend_scale)).r - 0.5) * 2.4;
+		// Turned off the axes, so the wear map's own lines meet no course.
+		vec2 wear_uv = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83)) * where * 0.55;
+		cover += (texture(world_wear, wear_uv).r - 0.54) * blend_ragged;
+		cover += (dot(base, vec3(0.2126, 0.7152, 0.0722)) / blend_key - 1.0) * blend_relief;
+		cover += (blend_amount - 0.5) * 1.7;
+		float upright = 1.0 - a.y;
+		cover += blend_low * upright * (1.0 - smoothstep(0.0, blend_low_height, world_position.y - floor_height));
+		cover += blend_top * upright * noise * 2.0
+			* (1.0 - smoothstep(0.0, blend_top_reach, blend_top_height - world_position.y));
+		// Never sharper than a pixel: far patches fade instead of shimmering.
+		float edge = max(blend_soft, fwidth(cover));
+		float layer = smoothstep(-edge, edge, cover);
+		vec2 uv_b = uv * (tile_size / tile_size_b);
+#if WORLD_DETAIL
+		vec3 orm_b = texture(orm_b_tex, uv_b).rgb;
+#else
+		// Low and Medium do without this read (0.12 ms on Medium): what shows
+		// through is bare, so rough, and keeps the coat's own shade.
+		vec3 orm_b = vec3(orm.r, 0.85, 0.0);
+#endif
+		orm_b.g *= roughness_scale_b;
+		orm = mix(orm, orm_b, layer);
+		nxy = mix(nxy, (texture(normal_b_tex, uv_b).rg * 2.0 - 1.0) * normal_strength_b, layer);
+		albedo = mix(albedo * base, albedo_b * texture(albedo_b_tex, uv_b).rgb, layer);
+		albedo *= 1.0 - blend_edge * 4.0 * layer * (1.0 - layer);
+#else
 		albedo = base * mix(albedo, vec3(1.0), orm.b * chips);
+#endif
 		ao = orm.r;
 		rough = orm.g;
 		metal = max(orm.b, metal_base);
@@ -317,37 +415,68 @@ void fragment() {
 
 #if WORLD_WET
 	{
-		// Wet: every surface darkens and turns glossy, the ground more than the
-		// walls. Puddles fill the low patches of a broad noise on the ground:
-		// dark mirrors for the sky and the lamps. On walls, rain run-off
-		// leaves narrow vertical streaks that stay wet after the rest dries.
-		float up = smoothstep(0.75, 0.95, n.y);
-		// One noise read serves both: on the ground the broad puddle noise,
-		// on walls the same noise stretched down the wall (cells about 12 cm
-		// across and 2.5 m tall), so streaks cost wet maps no extra fetch.
-		vec2 wet_uv = up > 0.5
-			? world_position.xz * (0.32 / 16.0)
-			: vec2(dot(world_position, u_dir) * 0.52, world_position.y * 0.025);
-		float wet_noise = texture(world_noise, wet_uv).r;
-		float streak = smoothstep(0.56, 0.74, wet_noise) * (1.0 - up);
-		// Walls dry faster than the ground, and unevenly (the same macro noise
-		// as the colour variation); the streaks stay soaked.
-		float damp = world_wetness * max(mix(0.2 * (0.5 + noise), 1.0, up), 0.9 * streak);
-		albedo *= 1.0 - 0.35 * damp;
-		rough = mix(rough, rough * 0.35 + 0.05, damp);
-		float puddle = smoothstep(0.54, 0.68, wet_noise + world_wetness * 0.12) * up * step(0.5, world_wetness);
-		// A darker, soaked rim where the water thins out, before the mirror.
-		float rim = puddle * (1.0 - puddle) * 4.0;
-		albedo *= (1.0 - 0.45 * puddle) * (1.0 - 0.2 * rim);
-		puddle = smoothstep(0.35, 0.9, puddle);
-		rough = mix(rough, 0.02, puddle);
+		// Rain: whatever stands under open sky darkens and turns glossy, the
+		// ground most, and what a roof covers stays dry. The cover map says
+		// which is which (tools/bake_rain_cover.py): a wall asks for the
+		// ground just in front of it, and the noise frays the line at a
+		// doorway. Its second channel is how much water lies on the ground.
+		float up = smoothstep(0.7, 0.92, n.y);
+		vec2 open_at = world_position.xz + n.xz * 0.3 + (noise - 0.5) * 0.45;
+		vec2 rain = texture(rain_cover, (open_at - rain_bounds.xy) * rain_bounds.zw).rg;
+		float open = smoothstep(-0.5, -0.2, world_position.y - rain.r) * step(-0.2, n.y);
+		float damp = world_wetness * open * mix(0.45 + 0.4 * noise, 1.0, up);
+#if WORLD_WET > 1
+		// Run-off on upright faces: narrow streams that wander down the wall
+		// (the world noise, drawn out downward), with beads of water sliding
+		// down them.
+		vec2 run_uv = vec2(dot(world_position, u_dir) * 0.52, world_position.y * 0.025 + TIME * 0.004);
+		float stream = smoothstep(0.52, 0.72, texture(world_noise, run_uv).r) * (1.0 - up);
+		float slide = sin(world_position.y * 7.0 + TIME * 5.0 + stream * 9.0 + noise * 40.0);
+		damp = max(damp, world_wetness * open * stream);
+		surface_normal = normalize(surface_normal + u_dir * (slide * 0.12 * stream * open));
+#endif
+		// Porous stuff drinks the water and darkens; paint, glass, and steel
+		// only shine.
+		float drinks = smoothstep(0.25, 0.75, rough) * (1.0 - metal);
+		albedo *= 1.0 - (0.16 + 0.3 * drinks) * damp;
+		rough = mix(rough, rough * 0.38 + 0.03, damp);
+		// Puddles: joints and hollows fill first (the texture's own
+		// occlusion), then the water stands level over everything.
+		float depth = (rain.g + (1.0 - ao) * 0.12 + (noise - 0.5) * 0.1) * up * open;
+		float puddle = smoothstep(0.46, 0.6, depth);
+		albedo *= (1.0 - 0.5 * puddle);
+		rough = mix(rough, 0.03, puddle);
 		metal = mix(metal, 0.0, puddle);
-		surface_normal = normalize(mix(surface_normal, n, puddle));
+		vec3 level = n;
+#if WORLD_WET > 1
+		if (puddle > 0.02) {
+			float away = length(world_position - CAMERA_POSITION_WORLD);
+			// Rings fade before they are too fine to draw, and what is left
+			// of them far off is a rougher mirror.
+			vec3 rings = ripples_at(world_position.xz, max(log2(away * 0.55), 0.0));
+			float near = 1.0 - smoothstep(9.0, 22.0, away);
+			level = normalize(n + vec3(rings.x, 0.0, rings.y) * 0.5 * near);
+			albedo += rings.z * near * 0.3;
+			rough += 0.05 * (1.0 - near);
+		}
+		// What stands beyond wet ground shows dark in it, in place of the sky:
+		// sharp in a puddle, broken up by the stones' own tilt elsewhere.
+		if (damp * up > 0.1) {
+			vec3 bounce = reflect(normalize(world_position - CAMERA_POSITION_WORLD),
+					normalize(mix(surface_normal, level, max(puddle, 0.3))));
+			mirrored = mix(1.0, sky_mirrored(world_position, bounce, mix(0.9, 0.1, puddle)),
+					damp * up * mix(0.35, 1.0, smoothstep(0.94, 0.99, n.y)));
+		}
+#endif
+		surface_normal = normalize(mix(surface_normal, level, puddle));
 	}
 #endif
 
 	metal *= metallic_scale;
 	float spec = specular;
+#if WORLD_WET
+	spec *= mirrored;
+#endif
 #ifdef WORLD_WINDOWS
 	if (windows && a.y < 0.5 && world_position.y > window_min_y) {
 		// Wall axes: x along the wall, y up, z into the building.

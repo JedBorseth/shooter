@@ -1,5 +1,5 @@
 {
- "about": "Every prop in godot/assets/props. Written by tools/prop_catalog.py --write from tools/prop_library.py; size is metres (x wide, y tall, z deep) about a bottom-centre origin.",
+ "about": "Every prop in godot/assets/props. Written by tools/prop_catalog.py --write from tools/prop_library.py; size is metres (x wide, y tall, z deep) about a bottom-centre origin. A kit piece with a min has its origin at a joint instead: min is its lowest corner from there, and joins says how it meets its neighbours.",
  "props": {
   "aircon": {
    "path": "res://assets/props/aircon/aircon.gltf",
@@ -39,6 +39,55 @@
    "asset": "ammo_box",
    "authors": [
     "DanKit"
+   ],
+   "license": "CC0"
+  },
+  "anchor_old": {
+   "path": "res://assets/props/harbour_life/anchor_old.gltf",
+   "size": [
+    1.721,
+    1.003,
+    1.504
+   ],
+   "triangles": 842,
+   "tags": [
+    "lived_in",
+    "quay",
+    "marine",
+    "ground",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/rust_coarse_01",
+   "asset": "rust_coarse_01",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "ashtray": {
+   "path": "res://assets/props/harbour_life/ashtray.gltf",
+   "size": [
+    0.122,
+    0.03,
+    0.124
+   ],
+   "triangles": 439,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "office",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
    ],
    "license": "CC0"
   },
@@ -186,6 +235,110 @@
    ],
    "license": "CC0"
   },
+  "bench_vice": {
+   "path": "res://assets/props/bench_vice/bench_vice.gltf",
+   "size": [
+    0.2,
+    0.285,
+    0.396
+   ],
+   "triangles": 1499,
+   "tags": [
+    "workshop",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/bench_vice_01",
+   "asset": "bench_vice_01",
+   "authors": [
+    "Antanas Kep",
+    "Yann Kervran"
+   ],
+   "license": "CC0"
+  },
+  "bicycle_leaning": {
+   "path": "res://assets/props/harbour_life/bicycle_leaning.gltf",
+   "size": [
+    1.818,
+    1.017,
+    0.602
+   ],
+   "min": [
+    -0.923,
+    0.0,
+    0.004
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; it stands on the ground at the origin and leans back to the wall.",
+   "triangles": 3369,
+   "tags": [
+    "lived_in",
+    "street",
+    "vehicle",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/green_metal_rust",
+   "asset": "green_metal_rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "boat_hook": {
+   "path": "res://assets/props/harbour_life/boat_hook.gltf",
+   "size": [
+    0.231,
+    2.371,
+    0.4
+   ],
+   "min": [
+    -0.019,
+    0.0,
+    0.004
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; it stands on the ground at the origin and leans back to the wall.",
+   "triangles": 193,
+   "tags": [
+    "lived_in",
+    "boat",
+    "marine",
+    "quay",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "books_row": {
+   "path": "res://assets/props/harbour_life/books_row.gltf",
+   "size": [
+    0.497,
+    0.265,
+    0.177
+   ],
+   "triangles": 654,
+   "tags": [
+    "lived_in",
+    "shelf",
+    "office",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/book_pattern",
+   "asset": "book_pattern",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
   "boombox": {
    "path": "res://assets/props/boombox/boombox.gltf",
    "size": [
@@ -204,6 +357,947 @@
    "asset": "boombox",
    "authors": [
     "Thomas Paul Mouilleron"
+   ],
+   "license": "CC0"
+  },
+  "bottles_row": {
+   "path": "res://assets/props/harbour_life/bottles_row.gltf",
+   "size": [
+    0.764,
+    0.335,
+    0.107
+   ],
+   "triangles": 2294,
+   "tags": [
+    "lived_in",
+    "shelf",
+    "pub",
+    "interior",
+    "glass",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "bramble_mound": {
+   "path": "res://assets/props/overgrowth/bramble_mound.gltf",
+   "size": [
+    2.99,
+    1.247,
+    2.001
+   ],
+   "min": [
+    -1.449,
+    0.027,
+    -0.944
+   ],
+   "joins": "Origin on the ground in its middle, any way round. 2 m along x.",
+   "triangles": 2394,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet014",
+   "asset": "LeafSet014",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "brick_corner": {
+   "path": "res://assets/props/brick_facade/brick_corner.gltf",
+   "size": [
+    3,
+    3,
+    3
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -3.0
+   ],
+   "joins": "Stands on the outer corner at (-3, 0, 0), 3 m along x and 3 m back along -z. 3 m tall.",
+   "triangles": 8,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_corner_inner": {
+   "path": "res://assets/props/brick_facade/brick_corner_inner.gltf",
+   "size": [
+    3,
+    3,
+    3
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -3.0
+   ],
+   "joins": "Fills an inner corner at (0, 0, -3), 3 m along x and 3 m along z. 3 m tall.",
+   "triangles": 8,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_doorway": {
+   "path": "res://assets/props/brick_facade/brick_doorway.gltf",
+   "size": [
+    3,
+    3.0,
+    0
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    0.0
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Open doorway for facade_door.",
+   "triangles": 6,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "door",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_doorway_wide": {
+   "path": "res://assets/props/brick_facade/brick_doorway_wide.gltf",
+   "size": [
+    3,
+    3,
+    0
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    0.0
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Open doorway for facade_door_wide.",
+   "triangles": 6,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "door",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_loading_bay": {
+   "path": "res://assets/props/brick_facade/brick_loading_bay.gltf",
+   "size": [
+    6,
+    3.0,
+    0.26
+   ],
+   "min": [
+    -6.0,
+    0.0,
+    -0.26
+   ],
+   "joins": "Two bays wide: x -6 to 0, 3 m tall, outer face at z 0. Open; loading_shutter closes it.",
+   "triangles": 52,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "door",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_pier": {
+   "path": "res://assets/props/brick_facade/brick_pier.gltf",
+   "size": [
+    0.3,
+    3,
+    0.08
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    0.0
+   ],
+   "joins": "Centred on the joint between two bays, back at z 0. 3 m tall pilaster; stacks every 3 m.",
+   "triangles": 14,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_pier_cap": {
+   "path": "res://assets/props/brick_facade/brick_pier_cap.gltf",
+   "size": [
+    0.56,
+    0.323,
+    0.21
+   ],
+   "min": [
+    -0.28,
+    0.0,
+    0.0
+   ],
+   "joins": "Centred on the joint between two bays, back at z 0. Sits on top of brick_pier, in line with stone_crown.",
+   "triangles": 260,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_pier_foot": {
+   "path": "res://assets/props/brick_facade/brick_pier_foot.gltf",
+   "size": [
+    0.4,
+    0.75,
+    0.23
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.1
+   ],
+   "joins": "Centred on the joint between two bays, back at z 0. Stands at the foot of brick_pier.",
+   "triangles": 87,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_tall_window_arch": {
+   "path": "res://assets/props/brick_facade/brick_tall_window_arch.gltf",
+   "size": [
+    3,
+    3.0,
+    0.3
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.285
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Arched top of a tall window; stacks on _sill or _mid.",
+   "triangles": 2196,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_tall_window_mid": {
+   "path": "res://assets/props/brick_facade/brick_tall_window_mid.gltf",
+   "size": [
+    3,
+    3,
+    0.187
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.187
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Middle of a tall window; stacks on _sill or itself.",
+   "triangles": 1359,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_tall_window_sill": {
+   "path": "res://assets/props/brick_facade/brick_tall_window_sill.gltf",
+   "size": [
+    3,
+    3.0,
+    0.268
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.2
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Bottom of a tall window: the glass runs out of the top into tall_window_mid or _arch.",
+   "triangles": 1160,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_wall": {
+   "path": "res://assets/props/brick_facade/brick_wall.gltf",
+   "size": [
+    3,
+    3,
+    0
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    0.0
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Plain.",
+   "triangles": 2,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_window": {
+   "path": "res://assets/props/brick_facade/brick_window.gltf",
+   "size": [
+    3.0,
+    3.0,
+    0.23
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.2
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Square head.",
+   "triangles": 723,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_window_arched": {
+   "path": "res://assets/props/brick_facade/brick_window_arched.gltf",
+   "size": [
+    3.0,
+    3.0,
+    0.265
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.235
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Arched head.",
+   "triangles": 1333,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_window_blind": {
+   "path": "res://assets/props/brick_facade/brick_window_blind.gltf",
+   "size": [
+    3.0,
+    3,
+    0.25
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.235
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Arch bricked up.",
+   "triangles": 443,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_window_high": {
+   "path": "res://assets/props/brick_facade/brick_window_high.gltf",
+   "size": [
+    3,
+    3,
+    0.23
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.2
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. High strip.",
+   "triangles": 627,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_window_pair": {
+   "path": "res://assets/props/brick_facade/brick_window_pair.gltf",
+   "size": [
+    3,
+    3.0,
+    0.23
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.2
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Two lights.",
+   "triangles": 1011,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "brick_window_wide": {
+   "path": "res://assets/props/brick_facade/brick_window_wide.gltf",
+   "size": [
+    3.0,
+    3.0,
+    0.23
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.2
+   ],
+   "joins": "3 x 3 m bay: x -3 to 0, outer face at z 0, opening set back to -z; the origin is the bottom right corner seen from outside. Repeats every 3 m in x and y. Square head.",
+   "triangles": 950,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "window",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "broom_and_mop": {
+   "path": "res://assets/props/harbour_life/broom_and_mop.gltf",
+   "size": [
+    0.812,
+    1.439,
+    0.462
+   ],
+   "min": [
+    -0.444,
+    0.0,
+    0.003
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; they stand on the ground at the origin and lean back to the wall.",
+   "triangles": 2442,
+   "tags": [
+    "lived_in",
+    "workshop",
+    "market",
+    "storage",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wooden_broom",
+   "asset": "wooden_broom",
+   "authors": [
+    "Balen"
+   ],
+   "license": "CC0"
+  },
+  "bucket_mop": {
+   "path": "res://assets/props/harbour_life/bucket_mop.gltf",
+   "size": [
+    0.379,
+    1.36,
+    0.352
+   ],
+   "triangles": 1292,
+   "tags": [
+    "lived_in",
+    "ground",
+    "market",
+    "pub",
+    "interior",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "buddleia_large": {
+   "path": "res://assets/props/overgrowth/buddleia_large.gltf",
+   "size": [
+    2.694,
+    2.042,
+    2.326
+   ],
+   "min": [
+    -1.397,
+    -0.006,
+    -0.976
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 1248,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet013",
+   "asset": "LeafSet013",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "buddleia_small": {
+   "path": "res://assets/props/overgrowth/buddleia_small.gltf",
+   "size": [
+    1.012,
+    0.96,
+    0.692
+   ],
+   "min": [
+    -0.657,
+    -0.002,
+    -0.109
+   ],
+   "joins": "Rooted at its origin, back (z 0) on a wall: in a crack at any height, or at the foot.",
+   "triangles": 578,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet013",
+   "asset": "LeafSet013",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "cable_bend": {
+   "path": "res://assets/props/wall_cables/cable_bend.gltf",
+   "size": [
+    0.112,
+    0.121,
+    0.026
+   ],
+   "min": [
+    -0.005,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. One cable, up from the origin and off to +x: ends at (0.1, 0.1).",
+   "triangles": 512,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_bend_double": {
+   "path": "res://assets/props/wall_cables/cable_bend_double.gltf",
+   "size": [
+    0.112,
+    0.118,
+    0.026
+   ],
+   "min": [
+    -0.005,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Two cables, up from the origin and off to +x.",
+   "triangles": 892,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_box_cross": {
+   "path": "res://assets/props/wall_cables/cable_box_cross.gltf",
+   "size": [
+    0.2,
+    0.2,
+    0.037
+   ],
+   "min": [
+    -0.1,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Junction box: cables at y 0, y 0.2, and x -0.1 and 0.1 (y 0.1).",
+   "triangles": 1200,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_box_tee": {
+   "path": "res://assets/props/wall_cables/cable_box_tee.gltf",
+   "size": [
+    0.132,
+    0.2,
+    0.037
+   ],
+   "min": [
+    -0.032,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Junction box: cables at y 0, y 0.2, and x 0.1 (y 0.1).",
+   "triangles": 1000,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_knife_switch": {
+   "path": "res://assets/props/wall_cables/cable_knife_switch.gltf",
+   "size": [
+    0.147,
+    0.379,
+    0.052
+   ],
+   "min": [
+    -0.086,
+    -0.372,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Rusty lever switch; hangs down from a cable at the origin.",
+   "triangles": 2000,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_light_switch": {
+   "path": "res://assets/props/wall_cables/cable_light_switch.gltf",
+   "size": [
+    0.068,
+    0.136,
+    0.055
+   ],
+   "min": [
+    -0.034,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Light switch; its cable comes in at the origin from below.",
+   "triangles": 700,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_run": {
+   "path": "res://assets/props/wall_cables/cable_run.gltf",
+   "size": [
+    0.042,
+    0.607,
+    0.026
+   ],
+   "min": [
+    -0.021,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. One cable, y 0 to 0.6; repeats every 0.6 m.",
+   "triangles": 700,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_run_double": {
+   "path": "res://assets/props/wall_cables/cable_run_double.gltf",
+   "size": [
+    0.1,
+    0.614,
+    0.022
+   ],
+   "min": [
+    -0.049,
+    0.0,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Two cables on steel clips, y 0 to 0.6; repeats every 0.6 m.",
+   "triangles": 1100,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "cable_socket": {
+   "path": "res://assets/props/wall_cables/cable_socket.gltf",
+   "size": [
+    0.063,
+    0.142,
+    0.055
+   ],
+   "min": [
+    -0.032,
+    -0.135,
+    0.0
+   ],
+   "joins": "Back on the wall at z 0. Covered socket; hangs down from a cable at the origin.",
+   "triangles": 900,
+   "tags": [
+    "wall",
+    "electrical",
+    "interior",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wall_cables",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "asset": "modular_electric_cables",
+   "authors": [
+    "Kuutti Siitonen"
    ],
    "license": "CC0"
   },
@@ -249,6 +1343,53 @@
    ],
    "license": "CC0"
   },
+  "caged_sconce": {
+   "path": "res://assets/props/caged_sconce/caged_sconce.gltf",
+   "size": [
+    0.21,
+    0.382,
+    0.206
+   ],
+   "triangles": 2000,
+   "tags": [
+    "wall",
+    "light",
+    "industrial",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/industrial_caged_sconce",
+   "asset": "industrial_caged_sconce",
+   "authors": [
+    "Ulan Cabanilla"
+   ],
+   "license": "CC0"
+  },
+  "candle_bottle": {
+   "path": "res://assets/props/harbour_life/candle_bottle.gltf",
+   "size": [
+    0.088,
+    0.301,
+    0.088
+   ],
+   "triangles": 1162,
+   "tags": [
+    "lived_in",
+    "light",
+    "table",
+    "pub",
+    "interior",
+    "glass",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
   "cardboard_box": {
    "path": "res://assets/props/cardboard_box/cardboard_box.gltf",
    "size": [
@@ -266,6 +1407,29 @@
    "asset": "cardboard_box_01",
    "authors": [
     "Rahul Chaudhary"
+   ],
+   "license": "CC0"
+  },
+  "cards_and_coins": {
+   "path": "res://assets/props/harbour_life/cards_and_coins.gltf",
+   "size": [
+    0.35,
+    0.012,
+    0.251
+   ],
+   "triangles": 718,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/prints.py",
+   "asset": "lived_in_prints",
+   "authors": [
+    "This repository"
    ],
    "license": "CC0"
   },
@@ -307,6 +1471,152 @@
    "asset": "cement_bag",
    "authors": [
     "PierreB3D"
+   ],
+   "license": "CC0"
+  },
+  "chain_heap": {
+   "path": "res://assets/props/harbour_life/chain_heap.gltf",
+   "size": [
+    1.185,
+    0.265,
+    0.799
+   ],
+   "triangles": 5276,
+   "tags": [
+    "lived_in",
+    "quay",
+    "marine",
+    "ground",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/rust_coarse_01",
+   "asset": "rust_coarse_01",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "chart_table": {
+   "path": "res://assets/props/harbour_life/chart_table.gltf",
+   "size": [
+    1.363,
+    0.949,
+    0.886
+   ],
+   "triangles": 1189,
+   "tags": [
+    "lived_in",
+    "table",
+    "office",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wood_table_worn",
+   "asset": "wood_table_worn",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "clipboard": {
+   "path": "res://assets/props/clipboard/clipboard.gltf",
+   "size": [
+    0.228,
+    0.042,
+    0.336
+   ],
+   "triangles": 800,
+   "tags": [
+    "interior",
+    "office",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/clipboard",
+   "asset": "clipboard",
+   "authors": [
+    "ProgrammerOnCoffee"
+   ],
+   "license": "CC0"
+  },
+  "cloth_table": {
+   "path": "res://assets/props/harbour_life/cloth_table.gltf",
+   "size": [
+    1.003,
+    0.767,
+    0.965
+   ],
+   "triangles": 1699,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "interior",
+    "cloth",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/gingham_check",
+   "asset": "gingham_check",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "license": "CC0"
+  },
+  "coal_scuttle": {
+   "path": "res://assets/props/harbour_life/coal_scuttle.gltf",
+   "size": [
+    0.33,
+    0.477,
+    0.436
+   ],
+   "triangles": 1142,
+   "tags": [
+    "lived_in",
+    "ground",
+    "pub",
+    "office",
+    "interior",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/green_metal_rust",
+   "asset": "green_metal_rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "coat_stand": {
+   "path": "res://assets/props/harbour_life/coat_stand.gltf",
+   "size": [
+    0.565,
+    1.861,
+    0.613
+   ],
+   "triangles": 2534,
+   "tags": [
+    "lived_in",
+    "pub",
+    "office",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wood_table_worn",
+   "asset": "wood_table_worn",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
    ],
    "license": "CC0"
   },
@@ -352,6 +1662,96 @@
    ],
    "license": "CC0"
   },
+  "crane_girder": {
+   "path": "res://assets/props/overhead_crane/crane_girder.gltf",
+   "size": [
+    12.219,
+    3.243,
+    1.788
+   ],
+   "min": [
+    -6.109,
+    -1.621,
+    -0.284
+   ],
+   "joins": "Same origin for girder, winch, and rails. Spans x between the two rails; slide it along z on the rails.",
+   "triangles": 7999,
+   "tags": [
+    "industrial",
+    "ceiling",
+    "machine",
+    "landmark",
+    "kit",
+    "harbour"
+   ],
+   "kit": "overhead_crane",
+   "source": "https://polyhaven.com/a/overhead_crane",
+   "asset": "overhead_crane",
+   "authors": [
+    "Timothy3D"
+   ],
+   "license": "CC0"
+  },
+  "crane_rails": {
+   "path": "res://assets/props/overhead_crane/crane_rails.gltf",
+   "size": [
+    12.492,
+    0.726,
+    4.0
+   ],
+   "min": [
+    -6.246,
+    -0.363,
+    0.0
+   ],
+   "joins": "Same origin for girder, winch, and rails. Both runway rails, 12.5 m apart; repeats every 4 m along +z.",
+   "triangles": 56,
+   "tags": [
+    "industrial",
+    "ceiling",
+    "machine",
+    "landmark",
+    "kit",
+    "harbour"
+   ],
+   "kit": "overhead_crane",
+   "source": "https://polyhaven.com/a/overhead_crane",
+   "asset": "overhead_crane",
+   "authors": [
+    "Timothy3D"
+   ],
+   "license": "CC0"
+  },
+  "crane_winch": {
+   "path": "res://assets/props/overhead_crane/crane_winch.gltf",
+   "size": [
+    4.576,
+    4.541,
+    1.229
+   ],
+   "min": [
+    -2.239,
+    -3.508,
+    -0.635
+   ],
+   "joins": "Same origin for girder, winch, and rails. Hangs from the girder; slide it along x, up to 3.5 m each way. The hook hangs 3.5 m below the origin.",
+   "triangles": 7999,
+   "tags": [
+    "industrial",
+    "ceiling",
+    "machine",
+    "landmark",
+    "kit",
+    "harbour"
+   ],
+   "kit": "overhead_crane",
+   "source": "https://polyhaven.com/a/overhead_crane",
+   "asset": "overhead_crane",
+   "authors": [
+    "Timothy3D"
+   ],
+   "license": "CC0"
+  },
   "crate": {
    "path": "res://assets/props/crate/crate.gltf",
    "size": [
@@ -371,6 +1771,175 @@
    "authors": [
     "James Ray Cock",
     "Jurita Burger"
+   ],
+   "license": "CC0"
+  },
+  "crate_of_bottles": {
+   "path": "res://assets/props/harbour_life/crate_of_bottles.gltf",
+   "size": [
+    0.512,
+    0.247,
+    0.36
+   ],
+   "triangles": 2199,
+   "tags": [
+    "lived_in",
+    "crate",
+    "pub",
+    "storage",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "curtains_pair": {
+   "path": "res://assets/props/harbour_life/curtains_pair.gltf",
+   "size": [
+    1.73,
+    1.444,
+    0.116
+   ],
+   "min": [
+    -0.865,
+    -1.42,
+    0.0
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the rod's middle is at the origin, for a window 1.5 m wide and 1.3 m high under it.",
+   "triangles": 2180,
+   "tags": [
+    "lived_in",
+    "wall",
+    "pub",
+    "office",
+    "shop",
+    "interior",
+    "cloth",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/floral_jacquard",
+   "asset": "floral_jacquard",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "license": "CC0"
+  },
+  "dandelions": {
+   "path": "res://assets/props/overgrowth/dandelions.gltf",
+   "size": [
+    0.585,
+    0.2,
+    0.573
+   ],
+   "min": [
+    -0.291,
+    0.0,
+    -0.294
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 444,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://polyhaven.com/a/dandelion_01",
+   "asset": "dandelion_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "dartboard_case": {
+   "path": "res://assets/props/harbour_life/dartboard_case.gltf",
+   "size": [
+    1.156,
+    0.6,
+    0.23
+   ],
+   "min": [
+    -0.583,
+    -0.3,
+    -0.037
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the bull is at the origin: 1.73 m over the floor.",
+   "triangles": 1154,
+   "tags": [
+    "lived_in",
+    "wall",
+    "pub",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/dartboard",
+   "asset": "dartboard",
+   "authors": [
+    "Satyaki Mandal"
+   ],
+   "license": "CC0"
+  },
+  "desk_lamp": {
+   "path": "res://assets/props/desk_lamp/desk_lamp.gltf",
+   "size": [
+    0.202,
+    0.893,
+    0.613
+   ],
+   "triangles": 2500,
+   "tags": [
+    "interior",
+    "office",
+    "light",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/desk_lamp_arm_01",
+   "asset": "desk_lamp_arm_01",
+   "authors": [
+    "Kuutti Siitonen",
+    "Yann Kervran"
+   ],
+   "license": "CC0"
+  },
+  "dock_clump": {
+   "path": "res://assets/props/overgrowth/dock_clump.gltf",
+   "size": [
+    0.739,
+    0.593,
+    0.694
+   ],
+   "min": [
+    -0.361,
+    -0.001,
+    -0.317
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 336,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://polyhaven.com/a/weed_plant_02",
+   "asset": "weed_plant_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
    ],
    "license": "CC0"
   },
@@ -476,6 +2045,111 @@
    "asset": "modular_metal_gutter",
    "authors": [
     "Maxim Domnin"
+   ],
+   "license": "CC0"
+  },
+  "drill_press": {
+   "path": "res://assets/props/drill_press/drill_press.gltf",
+   "size": [
+    0.355,
+    0.901,
+    0.599
+   ],
+   "triangles": 5992,
+   "tags": [
+    "workshop",
+    "machine",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/drill_press_01",
+   "asset": "drill_press_01",
+   "authors": [
+    "Viktor"
+   ],
+   "license": "CC0"
+  },
+  "dry_grass_05": {
+   "path": "res://assets/props/overgrowth/dry_grass_05.gltf",
+   "size": [
+    0.564,
+    0.523,
+    0.62
+   ],
+   "min": [
+    -0.305,
+    -0.047,
+    -0.245
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 206,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Foliage002",
+   "asset": "Foliage002",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "dry_grass_08": {
+   "path": "res://assets/props/overgrowth/dry_grass_08.gltf",
+   "size": [
+    1.073,
+    0.89,
+    1.032
+   ],
+   "min": [
+    -0.553,
+    -0.098,
+    -0.479
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 282,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Foliage002",
+   "asset": "Foliage002",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "dry_grass_11": {
+   "path": "res://assets/props/overgrowth/dry_grass_11.gltf",
+   "size": [
+    1.483,
+    1.179,
+    1.519
+   ],
+   "min": [
+    -0.81,
+    -0.137,
+    -0.826
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 358,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Foliage002",
+   "asset": "Foliage002",
+   "authors": [
+    "Lennart Demes"
    ],
    "license": "CC0"
   },
@@ -608,6 +2282,64 @@
    "asset": "modular_airduct_circular_01",
    "authors": [
     "Riley Queen"
+   ],
+   "license": "CC0"
+  },
+  "facade_door": {
+   "path": "res://assets/props/brick_facade/facade_door.gltf",
+   "size": [
+    1.26,
+    2.33,
+    0.235
+   ],
+   "min": [
+    -2.13,
+    0.0,
+    -0.205
+   ],
+   "joins": "Same origin as brick_doorway.",
+   "triangles": 660,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "door",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "facade_door_wide": {
+   "path": "res://assets/props/brick_facade/facade_door_wide.gltf",
+   "size": [
+    1.8,
+    2.33,
+    0.235
+   ],
+   "min": [
+    -2.4,
+    0.0,
+    -0.205
+   ],
+   "joins": "Same origin as brick_doorway_wide.",
+   "triangles": 624,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "door",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
    ],
    "license": "CC0"
   },
@@ -744,6 +2476,35 @@
    ],
    "license": "CC0"
   },
+  "fender_tyre_chain": {
+   "path": "res://assets/props/harbour_life/fender_tyre_chain.gltf",
+   "size": [
+    0.69,
+    1.4,
+    0.25
+   ],
+   "min": [
+    -0.345,
+    -1.35,
+    0.0
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; its ring bolts are at the origin and the tyre hangs 1.4 m below it.",
+   "triangles": 4647,
+   "tags": [
+    "lived_in",
+    "quay",
+    "wall",
+    "marine",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/old_tyre",
+   "asset": "old_tyre",
+   "authors": [
+    "MP"
+   ],
+   "license": "CC0"
+  },
   "field_crate": {
    "path": "res://assets/props/field_crate/field_crate.gltf",
    "size": [
@@ -762,6 +2523,52 @@
    "asset": "old_military_crate",
    "authors": [
     "Jack Mava"
+   ],
+   "license": "CC0"
+  },
+  "filing_cabinet": {
+   "path": "res://assets/props/harbour_life/filing_cabinet.gltf",
+   "size": [
+    0.46,
+    1.32,
+    0.935
+   ],
+   "triangles": 1232,
+   "tags": [
+    "lived_in",
+    "storage",
+    "office",
+    "interior",
+    "metal",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/green_metal_rust",
+   "asset": "green_metal_rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "fire_alarm": {
+   "path": "res://assets/props/fire_alarm/fire_alarm.gltf",
+   "size": [
+    0.099,
+    0.144,
+    0.026
+   ],
+   "triangles": 2705,
+   "tags": [
+    "interior",
+    "wall",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/fire_alarm",
+   "asset": "fire_alarm",
+   "authors": [
+    "Slinc"
    ],
    "license": "CC0"
   },
@@ -787,6 +2594,209 @@
    ],
    "license": "CC0"
   },
+  "fire_escape_deck": {
+   "path": "res://assets/props/fire_escape/fire_escape_deck.gltf",
+   "size": [
+    4.793,
+    0.772,
+    1.364
+   ],
+   "min": [
+    -2.401,
+    -0.773,
+    0.0
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Closed deck, the lowest one.",
+   "triangles": 956,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
+  "fire_escape_deck_open": {
+   "path": "res://assets/props/fire_escape/fire_escape_deck_open.gltf",
+   "size": [
+    4.793,
+    0.772,
+    1.364
+   ],
+   "min": [
+    -2.401,
+    -0.773,
+    0.0
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Deck with the stair hatch; 4 m above the last.",
+   "triangles": 1244,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
+  "fire_escape_hatch_rail": {
+   "path": "res://assets/props/fire_escape/fire_escape_hatch_rail.gltf",
+   "size": [
+    2.234,
+    0.986,
+    0.73
+   ],
+   "min": [
+    -0.84,
+    -0.12,
+    0.627
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Hand rail round the hatch of the open deck.",
+   "triangles": 712,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
+  "fire_escape_ladder": {
+   "path": "res://assets/props/fire_escape/fire_escape_ladder.gltf",
+   "size": [
+    0.775,
+    6.466,
+    0.064
+   ],
+   "min": [
+    1.555,
+    -5.482,
+    1.338
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Place at the lowest deck: it hangs in the rail's gap, 5.5 m down; raise it for a lower deck.",
+   "triangles": 632,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
+  "fire_escape_rail": {
+   "path": "res://assets/props/fire_escape/fire_escape_rail.gltf",
+   "size": [
+    4.711,
+    0.984,
+    1.408
+   ],
+   "min": [
+    -2.36,
+    0.0,
+    -0.018
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Rail of fire_escape_deck, with the ladder's gap.",
+   "triangles": 1036,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
+  "fire_escape_rail_open": {
+   "path": "res://assets/props/fire_escape/fire_escape_rail_open.gltf",
+   "size": [
+    4.711,
+    0.984,
+    1.387
+   ],
+   "min": [
+    -2.36,
+    0.0,
+    -0.018
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Rail of fire_escape_deck_open.",
+   "triangles": 932,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
+  "fire_escape_stairs": {
+   "path": "res://assets/props/fire_escape/fire_escape_stairs.gltf",
+   "size": [
+    2.995,
+    4.006,
+    1.372
+   ],
+   "min": [
+    -1.608,
+    -0.021,
+    0.0
+   ],
+   "joins": "Origin: the deck's middle at the wall (z 0), at deck height. Place at the lower deck; reaches the open deck 4 m up.",
+   "triangles": 3500,
+   "tags": [
+    "wall",
+    "building",
+    "stairs",
+    "kit",
+    "harbour"
+   ],
+   "kit": "fire_escape",
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "asset": "modular_fire_escape",
+   "authors": [
+    "Juniix"
+   ],
+   "license": "CC0"
+  },
   "fire_extinguisher": {
    "path": "res://assets/props/fire_extinguisher/fire_extinguisher.gltf",
    "size": [
@@ -808,6 +2818,113 @@
    ],
    "license": "CC0"
   },
+  "fish_box": {
+   "path": "res://assets/props/harbour_life/fish_box.gltf",
+   "size": [
+    0.81,
+    0.21,
+    0.474
+   ],
+   "triangles": 947,
+   "tags": [
+    "lived_in",
+    "crate",
+    "market",
+    "quay",
+    "storage",
+    "plastic",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "fish_box_orange": {
+   "path": "res://assets/props/harbour_life/fish_box_orange.gltf",
+   "size": [
+    0.81,
+    0.21,
+    0.474
+   ],
+   "triangles": 947,
+   "tags": [
+    "lived_in",
+    "crate",
+    "market",
+    "quay",
+    "storage",
+    "plastic",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "fish_box_stack": {
+   "path": "res://assets/props/harbour_life/fish_box_stack.gltf",
+   "size": [
+    0.861,
+    1.002,
+    0.53
+   ],
+   "triangles": 4735,
+   "tags": [
+    "lived_in",
+    "crate",
+    "market",
+    "quay",
+    "storage",
+    "plastic",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "fishing_floats_string": {
+   "path": "res://assets/props/harbour_life/fishing_floats_string.gltf",
+   "size": [
+    0.303,
+    1.36,
+    0.206
+   ],
+   "min": [
+    -0.149,
+    -1.32,
+    0.0
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the hook is at the origin and the floats fall 1.4 m below it.",
+   "triangles": 4907,
+   "tags": [
+    "lived_in",
+    "nets",
+    "wall",
+    "marine",
+    "pub",
+    "glass",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
   "fluorescent_light": {
    "path": "res://assets/props/fluorescent_light/fluorescent_light.gltf",
    "size": [
@@ -826,6 +2943,37 @@
    "asset": "mounted_fluorescent_lights",
    "authors": [
     "Ulan Cabanilla"
+   ],
+   "license": "CC0"
+  },
+  "framed_pictures": {
+   "path": "res://assets/props/harbour_life/framed_pictures.gltf",
+   "size": [
+    1.079,
+    0.508,
+    0.02
+   ],
+   "min": [
+    -0.56,
+    -0.262,
+    0.0
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the middle of the group of four is at the origin.",
+   "triangles": 656,
+   "tags": [
+    "lived_in",
+    "wall",
+    "pub",
+    "office",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/simons_town_harbour",
+   "asset": "simons_town_harbour",
+   "authors": [
+    "Greg Zaal",
+    "Rico Cilliers"
    ],
    "license": "CC0"
   },
@@ -891,6 +3039,160 @@
    ],
    "license": "CC0"
   },
+  "glasses_row": {
+   "path": "res://assets/props/harbour_life/glasses_row.gltf",
+   "size": [
+    0.581,
+    0.148,
+    0.108
+   ],
+   "triangles": 918,
+   "tags": [
+    "lived_in",
+    "shelf",
+    "pub",
+    "interior",
+    "glass",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "grass_stalks": {
+   "path": "res://assets/props/grass/grass_stalks.gltf",
+   "size": [
+    0.247,
+    0.277,
+    0.244
+   ],
+   "triangles": 90,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "grass",
+   "source": "https://ambientcg.com/a/Foliage001",
+   "asset": "Foliage001",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "grass_tuft_a": {
+   "path": "res://assets/props/grass/grass_tuft_a.gltf",
+   "size": [
+    0.242,
+    0.158,
+    0.275
+   ],
+   "triangles": 104,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "grass",
+   "source": "https://ambientcg.com/a/Foliage001",
+   "asset": "Foliage001",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "grass_tuft_b": {
+   "path": "res://assets/props/grass/grass_tuft_b.gltf",
+   "size": [
+    0.24,
+    0.15,
+    0.274
+   ],
+   "triangles": 80,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "grass",
+   "source": "https://ambientcg.com/a/Foliage001",
+   "asset": "Foliage001",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "grass_tuft_c": {
+   "path": "res://assets/props/grass/grass_tuft_c.gltf",
+   "size": [
+    0.204,
+    0.118,
+    0.21
+   ],
+   "triangles": 64,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "grass",
+   "source": "https://ambientcg.com/a/Foliage001",
+   "asset": "Foliage001",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "gull_perched": {
+   "path": "res://assets/props/harbour_life/gull_perched.gltf",
+   "size": [
+    0.193,
+    0.365,
+    0.454
+   ],
+   "triangles": 1999,
+   "tags": [
+    "lived_in",
+    "bird",
+    "quay",
+    "roof",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "gull_standing": {
+   "path": "res://assets/props/harbour_life/gull_standing.gltf",
+   "size": [
+    0.185,
+    0.492,
+    0.509
+   ],
+   "triangles": 1986,
+   "tags": [
+    "lived_in",
+    "bird",
+    "quay",
+    "shore",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
   "hand_truck": {
    "path": "res://assets/props/hand_truck/hand_truck.gltf",
    "size": [
@@ -912,6 +3214,33 @@
    ],
    "license": "CC0"
   },
+  "handcart": {
+   "path": "res://assets/props/harbour_life/handcart.gltf",
+   "size": [
+    1.95,
+    1.176,
+    0.98
+   ],
+   "triangles": 4597,
+   "tags": [
+    "lived_in",
+    "quay",
+    "market",
+    "street",
+    "vehicle",
+    "wood",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
   "hydrant": {
    "path": "res://assets/props/hydrant/hydrant.gltf",
    "size": [
@@ -928,6 +3257,255 @@
    "asset": "fire_hydrant",
    "authors": [
     "Gon\u00e7alo Fel\u00edcio"
+   ],
+   "license": "CC0"
+  },
+  "iron_stove": {
+   "path": "res://assets/props/harbour_life/iron_stove.gltf",
+   "size": [
+    0.62,
+    2.173,
+    0.744
+   ],
+   "triangles": 2267,
+   "tags": [
+    "lived_in",
+    "pub",
+    "office",
+    "workshop",
+    "interior",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/green_metal_rust",
+   "asset": "green_metal_rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "ivy_column_a": {
+   "path": "res://assets/props/overgrowth/ivy_column_a.gltf",
+   "size": [
+    1.719,
+    3.336,
+    0.407
+   ],
+   "min": [
+    -0.978,
+    -0.188,
+    -0.117
+   ],
+   "joins": "Origin on the ground at the wall, back (z 0) on it: dress.wall from just above the ground. Leans left.",
+   "triangles": 890,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_column_b": {
+   "path": "res://assets/props/overgrowth/ivy_column_b.gltf",
+   "size": [
+    1.651,
+    3.034,
+    0.404
+   ],
+   "min": [
+    -0.752,
+    -0.242,
+    -0.129
+   ],
+   "joins": "Origin on the ground at the wall, back (z 0) on it: dress.wall from just above the ground. Leans right.",
+   "triangles": 934,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_corner": {
+   "path": "res://assets/props/overgrowth/ivy_corner.gltf",
+   "size": [
+    1.749,
+    4.105,
+    1.802
+   ],
+   "min": [
+    -1.482,
+    -0.273,
+    -1.465
+   ],
+   "joins": "Origin on the ground at an outside corner: one arm on the +z wall towards -x, the other on the +x wall towards -z.",
+   "triangles": 1750,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_curtain_a": {
+   "path": "res://assets/props/overgrowth/ivy_curtain_a.gltf",
+   "size": [
+    2.374,
+    1.963,
+    0.822
+   ],
+   "min": [
+    -1.167,
+    -1.701,
+    -0.561
+   ],
+   "joins": "Origin on the wall's top edge, facing +z: hangs down it and runs 0.35 m back over the top.",
+   "triangles": 862,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_curtain_b": {
+   "path": "res://assets/props/overgrowth/ivy_curtain_b.gltf",
+   "size": [
+    2.466,
+    1.9,
+    0.676
+   ],
+   "min": [
+    -1.2,
+    -1.632,
+    -0.435
+   ],
+   "joins": "As ivy_curtain_a, longest at its right end.",
+   "triangles": 692,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_patch_a": {
+   "path": "res://assets/props/overgrowth/ivy_patch_a.gltf",
+   "size": [
+    3.301,
+    2.731,
+    0.479
+   ],
+   "min": [
+    -1.645,
+    -0.257,
+    -0.15
+   ],
+   "joins": "Origin on the ground at the wall, back (z 0) on it: dress.wall from just above the ground. Fans out both ways.",
+   "triangles": 1520,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_patch_b": {
+   "path": "res://assets/props/overgrowth/ivy_patch_b.gltf",
+   "size": [
+    2.927,
+    2.925,
+    0.506
+   ],
+   "min": [
+    -1.48,
+    -0.275,
+    -0.15
+   ],
+   "joins": "Origin on the ground at the wall, back (z 0) on it: dress.wall from just above the ground. Rises to the left from its right end.",
+   "triangles": 1442,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ivy_sheet": {
+   "path": "res://assets/props/overgrowth/ivy_sheet.gltf",
+   "size": [
+    4.849,
+    4.651,
+    0.581
+   ],
+   "min": [
+    -2.446,
+    -0.264,
+    -0.175
+   ],
+   "joins": "Origin on the ground at the wall, back (z 0) on it: dress.wall from just above the ground. Overlap two, or finish its sides with columns.",
+   "triangles": 4648,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet017",
+   "asset": "LeafSet017",
+   "authors": [
+    "Lennart Demes"
    ],
    "license": "CC0"
   },
@@ -952,6 +3530,58 @@
    ],
    "license": "CC0"
   },
+  "joint_grass_strip": {
+   "path": "res://assets/props/overgrowth/joint_grass_strip.gltf",
+   "size": [
+    1.132,
+    0.231,
+    0.327
+   ],
+   "min": [
+    -0.563,
+    -0.057,
+    -0.18
+   ],
+   "joins": "Runs 1 m along x on a joint or gutter; repeats every 0.95 m.",
+   "triangles": 528,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Foliage001",
+   "asset": "Foliage001",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "kettle": {
+   "path": "res://assets/props/harbour_life/kettle.gltf",
+   "size": [
+    0.297,
+    0.278,
+    0.224
+   ],
+   "triangles": 970,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "office",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
   "ladder": {
    "path": "res://assets/props/ladder/ladder.gltf",
    "size": [
@@ -969,6 +3599,308 @@
    "asset": "ladder_sectioned_01",
    "authors": [
     "MP"
+   ],
+   "license": "CC0"
+  },
+  "leaf_drift": {
+   "path": "res://assets/props/overgrowth/leaf_drift.gltf",
+   "size": [
+    1.784,
+    0.267,
+    0.657
+   ],
+   "min": [
+    -0.893,
+    -0.056,
+    -0.117
+   ],
+   "joins": "Origin on the ground at the wall, heaped against it (z 0); 1.5 m along x.",
+   "triangles": 504,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet028",
+   "asset": "LeafSet028",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "leaf_scatter": {
+   "path": "res://assets/props/overgrowth/leaf_scatter.gltf",
+   "size": [
+    1.434,
+    0.097,
+    1.297
+   ],
+   "min": [
+    -0.722,
+    -0.032,
+    -0.747
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 240,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet028",
+   "asset": "LeafSet028",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "ledger_open": {
+   "path": "res://assets/props/harbour_life/ledger_open.gltf",
+   "size": [
+    0.472,
+    0.03,
+    0.322
+   ],
+   "triangles": 196,
+   "tags": [
+    "lived_in",
+    "table",
+    "office",
+    "market",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/prints.py",
+   "asset": "lived_in_prints",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "lidded_bin": {
+   "path": "res://assets/props/lidded_bin/lidded_bin.gltf",
+   "size": [
+    0.893,
+    0.429,
+    0.626
+   ],
+   "triangles": 1500,
+   "tags": [
+    "storage",
+    "plastic",
+    "market",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/plastic_container",
+   "asset": "plastic_container",
+   "authors": [
+    "PierreB3D"
+   ],
+   "license": "CC0"
+  },
+  "life_jacket": {
+   "path": "res://assets/props/life_jacket/life_jacket.gltf",
+   "size": [
+    0.696,
+    0.993,
+    0.184
+   ],
+   "triangles": 1500,
+   "tags": [
+    "quay",
+    "marine",
+    "storage",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/life_jacket",
+   "asset": "life_jacket",
+   "authors": [
+    "PierreB3D"
+   ],
+   "license": "CC0"
+  },
+  "life_ring_board": {
+   "path": "res://assets/props/harbour_life/life_ring_board.gltf",
+   "size": [
+    0.86,
+    1.039,
+    0.162
+   ],
+   "min": [
+    -0.43,
+    -0.5,
+    0.0
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the board's middle is at the origin.",
+   "triangles": 2192,
+   "tags": [
+    "lived_in",
+    "wall",
+    "quay",
+    "marine",
+    "sign",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "lifebuoy": {
+   "path": "res://assets/props/lifebuoy/lifebuoy.gltf",
+   "size": [
+    0.783,
+    0.84,
+    0.155
+   ],
+   "triangles": 1800,
+   "tags": [
+    "wall",
+    "quay",
+    "marine",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/lifebuoy",
+   "asset": "lifebuoy",
+   "authors": [
+    "Hank Kaamura"
+   ],
+   "license": "CC0"
+  },
+  "loading_shutter": {
+   "path": "res://assets/props/brick_facade/loading_shutter.gltf",
+   "size": [
+    3.32,
+    2.74,
+    0.53
+   ],
+   "min": [
+    -4.66,
+    0.0,
+    -0.5
+   ],
+   "joins": "Same origin as brick_loading_bay.",
+   "triangles": 414,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "door",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "lobster_pot": {
+   "path": "res://assets/props/harbour_life/lobster_pot.gltf",
+   "size": [
+    0.67,
+    0.449,
+    0.463
+   ],
+   "triangles": 1684,
+   "tags": [
+    "lived_in",
+    "quay",
+    "marine",
+    "storage",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "lobster_pot_orange": {
+   "path": "res://assets/props/harbour_life/lobster_pot_orange.gltf",
+   "size": [
+    0.67,
+    0.449,
+    0.463
+   ],
+   "triangles": 1684,
+   "tags": [
+    "lived_in",
+    "quay",
+    "marine",
+    "storage",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "lobster_pot_stack": {
+   "path": "res://assets/props/harbour_life/lobster_pot_stack.gltf",
+   "size": [
+    1.333,
+    0.849,
+    1.352
+   ],
+   "triangles": 7572,
+   "tags": [
+    "lived_in",
+    "quay",
+    "marine",
+    "storage",
+    "wood",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "manhole_cover": {
+   "path": "res://assets/props/manhole_cover/manhole_cover.gltf",
+   "size": [
+    0.691,
+    0.068,
+    0.691
+   ],
+   "triangles": 3500,
+   "tags": [
+    "street",
+    "ground",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/water_manhole_cover",
+   "asset": "water_manhole_cover",
+   "authors": [
+    "Raunox"
    ],
    "license": "CC0"
   },
@@ -1058,6 +3990,248 @@
    ],
    "license": "CC0"
   },
+  "moss_patch_a": {
+   "path": "res://assets/props/overgrowth/moss_patch_a.gltf",
+   "size": [
+    0.62,
+    0.036,
+    0.62
+   ],
+   "min": [
+    -0.31,
+    0.004,
+    -0.31
+   ],
+   "joins": "Origin on the ground in its middle, any way round. Lies flat; pitch it for a slope or a roof.",
+   "triangles": 72,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Moss002",
+   "asset": "Moss002",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "moss_patch_b": {
+   "path": "res://assets/props/overgrowth/moss_patch_b.gltf",
+   "size": [
+    1.177,
+    0.042,
+    0.951
+   ],
+   "min": [
+    -0.56,
+    0.004,
+    -0.437
+   ],
+   "joins": "Origin on the ground in its middle, any way round. Lies flat; pitch it for a slope or a roof.",
+   "triangles": 216,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Moss002",
+   "asset": "Moss002",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "mug_and_plate": {
+   "path": "res://assets/props/harbour_life/mug_and_plate.gltf",
+   "size": [
+    0.359,
+    0.083,
+    0.226
+   ],
+   "triangles": 1054,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "office",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "net_hanging": {
+   "path": "res://assets/props/harbour_life/net_hanging.gltf",
+   "size": [
+    2.452,
+    1.998,
+    0.153
+   ],
+   "min": [
+    -1.226,
+    -1.942,
+    -0.001
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the head rope is at the origin and the net falls 1.9 m below it.",
+   "triangles": 5268,
+   "tags": [
+    "lived_in",
+    "nets",
+    "wall",
+    "quay",
+    "marine",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/strips.py",
+   "asset": "harbour_ropes",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "nets_heap": {
+   "path": "res://assets/props/harbour_life/nets_heap.gltf",
+   "size": [
+    1.458,
+    0.4,
+    1.436
+   ],
+   "triangles": 6653,
+   "tags": [
+    "lived_in",
+    "nets",
+    "quay",
+    "marine",
+    "storage",
+    "ground",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/strips.py",
+   "asset": "harbour_ropes",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "nettle_clump": {
+   "path": "res://assets/props/overgrowth/nettle_clump.gltf",
+   "size": [
+    1.027,
+    0.767,
+    0.971
+   ],
+   "min": [
+    -0.521,
+    -0.029,
+    -0.443
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 1274,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://polyhaven.com/a/nettle_plant",
+   "asset": "nettle_plant",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "newspaper_stack": {
+   "path": "res://assets/props/harbour_life/newspaper_stack.gltf",
+   "size": [
+    0.317,
+    0.132,
+    0.238
+   ],
+   "triangles": 540,
+   "tags": [
+    "lived_in",
+    "ground",
+    "shelf",
+    "shop",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/prints.py",
+   "asset": "lived_in_prints",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "oars_leaning": {
+   "path": "res://assets/props/harbour_life/oars_leaning.gltf",
+   "size": [
+    0.786,
+    2.571,
+    0.43
+   ],
+   "min": [
+    -0.274,
+    0.0,
+    0.004
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; they stand on the ground at the origin and lean back to the wall.",
+   "triangles": 824,
+   "tags": [
+    "lived_in",
+    "boat",
+    "marine",
+    "quay",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/stained_pine",
+   "asset": "stained_pine",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "ocean_buoy": {
+   "path": "res://assets/props/ocean_buoy/ocean_buoy.gltf",
+   "size": [
+    1.066,
+    2.656,
+    0.951
+   ],
+   "triangles": 3999,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "landmark",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/ocean_buoy",
+   "asset": "ocean_buoy",
+   "authors": [
+    "Mateusz Sadek"
+   ],
+   "license": "CC0"
+  },
   "office_desk": {
    "path": "res://assets/props/office_desk/office_desk.gltf",
    "size": [
@@ -1076,6 +4250,86 @@
    "asset": "metal_office_desk",
    "authors": [
     "Ulan Cabanilla"
+   ],
+   "license": "CC0"
+  },
+  "oil_lantern": {
+   "path": "res://assets/props/harbour_life/oil_lantern.gltf",
+   "size": [
+    0.166,
+    0.4,
+    0.132
+   ],
+   "triangles": 1887,
+   "tags": [
+    "lived_in",
+    "light",
+    "table",
+    "pub",
+    "workshop",
+    "interior",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/Lantern_01",
+   "asset": "Lantern_01",
+   "authors": [
+    "Rajil Jose Macatangay"
+   ],
+   "license": "CC0"
+  },
+  "oilskin_coats": {
+   "path": "res://assets/props/harbour_life/oilskin_coats.gltf",
+   "size": [
+    1.645,
+    1.113,
+    0.248
+   ],
+   "min": [
+    -0.837,
+    -1.036,
+    0.0
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the rail's middle is at the origin and the coats fall 1.05 m below it.",
+   "triangles": 5476,
+   "tags": [
+    "lived_in",
+    "wall",
+    "pub",
+    "office",
+    "interior",
+    "cloth",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/terlenka",
+   "asset": "terlenka",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "license": "CC0"
+  },
+  "pendant_lamp": {
+   "path": "res://assets/props/pendant_lamp/pendant_lamp.gltf",
+   "size": [
+    0.55,
+    1.355,
+    0.55
+   ],
+   "triangles": 5000,
+   "tags": [
+    "ceiling",
+    "light",
+    "industrial",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/hanging_industrial_lamp",
+   "asset": "hanging_industrial_lamp",
+   "authors": [
+    "Kuutti Siitonen"
    ],
    "license": "CC0"
   },
@@ -1098,6 +4352,248 @@
    "asset": "wooden_picnic_table",
    "authors": [
     "Ulan Cabanilla"
+   ],
+   "license": "CC0"
+  },
+  "pier_end_broken": {
+   "path": "res://assets/props/wooden_pier/pier_end_broken.gltf",
+   "size": [
+    2.457,
+    4.158,
+    3.158
+   ],
+   "min": [
+    -1.279,
+    -3.644,
+    -3.394
+   ],
+   "joins": "Origin on the deck (y 0), midway across. The collapsed end: same origin as the first section, runs the other way, along -z, and drops 1.5 m.",
+   "triangles": 4999,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pier_gallows": {
+   "path": "res://assets/props/wooden_pier/pier_gallows.gltf",
+   "size": [
+    3.101,
+    7.004,
+    0.464
+   ],
+   "min": [
+    -1.547,
+    -3.13,
+    -0.306
+   ],
+   "joins": "Origin on the deck (y 0), midway across. Rope frame over the deck at a section's start.",
+   "triangles": 4000,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pier_piles": {
+   "path": "res://assets/props/wooden_pier/pier_piles.gltf",
+   "size": [
+    2.212,
+    3.85,
+    3.083
+   ],
+   "min": [
+    -1.093,
+    -3.351,
+    -0.09
+   ],
+   "joins": "Origin on the deck (y 0), midway across. Four bare piles, 2.2 x 2.9 m, to carry pier_planks or stand alone.",
+   "triangles": 1000,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pier_planks": {
+   "path": "res://assets/props/wooden_pier/pier_planks.gltf",
+   "size": [
+    2.524,
+    0.08,
+    2.203
+   ],
+   "min": [
+    -1.257,
+    -0.056,
+    -0.09
+   ],
+   "joins": "Origin on the deck (y 0), midway across. Loose deck, 2.2 m along +z, no piles.",
+   "triangles": 2000,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pier_section_a": {
+   "path": "res://assets/props/wooden_pier/pier_section_a.gltf",
+   "size": [
+    2.49,
+    4.264,
+    3.518
+   ],
+   "min": [
+    -1.205,
+    -3.215,
+    -0.297
+   ],
+   "joins": "Origin on the deck (y 0), midway across. Runs 2.9 m along +z; repeats every 2.9 m.",
+   "triangles": 5998,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pier_section_b": {
+   "path": "res://assets/props/wooden_pier/pier_section_b.gltf",
+   "size": [
+    2.507,
+    3.838,
+    3.392
+   ],
+   "min": [
+    -1.259,
+    -3.588,
+    -0.324
+   ],
+   "joins": "Origin on the deck (y 0), midway across. Runs 2.9 m along +z; repeats every 2.9 m.",
+   "triangles": 5000,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pier_section_c": {
+   "path": "res://assets/props/wooden_pier/pier_section_c.gltf",
+   "size": [
+    2.507,
+    3.838,
+    3.392
+   ],
+   "min": [
+    -1.259,
+    -3.321,
+    -0.348
+   ],
+   "joins": "Origin on the deck (y 0), midway across. Runs 2.9 m along +z; repeats every 2.9 m.",
+   "triangles": 5000,
+   "tags": [
+    "water",
+    "quay",
+    "marine",
+    "wood",
+    "kit",
+    "harbour"
+   ],
+   "kit": "wooden_pier",
+   "source": "https://polyhaven.com/a/modular_wooden_pier",
+   "asset": "modular_wooden_pier",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "pigeonhole_rack": {
+   "path": "res://assets/props/harbour_life/pigeonhole_rack.gltf",
+   "size": [
+    1.05,
+    0.74,
+    0.307
+   ],
+   "min": [
+    -0.525,
+    0.0,
+    -0.003
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; its foot is at the origin and it stands 0.74 m tall, on a shelf, a desk or two brackets.",
+   "triangles": 1052,
+   "tags": [
+    "lived_in",
+    "shelf",
+    "wall",
+    "office",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wood_table_worn",
+   "asset": "wood_table_worn",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
    ],
    "license": "CC0"
   },
@@ -1277,6 +4773,27 @@
    ],
    "license": "CC0"
   },
+  "pipe_wrench": {
+   "path": "res://assets/props/pipe_wrench/pipe_wrench.gltf",
+   "size": [
+    0.083,
+    0.405,
+    0.035
+   ],
+   "triangles": 900,
+   "tags": [
+    "workshop",
+    "tool",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/pipe_wrench",
+   "asset": "pipe_wrench",
+   "authors": [
+    "Will Evarts"
+   ],
+   "license": "CC0"
+  },
   "plastic_chair": {
    "path": "res://assets/props/plastic_chair/plastic_chair.gltf",
    "size": [
@@ -1384,6 +4901,473 @@
    ],
    "license": "CC0"
   },
+  "pub_table": {
+   "path": "res://assets/props/harbour_life/pub_table.gltf",
+   "size": [
+    0.75,
+    0.72,
+    0.75
+   ],
+   "triangles": 1291,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wood_table_worn",
+   "asset": "wood_table_worn",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "quay_chunks": {
+   "path": "res://assets/props/quay_chunks/quay_chunks.gltf",
+   "size": [
+    1.462,
+    0.355,
+    1.35
+   ],
+   "triangles": 3484,
+   "tags": [
+    "rock",
+    "concrete",
+    "rubble",
+    "ground",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/concrete_wall_008",
+   "asset": "concrete_wall_008",
+   "authors": [
+    "Charlotte Baglioni",
+    "Dario Barresi"
+   ],
+   "license": "CC0"
+  },
+  "quay_slab_a": {
+   "path": "res://assets/props/quay_slab_a/quay_slab_a.gltf",
+   "size": [
+    2.683,
+    0.361,
+    2.03
+   ],
+   "triangles": 4000,
+   "tags": [
+    "rock",
+    "concrete",
+    "rubble",
+    "cover",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/concrete_wall_008",
+   "asset": "concrete_wall_008",
+   "authors": [
+    "Charlotte Baglioni",
+    "Dario Barresi"
+   ],
+   "license": "CC0"
+  },
+  "quay_slab_b": {
+   "path": "res://assets/props/quay_slab_b/quay_slab_b.gltf",
+   "size": [
+    2.201,
+    0.362,
+    1.534
+   ],
+   "triangles": 2998,
+   "tags": [
+    "rock",
+    "concrete",
+    "rubble",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/concrete_wall_008",
+   "asset": "concrete_wall_008",
+   "authors": [
+    "Charlotte Baglioni",
+    "Dario Barresi"
+   ],
+   "license": "CC0"
+  },
+  "quay_slab_c": {
+   "path": "res://assets/props/quay_slab_c/quay_slab_c.gltf",
+   "size": [
+    1.33,
+    0.36,
+    1.011
+   ],
+   "triangles": 2000,
+   "tags": [
+    "rock",
+    "concrete",
+    "rubble",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/concrete_wall_008",
+   "asset": "concrete_wall_008",
+   "authors": [
+    "Charlotte Baglioni",
+    "Dario Barresi"
+   ],
+   "license": "CC0"
+  },
+  "quay_wall_lump": {
+   "path": "res://assets/props/quay_wall_lump/quay_wall_lump.gltf",
+   "size": [
+    1.907,
+    1.511,
+    1.32
+   ],
+   "triangles": 4500,
+   "tags": [
+    "rock",
+    "concrete",
+    "rubble",
+    "cover",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/concrete_wall_008",
+   "asset": "concrete_wall_008",
+   "authors": [
+    "Charlotte Baglioni",
+    "Dario Barresi"
+   ],
+   "license": "CC0"
+  },
+  "radio_set": {
+   "path": "res://assets/props/radio_set/radio_set.gltf",
+   "size": [
+    0.574,
+    0.434,
+    0.414
+   ],
+   "triangles": 6991,
+   "tags": [
+    "interior",
+    "office",
+    "electrical",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/vintage_radio_transceiver",
+   "asset": "vintage_radio_transceiver",
+   "authors": [
+    "Mateusz Sadek"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_a": {
+   "path": "res://assets/props/grey_rocks/rock_boulder_a.gltf",
+   "size": [
+    1.955,
+    1.311,
+    1.528
+   ],
+   "min": [
+    -0.978,
+    -0.2,
+    -0.763
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 4000,
+   "tags": [
+    "rock",
+    "shore",
+    "cover",
+    "harbour"
+   ],
+   "kit": "grey_rocks",
+   "source": "https://polyhaven.com/a/rock_moss_set_02",
+   "asset": "rock_moss_set_02",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_b": {
+   "path": "res://assets/props/grey_rocks/rock_boulder_b.gltf",
+   "size": [
+    2.09,
+    1.253,
+    1.139
+   ],
+   "min": [
+    -1.046,
+    -0.137,
+    -0.57
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 4000,
+   "tags": [
+    "rock",
+    "shore",
+    "cover",
+    "harbour"
+   ],
+   "kit": "grey_rocks",
+   "source": "https://polyhaven.com/a/rock_moss_set_02",
+   "asset": "rock_moss_set_02",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_c": {
+   "path": "res://assets/props/rock_boulder_c/rock_boulder_c.gltf",
+   "size": [
+    2.191,
+    1.655,
+    2.171
+   ],
+   "min": [
+    -1.094,
+    -0.142,
+    -1.085
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 4500,
+   "tags": [
+    "rock",
+    "shore",
+    "cover",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/namaqualand_boulder_04",
+   "asset": "namaqualand_boulder_04",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_d": {
+   "path": "res://assets/props/grey_rocks/rock_boulder_d.gltf",
+   "size": [
+    1.692,
+    0.744,
+    1.215
+   ],
+   "min": [
+    -0.846,
+    -0.079,
+    -0.609
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 3000,
+   "tags": [
+    "rock",
+    "shore",
+    "harbour"
+   ],
+   "kit": "grey_rocks",
+   "source": "https://polyhaven.com/a/rock_moss_set_02",
+   "asset": "rock_moss_set_02",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_e": {
+   "path": "res://assets/props/rock_boulder_e/rock_boulder_e.gltf",
+   "size": [
+    1.284,
+    0.999,
+    1.829
+   ],
+   "min": [
+    -0.642,
+    -0.118,
+    -0.914
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 4500,
+   "tags": [
+    "rock",
+    "shore",
+    "cover",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/boulder_01",
+   "asset": "boulder_01",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_f": {
+   "path": "res://assets/props/rock_boulder_f/rock_boulder_f.gltf",
+   "size": [
+    0.673,
+    0.649,
+    1.205
+   ],
+   "min": [
+    -0.336,
+    -0.079,
+    -0.604
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 2500,
+   "tags": [
+    "rock",
+    "shore",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/namaqualand_boulder_06",
+   "asset": "namaqualand_boulder_06",
+   "authors": [
+    "Greg Zaal",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "rock_boulder_g": {
+   "path": "res://assets/props/rock_boulder_g/rock_boulder_g.gltf",
+   "size": [
+    0.339,
+    0.211,
+    0.582
+   ],
+   "min": [
+    -0.171,
+    -0.02,
+    -0.291
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 1200,
+   "tags": [
+    "rock",
+    "shore",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/namaqualand_boulders_01",
+   "asset": "namaqualand_boulders_01",
+   "authors": [
+    "Greg Zaal",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0"
+  },
+  "rock_cluster": {
+   "path": "res://assets/props/grey_rocks/rock_cluster.gltf",
+   "size": [
+    3.784,
+    0.876,
+    2.555
+   ],
+   "min": [
+    -2.145,
+    -0.158,
+    -1.195
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 6999,
+   "tags": [
+    "rock",
+    "shore",
+    "cover",
+    "harbour"
+   ],
+   "kit": "grey_rocks",
+   "source": "https://polyhaven.com/a/rock_moss_set_02",
+   "asset": "rock_moss_set_02",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0"
+  },
+  "rock_ledge": {
+   "path": "res://assets/props/rock_ledge/rock_ledge.gltf",
+   "size": [
+    4.055,
+    1.179,
+    2.139
+   ],
+   "min": [
+    -2.016,
+    -0.299,
+    -1.117
+   ],
+   "joins": "The ground is at the origin; its foot runs on below, to bed it in a slope or uneven ground.",
+   "triangles": 8000,
+   "tags": [
+    "rock",
+    "shore",
+    "cover",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/rock_moss_set_01",
+   "asset": "rock_moss_set_01",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0"
+  },
+  "rock_split": {
+   "path": "res://assets/props/rock_split/rock_split.gltf",
+   "size": [
+    2.525,
+    0.877,
+    1.233
+   ],
+   "triangles": 5000,
+   "tags": [
+    "rock",
+    "shore",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+   "asset": "namaqualand_boulder_02",
+   "authors": [
+    "Greg Zaal",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "rock_steps": {
+   "path": "res://assets/props/rock_steps/rock_steps.gltf",
+   "size": [
+    3.031,
+    1.365,
+    2.607
+   ],
+   "min": [
+    -1.516,
+    -0.27,
+    -1.304
+   ],
+   "joins": "Climbs towards -z in treads 0.35, 0.71 and 1.06 m above the origin's ground; 0.27 m of foot runs on below.",
+   "triangles": 4999,
+   "tags": [
+    "rock",
+    "shore",
+    "ledge",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/rock_face_03",
+   "asset": "rock_face_03",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
   "roof_gutter": {
    "path": "res://assets/props/gutter/roof_gutter.gltf",
    "size": [
@@ -1426,6 +5410,209 @@
    ],
    "license": "CC0"
   },
+  "rope_chest": {
+   "path": "res://assets/props/rope_chest/rope_chest.gltf",
+   "size": [
+    0.825,
+    0.349,
+    0.408
+   ],
+   "triangles": 1800,
+   "tags": [
+    "storage",
+    "crate",
+    "wood",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/wooden_crate_01",
+   "asset": "wooden_crate_01",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "rope_coil_hung": {
+   "path": "res://assets/props/harbour_life/rope_coil_hung.gltf",
+   "size": [
+    0.34,
+    0.783,
+    0.169
+   ],
+   "min": [
+    -0.17,
+    -0.742,
+    -0.004
+   ],
+   "joins": "Its back is at the origin's plane, to go flat on a wall; the peg is at the origin and the hank falls 0.75 m below it.",
+   "triangles": 4516,
+   "tags": [
+    "lived_in",
+    "rope",
+    "wall",
+    "workshop",
+    "marine",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/strips.py",
+   "asset": "harbour_ropes",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "rope_coil_large": {
+   "path": "res://assets/props/harbour_life/rope_coil_large.gltf",
+   "size": [
+    1.201,
+    0.143,
+    0.951
+   ],
+   "triangles": 3508,
+   "tags": [
+    "lived_in",
+    "rope",
+    "quay",
+    "marine",
+    "ground",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/strips.py",
+   "asset": "harbour_ropes",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "rubber_boots": {
+   "path": "res://assets/props/rubber_boots/rubber_boots.gltf",
+   "size": [
+    0.29,
+    0.373,
+    0.266
+   ],
+   "triangles": 1800,
+   "tags": [
+    "interior",
+    "marine",
+    "market",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/rubber_boots",
+   "asset": "rubber_boots",
+   "authors": [
+    "L"
+   ],
+   "license": "CC0"
+  },
+  "sack_pile": {
+   "path": "res://assets/props/harbour_life/sack_pile.gltf",
+   "size": [
+    1.367,
+    0.696,
+    1.251
+   ],
+   "triangles": 3960,
+   "tags": [
+    "lived_in",
+    "storage",
+    "market",
+    "quay",
+    "cloth",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/hessian_380",
+   "asset": "hessian_380",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "license": "CC0"
+  },
+  "sea_marker": {
+   "path": "res://assets/props/sea_marker/sea_marker.gltf",
+   "size": [
+    3.004,
+    6.841,
+    3.004
+   ],
+   "triangles": 4000,
+   "tags": [
+    "water",
+    "marine",
+    "landmark",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/lateral_sea_marker",
+   "asset": "lateral_sea_marker",
+   "authors": [
+    "James Ray Cock",
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "seaweed_hang": {
+   "path": "res://assets/props/overgrowth/seaweed_hang.gltf",
+   "size": [
+    1.563,
+    0.806,
+    0.275
+   ],
+   "min": [
+    -0.817,
+    -0.734,
+    -0.151
+   ],
+   "joins": "Origin on the quay's top edge, facing the water (+z): hangs 0.9 m down it.",
+   "triangles": 340,
+   "tags": [
+    "plant",
+    "wall",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "tools/plant_atlas.py",
+   "asset": "bladder_wrack",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "seaweed_washed": {
+   "path": "res://assets/props/overgrowth/seaweed_washed.gltf",
+   "size": [
+    1.631,
+    0.093,
+    0.8
+   ],
+   "min": [
+    -0.776,
+    0.008,
+    -0.412
+   ],
+   "joins": "Origin on the ground in its middle, any way round. 1.4 m along x.",
+   "triangles": 272,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "tools/plant_atlas.py",
+   "asset": "bladder_wrack",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
   "security_camera": {
    "path": "res://assets/props/security_camera/security_camera.gltf",
    "size": [
@@ -1464,6 +5651,54 @@
    "asset": "security_light",
    "authors": [
     "Maximilian Schuster"
+   ],
+   "license": "CC0"
+  },
+  "settle_bench": {
+   "path": "res://assets/props/harbour_life/settle_bench.gltf",
+   "size": [
+    1.52,
+    1.197,
+    0.475
+   ],
+   "triangles": 803,
+   "tags": [
+    "lived_in",
+    "seating",
+    "pub",
+    "interior",
+    "wood",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wood_table_worn",
+   "asset": "wood_table_worn",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "shore_rocks": {
+   "path": "res://assets/props/shore_rocks/shore_rocks.gltf",
+   "size": [
+    4.887,
+    1.38,
+    10.441
+   ],
+   "triangles": 7998,
+   "tags": [
+    "shore",
+    "rock",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/coast_land_rocks_02",
+   "asset": "coast_land_rocks_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
    ],
    "license": "CC0"
   },
@@ -1530,6 +5765,346 @@
    ],
    "license": "CC0"
   },
+  "sledgehammer": {
+   "path": "res://assets/props/sledgehammer/sledgehammer.gltf",
+   "size": [
+    0.208,
+    1.006,
+    0.091
+   ],
+   "triangles": 700,
+   "tags": [
+    "workshop",
+    "tool",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/sledgehammer_01",
+   "asset": "sledgehammer_01",
+   "authors": [
+    "Dylan Guzman"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_100": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_100.gltf",
+   "size": [
+    0.1,
+    1,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    0.0,
+    -0.05
+   ],
+   "joins": "Runs up from the open end at the origin to y 1.0.",
+   "triangles": 144,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_200": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_200.gltf",
+   "size": [
+    0.1,
+    2.0,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    0.0,
+    -0.05
+   ],
+   "joins": "Runs up from the open end at the origin to y 2.0.",
+   "triangles": 288,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_40": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_40.gltf",
+   "size": [
+    0.1,
+    0.4,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    0.0,
+    -0.05
+   ],
+   "joins": "Runs up from the open end at the origin to y 0.4.",
+   "triangles": 48,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_bend": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_bend.gltf",
+   "size": [
+    0.153,
+    0.153,
+    0.105
+   ],
+   "min": [
+    -0.053,
+    0.0,
+    -0.053
+   ],
+   "joins": "Runs up from the open end at the origin, turns to +x: ends at (0.10, 0.10, 0).",
+   "triangles": 600,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_clamp": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_clamp.gltf",
+   "size": [
+    0.111,
+    0.032,
+    0.156
+   ],
+   "min": [
+    -0.056,
+    -0.016,
+    0.0
+   ],
+   "joins": "Wall at the origin; the pipe's axis is 0.10 m out along +z.",
+   "triangles": 278,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_offset": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_offset.gltf",
+   "size": [
+    0.301,
+    0.3,
+    0.106
+   ],
+   "min": [
+    -0.051,
+    0.0,
+    -0.053
+   ],
+   "joins": "Runs up from the open end at the origin, steps aside: ends at (0.20, 0.30, 0).",
+   "triangles": 800,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_reducer": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_reducer.gltf",
+   "size": [
+    0.1,
+    0.05,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    0.0,
+    -0.05
+   ],
+   "joins": "10 cm end at the origin, 6 cm end at y 0.05.",
+   "triangles": 336,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_tee": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_tee.gltf",
+   "size": [
+    0.2,
+    0.15,
+    0.1
+   ],
+   "min": [
+    -0.1,
+    0.0,
+    -0.05
+   ],
+   "joins": "Open ends at the origin (down) and (-0.10, 0.10, 0), (0.10, 0.10, 0).",
+   "triangles": 300,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_valve": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_valve.gltf",
+   "size": [
+    0.24,
+    0.5,
+    0.458
+   ],
+   "min": [
+    -0.12,
+    0.0,
+    -0.113
+   ],
+   "joins": "Runs up from the open end at the origin to y 0.5; hand wheel towards +z.",
+   "triangles": 2999,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_valve_blue": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_valve_blue.gltf",
+   "size": [
+    0.151,
+    0.4,
+    0.253
+   ],
+   "min": [
+    -0.075,
+    0.0,
+    -0.07
+   ],
+   "joins": "Runs up from the open end at the origin to y 0.4; hand wheel towards +z.",
+   "triangles": 1800,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "steel_pipe_valve_red": {
+   "path": "res://assets/props/steel_pipes/steel_pipe_valve_red.gltf",
+   "size": [
+    0.151,
+    0.4,
+    0.253
+   ],
+   "min": [
+    -0.076,
+    0.0,
+    -0.07
+   ],
+   "joins": "Runs up from the open end at the origin to y 0.4; hand wheel towards +z.",
+   "triangles": 1800,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
   "steel_shelves": {
    "path": "res://assets/props/steel_shelves/steel_shelves.gltf",
    "size": [
@@ -1548,6 +6123,227 @@
    "asset": "steel_frame_shelves_01",
    "authors": [
     "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_cornice": {
+   "path": "res://assets/props/brick_facade/stone_cornice.gltf",
+   "size": [
+    3.0,
+    0.152,
+    0.168
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -0.1
+   ],
+   "joins": "3 m run: x -3 to 0, back at z 0 on the wall face. String course between storeys.",
+   "triangles": 20,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_cornice_corner": {
+   "path": "res://assets/props/brick_facade/stone_cornice_corner.gltf",
+   "size": [
+    3.068,
+    0.152,
+    3.068
+   ],
+   "min": [
+    -3.068,
+    0.0,
+    -3.0
+   ],
+   "joins": "Stands on the outer corner at (-3, 0, 0), 3 m along x and 3 m back along -z. String course.",
+   "triangles": 80,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_crown": {
+   "path": "res://assets/props/brick_facade/stone_crown.gltf",
+   "size": [
+    3,
+    0.32,
+    0.13
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    0.0
+   ],
+   "joins": "3 m run: x -3 to 0, back at z 0 on the wall face. Parapet course on top of the last bay.",
+   "triangles": 30,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_crown_corner": {
+   "path": "res://assets/props/brick_facade/stone_crown_corner.gltf",
+   "size": [
+    3.13,
+    0.32,
+    3.13
+   ],
+   "min": [
+    -3.13,
+    0.0,
+    -3.0
+   ],
+   "joins": "Stands on the outer corner at (-3, 0, 0), 3 m along x and 3 m back along -z. Goes on brick_corner.",
+   "triangles": 150,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_crown_corner_inner": {
+   "path": "res://assets/props/brick_facade/stone_crown_corner_inner.gltf",
+   "size": [
+    3.0,
+    0.32,
+    3.0
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -3.0
+   ],
+   "joins": "Fills an inner corner at (0, 0, -3), 3 m along x and 3 m along z. Goes on brick_corner_inner.",
+   "triangles": 150,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_plinth": {
+   "path": "res://assets/props/brick_facade/stone_plinth.gltf",
+   "size": [
+    3,
+    0.75,
+    0.2
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    0.0
+   ],
+   "joins": "3 m run: x -3 to 0, back at z 0 on the wall face. 0.75 m course under the first bay.",
+   "triangles": 8,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stone_plinth_corner": {
+   "path": "res://assets/props/brick_facade/stone_plinth_corner.gltf",
+   "size": [
+    3.2,
+    0.75,
+    3.2
+   ],
+   "min": [
+    -3.2,
+    0.0,
+    -3.0
+   ],
+   "joins": "Stands on the outer corner at (-3, 0, 0), 3 m along x and 3 m back along -z. Goes under brick_corner.",
+   "triangles": 40,
+   "tags": [
+    "wall",
+    "building",
+    "kit",
+    "harbour"
+   ],
+   "kit": "brick_facade",
+   "source": "https://polyhaven.com/a/modular_factory_facade",
+   "asset": "modular_factory_facade",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "stool": {
+   "path": "res://assets/props/harbour_life/stool.gltf",
+   "size": [
+    0.603,
+    0.62,
+    0.624
+   ],
+   "triangles": 1261,
+   "tags": [
+    "lived_in",
+    "seating",
+    "pub",
+    "workshop",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wooden_stool_01",
+   "asset": "wooden_stool_01",
+   "authors": [
+    "Kuutti Siitonen"
    ],
    "license": "CC0"
   },
@@ -1629,6 +6425,230 @@
    "asset": "street_lamp_01",
    "authors": [
     "Josh Dean"
+   ],
+   "license": "CC0"
+  },
+  "sycamore_sapling": {
+   "path": "res://assets/props/overgrowth/sycamore_sapling.gltf",
+   "size": [
+    1.462,
+    2.688,
+    1.381
+   ],
+   "min": [
+    -0.651,
+    -0.001,
+    -0.525
+   ],
+   "joins": "Origin on the ground in its middle, any way round.",
+   "triangles": 1272,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/LeafSet010",
+   "asset": "LeafSet010",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
+  "tarp_over_pile": {
+   "path": "res://assets/props/harbour_life/tarp_over_pile.gltf",
+   "size": [
+    3.373,
+    1.024,
+    2.501
+   ],
+   "triangles": 4153,
+   "tags": [
+    "lived_in",
+    "quay",
+    "yard",
+    "storage",
+    "cloth",
+    "cover",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/terlenka",
+   "asset": "terlenka",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "license": "CC0"
+  },
+  "tea_urn": {
+   "path": "res://assets/props/harbour_life/tea_urn.gltf",
+   "size": [
+    0.341,
+    0.505,
+    0.319
+   ],
+   "triangles": 953,
+   "tags": [
+    "lived_in",
+    "table",
+    "pub",
+    "market",
+    "interior",
+    "metal",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "tools/lived_in/looks.py",
+   "asset": "lived_in_looks",
+   "authors": [
+    "This repository"
+   ],
+   "license": "CC0"
+  },
+  "thin_pipe_100": {
+   "path": "res://assets/props/steel_pipes/thin_pipe_100.gltf",
+   "size": [
+    1,
+    0.06,
+    0.06
+   ],
+   "min": [
+    0.0,
+    -0.03,
+    -0.03
+   ],
+   "joins": "Runs along +x from the origin to x 1.0.",
+   "triangles": 144,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "thin_pipe_200": {
+   "path": "res://assets/props/steel_pipes/thin_pipe_200.gltf",
+   "size": [
+    2.0,
+    0.06,
+    0.06
+   ],
+   "min": [
+    0.0,
+    -0.03,
+    -0.03
+   ],
+   "joins": "Runs along +x from the origin to x 2.0.",
+   "triangles": 288,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "thin_pipe_bend": {
+   "path": "res://assets/props/steel_pipes/thin_pipe_bend.gltf",
+   "size": [
+    0.132,
+    0.132,
+    0.064
+   ],
+   "min": [
+    -0.032,
+    0.0,
+    -0.032
+   ],
+   "joins": "Runs up from the open end at the origin, turns to +x: ends at (0.10, 0.10, 0).",
+   "triangles": 500,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "thin_pipe_clamp": {
+   "path": "res://assets/props/steel_pipes/thin_pipe_clamp.gltf",
+   "size": [
+    0.032,
+    0.07,
+    0.135
+   ],
+   "min": [
+    -0.016,
+    -0.035,
+    0.0
+   ],
+   "joins": "Wall at the origin; the pipe's axis is 0.10 m out along +z.",
+   "triangles": 278,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
+  "thin_pipe_valve": {
+   "path": "res://assets/props/steel_pipes/thin_pipe_valve.gltf",
+   "size": [
+    0.1,
+    0.232,
+    0.136
+   ],
+   "min": [
+    -0.05,
+    0.0,
+    -0.05
+   ],
+   "joins": "Runs up from the open end at the origin to y 0.2; red lever.",
+   "triangles": 1000,
+   "tags": [
+    "wall",
+    "industrial",
+    "pipe",
+    "kit",
+    "harbour"
+   ],
+   "kit": "steel_pipes",
+   "source": "https://polyhaven.com/a/modular_pipes",
+   "asset": "modular_pipes",
+   "authors": [
+    "Kuutti Siitonen"
    ],
    "license": "CC0"
   },
@@ -1815,6 +6835,50 @@
    ],
    "license": "CC0"
   },
+  "wall_clock": {
+   "path": "res://assets/props/wall_clock/wall_clock.gltf",
+   "size": [
+    0.321,
+    0.321,
+    0.047
+   ],
+   "triangles": 899,
+   "tags": [
+    "interior",
+    "wall",
+    "office",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/wall_clock",
+   "asset": "wall_clock",
+   "authors": [
+    "PierreB3D"
+   ],
+   "license": "CC0"
+  },
+  "wall_hose": {
+   "path": "res://assets/props/wall_hose/wall_hose.gltf",
+   "size": [
+    0.468,
+    0.557,
+    0.25
+   ],
+   "triangles": 5000,
+   "tags": [
+    "wall",
+    "market",
+    "quay",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/garden_hose_wall_mounted_01",
+   "asset": "garden_hose_wall_mounted_01",
+   "authors": [
+    "Kuutti Siitonen"
+   ],
+   "license": "CC0"
+  },
   "wall_lamp": {
    "path": "res://assets/props/wall_lamp/wall_lamp.gltf",
    "size": [
@@ -1836,6 +6900,124 @@
    ],
    "license": "CC0"
   },
+  "washing_line": {
+   "path": "res://assets/props/harbour_life/washing_line.gltf",
+   "size": [
+    5.002,
+    1.194,
+    0.201
+   ],
+   "triangles": 3544,
+   "tags": [
+    "lived_in",
+    "street",
+    "yard",
+    "cloth",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/rough_linen",
+   "asset": "rough_linen",
+   "authors": [
+    "Rico Cilliers",
+    "colormass"
+   ],
+   "license": "CC0"
+  },
+  "weed_a": {
+   "path": "res://assets/props/weeds/weed_a.gltf",
+   "size": [
+    0.219,
+    0.072,
+    0.291
+   ],
+   "triangles": 900,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "weeds",
+   "source": "https://polyhaven.com/a/weed_plant_02",
+   "asset": "weed_plant_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "weed_b": {
+   "path": "res://assets/props/weeds/weed_b.gltf",
+   "size": [
+    0.188,
+    0.068,
+    0.199
+   ],
+   "triangles": 700,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "weeds",
+   "source": "https://polyhaven.com/a/weed_plant_02",
+   "asset": "weed_plant_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "weed_c": {
+   "path": "res://assets/props/weeds/weed_c.gltf",
+   "size": [
+    0.154,
+    0.039,
+    0.108
+   ],
+   "triangles": 599,
+   "tags": [
+    "ground",
+    "plant",
+    "harbour"
+   ],
+   "kit": "weeds",
+   "source": "https://polyhaven.com/a/weed_plant_02",
+   "asset": "weed_plant_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0"
+  },
+  "weed_strip": {
+   "path": "res://assets/props/overgrowth/weed_strip.gltf",
+   "size": [
+    1.837,
+    0.682,
+    0.633
+   ],
+   "min": [
+    -0.933,
+    -0.082,
+    -0.184
+   ],
+   "joins": "Origin on the ground at the wall, back (z 0) on it; repeats every 1.4 m along x.",
+   "triangles": 870,
+   "tags": [
+    "plant",
+    "ground",
+    "overgrown",
+    "harbour"
+   ],
+   "kit": "overgrowth",
+   "source": "https://ambientcg.com/a/Foliage001",
+   "asset": "Foliage001",
+   "authors": [
+    "Lennart Demes"
+   ],
+   "license": "CC0"
+  },
   "welding_cart": {
    "path": "res://assets/props/welding_cart/welding_cart.gltf",
    "size": [
@@ -1853,6 +7035,31 @@
    "asset": "portable_welding_cart",
    "authors": [
     "Georgii Gorbunov"
+   ],
+   "license": "CC0"
+  },
+  "wellingtons_row": {
+   "path": "res://assets/props/harbour_life/wellingtons_row.gltf",
+   "size": [
+    0.908,
+    0.373,
+    0.307
+   ],
+   "triangles": 4266,
+   "tags": [
+    "lived_in",
+    "ground",
+    "pub",
+    "workshop",
+    "market",
+    "interior",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/rubber_boots",
+   "asset": "rubber_boots",
+   "authors": [
+    "L"
    ],
    "license": "CC0"
   },
@@ -1915,6 +7122,124 @@
    "asset": "rusted_wheel_rim_02",
    "authors": [
     "John Hutcheson"
+   ],
+   "license": "CC0"
+  },
+  "wood_chair_a": {
+   "path": "res://assets/props/harbour_life/wood_chair_a.gltf",
+   "size": [
+    0.465,
+    0.92,
+    0.482
+   ],
+   "triangles": 1202,
+   "tags": [
+    "lived_in",
+    "seating",
+    "pub",
+    "office",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/painted_wooden_chair_02",
+   "asset": "painted_wooden_chair_02",
+   "authors": [
+    "Kirill Sannikov"
+   ],
+   "license": "CC0"
+  },
+  "wood_chair_b": {
+   "path": "res://assets/props/harbour_life/wood_chair_b.gltf",
+   "size": [
+    0.411,
+    0.905,
+    0.51
+   ],
+   "triangles": 1096,
+   "tags": [
+    "lived_in",
+    "seating",
+    "pub",
+    "office",
+    "interior",
+    "wood",
+    "harbour"
+   ],
+   "kit": "harbour_life",
+   "source": "https://polyhaven.com/a/wood_table_worn",
+   "asset": "wood_table_worn",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0"
+  },
+  "wooden_barrel": {
+   "path": "res://assets/props/wooden_barrel/wooden_barrel.gltf",
+   "size": [
+    0.741,
+    0.918,
+    0.741
+   ],
+   "triangles": 3499,
+   "tags": [
+    "storage",
+    "barrel",
+    "wood",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/wooden_barrels_01",
+   "asset": "wooden_barrels_01",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "wooden_bucket": {
+   "path": "res://assets/props/wooden_bucket/wooden_bucket.gltf",
+   "size": [
+    0.367,
+    0.55,
+    0.341
+   ],
+   "triangles": 1199,
+   "tags": [
+    "market",
+    "storage",
+    "wood",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/wooden_bucket_01",
+   "asset": "wooden_bucket_01",
+   "authors": [
+    "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "wooden_table": {
+   "path": "res://assets/props/wooden_table/wooden_table.gltf",
+   "size": [
+    1.134,
+    0.8,
+    0.706
+   ],
+   "triangles": 196,
+   "tags": [
+    "interior",
+    "office",
+    "table",
+    "wood",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/wooden_table_02",
+   "asset": "wooden_table_02",
+   "authors": [
+    "Serhii Khromov"
    ],
    "license": "CC0"
   },
@@ -1995,6 +7320,29 @@
    "asset": "flood_lights",
    "authors": [
     "James Ray Cock"
+   ],
+   "license": "CC0"
+  },
+  "workshop_shelves": {
+   "path": "res://assets/props/workshop_shelves/workshop_shelves.gltf",
+   "size": [
+    2.351,
+    2.312,
+    0.721
+   ],
+   "triangles": 2500,
+   "tags": [
+    "interior",
+    "storage",
+    "shelves",
+    "office",
+    "harbour"
+   ],
+   "kit": null,
+   "source": "https://polyhaven.com/a/steel_frame_shelves_03",
+   "asset": "steel_frame_shelves_03",
+   "authors": [
+    "Ulan Cabanilla"
    ],
    "license": "CC0"
   }

@@ -2,23 +2,26 @@ extends SceneTree
 ## Walks a player over Breakwater: from both teams' start spawns to every
 ## Hardpoint hill, bomb site and Domination flag, up every stair, and out of
 ## every spawn point, with the game's own player and no jumping. The bots'
-## navigation mesh gives the route; the player has to be able to walk it. The
-## rack deck, a Hardpoint hill then, once could not be reached: both its stairs
-## ran into the control booths, and nothing noticed.
+## navigation mesh gives the route; the player has to be able to walk it. A
+## Hardpoint hill once could not be reached: both the stairs up to it ran into
+## walls, and nothing noticed.
 ## godot --headless --path godot --script res://tests/map_routes_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
 const BREAKWATER := "res://scenes/breakwater.tscn"
-## Blue's stairs, foot to head; Red's are their twins, (x, z) -> (-x, -z).
+## Every stair, foot to head.
 const STAIRS := {
-	"the rack deck's stair": [Vector3(-11.4, 0.0, 8.3), Vector3(-4.9, 3.6, 3.5)],
-	"the control house's stair": [Vector3(-22.0, 0.2, -15.0), Vector3(-24.5, 3.8, -22.0)],
-	"the workshop's stair to its roof": [Vector3(-23.5, 0.2, 21.5), Vector3(-26.0, 4.4, 17.0)],
+	"the net loft's stair": [Vector3(-32.0, 0.2, 9.6), Vector3(-32.0, 3.8, 17.6)],
+	"the harbour office's stair": [Vector3(-9.0, 0.2, -27.0), Vector3(-1.2, 3.8, -27.0)],
+	"the boat shed's stair": [Vector3(32.7, 0.2, 12.4), Vector3(31.0, 3.2, 4.6)],
+	"the cold store's platform steps": [Vector3(17.6, 0.0, -25.3), Vector3(21.4, 1.1, -25.3)],
 }
-## Steps onto low platforms, walked in a straight line: the bots do not use them.
-const STEPS := {
-	"the loading-arm berth's west steps": [Vector3(-29.6, 0.0, -31.0), Vector3(-29.6, 1.2, -34.6)],
-	"the loading-arm berth's east steps": [Vector3(-24.4, 0.0, -31.0), Vector3(-24.4, 1.2, -34.6)],
+## Ways the bots do not use, walked in a straight line from point to point: up
+## the outcrop and the broken quay wall, and over the gangplanks.
+const CLIMBS := {
+	"down into the dock by the ramp": [Vector3(12.8, 0.0, -2.0), Vector3(6.6, -1.2, -2.0)],
+	"the terrace's plank to the trawler":
+	[Vector3(9.8, 1.2, 4.95), Vector3(8.8, 1.25, 4.35), Vector3(2.2, 2.4, 0.5)],
 }
 ## Slower than this over the whole route means the player was held up.
 const MIN_SPEED := 2.5
@@ -96,14 +99,11 @@ func _walk_everywhere(mesh: NavigationMesh) -> void:
 		for i in range(1, spawns[team].size()):
 			var out := "out of %s spawn point %d" % [side, i]
 			await _walk(spawns[team][i], spawns[team][0], out, WAY_OUT)
-	for turn: Vector3 in [Vector3.ONE, Vector3(-1, 1, -1)]:
-		var side := "Blue" if turn.x > 0 else "Red"
-		for stair: String in STAIRS:
-			var ends: Array = STAIRS[stair]
-			await _walk(ends[0] * turn, ends[1] * turn, "%s's side, up %s" % [side, stair])
-		for steps: String in STEPS:
-			var line := PackedVector3Array(STEPS[steps])
-			await _follow(_turned(line, turn), "%s's side, up %s" % [side, steps])
+	for stair: String in STAIRS:
+		var ends: Array = STAIRS[stair]
+		await _walk(ends[0], ends[1], "up " + stair)
+	for climb: String in CLIMBS:
+		await _follow(PackedVector3Array(CLIMBS[climb]), climb)
 
 
 ## Somewhere to stand in an objective: the navigation mesh's nearest point to
@@ -131,12 +131,6 @@ func _walk(from: Vector3, to: Vector3, what: String, most := INF) -> void:
 			route.resize(i + 1)
 			break
 	await _follow(route, what)
-
-
-func _turned(line: PackedVector3Array, turn: Vector3) -> PackedVector3Array:
-	for i in line.size():
-		line[i] *= turn
-	return line
 
 
 ## Has the player walk a route from its first point to its last.

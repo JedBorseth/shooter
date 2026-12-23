@@ -17,6 +17,12 @@ uniform sampler2D panorama : source_color, filter_linear, hint_default_black;
 uniform sampler2D haze_sky : source_color, filter_linear_mipmap, hint_default_black;
 uniform bool blur_haze = false;
 uniform float energy = 1.0;
+// The sky as the eye sees it against the light it sheds: an overcast sky is
+// brighter than anything under it and would show as blank white, so a map can
+// draw it darker, and its clouds with more contrast, without dimming the map
+// (as a camera's graduated filter does).
+uniform float seen_gain = 1.0;
+uniform float seen_contrast = 1.0;
 // The strip: land premultiplied by coverage (RGB) and coverage (A), and the
 // land's distance as a fraction of `depth_range` metres.
 uniform sampler2D horizon : source_color, filter_linear_mipmap, hint_default_transparent;
@@ -138,6 +144,9 @@ void sky() {
 		}
 		float fog = 1.0 - exp(-haze_density * max(dist - haze_start, 0.0) * 1.4);
 		col = col * (1.0 - land.a) + mix(land.rgb * land_light, haze * land.a, fog);
+	}
+	if (!AT_CUBEMAP_PASS) {
+		col = pow(max(col, vec3(0.0)), vec3(seen_contrast)) * seen_gain;
 	}
 	COLOR = col;
 }

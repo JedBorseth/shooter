@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "c0afeba38627848c8ce73f65b155aa54"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "bicycle_leaning"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "bicycle_leaning",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4336,
+   "type": "VEC3",
+   "min": [
+    -0.9233300089836121,
+    0.0,
+    0.004000000189989805
+   ],
+   "max": [
+    0.8949999809265137,
+    1.016700029373169,
+    0.6064800024032593
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4336,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4336,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 10107,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 52032,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 52032,
+   "byteLength": 52032,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 104064,
+   "byteLength": 34688,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 138752,
+   "byteLength": 20214,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "bicycle_leaning.bin",
+   "byteLength": 158966
+  }
+ ]
+}

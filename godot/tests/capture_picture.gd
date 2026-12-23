@@ -64,29 +64,29 @@ func _run() -> void:
 			await _firing("adaptation_firing", Vector3(0, 0.1, 4), 0.0, 0.1)
 		_unload()
 	if _wants("breakwater"):
-		await _load("res://scenes/breakwater.tscn", Vector3(-30, 0.05, 1))
+		await _load("res://scenes/breakwater.tscn", Vector3(-37, 0.05, 6))
 		# The first of these spots with the sun in clear view (benchmark views).
 		await _sun_view(
 			"breakwater_sun",
-			Vector3(-30, 0.05, 1),
+			Vector3(-37, 0.05, 6),
 			[
 				Vector3(-37, 0.05, 3),
-				Vector3(-16, 0.05, 2),
-				Vector3(-39, 0.05, -31),
-				Vector3(-36, 0.05, 22.5),
-				Vector3(-4.89, 3.65, 3.49),
-				Vector3(-27, 3.85, -6),
+				Vector3(-12, 0.05, 8),
+				Vector3(-39, 0.05, -29.5),
+				Vector3(-34.5, 0.05, 22),
+				Vector3(0, 2.45, -8),
+				Vector3(-3, 3.85, -16.5),
 			]
 		)
 		await _view("breakwater_grazing", Vector3(-40, 0.05, -28.0), -PI / 2 + 0.25, -0.1)
 		if _wants("motion"):
-			await _motion("breakwater_motion", Vector3(-30, 0.05, 1), -PI / 2 + 0.3, 0.0)
+			await _motion("breakwater_motion", Vector3(-37, 0.05, 6), -PI / 2 + 0.3, 0.0)
 		if _wants("adaptation"):
-			# From the main road up into the control house's upper floor.
+			# From the hard up into the harbour office's upper floor.
 			await _adaptation(
 				"adaptation_indoors",
-				[Vector3(-16, 0.05, 2), -PI / 2 + 0.2, 0.05],
-				[Vector3(-27, 3.85, -6), PI, -0.05]
+				[Vector3(-12, 0.05, 8), -PI / 2 + 0.96, -0.05],
+				[Vector3(-3, 3.85, -20), PI, -0.05]
 			)
 		_unload()
 	_settings.reset_to_defaults()

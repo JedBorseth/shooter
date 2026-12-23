@@ -85,18 +85,15 @@ def _chunk_of(centre, part) -> str:
 
 
 # Models beyond the boundary are seen from 40 m and more: they are built
-# coarser (FarModel). The moored ship is the backdrop's hero and keeps its own
-# detail; the far tanks are plain already.
-FAR_FULL = {"tanker_ship", "far_tank"}
+# coarser (FarModel). The far tanks are plain already.
+FAR_FULL = {"far_tank"}
 
 
 class FarModel(M.Model):
     """A far placement's model, built coarser: half the sides on cylinders,
     tubes, and lathed rings, one subdivision level, and none of the fittings
-    too small to make out past 40 m (tread blocks, nuts, small text). The
-    lorry park's ten tankers, its cars, and the quays' bollards drew about
-    300k triangles at full detail, a quarter of the map's. Builders that know
-    (the road tanker) read `coarse` and leave out what only shows up close."""
+    too small to make out past 40 m (tread blocks, nuts, small text). Builders
+    that know read `coarse` and leave out what only shows up close."""
 
     coarse = True
 
@@ -133,7 +130,21 @@ class Materials(B.Materials):
             return self.group_params[name]["set"] in WW.METAL_SETS
         return name in ("palette", "palette_metal", "paint")
 
+    def resolve(self, look: str):
+        """A harbour look keeps its own material, whose vertex colour only
+        dirties it: white, and half the alpha for its own roughness."""
+        spec = BM.LOOKS.get(look, {})
+        if spec.get("special") == "harbour":
+            name = spec.get("of", look)
+            self.used.add(name)
+            # (Vertex colours are 8 bit: anything over 1 would wrap round.)
+            return name, (*(min(1.0, c) for c in spec.get("tint", (1.0, 1.0, 1.0))), 0.5 * spec.get("rough", 1.0))
+        return super().resolve(look)
+
     def _material(self, name: str) -> str | None:
+        if BM.LOOKS.get(name, {}).get("special") == "harbour":
+            text = (REPO / f"godot/materials/harbour/{name}.tres").read_text()
+            return text.rstrip() + "\nshader_parameter/use_vertex_color = true\n"
         base, _, level = name.rpartition("_w")
         if base and level in WW.LEVELS and self.wearable(base):
             text = (self._material(base)
@@ -152,14 +163,6 @@ class Materials(B.Materials):
                 '[gd_resource type="ShaderMaterial" format=3]', "",
                 '[ext_resource type="Shader" path="res://shaders/stain_mul.gdshader" id="1_shader"]', "",
                 "[resource]", "render_priority = 1", 'shader = ExtResource("1_shader")']) + "\n"
-        if spec.get("special") == "alu":
-            # The baked surroundings it reflects: tools/breakwater_reflection.py.
-            return "\n".join([
-                '[gd_resource type="ShaderMaterial" format=3]', "",
-                '[ext_resource type="Shader" path="res://shaders/polished_alu.gdshader" id="1_shader"]',
-                '[ext_resource type="Texture2D" path="res://assets/maps/breakwater/alu_reflection.png" id="2_refl"]',
-                "", "[resource]", 'shader = ExtResource("1_shader")',
-                'shader_parameter/reflection = ExtResource("2_refl")']) + "\n"
         if spec.get("special") == "sea_shore":
             return "\n".join([
                 '[gd_resource type="ShaderMaterial" format=3]', "",
@@ -189,7 +192,7 @@ class Materials(B.Materials):
 def main():
     B.RECTS = B.atlas_rects()
     M.RECTS = B.RECTS
-    L.build()
+    L.build(sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     accs: dict[tuple[str, str], B.Acc] = {}
     mats = Materials()
@@ -219,6 +222,9 @@ def main():
                 mats.used.add(name)
             if isinstance(color, tuple) and color and color[0] == "mix":
                 color = shade(default, color[1])
+            elif isinstance(color, tuple) and color and color[0] == "vertex":
+                # Linear tint and roughness scale per vertex (the alpha holds half of it).
+                color = [tuple(min(1.0, c) for c in (r, g, b, rough / 2.0)) for r, g, b, rough in color[1]]
             accs.setdefault((chunk, name), B.Acc()).add(verts, faces, smooth, uvs, color or default)
             # Shadow proxies: the opaque pieces at least SHADOW_MIN across.
             # Pipes, rails, and fittings cast their shadows in the lightmap

@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/props/harbour_life/net_diff.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/props/harbour_life/net_nor_gl.jpg" id="2"]
+
+[resource]
+resource_name = "net_heap"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1")
+normal_enabled = true
+normal_texture = ExtResource("2")
+roughness = 0.8
+cull_mode = 2

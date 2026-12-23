@@ -9,6 +9,15 @@
 //! from where they stand, found by the prop they were instanced from, so a map
 //! gets them without placing any.
 //!
+//! A map places the rest with [`AmbientSound`] nodes: loops (water on a quay
+//! wall, a line ticking on a mast) and sparse one-shots (a gull, a ship's
+//! horn). As with Call of Duty's looping emitters, each fades evenly from its
+//! level at its feet to nothing at its reach (theirs run from about 2.5 m to
+//! 18 m), so walking the map changes what is heard. Only the nearest
+//! [`LOOP_VOICES`] loops play, props' included, and one-shots keep
+//! [`ONE_SHOT_GAP`] seconds from each other, on [`ONE_SHOT_VOICES`] voices.
+//! Walls muffle them like any positional sound (`acoustics.rs`).
+//!
 //! On top of the beds, the world moves: wind gusts sweep past and metal creaks
 //! somewhere nearby every so often (outdoors; muffled like the bed indoors).
 //! Neither has a hit in it, so neither can pass for a step. A map can also set
@@ -16,6 +25,13 @@
 //! of the game's guns in bursts, from 250-400 m out, one voice at a time. It is
 //! off by default, so on multiplayer maps every gunshot you hear is a real one,
 //! and it has no explosions, so every one of those is real everywhere.
+//!
+//! `rain` sets a map in the rain: a third bed in the open, and in its place
+//! under a roof, that roof's own sound, drumming on sheet metal or a mutter
+//! through slates. Rays up from the listener say how much is overhead and what
+//! it is made of (`metal_roofs` names rooms whose collision does not say), so a
+//! container, a covered bridge, and a hole in a roof all sound right without
+//! being marked. Indoors the rain outside is muffled with the outdoor bed.
 //!
 //! Beds play on the Ambience bus, which ducks under gunfire (a compressor keyed
 //! from the Weapons bus) and sits low enough never to cover a footstep. Nothing
@@ -26,7 +42,8 @@ use std::collections::HashMap;
 use godot::classes::audio_stream_player_3d::AttenuationModel;
 use godot::classes::{
     AudioEffectLowPassFilter, AudioServer, AudioStream, AudioStreamOggVorbis, AudioStreamPlayer,
-    AudioStreamPlayer3D, AudioStreamRandomizer, INode3D, Node, Node3D, ResourceLoader,
+    AudioStreamPlayer3D, AudioStreamRandomizer, INode3D, Node, Node3D, PhysicsRayQueryParameters3D,
+    ResourceLoader,
 };
 use godot::global::randf_range;
 use godot::prelude::*;
@@ -34,6 +51,8 @@ use godot::prelude::*;
 use crate::acoustics::is_indoors_at;
 use crate::audio;
 use crate::engine_cache::{EngineCache, EngineCacheKey};
+use crate::surfaces::{Surface, surface_at};
+use crate::target::WORLD_LAYER;
 
 const AMBIENCE_DIR: &str = "res://assets/audio/ambience";
 const BUS: &str = "Ambience";
@@ -48,6 +67,34 @@ const INDOOR_OUTDOOR_DB: f32 = 9.0;
 const BLEND_RATE: f32 = 1.8;
 /// Silence, in dB, for a bed faded all the way out.
 const SILENT_DB: f32 = -60.0;
+
+/// How many loops play at once, the nearest for their reach first.
+const LOOP_VOICES: usize = 8;
+/// How much nearer (in shares of its reach) a silent loop must be to take the
+/// place of one that plays, so two never trade places back and forth.
+const KEEP_VOICE: f32 = 0.1;
+/// How often who plays is judged, and how long a loop takes to fade in or out
+/// (seconds).
+const VOICE_INTERVAL: f32 = 0.2;
+const VOICE_FADE: f32 = 0.7;
+/// Placed one-shots sounding at once, and the least time between two starts.
+const ONE_SHOT_VOICES: usize = 3;
+const ONE_SHOT_GAP: f32 = 2.5;
+
+/// Rain: how far up a roof still shelters (metres), how often it is looked for
+/// (seconds), and where from: overhead, and at an arm's length each way, so
+/// cover comes on across a doorway instead of all at once.
+const ROOF_HEIGHT: f32 = 14.0;
+const COVER_INTERVAL: f32 = 0.2;
+const COVER_RAYS: [Vector3; 5] = [
+    Vector3::ZERO,
+    Vector3::new(0.9, 0.0, 0.0),
+    Vector3::new(-0.9, 0.0, 0.0),
+    Vector3::new(0.0, 0.0, 0.9),
+    Vector3::new(0.0, 0.0, -0.9),
+];
+/// How much quieter the rain in the open is from under cover, in dB.
+const COVERED_RAIN_DB: f32 = 6.0;
 
 /// The guns of the distant battle (their `far` recordings), and whether each
 /// fires bursts.
@@ -90,6 +137,75 @@ const PROP_SOUNDS: &[(&str, &str, f32, f32)] = &[
     ("/props/utility_box/", "buzz", -24.0, 4.0),
 ];
 
+/// What is over the listener's head, in shares of the sky.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Cover {
+    metal: f32,
+    roof: f32,
+}
+
+impl Cover {
+    /// From what each ray up met: None for the sky, or whether it is sheet metal.
+    fn of(rays: &[Option<bool>]) -> Self {
+        let share = |metal: bool| {
+            rays.iter().filter(|r| **r == Some(metal)).count() as f32 / rays.len().max(1) as f32
+        };
+        Self {
+            metal: share(true),
+            roof: share(false),
+        }
+    }
+
+    fn toward(self, target: Self, t: f32) -> Self {
+        Self {
+            metal: self.metal + (target.metal - self.metal) * t,
+            roof: self.roof + (target.roof - self.roof) * t,
+        }
+    }
+}
+
+/// A sound a map places: the map's [`Soundscape`] plays it from here.
+#[derive(GodotClass)]
+#[class(init, base = Node3D)]
+pub struct AmbientSound {
+    /// A file in `assets/audio/ambience`, or for a one-shot its numbered takes.
+    #[export]
+    sound: GString,
+    /// Its level where it stands.
+    #[export]
+    level_db: f32,
+    /// How far it carries (metres), fading evenly to nothing there. 0: the same
+    /// over the whole map, for a sound whose distance is in the recording; the
+    /// node then only gives its direction.
+    #[export]
+    #[init(val = 15.0)]
+    reach: f32,
+    /// The shortest and longest wait between plays, in seconds. Zero: a loop.
+    #[export]
+    every: Vector2,
+    /// How far to any side of here each play of a one-shot may be (metres).
+    #[export]
+    scatter: f32,
+    base: Base<Node3D>,
+}
+
+/// A loop and the voice it plays on while it is one of the nearest.
+struct Loop {
+    player: Gd<AudioStreamPlayer3D>,
+    level_db: f32,
+    reach: f32,
+    /// Whether it should sound now, and how far it has faded in (0 to 1).
+    wanted: bool,
+    gain: f32,
+}
+
+/// A placed one-shot, and the seconds until it plays next.
+struct Sparse {
+    place: Gd<AmbientSound>,
+    stream: Gd<AudioStreamRandomizer>,
+    next: f32,
+}
+
 #[derive(GodotClass)]
 #[class(init, base = Node3D)]
 pub struct Soundscape {
@@ -120,6 +236,35 @@ pub struct Soundscape {
     #[export]
     distant_battle: bool,
 
+    /// Rain, or empty for none: `<rain>`, `<rain>_metal`, and `<rain>_roof` in
+    /// `assets/audio/ambience`, for the open, under sheet metal, and under any
+    /// other roof.
+    #[export]
+    rain: GString,
+    #[export]
+    #[init(val = -19.5)]
+    rain_db: f32,
+    #[export]
+    #[init(val = -18.0)]
+    rain_metal_db: f32,
+    #[export]
+    #[init(val = -16.0)]
+    rain_roof_db: f32,
+    /// Rooms (boxes in the map's space) under sheet metal whose collision is not
+    /// tagged so.
+    #[export]
+    metal_roofs: Array<Aabb>,
+
+    /// The rain's beds, and how much of the sky over the listener is sheet
+    /// metal and how much another roof (0 to 1 each, together at most 1): found,
+    /// and blended.
+    rain_open: Option<Gd<AudioStreamPlayer>>,
+    rain_metal: Option<Gd<AudioStreamPlayer>>,
+    rain_roof: Option<Gd<AudioStreamPlayer>>,
+    found_cover: Cover,
+    cover: Cover,
+    next_cover: f32,
+
     /// One-shot players: a gust (non-positional, on the outdoor bus), a creak
     /// and the distant battle (positional), and when each plays next.
     gust_player: Option<Gd<AudioStreamPlayer>>,
@@ -139,7 +284,13 @@ pub struct Soundscape {
     indoors: f32,
     outdoor_player: Option<Gd<AudioStreamPlayer>>,
     indoor_player: Option<Gd<AudioStreamPlayer>>,
-    emitters: Vec<Gd<AudioStreamPlayer3D>>,
+    loops: Vec<Loop>,
+    next_voices: f32,
+    sparse: Vec<Sparse>,
+    sparse_voices: Vec<Gd<AudioStreamPlayer3D>>,
+    since_sparse: f32,
+    /// Placed one-shots played (tests).
+    placed_played: u32,
     base: Base<Node3D>,
 }
 
@@ -162,9 +313,19 @@ impl INode3D for Soundscape {
         };
         let t = 1.0 - (-BLEND_RATE * dt).exp();
         self.indoors += (target - self.indoors) * t;
+        if self.rain_open.is_some() {
+            self.next_cover -= dt;
+            if self.next_cover <= 0.0 {
+                self.next_cover = COVER_INTERVAL;
+                self.found_cover = self.cover_over(listener);
+            }
+            self.cover = self.cover.toward(self.found_cover, t);
+        }
         self.apply_blend();
         self.update_one_shots(listener, dt);
         self.update_battle(listener, dt);
+        self.update_loops(listener, dt);
+        self.update_sparse(listener, dt);
     }
 
     fn exit_tree(&mut self) {
@@ -179,6 +340,16 @@ impl Soundscape {
     #[func]
     fn indoors(&self) -> f32 {
         self.indoors
+    }
+
+    /// The rain's players (tests): in the open, under metal, under a roof.
+    #[func]
+    fn rain_beds(&self) -> Array<Gd<AudioStreamPlayer>> {
+        [&self.rain_open, &self.rain_metal, &self.rain_roof]
+            .into_iter()
+            .flatten()
+            .cloned()
+            .collect()
     }
 
     /// The beds' players (tests): outdoor, then indoor.
@@ -202,10 +373,22 @@ impl Soundscape {
         self.battle_played
     }
 
-    /// The props' looping sounds (tests).
+    /// The props' and the placed looping sounds, playing or not (tests).
     #[func]
     fn emitters(&self) -> Array<Gd<AudioStreamPlayer3D>> {
-        self.emitters.iter().cloned().collect()
+        self.loops.iter().map(|l| l.player.clone()).collect()
+    }
+
+    /// The voices placed one-shots play on (tests).
+    #[func]
+    fn sparse_voices(&self) -> Array<Gd<AudioStreamPlayer3D>> {
+        self.sparse_voices.iter().cloned().collect()
+    }
+
+    /// Placed one-shots played (tests).
+    #[func]
+    fn placed_heard(&self) -> u32 {
+        self.placed_played
     }
 }
 
@@ -217,9 +400,16 @@ impl Soundscape {
         let indoor = self.indoor.to_string();
         self.outdoor_player = self.bed(&outdoor, OUTDOOR_BUS, "OutdoorBed");
         self.indoor_player = self.bed(&indoor, BUS, "IndoorBed");
+        let rain = self.rain.to_string();
+        if !rain.is_empty() {
+            self.rain_open = self.bed(&rain, OUTDOOR_BUS, "Rain");
+            self.rain_metal = self.bed(&format!("{rain}_metal"), BUS, "RainMetal");
+            self.rain_roof = self.bed(&format!("{rain}_roof"), BUS, "RainRoof");
+        }
         if self.prop_sounds {
             self.attach_prop_sounds();
         }
+        self.gather_placed();
         if self.one_shots {
             let mut gust = AudioStreamPlayer::new_alloc();
             gust.set_name("Gust");
@@ -355,9 +545,51 @@ impl Soundscape {
         if let Some(player) = &mut self.indoor_player {
             player.set_volume_db(fade_db(self.indoor_db, indoors));
         }
+        let Cover { metal, roof } = self.cover;
+        let covered = (metal + roof).min(1.0);
+        if let Some(player) = &mut self.rain_open {
+            let level = self.rain_db - INDOOR_OUTDOOR_DB * indoors - COVERED_RAIN_DB * covered;
+            player.set_volume_db(level);
+        }
+        if let Some(player) = &mut self.rain_metal {
+            player.set_volume_db(fade_db(self.rain_metal_db, metal));
+        }
+        if let Some(player) = &mut self.rain_roof {
+            player.set_volume_db(fade_db(self.rain_roof_db, roof));
+        }
         // Closes evenly in octaves as the listener steps inside.
         let cutoff = OPEN_CUTOFF_HZ * (INDOOR_CUTOFF_HZ / OPEN_CUTOFF_HZ).powf(indoors);
         set_outdoor_cutoff(cutoff);
+    }
+
+    /// What keeps the rain off the listener: rays up, against the world.
+    fn cover_over(&self, listener: Vector3) -> Cover {
+        let Some(mut space) = self
+            .base()
+            .get_world_3d()
+            .and_then(|w| w.get_direct_space_state())
+        else {
+            return Cover::default();
+        };
+        let named = self
+            .metal_roofs
+            .iter_shared()
+            .any(|room| room.contains_point(listener));
+        let rays = COVER_RAYS.map(|side| {
+            let from = listener + side;
+            let query =
+                PhysicsRayQueryParameters3D::create_ex(from, from + Vector3::UP * ROOF_HEIGHT)
+                    .collision_mask(WORLD_LAYER)
+                    .done()?;
+            let hit = space.intersect_ray(&query);
+            let collider = hit.get("collider")?.try_to::<Gd<Node>>().ok();
+            let face = hit
+                .get("face_index")
+                .and_then(|f| f.try_to::<i32>().ok())
+                .unwrap_or(-1);
+            Some(named || surface_at(collider.as_ref(), face) == Surface::Metal)
+        });
+        Cover::of(&rays)
     }
 
     /// A looping sound on every prop that makes one, at the prop's middle.
@@ -375,19 +607,201 @@ impl Soundscape {
             player.set_name("PropSound");
             player.set_stream(&stream);
             player.set_bus(BUS);
-            player.set_volume_db(level_db);
             player.set_attenuation_model(AttenuationModel::INVERSE_SQUARE_DISTANCE);
             player.set_unit_size(3.0);
             player.set_max_distance(range);
             player.set_position(Vector3::UP * 0.6);
-            prop.add_child(&player);
-            let length = stream.get_length();
-            player
-                .play_ex()
-                .from_position(randf_range(0.0, length) as f32)
-                .done();
-            self.emitters.push(player);
+            self.add_loop(&mut prop, player, level_db, range);
         }
+    }
+
+    /// Puts a loop's player under the node it sounds from, silent until
+    /// `update_loops` gives it a voice.
+    fn add_loop(
+        &mut self,
+        place: &mut Gd<Node3D>,
+        mut player: Gd<AudioStreamPlayer3D>,
+        level_db: f32,
+        reach: f32,
+    ) {
+        player.set_volume_db(SILENT_DB);
+        place.add_child(&player);
+        self.loops.push(Loop {
+            player,
+            level_db,
+            reach,
+            wanted: false,
+            gain: 0.0,
+        });
+    }
+
+    /// Finds the map's `AmbientSound` nodes and makes ready what they play.
+    fn gather_placed(&mut self) {
+        let Some(root) = self.base().get_parent() else {
+            return;
+        };
+        let mut found = Vec::new();
+        collect_placed(&root, &mut found);
+        for place in found {
+            let (sound, level_db, reach, every) = {
+                let p = place.bind();
+                (p.sound.to_string(), p.level_db, p.reach, p.every)
+            };
+            if every.y > 0.0 {
+                let Some(stream) = audio::variations(&format!("{AMBIENCE_DIR}/{sound}"), 1.04)
+                else {
+                    godot_warn!("Soundscape: no takes of {sound}");
+                    continue;
+                };
+                // Anywhere in the first wait, so a match does not open on them all.
+                let next = randf_range(3.0, f64::from(every.y)) as f32;
+                self.sparse.push(Sparse {
+                    place,
+                    stream,
+                    next,
+                });
+            } else if let Some(stream) = looped(&sound) {
+                let mut player = AudioStreamPlayer3D::new_alloc();
+                player.set_name("Loop");
+                player.set_stream(&stream);
+                player.set_bus(BUS);
+                reach_to(&mut player, reach);
+                self.add_loop(&mut place.upcast(), player, level_db, reach);
+            }
+        }
+        if !self.sparse.is_empty() {
+            self.sparse_voices = (0..ONE_SHOT_VOICES)
+                .map(|i| self.positional(&format!("Placed{}", i + 1), 1))
+                .collect();
+        }
+    }
+
+    /// Gives the nearest loops the voices, and fades each toward where it
+    /// should be. A silent one does not play, so it costs nothing.
+    fn update_loops(&mut self, listener: Vector3, dt: f32) {
+        // A prop may have gone with its loop.
+        self.loops.retain(|l| l.player.is_instance_valid());
+        self.next_voices -= dt;
+        if self.next_voices <= 0.0 {
+            self.next_voices = VOICE_INTERVAL;
+            let nearness: Vec<Option<f32>> = self
+                .loops
+                .iter()
+                .map(|l| {
+                    let away = l.player.get_global_position().distance_to(listener);
+                    voice_claim(away, l.reach, l.wanted)
+                })
+                .collect();
+            for (l, wanted) in self.loops.iter_mut().zip(nearest(&nearness, LOOP_VOICES)) {
+                l.wanted = wanted;
+            }
+        }
+        for l in &mut self.loops {
+            let target = if l.wanted { 1.0 } else { 0.0 };
+            if l.gain == target {
+                continue;
+            }
+            if l.gain == 0.0 {
+                let length = l.player.get_stream().map_or(0.0, |s| s.get_length());
+                l.player.set_volume_db(SILENT_DB);
+                // Somewhere in the loop, so two of the same never run together.
+                l.player
+                    .play_ex()
+                    .from_position(randf_range(0.0, length) as f32)
+                    .done();
+            }
+            let step = dt / VOICE_FADE;
+            l.gain = (l.gain + (target - l.gain).clamp(-step, step)).clamp(0.0, 1.0);
+            if l.gain == 0.0 {
+                l.player.stop();
+            } else {
+                l.player.set_volume_db(fade_db(l.level_db, l.gain));
+            }
+        }
+    }
+
+    /// Plays the placed one-shots as they come due, one at a time.
+    fn update_sparse(&mut self, listener: Vector3, dt: f32) {
+        self.since_sparse += dt;
+        let mut due = None;
+        for (i, s) in self.sparse.iter_mut().enumerate() {
+            s.next -= dt;
+            if s.next <= 0.0 && due.is_none() {
+                due = Some(i);
+            }
+        }
+        let Some(index) = due.filter(|_| self.since_sparse >= ONE_SHOT_GAP) else {
+            return;
+        };
+        let sparse = &mut self.sparse[index];
+        if !sparse.place.is_instance_valid() {
+            self.sparse.remove(index);
+            return;
+        }
+        let (level_db, reach, every, scatter) = {
+            let p = sparse.place.bind();
+            (p.level_db, p.reach, p.every, p.scatter)
+        };
+        sparse.next = randf_range(f64::from(every.x), f64::from(every.y)) as f32;
+        let at = sparse.place.get_global_position()
+            + around(randf_range(0.0, f64::from(scatter)) as f32, 0.0);
+        if reach > 0.0 && at.distance_to(listener) >= reach {
+            return;
+        }
+        let Some(voice) = self.sparse_voices.iter_mut().find(|v| !v.is_playing()) else {
+            return;
+        };
+        reach_to(voice, reach);
+        voice.set_global_position(at);
+        voice.set_stream(&sparse.stream);
+        voice.set_volume_db(level_db);
+        voice.play();
+        self.since_sparse = 0.0;
+        self.placed_played += 1;
+    }
+}
+
+/// Lets a sound fade evenly with distance to nothing at `reach` metres, or (0)
+/// play at one level everywhere.
+fn reach_to(player: &mut Gd<AudioStreamPlayer3D>, reach: f32) {
+    player.set_attenuation_model(AttenuationModel::DISABLED);
+    player.set_max_distance(reach.max(0.0));
+    audio::no_distance_filter(player);
+}
+
+/// How strong a loop's claim to a voice is (less is stronger): its distance in
+/// shares of its reach, or None out of reach. One that already plays holds on
+/// to its voice a little.
+fn voice_claim(distance: f32, reach: f32, playing: bool) -> Option<f32> {
+    if reach > 0.0 && distance >= reach {
+        return None;
+    }
+    let share = if reach > 0.0 { distance / reach } else { 0.0 };
+    Some(if playing { share - KEEP_VOICE } else { share })
+}
+
+/// Which of the `claims` are among the `voices` strongest.
+fn nearest(claims: &[Option<f32>], voices: usize) -> Vec<bool> {
+    let mut order: Vec<(f32, usize)> = claims
+        .iter()
+        .enumerate()
+        .filter_map(|(i, claim)| claim.map(|c| (c, i)))
+        .collect();
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out = vec![false; claims.len()];
+    for (_, i) in order.into_iter().take(voices) {
+        out[i] = true;
+    }
+    out
+}
+
+/// The `AmbientSound` nodes under `node`.
+fn collect_placed(node: &Gd<Node>, out: &mut Vec<Gd<AmbientSound>>) {
+    if let Ok(place) = node.clone().try_cast::<AmbientSound>() {
+        out.push(place);
+    }
+    for child in node.get_children().iter_shared() {
+        collect_placed(&child, out);
     }
 }
 
@@ -475,6 +889,37 @@ mod tests {
         assert_eq!(fade_db(-14.0, 1.0), -14.0);
         assert_eq!(fade_db(-14.0, 0.0), SILENT_DB);
         assert!(fade_db(-14.0, 0.5) < -14.0 && fade_db(-14.0, 0.5) > -24.0);
+    }
+
+    #[test]
+    fn cover_is_shared_between_the_roofs_overhead() {
+        assert_eq!(Cover::of(&[None; 5]), Cover::default());
+        let edge = Cover::of(&[Some(true), Some(true), Some(false), None, None]);
+        assert_eq!((edge.metal, edge.roof), (0.4, 0.2));
+        let blended = Cover::default().toward(edge, 0.5);
+        assert_eq!((blended.metal, blended.roof), (0.2, 0.1));
+    }
+
+    #[test]
+    fn the_nearest_loops_get_the_voices() {
+        let claims = [Some(0.9), None, Some(0.1), Some(0.5)];
+        assert_eq!(nearest(&claims, 2), [false, false, true, true]);
+        assert_eq!(nearest(&claims, 8), [true, false, true, true]);
+        assert_eq!(nearest(&[], 2), [false; 0]);
+    }
+
+    #[test]
+    fn a_loop_out_of_reach_wants_no_voice() {
+        assert_eq!(voice_claim(15.0, 15.0, true), None);
+        assert_eq!(voice_claim(7.5, 15.0, false), Some(0.5));
+        assert_eq!(voice_claim(400.0, 0.0, false), Some(0.0));
+    }
+
+    #[test]
+    fn a_playing_loop_keeps_its_voice_from_one_barely_nearer() {
+        let kept = voice_claim(8.0, 16.0, true);
+        assert!(kept < voice_claim(7.2, 16.0, false));
+        assert!(kept > voice_claim(5.6, 16.0, false));
     }
 
     #[test]

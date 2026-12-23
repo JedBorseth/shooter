@@ -87,7 +87,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Maps and art
 
-- [ ] Breakwater art pass: set dressing and wear (decals, stains, litter drifts, signage) on the quay, rack, and tank farm; shoreline foam and the moored tanker's detail; pump house and drum store interiors; ambience (gulls, water, pumps); a grade in `godot/scripts/looks.gd`.
 - [ ] Picture fidelity: contact-hardening sun shadows, daytime volumetric light on High, moving clouds, and shadows from the first-person weapon and arms (in the sun's shadow map they would also throw a floating gun's shadow, since the local player has no body shadow).
 - [ ] Re-shoot the title backdrop (`godot/assets/ui/title_backdrop.jpg`): it still shows Slamcity, which was cut. `CAPTURE_PHASE=stills` in `godot/tests/capture_ui.gd` now shoots Breakwater and the Testing Area.
 - [ ] Heat haze from gunfire on High: priced at +0.4 ms in a firefight (a screen copy); waits for High headroom.

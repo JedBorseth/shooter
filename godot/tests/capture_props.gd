@@ -42,8 +42,10 @@ func _run() -> void:
 		var entry: Dictionary = props[prop_name]
 		var model := (load(entry["path"]) as PackedScene).instantiate() as Node3D
 		stage.add_child(model)
+		# A kit piece's origin can be above its foot (a deck, a crane's rail).
+		model.position.y = -_bounds(model).position.y
 		var size: Array = entry["size"]
-		var post := _scale_post(Vector3(-size[0] * 0.5 - 0.35, 0, 0))
+		var post := _scale_post(Vector3(_bounds(model).position.x - 0.35, 0, 0))
 		stage.add_child(post)
 		caption.text = (
 			"%s\n%.2f x %.2f x %.2f m, %d tris"

@@ -1,20 +1,23 @@
 """Breakwater's layout checks and the committed scene's freshness, for CI.
 
-Runs the checks in tools/breakwater_checks.py (collision the same on both
-halves turned half round, no clear line between the spawn yards, spawns out
-of the enemy's sight, no long open lines, safe spawns even with the enemy in
-our half), and checks that godot/scenes/breakwater.tscn was written from the
+Runs the checks in tools/breakwater_checks.py (no clear line between the
+spawn yards, spawns out of the enemy's sight, no long open lines, safe spawns
+even with the enemy in our half, both sides as far from every objective), and
+checks that godot/scenes/breakwater.tscn was written from the
 current layout (its layout_hash metadata), city.gltf from the current layout
-and models (city.hash), and the lightmap from that mesh (breakwater.bake.hash,
-written by tools/bake_lightmaps.sh). No dependencies:
+and models (city.hash), the rain's cover map from that mesh and the props
+(rain_map.tres, tools/bake_rain_cover.py), and the lightmap from that mesh
+(breakwater.bake.hash, written by tools/bake_lightmaps.sh). No dependencies:
 
     python -m unittest discover -s tools -p "test_breakwater_layout.py" -v
 """
 
+import math
 import re
 import unittest
 from pathlib import Path
 
+import bake_rain_cover as rain
 import breakwater_checks as checks
 import breakwater_layout as L
 
@@ -26,8 +29,12 @@ class LayoutTests(unittest.TestCase):
     def setUpClass(cls):
         L.build()
 
-    def test_collision_is_twinned(self):
-        checks.check_twin()
+    def test_the_sides_are_different_places(self):
+        """Turned half round, the map must not look like itself: the owner
+        asked for two sides that differ, balanced by timing alone."""
+        solid = [(x, z) for x in range(-40, 41, 2) for z in range(-36, 37, 2) if not checks.free((x + 0.5, 1.0, z + 0.5))]
+        twins = sum(not checks.free((-x - 0.5, 1.0, -z - 0.5)) for x, z in solid)
+        self.assertLess(twins / len(solid), 0.6)
 
     def test_spawn_yards_are_closed_to_each_other(self):
         self.assertGreater(checks.check_yards_closed(), 1000)
@@ -56,23 +63,22 @@ class LayoutTests(unittest.TestCase):
         """Arrivals, rotations, sites, power positions, and spawns, measured."""
         checks.check_competitive()
 
-    def test_zones_are_balanced(self):
-        """Each Hardpoint zone is its own twin or comes with its twin."""
-        centres = {(round(x, 3) + 0.0, round(z, 3) + 0.0) for _n, _l, (x, _y, z), _s in L.HARDPOINTS}
-        for name, _label, (x, _y, z), _size in L.HARDPOINTS:
-            self.assertIn((round(-x, 3) + 0.0, round(-z, 3) + 0.0), centres, name)
-
     def test_domination_flags_are_balanced(self):
+        """A and C lie as far from their teams' starts as each other, on
+        their own sides, and B between them."""
         flags = {label: (x, y, z, r) for _n, label, (x, y, z), r in L.DOM_FLAGS}
         self.assertEqual(sorted(flags), ["A", "B", "C"])
-        ax, ay, az, ar = flags["A"]
-        cx, cy, cz, cr = flags["C"]
-        self.assertEqual((round(-ax, 3), ay, round(-az, 3), ar), (round(cx, 3), cy, round(cz, 3), cr))
-        bx, _by, bz, _br = flags["B"]
-        self.assertEqual((bx, bz), (0.0, 0.0))
+        self.assertLess(flags["A"][0], -20.0)
+        self.assertGreater(flags["C"][0], 20.0)
+        self.assertLess(abs(flags["B"][0]), 3.0)
+        self.assertLess(abs(flags["B"][2]), 8.0)
+        self.assertEqual({r for *_at, r in flags.values()}, {3.0})
+        starts = {team: L.spawn_points(team)[0] for team in (0, 1)}
+        ways = [math.dist(starts[team], flags[label][:3]) for team, label in ((0, "A"), (1, "C"))]
+        self.assertLess(abs(ways[0] - ways[1]), 3.0)
 
     def test_flag_b_stands_in_the_open(self):
-        """B sits in the crossing under the deck: no collision at its feet."""
+        """B sits on the hard among the containers: no collision at its feet."""
         _n, _l, (x, y, z), _r = L.DOM_FLAGS[1]
         self.assertTrue(checks.free((x, y + 1.0, z)))
 
@@ -91,6 +97,11 @@ class LayoutTests(unittest.TestCase):
         self.assertTrue(checks.MESH_HASH.exists(), "no city.hash; run tools/build_breakwater_city.py in Blender")
         self.assertEqual(checks.MESH_HASH.read_text().strip(), checks.mesh_hash(),
                          "city.gltf is stale: rebuild it in Blender (tools/build_breakwater_city.py) and rebake")
+
+    def test_rain_cover_matches_mesh(self):
+        """What the rain finds under a roof, baked from the same mesh and props."""
+        self.assertEqual(rain.baked_hash(), rain.source_hash(),
+                         "the rain's cover map is stale: run tools/bake_rain_cover.py")
 
     def test_lightmap_matches_mesh(self):
         self.assertTrue(checks.BAKE_HASH.exists(), "no breakwater.bake.hash; run tools/bake_lightmaps.sh")

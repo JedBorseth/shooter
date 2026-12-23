@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/decal_lookdev.gd" id="1_stage"]
+[ext_resource type="Texture2D" path="res://assets/skies/breakwater_day.hdr" id="2_sky"]
+
+[sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
+panorama = ExtResource("2_sky")
+energy_multiplier = 1.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+radiance_size = 2
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+sky_rotation = Vector3(0, 0.628, 0)
+ambient_light_source = 3
+ambient_light_sky_contribution = 1.0
+ambient_light_energy = 0.9
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_white = 6.0
+tonemap_exposure = 0.92
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.7
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.03
+glow_hdr_threshold = 1.25
+glow_blend_mode = 1
+fog_enabled = true
+fog_light_color = Color(0.74, 0.82, 0.9, 1)
+fog_light_energy = 0.9
+fog_sun_scatter = 0.08
+fog_density = 0.0022
+fog_aerial_perspective = 0.55
+fog_sky_affect = 0.1
+adjustment_enabled = true
+adjustment_contrast = 1.07
+adjustment_saturation = 1.08
+
+[node name="DecalLookdev" type="Node3D"]
+script = ExtResource("1_stage")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.75, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 2.1
+light_indirect_energy = 1.9
+shadow_enabled = true
+shadow_blur = 1.2
+directional_shadow_max_distance = 75.0

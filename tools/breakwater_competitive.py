@@ -5,7 +5,7 @@
     python3 tools/breakwater_competitive.py --json out.json # and its numbers
 
 Walks a 0.25 m grid over every floor of the map (roads, rooms, upper floors,
-the rack's deck) with the player's body and step height, on foot only (no
+the trawler's deck, the sunken dock) with the player's body and step height, on foot only (no
 mantles, slides, or jumps, which cut every route a little), at the sprint
 speed of rust/sim/src/movement.rs. It prints:
 
@@ -102,7 +102,7 @@ class Grid:
         for k, column in enumerate(tops):
             floors = []
             for y in sorted(set(round(t, 3) for t in column)):
-                if y < -0.01 or y > 6.5:
+                if y < L.DOCK - 0.4 or y > 6.5:
                     continue
                 if any(a < y + HEADROOM and b > y + STEP for a, b in solids[k]):
                     continue
@@ -248,13 +248,9 @@ def zone_nodes(grid, centre, size):
             and abs(p[1] - cy) <= sy / 2 + 1e-6]
 
 
-def start_spawns(grid, m, count=4):
+def start_spawns(grid, team, count=4):
     """The first `count` start spawns of a side: a 4v4's team."""
-    out = []
-    for x, y, z in L.spawn_points()[:count]:
-        tx, tz = L.tp(x, z, m)
-        out.append(grid.node(tx, y, tz))
-    return out
+    return [grid.node(*p) for p in L.spawn_points(team)[:count]]
 
 
 def arrival(dist, nodes):
@@ -263,7 +259,7 @@ def arrival(dist, nodes):
 
 def side_walks(grid):
     """Per side, the walk from its start spawns (the first man there)."""
-    return [grid.walk(start_spawns(grid, m)) for m in (False, True)]
+    return [grid.walk(start_spawns(grid, team)) for team in (0, 1)]
 
 
 def ways_in(grid, nodes, reach=6.0):
@@ -342,23 +338,22 @@ def objectives():
 
 # Raised floors a player can hold: name, floor height, and the rectangle.
 PERCHES = [
-    ("control house, over the road", L.UPPER, (-32.6, -21.4, -11.8, -2.4)),
-    ("control house, over the quay", L.UPPER, (-32.6, -21.4, -26.6, -12.2)),
-    ("workshop roof deck", L.ROOF_DECK, (-32.6, -21.4, 10.6, 20.6)),
-    ("rack deck", L.DECK, (-8.0, 0.0, -1.0, 6.0)),
-    ("loading-arm berth", 1.2, (-29.9, -24.1, -35.9, -33.1)),
+    ("harbour office, over the dock", L.UPPER, (-9.6, 9.6, -21.0, -15.4)),
+    ("harbour office, over the pier head", L.UPPER, (-0.6, 9.6, -27.6, -21.2)),
+    ("net loft, over Market Lane", L.UPPER, (-32.6, -15.4, -1.6, 9.2)),
+    ("net loft, over Harbour Street", L.UPPER, (-31.0, -15.4, 9.6, 18.6)),
+    ("boat shed gallery", L.GALLERY, (15.5, 33.6, 3.4, 5.6)),
+    ("trawler deck", L.TRAWLER, (-4.0, 4.0, -12.0, 3.0)),
+    ("cold store platform", L.PLATFORM, (20.5, 30.0, -26.6, -24.0)),
 ]
 
 
 def perches(grid):
-    """For each power position and its twin: the share of each objective's
-    floor it can see, and the separate ways into it on foot (another room on
-    its floor counts)."""
+    """For each power position: the share of each objective's floor it can see,
+    and the separate ways into it on foot (another room on its floor counts)."""
     out = []
     targets = {k: thin(grid, zone_nodes(grid, *v)) for k, v in objectives().items()}
-    places = [(f"{side}'s {name}", y, rect if side == "Blue" else (-rect[1], -rect[0], -rect[3], -rect[2]))
-              for side in ("Blue", "Red") for name, y, rect in PERCHES]
-    for name, floor_y, (x0, x1, z0, z1) in places:
+    for name, floor_y, (x0, x1, z0, z1) in PERCHES:
         nodes = [i for i in range(len(grid.nodes))
                  if grid.floor[i] and (p := grid.feet(i)) and x0 <= p[0] <= x1 and z0 <= p[2] <= z1 and abs(p[1] - floor_y) < 0.4]
         spots = thin(grid, nodes, 0.75)
@@ -384,7 +379,7 @@ def head_glitches(grid):
             x0, x1 = min(p[0] for p in geo), max(p[0] for p in geo)
             y0, y1 = min(p[1] for p in geo), max(p[1] for p in geo)
             z0, z1 = min(p[2] for p in geo), max(p[2] for p in geo)
-        if x1 - x0 > 12 or z1 - z0 > 12 or max(x1 - x0, z1 - z0) < 0.6 or (x0 + x1) > 1e-6:
+        if x1 - x0 > 12 or z1 - z0 > 12 or max(x1 - x0, z1 - z0) < 0.6:
             continue
         cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
         seen = set()
@@ -416,13 +411,9 @@ NEAR_ENOUGH, FAR_SIDE, ENEMY_FLAG, NO_FLAG = 30.0, 10.0, 20.0, 60.0
 
 def areas():
     """[(name, side, points)] in the scene's order: Blue's (side 0), then
-    their twins; points are feet positions."""
-    out = []
-    for side, word in ((0, "west"), (1, "east")):
-        for name, points in L.SPAWN_AREAS.items():
-            out.append((f"{word} {name}", side,
-                        [(tx, L.STREET, tz) for x, z, _ in points for tx, tz in [L.tp(x, z, bool(side))]]))
-    return out
+    Red's; points are feet positions."""
+    return [(f"{word} {name}", side, [(x, L.STREET, z) for x, z, _ in points])
+            for side, word in enumerate(L.SIDES) for name, points in L.SPAWN_AREAS[word].items()]
 
 
 def _middle(points):
@@ -527,7 +518,7 @@ def report(m):
     for p in m["perches"]:
         sees = ", ".join(f"{k} {v:.0%}" for k, v in p["sees"].items()) or "no objective"
         print(f"  {p['name']:<36} {p['floor']:4.0f} m2, {p['ways']} ways in; sees {sees}")
-    print("Head-glitches onto an objective (Blue's half)")
+    print("Head-glitches onto an objective")
     for g in m["head_glitches"]:
         print(f"  {g['at']} {g['height']:.2f} m: {', '.join(g['sees'])}")
     print("Hardpoint spawns: area, walk back to the hill, points a player on the hill can see")
