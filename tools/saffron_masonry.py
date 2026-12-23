@@ -111,17 +111,53 @@ class Sheet:
 
 
 # --- Openings -----------------------------------------------------------------------------
+def arch_curve(kind, w, h, n=18):
+    """The edge of an opening `w` wide and `h` high at the crown, from its left
+    springing over to its right: [(x, y), ...]. The same curves as the models'
+    (tools/saffron_arch.py `arch_curve`), which needs Blender: a model of that
+    kind and size drops into the hole. A horseshoe swells past its jambs."""
+    hw = w / 2
+    if kind == "round":
+        return [(-math.cos(PI * i / n) * hw, h - hw + math.sin(PI * i / n) * hw) for i in range(n + 1)]
+    bulge = 1.13 if kind.startswith("horseshoe") else 1.0
+    e = {"pointed": 0.26, "horseshoe": 0.0, "horseshoe_pointed": 0.12}[kind] * w
+    rad = hw * bulge + e
+    yc = h - math.sqrt(max(1e-9, rad * rad - e * e))
+    low = math.acos(max(-1.0, min(1.0, (hw + e) / rad)))
+    top = math.acos(e / rad)
+    left = []
+    for i in range(n // 2 + 1):
+        a = -low + (top + low) * i / (n // 2)
+        left.append((e - math.cos(a) * rad, yc + math.sin(a) * rad))
+    return left + [(-x, y) for x, y in reversed(left[:-1])]
+
+
 class Hole:
     """An opening in a wall, a0..a1 along it and y0..y1 up it. `open` ones go
     through (doors, windows you fight through); the rest are recesses `depth`
     deep with a back in the look `back`. `arch`: 0 for a flat head, else the
     rise of the arch over its springing, in metres (half the width for a round
-    one)."""
+    one); or `kind`, one of `arch_curve`'s, which sets the rise itself. `raw`:
+    cut the hole only, for a model that brings its own reveal."""
 
-    def __init__(self, a0, a1, y0, y1, open=True, arch=0.0, depth=0.22, back="v_dark", reveal=None, tag=""):
+    def __init__(self, a0, a1, y0, y1, open=True, arch=0.0, depth=0.22, back="v_dark", reveal=None, tag="", kind=None,
+                 raw=False):
         self.a0, self.a1, self.y0, self.y1 = a0, a1, y0, y1
         self.open, self.depth, self.back, self.reveal, self.tag = open, depth, back, reveal, tag
+        self.kind, self.raw = None, raw
         self.arch = min(arch, (a1 - a0) / 2 * 1.35, y1 - y0 - 0.05) if arch else 0.0
+        self.shape(kind)
+
+    def shape(self, kind):
+        """Give the hole one of `arch_curve`'s heads, keeping its size."""
+        if kind and kind != "flat":
+            self.kind = kind
+            self.arch = self.y1 - self.y0 - arch_curve(kind, self.a1 - self.a0, self.y1 - self.y0)[0][1]
+
+    @property
+    def swell(self):
+        """How far the head is wider than the jambs, a side."""
+        return -min(p[0] - self.a0 for p in self.curve(20)) if self.kind and self.kind.startswith("horseshoe") else 0.0
 
     @property
     def spring(self):
@@ -133,6 +169,9 @@ class Hole:
 
     def curve(self, n=10):
         """The arch from the left springing to the right, as (a, y)."""
+        if self.kind:
+            n = max(n, 14)
+            return [(self.mid + x, self.y0 + y) for x, y in arch_curve(self.kind, self.a1 - self.a0, self.y1 - self.y0, n - n % 2)]
         r = (self.a1 - self.a0) / 2
         out = []
         for i in range(n + 1):
@@ -265,6 +304,8 @@ class Wall:
         """One face of the wall with its openings cut out."""
         a_marks = [m for h in holes for m in (h.a0, h.a1)] + [h.mid for h in holes if h.arch]
         y_marks = [m for h in holes for m in (h.y0, h.spring, h.y1)]
+        swells = {id(h): h.swell for h in holes}
+        a_marks += [m for h in holes if swells[id(h)] for m in (h.a0 - swells[id(h)], h.a1 + swells[id(h)])]
         a_marks += [m for h in hidden for m in h[:2]]
         y_marks += [m for h in hidden for m in h[2:]]
         aa = _cuts(a0, a1, a_marks, step)
@@ -278,7 +319,8 @@ class Wall:
             for j in range(len(yy) - 1):
                 p, q, r, s = aa[i], aa[i + 1], yy[j], yy[j + 1]
                 am, ym = (p + q) / 2, (r + s) / 2
-                if any(h.a0 < am < h.a1 and h.y0 < ym < h.y1 for h in holes):
+                if any(h.a0 - (swells[id(h)] if ym > h.spring else 0.0) < am < h.a1 + (swells[id(h)] if ym > h.spring else 0.0)
+                       and h.y0 < ym < h.y1 for h in holes):
                     continue
                 if any(h[0] < am < h[1] and h[2] < ym < h[3] for h in hidden):
                     continue
@@ -289,10 +331,15 @@ class Wall:
                 continue
             curve = h.curve()
             half = len(curve) // 2
-            for pts, corner in ((curve[:half + 1], h.a0), (curve[half:], h.a1)):
+            sw = swells[id(h)]
+            for pts, corner in ((curve[:half + 1], h.a0 - sw), (curve[half:], h.a1 + sw)):
                 c = self.p(corner, h.y1, d)
+                wide = max(pts, key=lambda q: abs(q[0] - h.mid))[1]  # under the swell, from the corner at the springing
                 for (pa, py), (qa, qy) in zip(pts, pts[1:]):
-                    sheet.face([c, self.p(pa, py, d), self.p(qa, qy, d)], normal)
+                    low = sw and (py + qy) / 2 < wide
+                    sheet.face([self.p(corner, h.spring, d) if low else c, self.p(pa, py, d), self.p(qa, qy, d)], normal)
+                if sw:  # up the side, past the swell's widest point
+                    sheet.face([c, self.p(corner, h.spring, d), self.p(corner, wide, d)], normal)
                 # The jamb between the springing and the head shares the wall's cut.
 
     def _reveal(self, sheet, h, d0, d1, sill):
@@ -327,6 +374,8 @@ class Wall:
                    (self.y0 + 0.3, self.y0 + 0.9, self.y1 - 0.7), hidden=self.hidden)
         # Openings: reveals, and the backs of the blind ones.
         for h in self.holes:
+            if h.raw:
+                continue
             deep = self.thick if h.open else h.depth
             target = out
             if h.reveal:
@@ -421,6 +470,8 @@ class Wall:
                 r = (h.a1 - h.a0) / 2
                 for f in (0.12, 0.4):  # the shoulders' width, as a share of half the opening
                     y = h.spring + h.arch * math.sqrt(max(0.0, 1.0 - (1.0 - f) ** 2))
+                    if h.kind:
+                        y = max(q for a, q in h.curve(24) if a <= h.a0 + r * f + 1e-6)
                     for a, b in ((h.a0, h.a0 + r * f), (h.a1 - r * f, h.a1)):
                         self.box(a, b, y, h.y1, 0.0, self.thick, None, self.surface)
 
@@ -595,17 +646,19 @@ def cornice(axis, a0, a1, y, face, out, look="stone_pale", size=1.0, returns=(0.
         band(axis, a0, a1, y + dy0 * size, y + dy1 * size, face, out, proj * size, look, returns=r)
 
 
-def arch_trim(axis, hole, face, out, look="stone_pale", width=0.22, proj=0.05, foot=None, key=True, detail=False):
+def arch_trim(axis, hole, face, out, look="stone_pale", width=0.22, proj=0.05, foot=None, key=True, detail=False, pair=None):
     """Voussoirs round an arched opening (or a surround on a flat one), and
-    its jambs down to `foot`."""
+    its jambs down to `foot`. `pair`: a second stone that alternates with the
+    first (ablaq)."""
     base = hole.y0 if foot is None else foot
+    looks = (look, pair or look)
 
     def pt(a, y, d):
         return (a, y, face + out * d) if axis == "x" else (face + out * d, y, a)
 
-    def block(quad, d):
+    def block(quad, d, k=0):
         pts = [pt(a, y, e) for a, y in quad for e in (-0.02, d)]
-        PARTS.append({"kind": "hull", "look": look, "points": pts, **({"detail": True} if detail else {})})
+        PARTS.append({"kind": "hull", "look": looks[k % 2], "points": pts, **({"detail": True} if detail else {})})
 
     rows = max(1, round((hole.spring - base) / 0.42))
     for s, a in ((-1, hole.a0), (1, hole.a1)):
@@ -613,22 +666,42 @@ def arch_trim(axis, hole, face, out, look="stone_pale", width=0.22, proj=0.05, f
             y0 = base + (hole.spring - base) * i / rows + 0.004
             y1 = base + (hole.spring - base) * (i + 1) / rows - 0.004
             w = width * (1.0 if i % 2 else 1.28)
-            block([(a, y0), (a + s * w, y0), (a + s * w, y1), (a, y1)], proj)
+            block([(a, y0), (a + s * w, y0), (a + s * w, y1), (a, y1)], proj, i)
     if hole.arch:
-        n = 9 if hole.a1 - hole.a0 > 1.2 else 7
-        curve = hole.curve(n)
-        grown = Hole(hole.a0 - width, hole.a1 + width, hole.y0, hole.y1 + width, arch=1.0)
-        grown.arch = hole.arch + width
-        outer = grown.curve(n)
+        fine = hole.curve(36)
+        length = [0.0]
+        for p, q in zip(fine, fine[1:]):
+            length.append(length[-1] + math.dist(p, q))
+        n = max(5, round(length[-1] / 0.36))
+        n += 1 - n % 2
+
+        def at(t):
+            t *= length[-1]
+            k = max(0, min(len(fine) - 2, next((i for i, v in enumerate(length[1:]) if v >= t), len(fine) - 2)))
+            f = (t - length[k]) / max(length[k + 1] - length[k], 1e-9)
+            (pa, py), (qa, qy) = fine[k], fine[k + 1]
+            return pa + (qa - pa) * f, py + (qy - py) * f
+
+        def outward(t):
+            """Square to the curve, so the joints fan out."""
+            if abs(t - 0.5) < 1e-6:
+                return 0.0, 1.0
+            (pa, py), (qa, qy) = at(max(0.0, t - 0.02)), at(min(1.0, t + 0.02))
+            k = math.dist((pa, py), (qa, qy)) or 1.0
+            return -(qy - py) / k, (qa - pa) / k
+
+        gap = 0.012 / max(length[-1] / n, 0.05) / n / 2
         for i in range(n):
-            (pa, py), (qa, qy) = curve[i], curve[i + 1]
-            (ra, ry), (sa, sy) = outer[i], outer[i + 1]
-            shrink = 0.012
-            u = [pa + (qa - pa) * shrink * 4, py + (qy - py) * shrink * 4]
-            v = [qa - (qa - pa) * shrink * 4, qy - (qy - py) * shrink * 4]
-            lift = 1.35 if key and i == n // 2 else 1.0
-            block([tuple(u), tuple(v), (sa, hole.spring + (sy - hole.spring) * (1.04 if lift > 1 else 1.0)),
-                   (ra, hole.spring + (ry - hole.spring) * (1.04 if lift > 1 else 1.0))], proj * lift)
+            t0, t1 = i / n + gap, (i + 1) / n - gap
+            crown = key and i == n // 2
+            w = width * (1.22 if crown else 1.0)
+            quad = [at(t0), at(t1)]
+            if crown:
+                quad.insert(1, at(0.5))
+            for t in (t1, t0):
+                (a, y), (na, ny) = at(t), outward(t)
+                quad.append((a + na * w, y + ny * w))
+            block(quad, proj * (1.35 if crown else 1.0), i + (rows if rows % 2 else rows + 1))
     else:
         block([(hole.a0 - width * 1.3, hole.y1), (hole.a1 + width * 1.3, hole.y1),
                (hole.a1 + width * 1.3, hole.y1 + width * 1.05), (hole.a0 - width * 1.3, hole.y1 + width * 1.05)],

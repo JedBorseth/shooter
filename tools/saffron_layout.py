@@ -36,7 +36,7 @@ import saffron_masonry as S
 from saffron_facades import Building
 from saffron_masonry import door, slab, steps, wall, window
 from slamcity_layout import (  # noqa: F401  (the generators read these lists from here)
-    COLLIDERS, DECALS, EFFECTS, LIGHTS, PARTS, PLACED, PROPS, SIGHT, clip, deco, solid)
+    COLLIDERS, DECALS, EFFECTS, LIGHTS, PARTS, PLACED, PROPS, SIGHT, clip, deco, place, solid)
 
 PI = math.pi
 STREET, WALK, UPPER = S.STREET, S.WALK, 3.8
@@ -147,6 +147,9 @@ def sill(axis, h, face, out, y=WALK, look="stone_worn", thick=T):
         solid(t0, t1, STREET - 0.2, y, h.a0, h.a1, look, bevel=0.03, sight=False)
 
 
+STONES = {"plain": None, "pale": None, "mixed": "stone", "ablaq": "stone_rose"}
+
+
 def dress_openings(b, trims=True):
     """Stone round every real opening, and a step in every ground-floor door."""
     for side, holes in b.open.items():
@@ -159,7 +162,7 @@ def dress_openings(b, trims=True):
                 if h.y0 > 0.3 and not h.arch:
                     F.surround(b.walls[side], h, look)
                 else:
-                    S.arch_trim(axis, h, b.face(side), out, look, 0.24 if h.a1 - h.a0 > 1.6 else 0.18, 0.06)
+                    S.arch_trim(axis, h, b.face(side), out, look, 0.26 if h.a1 - h.a0 > 1.6 else 0.2, 0.05, pair=STONES[b.stones])
 
 
 def partition(axis, a0, a1, face, y0, y1, holes=(), look="pl_chalk", thick=0.3, seed=0, out=1):
@@ -231,7 +234,7 @@ def hotel():
     b = Building(
         "hotel", *HOTEL, 8.3, "pl_rose", ceil=7.05, inner="pl_mint", seed=11, wood="tb_turquoise", trim="stone_pale",
         dado="pl_terracotta", roof_y=7.4, bay=2.6, upper=("shutter", "ajar", "shutter"), ground=("grille", "shutter"),
-        storeys=[up], open={
+        storeys=[up], shape="horseshoe_pointed", stones="ablaq", quoins="pale", vigas=False, crown="step", open={
             "N": [door(-29, -27, 2.7, 0.9), window(-27.9, -26.8, up + 0.95, up + 2.5, tag="up"),
                   window(-24.2, -22.9, up + 0.95, up + 2.5, tag="up")],
             "S": [door(-31, -29, 2.7, 0.9), window(-25.5, -22.4, 1.05, 2.5, tag="mantle"),
@@ -266,7 +269,7 @@ def tailors():
     x0, x1, z0, z1 = TAILORS
     b = Building(
         "tailors", x0, x1, z0, z1, 5.1, "pl_saffron", ceil=3.9, inner="pl_chalk", seed=31, wood="tb_deepblue",
-        faces="NW", ground=("shop", "door", "shutter"), storeys=[], roof=False, bay=3.2,
+        faces="NW", ground=("shop", "door", "shutter"), storeys=[], roof=False, bay=3.2, shape="pointed", stones="mixed", vigas=True,
         open={"N": [door(-6, -4, 2.8, 0.95), door(5, 7, 2.8, 0.95)],
               "W": [door(-18, -16, 2.7, 0.9)]})
     # The east end is cut back for cinema street: two short fronts and a step.
@@ -295,9 +298,100 @@ def tailors():
 
 
 def clock_tower():
-    x0, x1, z0, z1 = 9.5, 12.7, -20.8, -17.6
-    Building("clock tower", x0, x1, z0, z1, 14.6, "pl_chalk", seed=41, base=4.2, wood="tb_deepblue", ground=(), upper=(),
-             storeys=[7.6, 11.0], damage=0.35, trim="stone_rose", roof_y=13.9)
+    """The town's clock, on the tailors' solid east end: seen from both spawns."""
+    place("saf_clock_tower", 11.1, 1.4, -19.2, w=2.6, h=13.5, look="pl_sand", chunk="cn")
+    # The town's one big dome roofs the merchants' hall: it sits on
+    # the tailors' roof, north of the courtyard, on a plain square base.
+    x, z, half = -1.4, -16.6, 2.75
+    for axis, face, out in (("x", z + half, 1), ("x", z - half, -1), ("z", x + half, 1), ("z", x - half, -1)):
+        c = x if axis == "x" else z
+        ns = axis == "x"
+        w = wall(axis, c - half + (0.0 if ns else 0.3), c + half - (0.0 if ns else 0.3), 4.2, 6.5, face, out, "pl_chalk", 0.3,
+                 [F.raw(c, 1.0, 4.8, 1.2, "pointed")], seed=43, rough=0.0, damage=0.35, caps=(ns, ns), collide=False)
+        F.stand(w, "saf_window", c, 4.8, w=1.0, h=1.2, kind="pointed", look="pl_chalk", state="none", grille="lattice", seed=44)
+        S.band(axis, c - half, c + half, 6.32, 6.5, face, out, 0.08, "stone_pale", returns=(0.08 * ns, 0.08 * ns))
+    S.sheet_floor(x - half, x + half, z - half, z + half, 6.5, "pl_chalk", seed=43, step=1.4)
+    place("saf_tiled_dome", x, 6.48, z, rad=2.3, tall=2.9, drum=1.2, seed=5, chunk="cn")
+
+
+def lining(axis, a0, a1, y0, y1, face, out, look, thick, bays, holes=(), seed=0, damage=0.25, dado=None):
+    """A thin wall over a blank one, so doors, windows, and niches can stand in
+    it: `bays` are (centre, floor, model or "niche", width, height, params)."""
+    raw, stood = [], []
+    for c, y, model, w, h, params in bays:
+        kind = params.get("kind", "flat")
+        if model == "niche":
+            raw.append(S.blind(c - w / 2, c + w / 2, y, y + h, kind=kind, depth=thick - 0.03, back=params.get("back", "zellige")))
+            stood.append(None)
+        else:
+            raw.append(F.raw(c, w, y, h, kind))
+            stood.append((model, c, y, {"w": w, "h": h, "depth": thick, "look": look, **params}))
+    w = wall(axis, a0, a1, y0, y1, face, out, look, thick, [*holes, *raw], seed=seed, rough=0.0, damage=damage,
+             caps=(False, False), ends=(True, True))
+    for hole, item in zip(raw, stood):
+        if item:
+            F.stand(w, item[0], item[1], item[2], **item[3])
+        else:
+            S.arch_trim(axis, hole, face, out, "stone_pale", 0.2, 0.035, pair="stone_rose", detail=True)
+            if hole.y0 > y0 + 0.05:
+                w.box(hole.a0 - 0.2, hole.a1 + 0.2, hole.y0 - 0.1, hole.y0, -0.06, 0.05, "stone_pale", sight=False, bevel=0.015)
+    if dado:
+        gaps = [(h.a0 - 0.22, h.a1 + 0.22) for h in w.holes if h.y0 < y0 + 1.1]
+        S.band(axis, a0, a1, y0, y0 + 1.1, face, out, 0.012, dado, gaps, 0.004)
+        S.band(axis, a0, a1, y0 + 1.1, y0 + 1.17, face, out, 0.03, "stone_pale", gaps, 0.01)
+    return w
+
+
+def portal(x, z, out, w, h):
+    """The caravanserai's great gate, standing proud of its wall."""
+    depth, half, inner = 0.8, 2.8, w / 2 + 0.55
+    place("saf_gate_portal", x + out * depth, STREET, z, out * PI / 2, w=w, h=h, total_w=2 * half, total_h=7.25, depth=depth,
+          wall=T, seed=int(x))
+    for s in (-1, 1):
+        a, b = sorted((z + s * inner, z + s * half))
+        clip(min(x, x + out * depth), max(x, x + out * depth), STREET, 7.2, a, b)
+    clip(min(x, x + out * depth), max(x, x + out * depth), h + 0.3, 7.2, z - inner, z + inner)
+
+
+def court_linings():
+    """What the courtyard's walls are made of: the merchants' doors under the
+    galleries, windows over them, and tiled niches on the open sides."""
+    up = UPPER
+    arch = "horseshoe_pointed"
+
+    def merchants(face, out, a0, a1, doors, windows, upper, holes, seed):
+        lining("z", a0, a1, STREET, up - 0.3, face, out, "pl_ochre", 0.16,
+               [(c, STREET, "saf_door", 1.2, 2.4, {"kind": arch, "style": ("studded", "plank", "panel")[k % 3], "stones": "ablaq",
+                                                   "color": ("tb_turquoise", "tb_blue", "tb_walnut")[(k + seed) % 3], "seed": seed + k})
+                for k, c in enumerate(doors)], holes[0], seed=seed, dado="pl_terracotta")
+        lining("z", *upper, up, 6.95, face, out, "pl_saffron", 0.16,
+               [(c, up, "saf_door", 1.1, 2.2, {"kind": "flat", "style": "panel", "surround": "timber",
+                                               "color": ("tb_blue", "tb_turquoise")[k % 2], "seed": seed + 10 + k})
+                for k, c in enumerate(windows[0])] +
+               [(c, up + 0.95, "saf_window", 0.95, 1.3, {"kind": arch, "state": ("closed", "ajar")[k % 2], "color": "tb_turquoise",
+                                                         "seed": seed + 20 + k}) for k, c in enumerate(windows[1])],
+               holes[1], seed=seed + 1, dado="pl_blue")
+
+    merchants(-10.34, 1, -11.5, 8.9, (-4.6, -1.6, 1.4, 7.2), ((-9.0, -3.4, 2.2), (-6.2, -0.6, 4.6)), (-11.5, 8.9),
+              ([door(-9.5, -6.8, 3.4, kind=arch), door(3, 5, 2.8, kind=arch)],
+               [window(6.6, 7.8, up + 1.0, up + 2.3, kind=arch)]), 501)
+    merchants(10.34, -1, -9.9, 10.5, (-7.6, -1.6, 1.2, 9.6), ((-5.4, 0.6, 6.4), (-2.6, 3.4, 9.0)), (-9.9, 10.5),
+              ([door(5.6, 8.3, 3.4, kind=arch), door(-5.5, -3.5, 2.8, kind=arch)],
+               [window(-8.6, -7.4, up + 1.0, up + 2.3, kind=arch)]), 531)
+    # North, beside the way through to the tailors; south, beside the gate.
+    niche = {"kind": arch}
+    lining("x", -6.9, 0.35, STREET, 7.2, -11.2, 1, "pl_ochre", 0.3,
+           [(c, 0.55, "niche", 1.5, 2.5, niche) for c in (-5.6, -3.3, -1.0)] +
+           [(c, up + 1.0, "saf_window", 1.0, 1.55, {"kind": arch, "stones": "ablaq", "color": "tb_walnut", "seed": 560 + k,
+                                                    "state": ("closed", "open", "ajar")[k]}) for k, c in enumerate((-5.6, -3.3, -1.0))],
+           seed=57)
+    lining("x", 0.6, 6.9, STREET, 7.2, 10.2, -1, "pl_ochre", 0.3,
+           [(c, 0.55, "niche", 1.5, 2.5, niche) for c in (2.0, 5.4)] +
+           [(c, up + 1.0, "saf_window", 1.0, 1.55, {"kind": arch, "stones": "ablaq", "color": "tb_walnut", "seed": 570 + k,
+                                                    "state": ("ajar", "closed")[k]}) for k, c in enumerate((2.0, 5.4))], seed=58)
+    for a0, a1, z, out in ((-6.9, 0.35, -11.2, 1), (0.6, 6.9, 10.2, -1)):
+        S.band("x", a0, a1, up - 0.16, up + 0.02, z, out, 0.1, "stone_pale", bevel=0.02)
+        S.cornice("x", a0, a1, 6.9, z, out, "stone_pale")
 
 
 def caravanserai():
@@ -306,10 +400,11 @@ def caravanserai():
     b = Building(
         "caravanserai", x0, x1, z0, z1, 7.7, "ashlar", ceil=7.7, inner="pl_ochre", seed=51, wood="tb_walnut", faces="WES",
         trim="stone_pale", ground=("grille", "vent", "none"), upper=("grille", "vent"), storeys=[up], roof=False, bay=2.9,
-        damage=0.4, rough=0.14, open={
-            "W": [door(-9.5, -6.8, 3.4, 1.5, tag="court gate"), door(3, 5, 2.8, 1.0, tag="court"),
+        damage=0.4, rough=0.14, shape="horseshoe_pointed", stones="ablaq", quoins="pale", vigas=False, under="fieldstone",
+        surrounds=("stone",), open={
+            "W": [door(-9.5, -6.8, 3.4, 1.5, tag="court gate bare"), door(3, 5, 2.8, 1.0, tag="court"),
                   window(6.6, 7.8, up + 1.0, up + 2.3, 0.45, tag="up")],
-            "E": [door(5.6, 8.3, 3.4, 1.5, tag="court gate"), door(-5.5, -3.5, 2.8, 1.0, tag="court"),
+            "E": [door(5.6, 8.3, 3.4, 1.5, tag="court gate bare"), door(-5.5, -3.5, 2.8, 1.0, tag="court"),
                   window(-8.6, -7.4, up + 1.0, up + 2.3, 0.45, tag="up")],
             "S": [door(-3, 0, 3.4, 1.5, tag="court gate")]})
 
@@ -319,7 +414,7 @@ def caravanserai():
         north = wall("x", x0, x1, STREET, 7.7, -11.5, 1, "pl_ochre", 1.0, [gate], inner="pl_chalk", inner_span=(-9.0, 9.0),
                      inner_top=3.9, seed=52, damage=0.4, rough=0.14, back=True, caps=(False, False))
         north.gate = gate
-        S.arch_trim("x", gate, -11.5, 1, "stone_pale", 0.24, 0.05)
+        S.arch_trim("x", gate, -11.5, 1, "stone_pale", 0.26, 0.05, pair="stone_rose")
         sill("x", gate, -11.5, 1, thick=1.0)
         a, c, d, e = x0 + T, x1 - T, -11.5, z1 - T
         # Out to the outside faces, so the paving runs on through the gates.
@@ -341,7 +436,7 @@ def caravanserai():
                           damage=0.3, rough=0.0, caps=(False, False), ends=(True, True), top=False)
             arcade.arches = arches
             for h in arches:
-                S.arch_trim("z", h, inner, -side, "stone_pale", 0.2, 0.03, key=True)
+                S.arch_trim("z", h, inner, -side, "stone_pale", 0.24, 0.035, pair="stone_rose")
             S.band("z", run[0], run[1], up - 0.16, up + 0.02, inner, -side, 0.1, "stone_pale", bevel=0.02)
             edge = inner + side * 0.12
             if side < 0:
@@ -358,6 +453,9 @@ def caravanserai():
                 deco(edge - 0.08, edge + 0.08, up, 6.25, z - 0.08, z + 0.08, "tb_dark", bevel=0.02)
             gallery_roof(side, lo, hi, d, e)
         well_house()
+        court_linings()
+        portal(x0, -8.15, -1, 2.7, 3.4)
+        portal(x1, 6.95, 1, 2.7, 3.4)
     return b, inside
 
 
@@ -407,7 +505,7 @@ def spice():
     x0, x1, z0, z1 = SPICE
     b = Building(
         "spice", *SPICE, 5.4, "pl_terracotta", ceil=4.0, inner="pl_ochre", seed=61, wood="tb_green", faces="WES",
-        ground=("shop", "door", "shutter"), storeys=[], bay=3.0, trim="stone_pale",
+        ground=("shop", "door", "shutter"), storeys=[], bay=3.0, trim="stone_pale", shape="horseshoe_pointed", stones="ablaq", vigas=True,
         open={"W": [door(-33, -31, 2.7, 0.9)], "E": [door(-34.5, -32.5, 2.7, 0.9)],
               "S": [door(-7, -5, 2.7, 0.9), door(3, 5, 2.7, 0.9), window(-4, -1.5, 1.05, 2.5, tag="mantle")]})
 
@@ -423,8 +521,8 @@ def spice():
 def cinema():
     x0, x1, z0, z1 = CINEMA
     hall = Building(
-        "cinema", *CINEMA, 10.2, "pl_chalk", ceil=6.6, inner="pl_terracotta", seed=71, wood="tb_red", trim="stone_rose",
-        ground=("vent", "none"), upper=("vent", "none", "none"), bay=3.4, dado="pl_terracotta", open={
+        "cinema", *CINEMA, 10.2, "pl_chalk", ceil=6.6, inner="pl_terracotta", seed=71, wood="tb_red", trim="stone_rose", shape="flat", quoins=None, vigas=False,
+        surrounds=("band",), ground=("vent", "none"), upper=("vent", "none", "none"), bay=3.4, dado="pl_terracotta", open={
             "N": [door(20, 22, 2.7)], "S": [door(31.4, 33.9, 2.8, tag="bare")], "W": [door(-25, -23, 2.7, tag="bare")],
             "E": [door(-24, -22, 2.7)]})
     fx0, fx1, fz0, fz1 = FOYER
@@ -482,7 +580,8 @@ def tea_and_bakery():
     x0, x1, z0, z1 = TEA
     tea = Building(
         "tea house", *TEA, 5.6, "pl_blue", ceil=3.8, inner="pl_mint", seed=91, wood="tb_deepblue", trim="stone_pale",
-        ground=("shutter", "door", "grille"), storeys=[], bay=2.9, dado="pl_indigo", open={
+        ground=("shutter", "door", "grille"), storeys=[], bay=2.9, dado="pl_indigo", shape="pointed", stones="pale", quoins=None,
+        crown="wave", open={
             "N": [door(-3, -1, 2.7, 0.9)], "W": [door(21, 23, 2.7, 0.9)], "S": [door(-4, -2, 2.7, 0.9), window(-0.6, 1.2, 1.05, 2.4, tag="mantle")],
             "E": [door(19, 21, 2.7, 0.9, tag="bare"), window(26.2, 28.0, 1.05, 2.4, tag="mantle")]})
     bx0, bx1, bz0, bz1 = BAKERY
@@ -507,7 +606,8 @@ def police():
     up = UPPER
     b = Building(
         "police", *POLICE, 8.0, "pl_sand", ceil=6.9, inner="pl_grey", seed=101, wood="tb_blue", trim="stone_pale",
-        dado="pl_blue", roof_y=7.25, bay=2.7, ground=("grille",), upper=("grille", "shutter"), storeys=[up], open={
+        dado="pl_blue", roof_y=7.25, bay=2.7, ground=("grille",), upper=("grille", "shutter"), storeys=[up], shape="flat", stones="pale",
+        quoins="pale", vigas=False, surrounds=("stone", "band"), open={
             "N": [door(29, 31, 2.7), window(22, 25.5, 1.05, 2.5, tag="mantle"),
                   door(22.4, 23.7, up + 2.4, y0=up, tag="up"), door(26.6, 27.9, up + 2.4, y0=up, tag="up")],
             "W": [door(10, 12, 2.7), window(7.2, 8.5, up + 0.95, up + 2.4, tag="up")],
@@ -532,6 +632,9 @@ def police():
 
 
 # --- The edges ----------------------------------------------------------------------------
+UPSTAIRS = ("shutter", "ajar", "oriel", "ajar", "balcony", "shutter")
+
+
 def edges():
     """What closes the map: rows of houses north, west, and east, and the
     river wall south."""
@@ -540,22 +643,23 @@ def edges():
         (-27, -19.4, 9.2, "pl_ochre", "tb_green"), (-19.4, -13, 6.6, "pl_chalk", "tb_deepblue")]
     for k, (x0, x1, top, look, wood) in enumerate(row):
         Building(f"north {k}", x0, x1, -42, -35, top, look, seed=201 + k, wood=wood, faces="SEW", bay=3.0,
-                 ground=("shop", "door", "shop", "shutter"), damage=0.4, dado=None if k % 2 else "pl_grey")
+                 ground=("shop", "door", "shop", "board"), upper=UPSTAIRS, damage=0.4, dado=None if k % 2 else "pl_grey",
+                 crown=("step", None, "wave", None)[k])
     row = [(10, 17.5, 7.6, "pl_ochre", "tb_red"), (17.5, 24, 5.4, "pl_rose", "tb_turquoise"),
            (24, 32.5, 8.8, "pl_sand", "tb_blue"), (32.5, 46, 6.2, "pl_mud", "tb_green")]
     for k, (x0, x1, top, look, wood) in enumerate(row):
         Building(f"north {k + 4}", x0, x1, -42, -35.5, top, look, seed=211 + k, wood=wood, faces="SEW", bay=3.0,
-                 ground=("shop", "door", "shutter", "shop"), damage=0.4)
+                 ground=("shop", "door", "board", "shop"), upper=UPSTAIRS, damage=0.4, crown=(None, "pierced", "step", None)[k])
     west = [(-35, -23, 7.0, "pl_ochre", "tb_red"), (-23, -9, 5.2, "pl_mud", "tb_bare"), (-9, 13, 6.4, "pl_grey", "tb_blue"),
             (13, 22, 8.4, "pl_rose", "tb_green"), (22, 36, 5.4, "pl_sand", "tb_turquoise")]
     for k, (z0, z1, top, look, wood) in enumerate(west):
         Building(f"west {k}", -47, -41, z0, z1, top, look, seed=221 + k, wood=wood, faces="ENS", bay=3.1,
-                 ground=("shutter", "door", "grille"), damage=0.45)
+                 ground=("board", "door", "grille", "shop"), upper=UPSTAIRS, damage=0.45, crown=("wave", None, "step", None, "crenel")[k])
     east = [(-35.5, -25, 7.4, "pl_rose", "tb_blue"), (-25, -14, 5.0, "pl_ochre", "tb_green"), (-14, 8, 8.6, "pl_chalk", "tb_turquoise"),
             (8, 19, 5.6, "pl_terracotta", "tb_deepblue"), (19, 36, 7.2, "pl_sand", "tb_red")]
     for k, (z0, z1, top, look, wood) in enumerate(east):
         Building(f"east {k}", 41, 47, z0, z1, top, look, seed=231 + k, wood=wood, faces="WNS", bay=3.1,
-                 ground=("shutter", "grille", "door"), damage=0.4)
+                 ground=("board", "grille", "door", "shop"), upper=UPSTAIRS, damage=0.4, crown=("step", None, "pierced", None, "wave")[k])
     # The boathouses stand on the river wall, either side of the crossing.
     Building("boathouse", -22, -16, 30.5, 36.5, 5.8, "pl_mud", seed=241, wood="tb_blue", faces="NWES", ground=("door", "grille"),
              storeys=[], damage=0.6)
@@ -695,7 +799,9 @@ def build():
         fill()
     covers()
     import saffron_dressing
+    import saffron_lights
     saffron_dressing.build()
+    saffron_lights.build()
 
 
 # --- Markers ---------------------------------------------------------------------------

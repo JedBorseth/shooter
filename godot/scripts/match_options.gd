@@ -29,7 +29,7 @@ const MODES: Array[Dictionary] = [
 const BOT_SKILLS := [["Easy", "easy"], ["Normal", "normal"], ["Hard", "hard"]]
 ## Bots in a local match: with you, four a side.
 const BOTS := 7
-const MAP := "breakwater"
+const MAP := "saffron"
 
 
 ## The match `Net.start_local_match` takes for `mode` against bots of `skill`

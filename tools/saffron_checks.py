@@ -411,7 +411,7 @@ MESH_HASH = REPO / "godot/assets/maps/saffron/city.hash"
 BAKE_HASH = REPO / "godot/scenes/saffron.bake.hash"
 
 
-SOURCES = ("saffron_models.py", "saffron_looks.py", "saffron_unwrap.py", "slamcity_models.py", "world_looks.py",
+SOURCES = ("saffron_models.py", "saffron_arch.py", "saffron_houses.py", "saffron_kit.py", "saffron_looks.py", "saffron_unwrap.py", "slamcity_models.py", "world_looks.py",
            "build_saffron_city.py", "build_slamcity_city.py", "world_wear.py")
 
 

@@ -5,7 +5,7 @@ extends Control
 ##
 ## The title screen shows it while a match's map loads, `net_status.gd` until
 ## the server lets us in, and Join Server while it loads a server's map. Set
-## `mode` and `map` (keys: "hardpoint", "breakwater"), then `progress` (0 to 1,
+## `mode` and `map` (keys: "hardpoint", "saffron"), then `progress` (0 to 1,
 ## or -1 to creep along on its own) and `status` as it goes.
 
 ## The cancel prompt was clicked.
@@ -21,9 +21,9 @@ const MODE_NAMES := {
 	"dom": "Domination",
 	"snd": "Search and Destroy",
 }
-const MAP_NAMES := {"breakwater": "Breakwater", "arena": "Testing Area"}
+const MAP_NAMES := {"saffron": "Saffron", "arena": "Testing Area"}
 const MAP_PICTURES := {
-	"breakwater": "res://assets/ui/maps/breakwater.jpg",
+	"saffron": "res://assets/ui/maps/saffron.jpg",
 	"arena": "res://assets/ui/maps/arena.jpg",
 }
 ## Tips under the bar, one picked per screen.
@@ -56,8 +56,8 @@ var mode := "":
 	set(value):
 		mode = value
 		queue_redraw()
-## "breakwater" or "arena".
-var map := "breakwater":
+## "saffron" or "arena".
+var map := "saffron":
 	set(value):
 		map = value
 		_set_picture()
@@ -117,7 +117,7 @@ func finish() -> void:
 func _set_picture() -> void:
 	if _backdrop == null:
 		return
-	_backdrop.texture = load(MAP_PICTURES.get(map, MAP_PICTURES.breakwater)) as Texture2D
+	_backdrop.texture = load(MAP_PICTURES.get(map, MAP_PICTURES.saffron)) as Texture2D
 
 
 func _process(delta: float) -> void:

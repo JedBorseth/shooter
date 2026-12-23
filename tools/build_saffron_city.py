@@ -31,20 +31,23 @@ import bpy
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
+import saffron_looks as SL  # noqa: E402
+import world_looks as W  # noqa: E402
+
+# Slamcity's material folding reads its look table by name when it is
+# imported; point it at ours first.
+W.SLAMCITY_LOOKS = SL.LOOKS
+
 import build_slamcity_city as B  # noqa: E402
 import saffron_checks as C  # noqa: E402
 import saffron_layout as L  # noqa: E402
-import saffron_looks as SL  # noqa: E402
 import saffron_models  # noqa: E402,F401  (registers the models)
 import saffron_unwrap as U  # noqa: E402
 import slamcity_models as M  # noqa: E402
-import world_looks as W  # noqa: E402
 
 OUT = REPO / "godot/assets/maps/saffron/city.gltf"
 SIZES = OUT.with_name("city.lightmap.json")
 B.MATERIALS = REPO / "godot/materials/saffron"
-# Slamcity's material folding reads its look table by name; point it at ours.
-W.SLAMCITY_LOOKS = SL.LOOKS
 DETAIL_CELL = 16.0
 # A piece goes into its chunk's shadow proxy when it is at least this long and
 # this thick (metres): walls, tanks, trucks, and machines, not pipes and rails.
@@ -246,7 +249,9 @@ def main():
             slot = len(mesh.materials) - 1
             base = len(verts)
             verts.extend(acc.verts)
-            colors.extend(acc.colors)
+            # Godot stores a vertex colour in eight bits a channel, and a tint
+            # over 1 wraps round to nothing.
+            colors.extend(tuple(min(1.0, max(0.0, c)) for c in color) for color in acc.colors)
             for face, sm, uv in zip(acc.faces, acc.smooth, acc.uvs):
                 faces.append(tuple(base + i for i in face))
                 smooth.append(sm)
