@@ -18,7 +18,10 @@ extends SceneTree
 ## the map (no geometry under the ray) is transparent.
 ##
 ## It writes `assets/minimaps/<map>.png` and `scripts/net/minimap_data.gd`,
-## which holds each map's scene and square: its centre and width in metres.
+## which holds each map's scene, its square (centre and width in metres), and
+## where its objectives and starting spawns are, so the loading screen and the
+## menus can show a mode on the plan before the map is loaded. MINIMAP_DATA=1
+## writes only that file, keeping the pictures.
 
 const OUT_DIR := "res://assets/minimaps/"
 const DATA_PATH := "res://scripts/net/minimap_data.gd"
@@ -59,7 +62,7 @@ func _run() -> void:
 		if not MAPS.has(key):
 			push_error("unknown map %s" % key)
 			continue
-		var bounds := await _render(key, MAPS[key])
+		var bounds := await _render(key, MAPS[key], OS.get_environment("MINIMAP_DATA") != "")
 		if bounds.is_empty():
 			quit(1)
 			return
@@ -69,7 +72,7 @@ func _run() -> void:
 	quit(0)
 
 
-func _render(key: String, map: Dictionary) -> Dictionary:
+func _render(key: String, map: Dictionary, data_only: bool) -> Dictionary:
 	var scene: Node3D = (load(map.scene) as PackedScene).instantiate()
 	# Only the physics is wanted: drop the player and its HUD. (Disabling the
 	# scene's processing would take its bodies out of the physics space.)
@@ -94,13 +97,48 @@ func _render(key: String, map: Dictionary) -> Dictionary:
 	if map.has("bounds"):
 		centre = Vector2(map.bounds[0], map.bounds[1])
 		width = map.bounds[2]
-	var image := _plan(space, centre, width, floor_y)
-	var path := OUT_DIR + key + ".png"
-	image.save_png(ProjectSettings.globalize_path(path))
-	print("%s: %s, centre %s, %.1f m wide, floor %.2f" % [key, path, centre, width, floor_y])
+	if not data_only:
+		var image := _plan(space, centre, width, floor_y)
+		var path := OUT_DIR + key + ".png"
+		image.save_png(ProjectSettings.globalize_path(path))
+		print("%s: %s, centre %s, %.1f m wide, floor %.2f" % [key, path, centre, width, floor_y])
+	var out := {"centre": centre, "width": width}
+	out.merge(_objectives(scene))
 	root.remove_child(scene)
 	scene.free()
-	return {"centre": centre, "width": width}
+	return out
+
+
+## What each mode plays for, from above: the hills in the order they open as
+## [name, x, z, size x, size z], the flags and the bomb sites as [letter, x, z],
+## and the middle of each side's starting spawns.
+func _objectives(scene: Node) -> Dictionary:
+	var out := {}
+	for group: Array in [
+		["Hardpoints", "hills"], ["DominationFlags", "flags"], ["ChargeSites", "sites"]
+	]:
+		var list := []
+		var node := scene.get_node_or_null(NodePath(group[0]))
+		for child: Node in node.get_children() if node != null else []:
+			var spot := child as Node3D
+			if spot == null:
+				continue
+			var at := spot.global_position
+			var entry := [String(spot.get_meta(&"label", spot.name)), at.x, at.z]
+			if group[1] == "hills":
+				var size: Vector3 = spot.get_meta(&"size", Vector3(8, 3, 8))
+				entry.append_array([size.x, size.z])
+			list.append(entry)
+		if not list.is_empty():
+			out[group[1]] = list
+	var spawns := []
+	for team in 2:
+		var starts := scene.get_node_or_null(NodePath("Flags/Team%d" % team)) as Node3D
+		if starts != null:
+			spawns.append([starts.global_position.x, starts.global_position.z])
+	if spawns.size() == 2:
+		out.spawns = spawns
+	return out
 
 
 ## Spawn points, objectives, and bot lanes: what play happens round.
@@ -247,8 +285,9 @@ func _write_data(data: Dictionary) -> void:
 	var lines := PackedStringArray(
 		[
 			"extends RefCounted",
-			"## Each map's scene and minimap square: the centre (x, z) and width in",
-			"## metres of `assets/minimaps/<map>.png`. Written by `tools/build_minimaps.gd`.",
+			"## Each map's scene and minimap square (the centre x, z and width in metres of",
+			"## `assets/minimaps/<map>.png`), and where its hills, flags, bomb sites, and",
+			"## sides' starts are. Written by `tools/build_minimaps.gd`.",
 			"",
 			"const MAPS := {",
 		]
@@ -256,16 +295,23 @@ func _write_data(data: Dictionary) -> void:
 	for key: String in keys:
 		var entry: Dictionary = data[key]
 		var centre: Vector2 = entry.centre
-		var value := (
-			'{"scene": "%s", "centre": Vector2(%.2f, %.2f), "width": %.2f},'
-			% [entry.scene, centre.x, centre.y, entry.width]
-		)
-		# As gdformat lays it out: on one line when it fits in 100 columns.
-		if 4 + key.length() + 4 + value.length() <= 100:
-			lines.append('\t"%s": %s' % [key, value])
-		else:
-			lines.append('\t"%s":' % key)
-			lines.append("\t" + value)
+		lines.append('\t"%s":' % key)
+		lines.append("\t{")
+		lines.append('\t\t"scene": "%s",' % entry.scene)
+		lines.append('\t\t"centre": Vector2(%.2f, %.2f),' % [centre.x, centre.y])
+		lines.append('\t\t"width": %.2f,' % entry.width)
+		for list: String in ["hills", "flags", "sites", "spawns"]:
+			if not entry.has(list):
+				continue
+			lines.append('\t\t"%s":' % list)
+			lines.append("\t\t[")
+			for item: Array in entry[list]:
+				var parts := PackedStringArray()
+				for part: Variant in item:
+					parts.append('"%s"' % part if part is String else "%.1f" % part)
+				lines.append("\t\t\t[%s]," % ", ".join(parts))
+			lines.append("\t\t],")
+		lines.append("\t},")
 	lines.append("}")
 	var file := FileAccess.open(DATA_PATH, FileAccess.WRITE)
 	file.store_string("\n".join(lines) + "\n")

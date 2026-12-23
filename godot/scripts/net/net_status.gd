@@ -5,6 +5,7 @@ extends CanvasLayer
 ## out. If the server rejects us, never answers, or the connection drops, it
 ## returns to the Join screen with the reason (`Net.leave`).
 
+const Maps := preload("res://scripts/maps.gd")
 const LoadingScreen := preload("res://scripts/ui/loading_screen.gd")
 ## The name `Net.start_local_match` gives the title screen's local server.
 const LOCAL_NAME := "Local match"
@@ -19,7 +20,7 @@ var port := 0
 var server_label := ""
 ## The match's mode ("tdm") and map ("saffron"), when known before joining.
 var mode := ""
-var map := "saffron"
+var map := Maps.PLAYED
 
 var _joined := false
 var _elapsed := 0.0

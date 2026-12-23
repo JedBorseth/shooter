@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captures the in-match HUD for reviewing its look: a server runs in this
-## process on Breakwater with bots (MODE picks the game: tdm by default, or
+## process on Saffron with bots (MODE picks the game: tdm by default, or
 ## dom, hardpoint, snd), and we join it and stage each HUD state
 ## through the server's debug hooks and the player's signals: a clean spawn
 ## (looking at a dark wall, at the bright sky, and turned round), the kill feed with score
@@ -31,8 +31,8 @@ func _run() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
 	_server = (load("res://scenes/server.tscn") as PackedScene).instantiate() as NetServer
-	_server.map_scene = load("res://scenes/breakwater.tscn") as PackedScene
-	_server.map_name = "Breakwater"
+	_server.map_scene = load("res://scenes/saffron.tscn") as PackedScene
+	_server.map_name = "Saffron"
 	_server.port = _port
 	_server.query_port = -1
 	_server.bots = BOTS
@@ -43,7 +43,7 @@ func _run() -> void:
 	_server.visible = false
 	var net := root.get_node("Net")
 	root.get_node("Settings").set("show_fps", false)
-	net.join("127.0.0.1:%d" % _port, {"map": "breakwater", "name": "Local"})
+	net.join("127.0.0.1:%d" % _port, {"map": "saffron", "name": "Local"})
 	var client: NetClient = null
 	for i in 2400:
 		client = net.client()

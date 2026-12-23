@@ -1,13 +1,13 @@
 extends SceneTree
 ## Headless Domination bots test: runs a dedicated server in this process in
-## Domination with six bots at normal skill and no players (Breakwater, or the
+## Domination with six bots at normal skill and no players (Saffron, or the
 ## testing arena with --arena), starts the match
 ## without a ready-up, and checks that the bots go for the flags: they take
 ## flags, most of them stand in a circle for a capture, the teams score by
 ## owning flags (never more than three points every five seconds between
 ## them), kills alone score nothing, no team has two smoke clouds up, and
 ## the bots call out the flags, their kills, and their hits. CI
-## runs it on Breakwater. The
+## runs it on Saffron. The
 ## testing arena is left out: its fallback spawns
 ## stand 14 m apart on one open floor, so its bots fight far more than they
 ## capture (`domination_test` checks the arena's rules).
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var map := "res://scenes/breakwater.tscn"
+	var map := "res://scenes/saffron.tscn"
 	for arg in OS.get_cmdline_user_args():
 		map = MAPS.get(arg, map)
 	var bots := 6

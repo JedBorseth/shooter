@@ -15,14 +15,20 @@ if [[ ${#scenes[@]} -eq 0 ]]; then
 	scenes=(res://scenes/main.tscn res://scenes/saffron.tscn)
 fi
 cd "$repo/godot"
+import_all() {
+	if [[ "$(uname)" == Darwin ]]; then
+		# With a window, so textures compress on the GPU: headless takes 20 minutes.
+		godot --editor --path . --import >/dev/null 2>&1
+	else
+		godot --headless --path . --import >/dev/null 2>&1
+	fi
+}
+# Import first: the next step opens and saves each scene, and a part of it
+# whose import is out of date would not load and so would be saved away.
+import_all
 godot --headless --path . --script res://tools/bake_map_meshes.gd -- "${scenes[@]}" 2>&1 |
 	grep -E "bake_map_meshes|SCRIPT ERROR"
-if [[ "$(uname)" == Darwin ]]; then
-	# With a window, so textures compress on the GPU: headless takes 20 minutes.
-	godot --editor --path . --import >/dev/null 2>&1
-else
-	godot --headless --path . --import >/dev/null 2>&1
-fi
+import_all
 cmd=(godot --editor --path .)
 if [[ -z "${DISPLAY:-}" && "$(uname)" != Darwin ]]; then
 	cmd=(xvfb-run -a -s "-screen 0 1600x900x24" "${cmd[@]}")

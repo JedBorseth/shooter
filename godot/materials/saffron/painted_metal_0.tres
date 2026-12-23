@@ -17,3 +17,5 @@ shader_parameter/metallic_scale = 0
 shader_parameter/grime = 0.1
 shader_parameter/normal_strength = 1
 shader_parameter/anti_tile = 0
+shader_parameter/detail = 0.25
+shader_parameter/chips = 1

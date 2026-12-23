@@ -32,7 +32,12 @@ func _run() -> void:
 
 func _title() -> void:
 	var title := await _open("res://scenes/title_screen.tscn")
-	await _seconds(0.6)
+	# The soldier behind the page loads after it: wait for them to stand.
+	for i in 900:
+		await process_frame
+		if title.get("_hero") != null and (title.get("_hero") as Control).visible:
+			break
+	await _seconds(1.2)
 	await _shot("fe_01_title")
 	(title.get("cards")["dom"] as Control).grab_focus()
 	await _seconds(0.2)
@@ -53,7 +58,7 @@ func _title() -> void:
 	await _shot("fe_06_settings")
 	title.get_node("PauseMenu").call("close")
 	await _frames(5)
-	title.call("_show_loading", "hardpoint", "breakwater")
+	title.call("_show_loading", "hardpoint", "saffron")
 	await _seconds(1.2)
 	await _shot("fe_07_loading")
 	title.get("_loading_screen").queue_free()
@@ -88,9 +93,7 @@ func _join() -> void:
 ## A join to an address nobody answers on: the connecting screen stays up.
 func _connecting() -> void:
 	var net := root.get_node("Net")
-	net.call(
-		"join", "127.0.0.1:9", {"map": "breakwater", "name": "203.0.113.7:27015", "mode": "dom"}
-	)
+	net.call("join", "127.0.0.1:9", {"map": "saffron", "name": "203.0.113.7:27015", "mode": "dom"})
 	for i in 600:
 		await process_frame
 		if root.find_children("NetStatus", "CanvasLayer", true, false).size() > 0:

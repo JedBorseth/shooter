@@ -8,10 +8,10 @@ extends SceneTree
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --script res://tests/capture_grenade.gd
 ##
-##   CAPTURE_MAP   breakwater (default: the north yard, throwing toward its
+##   CAPTURE_MAP   saffron (default: the depot street, throwing toward the
 ##                 sunlit wall) or testing (the Testing Area, while it lasts).
 ##   CAPTURE_SETS  comma list of model, hands, danger, third, tacticals,
-##                 throw (default: all). Breakwater's yard has room for
+##                 throw (default: all). Saffron's yard has room for
 ##                 hands, danger, tacticals, and throw.
 
 const SOLDIER := preload("res://scenes/characters/soldier.tscn")
@@ -20,7 +20,7 @@ const SMOKE := preload("res://scenes/equipment/smoke_cloud.tscn")
 ## yaw all the offsets below are turned by; 0 looks down -Z).
 const MAPS := {
 	"testing": ["res://scenes/main.tscn", Vector3(0, 0.05, 20), 0.0],
-	"breakwater": ["res://scenes/breakwater.tscn", Vector3(3, 0.05, 17.5), PI],
+	"saffron": ["res://scenes/saffron.tscn", Vector3(-32, 0.05, 0), -PI / 2],
 }
 ## Physics time after the press for each frozen first-person shot, in
 ## sixtieths; the button is let go at `RELEASE`.
@@ -51,7 +51,7 @@ func _run() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
 	if not MAPS.has(_map):
-		_map = "breakwater"
+		_map = "saffron"
 	_spot = MAPS[_map][1]
 	_yaw = MAPS[_map][2]
 	var main: Node = (load(MAPS[_map][0]) as PackedScene).instantiate()
@@ -313,7 +313,7 @@ func _throw(main: Node, player: FpsPlayer) -> void:
 
 ## Where to watch a blast at `lies` from: 7 m out and 1.7 m up, turned from
 ## the thrower's side round until nothing stands between the eye and the
-## grenade (a fixed offset put a wall in front of it on Breakwater).
+## grenade (a fixed offset put a wall in front of it on Saffron).
 func _blast_eye(lies: Vector3, thrower: Vector3, grenade: Node3D) -> Vector3:
 	var space := root.get_world_3d().direct_space_state
 	var skip: Array[RID] = []

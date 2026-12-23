@@ -1,5 +1,5 @@
 extends SceneTree
-## Respawns in a bot match on Breakwater (rust/sim/src/spawn_area.rs), on the
+## Respawns in a bot match on Saffron (rust/sim/src/spawn_area.rs), on the
 ## running server: nobody comes back in an enemy's sight or beside one, each
 ## team spawns in one area at a time, the areas follow the hill when it moves
 ## unless an enemy waits in the next one, and in Domination they flip when the
@@ -7,16 +7,16 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/spawn_areas_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
+const SAFFRON := "res://scenes/saffron.tscn"
 const FIRST_BOT := 200
 const BOTS := 8
 ## Two hills and most of a third.
 const HARDPOINT_SECONDS := 165
 const MIN_ENEMY_DISTANCE := 8.0
-## The area by the second hill (the Pump House) on each team's own side, and
+## The area by the second hill (the Bakery) on each team's own side, and
 ## how near one of its points an enemy keeps the team out of it, across and up
 ## (`spawn_area::CONTEST_DISTANCE`, `CONTEST_HEIGHT`).
-const SECOND_HILL_AREAS := ["west quay", "east tank farm"]
+const SECOND_HILL_AREAS := ["west depot ramp", "east school ramp"]
 const CONTEST_DISTANCE := 10.0
 const CONTEST_HEIGHT := 2.5
 ## A standing player's eyes, and the chest and head an enemy could see.
@@ -44,7 +44,7 @@ func _run() -> void:
 
 func _start(mode: String) -> NetServer:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
+	server.map_scene = load(SAFFRON) as PackedScene
 	server.mode = mode
 	server.port = _port
 	server.query_port = -1

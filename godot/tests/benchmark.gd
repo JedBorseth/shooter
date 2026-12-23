@@ -12,7 +12,7 @@ extends SceneTree
 ## Environment:
 ##   BENCH_OUT      JSON results file (optional; a table always prints).
 ##   BENCH_PRESETS  comma list of low, medium, high (default: all three).
-##   BENCH_MAPS     comma list of testing, breakwater (default: both).
+##   BENCH_MAPS     comma list of testing, saffron (default: both).
 ##   BENCH_FRAMES   frames measured per viewpoint (default 120).
 ##   BENCH_CAPTURE  directory for a screenshot of each viewpoint (optional).
 ##   BENCH_MOTION_BLUR  1 to measure with motion blur on (off by default).
@@ -40,17 +40,17 @@ const MAPS := {
 			[Vector3(8, 0.1, 10), -0.6, -0.05],
 		],
 	},
-	"breakwater":
+	"saffron":
 	{
-		"scene": "res://scenes/breakwater.tscn",
+		"scene": "res://scenes/saffron.tscn",
 		"views":
 		[
-			[Vector3(-37, 0.05, 3), -PI / 2, -0.02],
-			[Vector3(-16, 0.05, 2), -PI / 2 + 0.2, 0.05],
-			[Vector3(-4.89, 3.65, 3.49), -0.95, -0.05],
-			[Vector3(-27, 3.85, -6), PI, -0.05],
-			[Vector3(-39, 0.05, -31), -PI / 2, 0.0],
-			[Vector3(-36, 0.05, 22.5), -PI / 2 + 0.2, 0.02],
+			[Vector3(-36.6, 0.05, 0), -PI / 2 - 0.05, 0.0],
+			[Vector3(-19.2, 0.05, 9.5), -0.7, 0.05],
+			[Vector3(-7.6, 3.85, -9.5), -PI / 2 - 0.6, -0.2],
+			[Vector3(-24.6, 3.85, -6), PI + 0.5, -0.1],
+			[Vector3(-20.5, 0.05, -29.6), -PI / 2 - 0.38, 0.03],
+			[Vector3(-33, 0.05, 28.6), -PI / 2 + 0.09, 0.02],
 		],
 	},
 }

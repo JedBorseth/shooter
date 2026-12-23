@@ -12,7 +12,7 @@ extends SceneTree
 ## Environment:
 ##   CAPTURE_DIR     output directory (required).
 ##   CAPTURE_PRESET  low, medium, or high (default medium).
-##   CAPTURE_ONLY    comma list of maps: testing, breakwater (default all).
+##   CAPTURE_ONLY    comma list of maps: testing, saffron (default all).
 ##   WEAPON          weapon key to hold (default m4).
 ##   CAPTURE_SPOTS   comma list of spot names, such as control_upper (default all).
 
@@ -34,18 +34,18 @@ const MAPS := {
 			["shade_into", Vector3(0, 0.1, 4), PI, -0.05],
 		],
 	],
-	"breakwater":
+	"saffron":
 	[
-		"res://scenes/breakwater.tscn",
+		"res://scenes/saffron.tscn",
 		[
-			["yard", Vector3(-37, 0.05, 3), -PI / 2, -0.02],
-			["road", Vector3(-16, 0.05, 2), -PI / 2 + 0.2, 0.05],
-			["deck", Vector3(-4.89, 3.65, 3.49), -0.95, -0.05],
-			["shade", Vector3(-30, 0.05, 1), -PI / 2, -0.05],
-			["control_upper", Vector3(-27, 3.85, -6), PI, -0.05],
+			["depot", Vector3(-36.6, 0.05, 0), -PI / 2, -0.02],
+			["river", Vector3(-33, 0.05, 28.6), -PI / 2 + 0.09, 0.02],
+			["gallery", Vector3(-9.8, 3.85, 0), -PI / 2, -0.15],
+			["souk", Vector3(-20.5, 0.05, -29.6), -PI / 2 - 0.38, 0.03],
+			["hotel_upper", Vector3(-30, 3.85, -10), PI, -0.05],
 			# Clear of the mess table at (-26.5, -7.4): standing in it put a
 			# chair back across the bottom of the aimed view.
-			["control_ground", Vector3(-30.2, 0.2, -8.6), PI, -0.05],
+			["hotel_ground", Vector3(-30, 0.2, -16), PI, -0.05],
 		],
 	],
 }

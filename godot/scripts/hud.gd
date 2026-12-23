@@ -108,6 +108,20 @@ func set_killer(
 	_centre.killer_weapon = weapon_key
 	_centre.killer_cause = cause
 	_centre.killer_self = self_kill
+	_centre.killer_health = -1
+	_centre.killer_metres = -1.0
+
+
+## What the killer had left, and how far off they were in metres, for the
+## death card. After `set_killer`.
+func set_killer_left(health: int, metres: float) -> void:
+	_centre.killer_health = health
+	_centre.killer_metres = metres
+
+
+## Names the player we just killed over the points for it.
+func name_kill(victim: String, headshot: bool) -> void:
+	_score_feed.name_kill(victim, headshot)
 
 
 func _on_respawned() -> void:
@@ -153,7 +167,7 @@ func _process(delta: float) -> void:
 	var killcam := _player.in_killcam()
 	# The results screen clears the play HUD, as in Call of Duty; the final
 	# killcam before it still needs the scope.
-	visible = killcam or not _match_ended()
+	visible = killcam or not (_match_ended() or MatchIntro.on(self))
 	_top.visible = visible
 	for piece: Control in [_crosshair, _centre, _health, _weapon, _damage, _score_feed]:
 		piece.visible = not killcam

@@ -82,7 +82,7 @@ def openair(
 # Hoffmann lime kiln at Langcliffe (1873, brick and stone, vaulted), measured
 # 3.8 m from the source, B-format. Reverberation (T20) 0.9 s at 250 Hz,
 # 0.6 s at 1 kHz, 0.34 s at 4 kHz: a small, hard, industrial room, like the
-# pump house, control house, and workshop rooms on Breakwater. OpenAIR
+# stores, workshops, and vaulted shops of Saffron. OpenAIR
 # publishes it in the public domain.
 ROOM_IR = openair(
     "hoffmann-lime-kiln-langcliffeuk",

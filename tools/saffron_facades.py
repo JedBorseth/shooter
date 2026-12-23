@@ -57,9 +57,9 @@ class Building:
         style = random.Random(seed * 104729)
         self.shape = shape or style.choice(("flat", "flat", "round", "pointed", "horseshoe_pointed"))
         self.stones = stones or style.choice(("plain", "pale", "pale", "mixed", "ablaq"))
-        self.quoins = style.choice((None, None, "plain", "pale", "mixed", "brick")) if quoins == "" else quoins
+        self.quoins = style.choice((None, None, "plain", "pale", "mixed")) if quoins == "" else quoins
         self.vigas = style.random() < 0.3 if vigas is None else vigas
-        self.under = under or style.choice(("brick_mud", "brick_mud", "brick_burnt", "fieldstone"))
+        self.under = under or style.choice(("brick_mud", "brick_mud", "fieldstone"))
         self.surrounds, self.crown = surrounds, crown
         if crown:
             self.rough = 0.0
@@ -240,8 +240,8 @@ class Building:
                       look=self.look, seed=self.rng.randrange(9999))
 
     def _wear(self, wall, side, hidden):
-        """What the years did to a wall: plaster off in patches, beam ends,
-        and rain spouts with the stain under them."""
+        """Beam ends, and rain spouts with the stain under them. (Where the
+        plaster has gone is in the wall's own wear: see Wall._shade.)"""
         rng = self.rng
         a0, a1 = self.span(side)
         top = self.roof_y - 0.35
@@ -254,17 +254,6 @@ class Building:
                 return False
             return not any(h[0] - pad < c + half and c - half < h[1] + pad and h[3] > y - tall for h in hidden)
 
-        want = round((a1 - a0) * self.damage / 2.2)
-        for _ in range(want * 6):
-            if want <= 0:
-                break
-            w, h = rng.uniform(0.7, 2.0), rng.uniform(0.5, 1.1)
-            c, y = rng.uniform(a0 + 0.6 + w / 2, max(a0 + 0.7 + w / 2, a1 - 0.6 - w / 2)), rng.uniform(1.3 if self.dado else 0.7, max(1.5, top - 0.5))
-            if any(abs(y - f) < h / 2 + 0.2 for f in self.storeys) or c + w / 2 > a1 - 0.3 or not clear_of(c, y, w / 2, h / 2, 0.32):
-                continue
-            stand(wall, "saf_brick_patch", c, y, w=round(w, 2), h=round(h, 2), look=self.look, under=self.under, seed=rng.randrange(9999))
-            self.taken.setdefault(side, []).append((c - w / 2, c + w / 2, y - h / 2, y + h / 2))
-            want -= 1
         if self.vigas and a1 - a0 > 3.0:
             runs = [(a0 + 0.5, a1 - 0.5)]
             import slamcity_layout as K

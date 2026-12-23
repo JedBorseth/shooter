@@ -12,16 +12,22 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 - **Rules:** the Call of Duty League's, 4v4 with friendly fire on ([docs/modes.md](docs/modes.md#where-the-rules-come-from)).
 - **Weapons:** assault rifles, submachine guns, pistols, and the M40, with attachments, frag, smoke, and the knife ([docs/weapons.md](docs/weapons.md)). The rest stay in the code as [restricted items](docs/create-a-class.md#restricted-items): the light machine gun, marksman rifle, shotguns, launcher, flashbang, three perks, and one wildcard.
 - **Modes:** Hardpoint, Search and Destroy, and Domination ([docs/modes.md](docs/modes.md)).
-- **Map:** Breakwater ([docs/maps.md](docs/maps.md)).
+- **Map:** Saffron ([docs/maps.md](docs/maps.md)).
 - **Create-a-Class:** Pick 10, perks, and wildcards, everything unlocked from the start ([docs/create-a-class.md](docs/create-a-class.md)).
 - **Minimap**, with a red dot for unsuppressed fire ([docs/art-direction.md](docs/art-direction.md#minimap)).
 - **The final killcam** of a match or a Search and Destroy round ([docs/killcam.md](docs/killcam.md)).
+- **The match as an event:** the opening in the countdown, calls, the result, the report with the winners' line-up, and a vote for the next match ([docs/modes.md](docs/modes.md#match-flow)). It keeps nothing between matches.
 - **Bots** at three skills in all three modes ([docs/bots.md](docs/bots.md)).
 - **Playing online:** a dedicated server, joined by typing its address; the launcher and the Docker server image ([docs/multiplayer.md](docs/multiplayer.md), [docs/server.md](docs/server.md)).
 - **Settings, HUD, audio, and art** for all of the above.
 
 Team Deathmatch and the Testing Area stay in the code for the tests that need a
 plain match or a plain scene. No menu offers them.
+
+## Cut on 2026-12-22, at the owner's request
+
+- Breakwater, the coastal fuel terminal that was the one multiplayer map.
+  Saffron replaces it.
 
 ## Cut on 2026-12-21, at the owner's request
 

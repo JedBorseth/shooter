@@ -8,15 +8,12 @@ extends SceneTree
 
 const MAPS := {
 	"Testing Area": "res://scenes/main.tscn",
-	"Breakwater": "res://scenes/breakwater.tscn",
+	"Saffron": "res://scenes/saffron.tscn",
 }
 const MIN_HOP := 16.0
 ## Share of a zone's footprint where a player's feet on the floor are inside
 ## the box (the rest is walls, furniture, or a step outside its height).
 const MIN_STANDING := 0.6
-# The island and the tankers' ends occupy more of Breakwater's middle hill;
-# still require a clear majority there.
-const BREAKWATER_RACK_MIN_STANDING := 0.55
 
 var _failures := 0
 
@@ -73,14 +70,11 @@ func _check_map(map_name: String, path: String) -> void:
 	var space := scene.get_world_3d().direct_space_state
 	for zone in zones:
 		var share := _standing_share(space, zone.centre, zone.size)
-		var minimum := MIN_STANDING
-		if map_name == "Breakwater" and zone.name == "Loading Rack":
-			minimum = BREAKWATER_RACK_MIN_STANDING
 		_check(
-			share >= minimum,
+			share >= MIN_STANDING,
 			(
-				"%s: %s fits a standing player across %.1f%% of its footprint (minimum %d%%)"
-				% [map_name, zone.name, share * 100, minimum * 100]
+				"%s: %s fits a standing player across %.1f%% of its footprint (MIN_STANDING %d%%)"
+				% [map_name, zone.name, share * 100, MIN_STANDING * 100]
 			)
 		)
 	for i in zones.size():

@@ -89,20 +89,22 @@ Targets for a 6v6 core map:
 | Longest line anywhere | 60 m or less |
 | From a spawn area | no line into the enemy's half |
 
-A plan only approximates the built map; Breakwater's generator checks
+A plan only approximates the built map; Saffron's generator checks
 (below) test the layout it is built from.
 
-Approved plans stay in `tools/map_blockout/`: `breakwater_2026_11.py`.
+Approved plans stay in `tools/map_blockout/`: `saffron_2026_12.py`.
 
 ## Generator checks
 
-Breakwater is generated from one layout file, and the generator refuses a
-layout that breaks the map's rules (`tools/breakwater_checks.py`, which reuses
+Saffron is generated from one layout file, and the generator refuses a
+layout that breaks the map's rules (`tools/saffron_checks.py`, which reuses
 the sight tests in the shared kit's `tools/slamcity_checks.py`; CI runs them
-through `tools/test_breakwater_layout.py`):
+through `tools/test_saffron_layout.py`):
 
-- collision is the same on both halves, turned about the centre (rooms
-  dressed differently on each side are exempt);
+- the two sides are different streets, so balance is measured, not mirrored:
+  both teams reach the first hill within 0.3 s of each other, the home flags
+  and the two bomb sites within the limits below, and every rule about spawns
+  holds for each side on its own;
 - no spawn point is in sight of the enemy's spawns or high ground, and no
   eye-height line runs from one spawn yard into the other;
 - no ground line at eye height runs past 55 m, nor past 50 m between the two
@@ -110,20 +112,20 @@ through `tools/test_breakwater_layout.py`):
 - every Hardpoint move goes at least 16 m, to a zone that does not overlap
   the last one seen from above;
 - the league limits hold (`check_competitive`, over the numbers
-  `tools/breakwater_competitive.py` measures by walking the collision): five
+  `tools/saffron_competitive.py` measures by walking the collision): five
   hills, the first reached together, moves of 3.9 to 9 s, bomb sites the
   defenders reach 2.5 to 4.5 s ahead, every raised floor reachable on foot,
   no head-glitch onto an objective, spawns out of the live hill's sight;
 - whichever of our high ground or streets the enemy takes, some spawn points
   stay out of their sight, so the server always has somewhere safe to put us.
 
-The checks shape the build. Breakwater's pipe bridges across the main road,
-the control house's blank east face, and the screens round the workshop's
-roof deck all exist to pass them.
+The checks shape the build. Saffron's market stands have a plank wall down
+their middles, its fountain house and kiosks stand where they do, and the
+hotel's east face over the square is blank, all to pass them.
 
 ## Lessons from our maps
 
-- **Walk the map, not the plan.** Breakwater shipped with a rack deck nobody
+- **Walk the map, not the plan.** An earlier map, Breakwater, shipped with a rack deck nobody
   could climb (a booth stood over the foot of its stair, and the deck was a
   Hardpoint hill) and an upstairs shut by a plan chest at the stair head. Both
   passed every sightline check. `check_competitive` now walks to each raised
@@ -204,7 +206,7 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
 
 - **Look at a map.** With a display, `just capture <map> <dir>` saves
   eye-level PNGs with the game's lighting (`godot/tests/capture_view.gd`).
-  `<map>` is a server key (`breakwater`, `arena`), `testing`, or
+  `<map>` is a server key (`saffron`, `arena`), `testing`, or
   a `res://` scene path. It picks up
   to 12 viewpoints from the map's spawn, lane, and objective markers, at
   standing eye height on the floor below. Environment variables:
@@ -212,15 +214,19 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
   `top.png`), `CAPTURE_PRESET` (`low`, `medium`, or `high`, the default),
   `CAPTURE_VIEWS='name:x,y,z,heading,pitch[,fov];...'` (feet position in
   world metres; heading 0 faces -Z, 90 faces +X; positive pitch looks up; FOV
-  vertical), and `CAPTURE_VIEWS_FILE` to reshoot a saved `views.json`.
+  vertical), `CAPTURE_VIEWS_FILE` to reshoot a saved `views.json`, and
+  `CAPTURE_SOLDIERS='team:x,y,z,heading;...'` to stand soldiers in the picture,
+  for scale and to see whether they can be made out where they stand.
 - **Drive the editor.** `just agent-editor` and the editor's MCP bridge let an
   agent open a scene and render it from any eye
   ([editor-mcp.md](editor-mcp.md)).
 - **Minimaps.** `godot --headless --path godot --script
   res://tools/build_minimaps.gd` renders each multiplayer map's minimap from
-  its collision (`MINIMAPS=breakwater` limits it) into
-  `godot/assets/minimaps/` and `godot/scripts/net/minimap_data.gd`. Rebuild it
-  whenever a map's collision changes.
+  its collision (`MINIMAPS=saffron` limits it) into
+  `godot/assets/minimaps/` and `godot/scripts/net/minimap_data.gd`, with where
+  its hills, flags, sites, and starts are. Rebuild it whenever a map's
+  collision or objectives change. The map's name, scene, and picture are in
+  `godot/scripts/maps.gd`; `PLAYED` there is the map matches are on.
 - **Props.** `python3 tools/prop_catalog.py --find <tags>` searches
   `godot/assets/props/catalog.json` (size, triangles, tags, source);
   `--write` rebuilds it from `tools/prop_library.py`, and CI checks it.
@@ -230,9 +236,9 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
   `godot/assets/textures/decals/catalog.json`.
 - **Dressing the generated maps.** `tools/map_dressing.py` dresses the Testing
   Area and shades its slabs and panels per vertex;
-  Breakwater places props from its layout file.
+  Saffron places props from its layout files.
 - **Lightmaps.** `tools/bake_lightmaps.sh [res://scenes/<map>.tscn ...]` bakes
-  (with no argument: the Testing Area and Breakwater).
+  (with no argument: the Testing Area and Saffron).
   Lights that exist only for the bake go under a `BakedLights` node
   (`scripts/baked_lights.gd`), which frees them in the game. A LightmapGI bakes
   only what is under its parent, so it sits at the scene's root; keep lamp
@@ -248,8 +254,8 @@ The owner made these; follow them unless the owner changes them.
 - City maps: CoD4 city blocks with BO2 compact loops, and two sides that are
   different but balanced rather than mirrored (the owner's answer for
   Slamcity, since cut).
-- Breakwater is the one multiplayer map; Warehouse was cut on 2026-11-27, and
-  with Zombies for good on 2026-12-21 ([SCOPE.md](../SCOPE.md)).
+- Saffron is the one multiplayer map. It replaced Breakwater, the coastal fuel
+  terminal, on 2026-12-22 ([SCOPE.md](../SCOPE.md)).
 - Everything a player looks at is a modelled mesh built in Blender; Godot
   primitives and CSG stay for collision, effects, and debug shapes.
 - Reference material (such as the Call of Duty minimaps) is measured and

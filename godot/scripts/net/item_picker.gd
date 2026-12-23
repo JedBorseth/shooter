@@ -6,6 +6,8 @@ extends Control
 ## in green or red. `class_menu.gd` fills it with `show_entries`.
 
 signal picked(index: int)
+## The detail turned to entry `index`: focus, or the pointer, is on its card.
+signal shown(index: int)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
@@ -18,6 +20,7 @@ const WIDTH := 976.0
 const CARD := Vector2((WIDTH - GAP * (COLUMNS - 1)) / COLUMNS, 108)
 ## The first row of cards, level with the loadout's first row.
 const TOP := 24.0
+const PICTURE_X := 456.0
 
 var _heading := ""
 var _entries: Array = []
@@ -96,6 +99,13 @@ func landing() -> Button:
 func _show(index: int) -> void:
 	_shown = index
 	queue_redraw()
+	shown.emit(index)
+
+
+## Where a picture of the item goes: right of its words and bars, from under
+## the cards.
+func picture_rect() -> Rect2:
+	return Rect2(PICTURE_X, _detail_top - 40.0, WIDTH - PICTURE_X, 330.0)
 
 
 func _draw() -> void:
@@ -116,7 +126,7 @@ func _draw() -> void:
 	for line: Array in [["summary", UiTheme.TEXT], ["reason", UiTheme.TEXT_DIM]]:
 		var words := String(entry.get(line[0], ""))
 		if words != "":
-			y = Paint.paragraph(self, words, Vector2(0, y), 620.0, line[1])
+			y = Paint.paragraph(self, words, Vector2(0, y), PICTURE_X - 24.0, line[1])
 	var stats: Array = entry.get("stats", [])
 	if not stats.is_empty():
 		WeaponStats.draw(self, Vector2(0, y + 6.0), 300.0, stats, _chosen_stats())

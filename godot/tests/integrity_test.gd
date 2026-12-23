@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test of the server's integrity checks (docs/netcode.md): runs a
-## dedicated server in this process on Breakwater with eight hard bots and
+## dedicated server in this process on Saffron with eight hard bots and
 ## checks that
 ##
 ## - a 4v4 of the best bots, which turn as fast as a quick player, raises no
@@ -10,7 +10,7 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/integrity_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
+const SAFFRON := "res://scenes/saffron.tscn"
 const BOTS := 8
 const SECONDS := 45
 
@@ -25,8 +25,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_server = (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	_server.map_scene = load(BREAKWATER) as PackedScene
-	_server.map_name = "Breakwater"
+	_server.map_scene = load(SAFFRON) as PackedScene
+	_server.map_name = "Saffron"
 	_server.port = _port
 	_server.query_port = -1
 	_server.bots = BOTS

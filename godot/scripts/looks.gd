@@ -38,9 +38,8 @@ const LUT_SIZE := 32
 ##          map's sky image stays, and the shader's parameters come from here
 ##          (`horizon`, `horizon_depth` and its `depth_range` in metres,
 ##          `land_light`, and `haze_density`, the haze the land fades into;
-##          `far_sea` draws open water below the horizon from `sea_level`,
-##          for a strip that leaves its sea clear; `sun_disc`, a sun disc this
-##          many times the live sun's strength over the image's own).
+##          `sun_disc`, a sun disc this many times the live sun's strength over
+##          the image's own).
 ##          The sky's reflections and the lightmap still see the plain sky.
 ##   wetness  How wet the map's surfaces are, 0 dry to 1 soaked; from 0.5 up,
 ##            puddles collect on the ground (shaders/world.gdshader).
@@ -111,96 +110,20 @@ const MAPS := {
 		},
 		"flare": 1.0,
 	},
-	# Breakwater: a late-morning harbour under fair-weather cumulus. A hard,
-	# warm sun against a cool sea-air sky, bright concrete and steel, and
-	# shade that stays blue-grey and readable instead of going black.
-	"res://scenes/breakwater.tscn":
-	{
-		"env":
-		{
-			"tonemap_mode": Environment.TONE_MAPPER_ACES,
-			# The filmic curve the Testing Area uses: a real shoulder on
-			# sunlit concrete and white tanks, a toe that keeps shade dark.
-			"tonemap_white": 6.0,
-			"tonemap_exposure": 0.5,
-			# Sky light for what the lightmap does not light (soldiers, the
-			# first-person weapon, small props), so they keep fill in shade.
-			"ambient_light_energy": 1.5,
-			# Tight contact occlusion, as in the Testing Area.
-			"ssao_radius": 0.6,
-			"ssao_intensity": 2.4,
-			"ssao_power": 1.7,
-			"ssao_detail": 1.6,
-			"ssao_light_affect": 0.12,
-			# Sea haze: blue-grey, a little thicker than inland, glowing
-			# toward the sun, so the far tanks and the far shore step back.
-			"fog_light_color": Color(0.62, 0.73, 0.88),
-			"fog_light_energy": 1.0,
-			"fog_sun_scatter": 0.03,
-			"fog_density": 0.0018,
-			"fog_aerial_perspective": 0.8,
-			"fog_sky_affect": 0.25,
-			# Only the sun, lamps, and glints bloom: sunlit white tanks and
-			# concrete sit just under the threshold.
-			"glow_hdr_threshold": 1.5,
-			"glow_intensity": 0.3,
-			# The grade below replaces these.
-			"adjustment_contrast": 1.0,
-			"adjustment_saturation": 1.0,
-		},
-		# A stronger key against the sky: crisp shadows with a real
-		# key-to-fill ratio (the baked bounce is unchanged).
-		"sun": {"light_energy": 4.0, "light_color": Color(1.0, 0.95, 0.88)},
-		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
-		"grade":
-		{
-			"contrast": 1.28,
-			# Sunlit concrete and white tanks keep their texture instead of
-			# reading as blown cream.
-			"highlight_contrast": 1.06,
-			"pivot": 0.42,
-			"saturation": 1.08,
-			"shadows": Color(0.85, 0.95, 1.15),
-			"highlights": Color(1.04, 1.0, 0.95),
-			"balance": 0.5,
-			"toe": 0.0,
-			"lift": 0.45,
-		},
-		"flare": 1.0,
-		# The harbour beyond the walls: the mole's tank farms, container
-		# cranes and refinery, ships at anchor, a breakwater and lighthouse,
-		# and the far shores' towns and hills 2.5 to 4 km off. Clearer air
-		# than the map's own haze, which is tuned for its short sightlines.
-		"sky":
-		{
-			"horizon": "res://assets/skies/breakwater_horizon.png",
-			"horizon_depth": "res://assets/skies/breakwater_horizon_depth.png",
-			"depth_range": 8000.0,
-			"land_light": 1.0,
-			"haze_density": 0.0003,
-			# The strip leaves its sea clear; the shader draws the open water
-			# the way the map's own sea.gdshader does, from its waterline.
-			"far_sea": true,
-			"sea_level": -2.2,
-			# Matches the open water to the map's water plane where they meet.
-			"sea_gain": 1.5,
-			# A hot sun disc over the sky image's soft one, so the sun blooms
-			# to a point and flares like the real one.
-			"sun_disc": 12.0,
-		},
-	},
 	# Saffron: late afternoon over a dry border town. A low, warm sun rakes the
 	# plaster; the sky's blue fills the streets it leaves in shade.
 	"res://scenes/saffron.tscn":
 	{
 		"env":
 		{
+			# The scene's own is stronger, for the bake (tools/build_saffron.py).
+			"background_energy_multiplier": 1.0,
 			"tonemap_mode": Environment.TONE_MAPPER_ACES,
 			"tonemap_white": 6.0,
 			"tonemap_exposure": 0.62,
 			"ambient_light_energy": 1.4,
 			"ssao_radius": 0.6,
-			"ssao_intensity": 2.2,
+			"ssao_intensity": 1.7,
 			"ssao_power": 1.7,
 			"ssao_detail": 1.6,
 			"ssao_light_affect": 0.12,
@@ -216,19 +139,36 @@ const MAPS := {
 			"adjustment_contrast": 1.0,
 			"adjustment_saturation": 1.0,
 		},
-		"sun": {"light_energy": 4.2, "light_color": Color(1.0, 0.8, 0.56)},
+		"sky":
+		{
+			"horizon": "res://assets/skies/saffron_horizon.png",
+			"horizon_depth": "res://assets/skies/saffron_horizon_depth.png",
+			"depth_range": 8000.0,
+			"land_light": 1.35,
+			"haze_density": 0.00015,
+			# Dust hangs over the desert: a pale, warm sky, not a postcard's.
+			"air_color": Color(0.98, 0.92, 0.8),
+			"air_top": Color(0.6, 0.76, 0.96),
+			"air_light": 0.62,
+			"air": 0.88,
+			"air_high": 0.6,
+			"air_height": 0.24,
+		},
+		"sun": {"light_energy": 4.2, "light_color": Color(1.0, 0.86, 0.68)},
 		"exposure": {"reference": 1.0, "darker": 0.5, "brighter": 1.0},
 		"grade":
 		{
-			"contrast": 1.2,
+			"contrast": 1.14,
 			"highlight_contrast": 1.04,
 			"pivot": 0.42,
-			"saturation": 1.08,
-			"shadows": Color(0.9, 0.97, 1.12),
+			"saturation": 0.96,
+			# Turns the plaster's warm bounce toward the sky's blue: shaded
+			# terracotta read as dried blood without it.
+			"shadows": Color(0.86, 0.97, 1.17),
 			"highlights": Color(1.03, 1.0, 0.95),
-			"balance": 0.5,
+			"balance": 0.55,
 			"toe": 0.0,
-			"lift": 0.5,
+			"lift": 0.55,
 		},
 		"flare": 1.0,
 	},
@@ -303,12 +243,20 @@ static func _apply_sky(env: Environment, sky: Dictionary) -> void:
 		if sky.has(key):
 			material.set_shader_parameter(key, load(sky[key]))
 	for key: String in [
-		"depth_range", "land_light", "haze_density", "sea_level", "sun_disc", "sea_gain"
+		"depth_range",
+		"land_light",
+		"haze_density",
+		"sun_disc",
+		"air",
+		"air_light",
+		"air_high",
+		"air_height",
 	]:
 		if sky.has(key):
 			material.set_shader_parameter(key, float(sky[key]))
-	material.set_shader_parameter(&"far_sea", bool(sky.get("far_sea", false)))
-	material.set_shader_parameter(&"sea_haze_density", env.fog_density)
+	for key: String in ["air_color", "air_top"]:
+		if sky.has(key):
+			material.set_shader_parameter(key, sky[key])
 	env.sky.sky_material = material
 
 

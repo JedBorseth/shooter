@@ -1,32 +1,44 @@
 extends Control
 ## The title screen: one page. The three modes as cards, bot difficulty, and
-## Join Server, Classes, Settings, and Quit. Pressing a mode starts a match
-## against bots at once; the mode played last has focus and the difficulty
-## played last is chosen, so Enter at launch plays the same match again.
+## Join Server, Classes, Settings, and Quit down the left; your soldier with
+## the gun of your class on the right (`ui/hero_stage.gd`), who arrives a
+## moment after the page does. Pressing a mode starts a match against bots at
+## once; the mode played last has focus and the difficulty played last is
+## chosen, so Enter at launch plays the same match again.
 ##
 ## Join Server, Classes, and Settings take the whole screen and come back
-## here. Never preload a map or make one a scene dependency: launch is UI only.
+## here. Never preload a map, the player, or the soldier, or make one a scene
+## dependency: the page is up before anything 3D is read.
 
 const FooterKeys := preload("res://scripts/ui/footer_keys.gd")
 const LoadingScreen := preload("res://scripts/ui/loading_screen.gd")
 const MatchOptions := preload("res://scripts/match_options.gd")
+const Maps := preload("res://scripts/maps.gd")
 const ModeCard := preload("res://scripts/ui/mode_card.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const HudPaint := preload("res://scripts/ui/hud_paint.gd")
 
 const JOIN_PATH := "res://scenes/join_server.tscn"
 const SETTINGS_PATH := "res://scenes/ui/pause_menu.tscn"
 ## Loaded when opened: it reads every weapon's data.
 const CLASSES_PATH := "res://scripts/net/match_menu.gd"
+## The soldier's set, loaded once the page is up.
+## Frames the page has to itself before the soldier is asked for.
+const HERO_AFTER := 3
+const HERO_PATH := "res://scripts/ui/hero_stage.gd"
 
+const BackgroundReader := preload("res://scripts/ui/background_reader.gd")
 const NAME := "SHOOTER"
 const LEFT := ScreenFrame.MARGIN_X
 const RIGHT := ScreenFrame.WIDTH - ScreenFrame.MARGIN_X
-## Three cards across, then a strip of buttons on the same columns.
-const GAP := 16.0
-const CARD := Vector2((RIGHT - LEFT - GAP * 2.0) / 3.0, 540.0)
-const CARD_TOP := 142.0
-const STRIP_TOP := 744.0
-const STRIP_HEIGHT := 56.0
+## One column: the cards, then two rows of buttons.
+const COLUMN := 640.0
+const CARD := Vector2(COLUMN, 122.0)
+const CARD_TOP := 196.0
+const CARD_GAP := 10.0
+const SKILL_TOP := 634.0
+const LINK_TOP := 726.0
+const STRIP_HEIGHT := 52.0
 const STRIP_GAP := 8.0
 
 ## The mode cards by mode id, the difficulty buttons in order, and the rest by
@@ -38,16 +50,31 @@ var links := {}
 var _stage: Control
 var _message: Label
 var _loading_screen: Control
+## The soldier's set once it is up, what reads its models, and the plate that
+## says what they carry.
+var _hero: ShowStage
+var _reader := BackgroundReader.new()
+## Frames until the soldier is asked for.
+var _hero_in := 0
+var _plate: Control
 ## Join Server, Classes, or Settings while one is open.
 var _page: Node
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	set_process(false)
 	_stage = ScreenFrame.stage()
 	add_child(_stage)
 	_build()
 	_focus_last_mode()
+	# From a local match's report: straight on to the next one.
+	if Net.next_mode != "":
+		var mode := Net.next_mode
+		Net.next_mode = ""
+		play(mode)
+		return
+	_call_hero.call_deferred()
 	var message := Net.join_message
 	Net.join_message = ""
 	# Back from a server (left, or the connection failed): straight to Join.
@@ -63,7 +90,7 @@ func _build() -> void:
 	wordmark.name = "Wordmark"
 	wordmark.text = NAME
 	wordmark.theme_type_variation = &"Wordmark"
-	wordmark.position = Vector2(LEFT - 3.0, 36.0)
+	wordmark.position = Vector2(LEFT - 6.0, 26.0)
 	_stage.add_child(wordmark)
 	# Why the last match ended, when it failed.
 	_message = Label.new()
@@ -72,8 +99,8 @@ func _build() -> void:
 	_message.add_theme_color_override(&"font_color", UiTheme.TEXT)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_message.position = Vector2(LEFT + 400.0, 72.0)
-	_message.size = Vector2(RIGHT - LEFT - 400.0, 48.0)
+	_message.position = Vector2(LEFT + COLUMN + 40.0, 72.0)
+	_message.size = Vector2(RIGHT - LEFT - COLUMN - 40.0, 48.0)
 	_stage.add_child(_message)
 
 	for i in MatchOptions.MODES.size():
@@ -82,8 +109,9 @@ func _build() -> void:
 		card.name = String(mode.id).capitalize()
 		card.title = mode.name
 		card.line = mode.line
-		card.picture = load(mode.picture) as Texture2D
-		card.position = Vector2(LEFT + i * (CARD.x + GAP), CARD_TOP)
+		card.mode = mode.id
+		card.map = Maps.PLAYED
+		card.position = Vector2(LEFT, CARD_TOP + i * (CARD.y + CARD_GAP))
 		card.size = CARD
 		card.pressed.connect(play.bind(String(mode.id)))
 		_stage.add_child(card)
@@ -92,29 +120,28 @@ func _build() -> void:
 	var heading := Label.new()
 	heading.text = "BOT DIFFICULTY"
 	heading.theme_type_variation = &"SectionHeader"
-	heading.position = Vector2(LEFT, STRIP_TOP - 32.0)
+	heading.position = Vector2(LEFT, SKILL_TOP - 30.0)
 	_stage.add_child(heading)
 	var group := ButtonGroup.new()
 	var count := MatchOptions.BOT_SKILLS.size()
-	var width := (CARD.x - STRIP_GAP * (count - 1)) / count
+	var width := (COLUMN - STRIP_GAP * (count - 1)) / count
 	for i in count:
-		var button := _strip_button(MatchOptions.BOT_SKILLS[i][0], LEFT, i, width)
+		var button := _strip_button(MatchOptions.BOT_SKILLS[i][0], SKILL_TOP, i, width)
 		button.theme_type_variation = &"SegmentButton"
 		button.toggle_mode = true
 		button.button_group = group
 		button.button_pressed = i == Settings.bot_skill
 		button.pressed.connect(Settings.set_setting.bind(&"bot_skill", i))
 		skills.append(button)
-	var left := LEFT + CARD.x + GAP
 	var actions := {
 		"join": ["Join Server", open_join],
 		"classes": ["Classes", open_classes],
 		"settings": ["Settings", open_settings],
 		"quit": ["Quit", get_tree().quit],
 	}
-	width = (RIGHT - left - STRIP_GAP * (actions.size() - 1)) / actions.size()
+	width = (COLUMN - STRIP_GAP * (actions.size() - 1)) / actions.size()
 	for key: String in actions:
-		var button := _strip_button(actions[key][0], left, links.size(), width)
+		var button := _strip_button(actions[key][0], LINK_TOP, links.size(), width)
 		button.pressed.connect(actions[key][1])
 		links[key] = button
 	_wire_focus()
@@ -124,34 +151,142 @@ func _build() -> void:
 	footer.note("Build %s" % GameBuild.label())
 
 
-func _strip_button(words: String, left: float, index: int, width: float) -> Button:
+func _strip_button(words: String, top: float, index: int, width: float) -> Button:
 	var button := Button.new()
 	button.name = words.to_pascal_case()
 	button.text = words.to_upper()
-	button.position = Vector2(left + index * (width + STRIP_GAP), STRIP_TOP)
+	button.position = Vector2(LEFT + index * (width + STRIP_GAP), top)
 	button.size = Vector2(width, STRIP_HEIGHT)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_stage.add_child(button)
 	return button
 
 
-## Left and right run along a row and stop at its ends; down from a card
-## reaches what is under it.
+## Left and right run along a row and stop at its ends; up and down go through
+## the cards, the chosen difficulty, and the links.
 func _wire_focus() -> void:
-	var strip: Array[Button] = skills.duplicate()
-	strip.append_array(links.values())
-	for row: Array in [cards.values(), strip]:
+	for row: Array in [skills, links.values()]:
 		for i in row.size():
 			var button: Button = row[i]
 			button.focus_neighbor_left = button.get_path_to(row[maxi(i - 1, 0)])
 			button.focus_neighbor_right = button.get_path_to(row[mini(i + 1, row.size() - 1)])
-	var under: Array = [skills[0], links["join"], links["settings"]]
-	for i in cards.size():
-		var card: Button = cards.values()[i]
-		card.focus_neighbor_bottom = card.get_path_to(under[i])
-		card.focus_neighbor_top = ^"."
-	for button in strip:
+	var list: Array = cards.values()
+	for i in list.size():
+		var card: Button = list[i]
+		card.focus_neighbor_left = ^"."
+		card.focus_neighbor_right = ^"."
+		card.focus_neighbor_top = card.get_path_to(list[maxi(i - 1, 0)])
+		if i + 1 < list.size():
+			card.focus_neighbor_bottom = card.get_path_to(list[i + 1])
+	_wire_skill()
+	for button in skills:
+		button.focus_neighbor_top = button.get_path_to(list.back())
+		button.focus_neighbor_bottom = button.get_path_to(links["join"])
+		button.pressed.connect(_wire_skill)
+	for button: Button in links.values():
 		button.focus_neighbor_bottom = ^"."
+
+
+## Down from the last card, and up from the links, land on the difficulty in
+## use, not on the first.
+func _wire_skill() -> void:
+	var chosen := skills[clampi(Settings.bot_skill, 0, skills.size() - 1)]
+	var last: Button = cards.values().back()
+	last.focus_neighbor_bottom = last.get_path_to(chosen)
+	for button: Button in links.values():
+		button.focus_neighbor_top = button.get_path_to(chosen)
+
+
+# --- The soldier -------------------------------------------------------------------
+
+
+## Has the soldier and the gun read in the background, then stands them up. The
+## page first: it draws before anything else is asked for.
+func _call_hero() -> void:
+	_hero_in = HERO_AFTER
+	set_process(true)
+
+
+func _read_hero() -> void:
+	var carried := String(ClassStore.selected().get("primary", ""))
+	if carried == "":
+		carried = String(ClassStore.selected().get("secondary", "m1911"))
+	_reader.ask([ShowStage.SOLDIER, ShowStage.weapon_model(carried)])
+
+
+## Only until the soldier stands.
+func _process(_delta: float) -> void:
+	if _loading_screen != null:
+		set_process(false)
+		return
+	if _hero_in > 0:
+		_hero_in -= 1
+		if _hero_in == 0:
+			_read_hero()
+		return
+	if not _reader.poll():
+		return
+	set_process(false)
+	_stand_hero()
+	_reader.done()
+
+
+func _exit_tree() -> void:
+	_reader.done()
+
+
+func _stand_hero() -> void:
+	_hero = (load(HERO_PATH) as GDScript).new() as ShowStage
+	_hero.name = "Hero"
+	_hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_hero)
+	move_child(_hero, $Background.get_index() + 1)
+	_plate = Control.new()
+	_plate.name = "Carried"
+	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.draw.connect(_draw_plate)
+	_stage.add_child(_plate)
+	_stage.move_child(_plate, 0)
+	_dress_hero()
+
+
+## The soldier with the class in use now.
+func _dress_hero() -> void:
+	if _hero == null:
+		return
+	var carried := ClassStore.selected()
+	var slot := "primary" if String(carried.get("primary", "")) != "" else "secondary"
+	_hero.call(
+		&"carry", String(carried.get(slot, "")), Array(carried.get(slot + "_attachments", []))
+	)
+	$Frame.shade = 0.0
+	_plate.queue_redraw()
+
+
+## Lower right: the class in use and its gun. And the dark the column sits on.
+func _draw_plate() -> void:
+	var edge := (_stage.size.x - get_viewport_rect().size.x) / 2.0
+	HudPaint.fade(_plate, Rect2(edge, 0, 1060.0 - edge, _plate.size.y), Color(UiTheme.INK, 0.9))
+	var carried := ClassStore.selected()
+	var slot := "primary" if String(carried.get("primary", "")) != "" else "secondary"
+	var key := String(carried.get(slot, ""))
+	var gun := ""
+	for weapon: Dictionary in NetClient.loadout_weapons():
+		if String(weapon.key) == key:
+			gun = String(weapon.name)
+	var foot := _plate.size.y - ScreenFrame.FOOTER_HEIGHT - 34.0
+	HudPaint.text_right(
+		_plate, HudPaint.DISPLAY, gun.to_upper(), Vector2(RIGHT, foot), 46, UiTheme.TEXT
+	)
+	HudPaint.text_right(
+		_plate,
+		HudPaint.LABEL,
+		String(carried.get("name", "")).to_upper(),
+		Vector2(RIGHT, foot - 46.0),
+		22,
+		UiTheme.TEXT_VALUE
+	)
 
 
 func _focus_last_mode() -> void:
@@ -190,6 +325,10 @@ func _show_loading(mode: String, map: String) -> void:
 	_loading_screen.set("mode", mode)
 	_loading_screen.set("status", "Starting the match")
 	_show_home(false)
+	# The match needs the memory, and the soldier is behind the picture.
+	if _hero != null:
+		_hero.queue_free()
+		_hero = null
 	add_child(_loading_screen)
 
 
@@ -235,6 +374,7 @@ func _open_page(page: Node, link: String, closed: Signal) -> void:
 			_page = null
 			page.queue_free()
 			_show_home(true)
+			_dress_hero()
 			(links[link] as Button).grab_focus(),
 		CONNECT_ONE_SHOT
 	)

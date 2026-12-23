@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test of what bots notice without seeing: runs a Team Deathmatch
-## server in this process on Breakwater with one bot a side. The enemy stands
+## server in this process on Saffron with one bot a side. The enemy stands
 ## out of sight across the map and fires an unsuppressed weapon, which puts
 ## it on the minimap (`shooter_sim::radar`). A Normal bot patrols toward the
 ## dot, as Black Ops 2's bots do (`bot_update_patrol`); an Easy bot (Black
@@ -8,8 +8,8 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/bot_awareness_test.gd
 
 ## Where the watcher stands, and the shooter, out of each other's sight.
-const WATCHER_AT := Vector3(-20.0, 0.2, 2.0)
-const SHOOTER_AT := Vector3(14.0, 0.2, -20.0)
+const WATCHER_AT := Vector3(-23.0, 0.2, 0.4)
+const SHOOTER_AT := Vector3(16.5, 0.2, 5.0)
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -46,8 +46,8 @@ func _run() -> void:
 ## the two never saw each other (`blind`).
 func _patrol(skill: String, port_offset: int) -> Dictionary:
 	var server := (load("res://scenes/server.tscn") as PackedScene).instantiate() as NetServer
-	server.map_scene = load("res://scenes/breakwater.tscn") as PackedScene
-	server.map_name = "Breakwater"
+	server.map_scene = load("res://scenes/saffron.tscn") as PackedScene
+	server.map_name = "Saffron"
 	server.port = _port + port_offset
 	server.query_port = -1
 	server.bots = 2

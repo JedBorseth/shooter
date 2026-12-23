@@ -5,10 +5,5 @@
     "medium": 6.5,
     "high": 12.0
   },
-  "maps": {
-    "breakwater": {
-      "medium": 6.9,
-      "reason": "Over budget: Medium's own passes (glow, SMAA, fog, sun shadows) are the rest, and the art pass awaits approval (docs/performance.md)"
-    }
-  }
+  "maps": {}
 }

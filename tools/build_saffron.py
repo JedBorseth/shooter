@@ -35,6 +35,7 @@ sys.path.insert(0, str(repo / "tools"))
 import saffron_checks as checks  # noqa: E402
 import saffron_layout as L  # noqa: E402
 import prop_library  # noqa: E402
+import world_detail  # noqa: E402
 
 L.build()
 
@@ -291,6 +292,18 @@ node("Player", None, ".", {"position": vec(x0, 0.05, z0), "rotation": vec(0, -PI
 node("HUD", None, ".", instance="19_hud")
 node("PauseMenu", None, ".", {"player_path": 'NodePath("../Player")'}, instance="5_pause")
 
+# Dry plaster, wood, stone, sand, and cloth hardly shine. The renderer reflects
+# the open sky indoors too (the maps have no reflection probes), and at the
+# usual reflectance dark beams under a ceiling came out blue.
+for path in sorted((repo / "godot/materials/saffron").glob("*.tres")):
+    if re.match(r"saf_(plaster|stone|ashlar|brick|fieldstone|paving|sand|wadi|rubble|rooftile|timber|wicker)|planks|canvas|asphalt|concrete|wood_floor",
+                path.stem):
+        text = path.read_text()
+        if "shader_parameter/specular" not in text:
+            path.write_text(text.rstrip("\n") + "\nshader_parameter/specular = 0.16\n")
+# The mesh build wrote the map's materials: give them their sets' parameters.
+world_detail.apply_folder(repo / "godot/materials/saffron")
+
 # --- Checks ----------------------------------------------------------------------
 HIDDEN = checks.run_all()
 
@@ -318,6 +331,8 @@ ext += [f'[ext_resource type="Texture2D" path="res://assets/textures/decals/{n}_
 
 # Late afternoon on a dry riverbed: a clear sky, a low warm sun, blue light
 # in the shade and warm bounce off the plaster (scripts/looks.gd grades it).
+# The sky is this strong for the bake alone, so shade under an arcade still has
+# light to read by; looks.gd shows it at its own strength.
 env = f"""[sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
 panorama = ExtResource("21_sky")
 energy_multiplier = 1.0
@@ -328,6 +343,7 @@ radiance_size = 2
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 2
+background_energy_multiplier = 1.6
 sky = SubResource("Sky")
 sky_rotation = Vector3(0, {f(SKY_YAW)}, 0)
 ambient_light_source = 3
@@ -372,9 +388,9 @@ max_texture_size = 4096
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3({f(SUN_PITCH)}, {f(SUN_YAW)}, 0)
-light_color = Color(1, 0.8, 0.56, 1)
+light_color = Color(1, 0.86, 0.68, 1)
 light_energy = 3.0
-light_indirect_energy = 1.4
+light_indirect_energy = 1.8
 shadow_enabled = true
 shadow_blur = 1.2
 directional_shadow_max_distance = 75.0"""

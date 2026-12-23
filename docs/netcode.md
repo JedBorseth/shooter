@@ -23,7 +23,7 @@ player and draw everyone else a little in the past.
 | Snapshots, server to each client | 60 Hz (every 2 ticks) | `NetServer.snapshot_interval` |
 | Input packets, client to server | 120 Hz, one a tick | `NetClient` |
 | Players per server | 8 (4v4) | `net::MAX_PLAYERS` |
-| Protocol version | 101 | `protocol::PROTOCOL_VERSION` |
+| Protocol version | 108 | `protocol::PROTOCOL_VERSION` |
 | Transport | Godot's ENet, two channels | `rust/game/src/net/transport.rs` |
 
 ENet is only a packet pipe. Channel 0 carries snapshots and inputs, unreliable
@@ -277,7 +277,7 @@ encoded in the real wire format and counted, payload alone and with IPv4,
 UDP, and ENet headers (40 bytes a packet). Reliable game events are not
 counted: they are rare next to 60 snapshots and 120 input packets a second.
 
-The run is a 4v4 of Normal bots playing Team Deathmatch on Breakwater for
+The run is a 4v4 of Normal bots playing Team Deathmatch on Saffron for
 60 s. It fails past its budget, so CI catches a regression:
 
 | Run | Down budget | Up budget |

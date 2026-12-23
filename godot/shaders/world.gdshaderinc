@@ -2,9 +2,10 @@
 // world_windows.gdshader (which defines WORLD_WINDOWS for the skyline's
 // windows, so every other surface skips that code entirely), and
 // world_extras.gdshader (WORLD_EXTRAS: stripes, checkerboards, road dust, and
-// projection in a model's own space, for the few materials that use them).
+// projection in a model's own space, for the few materials that use them), and
+// world_plaster.gdshader (WORLD_PLASTER: plaster that has come off the bricks).
 // Code a uniform switches off still slows every pixel: compiling those four
-// out of world.gdshader made Breakwater's worst Medium view 0.3 ms faster.
+// out of world.gdshader made one map's worst Medium view 0.3 ms faster.
 //
 // On High (WORLD_DETAIL, set in both shaders), a fine detail normal (a shared
 // noise texture, `world_detail_normal`) adds grain and roughness breakup up
@@ -19,8 +20,9 @@
 
 
 uniform vec4 tint : source_color = vec4(1.0);
-// Large-scale brightness variation: tiling value noise, 16 cells across
-// (assets/textures/noise/macro.png, a project shader global).
+// Tiling value noise (assets/textures/noise/macro.png, a project shader
+// global): R is the large-scale brightness variation, 16 cells across, and G
+// the anti-tiling patches, 48 cells across, so one fetch serves both.
 global uniform sampler2D world_noise : filter_linear_mipmap, repeat_enable;
 // Smudges and wear for the untextured materials (assets/textures/noise/wear.png,
 // ambientCG SurfaceImperfections008), so painted, plastic, and laminate
@@ -62,11 +64,19 @@ uniform float grime_height = 0.7;
 uniform float dust : hint_range(0.0, 1.0) = 0.0;
 #endif
 // Breaks up visible tiling on big isotropic surfaces (asphalt, concrete,
-// plaster): a second albedo sample, shifted by a fraction of a repeat (same
-// scale and the same way up, so its features match the relief and the light
-// baked into the texture), blended in patches by the world noise. One extra
-// texture fetch where it is on.
+// plaster): a second albedo sample, shifted by half a repeat (same scale and
+// the same way up, so its features match the relief and the light baked into
+// the texture; half, so the slab joints of concrete_floor land on joints),
+// blended in patches by the world noise. One extra texture fetch where it is
+// on.
 uniform float anti_tile : hint_range(0.0, 1.0) = 0.0;
+// 1 on the tintable sets whose ORM blue channel is a mask of where the paint
+// has gone (tools/surface_recipes.py): the tint stops at a chip, so blue
+// cladding chips to grey primer and rust, not to darker blue.
+uniform float chips : hint_range(0.0, 1.0) = 0.0;
+// The least metal on a surface before `metallic_scale`: 1 for bare steel that
+// uses a painted set (rails, galvanised parts), whose blue channel is chips.
+uniform float metal_base : hint_range(0.0, 1.0) = 0.0;
 // How strongly this material takes the close-up detail on High: 1 for broad,
 // rough surfaces, less for ones with their own relief or a smooth finish
 // (tools/world_detail.py DETAIL, written by the material tools).
@@ -94,26 +104,6 @@ uniform float lit_rooms = 0.2;
 uniform float window_min_y = 2.0;
 #endif
 
-#ifdef BAKED_WEAR
-// Baked wear (world_wear.gdshader): the hero models' own UVs index a shared
-// mask atlas that tools/world_wear.py bakes in Blender from each model's
-// geometry: R ambient occlusion, G convex edges, B crevices and corners, A
-// rust runs falling straight down from ledges and fittings. The
-// masks steer layers of the projected scans: chipped paint and rust along
-// the edges, grime packed into the crevices, rust runs below ledges and
-// fittings. Two extra fetches: the mask and the rust scan.
-uniform sampler2D wear_mask : hint_default_white, filter_linear_mipmap, repeat_disable;
-// The rust scan (assets/textures/rust, ambientCG Rust009).
-uniform sampler2D rust_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-// Metres per repeat of the rust scan.
-uniform float rust_tile = 1.2;
-uniform float edge_wear : hint_range(0.0, 1.0) = 0.6;
-uniform float cavity_grime : hint_range(0.0, 1.0) = 0.6;
-uniform float rust_runs : hint_range(0.0, 1.0) = 0.5;
-// How much of a chipped edge is rust (the rest bare grey primer and steel).
-uniform float rust_share : hint_range(0.0, 1.0) = 0.6;
-#endif
-
 // The generated maps' shared materials (tools/build_slamcity_city.py): many
 // looks share one material and carry their tint in the vertex colour and
 // their roughness scale (halved) in its alpha; plain colours carry their
@@ -134,6 +124,28 @@ uniform vec4 checker_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 // with its origin on the ground under it, and the result turns back into the
 // world at the end.
 uniform bool object_space = false;
+#endif
+
+#ifdef WORLD_PLASTER
+// Saffron's walls (tools/saffron_masonry.py): UV.x is how far the plaster has
+// failed there, and UV.y below 0 how much water has run down it.
+uniform sampler2D brick_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D brick_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float brick_size = 1.7;
+// Where the limewash goes and the render under it shows, and where the render
+// goes too.
+const float COAT_GONE = 0.70;
+const float RENDER_GONE = 0.86;
+// Which way the sun stands over the map, flat (scenes/saffron.tscn).
+const vec3 LIGHT_SIDE = vec3(-0.788, 0.0, 0.616);
+
+// How far the plaster has failed at a point on the wall (metres along and
+// down): four octaves of noise from two reads, so no outline repeats.
+float plaster_failure(vec2 at, float damage) {
+	vec2 broad = texture(world_noise, at * 1.15 / 16.0).rg - 0.5;
+	vec2 small = texture(world_noise, at * 7.3 / 16.0 + 0.37).rg - 0.5;
+	return damage * 1.2 + broad.r * 0.95 + broad.g * 0.4 + small.r * 0.26 + small.g * 0.16;
+}
 #endif
 
 varying vec3 world_position;
@@ -190,6 +202,10 @@ void fragment() {
 		albedo = mix(albedo, checker_color.rgb, mod(cell.x + cell.y, 2.0));
 	}
 #endif
+	// Value noise over the floor plan and height: no two walls or floor bays
+	// come out exactly alike (R), and where the anti-tiling blends (G).
+	vec2 macro = texture(world_noise, (world_position.xz * 0.11 + vec2(world_position.y * 0.07)) / 16.0).rg;
+	float noise = macro.r;
 	float ao = 1.0;
 	float rough = 0.85;
 	float metal = 0.0;
@@ -203,17 +219,47 @@ void fragment() {
 			// Shifted, not turned or scaled: a turned copy's shading fell on
 			// the wrong side of its bumps, and a scaled one's grain did not
 			// match. The same gradients as the first sample, so no extra cost.
-			vec2 uv2 = uv + vec2(0.37, 0.71);
-			float patches = texture(world_noise, world_position.xz * 0.021 + world_position.y * 0.013).r;
-			base = mix(base, texture(albedo_tex, uv2).rgb, anti_tile * smoothstep(0.35, 0.65, patches));
+			base = mix(base, texture(albedo_tex, uv + 0.5).rgb, anti_tile * smoothstep(0.35, 0.65, macro.g));
 		}
 		vec3 orm = texture(orm_tex, uv).rgb;
 		// Normal maps import as two-channel (RGTC) textures: rebuild z.
 		vec2 nxy = texture(normal_tex, uv).rg * 2.0 - 1.0;
-		albedo *= base;
+		albedo = base * mix(albedo, vec3(1.0), orm.b * chips);
 		ao = orm.r;
 		rough = orm.g;
-		metal = orm.b;
+		metal = max(orm.b, metal_base);
+#ifdef WORLD_PLASTER
+		float bricks = 0.0;
+		{
+			vec2 at = uv * tile_size + vec2(dot(world_position, n) * 0.61, 0.0);
+			float gone = plaster_failure(at, UV.x) * step(0.001, UV.x);
+			float edge = max(fwidth(gone), 0.012);
+			bricks = smoothstep(RENDER_GONE - edge, RENDER_GONE + edge, gone);
+			// The limewash wears thin before it goes; the render is the
+			// plaster's own sand and lime without the colour.
+			float thin = smoothstep(COAT_GONE - 0.10, COAT_GONE + 0.02, gone);
+			vec3 render = base * vec3(0.62, 0.52, 0.40);
+			albedo = mix(albedo, render, 0.85 * thin);
+			vec2 buv = uv * tile_size / brick_size;
+			vec3 brick = texture(brick_albedo, buv).rgb;
+			// Dust lies on the bricks' ledges, mortar crumbs near the edge.
+			albedo = mix(albedo, brick * 0.95, bricks);
+			nxy = mix(nxy, texture(brick_normal, buv).rg * 2.0 - 1.0, bricks);
+			ao = mix(ao, 1.0, bricks);
+#if WORLD_DETAIL
+			// The coat stands proud of the bricks: its broken lip shades them
+			// on the side the light comes from, above and toward the sun.
+			vec2 lit = vec2(dot(LIGHT_SIDE, u_dir), -0.8);
+			float above = plaster_failure(at + lit * 0.028, UV.x);
+			float lip = bricks * (1.0 - smoothstep(RENDER_GONE - edge, RENDER_GONE + edge, above));
+			albedo *= 1.0 - 0.62 * lip;
+#endif
+			// Run-off under the cornice and the sills, in narrow streaks.
+			float wet = max(-UV.y, 0.0);
+			float run = texture(world_noise, vec2(at.x * 7.0, at.y * 0.22) / 16.0).r;
+			albedo *= mix(vec3(1.0), vec3(0.50, 0.44, 0.38), wet * smoothstep(0.42, 0.78, run) * (1.0 - bricks));
+		}
+#endif
 		vec3 nm;
 		nm.xy = nxy * normal_strength;
 #if WORLD_DETAIL
@@ -248,10 +294,6 @@ void fragment() {
 		albedo *= 1.0 - max(worn, 0.0) * 0.14;
 	}
 
-	// Two octaves of value noise over the floor plan and height: no two walls
-	// or floor bays come out exactly alike.
-	vec2 macro = world_position.xz * 0.11 + vec2(world_position.y * 0.07);
-	float noise = texture(world_noise, macro / 16.0).r;
 	albedo *= 1.0 + (noise - 0.5) * 2.0 * variation;
 	if (vertex_roughness) {
 		rough = COLOR.a;
@@ -265,39 +307,6 @@ void fragment() {
 	float near_floor = 1.0 - smoothstep(floor_height, floor_height + grime_height, world_position.y);
 	float wall = 1.0 - a.y;
 	albedo *= 1.0 - grime * 0.45 * near_floor * wall * (0.6 + 0.4 * noise);
-#ifdef BAKED_WEAR
-	{
-		vec4 mask = texture(wear_mask, UV);
-		// A breakup texture in the surface's own projection, so chips and runs
-		// are ragged and differ from model to model.
-		vec2 wuv = (uv * tile_size) * 1.7 + vec2(world_position.y * 0.31, 0.0);
-		float rag = texture(world_wear, wuv).r;
-		vec3 rust_col = texture(rust_tex, uv * tile_size / rust_tile).rgb;
-		// Chipped edges: the edge mask widened or narrowed by the breakup.
-		float chip = smoothstep(0.3, 0.5, mask.g * (0.55 + 0.9 * rag)) * edge_wear;
-		// Grime in crevices and corners, heavier low down.
-		float packed = clamp(mask.b * (0.7 + 0.6 * rag) + (1.0 - mask.r) * 0.35, 0.0, 1.0) * cavity_grime;
-		// Rust runs: baked streaks under ledges (the mask's alpha), ragged
-		// by the breakup, on walls only.
-		float run = mask.a * smoothstep(0.2, 0.6, rag + mask.a * 0.4) * wall * rust_runs;
-		// Water staining: broad, faint streaks down every wall from rain
-		// run-off, darker and a little warmer where they gather.
-		float wash = texture(world_noise, vec2(dot(world_position, u_dir) * 0.35, world_position.y * 0.018)).r;
-		float stain = smoothstep(0.45, 0.85, wash + rag * 0.15) * wall * cavity_grime;
-		albedo *= 1.0 - 0.2 * stain;
-		albedo = mix(albedo, albedo * vec3(1.05, 0.95, 0.85), stain * 0.5);
-		rough = clamp(rough + stain * 0.1, 0.04, 1.0);
-		vec3 primer = vec3(0.34, 0.33, 0.31);
-		vec3 chipped = mix(primer, rust_col, rust_share);
-		albedo = mix(albedo, chipped, chip);
-		// A run is a thin rust stain over the paint, darkest where it starts.
-		albedo = mix(albedo, rust_col * 0.85, run * 0.65);
-		albedo *= 1.0 - packed * 0.55;
-		rough = clamp(rough + chip * 0.25 + packed * 0.3 + run * 0.15, 0.04, 1.0);
-		metal *= 1.0 - max(chip * rust_share, run);
-		ao = min(ao, mix(1.0, mask.r, 0.8));
-	}
-#endif
 #ifdef WORLD_EXTRAS
 	if (dust > 0.0) {
 		float fine = texture(world_noise, world_position.xz * 0.9 + world_position.y * 1.7).r;

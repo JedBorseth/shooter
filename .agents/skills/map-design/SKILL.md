@@ -1,6 +1,6 @@
 ---
 name: map-design
-description: Design or redesign a multiplayer map's layout (Breakwater, a new map, a layout review). Study real Call of Duty minimaps, block the plan out with tools/map_blockout, measure it, show it as a minimap beside the references, and get the user's approval before building it.
+description: Design or redesign a multiplayer map's layout (Saffron, a new map, a layout review). Study real Call of Duty minimaps, block the plan out with tools/map_blockout, measure it, show it as a minimap beside the references, and get the user's approval before building it.
 ---
 
 # Map design
@@ -11,7 +11,7 @@ cannot. In November 2026 the user rejected a long three-strip city layout
 (Slamcity, since cut) and a first redesign drawn the same way, then approved a
 plan built from real Call of Duty maps. Work the same way.
 
-Breakwater is the game's one multiplayer map ([SCOPE.md](../../../SCOPE.md));
+Saffron is the game's one multiplayer map ([SCOPE.md](../../../SCOPE.md));
 the Testing Area is for practice. A new or second map needs the owner's yes
 first.
 
@@ -62,7 +62,7 @@ copied one to one, even renamed.
 
 Write the plan with `tools/map_blockout/carve.py` (start solid, carve streets,
 rooms, doors; place cover; every piece gets its twin). Copy
-`tools/map_blockout/breakwater_2026_11.py` as a starting point. Then:
+`tools/map_blockout/saffron_2026_12.py` as a starting point. Then:
 
 ```sh
 uv run --with numpy --with matplotlib tools/map_blockout/blockout.py <plan.py>
@@ -95,7 +95,7 @@ the layout must be settled first. Keep the approved plan in
 
 ## 5. Build it
 
-Build the approved plan in the map's generator (Breakwater:
-`tools/breakwater_layout.py`), keep the plan's numbers, run the map's checks, and
+Build the approved plan in the map's generator (Saffron:
+`tools/saffron_layout.py`), keep the plan's numbers, run the map's checks, and
 then polish with the rating loop (a fresh subagent scores each aspect out of 10
 until the agreed target).

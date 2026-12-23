@@ -221,7 +221,7 @@ class Wall:
 
     def __init__(self, axis, a0, a1, y0, y1, face, out, look, thick=THICK, holes=(), inner=None, inner_span=None,
                  inner_top=None, surface="concrete", damage=0.3, seed=0, rough=0.05, caps=(True, True), top=True,
-                 collide=True, ends=(False, False), detail=False, chunk=None, back=False, hidden=(), skin=None):
+                 collide=True, ends=(False, False), detail=False, chunk=None, back=False, hidden=(), skin=None, indoor=False):
         self.axis, self.a0, self.a1, self.y0, self.y1 = axis, a0, a1, y0, y1
         self.face, self.out, self.look, self.thick = face, out, look, thick
         self.holes = [h for h in holes if h]
@@ -231,6 +231,7 @@ class Wall:
         self.surface, self.damage, self.seed, self.rough = surface, damage, seed, rough
         self.caps, self.top, self.collide, self.ends = caps, top, collide, ends
         self.detail, self.chunk, self.back = detail, chunk, back
+        self.indoor = indoor  # no rain has run down it
         self.hidden = list(hidden)  # (a0, a1, y0, y1) parts of the outer face behind a neighbour
         self.skin = skin or (a0, a1)  # how far the outer face runs (short of a corner the next wall turns)
 
@@ -266,7 +267,8 @@ class Wall:
         """Vertex wear for the outer face: dust splashed up from the street,
         run-off under the coping, soft patches of tone, and how broken the
         plaster is."""
-        h = max(self.y1 - self.y0, 0.1)
+        if self.indoor:
+            return self._plain()
 
         def shade(p, key):
             a = p[0] if self.axis == "x" else p[2]
@@ -281,14 +283,23 @@ class Wall:
                 color, w = DAMP, min(0.5, head * streak * 0.75)
             elif tone < -0.12:
                 color, w = DAMP, w * 0.4 + (-tone - 0.12) * 0.34
-            broken = self.damage * (0.55 + 0.9 * noise(a * 0.22, y * 0.3, self.seed + 2))
-            broken += self.damage * (0.9 * foot * foot + 0.35 * head)
+            # Plaster fails where water gets at it: the foot, the corners,
+            # under the sills and the coping. Out in the wall it holds.
+            broken = 0.05 + self.damage * 0.5 * noise(a * 0.22, y * 0.3, self.seed + 2)
+            edge = max(0.0, 1.0 - min(a - self.a0, self.a1 - a) / 0.55)
+            broken += self.damage * (0.75 * foot + 0.45 * head + 0.7 * edge)
+            # Run-off: from the cornice down, and from each sill.
+            wet = max(0.0, 1.0 - max(0.0, self.y1 - 1.0 - y) / 1.6) if self.y1 - self.y0 > 3.0 else 0.0
             for hole in self.holes:
                 da = max(hole.a0 - a, a - hole.a1, 0.0)
                 dy = max(hole.y0 - y, y - hole.y1, 0.0)
                 if da + dy < 0.3:
-                    broken += self.damage * 0.25
-            return (*color, min(0.6, w), 1.05), (min(1.0, broken), min(1.0, foot * 0.8 + 0.1 * h * 0))
+                    broken += self.damage * 0.2
+                if da < 0.1 and hole.y0 > self.y0 + 0.6 and y <= hole.y0 + 0.01:
+                    under = max(0.0, 1.0 - (hole.y0 - y) / 1.1)
+                    broken += self.damage * 0.45 * under
+                    wet = max(wet, 0.8 * under)
+            return (*color, min(0.6, w), 1.05), (max(0.01, min(1.0, broken)), foot * 0.8 if foot else -wet)
         return shade
 
     def _plain(self):
@@ -297,7 +308,8 @@ class Wall:
             y = p[1]
             foot = max(0.0, 1.0 - (y - self.y0) / 0.7)
             tone = noise(a * 0.3, y * 0.4, self.seed + 21) - 0.5
-            return (*DAMP, 0.22 * foot * foot + max(0.0, tone) * 0.2, 1.0), (self.damage * 0.35 * (0.5 + tone), foot * 0.3)
+            broken = 0.04 + self.damage * (0.45 * noise(a * 0.3, y * 0.4, self.seed + 31) + 0.35 * foot)
+            return (*DAMP, 0.22 * foot * foot + max(0.0, tone) * 0.2, 1.0), (broken, foot * 0.3)
         return shade
 
     def _skin(self, sheet, d, sgn, a0, a1, y0, y1, holes, crest, marks=(), step=2.4, hidden=()):
@@ -306,6 +318,12 @@ class Wall:
         y_marks = [m for h in holes for m in (h.y0, h.spring, h.y1)]
         swells = {id(h): h.swell for h in holes}
         a_marks += [m for h in holes if swells[id(h)] for m in (h.a0 - swells[id(h)], h.a1 + swells[id(h)])]
+        if sgn > 0 and marks:  # where the outer face's wear turns (see _shade)
+            a_marks += [a0 + 0.55, a1 - 0.55]
+            for h in holes:
+                if h.y0 > y0 + 0.6:
+                    a_marks += [h.a0 - 0.2, h.a1 + 0.2]
+                    y_marks.append(h.y0 - 1.1)
         a_marks += [m for h in hidden for m in h[:2]]
         y_marks += [m for h in hidden for m in h[2:]]
         aa = _cuts(a0, a1, a_marks, step)
@@ -327,7 +345,7 @@ class Wall:
                 sheet.face([self.p(p, r, d), self.p(q, r, d), self.p(q, up(q, s), d), self.p(p, up(p, s), d)], normal)
         # Over each arch: a fan from the corner above each springing.
         for h in holes:
-            if not h.arch:
+            if not h.arch or not y0 < h.y1 <= y1 + 1e-6:
                 continue
             curve = h.curve()
             half = len(curve) // 2
@@ -371,7 +389,7 @@ class Wall:
         c1 = CHAMFER if self.caps[1] else 0.0
         out = Sheet(self.look, self._shade(self.y0), **kw)
         self._skin(out, 0.0, 1, self.skin[0] + c0, self.skin[1] - c1, self.y0, self.y1, self.holes, crest,
-                   (self.y0 + 0.3, self.y0 + 0.9, self.y1 - 0.7), hidden=self.hidden)
+                   (self.y0 + 0.3, self.y0 + 0.9, self.y1 - 2.6, self.y1 - 1.0), hidden=self.hidden)
         # Openings: reveals, and the backs of the blind ones.
         for h in self.holes:
             if h.raw:

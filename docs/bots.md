@@ -200,7 +200,7 @@ out sideways, 20 m below, and 40 m above (`bake_area`), so far-off scenery
 with collision (mountains round a map) cannot make the grid too large to
 bake.
 
-- **Lanes**: maps with a `BotLanes` node (Breakwater)
+- **Lanes**: maps with a `BotLanes` node (Saffron)
   give lines of points from one side to the other. With no objective, a bot
   follows a lane three times in four, picking the one with the fewest
   teammates on it; otherwise it heads for an enemy spawn (45%) or anywhere
@@ -254,9 +254,9 @@ See [domination.md](domination.md).
 server looks for raised places (2 m or more over the ground, up to 34 m away)
 that see at least a fifth of a flag's circle or of the ground 5 m outside a
 zone, and keeps the four with the best view and cover. It does one flag or
-zone a tick. On Breakwater that gives A and C the control house's upper floor
-and the rack deck, and the Pump House and Fire Pumps the rack deck. The other
-zones are indoors, with no raised place that sees their ways in.
+zone a tick. On Saffron that gives A the hotel's balcony, C the police post's, and B and
+the Courtyard the caravanserai's two galleries. The other zones are indoors,
+with no raised place that sees their ways in.
 
 **Hardpoint**:
 
@@ -340,17 +340,17 @@ objective's numbers, and tactics.
 
 ```sh
 godot --headless --fixed-fps 120 --path godot --script res://tools/bot_bench.gd -- \
-  --modes tdm,dom,hardpoint,snd --maps breakwater --skill normal \
+  --modes tdm,dom,hardpoint,snd --maps saffron --skill normal \
   --bots 8 --matches 2 --minutes 5 --out ../bench.json
 ```
 
-Maps: `breakwater`, `arena`. Each match runs to its end or for
+Maps: `saffron`, `arena`. Each match runs to its end or for
 `--minutes` of play. `--seed` (default 1) changes the bots' random choices,
 and each match adds its index; use the same seed before and after a change
 to compare like for like.
 
-Four full matches a mode and skill on Breakwater with ranked rules
-(2026-12-22, seeds 1 to 4, both teams at the same skill), to compare with:
+Four full matches a mode and skill on Breakwater, the map before Saffron, with
+ranked rules (2026-12-22, seeds 1 to 4, both teams at the same skill), to compare with:
 
 | | Normal | Hard |
 | --- | --- | --- |
@@ -370,7 +370,7 @@ rounds to 8), with 1.8 to 1.9 kills a death.
 
 Bot matches also drive the bandwidth bench (`godot/tests/bandwidth_test.gd`,
 see [netcode.md](netcode.md)) and the CPU bench (`just cpu-bench --map
-breakwater --bots 7`, see [performance.md](performance.md)).
+saffron --bots 7`, see [performance.md](performance.md)).
 
 ## Tests
 

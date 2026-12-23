@@ -28,7 +28,7 @@ edit: build
 agent-editor *args:
     tools/agent_editor.sh {{args}}
 
-# Run a dedicated server, for example `just server --map breakwater --bots 5 --bot-skill normal`.
+# Run a dedicated server, for example `just server --map saffron --bots 5 --bot-skill normal`.
 server *args: build
     {{godot}} --headless --path godot -- --server {{args}}
 
@@ -69,7 +69,7 @@ bench:
     tools/benchmark.sh --compare docs/perf/baseline.json
 
 # Measure CPU time per system on the client and server, for example
-# `just cpu-bench --map breakwater --bots 7`.
+# `just cpu-bench --map saffron --bots 7`.
 cpu-bench *args: build
     tools/cpu_bench.sh {{args}}
 

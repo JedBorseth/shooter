@@ -101,13 +101,13 @@ jobs:
           python -m unittest discover -s tools -p "test_build_textures.py" -v
           test -f tools/test_crash_receiver.py
           python -m unittest discover -s tools -p "test_crash_receiver.py" -v
-      # Breakwater's layout rules: twinned collision, the spawn yards closed to
-      # each other, spawn safety, no long open lines, and a current scene,
-      # mesh, and lightmap.
-      - name: Breakwater layout tests
+      # Saffron's layout rules: the spawn yards closed to each other, spawn
+      # safety, no long open lines, league limits measured between the sides, a
+      # lightmap UV on every lit mesh, and a current scene, mesh, and lightmap.
+      - name: Saffron layout tests
         run: |
-          test -f tools/test_breakwater_layout.py
-          python -m unittest discover -s tools -p "test_breakwater_layout.py" -v
+          test -f tools/test_saffron_layout.py
+          python -m unittest discover -s tools -p "test_saffron_layout.py" -v
       # Every prop in tools/prop_library.py is built, in catalog.json, and credited.
       - name: Prop catalog tests
         run: |

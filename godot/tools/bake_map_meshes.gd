@@ -40,6 +40,12 @@ func _bake_scene(path: String) -> bool:
 	if packed == null:
 		push_error("bake_map_meshes: cannot load %s" % path)
 		return false
+	# A part that does not load would be missing from the scene saved below.
+	for dependency in ResourceLoader.get_dependencies(path):
+		var part := dependency.get_slice("::", dependency.get_slice_count("::") - 1)
+		if load(part) == null:
+			push_error("bake_map_meshes: %s needs %s, which does not load" % [path, part])
+			return false
 	var root := packed.instantiate()
 	root_add(root)
 	for i in 3:

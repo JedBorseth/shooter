@@ -238,12 +238,13 @@ POTS = {
 def pot(b, kind, m, r, look=None, size=1.0, detail=False):
     look = look or r.choice(("clay", "clay", "clay_pale", "gl_blue", "gl_teal", "gl_white", "gl_green"))
     p = [(q * size, y * size) for q, y in POTS[kind]]
-    lathe(b, p, look, 14 if size > 0.7 else 10, m=m @ move(yaw=r.random() * 6), tone=vary(r, 0.12), cap=False, detail=detail)
+    near = size > 0.7 and not lite(b)
+    lathe(b, K.rounded(p, 2 if near else 1) if not lite(b) else p, look, 20 if near else 11, m=m @ move(yaw=r.random() * 6), tone=vary(r, 0.12), cap=False, detail=detail)
     if kind in ("jar", "amphora") and look.startswith("clay") and not lite(b):
         # A painted band.
         k = 0.24 if kind == "jar" else 0.42
         q = max(x for x, _y in POTS[kind]) * 1.006
-        lathe(b, [(q * size * 0.985, (k - 0.03) * size), (q * size, k * size), (q * size * 0.985, (k + 0.03) * size)], "pl_blue", 14, m=m, cap=False, detail=True)
+        lathe(b, [(q * size * 0.985, (k - 0.03) * size), (q * size, k * size), (q * size * 0.985, (k + 0.03) * size)], "pl_blue", 20 if near else 11, m=m, cap=False, detail=True)
     if kind == "amphora":
         for s in (-1, 1):
             pipe(b, [(s * 0.075 * size, 0.67 * size, 0), (s * 0.18 * size, 0.66 * size, 0), (s * 0.19 * size, 0.52 * size, 0)], 0.013 * size, look, 5, m=m)
@@ -498,6 +499,36 @@ def hanging_rugs(b, w=3.2, h=2.3, count=3, rail=True, seed=0):
         box(b, x - rw / 2, x + rw / 2, h - 0.25, h + 0.028, 0.10, 0.13, "cl_rust" if i in (0, 5, 6) else "cl_blue" if i in (1, 3) else "cl_sand", tone=-0.1, skip="fd")
     for k in range(2):
         rolled_rug(b, move(w / 2 + 0.12 + k * 0.2, 0, 0.2 + k * 0.03, roll=0.06 + k * 0.05, pitch=-0.08), r, 1.5 - k * 0.2)
+
+
+@saf(dust=0.12, dirt=0.0, ground=False, ao=0.0)
+def floor_rug(b, w=1.6, d=2.5, rug=0, ruck=0.03, seed=0):
+    """A knotted rug on the floor, `w` along x by `d` along z: a ruck or two
+    across it, one corner kicked up, and a fringe at both short ends. `rug`:
+    0 to 7, which picture."""
+    r = rng("floor rug", seed)
+    long_x = w > d
+    p, q = r.random() * 6, r.uniform(0.3, 0.7)
+    ni, nj = (2, 2) if coarse(b) else (7, 11)
+    a, c = (d, w) if long_x else (w, d)
+
+    def at(u, v):
+        rise = ruck * math.exp(-((v - q - 0.06 * math.sin(u * 4 + p)) / 0.05) ** 2) + 0.05 * max(0.0, u + v - 1.72) / 0.28
+        x, z = (u - 0.5) * a, (v - 0.5) * c
+        return (z, 0.012 + rise, -x) if long_x else (x, 0.012 + rise, z)
+    picture(b, f"rug_{rug % RUGS}", [[at(i / ni, j / nj) for j in range(nj + 1)] for i in range(ni + 1)],
+            tones=(0.50, 0.42, 0.32, r.uniform(0.05, 0.2)))
+    if not coarse(b):
+        for v, out in ((0.0, -1), (1.0, 1)):
+            for k in range(round(a / 0.05)):
+                u = (k + 0.5) / round(a / 0.05)
+                x, y, z = at(u, v)
+                e = 0.05 * r.uniform(0.7, 1.2) * out
+                s = 0.008
+                pts = [(x, y, z - s), (x, y, z + s), (x + e, 0.004, z + s), (x + e, 0.004, z - s)] if long_x else [
+                    (x - s, y, z), (x + s, y, z), (x + s, 0.004, z + e), (x - s, 0.004, z + e)]
+                n = (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]) - (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0])
+                add(b, "bed_linen", pts, [(0, 1, 2, 3) if n < 0 else (3, 2, 1, 0)], detail=True)
 
 
 def rolled_rug(b, m, r, length=1.6, rad=0.095):

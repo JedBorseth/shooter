@@ -115,8 +115,36 @@ def ground():
                 cells.setdefault(found, []).append((x0, x1, z0, z1))
     for (look, surface), rects in cells.items():
         for r in _merge(rects):
-            S.sheet_floor(*r, STREET, look, seed=17, sand=0.35, step=2.0)
+            if look == "dust_ground":
+                S.sheet_floor(*r, STREET, look, seed=17, step=2.0)
+            else:
+                S.sheet_floor(*r, STREET, look, seed=17, step=0.8, shade=blown(look))
             clip(r[0], r[1], STREET - 0.6, STREET, r[2], r[3], surface, sight=False)
+
+
+def blown(look):
+    """How much sand lies at a point of a paved street, 0 to 1: banked against
+    walls and whatever stands in the road, drifting in from the dirt lanes,
+    in streaks along the wind, and thin where wheels run."""
+    solid_ = [(b.x0, b.x1, b.z0, b.z1) for b in F.BUILDINGS] + [r for r, _h, _s, y in COVER.values() if y < 0.1]
+    dirt = [r for r, lk, _s in STREETS.values() if lk == "dust_ground"]
+    road = look.startswith("tarmac")
+
+    def away(p, rects, reach):
+        d = reach
+        for x0, x1, z0, z1 in rects:
+            d = min(d, math.hypot(max(x0 - p[0], 0.0, p[0] - x1), max(z0 - p[2], 0.0, p[2] - z1)))
+        return d
+
+    def shade(p):
+        near = math.exp(-away(p, solid_, 3.0) / 0.55)
+        edge = math.exp(-away(p, dirt, 4.0) / 0.9)
+        # Streaks lie along the south-west wind.
+        u, v = p[0] * 0.62 + p[2] * 0.78, p[0] * 0.78 - p[2] * 0.62
+        streak = S.noise(u * 0.16 + 3, v * 0.55, 71)
+        s = (0.10 if road else 0.14) + 0.55 * max(0.0, streak - 0.55) * 2.0 + 0.5 * near * (0.5 + S.noise(p[0] * 0.7, p[2] * 0.7, 73)) + 0.75 * edge
+        return s
+    return shade
 
 
 def _merge(rects):
@@ -171,7 +199,7 @@ def dress_openings(b, trims=True):
 def partition(axis, a0, a1, face, y0, y1, holes=(), look="pl_chalk", thick=0.3, seed=0, out=1):
     """An inside wall: plaster on both faces."""
     return wall(axis, a0, a1, y0, y1, face, out, look, thick, [h for h in holes], back=True, damage=0.18, seed=seed,
-                rough=0.0, caps=(False, False), top=False)
+                rough=0.0, caps=(False, False), top=False, indoor=True)
 
 
 def ceiling(x0, x1, z0, z1, y, roof_y, look="pl_chalk", beams="z", step=1.15, beam="tb_dark_h", seed=0, holes=()):
@@ -235,7 +263,7 @@ def hotel():
     x0, x1, z0, z1 = HOTEL
     up = UPPER
     b = Building(
-        "hotel", *HOTEL, 8.3, "pl_rose", ceil=7.05, inner="pl_mint", seed=11, wood="tb_turquoise", trim="stone_pale",
+        "hotel", *HOTEL, 8.3, "pl_rose", ceil=7.05, inner="pl_chalk", seed=11, wood="tb_turquoise", trim="stone_pale",
         dado="pl_terracotta", roof_y=7.4, bay=2.6, upper=("shutter", "ajar", "shutter"), ground=("grille", "shutter"),
         storeys=[up], shape="horseshoe_pointed", stones="ablaq", quoins="pale", vigas=False, crown="step", open={
             "N": [door(-29, -27, 2.7, 0.9), window(-27.9, -26.8, up + 0.95, up + 2.5, tag="up"),
@@ -250,14 +278,14 @@ def hotel():
 
     def inside():
         S.room_floor(a, c, d, e, "cement_tile", seed=11, sand=0.1)
-        partition("x", a, c, -15.85, WALK, up - 0.25, [door(-28.5, -26, 2.7, 0.7, y0=WALK)], "pl_mint", seed=12)
+        partition("x", a, c, -15.85, WALK, up - 0.25, [door(-28.5, -26, 2.7, 0.7, y0=WALK)], "pl_chalk", seed=12)
         slab(a, c, d, e, up, 0.25, "cement_tile_rose", "pl_chalk", [hole], seed=13, sand=0.1)
         joists(a, c, d, -16.15, up - 0.25, "x", 1.2, holes=[hole])
         joists(a, c, -15.85, e, up - 0.25, "x", 1.2)
         partition("x", a, c, -15.85, up, 7.05,
                   [door(-32.6, -31.2, up + 2.3, y0=up), door(-26.6, -25.0, up + 2.3, y0=up)], "pl_saffron", seed=14)
         ceiling(a, c, d, e, 7.05, 7.4, seed=15, beams="x")
-        steps("z", c - 1.5, c, -18.0, -25.0, WALK, up, mass="pl_mint")
+        steps("z", c - 1.5, c, -18.0, -25.0, WALK, up, mass="pl_chalk")
         S.iron_rail([(c - 1.6, up, -25.0), (c - 1.6, up, -19.55), (c, up, -19.55)], collide=True)
     balcony(z1, 1, -29.4, -21.0, (-22.2, -21.0))
     return b, inside
@@ -524,13 +552,13 @@ def spice():
 def cinema():
     x0, x1, z0, z1 = CINEMA
     hall = Building(
-        "cinema", *CINEMA, 10.2, "pl_chalk", ceil=6.6, inner="pl_terracotta", seed=71, wood="tb_red", trim="stone_rose", shape="flat", quoins=None, vigas=False,
+        "cinema", *CINEMA, 10.2, "pl_chalk", ceil=6.6, inner="pl_rose", seed=71, wood="tb_red", trim="stone_rose", shape="flat", quoins=None, vigas=False,
         surrounds=("band",), ground=("vent", "none"), upper=("vent", "none", "none"), bay=3.4, dado="pl_terracotta", open={
             "N": [door(20, 22, 2.7)], "S": [door(31.4, 33.9, 2.8, tag="bare")], "W": [door(-25, -23, 2.7, tag="bare")],
             "E": [door(-24, -22, 2.7)]})
     fx0, fx1, fz0, fz1 = FOYER
     foyer = Building(
-        "foyer", *FOYER, 6.4, "pl_chalk", ceil=4.4, inner="pl_rose", seed=73, wood="tb_red", trim="stone_rose", faces="WES",
+        "foyer", *FOYER, 8.2, "pl_chalk", ceil=4.4, roof_y=5.55, inner="pl_rose", seed=73, wood="tb_red", trim="stone_rose", faces="WES",
         ground=("shop", "none"), upper=(), storeys=[], bay=3.2, dado="pl_terracotta",
         open={"W": [door(-12, -10, 2.8)], "S": [door(25.5, 28, 2.8)]})
     lobby = Building("side entrance", 13, 17, -28, -22, 5.8, "pl_blue", ceil=3.0, inner="pl_blue", seed=75, wood="tb_blue",
@@ -540,7 +568,7 @@ def cinema():
     def inside():
         a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
         S.room_floor(a, c, d, e, "tb_dark_h", surface="wood", seed=71, sand=0.1)
-        ceiling(a, c, d, e, 6.6, 9.3, "pl_terracotta", seed=72, beams="x", step=2.4)
+        ceiling(a, c, d, e, 6.6, 9.3, "pl_grey", seed=72, beams="x", step=2.4)
         a, c, d, e = fx0 + T, fx1 - T, fz0, fz1 - T
         S.room_floor(a, c, d, e, "cement_tile_rose", seed=73, sand=0.15)
         wall("x", a, c, WALK, 4.4, d, 1, "pl_rose", 0.2, [door(31.4, 33.9, 2.8, y0=WALK)], seed=74, caps=(False, False), top=False)
@@ -582,7 +610,7 @@ def garage():
 def tea_and_bakery():
     x0, x1, z0, z1 = TEA
     tea = Building(
-        "tea house", *TEA, 5.6, "pl_blue", ceil=3.8, inner="pl_mint", seed=91, wood="tb_deepblue", trim="stone_pale",
+        "tea house", *TEA, 5.6, "pl_blue", ceil=3.8, inner="pl_chalk", seed=91, wood="tb_deepblue", trim="stone_pale",
         ground=("shutter", "door", "grille"), storeys=[], bay=2.9, dado="pl_indigo", shape="pointed", stones="pale", quoins=None,
         crown="wave", open={
             "N": [door(-3, -1, 2.7, 0.9)], "W": [door(21, 23, 2.7, 0.9)], "S": [door(-4, -2, 2.7, 0.9), window(-0.6, 1.2, 1.05, 2.4, tag="mantle")],
@@ -718,12 +746,12 @@ def covers():
     cover("lane truck", 36.6, 38.8, -22.5, -18.5, 2.4, "metal")
     cover("lane rubble", 39.4, 41, -15.5, -13.5, low, "concrete")
     # Spice store, tailors.
-    cover("spice racks w", -5.8, -2.4, -33.4, -31.6, 2.3, y=WALK)
-    cover("spice racks e", 3.8, 6.4, -35.5, -29.9, 2.3, y=WALK)
+    cover("spice racks w", -5.8, -2.4, -33.4, -31.6, 2.3, y=WALK, solid=False)
+    cover("spice racks e", 3.8, 6.4, -35.5, -29.9, 2.3, y=WALK, solid=False)
     cover("tailor racks", -2, 0.4, -20.5, -14.3, 2.2, y=WALK)
     # Hotel.
-    cover("hotel desk", -25, -22.4, -24, -22, 2.2, y=WALK)
-    cover("hotel lounge", -28, -25.5, -11, -9, 2.2, y=WALK)
+    cover("hotel desk", -25, -22.4, -24, -22, 2.2, y=WALK, solid=False)
+    cover("hotel lounge", -28, -25.5, -11, -9, 2.2, y=WALK, solid=False)
     # Depot street and the square.
     cover("taxi", -24.6, -20.6, 2.0, 3.9, 1.68, "metal")
     cover("newsstand", -21, -19, -4, -2.2, 2.5, "metal")
@@ -749,14 +777,14 @@ def covers():
     cover("school van", 21.2, 25.2, -3.6, -1.5, 2.2, "metal")
     cover("guard booth", 19.4, 21.2, 2.4, 4, 2.5, "metal")
     cover("guard crate", 19.6, 20.8, 1.4, 2.4, 1.2)
-    cover("alley bins", 15.6, 17, -19.5, -17.5, low, "metal")
+    cover("alley bins", 15.6, 17, -19.5, -17.5, low, "metal", solid=False)
     # Cinema.
-    cover("cinema seats w", 21, 24, -23, -21.4, 2.2, y=WALK)
-    cover("cinema seats e", 26, 29, -20.5, -18.9, 2.2, y=WALK)
+    cover("cinema seats w", 21, 24, -23, -21.4, 2.2, y=WALK, solid=False)
+    cover("cinema seats e", 26, 29, -20.5, -18.9, 2.2, y=WALK, solid=False)
     cover("ticket booth", 22, 25, -9, -7, 2.4, y=WALK)
     # Police post.
-    cover("police desk", 23, 28, 8.4, 10.2, 2.1, y=WALK)
-    cover("lockers", 22.4, 25, 20, 22, 2.1, "metal", y=WALK)
+    cover("police desk", 23, 28, 8.4, 10.2, 2.1, y=WALK, solid=False)
+    cover("lockers", 22.4, 25, 20, 22, 2.1, "metal", y=WALK, solid=False)
     # The river road.
     cover("ramp bus", -41, -38.5, 16.5, 20.5, 2.5, "metal")
     cover("road rubble", -35.2, -32.6, 23, 27.4, 2.4, "concrete")
@@ -776,8 +804,8 @@ def covers():
     cover("cut crates", -13.6, -12, 18, 20, low)
     cover("cut shed", -17, -14.8, 13, 14.6, 2.4)
     cover("east cart", 15, 17, 17, 19, 2.2)
-    cover("east bins", 18, 20, 22.6, 24.4, 2.2, "metal")
-    cover("tea counter", -8, -5, 20, 21.6, 2.1, y=WALK)
+    cover("east bins", 18, 20, 22.6, 24.4, 2.2, "metal", solid=False)
+    cover("tea counter", -8, -5, 20, 21.6, 2.1, y=WALK, solid=False)
     cover("oven", 7, 9.6, 20.8, 22.4, 2.3, "concrete", y=WALK)
 
 
@@ -785,7 +813,6 @@ def build():
     """Fill COLLIDERS, PARTS, PLACED, PROPS, SIGHT, DECALS, and LIGHTS (once)."""
     if COLLIDERS:
         return
-    ground()
     inside = []
     dressed = []
     for make in (hotel, tailors, caravanserai, spice, cinema, garage, tea_and_bakery, police):
@@ -801,10 +828,17 @@ def build():
     for fill in inside:
         fill()
     covers()
+    ground()
     import saffron_dressing
+    import saffron_ground
     import saffron_lights
+    import saffron_outside
+    import saffron_rooms
     saffron_dressing.build()
+    saffron_rooms.build()
+    saffron_ground.build()
     saffron_lights.build()
+    saffron_outside.build()
 
 
 # --- Markers ---------------------------------------------------------------------------
@@ -903,7 +937,7 @@ DOM_FLAGS = [
 HARDPOINTS = [
     ("P1_Courtyard", "Courtyard", (0.4, 1.4, -3.8), (8.8, 3.4, 8.2)),
     ("P2_Bakery", "Bakery", (8.4, 1.6, 20.4), (12.0, 3.4, 8.2)),
-    ("P3_Tailors", "Tailors", (-6.4, 1.6, -16.2), (5.0, 3.4, 8.0)),
+    ("P3_Tailors", "Tailors", (-5.6, 1.6, -16.2), (6.6, 3.4, 8.0)),
     ("P4_LowerSouk", "Lower Souk", (15.3, 1.6, -31.7), (6.8, 3.8, 7.4)),
-    ("P5_SpiceStore", "Spice Store", (-10.05, 1.6, -32.0), (6.3, 3.4, 7.2)),
+    ("P5_SpiceStore", "Spice Store", (-9.4, 1.6, -32.0), (7.6, 3.4, 7.8)),
 ]

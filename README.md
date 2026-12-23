@@ -6,7 +6,7 @@ A multiplayer first-person shooter in the style of Call of Duty, built on Godot 
 
 What is in the game, and what was cut on purpose, is in [SCOPE.md](SCOPE.md). The plan and the owner's decisions are in [docs/roadmap.md](docs/roadmap.md). Open tasks are in [TODO.md](TODO.md).
 
-![Breakwater from above, and at eye level: the control building, the truck loading rack, the tank farm, and the walkways](docs/media/breakwater.jpg)
+![Saffron, the border town: the depot street, the caravanserai's courtyard, the souk under its canvas, and the river road](docs/media/saffron.jpg)
 
 ![Reloads in first person on the Testing Area: CQ-10, BP-9, KR-12, SG-12, and RL-4](docs/media/new-gun-reloads.jpg)
 
@@ -41,7 +41,7 @@ The launcher updates itself as well (set `SHOOTER_LAUNCHER_NO_SELF_UPDATE` to st
 | `--dir PATH` | Keep builds in another folder (`SHOOTER_DIR`). |
 | `--manifest URL` | Follow builds published elsewhere: a URL or a path to a `latest.json` (`SHOOTER_MANIFEST`). |
 | `--crash-url URL` | Where crash logs go (`SHOOTER_CRASH_URL`); empty turns uploads off. |
-| `-- ARGS` | Pass the rest to the game: `shooter-launcher -- --connect 10.0.0.5 --map breakwater`. |
+| `-- ARGS` | Pass the rest to the game: `shooter-launcher -- --connect 10.0.0.5 --map saffron`. |
 | `serve [--check-minutes N] -- ARGS` | Run a dedicated server (Linux x86_64) and keep it on the latest build: it downloads each new build while the old one runs and swaps when no human player is connected (every 5 minutes by default). |
 
 A server on a newer build turns older games away, and Join Server says so. Restart the launcher to update.
@@ -83,7 +83,7 @@ Cargo builds the extension for your Mac's architecture. The first build and impo
 | Recipe | What it does |
 | --- | --- |
 | `build`, `import`, `run`, `edit` | Build the Rust code, import assets, play, open the editor. |
-| `server ARGS` | Run a dedicated server: `just server --map breakwater --bots 5 --bot-skill normal`. |
+| `server ARGS` | Run a dedicated server: `just server --map saffron --bots 5 --bot-skill normal`. |
 | `check-rust`, `check-gd` | Format, lint, and test the Rust code; format-check and lint the GDScript. |
 | `test [NAMES]`, `test-one NAME` | Run every headless Godot test the way CI does, or only the named ones. |
 | `ci` | `check-rust`, `check-gd`, `test`, and the frame-budget gate when there is an NVIDIA GPU. |
@@ -113,10 +113,10 @@ Matches are 4v4 with friendly fire on, by the Call of Duty League's rules ([wher
 
 | Map | `--map` | What it is |
 | --- | --- | --- |
-| Breakwater | `breakwater` | A coastal fuel terminal on a mole between two harbour basins, with a truck loading rack in the middle. The one multiplayer map. |
+| Saffron | `saffron` | A border market town in low afternoon sun, an hour after everyone left: a covered souk, a caravanserai's courtyard in the middle, and a river road. The one multiplayer map. |
 | Testing Area | `arena` | A training range kept for tests, on no menu: weapon racks, target dummies, steel plates, and a sentry that shoots back. |
 
-Every match is played on Breakwater. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).
+Every match is played on Saffron. Each map's layout, objectives, and build pipeline are in [docs/maps.md](docs/maps.md); how maps are designed is in [docs/map-design.md](docs/map-design.md).
 
 ### Classes and killcams
 
@@ -132,8 +132,8 @@ Join Server takes a dedicated server's address (HOST or HOST:PORT), asks the ser
 Multiplayer always runs on a dedicated server, even on one machine. Start one headless, then connect with the same map:
 
 ```sh
-godot --headless --path godot -- --server --map breakwater --mode hardpoint --bots 7 --bot-skill normal
-godot --path godot -- --connect 127.0.0.1 --map breakwater  # HOST or HOST:PORT
+godot --headless --path godot -- --server --map saffron --mode hardpoint --bots 7 --bot-skill normal
+godot --path godot -- --connect 127.0.0.1 --map saffron  # HOST or HOST:PORT
 ```
 
 The server listens on UDP 27015 (`--port N`) and answers queries on the next port, 27016 (`--query-port N`), which Join Server asks for the map and version before joining. Each player who joins takes a bot's place. `--name NAME` sets the name joining players see. To play over the internet, forward both ports to the server or share a VPN. A client can add `--lag MS --jitter MS --loss PERCENT` to simulate a link. Every server and client option, Join Server, and the launcher's `serve` are in [docs/multiplayer.md](docs/multiplayer.md).

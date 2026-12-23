@@ -28,7 +28,6 @@ extends Node3D
 
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
 const MatchState := preload("res://scripts/net/match_state.gd")
-const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const Marks := preload("res://scripts/ui/objective_marks.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
@@ -40,7 +39,6 @@ const CHARGE := Color("ffb347")
 ## over these, from the moment we start holding.
 const PLANT_SECONDS := 5.0
 const DEFUSE_SECONDS := 7.5
-const CALL_SECONDS := 2.6
 ## Site markers hide when we stand this close to the site's centre.
 const SITE_HIDE_DISTANCE := 3.0
 ## How high over a marker's ground point it floats.
@@ -68,8 +66,6 @@ var _charge: Node3D
 var _lamp: OmniLight3D
 var _layer: CanvasLayer
 var _overlay: Control
-var _call: Control
-var _call_left := 0.0
 var _last_status := ""
 var _last_carrier := -1
 ## Seconds we have been planting or defusing, for our own bar.
@@ -123,12 +119,6 @@ func _ready() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.draw.connect(_draw_overlay)
 	_layer.add_child(_overlay)
-	_call = Control.new()
-	_call.name = "ChargeCall"
-	_call.set_script(MatchBanner)
-	_call.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_call.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_call)
 	_set_shown(false)
 	if client != null:
 		client.charge_changed.connect(_on_charge_changed)
@@ -144,15 +134,13 @@ func _process(delta: float) -> void:
 		_last_carrier = -1
 	if not running:
 		return
-	# A killcam has the screen to itself.
-	_layer.visible = not client.in_killcam()
+	# A killcam, or the match's result, has the screen to itself.
+	_layer.visible = not (
+		client.in_killcam() or client.match_info().phase == "ended" or MatchIntro.from_front(self)
+	)
 	var using := player != null and is_instance_valid(player) and player.is_using_charge()
 	_using_for = _using_for + delta if using else 0.0
 	_place_charge(info, delta)
-	_call_left = maxf(_call_left - delta, 0.0)
-	_call.callout_alpha = clampf(_call_left / 0.4, 0.0, 1.0)
-	if _call_left <= 0.0:
-		_call.callout = ""
 	_overlay.queue_redraw()
 
 
@@ -222,19 +210,24 @@ func _on_charge_changed() -> void:
 				_play_sting(PLANTED_STING)
 				var site := _site_name(info, info.site)
 				_say(
+					&"bomb_planted",
 					"BOMB PLANTED" + (" AT %s" % site if site != "" else ""),
-					TeamColours.enemy if not attacking else TeamColours.ally
+					"Defend it" if attacking else "Defuse it",
+					"ours" if attacking else "theirs"
 				)
 			"defused":
-				_say("BOMB DEFUSED", TeamColours.of(not attacking))
+				_say(&"bomb_defused", "BOMB DEFUSED", "", "theirs" if attacking else "ours")
 			"dropped":
 				if attacking and _last_status == "carried":
-					_say("BOMB DROPPED", CHARGE)
+					_say(&"bomb_dropped", "BOMB DROPPED", "Pick it up")
 			"carried":
 				if attacking and _last_status == "dropped":
-					_say("YOU HAVE THE BOMB" if info.carrying else "BOMB PICKED UP", CHARGE)
+					if info.carrying:
+						_say(&"bomb_yours", "YOU HAVE THE BOMB", "Plant it at A or B")
+					else:
+						_say(&"bomb_recovered", "BOMB PICKED UP")
 	elif status == "carried" and carrier != _last_carrier and info.carrying and attacking:
-		_say("YOU HAVE THE BOMB", CHARGE)
+		_say(&"bomb_yours", "YOU HAVE THE BOMB", "Plant it at A or B")
 	_last_status = status
 	_last_carrier = carrier
 
@@ -266,10 +259,10 @@ func _play_sting(stream: AudioStream) -> void:
 	_sting.play()
 
 
-func _say(text: String, colour: Color) -> void:
-	_call.callout = text
-	_call.callout_colour = colour
-	_call_left = CALL_SECONDS
+func _say(event: StringName, text: String, detail := "", side := "") -> void:
+	var calls := MatchCalls.of(self)
+	if calls != null:
+		calls.say(event, text, detail, side, {"glyph": "charge"})
 
 
 func _site_name(info: Dictionary, index: int) -> String:

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Headless test of where Search and Destroy's charge explosion is heard
 ## from (`snd_view.gd`): a charge going off inside a room (an indoor reverb
-## zone, like Breakwater's pump house) plays the indoor explosion,
-## the blast through a real room; outdoors (site B on the quay), or in an
+## zone, like Saffron's cinema) plays the indoor explosion,
+## the blast through a real room; outdoors (site B on the river road), or in an
 ## outdoor reflection zone, the outdoor one. Zones pick as the rest of the
 ## sound does: the smallest zone around the point, and only an enclosed one.
 ## godot --headless --path godot --script res://tests/charge_sound_test.gd
@@ -24,16 +24,16 @@ func _run() -> void:
 	_check(ResourceLoader.exists(INDOOR), "the indoor explosion exists")
 	var world := Node3D.new()
 	root.add_child(world)
-	# A pump room (Breakwater's PumpE settings), a yard with light wall slap
+	# A small hard room, a yard with light wall slap
 	# around it, and a covered bay inside the yard flagged outdoor.
 	_zone(world, Vector3(5.25, 2.4, -29.0), Vector3(6.8, 4.6, 13.3), 0.28, false)
 	_zone(world, Vector3(0.0, 2.0, 0.0), Vector3(40.0, 8.0, 40.0), 0.06, false)
 	_zone(world, Vector3(10.0, 2.0, 10.0), Vector3(4.0, 4.0, 4.0), 0.25, true)
 	await process_frame
 
-	_check(_plays(Vector3(5.25, 0.5, -25.0)) == INDOOR, "a charge in the pump room booms in it")
+	_check(_plays(Vector3(5.25, 0.5, -25.0)) == INDOOR, "a charge in the hard room booms in it")
 	_check(
-		_plays(Vector3(19.0, 0.5, 29.0)) == OUTDOOR, "a charge on the open quay rolls off outdoors"
+		_plays(Vector3(19.0, 0.5, 29.0)) == OUTDOOR, "a charge in the open yard rolls off outdoors"
 	)
 	_check(
 		_plays(Vector3(2.0, 0.5, 2.0)) == OUTDOOR,

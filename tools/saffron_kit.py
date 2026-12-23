@@ -48,7 +48,7 @@ PICTURES = json.loads((Path(__file__).resolve().parent / "saffron_atlas.json").r
 
 # How far the sun and dust have bleached a paint, by texture set.
 FADE = {"saf_timber": 0.11, "saf_timber_h": 0.11, "painted_metal": 0.13}
-BARE = {k + s for k in ("tb_bare", "tb_dark", "tb_walnut", "tb_char", "tb_grey") for s in ("", "_h")} | {"st_iron"}
+BARE = {k + s for k in ("tb_bare", "tb_dark", "tb_walnut", "tb_char", "tb_grey") for s in ("", "_h")} | {"st_iron", "st_ironrust"}
 
 
 def rng(*seed) -> random.Random:
@@ -248,6 +248,23 @@ def lathe(b, profile, look, sides=16, m=None, detail=False, smooth=True, tone=No
     add(b, look, verts, faces, smooths, color=("tone", [_tone(tone)] * len(verts)), detail=detail, m=m)
 
 
+def rounded(profile, steps=2):
+    """A profile's points joined by a smooth curve (Catmull-Rom), `steps` new
+    points in every span longer than 3 cm: thrown pots and carved stone have
+    no flat facets. A sharp lip (a short span) stays as it is."""
+    out = [profile[0]]
+    n = len(profile)
+    for i in range(n - 1):
+        p0, p1, p2, p3 = profile[max(0, i - 1)], profile[i], profile[i + 1], profile[min(n - 1, i + 2)]
+        if math.dist(p1, p2) > 0.03:
+            for k in range(1, steps + 1):
+                t = k / (steps + 1)
+                q = [0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)]
+                out.append((max(0.0001, q[0]), q[1]))
+        out.append(p2)
+    return out
+
+
 def crease(profile):
     """Doubles every point of a profile, so each band of a lathe is its own
     smooth ring with a hard edge between (turned metal, stone mouldings)."""
@@ -284,10 +301,10 @@ def pipe(b, points, rad, look, sides=6, m=None, detail=False, tone=None, cap=Tru
     for i in range(len(pts) - 1):
         for k in range(sides):
             j = (k + 1) % sides
-            faces.append((i * sides + k, i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k))
+            faces.append((i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j, i * sides + j))
     smooths = [sides > 4] * len(faces)
     if cap:
-        faces += [tuple(reversed(range(sides))), tuple(range(len(verts) - sides, len(verts)))]
+        faces += [tuple(range(sides)), tuple(reversed(range(len(verts) - sides, len(verts))))]
         smooths += [False, False]
     add(b, look, verts, faces, smooths, color=("tone", [_tone(tone)] * len(verts)), detail=detail, m=m)
 
@@ -560,7 +577,7 @@ def base_color(look):
         return tuple(linear(c) for c in spec["tint"]), spec.get("rough", 1.0) / 2.0
     if spec.get("special") in ("foliage", "decal", "stain"):
         return (1.0, 1.0, 1.0), 1.0
-    if "color" in spec and "glow" not in spec and spec.get("special") in (None, "cloth"):
+    if "color" in spec and "glow" not in spec and spec.get("special") in (None, "cloth", "vpaint"):
         return tuple(linear(c) for c in spec["color"]), spec.get("rough", 0.6)
     return None, None
 
@@ -687,7 +704,7 @@ def finish(b, seed=0, dust=0.4, dirt=0.5, reach=0.45, ao=0.75, ground=True, drif
                     rise = dirt * math.exp(-max(0.0, p[1]) / 0.28) * (0.4 + 0.7 * fine) * (1 - max(0.0, n.y))
                 w = min(0.85, w * (1 - occ) + rise * 0.6)
                 c = [x + (linear(t) * 0.8 - x) * w for x, t in zip(c, DUST)]
-                if special is None:
+                if special in (None, "vpaint"):
                     top = 0.5 if "set" in LOOKS[look] else 0.92
                     a = a + (max(a, top) - a) * min(1.0, w * 1.3)
             # The mesh stores colour as whole numbers: over 1 wraps round to 0.

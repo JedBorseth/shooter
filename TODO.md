@@ -33,7 +33,6 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Awaiting the owner
 
-- [ ] Breakwater (6.6 to 6.8 ms) is a little over the 6.5 ms Medium GPU gate at its worst view because of Medium's own passes (SMAA 0.8 ms, glow 0.75, fog 0.2). Get the last 0.1 to 0.3 ms from the map's art pass, then remove its limit from `docs/perf/budgets.json` ([docs/performance.md](docs/performance.md)).
 - [ ] Inputs at 60 Hz, two ticks a packet: halves packet headers (about 19 kbps up) for up to 8 ms more input delay on every other tick ([docs/netcode.md](docs/netcode.md)).
 - [ ] The SG-12 rebuilt with the reproducible shape helpers (`tools/weapon_shapes.py` `canonical`) has a coarser atlas: `weapon_models_test`'s colour-detail proxy reads 0.064 against its 0.08 threshold. Settle the unwrap or the threshold before committing the rebuilt model; until then it keeps its old, non-reproducible files.
 - [ ] Pistol attachments: the BP-9's file lists Red Dot, Suppressor, and Ext. Mag, but the class rules give a sidearm none (`rust/sim/src/class.rs`), so the editor greys them out. Allow them (Black Ops 2 lets pistols take attachments) or drop them from the file.
@@ -44,7 +43,7 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Movement, animation, and hit zones
 
-- [ ] Ladders on Breakwater where its layout wants them (the Testing Area has them).
+- [ ] Ladders on Saffron where its layout wants them (the Testing Area has them).
 - [ ] Prone turns: the stop before the legs sweep into a wall is the client's (`body::legs_clear` in `player.rs`); the server takes the view it is sent, so a modified client could still sweep its legs into a wall, and bots turn prone without the check. The body turns about the eyes; the IW engine turns it about its middle.
 - [ ] The killcam's recording of the local player (`killcam::OwnRecorder`) lies flat on slopes: it is built from the predicted state, which has no prone slope.
 - [ ] Hit zones partway through a stance change (a crouch, or the 0.3 s kneel at the charge) stray up to 12 cm from the drawn legs: the zones lerp joint positions between poses while the drawn body blends bone rotations. Settled in a stance, they match.
@@ -87,9 +86,9 @@ The open work on this Call-of-Duty-style multiplayer FPS. The goal, the decision
 
 ## Maps and art
 
-- [ ] Breakwater art pass: set dressing and wear (decals, stains, litter drifts, signage) on the quay, rack, and tank farm; shoreline foam and the moored tanker's detail; pump house and drum store interiors; ambience (gulls, water, pumps); a grade in `godot/scripts/looks.gd`.
+- [ ] Measure Saffron on the reference GTX 1060 (`just perf-gate low,medium,high`), and put its rows in `docs/perf/baseline.json` and [docs/performance.md](docs/performance.md): it was built on a Mac and has only been compared with Breakwater there.
 - [ ] Picture fidelity: contact-hardening sun shadows, daytime volumetric light on High, moving clouds, and shadows from the first-person weapon and arms (in the sun's shadow map they would also throw a floating gun's shadow, since the local player has no body shadow).
-- [ ] Re-shoot the title backdrop (`godot/assets/ui/title_backdrop.jpg`): it still shows Slamcity, which was cut. `CAPTURE_PHASE=stills` in `godot/tests/capture_ui.gd` now shoots Breakwater and the Testing Area.
+- [ ] Re-shoot the title backdrop (`godot/assets/ui/title_backdrop.jpg`): it still shows Slamcity, which was cut. `CAPTURE_PHASE=stills` in `godot/tests/capture_ui.gd` now shoots Saffron and the Testing Area.
 - [ ] Heat haze from gunfire on High: priced at +0.4 ms in a firefight (a screen copy); waits for High headroom.
 
 ## Performance

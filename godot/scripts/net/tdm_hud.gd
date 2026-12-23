@@ -8,6 +8,8 @@ extends CanvasLayer
 ##   on us names the killer on the HUD's death card;
 ## - the scoreboard (`scoreboard.gd`), held open with Tab (Back on a gamepad):
 ##   a section per team;
+## - after a match, the report (`match_report.gd`): the winners lined up, both
+##   teams' figures, and the keys for a rematch or the next mode;
 ## - the countdown and results banners, and the loadout hint under the death
 ##   card (`match_banner.gd`);
 ## - chat, bottom left: Enter to talk to everyone, Y to your team;
@@ -34,10 +36,11 @@ const Scoreboard := preload("res://scripts/net/scoreboard.gd")
 const MatchMenu := preload("res://scripts/net/match_menu.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 const MatchState := preload("res://scripts/net/match_state.gd")
+const MatchReport := preload("res://scripts/net/match_report.gd")
+const MatchOptions := preload("res://scripts/match_options.gd")
 
-const CALLOUT_SECONDS := 2.2
-## Seconds the result banner shows with the team strip before the scoreboard.
-const STRIP_SECONDS := 3.0
+## Seconds the result banner shows with the team strip before the report.
+const STRIP_SECONDS := 3.4
 ## Seconds between reads of the match for the bar. Its clock counts whole
 ## seconds, so ten a second is as fresh as it can look.
 const BAR_EVERY := 0.1
@@ -56,14 +59,17 @@ var _bar_in := 0.0
 var _overlay: Control
 var _feed: Control
 var _board: Control
+## The after-action report (`match_report.gd`).
+var _report: Control
 var _menu: Control
 var _menu_layer: CanvasLayer
 ## Create-a-Class: the class list and editor (`class_menu.gd`).
 var _class_menu: VBoxContainer
 ## Seconds of results seen (outside the final killcam), for the team strip.
 var _results_age := 0.0
+## A killcam has played since the last match was on: the report comes next.
+var _replayed := false
 var _ready_button: Button
-var _callout_left := 0.0
 var _is_ready := false
 var _chat_log: VBoxContainer
 var _chat_input: LineEdit
@@ -72,8 +78,6 @@ var _chat_team := false
 var _opened_for_lobby := false
 ## "hardpoint", "snd", "dom", or "tdm", as the server last said.
 var _mode := ""
-## The period last called out ("regulation" or "second_half").
-var _period := "regulation"
 ## The match phase last seen, to clear the feed when a match starts.
 var _phase := ""
 
@@ -114,6 +118,7 @@ func _process(delta: float) -> void:
 	# results board after the final killcam, as in Call of Duty).
 	_root.visible = _joined() and not client.in_killcam()
 	_menu_layer.visible = _root.visible
+	_replayed = _replayed or (_joined() and client.in_killcam())
 	if not _root.visible:
 		return
 	var info := client.match_info()
@@ -133,14 +138,12 @@ func _process(delta: float) -> void:
 		phase == "ended" or (Input.is_action_pressed(&"scoreboard") and not _menu.visible)
 	)
 	var round_over: bool = snd and phase == "playing" and client.round_info().phase == "over"
-	_score.visible = not board_up and not round_over
+	_score.visible = not board_up and not round_over and not MatchIntro.on(self)
 	_bar_in -= delta
 	if _bar_in <= 0.0:
 		_bar_in = BAR_EVERY
 		_score.show_match(MatchState.bar(client, player))
-	_check_period(phase, info)
 	_update_banner(phase, info)
-	_age_callout(delta)
 	_age_chat(delta)
 
 	if phase == "lobby" and not _opened_for_lobby:
@@ -155,15 +158,16 @@ func _process(delta: float) -> void:
 	var results := phase == "ended"
 	if not results:
 		_results_age = 0.0
+		_replayed = false
 	else:
 		_results_age += delta
-	# After a match: the result banner and the team strip first (before the
-	# final killcam, as Black Ops 3 does, and after it if it came at once),
-	# then the scoreboard under the banner. The age only
-	# runs while the results are on screen.
-	var strip_stage := results and _results_age < STRIP_SECONDS
-	var held := Input.is_action_pressed(&"scoreboard") and not _menu.visible
-	_board.visible = (results and not strip_stage) or held
+	# After a match: the result banner and the team strip, the final killcam
+	# (as Black Ops 3 orders them), then the report over the whole screen.
+	# Without a killcam the banner has a few seconds first.
+	var strip_stage := results and _results_age < STRIP_SECONDS and not _replayed
+	var held := Input.is_action_pressed(&"scoreboard") and not _menu.visible and not results
+	_board.visible = held
+	_show_report(results and not strip_stage and not _menu.visible, info)
 	# The header: the mode and its goal ("First to 250 points"), or the round.
 	_board.title = String(info.get("mode_name", "")).to_upper()
 	if snd and phase == "playing":
@@ -173,8 +177,7 @@ func _process(delta: float) -> void:
 	elif int(info.score_limit) > 0:
 		var goal: String = {"snd": "rounds", "tdm": "kills"}.get(info.mode, "points")
 		_board.title += "  ·  First to %d %s" % [info.score_limit, goal]
-	_board.clock = "" if results else String(_score.shown().get("clock", ""))
-	_board.top = 196.0 if results else Scoreboard.TOP
+	_board.clock = String(_score.shown().get("clock", ""))
 
 	_overlay.strip = MatchResults.strip(info) if strip_stage and not held else {}
 
@@ -206,6 +209,10 @@ func _joined() -> bool:
 
 func _update_banner(phase: String, info: Dictionary) -> void:
 	MatchResults.fill(_overlay, phase, info, _we_won(info))
+	# The opening card says the mode and what to do (`match_intro.gd`).
+	_overlay.countdown_mode = ""
+	_overlay.countdown_objective = ""
+	_overlay.go = String(info.mode) != "snd"
 
 
 ## Whether the match's winner is our team.
@@ -232,6 +239,10 @@ func _on_kill(killer: int, victim: int, weapon: String, headshot: bool) -> void:
 	parts.append([client.name_of(victim), _name_colour(victim)])
 	var me := client.player_id()
 	_feed.add(parts, killer == me or victim == me)
+	if killer == me and client.team_of(victim) != client.team_of(me):
+		var hud := _player_hud()
+		if hud != null:
+			hud.name_kill(client.name_of(victim), headshot)
 	if victim == me and killer >= 0:
 		# Killing yourself names you (the card writes it in your yellow) on
 		# your side's colour, as the killcam's card shows you.
@@ -240,12 +251,23 @@ func _on_kill(killer: int, victim: int, weapon: String, headshot: bool) -> void:
 
 ## Tells the shared HUD's death card who killed us.
 func _name_killer(killer: int, colour: Color, weapon_key: String, cause: String) -> void:
-	if player == null or not is_instance_valid(player):
+	var hud := _player_hud()
+	if hud == null:
 		return
+	var me := killer == client.player_id()
+	hud.set_killer(client.name_of(killer), colour, weapon_key, cause, me)
+	# How much was left of them, and from how far: not for a kill on yourself.
+	var how := client.last_death()
+	if not me and int(how.get("killer", -1)) == killer:
+		hud.set_killer_left(int(how.health), float(how.distance))
+
+
+## The player's own HUD (`hud.gd`), or null.
+func _player_hud() -> Node:
+	if player == null or not is_instance_valid(player):
+		return null
 	var hud := player.get_parent().get_node_or_null("HUD")
-	if hud != null and hud.has_method("set_killer"):
-		var me := killer == client.player_id()
-		hud.set_killer(client.name_of(killer), colour, weapon_key, cause, me)
+	return hud if hud != null and hud.has_method("set_killer") else null
 
 
 ## The HUD key for a weapon's display name ("AK-47 Ext. Mag" is `ak47`), or
@@ -270,34 +292,73 @@ func _team_colour(id: int) -> Color:
 	return TeamColours.of(client.team_of(id) == client.match_info().my_team)
 
 
-# --- Halftime ------------------------------------------------------------------
+# --- The report ----------------------------------------------------------------
 
 
-## Calls out halftime's side swap.
-func _check_period(phase: String, info: Dictionary) -> void:
-	var period: String = info.get("period", "regulation")
-	if phase != "playing":
-		_period = "regulation" if phase == "countdown" else _period
+## The report and its keys: jump asks for a rematch (it starts once more than
+## half have), and in a match on this machine reload plays the next mode.
+func _show_report(up: bool, info: Dictionary) -> void:
+	if up and not _report.visible:
+		_fill_report()
+		var calls := MatchCalls.of(self)
+		if calls != null:
+			calls.report_opened.emit()
+	# The scoreboard is part of it, and the banner over it is not wanted.
+	_report.visible = up
+	_overlay.visible = not up
+	if not up:
 		return
-	if period == _period:
+	var local := Net.is_local_match()
+	var ready := _ready_votes()
+	var asked: bool = client.roster().any(
+		func(e: Dictionary) -> bool: return e.me and e.get("ready", false)
+	)
+	# Typing a message presses the same keys.
+	var typing := _chat_input.visible
+	if not typing and Input.is_action_just_pressed(&"jump"):
+		client.set_ready(not asked)
+	elif not typing and local and Input.is_action_just_pressed(&"reload"):
+		_play_next(info)
 		return
-	_period = period
-	if period == "second_half":
-		_show_callout("HALFTIME", "Switching sides", MenuStyle.TEXT)
+	var words := "Rematch" if local else "Next match  %d / %d" % [ready.x, ready.y / 2 + 1]
+	var prompts := [{"key": Settings.prompt_key(&"jump"), "text": words, "lit": asked}]
+	if local:
+		var next := MatchOptions.mode_name(MatchOptions.after(String(info.mode)))
+		prompts.append({"key": Settings.prompt_key(&"reload"), "text": "Play %s" % next})
+	_report.prompts = prompts
+	var left := int(ceil(info.seconds_left))
+	_report.clock = "Next match in %d:%02d" % [left / 60, left % 60]
 
 
-func _show_callout(text: String, sub: String, colour := Color.WHITE) -> void:
-	_overlay.callout = text
-	_overlay.callout_detail = sub
-	_overlay.callout_colour = colour
-	_callout_left = CALLOUT_SECONDS
+## How many players have asked for the next match, of how many (bots never do).
+func _ready_votes() -> Vector2i:
+	var votes := Vector2i.ZERO
+	for entry: Dictionary in client.roster():
+		if not entry.bot:
+			votes += Vector2i(1 if entry.get("ready", false) else 0, 1)
+	return votes
 
 
-func _age_callout(delta: float) -> void:
-	_callout_left = maxf(_callout_left - delta, 0.0)
-	_overlay.callout_alpha = clampf(_callout_left / 0.5, 0.0, 1.0)
-	if _callout_left <= 0.0:
-		_overlay.callout = ""
+func _play_next(info: Dictionary) -> void:
+	Net.play_next(MatchOptions.after(String(info.mode)))
+
+
+func _fill_report() -> void:
+	var info := client.match_info()
+	var report := MatchReport.build(info, client.roster(), _weapon_held)
+	report.reason = MatchResults.reason(info)
+	_report.report = report
+
+
+## The key of the weapon player `id` carries, or "".
+func _weapon_held(id: int) -> String:
+	if id == client.player_id():
+		return String(player.weapon_key()) if is_instance_valid(player) else ""
+	var remote := client.remote_player(id)
+	if remote == null or remote.soldier() == null:
+		return ""
+	var held: Node3D = remote.soldier().weapon_node()
+	return String(held.get(&"weapon")) if held != null else ""
 
 
 # --- Scoreboard ----------------------------------------------------------------
@@ -306,19 +367,22 @@ func _age_callout(delta: float) -> void:
 func _refresh_board() -> void:
 	if client == null or not is_instance_valid(client):
 		return
+	if _report.visible:
+		_fill_report()
 	var info := client.match_info()
 	var my_team: int = info.my_team
 	var hardpoint: bool = info.mode == "hardpoint"
 	var dom: bool = info.mode == "dom"
 	var snd: bool = info.mode == "snd"
-	var headings := ["Name", "Score", "Kills", "Deaths", "Ping"]
+	var headings := ["Name", "Score", "Kills", "Deaths", "K/D"]
 	if snd:
 		# Plants ride in the captures column.
-		headings = ["Name", "Score", "Kills", "Deaths", "Plants", "Defuses", "Ping"]
+		headings.append_array(["Plants", "Defuses"])
 	if hardpoint:
-		headings.insert(headings.size() - 1, "Time")
+		headings.append("Time")
 	if dom:
-		headings = ["Name", "Score", "Kills", "Deaths", "Captures", "Defends", "Ping"]
+		headings.append_array(["Captures", "Defends"])
+	headings.append_array(["Damage", "Ping"])
 	# Our team on top.
 	var order := [my_team, 1 - my_team] if my_team >= 0 else [0, 1]
 	var scores: PackedInt32Array = info.scores
@@ -330,7 +394,11 @@ func _refresh_board() -> void:
 				continue
 			# Score, kills, and deaths first, then the mode's own columns.
 			var cells := [
-				entry.name, MatchPaint.number(entry.score), str(entry.kills), str(entry.deaths)
+				entry.name,
+				MatchPaint.number(entry.score),
+				str(entry.kills),
+				str(entry.deaths),
+				MatchReport.ratio(entry.kills, entry.deaths),
 			]
 			if snd:
 				cells.append(str(entry.get("captures", 0)))
@@ -341,6 +409,7 @@ func _refresh_board() -> void:
 			if hardpoint:
 				var hill := int(entry.get("hill_seconds", 0))
 				cells.append("%d:%02d" % [hill / 60, hill % 60])
+			cells.append(MatchPaint.number(int(entry.get("damage", 0))))
 			cells.append("—" if entry.bot else str(entry.ping))
 			(
 				rows
@@ -541,6 +610,10 @@ func _build_board() -> void:
 	# Banners on lower layers hide under it (`match_banner.gd`).
 	_board.add_to_group(&"scoreboard")
 	_board.visible = false
+	_report = MatchReport.new()
+	_report.name = "MatchReport"
+	_report.visible = false
+	_root.add_child(_report)
 
 
 func _build_menu() -> void:

@@ -21,7 +21,7 @@ const TEAM_H := 58.0
 const ROW_H := 38.0
 const ROW_PITCH := 39.0
 const TEAM_GAP := 10.0
-const COLUMN_W := 116.0
+const COLUMN_W := 100.0
 const PING_W := 76.0
 ## The board's plates: near solid, so the scene never prints through a row.
 const HEADER_FILL := Color(0.02, 0.026, 0.034, 0.94)

@@ -35,7 +35,18 @@ import saffron_looks as SL  # noqa: E402
 import world_looks as W  # noqa: E402
 
 # Slamcity's material folding reads its look table by name when it is
-# imported; point it at ours first.
+# imported; point it at ours first. A few looks are tuned for this map's low
+# sun, which turns a saturated plaster to poster paint: strong colour is for
+# doors and cloth.
+for name, change in {
+        "pl_ochre": {"tint": (0.80, 0.65, 0.44)}, "pl_saffron": {"tint": (0.84, 0.62, 0.34)},
+        "pl_terracotta": {"tint": (0.68, 0.48, 0.37)}, "pl_rose": {"tint": (0.79, 0.64, 0.55)},
+        "pl_blue": {"tint": (0.42, 0.56, 0.62)}, "pl_mud": {"tint": (0.62, 0.51, 0.39)},
+        "pl_indigo": {"tint": (0.26, 0.35, 0.48)}, "ashlar": {"tint": (0.96, 0.95, 0.94)},
+        "cement_tile": {"size": 0.5, "tint": (0.86, 0.86, 0.84)}, "cement_tile_rose": {"size": 0.5, "tint": (0.84, 0.76, 0.70)},
+        "pl_mint": {"tint": (0.63, 0.70, 0.62)}, "cl_red": {"color": (0.50, 0.13, 0.10)},
+}.items():
+    SL.LOOKS[name] = {**SL.LOOKS[name], **change}
 W.SLAMCITY_LOOKS = SL.LOOKS
 
 import build_slamcity_city as B  # noqa: E402
@@ -212,6 +223,7 @@ def main():
         key = (name, json.dumps(args, sort_keys=True), far)
         if key not in model_cache:
             model = (FarModel if far else M.Model)(B.part_geo)
+            model.lite = args.pop("lite", False)
             builder(model, **args)
             model_cache[key] = model
         placements.append((placed, key))
@@ -260,22 +272,26 @@ def main():
         centre = [(min(v[i] for v in verts) + max(v[i] for v in verts)) / 2 for i in range(3)]
         cx, cy, cz = centre
         mesh.from_pydata([(x - cx, -(z - cz), y - cy) for x, y, z in verts], [], faces)
-        mesh.polygons.foreach_set("use_smooth", smooth)
+        # A shadow proxy needs positions only: smooth, its corners stay shared
+        # (a quarter of the vertices), and it carries no UVs and no colour.
+        proxy = chunk.endswith("_shadow")
+        mesh.polygons.foreach_set("use_smooth", [True] * len(smooth) if proxy else smooth)
         mesh.polygons.foreach_set("material_index", mat_index)
-        uv_layer = mesh.uv_layers.new(name="UVMap")
-        data = uv_layer.data
-        for poly, uv in zip(mesh.polygons, uv_faces):
-            for k in range(poly.loop_total):
-                u, v = uv[k] if uv else (0.0, 0.0)
-                data[poly.loop_start + k].uv = (u, 1.0 - v)
+        if not proxy:
+            data = mesh.uv_layers.new(name="UVMap").data
+            for poly, uv in zip(mesh.polygons, uv_faces):
+                for k in range(poly.loop_total):
+                    u, v = uv[k] if uv else (0.0, 0.0)
+                    data[poly.loop_start + k].uv = (u, 1.0 - v)
         if lit(chunk):
             # Same order as the loop above: by material, then piece by piece.
             unwrapped, sizes[chunk] = U.unwrap([p for look, _ in sorted(items) for p in pieces[(chunk, look)]])
             corners = [uv for piece in unwrapped for face in piece for uv in face]
             layer = mesh.uv_layers.new(name="Lightmap").data
             layer.foreach_set("uv", [c for u, v in corners for c in (u, 1.0 - v)])
-        attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-        attr.data.foreach_set("color", [c for col in colors for c in col])
+        if not proxy:
+            attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+            attr.data.foreach_set("color", [c for col in colors for c in col])
         mesh.update()
         obj = bpy.data.objects.new(chunk, mesh)
         obj.location = (cx, -cz, cy)

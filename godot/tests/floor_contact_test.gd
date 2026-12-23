@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test that players on the ground stand on it: twelve bots play on
-## Breakwater, and nobody runs or stands a centimetre or two over the floor.
+## Saffron, and nobody runs or stands a centimetre or two over the floor.
 ## A body used to hang there after rolling off an edge. The server kept it up
 ## and a client's replay dropped it, so every snapshot corrected the client,
 ## for as long as that life stayed on open ground (docs/netcode.md,
@@ -8,7 +8,7 @@ extends SceneTree
 ## godot --headless --path godot --script res://tests/floor_contact_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
+const SAFFRON := "res://scenes/saffron.tscn"
 const BOTS := 12
 const SECONDS := 40
 ## Ticks at one height before a body counts as standing or running level.
@@ -26,8 +26,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
-	server.map_name = "Breakwater"
+	server.map_scene = load(SAFFRON) as PackedScene
+	server.map_name = "Saffron"
 	server.port = 30000 + OS.get_process_id() % 20000
 	server.query_port = -1
 	server.bots = BOTS

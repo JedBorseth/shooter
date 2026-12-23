@@ -411,13 +411,14 @@ MESH_HASH = REPO / "godot/assets/maps/saffron/city.hash"
 BAKE_HASH = REPO / "godot/scenes/saffron.bake.hash"
 
 
-SOURCES = ("saffron_models.py", "saffron_arch.py", "saffron_houses.py", "saffron_kit.py", "saffron_looks.py", "saffron_unwrap.py", "slamcity_models.py", "world_looks.py",
-           "build_saffron_city.py", "build_slamcity_city.py", "world_wear.py")
+SOURCES = ("saffron_models.py", "saffron_arch.py", "saffron_houses.py", "saffron_souk.py", "saffron_vehicles.py", "saffron_street.py",
+           "saffron_plants.py", "saffron_far.py", "saffron_kit.py", "saffron_looks.py", "saffron_atlas.json", "saffron_unwrap.py",
+           "slamcity_models.py", "world_looks.py", "build_saffron_city.py", "build_slamcity_city.py")
 
 
 def mesh_hash() -> str:
     """A hash of everything city.gltf is built from: the layout's parts and
-    placed models, and the model, look, builder, and wear-bake sources."""
+    placed models, and the model, look, and builder sources."""
     tools = Path(__file__).resolve().parent
     data = json.dumps([L.PARTS, L.PLACED], sort_keys=True, default=list, separators=(",", ":"))
     digest = hashlib.sha256(data.encode())

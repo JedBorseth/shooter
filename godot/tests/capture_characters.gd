@@ -3,7 +3,7 @@ extends SceneTree
 ## sun, shade, and indoors; mid-animation poses (run, crouch, aim, reload) with
 ## close-ups of the joints; turntables and wireframes; and the first-person
 ## arms with several weapons at the hip and aimed.
-## Everything is staged on Breakwater, the only map.
+## Everything is staged on Saffron, the only map.
 ## Needs a GPU and a display (or Xvfb):
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --script res://tests/capture_characters.gd
@@ -16,10 +16,10 @@ extends SceneTree
 ## (unshaded, lighting, or normal) draws Godot's debug view instead.
 
 const SOLDIER := preload("res://scenes/characters/soldier.tscn")
-const MAP := "res://scenes/breakwater.tscn"
-## Where the close-up sets stand a soldier: Breakwater's north yard, in sun,
+const MAP := "res://scenes/saffron.tscn"
+## Where the close-up sets stand a soldier: Saffron's crossing, in sun,
 ## with open ground round it (the floor height is found by a ray).
-const STAGE := Vector3(3, 0, 16)
+const STAGE := Vector3(8, 0, 30)
 const DISTANCES := [2.0, 10.0, 30.0]
 const TEAMS := ["ally", "enemy"]
 ## Face coverings as part groups hidden (palette.rs `hidden_parts`).
@@ -236,11 +236,11 @@ func _lineup(scene: Node, label: String, at: Vector3, dir: Vector3, distances: A
 func _lineups() -> void:
 	var scene := await _open(MAP)
 	await _frames(10)
-	# Sun: across the north yard, looking east.
-	await _lineup(scene, "sun", Vector3(-6.0, 0, 18.5), Vector3(1, 0, 0), [2.0, 6.0, 10.0])
-	# Shade: the north quay; indoors: the control house's upper floor (a
+	# Sun: along the river road, looking east.
+	await _lineup(scene, "sun", Vector3(-33.0, 0, 28.0), Vector3(1, 0, 0), [2.0, 6.0, 10.0])
+	# Shade: the upper souk; indoors: the hotel's upper floor (a
 	# benchmark viewpoint).
-	await _lineup(scene, "shade", Vector3(-40.0, 0, -28.6), Vector3(1, 0, 0), DISTANCES)
+	await _lineup(scene, "shade", Vector3(-29.0, 0, -29.4), Vector3(1, 0, 0), DISTANCES)
 	await _lineup(scene, "indoor", Vector3(-27, 3.85, -6), Vector3(0, 0, -1), [2.0, 3.5])
 	await _close(scene)
 
@@ -434,9 +434,9 @@ func _first_person() -> void:
 	if sentry != null:
 		sentry.set("enabled", false)
 	var player := scene.get_node("Player") as FpsPlayer
-	# The north yard, in sun, looking north under the terminal canopy.
+	# The depot street, looking east at the caravanserai's gate.
 	await _sixtieths(2)
-	player.global_position = Vector3(3, _floor(scene, Vector3(3, 0, 18.5)) + 0.05, 18.5)
+	player.global_position = Vector3(-28, _floor(scene, Vector3(-28, 0, 0)) + 0.05, 0)
 	player.set_look(0.0, -0.05)
 	await _sixtieths(60)
 	var weapons := ["m4", "ak47", "m1911", "m870", "m40", "pdw9"]

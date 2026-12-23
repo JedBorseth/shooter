@@ -83,6 +83,12 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(found.group(1), checks.layout_hash(),
                          "the scene is stale: run tools/build_saffron.py and rebake")
 
+    def test_scene_holds_the_city(self):
+        """The bake saves the scene again, and once saved it without the mesh."""
+        text = SCENE.read_text()
+        self.assertIn("res://assets/maps/saffron/city.gltf", text)
+        self.assertIn('[node name="City"', text)
+
     def test_mesh_matches_layout(self):
         self.assertTrue(checks.MESH_HASH.exists(), "no city.hash; run tools/build_saffron_city.py in Blender")
         self.assertEqual(checks.MESH_HASH.read_text().strip(), checks.mesh_hash(),

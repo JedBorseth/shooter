@@ -12,11 +12,7 @@ The reference card is a GTX 1060 3GB at 1920×1080. The budget is GPU time per f
 | Medium (the default) | 6.5 ms | 144 fps on the reference card with room for the CPU, 60 fps on much weaker cards |
 | High | 12 ms | 60 fps |
 
-A map over its budget while its fix waits for a decision has its own limit under `maps` in `budgets.json`, with the reason:
-
-| Map | Preset | Limit | Why |
-| --- | --- | ---: | --- |
-| Breakwater | Medium | 6.9 ms | Medium's own full-screen passes (below); its art pass waits for approval. It was 7.6 ms while Medium still had ambient occlusion |
+A map over its budget while its fix waits for a decision gets its own limit under `maps` in `budgets.json`, with the reason. None has one.
 
 ### Current numbers
 
@@ -25,15 +21,15 @@ From `docs/perf/baseline.json`: GPU milliseconds averaged over each map's viewpo
 | Map | Card | Low | Medium | High |
 | --- | --- | ---: | ---: | ---: |
 | Testing Area | GTX 1060 | 2.71 (2.83) | 5.24 (5.27) | 8.57 (9.02) |
-| Breakwater | GTX 1060 | 3.23 (3.42) | 6.36 (6.61) | 9.78 (10.24) |
+| Saffron | GTX 1060 | not measured yet | not measured yet | not measured yet |
 
-The Medium column is newer than the other two, and the card has read higher since: on the evening of 2026-12-21, after the machine was restarted, the commit the Low and High columns come from measured 6.20 ms at the Testing Area's worst Medium view against the 5.83 recorded for it that afternoon, so today's Low and High read 0.3 to 1 ms above this table (Breakwater's worst view 4.05 to 4.07 on Low and 10.9 to 11.3 on High) without a change to the game. Compare a branch with `main` measured the same day, not with this table alone.
+@@SAFFRON@@
 
-Breakwater is a little over the Medium gate because of Medium's own full-screen passes, measured at its worst view: glow 0.76 ms, SMAA 0.78 (FXAA would save 0.40), and fog 0.22; sun shadows were 0.73 to 1.0 at the worst views of Breakwater and Slamcity (a city map since cut), and no shorter reach, smaller atlas, or fewer splits moves that. Nothing left in the map itself is worth more than 0.2 ms.
+The Medium column is newer than the other two, and the card has read higher since (0.3 to 1 ms on the evening of 2026-12-21, after the machine was restarted, without a change to the game). Compare a branch with `main` measured the same day, not with this table alone.
 
 Medium has no ambient occlusion. It cost 0.9 to 1.4 ms, nearly all of it the normal and roughness prepass it makes every opaque surface render (its cheapest quality saves nothing), for a slightly darker line in corners that the baked lightmap and the contact shadows already darken. In captures of Breakwater's viewpoints with and without it, the difference is hard to find. FXAA would have brought the map under 6.5 ms as well, but it leaves broken, dotted edges on railings and on the thin gaps between distant blocks, which crawl as the player moves, so SMAA stays. So does glow, which carries the muzzle flashes, lamps, and sun. Turning the depth prepass off, which nothing else on Medium needs, makes it 3 to 4 ms slower.
 
-Occlusion culling is off on every preset. Testing every mesh against the occluders each frame cost the main thread 0.3 to 1.4 ms and hid 20 to 70 draw calls, worth 0.06 to 0.19 ms of GPU time: the map is one open yard, and its meshes are large. The occluders stay in `breakwater.tscn` (and in the tool that builds it), so `rendering/occlusion_culling/use_occlusion_culling` in the project settings turns it back on for a map with more to hide. Turning it off did not cause long frames: over eight alternating two-minute Hardpoint matches each way (2026-12-22, a shared and busy machine), the median was 12 processor hitches a minute with it off and 20 with it on (105 and 121 by wall time), and the longest draw took 11 to 16 ms either way. The spread between runs (4 to 68) followed the machine's other load, not the setting.
+Occlusion culling is off on every preset. Testing every mesh against the occluders each frame cost the main thread 0.3 to 1.4 ms and hid 20 to 70 draw calls, worth 0.06 to 0.19 ms of GPU time: that map (Breakwater, since replaced) was one open yard, and its meshes are large. The occluders stay in `saffron.tscn` (and in the tool that builds it), so `rendering/occlusion_culling/use_occlusion_culling` in the project settings turns it back on for a map with more to hide. Turning it off did not cause long frames: over eight alternating two-minute Hardpoint matches each way (2026-12-22, a shared and busy machine), the median was 12 processor hitches a minute with it off and 20 with it on (105 and 121 by wall time), and the longest draw took 11 to 16 ms either way. The spread between runs (4 to 68) followed the machine's other load, not the setting.
 
 ### Rules for a pull request that changes visuals
 
@@ -68,6 +64,8 @@ Measured on the reference card with the tools below. "The city map" is Slamcity,
 - Code compiled into a shader costs even when a uniform skips it: a branch on a uniform keeps the registers of the code inside it, so every pixel runs slower. Code for High in the world shader, switched off by a uniform, made Medium 0.07 ms slower, and so did wet surfaces on dry maps. Compile such paths out instead: `GraphicsQuality` rewrites `#define` lines per preset (`WORLD_DETAIL`, `SOFT_SMOKE`) and per map (`WORLD_WET`), the skyline's windows live in their own variant (`world_windows.gdshader`), and the lens swaps to its `_sun` shaders only while it has a flare to draw (their code costs about 0.08 ms on Medium even with no flare). The world shader's stripes, checkerboards, road dust, and projection in a model's own space live in `world_extras.gdshader` (`WORLD_EXTRAS`), used only by the materials that set them (vehicle paint, striped asphalt, the map models of `tools/build_models.py`): compiled into every world material they cost Breakwater's worst Medium view 0.3 ms.
 - Fake detail in the shader is cheap where it covers little of the screen: the skyline's windows and the rooms behind them (interior mapping, about 40 ALU operations and no texture reads) cost about 0.2 ms on Medium on the city map.
 - One texture fetch beats a few octaves of hashed noise. Sample each surface once (one projection), not three times.
+- Pack masks that go together into one image. The world noise holds the brightness in R and the anti-tiling patches in G, and a chipped set's ORM holds its chips in B, so neither costs a read. On an M2 Pro at a 4K render (a 1080p window at twice the scale, wall-clock frame time, because Metal reports no GPU timestamps here) the read saved on tiled ground was too small to measure.
+- A texture's size costs memory, not frame time. Taking nine world sets from 1K to 2K (2026-12-22) added 75 MB of video memory and moved Breakwater's frame time by less than the run-to-run noise (-0.7% to +1.7% by preset, on the same M2 Pro).
 - Sample with the hardware's own gradients. Explicit-gradient samples (`textureGrad`) with anisotropic filtering made the world shader 0.4 ms slower on Medium, and three extra samples behind a per-pixel branch cost ten times one plain colour sample (0.7 ms against 0.06 on High on the city map).
 - Two things turn on work for the whole frame, not just the pixels they cover: the first Decal on a map with no other decals (0.14 ms on Medium in the Testing Area), and a material that reads the depth buffer (`hint_depth_texture`), which makes the renderer copy it (about 0.1 ms). Contact shadows avoid both: each is a flat quad laid on the ground by a ray. Gun smoke's soft edge reads depth on High only, where the firefight already copies it.
 
@@ -121,13 +119,13 @@ tools/benchmark.sh --out after.json --compare docs/perf/baseline.json # and comp
 just bench                                                            # the same comparison
 ```
 
-`tools/benchmark.sh` runs `godot/tests/benchmark.gd` at 1920×1080 (under `xvfb-run` when there is no display). It loads the Testing Area and Breakwater. It visits every map once first, so shader compiles do not land in the first number, then holds each fixed viewpoint for 30 warm-up frames and 120 measured frames at each preset. It prints frame time, 99th-percentile frame time, GPU time, and draw calls (and how many went into shadow maps), and writes CPU render time, primitives, and video memory to the JSON. The sentry is switched off, so nothing fires.
+`tools/benchmark.sh` runs `godot/tests/benchmark.gd` at 1920×1080 (under `xvfb-run` when there is no display). It loads the Testing Area and Saffron. It visits every map once first, so shader compiles do not land in the first number, then holds each fixed viewpoint for 30 warm-up frames and 120 measured frames at each preset. It prints frame time, 99th-percentile frame time, GPU time, and draw calls (and how many went into shadow maps), and writes CPU render time, primitives, and video memory to the JSON. The sentry is switched off, so nothing fires.
 
 `tools/bench_compare.py before.json after.json` prints a Markdown table of the two runs to paste into the PR, and exits non-zero if a map and preset got more than 5% slower in GPU or frame time (`--max-regression`), so a loop can stop on a regression. Comparisons use only rows measured on the same card: a row with an `adapter` overrides the file's default.
 
 | Variable | Effect |
 | --- | --- |
-| `BENCH_MAPS` | comma list of `testing`, `breakwater` (default both) |
+| `BENCH_MAPS` | comma list of `testing`, `saffron` (default both) |
 | `BENCH_PRESETS` | comma list of `low`, `medium`, `high` (default all) |
 | `BENCH_FRAMES` | frames measured per viewpoint (default 120, at least 10) |
 | `BENCH_CAPTURE` | a directory for a screenshot of every viewpoint, for before-and-after comparisons |
@@ -157,7 +155,7 @@ Read GPU time, not frames per second. Under Xvfb each frame is also copied throu
 `godot/tests/profile_frame.gd` holds one benchmark viewpoint and turns one thing off (or swaps it for a cheaper setting) at a time: antialiasing, MSAA, ambient occlusion, glow and its levels and upscale, fog and volumetric fog, the grade, sun shadows and their filter, splits, atlas, and reach, the roughness limiter, anisotropic filtering, the lens pass, the HUD, the first-person weapon, characters (hidden, shadowless, frozen, lowest LOD, plain material), the render scale, the map's decals, particles, props, skyline, detail chunks, and set dressing, contact shadows, world-surface detail and wetness, lens dirt, TAA in place of SMAA, and live omni and spot lights, reflection probes, GPU particles, multimeshes, SDFGI, SSIL, and screen-space reflections.
 
 ```sh
-tools/steady.sh env PROFILE_MAP=breakwater PROFILE_VIEW=1 PROFILE_PRESET=medium \
+tools/steady.sh env PROFILE_MAP=saffron PROFILE_VIEW=1 PROFILE_PRESET=medium \
   godot --path godot --resolution 1920x1080 --audio-driver Dummy \
   --script res://tests/profile_frame.gd
 ```
@@ -166,7 +164,7 @@ It measures each variant in several short rounds, each beside a measurement of t
 
 | Variable | Effect |
 | --- | --- |
-| `PROFILE_MAP` | a map of `benchmark.gd` (default `breakwater`) |
+| `PROFILE_MAP` | a map of `benchmark.gd` (default `saffron`) |
 | `PROFILE_VIEW` | the viewpoint's index (default 0) |
 | `PROFILE_PRESET` | `low`, `medium`, or `high` (default `medium`) |
 | `PROFILE_ROUNDS`, `PROFILE_FRAMES` | rounds per variant (default 4) and frames per round (default 90) |
@@ -176,7 +174,7 @@ It measures each variant in several short rounds, each beside a measurement of t
 
 ### Effects in a fight
 
-The benchmark's viewpoints never fire. `godot/tests/combat_fx.gd` with `FX_BENCH=1` stands the player before a sunlit wall in Breakwater's north yard (the Testing Area's tall cover wall with `FX_MAP=testing`) holding the trigger on a range dummy, while four other shooters' rounds (traced as remote shots) land on the wall and a second dummy and a frag grenade goes off every two seconds, and prints GPU time idle and while firing at each preset (`FX_PRESETS`, `FX_FRAMES` default 360, `FX_OUT` for JSON). It only presses fire and traces remote shots, so it runs on older builds too: run it on `main` and on the branch, alternating, and compare the firing column. Without `FX_BENCH` it saves frame strips of blood, impacts, and holes into `FX_DIR`.
+The benchmark's viewpoints never fire. `godot/tests/combat_fx.gd` with `FX_BENCH=1` stands the player before a sunlit wall on Saffron's river road (the Testing Area's tall cover wall with `FX_MAP=testing`) holding the trigger on a range dummy, while four other shooters' rounds (traced as remote shots) land on the wall and a second dummy and a frag grenade goes off every two seconds, and prints GPU time idle and while firing at each preset (`FX_PRESETS`, `FX_FRAMES` default 360, `FX_OUT` for JSON). It only presses fire and traces remote shots, so it runs on older builds too: run it on `main` and on the branch, alternating, and compare the firing column. Without `FX_BENCH` it saves frame strips of blood, impacts, and holes into `FX_DIR`.
 
 ### Pictures for reviews
 
@@ -209,7 +207,7 @@ Options: `--map`, `--mode` (default `tdm`), `--bots` (default 11), `--seconds` m
 
 Compare CPU time between builds, alternating runs of the two. Wall time belongs to whatever else the machine is doing: a disk that stalls or a busy processor shows up as the game's hitch. Two 60-second runs of one build on a busy machine agreed to 3% on the median frame's CPU time and on the HUD's drawing, but the tail is a handful of frames and moves far more (99th percentile 56 ms in one, 143 in the other), so only a large change in it, seen in every run, means anything. Other work on the machine also makes the same code slower (shared caches and a lower clock): under a load of 30 to 45 on 20 threads the median frame's CPU time read half as high again. Instructions per frame hardly care (`perf stat -e instructions:u -t <main thread>` for the length of the match, divided by its frames): runs of one build differ by up to 8%, because the fights differ.
 
-In Search and Destroy (4v4 on Breakwater, cold caches, Medium, a real sound driver, a machine with a load of 25 to 70), 2026-12-22, one run of each build, 600 seconds (14 rounds) before and 400 (9 rounds) after:
+In Search and Destroy (4v4 on Breakwater, the map before Saffron, cold caches, Medium, a real sound driver, a machine with a load of 25 to 70), 2026-12-22, one run of each build, 600 seconds (14 rounds) before and 400 (9 rounds) after:
 
 | | Before | After |
 | --- | ---: | ---: |
@@ -230,7 +228,7 @@ Headless bot runs and tests with `--fixed-fps` print this warning once per proce
 
 Measure the build players run. The dev build (opt-level 1) is two to three times slower in Rust than the `ci` profile: build `cargo build --profile ci` and swap `target/ci/libshooter_game.so` in for `target/debug/libshooter_game.so` for the run. That is enough: a full release export (Godot's release template, the `release` profile with link-time optimization) measured the same as the editor's binary with a `ci` library, 6.2 to 7.0 ms of CPU time a frame in three runs against 6.2 to 6.8.
 
-A 4v4 Hardpoint on Breakwater for 60 seconds, `--play 1`, 1080p Medium on the reference card, 20-thread desktop CPU with little else running, `ci` profile, a real sound driver, 2026-12-21, three runs:
+A 4v4 Hardpoint on Breakwater, the map before Saffron, for 60 seconds, `--play 1`, 1080p Medium on the reference card, 20-thread desktop CPU with little else running, `ci` profile, a real sound driver, 2026-12-21, three runs:
 
 | Main thread, CPU time | Runs |
 | --- | ---: |

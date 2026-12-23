@@ -12,7 +12,7 @@ extends SceneTree
 
 const Stems := preload("res://tests/audio_stems.gd")
 
-var _options := {"map": "breakwater", "mode": "hardpoint", "bots": "7", "seconds": "90", "out": ""}
+var _options := {"map": "saffron", "mode": "hardpoint", "bots": "7", "seconds": "90", "out": ""}
 var _port := 32000 + OS.get_process_id() % 20000
 var _server_pid := -1
 var _client: NetClient

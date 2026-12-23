@@ -5,7 +5,7 @@ extends SceneTree
 ## Xvfb):
 ##   CAPTURE_DIR=/path/to/out godot --path godot --resolution 1600x900 \
 ##     --script res://tests/capture_weapons.gd
-## Optional: MAP (main, the default, or breakwater), WEAPONS (for example
+## Optional: MAP (main, the default, or saffron), WEAPONS (for example
 ## `m4,ak47+reddot`), PARTS (`first,third,racks`, default all three), and
 ## DEBUG_DRAW (unshaded, lighting, or normal: Godot's debug views, to tell a
 ## texture's colour from the light on it).
@@ -33,12 +33,12 @@ const WEAPONS := [
 ]
 const MAPS := {
 	"main": "res://scenes/main.tscn",
-	"breakwater": "res://scenes/breakwater.tscn",
+	"saffron": "res://scenes/saffron.tscn",
 }
 ## Where the player stands on each map ([feet, yaw]); maps not listed use
-## their own spawn. Breakwater's yard: open sky, sun from the side.
+## their own spawn. Saffron's river road: open sky, sun from the side.
 const SPOTS := {
-	"breakwater": [Vector3(-37, 0.05, 3), -PI / 2],
+	"saffron": [Vector3(-33, 0.05, 28.6), -PI / 2],
 }
 
 var _out := OS.get_environment("CAPTURE_DIR")

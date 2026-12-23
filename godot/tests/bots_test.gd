@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless bots test: runs a dedicated server in this process on Breakwater
+## Headless bots test: runs a dedicated server in this process on Saffron
 ## with six bots at normal skill and no players, starts the match without a
 ## ready-up, and checks that the bots bake a navigation mesh, find each other
 ## across the map, and score kills within a minute of play, and that the
@@ -9,7 +9,7 @@ extends SceneTree
 const SECONDS := 60
 ## Loaded at run time: preloading needs the autoloads a test script lacks.
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
+const SAFFRON := "res://scenes/saffron.tscn"
 
 ## A port per process, so test runs in parallel on one machine don't meet.
 var _port := 30000 + OS.get_process_id() % 20000
@@ -24,8 +24,8 @@ func _run() -> void:
 	var bots := int(OS.get_environment("BOTS")) if OS.get_environment("BOTS") != "" else 6
 	var lanes := 3
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
-	server.map_name = "Breakwater"
+	server.map_scene = load(SAFFRON) as PackedScene
+	server.map_name = "Saffron"
 	server.port = _port
 	server.query_port = -1
 	server.bots = bots
@@ -39,7 +39,7 @@ func _run() -> void:
 	_check(server.has_bot_navigation(), "the bots bake a navigation mesh")
 	_check(
 		server.bot_lane_count() == lanes,
-		"Breakwater gives the bots %d lanes, got %d" % [lanes, server.bot_lane_count()]
+		"Saffron gives the bots %d lanes, got %d" % [lanes, server.bot_lane_count()]
 	)
 	_check(server.player_count() == bots, "%d bots join, got %d" % [bots, server.player_count()])
 	var teams := [0, 0]

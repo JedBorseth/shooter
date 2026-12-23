@@ -1,24 +1,20 @@
 extends SceneTree
-## Walks a player over Breakwater: from both teams' start spawns to every
+## Walks a player over Saffron: from both teams' start spawns to every
 ## Hardpoint hill, bomb site and Domination flag, up every stair, and out of
 ## every spawn point, with the game's own player and no jumping. The bots'
-## navigation mesh gives the route; the player has to be able to walk it. The
-## rack deck, a Hardpoint hill then, once could not be reached: both its stairs
-## ran into the control booths, and nothing noticed.
+## navigation mesh gives the route; the player has to be able to walk it. An
+## earlier map had a hill nobody could reach: both its stairs ran into a wall,
+## and nothing noticed.
 ## godot --headless --path godot --script res://tests/map_routes_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
-## Blue's stairs, foot to head; Red's are their twins, (x, z) -> (-x, -z).
+const SAFFRON := "res://scenes/saffron.tscn"
+## Every stair on the map, foot to head.
 const STAIRS := {
-	"the rack deck's stair": [Vector3(-11.4, 0.0, 8.3), Vector3(-4.9, 3.6, 3.5)],
-	"the control house's stair": [Vector3(-22.0, 0.2, -15.0), Vector3(-24.5, 3.8, -22.0)],
-	"the workshop's stair to its roof": [Vector3(-23.5, 0.2, 21.5), Vector3(-26.0, 4.4, 17.0)],
-}
-## Steps onto low platforms, walked in a straight line: the bots do not use them.
-const STEPS := {
-	"the loading-arm berth's west steps": [Vector3(-29.6, 0.0, -31.0), Vector3(-29.6, 1.2, -34.6)],
-	"the loading-arm berth's east steps": [Vector3(-24.4, 0.0, -31.0), Vector3(-24.4, 1.2, -34.6)],
+	"the hotel's stair": [Vector3(-21.25, 0.15, -17.3), Vector3(-21.3, 3.8, -25.7)],
+	"the police post's stair": [Vector3(21.25, 0.15, 16.8), Vector3(21.3, 3.8, 23.9)],
+	"the caravanserai's west stair": [Vector3(-2.6, 0.0, 9.7), Vector3(-9.8, 3.8, 9.5)],
+	"the caravanserai's east stair": [Vector3(3.3, 0.0, -10.8), Vector3(9.8, 3.8, -10.6)],
 }
 ## Slower than this over the whole route means the player was held up.
 const MIN_SPEED := 2.5
@@ -44,7 +40,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
+	server.map_scene = load(SAFFRON) as PackedScene
 	server.port = _port
 	server.query_port = -1
 	server.bots = 1
@@ -68,7 +64,7 @@ func _run() -> void:
 
 
 func _walk_everywhere(mesh: NavigationMesh) -> void:
-	var level := (load(BREAKWATER) as PackedScene).instantiate() as Node3D
+	var level := (load(SAFFRON) as PackedScene).instantiate() as Node3D
 	# The practice targets of offline play stand in the way; no match has them.
 	level.get_node("Targets").free()
 	root.add_child(level)
@@ -96,14 +92,8 @@ func _walk_everywhere(mesh: NavigationMesh) -> void:
 		for i in range(1, spawns[team].size()):
 			var out := "out of %s spawn point %d" % [side, i]
 			await _walk(spawns[team][i], spawns[team][0], out, WAY_OUT)
-	for turn: Vector3 in [Vector3.ONE, Vector3(-1, 1, -1)]:
-		var side := "Blue" if turn.x > 0 else "Red"
-		for stair: String in STAIRS:
-			var ends: Array = STAIRS[stair]
-			await _walk(ends[0] * turn, ends[1] * turn, "%s's side, up %s" % [side, stair])
-		for steps: String in STEPS:
-			var line := PackedVector3Array(STEPS[steps])
-			await _follow(_turned(line, turn), "%s's side, up %s" % [side, steps])
+	for stair: String in STAIRS:
+		await _walk(STAIRS[stair][0], STAIRS[stair][1], "up %s" % stair)
 
 
 ## Somewhere to stand in an objective: the navigation mesh's nearest point to
@@ -131,12 +121,6 @@ func _walk(from: Vector3, to: Vector3, what: String, most := INF) -> void:
 			route.resize(i + 1)
 			break
 	await _follow(route, what)
-
-
-func _turned(line: PackedVector3Array, turn: Vector3) -> PackedVector3Array:
-	for i in line.size():
-		line[i] *= turn
-	return line
 
 
 ## Has the player walk a route from its first point to its last.

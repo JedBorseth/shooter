@@ -147,7 +147,7 @@ func _match() -> void:
 	var net := root.get_node("Net")
 	net.call(
 		"start_local_match",
-		{"mode": "hardpoint", "map": "breakwater", "bots": 7, "bot_skill": "normal"}
+		{"mode": "hardpoint", "map": "saffron", "bots": 7, "bot_skill": "normal"}
 	)
 	var hud: Node = null
 	for i in 1500:

@@ -16,15 +16,16 @@ grenades, smokes, Scavenger packs, and the record of recent deaths.
 A team's first four points are a line abreast, at least 2 m apart, so nobody
 starts looking at a teammate's back. Each faces a way out a player's width
 wide and open for at least 12 m (`check_start_spawns` in
-`tools/breakwater_checks.py`). No source gives Call of Duty's spacing; its
+`tools/saffron_checks.py`). No source gives Call of Duty's spacing; its
 Search and Destroy teams start side by side facing out, and the numbers are
 this project's.
 
 ## Respawns
 
 In Hardpoint and Domination a team respawns in one **area** of the map at a
-time (`spawn_area::Director` in `rust/sim/src/spawn_area.rs`). Breakwater has
-three on each side: the gate, the quay corner, and the tank farm's corner.
+time (`spawn_area::Director` in `rust/sim/src/spawn_area.rs`). Saffron has
+three on each side: the yard on the middle street, the lane north of it by the
+souk, and the ramp south of it by the river road.
 What a player has to know:
 
 1. **Your spawn follows the objective.** When a hill goes live, both teams get
@@ -96,7 +97,7 @@ Starts use the team's own points in order, so the main area comes first.
 
 | Map | Points |
 | --- | --- |
-| Breakwater | 44: 22 on each side in three areas of 7 or 8 (`SPAWN_AREAS` in the layout), each facing an open way out |
+| Saffron | 44: 22 on each side in three areas of 7 or 8 (`SPAWN_AREAS` in the layout), each facing an open way out |
 | Testing Area | None: six per team in two rows 14 m apart through the player start (`fallback_spawns`) |
 
 ## Tests
@@ -109,7 +110,7 @@ Starts use the team's own points in order, so the main area comes first.
   back in sight of an enemy or within 8 m of one, the areas follow the hill and
   hold in between, and Domination's flip with the home flags.
 - `godot/tests/map_routes_test.gd`: a player walks out of every point.
-- `tools/test_breakwater_layout.py`: no hill sees a spawn area it uses, each is
+- `tools/test_saffron_layout.py`: no hill sees a spawn area it uses, each is
   3.4 to 8.5 s from its hill, every area is used, every point faces at least
   6 m of open way, a team starts in a line, one enemy denies at most one area, and the spawns are out of
   sight of the enemy's own spawns and high ground.

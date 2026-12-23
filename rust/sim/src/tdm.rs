@@ -93,6 +93,13 @@ impl Mode {
     }
 }
 
+/// Whether `asked` of the `humans` connected are enough to go on to the next
+/// match before the results have had their time: more than half, so one player
+/// away from the keyboard holds nobody up. Bots have no say.
+pub fn enough_ask(asked: usize, humans: usize) -> bool {
+    asked * 2 > humans
+}
+
 /// Tunable match rules.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MatchRules {
@@ -379,6 +386,15 @@ impl MatchState {
             std::cmp::Ordering::Greater => Some(0),
             std::cmp::Ordering::Less => Some(1),
             std::cmp::Ordering::Equal => None,
+        }
+    }
+
+    /// Enough players asked for the next match from the results
+    /// ([`enough_ask`]): it counts down at once. Not before the final killcam has played, which the server adds to
+    /// the results' own time.
+    pub fn skip_results(&mut self, rules: &MatchRules) {
+        if matches!(self.phase, Phase::Ended { .. }) && self.time_left <= rules.results {
+            self.time_left = 0.0;
         }
     }
 
@@ -719,6 +735,36 @@ mod tests {
         // The next match counts down from 0 to 0.
         assert_eq!(state.scores, [0, 0]);
         assert_eq!(run(&mut state, 2.05, false), vec![Transition::Started]);
+    }
+
+    #[test]
+    fn asking_skips_the_results_but_not_the_killcam() {
+        let mut state = MatchState::default();
+        state.skip_results(&rules());
+        assert_eq!(state.phase, Phase::Lobby);
+        state.phase = Phase::Playing;
+        state.time_left = 9.0;
+        state.skip_results(&rules());
+        assert_eq!(state.time_left, 9.0, "a match being played has no results");
+        state.finish(&rules(), Some(0));
+        // The final killcam still plays.
+        state.time_left += 3.0;
+        state.skip_results(&rules());
+        assert_eq!(state.time_left, rules().results + 3.0);
+        assert!(run(&mut state, 3.1, false).is_empty());
+        state.skip_results(&rules());
+        assert_eq!(run(&mut state, 0.05, false), vec![Transition::CountingDown]);
+    }
+
+    #[test]
+    fn more_than_half_the_humans_ask_for_the_next_match() {
+        assert!(!enough_ask(0, 0), "an empty server never skips");
+        assert!(enough_ask(1, 1));
+        assert!(!enough_ask(1, 2) && enough_ask(2, 2));
+        assert!(enough_ask(2, 3));
+        assert!(!enough_ask(4, 8) && enough_ask(5, 8));
+        // One of the three who had not asked leaves: the two left are enough.
+        assert!(!enough_ask(2, 4) && enough_ask(2, 3));
     }
 
     #[test]

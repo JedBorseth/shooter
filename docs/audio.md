@@ -248,7 +248,7 @@ Which tails play, and how loud, is a mix of the four spaces (`acoustics::SpaceMi
 - **Someone else's gun** uses `acoustics::shot_space`: the shooter's room if
   they are in an indoor zone, else your own open/walls split.
 
-Map tags: every Breakwater room and the Testing Area's tunnel are small rooms.
+Map tags: every Saffron room and the Testing Area's tunnel are small rooms.
 
 `build_gun_spaces.py match <gun>` prints the EQ that matches the gun, fired at
 its reference's cadence, to the reference footage (third octaves 90 Hz to
@@ -517,7 +517,7 @@ faded, and set to its set's loudness (measured padded to 0.5 s): concrete,
 wood -25 LUFS, metal -24, gravel and tile -25.5, dirt -26, grass -27, carpet
 -29. These sit about 3 dB over the clicks they replaced.
 
-Metal is every stair and catwalk on Breakwater, so it is the step that says
+Metal is a map's stairs and catwalks, so it is the step that says
 someone is changing floors. The deck recording alone had 79% of its energy
 under 120 Hz, where a step cannot be placed. The layered set has 32%, and in
 the 1 to 8 kHz band that carries direction it is 10 dB louder at the same
@@ -645,7 +645,7 @@ Hoffmann Lime Kiln at Langcliffe (Audiolab, University of York), position
 1 (`ir_p1.wav`, 3.8 m from the source, B-format), released in the public
 domain: a brick and stone industrial chamber from 1873 with T20 of 0.9 s at
 250 Hz, 0.6 s at 1 kHz, and 0.34 s at 4 kHz (measured from the file). That
-is a small hard room like Breakwater's pump house, control house, workshop,
+is a small hard room like Saffron's stores, shops, workshop,
 and meter shed (zones with room size 0.35 to 0.55). The other OpenAIR rooms
 on hand were wrong for it: Genesis 6's live room is a treated studio
 (0.2 s), Spring Lane is a 6000 m³ atrium, the Falkland bottle dungeon rings
@@ -798,7 +798,7 @@ Nobody had listened to them when they merged.
 | Map | Outdoor bed | Distant battle |
 | --- | --- | --- |
 | Testing Area | `day` | yes |
-| Breakwater | `day` | no |
+| Saffron | `day` | no |
 
 `distant_battle` plays a fight far beyond the map on one voice, 250 to 400 m
 out: bursts of the game's own guns' `far` recordings. Multiplayer maps leave it
@@ -807,6 +807,10 @@ explosion too, the same recording a real grenade plays from far off, so that was
 cut: an explosion is always one that happened.
 
 ### Stings and calls
+
+What happens in a match reaches sound through `MatchCalls`' signals: every
+call, countdown number, start, and result, as it lands on the screen
+([modes.md](modes.md#calls-across-modes)).
 
 `MatchStings` (`godot/scripts/net/match_stings.gd`, on UI) plays short drum,
 riser, and brass cues: when a match goes live, its result (win, loss, draw), a

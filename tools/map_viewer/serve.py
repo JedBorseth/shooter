@@ -89,7 +89,7 @@ def process_request(req_path):
     req_id = req_path.stem
     data = json.loads(req_path.read_text())
     worktree = data["worktree"]
-    scene = data.get("scene", "breakwater")
+    scene = data.get("scene", "saffron")
     requester = data.get("requester", "")
     views = data.get("views", []) or []
     top = bool(data.get("top", False))

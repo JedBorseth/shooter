@@ -4,8 +4,8 @@ data (no dependencies: Blender's Python and the texture tool both import it).
 LOOKS extends the shared table (tools/world_looks.py SLAMCITY_LOOKS) with the
 town's plasters, stone, painted timber, tile, cloth, and foliage. A map
 builder folds it into materials the way tools/build_slamcity_city.py does; the
-looks whose material that code does not know (`special` of "cloth", "foliage",
-"decal", or "clear") get theirs from `special_material` below, so a builder's
+looks whose material that code does not know (`special` of "cloth", "ground",
+"plaster", "foliage", "decal", or "clear") get theirs from `special_material` below, so a builder's
 `_material` needs only:
 
     text = saffron_looks.special_material(name)
@@ -74,15 +74,26 @@ def _g(color, glow):
 
 
 def _paint(color, rough=0.3):
-    return {"color": color, "rough": rough, "paint": True}
+    return {"special": "vpaint", "color": color, "rough": rough}
 
 
-def _plaster(tint, **kw):
-    return _t("saf_plaster", 3.0, tint, grime=0.25, **kw)
+def _plaster(tint, rough=1.0):
+    """Limewash over render over mud brick (shaders/world_plaster.gdshader):
+    one material, the tint in the vertex colour, and the vertex wear says
+    where the coats have come away."""
+    return {**_t("saf_plaster", 3.0, tint, grime=0.25, normal=0.6, rough=rough), "special": "plaster"}
+
+
+def _far(tint):
+    return _t("saf_plaster", 3.0, tint, grime=0.25, normal=0.6)
 
 
 def _timber(tint, **kw):
     return _t("saf_timber", 1.1, tint, grime=0.1, **kw)
+
+
+def _ground(base, tint):
+    return {"special": "ground", "base": base, "color": tint}
 
 
 def _cloth(color, rough=0.9):
@@ -114,7 +125,7 @@ LOOKS: dict[str, dict] = {
     "ashlar": _t("saf_ashlar", 2.4, (1.06, 1.02, 0.96), grime=0.25),
     "ashlar_dark": _t("saf_ashlar", 2.4, (0.80, 0.74, 0.68), grime=0.25),
     "stone": _t("saf_stone", 1.6, (0.84, 0.72, 0.54), grime=0.2),
-    "stone_pale": _t("saf_stone", 1.6, (0.90, 0.83, 0.70), grime=0.2),
+    "stone_pale": _t("saf_stone", 1.6, (0.90, 0.83, 0.70), grime=0.2, rough=1.25),
     "stone_rose": _t("saf_stone", 1.6, (0.78, 0.55, 0.42), grime=0.2),
     "stone_worn": _t("saf_stone", 1.6, (0.72, 0.62, 0.48), grime=0.2),
     # Tile.
@@ -128,12 +139,12 @@ LOOKS: dict[str, dict] = {
     "gl_white": _p((0.84, 0.80, 0.71), 0.25), "gl_saffron": _p((0.82, 0.50, 0.08), 0.25),
     "gl_green": _p((0.10, 0.32, 0.20), 0.25),
     # Ground.
-    "flags": _t("saf_paving", 3.0, (1.0, 0.98, 0.94), grime=0.0),
-    "flags_dark": _t("saf_paving", 3.0, (0.80, 0.77, 0.74), grime=0.0),
+    # Streets: the base set with sand blown over it (shaders/saffron_ground.gdshader).
+    "flags": _ground("flags", (1.0, 0.98, 0.94)), "flags_dark": _ground("flags", (0.80, 0.77, 0.74)),
     "dust_ground": _t("saf_sand", 3.0, (1.0, 0.98, 0.95), grime=0.0),
     "wadi_bed": _t("saf_wadi", 4.0, (1.0, 0.98, 0.94), grime=0.0),
     "rubble_bed": _t("saf_rubble", 2.0, (1.0, 0.98, 0.94), grime=0.0),
-    "tarmac_dusty": _t("asphalt", 4.0, (0.98, 0.92, 0.84), grime=0.0),
+    "tarmac_dusty": _ground("road", (1.0, 0.96, 0.90)), "asphalt_new": _ground("road", (0.72, 0.70, 0.67)),
     "roof_earth": _t("saf_sand", 3.0, (0.94, 0.90, 0.84), grime=0.0),
     "roof_tile": _t("saf_rooftile", 1.8, (1.0, 1.0, 1.0), grime=0.0),
     # --- Timber: one grain scan, painted or bare.
@@ -150,17 +161,17 @@ LOOKS: dict[str, dict] = {
     "st_shutter_green": _t("painted_metal", 1.5, (0.31, 0.43, 0.35), metal=0.0, rough=0.9, grime=0.4),
     "st_shutter_red": _t("painted_metal", 1.5, (0.52, 0.25, 0.18), metal=0.0, rough=0.9, grime=0.4),
     "st_iron": _t("painted_metal", 1.0, (0.15, 0.14, 0.13), metal=0.0, rough=0.95, grime=0.1),
-    "st_ironrust": _t("rusty_paint", 1.2, (0.62, 0.50, 0.42), metal=0.0, grime=0.1),
+    "st_ironrust": _t("painted_metal", 1.0, (0.42, 0.27, 0.18), metal=0.0, rough=1.0, grime=0.1),
     "st_grey": _t("painted_metal", 2.0, (0.52, 0.53, 0.51), metal=0.0, rough=0.9, grime=0.2),
     "st_white": _t("painted_metal", 2.0, (0.84, 0.82, 0.76), metal=0.0, rough=0.85, grime=0.25),
     "st_green": _t("painted_metal", 2.0, (0.20, 0.34, 0.26), metal=0.0, rough=0.85, grime=0.25),
     "st_blue": _t("painted_metal", 2.0, (0.16, 0.32, 0.50), metal=0.0, rough=0.85, grime=0.25),
     "st_yellow": _t("painted_metal", 2.0, (0.88, 0.62, 0.14), metal=0.0, rough=0.85, grime=0.25),
     "st_red": _t("painted_metal", 2.0, (0.62, 0.15, 0.10), metal=0.0, rough=0.85, grime=0.25),
-    "burnt": _t("rusty_paint", 1.6, (0.42, 0.30, 0.24), metal=0.0, rough=1.2, grime=0.2),
+    "burnt": _p((0.13, 0.105, 0.09), 0.88),
     "tin": _t("corrugated", 1.6, (0.62, 0.60, 0.56), metal=0.5, grime=0.1),
     "tin_rust": _t("corrugated", 1.6, (0.56, 0.38, 0.27), metal=0.0, rough=1.2, grime=0.1),
-    "brass_bright": _p((0.86, 0.60, 0.24), 0.28, 1), "brass_old": _p((0.55, 0.38, 0.17), 0.42, 1),
+    "brass_bright": _p((0.80, 0.64, 0.31), 0.28, 1), "brass_old": _p((0.52, 0.41, 0.21), 0.42, 1),
     "copper": _p((0.72, 0.36, 0.20), 0.34, 1), "nail_iron": _p((0.20, 0.18, 0.16), 0.55),
     "galv": _p((0.58, 0.59, 0.58), 0.5), "alu": _p((0.74, 0.75, 0.75), 0.38, 1),
     # --- Vehicles.
@@ -169,7 +180,7 @@ LOOKS: dict[str, dict] = {
     "vp_blue": _paint((0.12, 0.26, 0.46), 0.42), "vp_red": _paint((0.50, 0.12, 0.09), 0.42),
     "vp_green": _paint((0.22, 0.34, 0.24), 0.45), "vp_sand": _paint((0.66, 0.54, 0.38), 0.5),
     "vp_orange": _paint((0.76, 0.32, 0.08), 0.42), "vp_grey": _paint((0.42, 0.42, 0.41), 0.42),
-    "v_glass": {"special": "clear", "color": (0.10, 0.13, 0.13), "alpha": 0.42},
+    "v_glass": {"special": "clear", "color": (0.10, 0.13, 0.13), "alpha": 0.62},
     "v_dark": _p((0.045, 0.043, 0.04), 0.85), "v_trim": _p((0.06, 0.06, 0.06), 0.6),
     "v_seat": _p((0.24, 0.16, 0.11), 0.8), "v_seat_grey": _p((0.20, 0.20, 0.20), 0.85),
     "v_tyre": _p((0.045, 0.043, 0.041), 0.92), "v_rim": _p((0.50, 0.50, 0.49), 0.45),
@@ -182,8 +193,9 @@ LOOKS: dict[str, dict] = {
     "cl_blue": _cloth((0.12, 0.27, 0.48)), "cl_teal": _cloth((0.09, 0.42, 0.43)),
     "cl_green": _cloth((0.18, 0.36, 0.22)), "cl_rust": _cloth((0.56, 0.27, 0.12)),
     "cl_plum": _cloth((0.36, 0.10, 0.18)), "cl_pink": _cloth((0.78, 0.38, 0.38)),
-    "cl_black": _cloth((0.07, 0.065, 0.065)), "cl_grey": _cloth((0.42, 0.40, 0.38)),
+    "cl_black": _cloth((0.07, 0.065, 0.065)), "cl_grey": _cloth((0.35, 0.375, 0.39)),
     "cl_mat": _cloth((0.62, 0.48, 0.28)),
+    "mirror": _p((0.80, 0.82, 0.81), 0.06, 1),
     # Solid soft goods in the world shader (cushions, sacks, bedding).
     "sack": _t("canvas", 0.6, (0.72, 0.58, 0.38), grime=0.0), "sack_pale": _t("canvas", 0.6, (0.84, 0.76, 0.60), grime=0.0),
     "sandbag": _t("canvas", 0.8, (0.66, 0.57, 0.42), grime=0.2),
@@ -200,10 +212,11 @@ LOOKS: dict[str, dict] = {
     "sp_sumac": _p((0.36, 0.05, 0.08), 0.95), "sp_mint": _p((0.24, 0.34, 0.14), 0.95),
     "sp_salt": _p((0.86, 0.84, 0.79), 0.9), "sp_indigo": _p((0.07, 0.12, 0.42), 0.95),
     "fr_orange": _p((0.88, 0.38, 0.03), 0.5), "fr_lemon": _p((0.88, 0.72, 0.10), 0.5),
+    "date_brown": _p((0.34, 0.19, 0.09), 0.6), "date_gold": _p((0.52, 0.33, 0.13), 0.6),
     "fr_date": _p((0.20, 0.09, 0.04), 0.4), "fr_melon": _p((0.24, 0.38, 0.13), 0.5),
     "fr_tomato": _p((0.68, 0.09, 0.04), 0.32), "fr_pomegranate": _p((0.54, 0.11, 0.10), 0.45),
     "fr_aubergine": _p((0.11, 0.04, 0.10), 0.25), "fr_green": _p((0.26, 0.44, 0.12), 0.5),
-    "bread": _p((0.68, 0.43, 0.20), 0.85), "bread_dark": _p((0.48, 0.26, 0.11), 0.85),
+    "bread": _p((0.62, 0.43, 0.25), 0.95), "bread_dark": _p((0.44, 0.27, 0.14), 0.95),
     "clay": _t("saf_stone", 1.2, (0.74, 0.40, 0.25), grime=0.1), "clay_pale": _t("saf_stone", 1.2, (0.84, 0.62, 0.44), grime=0.1),
     "rope": _p((0.55, 0.43, 0.27), 0.95), "leather": _p((0.36, 0.19, 0.10), 0.6),
     "leather_dark": _p((0.15, 0.09, 0.06), 0.55), "plastic_blue": _p((0.10, 0.28, 0.58), 0.45),
@@ -233,8 +246,8 @@ LOOKS: dict[str, dict] = {
     "glass_red": {"special": "clear", "color": (0.70, 0.06, 0.04), "alpha": 0.7},
     "glass_shop": {"special": "clear", "color": (0.42, 0.50, 0.48), "alpha": 0.22},
     # The far town (seen from 60 m and more).
-    "far_wall": _plaster((0.80, 0.66, 0.47)), "far_wall_pale": _plaster((0.88, 0.80, 0.66)),
-    "far_wall_rose": _plaster((0.74, 0.52, 0.38)), "far_window": _p((0.10, 0.095, 0.09), 0.5),
+    "far_wall": _far((0.80, 0.66, 0.47)), "far_wall_pale": _far((0.88, 0.80, 0.66)),
+    "far_wall_rose": _far((0.74, 0.52, 0.38)), "far_window": _p((0.10, 0.095, 0.09), 0.5),
     "far_hill": _t("saf_sand", 14.0, (0.86, 0.78, 0.68), grime=0.0),
     # In the shadow proxy only: never drawn.
     "shadow_only": _p((0.0, 0.0, 0.0), 1.0),
@@ -261,6 +274,27 @@ def special_material(name: str) -> str | None:
             f'[ext_resource type="Texture2D" path="{_TEX}saf_cloth/normal.jpg" id="3_normal"]', "", "[resource]",
             'shader = ExtResource("1_shader")', 'shader_parameter/albedo_tex = ExtResource("2_albedo")',
             'shader_parameter/normal_tex = ExtResource("3_normal")']) + "\n"
+    if name.startswith("ground_"):
+        base, size, gain = {"ground_road": ("asphalt", 4, 1.9), "ground_flags": ("saf_paving", 3, 1)}[name]
+        files = (base + "/albedo", base + "/normal", base + "/orm", "saf_sand/albedo", "saf_sand/normal")
+        names = ("albedo_tex", "normal_tex", "orm_tex", "sand_albedo", "sand_normal")
+        return "\n".join([
+            '[gd_resource type="ShaderMaterial" format=3]', "",
+            '[ext_resource type="Shader" path="res://shaders/saffron_ground.gdshader" id="1_shader"]',
+            *(f'[ext_resource type="Texture2D" path="{_TEX}{f}.jpg" id="{i}_tex"]' for i, f in enumerate(files, 2)), "", "[resource]",
+            'shader = ExtResource("1_shader")', *(f'shader_parameter/{n} = ExtResource("{i}_tex")' for i, n in enumerate(names, 2)),
+            f"shader_parameter/tile_size = {size}", f"shader_parameter/base_gain = {gain}"]) + "\n"
+    if name == "plaster":
+        files = ("saf_plaster/albedo", "saf_plaster/normal", "saf_plaster/orm", "saf_brick/albedo", "saf_brick/normal")
+        names = ("albedo_tex", "normal_tex", "orm_tex", "brick_albedo", "brick_normal")
+        return "\n".join([
+            '[gd_resource type="ShaderMaterial" format=3]', "",
+            '[ext_resource type="Shader" path="res://shaders/world_plaster.gdshader" id="1_shader"]',
+            *(f'[ext_resource type="Texture2D" path="{_TEX}{f}.jpg" id="{i}_tex"]' for i, f in enumerate(files, 2)), "", "[resource]",
+            'shader = ExtResource("1_shader")', *(f'shader_parameter/{n} = ExtResource("{i}_tex")' for i, n in enumerate(names, 2)),
+            "shader_parameter/tile_size = 3", "shader_parameter/brick_size = 1.7", "shader_parameter/use_vertex_color = true",
+            "shader_parameter/grime = 0.25", "shader_parameter/normal_strength = 0.6",
+            f"shader_parameter/anti_tile = {ANTI_TILE['saf_plaster']}", "shader_parameter/specular = 0.16"]) + "\n"
     if name == "leaf":
         return "\n".join([
             '[gd_resource type="ShaderMaterial" format=3]', "",
@@ -274,6 +308,16 @@ def special_material(name: str) -> str | None:
             "transparency = 2", "alpha_scissor_threshold = 0.5", "vertex_color_use_as_albedo = true",
             'albedo_texture = ExtResource("1_tex")', "roughness = 0.82", "metallic_specular = 0.35",
             "cull_mode = 2", "texture_filter = 5"]) + "\n"
+    if name == "saf_paint":
+        # Vehicle paint. The dust and road dirt are in the vertex colours, so
+        # the shader's own stay low.
+        return "\n".join([
+            '[gd_resource type="ShaderMaterial" format=3]', "",
+            '[ext_resource type="Shader" path="res://shaders/world.gdshader" id="1_shader"]', "", "[resource]",
+            'shader = ExtResource("1_shader")', "shader_parameter/textured = false",
+            "shader_parameter/use_vertex_color = true", "shader_parameter/vertex_roughness = true",
+            "shader_parameter/metallic_scale = 0.2", "shader_parameter/specular = 0.6",
+            "shader_parameter/variation = 0.05", "shader_parameter/wear = 0.3", "shader_parameter/grime = 0.12"]) + "\n"
     if name == "stain":
         return "\n".join([
             '[gd_resource type="ShaderMaterial" format=3]', "",
@@ -301,6 +345,12 @@ def resolve_special(look: str):
     kind = spec.get("special")
     if kind == "cloth":
         return "cloth", tuple(linear(c) for c in spec["color"]) + (0.0,)
+    if kind == "ground":
+        return "ground_" + spec["base"], tuple(linear(c) for c in spec["color"]) + (0.5,)
+    if kind == "plaster":
+        return "plaster", tuple(linear(c) for c in spec["tint"]) + (spec["rough"] / 2,)
+    if kind == "vpaint":
+        return "saf_paint", tuple(linear(c) for c in spec["color"]) + (spec["rough"],)
     if kind == "foliage":
         return "leaf", (1.0, 1.0, 1.0, 0.0)
     if kind == "decal":

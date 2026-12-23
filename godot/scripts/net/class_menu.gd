@@ -5,16 +5,18 @@ extends VBoxContainer
 ## - the class list on the left: the five custom classes, then the defaults,
 ##   with a tick on the one in use;
 ## - the focused class's loadout in the middle as tiles (`loadout_grid.gd`);
-## - its primary weapon large on the right with its stat bars, and an Edit
-##   button for a custom class;
+## - its primary weapon large on the right as it is built, under studio lights
+##   with its attachments fitted (`ui/gun_stage.gd`), its stat bars against the
+##   gun in use, and an Edit button for a custom class;
 ## - the ten points of Pick 10 top right as pips, with "N / 10".
 ##
 ## Choosing a class equips it from the next spawn. Editing a custom class
 ## keeps the loadout on the left and puts the focused slot's items beside it
-## (`item_picker.gd`); the class name is the title, typed in place. An item
-## that would break a rule (over ten points, a third attachment without its
-## wildcard, two optics) is greyed out: the menu asks `NetClient.check_class`
-## about the class the item would make, the same rules the server checks.
+## (`item_picker.gd`) with the weapon they would make; the class name is the
+## title, typed in place. An item that would break a rule (over ten points, a
+## third attachment without its wildcard, two optics) is greyed out: the
+## menu asks `NetClient.check_class` about the class the item would make, the
+## same rules the server checks.
 
 signal class_equipped(id: String)
 ## The list or the editor opened, or the class name being typed changed.
@@ -27,6 +29,7 @@ const LoadoutGrid := preload("res://scripts/net/loadout_grid.gd")
 const ItemPicker := preload("res://scripts/net/item_picker.gd")
 const WeaponStats := preload("res://scripts/net/weapon_stats.gd")
 const ClassRules := preload("res://scripts/net/class_rules.gd")
+const GunStage := preload("res://scripts/ui/gun_stage.gd")
 ## Each perk's icon, by key.
 const PERK_ICON := "res://assets/ui/perks/%s.svg"
 ## Line icons for attachments and wildcards, by key.
@@ -43,6 +46,7 @@ const HERO_X := 864.0
 ## The weapon's width, and what is left of it beside the lobby's teams.
 const HERO_W := RIGHT - HERO_X
 const HERO_W_LOBBY := 330.0
+const GUN_H := 270.0
 const PICKER_X := RIGHT - ItemPicker.WIDTH
 ## Where Edit sits, level with the wildcards.
 const EDIT_Y := TOP + 654.0
@@ -113,6 +117,7 @@ var beside_teams := false:
 			beside_teams = value
 			if _hero != null:
 				_hero.queue_redraw()
+				_place_gun()
 
 var _items := {}
 var _rules: ClassRules
@@ -125,6 +130,8 @@ var _grid: Control
 var _picker: Control
 ## The list's right side: the shown class's primary, large.
 var _hero: Control
+## The weapon itself, on the list's right or under the editor's items.
+var _gun: ShowStage
 var _edit_button: Button
 var _pips: Control
 var _shown_id := ""
@@ -279,6 +286,9 @@ func _build_list() -> void:
 	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero.draw.connect(_draw_hero)
 	_place(_hero, Vector2(HERO_X, TOP), Vector2(HERO_W, 700))
+	_gun = GunStage.new()
+	_gun.name = "Gun"
+	_stage.add_child(_gun)
 	_edit_button = Button.new()
 	_edit_button.name = "Edit"
 	_edit_button.text = "EDIT CLASS"
@@ -344,25 +354,52 @@ func _show_detail(id: String) -> void:
 	_edit_button.visible = id.begins_with("custom")
 	_hero.queue_redraw()
 	_pips.queue_redraw()
+	_place_gun()
 
 
-## The shown class's primary, large, with its role, attachments, and stat
-## bars; and why a default class cannot be edited.
+## Puts the weapon where the open page has room for it, and the right one in it.
+func _place_gun() -> void:
+	if _gun == null:
+		return
+	if _editing >= 0:
+		var box: Rect2 = _picker.picture_rect()
+		_gun.position = _picker.position + box.position
+		_gun.size = box.size
+		return
+	_gun.position = Vector2(HERO_X, TOP + float(LoadoutGrid.ROWS[0]) - 18.0)
+	_gun.size = Vector2(HERO_W_LOBBY if beside_teams else HERO_W, GUN_H)
+	_gun.present(String(_shown.get("primary", "")), Array(_shown.get("primary_attachments", [])))
+
+
+## In the editor: the weapon entry `index` would put in the class.
+func _on_shown(index: int) -> void:
+	if _editing < 0 or index < 0 or index >= _slot_entries.size():
+		return
+	_place_gun()
+	var slot := _slot.get_slice("_", 0)
+	if slot not in ["primary", "secondary"]:
+		_gun.present("", [])
+		return
+	var entry: Dictionary = _slot_entries[index]
+	var after: Dictionary = _draft
+	# On a chosen attachment, the weapon as it is; on another, with it fitted.
+	if not (bool(entry.chosen) or bool(entry.get("disabled", false))) or slot == _slot:
+		after = (entry.change as Callable).call(_draft.duplicate(true))
+	if slot == _slot:
+		_gun.present(String(entry.get("weapon", "")), Array(after.get(slot + "_attachments", [])))
+	else:
+		_gun.present(String(after.get(slot, "")), Array(after.get(slot + "_attachments", [])))
+
+
+## Under the shown class's primary: its name, attachments, role, and stat bars,
+## against the gun in use; and why a default class cannot be edited.
 func _draw_hero() -> void:
 	var width := HERO_W_LOBBY if beside_teams else HERO_W
 	var key := String(_shown.get("primary", ""))
 	var y := LoadoutGrid.ROWS[0] as float
-	var icon := Paint.weapon_icon(key) if key != "" else null
-	if icon != null:
-		var box := Vector2(minf(width, 560.0), 210)
-		var scale := minf(box.x / icon.get_width(), box.y / icon.get_height())
-		var drawn := Vector2(icon.get_width(), icon.get_height()) * scale
-		_hero.draw_texture_rect(
-			icon, Rect2(Vector2(0, y + (box.y - drawn.y) / 2.0), drawn), false, UiTheme.TEXT
-		)
-	y += 262.0
+	y += 284.0
 	var name := _rules.weapon_name(key) if key != "" else "No primary"
-	Paint.text(_hero, Paint.DISPLAY, name.to_upper(), Vector2(0, y), 44, UiTheme.TEXT)
+	Paint.text(_hero, Paint.DISPLAY, name.to_upper(), Vector2(0, y), 50, UiTheme.TEXT)
 	y += 34.0
 	var fitted := _rules.attachment_names(key, _shown.get("primary_attachments", []))
 	if fitted != "":
@@ -372,7 +409,14 @@ func _draw_hero() -> void:
 		_hero, String(WEAPON_ROLES.get(key, "")), Vector2(0, y), width, UiTheme.TEXT
 	)
 	if key != "":
-		WeaponStats.draw(_hero, Vector2(0, y), minf(width - 104.0, 300.0), WeaponStats.bars(key))
+		var in_use := String(ClassStore.selected().get("primary", ""))
+		WeaponStats.draw(
+			_hero,
+			Vector2(0, y),
+			minf(width - 104.0, 420.0),
+			WeaponStats.bars(key),
+			WeaponStats.bars(in_use) if in_use != "" else []
+		)
 	if not _shown_id.begins_with("custom"):
 		Paint.text(
 			_hero,
@@ -411,6 +455,7 @@ func _build_editor() -> void:
 	_picker.size = Vector2(ItemPicker.WIDTH, 700)
 	_place(_picker, Vector2(PICKER_X, TOP))
 	_picker.picked.connect(_on_picked)
+	_picker.shown.connect(_on_shown)
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = ClassStore.NAME_CHARS
 	_name_edit.placeholder_text = "Class name"
@@ -540,6 +585,7 @@ func _show_picker() -> void:
 		"wildcards": "Wildcards",
 	}
 	_picker.show_entries(String(heading.get(_slot, _slot)), _slot_entries)
+	_place_gun()
 
 
 func _on_picked(index: int) -> void:

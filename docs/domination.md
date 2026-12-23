@@ -108,10 +108,10 @@ each team's spawn and B in the middle:
 
 | Map | A (team 0's side) | B | C (team 1's side) |
 | --- | --- | --- | --- |
-| Breakwater | The west main road, between the pickup and the analyser shelter | The crossing under the loading rack's deck (3 m circle) | A's twin on the east main road |
+| Saffron | Depot street, below the hotel's balcony | The caravanserai's courtyard, by the well house | School street, below the police post's balcony |
 
-Breakwater's are in `DOM_FLAGS` in `tools/breakwater_layout.py` (A and C are
-twins).
+Saffron's are in `DOM_FLAGS` in `tools/saffron_layout.py`. The two sides are
+different streets, so A and C are matched by time, not mirrored.
 
 Maps without flags get three between the teams' spawns
 (`domination::fallback_points`): on the line between them (A at 22%, B at

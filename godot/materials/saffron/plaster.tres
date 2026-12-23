@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/world_plaster.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/saf_plaster/albedo.jpg" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/saf_plaster/normal.jpg" id="3_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/saf_plaster/orm.jpg" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/saf_brick/albedo.jpg" id="5_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/saf_brick/normal.jpg" id="6_tex"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_tex = ExtResource("2_tex")
+shader_parameter/normal_tex = ExtResource("3_tex")
+shader_parameter/orm_tex = ExtResource("4_tex")
+shader_parameter/brick_albedo = ExtResource("5_tex")
+shader_parameter/brick_normal = ExtResource("6_tex")
+shader_parameter/tile_size = 3
+shader_parameter/brick_size = 1.7
+shader_parameter/use_vertex_color = true
+shader_parameter/grime = 0.25
+shader_parameter/normal_strength = 0.6
+shader_parameter/anti_tile = 0.7
+shader_parameter/specular = 0.16

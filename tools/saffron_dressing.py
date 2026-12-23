@@ -204,9 +204,6 @@ def mass(rect, h, look, y=STREET, seed=1, base="stone_worn", cap="stone_pale", b
             S.band(axis, a0, a1, y + 0.3, y + 1.1, face, out, 0.012, dado, [(q.a0 - 0.2, q.a1 + 0.2) for q in raw if q.y0 < y + 1.1], 0.004,
                    returns=(0.012 * ns, 0.012 * ns))
         S.band(axis, a0, a1, y + h - 0.14, y + h + 0.02, face, out, 0.07, cap, (), 0.025, returns=(0.07 * ns, 0.07 * ns))
-        if not raw and patches and a1 - a0 > 1.6:
-            place("saf_brick_patch", *wall.p((a0 + a1) / 2 + 0.2 * (seed % 3 - 1), y + h * 0.55), F.YAW[(axis, out)], w=min(1.3, a1 - a0 - 0.6),
-                  h=0.7, look=look, seed=seed + ord(side))
     deco(x0 + 0.02, x1 - 0.02, y + h - 0.05, y + h + 0.03, z0 + 0.02, z1 - 0.02, cap, bevel=0.02)
     if stones:
         for x, z, yaw in ((x1, z1, 0.0), (x1, z0, PI / 2), (x0, z0, PI), (x0, z1, -PI / 2)):
@@ -278,17 +275,7 @@ def kiln():
 
 
 def vats():
-    x0, x1, z0, z1, h, y = area("dyers vats")
-    mass((x0, x1, z0, z1), h - 0.06, "fieldstone", y, 35, cap="stone_worn", patches=0)
-    n = 2
-    for k, look in zip(range(n), ("sp_indigo", "sp_paprika")):
-        z = z0 + (z1 - z0) * (k + 0.5) / n
-        x = (x0 + x1) / 2
-        ring = [(x + math.cos(2 * PI * i / 14) * 0.4, z + math.sin(2 * PI * i / 14) * 0.4) for i in range(14)]
-        S.mesh(look, [(a, y + h - 0.02, b) for a, b in reversed(ring)], [tuple(range(14))])
-        for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
-            pts = [(q * x + (1 - q) * px, yy, q * z + (1 - q) * pz) for px, pz in ((ax, az), (bx, bz)) for q in (0.0, -0.16) for yy in (y + h - 0.1, y + h + 0.03)]
-            K_hull(pts, "stone_worn")
+    fit("dyers vats", "saf_dye_vats", nx=2, nz=1, seed=1)
 
 
 def K_hull(points, look, **kw):
@@ -355,18 +342,30 @@ def kiosk(name, body, trim, awn, seed, fronts):
             S.awning(axis, a0 - 0.05, a1 + 0.05, y + h - 0.16, face + out * 0.04, out, 0.95, looks=awn, fall=0.42, seed=seed)
 
 
+def booth(name, kind, yaw, seed):
+    """One of the library's booths, filling its piece of cover, facing `yaw`."""
+    x0, x1, z0, z1, h, y = area(name)
+    w, d = (x1 - x0, z1 - z0) if abs(math.sin(yaw)) < 0.5 else (z1 - z0, x1 - x0)
+    place("saf_kiosk", (x0 + x1) / 2, y, (z0 + z1) / 2, yaw, kind=kind, w=round(w - 0.1, 2), d=round(d - 0.1, 2), h=h, seed=seed)
+
+
 def street_pieces():
     planter("square planter", "pl_terracotta", 41)
     planter("cinema planter", "pl_chalk", 43)
-    kiosk("newsstand", "tb_green", "tb_deepblue", ("cl_green", "cl_white"), 1, "WS")
-    kiosk("tea kiosk", "tb_turquoise", "tb_white", ("cl_red", "cl_white"), 2, "WN")
+    booth("newsstand", "news", -PI / 2, 1)
+    booth("tea kiosk", "tea", -PI / 2, 2)
     kiosk("poster kiosk", "tb_red", "tb_dark", ("cl_saffron", "cl_white"), 3, "EN")
-    kiosk("guard booth", "tb_blue", "tb_white", ("cl_blue", "cl_white"), 4, "NW")
-    kiosk("ticket kiosk", "tb_blue", "tb_white", ("cl_blue", "cl_sand"), 5, "WS")
+    booth("guard booth", "guard", PI, 4)
+    booth("ticket kiosk", "ticket", -PI / 2, 5)
     kiosk("ticket booth", "tb_red", "tb_yellow", ("cl_red", "cl_saffron"), 6, "S")
-    for name, seed in (("lane crates", 1), ("lower crates", 2), ("pot crates", 3), ("cut crates", 4), ("date crates", 5), ("newsstand crate", 6),
+    for name, seed in (("lane crates", 1), ("pot crates", 3), ("date crates", 5), ("newsstand crate", 6),
                        ("guard crate", 7), ("cut shed", 8), ("date sacks", 9)):
         cases(name, seed)
+    for name, seed in (("lower crates", 2), ("cut crates", 4)):
+        x0, x1, z0, z1, h, y = area(name)
+        turn = PI / 2 if z1 - z0 > x1 - x0 else 0.0
+        w, d = max(x1 - x0, z1 - z0), min(x1 - x0, z1 - z0)
+        place("saf_crates", (x0 + x1) / 2, y, (z0 + z1) / 2, turn, w=round(w, 2), d=round(d, 2), h=h, seed=seed)
     for name, goods, sides, seed in (("court ne", "spice", (1, 0), 81), ("court sw", "pottery", (0, 1), 83)):
         stand(name, goods, "sand", seed, sides)
     for name, look, seed in (("lane rubble", "pl_ochre", 1), ("road rubble", "pl_mud", 2)):
@@ -409,6 +408,7 @@ def blocks():
 
 
 def build():
+    import saffron_fittings
     souk()
     courtyard()
     trades()
@@ -417,5 +417,6 @@ def build():
     kiln()
     vats()
     street_pieces()
+    saffron_fittings.build()
     sand()
     blocks()

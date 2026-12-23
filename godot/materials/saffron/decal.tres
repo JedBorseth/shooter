@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/saffron/atlas.png" id="1_tex"]
+
+[resource]
+transparency = 2
+alpha_scissor_threshold = 0.5
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_tex")
+roughness = 0.82
+metallic_specular = 0.35
+cull_mode = 2
+texture_filter = 5

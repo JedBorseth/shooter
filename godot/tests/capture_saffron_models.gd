@@ -7,8 +7,9 @@ extends SceneTree
 ##     --script res://tests/capture_saffron_models.gd
 ## Optional: ONLY (names, comma separated), SHEET (the sheet's file name),
 ## COLUMNS (default 4), YAW and PITCH (degrees, the camera's side and height),
-## CLOSE (closer than framing the whole, for example 2), and VIEWS for exact
-## cameras in the first model: "name:x,y,z,yaw,pitch;..." (degrees).
+## GROUND=0 (no yard under it), CLOSE (closer than framing the whole, for
+## example 2), and VIEWS for exact cameras in the first model:
+## "name:x,y,z,yaw,pitch[,fov];..." (degrees).
 
 ## The light tools/saffron_looks.py recommends for the map.
 const SUN_AZIMUTH := 38.0
@@ -23,6 +24,21 @@ const WALLED: Array[String] = [
 	"brick_patch",
 	"buttress",
 	"tile_dado",
+	"bougainvillea",
+	"shop_sign",
+	"blade_sign",
+	"vertical_sign",
+	"marquee",
+	"posters",
+	"wall_paint",
+	"wall_cables",
+	"ac_unit",
+	"meters",
+	"washbasin",
+	"notice_board",
+	"wall_lamp",
+	"tool_wall",
+	"cinema_screen",
 ]
 
 var _studio := OS.get_environment("STUDIO")
@@ -91,9 +107,10 @@ func _picture(model: Node3D, key: String, entry: Dictionary, camera: Camera3D) -
 	eye.y = maxf(eye.y, 0.15)
 	camera.look_at_from_position(eye, centre)
 	var label := Label.new()
-	label.text = "%s  %s\n%d tris (far %s)" % [
-		key, JSON.stringify(entry["params"]), entry["triangles"], entry["coarse"]
-	]
+	label.text = (
+		"%s  %s\n%d tris (far %s)"
+		% [key, JSON.stringify(entry["params"]), entry["triangles"], entry["coarse"]]
+	)
 	label.position = Vector2(12, 8)
 	label.add_theme_font_size_override("font_size", 26)
 	label.add_theme_constant_override("outline_size", 8)
@@ -187,6 +204,11 @@ func _stage() -> Node3D:
 	panorama.energy_multiplier = recipe["sky_energy"]
 	sky.sky_material = panorama
 	env.sky = sky
+	var azimuth := deg_to_rad(SUN_AZIMUTH)
+	# The sky image's own sun is `sky_sun` degrees round from its centre.
+	env.sky_rotation = Vector3(0, azimuth + deg_to_rad(180.0 + float(recipe["sky_sun"])), 0)
+	if recipe.has("sky") and ResourceLoader.exists(recipe["sky"]["horizon"]):
+		looks._apply_sky(env, recipe["sky"])
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ssao_enabled = true
 	for key: String in looks.BLOOM:
@@ -202,7 +224,6 @@ func _stage() -> Node3D:
 	env.adjustment_enabled = true
 	env.adjustment_color_correction = looks.build_lut(grade)
 	var sun := DirectionalLight3D.new()
-	var azimuth := deg_to_rad(SUN_AZIMUTH)
 	sun.rotation = Vector3(-deg_to_rad(SUN_ELEVATION), azimuth, 0)
 	sun.light_energy = recipe["sun_energy"]
 	var tint: Array = recipe["sun_color"]
@@ -212,8 +233,6 @@ func _stage() -> Node3D:
 	sun.directional_shadow_max_distance = 90.0
 	sun.shadow_blur = 0.8
 	stage.add_child(sun)
-	# The sky image's own sun is `sky_sun` degrees round from its centre.
-	env.sky_rotation = Vector3(0, azimuth + deg_to_rad(180.0 + float(recipe["sky_sun"])), 0)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	stage.add_child(world)
@@ -235,7 +254,8 @@ func _stage() -> Node3D:
 		plane.material = dirt
 	ground.mesh = plane
 	ground.position.y = -0.002
-	stage.add_child(ground)
+	if OS.get_environment("GROUND") != "0":
+		stage.add_child(ground)
 	var smooth := OS.get_environment("CAPTURE_AA") != "0"
 	if smooth:
 		root.msaa_3d = Viewport.MSAA_4X

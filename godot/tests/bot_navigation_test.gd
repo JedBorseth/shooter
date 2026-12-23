@@ -1,41 +1,42 @@
 extends SceneTree
-## Headless bot navigation test: bakes the bots' navigation mesh on Breakwater
-## the way the dedicated server does, and checks that rooms behind its narrow
-## doorways join the rest of the mesh, on both halves of the half-turn map.
-## With 0.25 m voxels and a 0.4 m agent the bake once shut one mirrored room's
-## inner door and not its twin's, so bots that wandered into that room never
+## Headless bot navigation test: bakes the bots' navigation mesh on Saffron
+## the way the dedicated server does, and checks that the rooms behind its
+## narrow doorways join the rest of the mesh, on both sides of the map. On an
+## earlier map, with 0.25 m voxels and a 0.4 m agent, the bake shut one team's
+## inner door and not the other's, so bots that wandered into that room never
 ## found a way out, and one team lost every objective mode. Every raised floor
-## must join it too: the rack deck's stair once ended inside a booth, and a
-## plan chest shut the control house's stair head. The bots must also find
+## must join it too: a stair there once ended inside a booth, and a chest shut
+## a stair head. The bots must also find
 ## places to stand in every Hardpoint zone, however late the engine puts the
 ## mesh on its map: on a busy machine they once looked too early, found none,
 ## and walked to random points of the zones all match.
 ## godot --headless --path godot --script res://tests/bot_navigation_test.gd
 
 const SERVER_SCENE := "res://scenes/server.tscn"
-const BREAKWATER := "res://scenes/breakwater.tscn"
-## Points inside the control house's two ground-floor rooms, which open only
-## through 1.6 m doors, each with its twin ((x, z) -> (-x, -z)), and a point
-## in the middle of the map.
+const SAFFRON := "res://scenes/saffron.tscn"
+## A point in every room a player can go into, away from its furniture.
 const ROOMS := [
-	Vector3(-27.0, 0.2, -20.5),
-	Vector3(27.0, 0.2, 20.5),
-	Vector3(-27.0, 0.2, -8.0),
-	Vector3(27.0, 0.2, 8.0),
+	Vector3(-30.0, 0.35, -16.0),
+	Vector3(30.0, 0.35, 15.5),
+	Vector3(-22.5, 0.35, 12.0),
+	Vector3(22.5, 0.35, -11.5),
+	Vector3(-20.0, 0.35, 21.5),
+	Vector3(32.0, 0.35, -17.5),
+	Vector3(-9.5, 0.35, -30.0),
+	Vector3(8.0, 0.35, -34.0),
+	Vector3(-9.0, 0.35, -14.0),
+	Vector3(-3.0, 0.35, 26.0),
+	Vector3(12.5, 0.35, 18.0),
 ]
-## Raised floors a player can hold: both ends of the rack deck, the control
-## house's two upper rooms, and the workshop's roof deck, with their twins.
+## Raised floors a player can hold: the upper rooms of the hotel and the police
+## post, and the courtyard's two galleries.
 const RAISED := [
-	Vector3(-4.9, 3.7, 3.5),
-	Vector3(4.9, 3.7, -3.5),
-	Vector3(-27.0, 3.9, -7.0),
-	Vector3(27.0, 3.9, 7.0),
-	Vector3(-24.5, 3.9, -22.0),
-	Vector3(24.5, 3.9, 22.0),
-	Vector3(-28.0, 4.5, 15.0),
-	Vector3(28.0, 4.5, -15.0),
+	Vector3(-30.0, 3.95, -10.0),
+	Vector3(30.0, 3.95, 10.0),
+	Vector3(-9.8, 3.95, 0.0),
+	Vector3(9.8, 3.95, 0.0),
 ]
-const MIDDLE := Vector3(0.0, 0.3, 0.0)
+const MIDDLE := Vector3(1.5, 0.2, -4.5)
 
 var _port := 30000 + OS.get_process_id() % 20000
 var _failures := 0
@@ -47,7 +48,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
-	server.map_scene = load(BREAKWATER) as PackedScene
+	server.map_scene = load(SAFFRON) as PackedScene
 	server.port = _port
 	server.query_port = -1
 	server.bots = 1
