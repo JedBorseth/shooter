@@ -686,11 +686,11 @@ def arch_trim(axis, hole, face, out, look="stone_pale", width=0.22, proj=0.05, f
             w = width * (1.0 if i % 2 else 1.28)
             block([(a, y0), (a + s * w, y0), (a + s * w, y1), (a, y1)], proj, i)
     if hole.arch:
-        fine = hole.curve(36)
+        fine = hole.curve(48)
         length = [0.0]
         for p, q in zip(fine, fine[1:]):
             length.append(length[-1] + math.dist(p, q))
-        n = max(5, round(length[-1] / 0.36))
+        n = max(9, round(length[-1] / 0.32))
         n += 1 - n % 2
 
         def at(t):
@@ -708,18 +708,33 @@ def arch_trim(axis, hole, face, out, look="stone_pale", width=0.22, proj=0.05, f
             k = math.dist((pa, py), (qa, qy)) or 1.0
             return -(qy - py) / k, (qa - pa) / k
 
+        def stone(t0, t1, w, d, k, steps=3):
+            """One voussoir, its two long edges bent to the curve."""
+            sheet = Sheet(looks[k % 2], None, detail=detail)
+            ring = []
+            for q in range(steps + 1):
+                t = t0 + (t1 - t0) * q / steps
+                (a, y), (na, ny) = at(t), outward(t)
+                ring.append(((a, y), (a + na * w, y + ny * w)))
+            front = (0, 0, out) if axis == "x" else (out, 0, 0)
+
+            def way(a, y):
+                return (a, y, 0) if axis == "x" else (0, y, a)
+            for (p, q), (r, s) in zip(ring, ring[1:]):
+                sheet.face([pt(*p, d), pt(*q, d), pt(*s, d), pt(*r, d)], front)
+                (na, ny) = (q[0] - p[0], q[1] - p[1])
+                sheet.face([pt(*p, d), pt(*r, d), pt(*r, -0.02), pt(*p, -0.02)], way(-na, -ny), 1)
+                sheet.face([pt(*q, d), pt(*s, d), pt(*s, -0.02), pt(*q, -0.02)], way(na, ny), 2)
+            for (p, q), (r, s) in ((ring[0], ring[1]), (ring[-1], ring[-2])):
+                sheet.face([pt(*p, d), pt(*q, d), pt(*q, -0.02), pt(*p, -0.02)], way(p[0] - r[0], p[1] - r[1]), 3)
+            sheet.emit()
+
         gap = 0.012 / max(length[-1] / n, 0.05) / n / 2
         for i in range(n):
             t0, t1 = i / n + gap, (i + 1) / n - gap
             crown = key and i == n // 2
             w = width * (1.22 if crown else 1.0)
-            quad = [at(t0), at(t1)]
-            if crown:
-                quad.insert(1, at(0.5))
-            for t in (t1, t0):
-                (a, y), (na, ny) = at(t), outward(t)
-                quad.append((a + na * w, y + ny * w))
-            block(quad, proj * (1.35 if crown else 1.0), i + (rows if rows % 2 else rows + 1))
+            stone(t0, t1, w, proj * (1.35 if crown else 1.0), i + (rows if rows % 2 else rows + 1), 4 if crown else 3)
     else:
         block([(hole.a0 - width * 1.3, hole.y1), (hole.a1 + width * 1.3, hole.y1),
                (hole.a1 + width * 1.3, hole.y1 + width * 1.05), (hole.a0 - width * 1.3, hole.y1 + width * 1.05)],

@@ -56,6 +56,11 @@ def _axes(n):
 def charts(verts, faces):
     """[(face indices, normal)]: every face in exactly one."""
     info = [_normal([verts[i] for i in f]) for f in faces]
+    # Flat-shaded faces each keep their own vertices, so they are matched by
+    # where their corners are, not by number.
+    spot: dict[tuple, int] = {}
+    weld = [spot.setdefault((round(x, 4), round(y, 4), round(z, 4)), i) for i, (x, y, z) in enumerate(verts)]
+    faces = [[weld[i] for i in f] for f in faces]
     at: dict[int, list] = {}
     for fi, f in enumerate(faces):
         for i in f:

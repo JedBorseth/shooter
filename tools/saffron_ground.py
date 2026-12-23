@@ -217,18 +217,18 @@ def fallen():
                 if any(h.a0 - 0.4 < a < h.a1 + 0.4 and h.y0 < 0.3 and getattr(h, "through", True) for h in b.open.get(side, ())):
                     continue
                 crumbs(x, z, rng.randrange(5, 12), rng.uniform(0.35, 0.8), (b.look, b.look, "brick_mud", "render_coat"), rng.randrange(9999))
-            for _k in range(max(1, int((a1 - a0) / 3.0))):
-                a, f = rng.uniform(a0, a1), face + out * rng.uniform(0.3, 2.2)
+            for _k in range(int((a1 - a0) / 6.5 + rng.random())):
+                a, f = rng.uniform(a0, a1), face + out * rng.triangular(0.15, 1.3, 0.3)
                 x, z = (a, f) if axis == "x" else (f, a)
                 if ground_at(x, z) and not blocked(x, z, 0.1):
-                    paper(x, z, rng.randrange(9999), rng.choice(("paper", "paper", "paper", "card", "cl_pink", "sp_salt")))
+                    paper(x, z, rng.randrange(9999), rng.choice(("paper", "paper", "card", "card", "ledger")))
     # Flyers dropped over the depot and the square an hour ago.
-    for cx, cz, r, n in ((-30.0, 0.5, 5.0, 26), (-15.5, 4.0, 4.5, 22), (15.5, -2.0, 5.0, 22), (28.0, 0.0, 5.0, 22), (-6.0, 32.5, 4.5, 14), (-18.0, -24.5, 4.0, 14)):
+    for cx, cz, r, n in ((-28.6, 3.2, 2.0, 7), (-18.8, 5.4, 1.8, 7), (18.6, -5.6, 1.9, 7), (26.6, -3.2, 2.0, 7), (-6.0, 35.0, 1.6, 4), (-18.0, -27.0, 1.5, 4)):
         for _k in range(n):
             a, q = rng.uniform(0, 2 * PI), r * math.sqrt(rng.random())
             x, z = cx + math.cos(a) * q, cz + math.sin(a) * q
             if ground_at(x, z) and not blocked(x, z, 0.1):
-                paper(x, z, rng.randrange(9999), rng.choice(("paper", "sp_salt", "cl_pink")), size=(0.15, 0.21))
+                paper(x, z, rng.randrange(9999), rng.choice(("paper", "paper", "card")), size=(0.15, 0.21))
 
 
 def left_behind():

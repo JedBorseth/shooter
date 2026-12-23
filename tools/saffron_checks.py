@@ -399,6 +399,42 @@ def check_lightmap_uvs():
     return lit
 
 
+def probe_points(step=2.6, apart=1.2):
+    """Where the scene puts light probes: over every street, room, gallery, and
+    upper floor, at the height of a soldier's knees and head. Moving things
+    (soldiers, the gun in your hands, small loose detail) take their light from
+    the nearest probes, and Godot's own grid has almost none indoors."""
+    floors = [(r, L.STREET) for r, *_ in L.STREETS.values()] + [(L.COURT, L.STREET)]
+    for _name, (x, y, z), (w, h, d), *_ in L.REVERB_ROOMS:
+        if _name != "Courtyard":
+            floors.append(((x - w / 2, x + w / 2, z - d / 2, z + d / 2), L.WALK if y < L.UPPER else L.UPPER))
+    floors += [((x0, x1, z0, z1), L.UPPER) for team in HIGH for x0, x1, z0, z1 in team]
+    pts, taken = [], {}
+    for (x0, x1, z0, z1), y in floors:
+        xs, zs = _spread(x0 + 0.6, x1 - 0.6, step), _spread(z0 + 0.6, z1 - 0.6, step)
+        for x in xs:
+            for z in zs:
+                near = taken.setdefault(y > 2, [])
+                if any(math.hypot(x - a, z - c) < apart for a, c in near):
+                    continue
+                stands = [p for p in ((x, y + 0.5, z), (x, y + 1.75, z)) if _roomy(p)]
+                if stands:
+                    near.append((x, z))
+                    pts += [tuple(round(v, 3) for v in p) for p in stands]
+    return pts
+
+
+def _spread(a, b, step):
+    n = max(1, round((b - a) / step))
+    return [a + (b - a) * i / n for i in range(n + 1)]
+
+
+def _roomy(p, r=0.22):
+    """Free, with nothing within `r`: a probe inside a wall is black."""
+    x, y, z = p
+    return all(clear((x + a, y, z + c), (x - a + 1e-3, y, z - c + 1e-3)) for a, c in ((r, 0), (0, r), (r, r), (r, -r)))
+
+
 def layout_hash() -> str:
     """A hash of everything the scene takes from the layout but the meshes."""
     data = [L.COLLIDERS, L.MOVE_CLIPS, L.spawn_marks(0), L.spawn_marks(1), L.FLAGS, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.REVERB_ROOMS,

@@ -285,6 +285,18 @@ def hotel(b):
     basin(wu, -21.0, 3)
     bed(nu, -25.8, 1.1, cover="cl_saffron", seed=5)
     chair(nu, -28.3, 2.4, 0.9, fallen=True)
+    # Either side of the thin wall between the rooms: a washed-out double, a
+    # desk with its mirror, a trunk half packed.
+    ws, es = Run("E", -29.5, up), Run("W", -29.3, up)
+    bed(ws, -13.4, 1.3, cover="cl_teal", seed=6, state="stripped")
+    ws.put("saf_bedside", -12.4, 0.22, seed=7)
+    dresser(ws, -10.6, 1.15, mirror=True, seed=8, open_at=2)
+    cafe(-32.2, up, -9.6, 9, chairs=True)
+    rug(-33.4, -30.6, -10.8, -8.0, up, "cl_teal", "cl_sand", 2)
+    bed(es, -14.4, 1.2, cover="cl_red", seed=9)
+    dresser(es, -12.6, 1.05, mirror=True, seed=10, open_at=0)
+    wardrobe(es, -10.4, 1.2, seed=11)
+    place("saf_luggage", -31.4, up, -15.0, 1.1, count=2, w=0.8, seed=16)
     nu.put("saf_bedside", -26.6, 0.22, seed=4)
     rug(-33.0, -30.6, -21.0, -17.6, up, "cl_red", "cl_sand", 1)
     rug(-28.6, -25.0, -13.0, -10.4, up, "cl_saffron", "cl_red", 0)
@@ -360,7 +372,7 @@ def cinema(b):
     x0, x1, z0, z1 = L.CINEMA
     a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
     n, w, s, east = Run("N", d), Run("W", a), Run("S", e), Run("E", c)
-    dado((a, c, d, e), "pl_scorched", {q: spans(b, q) for q in "NSWE"}, h=1.3)
+    dado((a, c, d, e), "pl_terracotta", {q: spans(b, q) for q in "NSWE"}, h=1.3)
     # The screen, torn, between red curtains; the wall behind it black.
     m0, m1 = 24.2, 33.2
     n.put("saf_cinema_screen", (m0 + m1) / 2, 0.0, 1.3)
@@ -381,8 +393,8 @@ def cinema(b):
         s.box(p - 0.24, p + 0.24, 4.3, 4.75, 0.0, 0.05, "tb_dark", bevel=0.01)
         s.box(p - 0.17, p + 0.17, 4.37, 4.68, 0.05, 0.056, "v_dark", bevel=0.0)
     # The aisle's carpet, and what people left.
-    deco(18.9, 20.2, WALK + 0.002, WALK + 0.014, -22.4, -16.0, "velvet_red", bevel=0.0, faces="top")
-    deco(18.9, 33.6, WALK + 0.003, WALK + 0.015, -18.4, -17.0, "velvet_red", bevel=0.0, faces="top")
+    deco(18.9, 20.2, WALK + 0.002, WALK + 0.014, -22.4, -16.0, "carpet_red", bevel=0.0, faces="top")
+    deco(18.9, 33.6, WALK + 0.003, WALK + 0.015, -18.4, -17.0, "carpet_red", bevel=0.0, faces="top")
     east.prop("ladder", -26.0, 0.3)
     lived_in((a, c, d + 2.0, e), WALK, 34, 47)
     for p in (24.6, 28.0, 31.2):
@@ -434,8 +446,8 @@ def garage(b):
     w.clip(5.3, 7.5, 0.0, 2.0, 0.0, 0.62, "metal")
     w.prop("compressor", 12.9, 0.75, turn=PI / 2)
     w.clip(12.2, 13.6, 0.0, 1.1, 0.1, 1.3, "metal")
-    n.box(-24.4, -22.6, 1.3, 2.3, 0.0, 0.03, "st_red")
-    n.prop("tyre", -23.6, 0.12, 0.3)
+    n.put("saf_shelving", -22.9, 0.2, w=2.2, d=0.38, h=1.9, goods="files", wood="tb_grey", double=False, feet=False, lite=True, seed=9)
+    n.clip(-24.0, -21.8, 0.0, 1.9, 0.0, 0.4)
     lived_in((a, c, d, e), WALK, 18, 49)
     frame(w, 9.4, 1.8, 0.55, 0.8, "cl_red", "st_iron")
     frame(n, -30.4, 1.8, 0.55, 0.8, "gl_teal", "st_iron")
@@ -586,6 +598,21 @@ def police(b):
     files(wu, 13.0, 3, seed=4)
     files(wu, 14.8, 2, "st_grey", seed=5)
     desk(mu, 22.4, 1.45, 1.6, look="tb_walnut", seed=4)
+    # Two clerks' desks face to face under the fan, the duty table by the
+    # window, files along the partition.
+    pair = Run("W", 24.9, up)
+    desk(pair, 10.2, 0.0, 1.5, 0.8, seed=5)
+    desk(pair, 10.2, 0.84, 1.5, 0.8, "st_grey", inward=True, seed=6)
+    st = Run("E", 29.3, up)
+    files(st, 14.6, 3, seed=7)
+    st.put("saf_notice_board", 12.2, 0.0, 1.85, w=2.2, h=1.1)
+    st.put("saf_shelving", 11.0 + 1.2, 0.0 + 0.19, w=2.0, d=0.36, h=1.05, goods="files", wood="tb_grey", double=False, feet=False, lite=True, seed=8)
+    st.clip(11.2, 13.2, 0.0, 1.05, 0.0, 0.38)
+    wt = Run("W", 29.5, up)
+    files(wt, 11.6, 2, "st_grey", seed=9)
+    wt.put("saf_shelving", 14.0, 0.19, w=2.2, d=0.36, h=2.0, goods="files", wood="tb_grey", double=False, feet=False, lite=True, seed=10)
+    wt.clip(12.9, 15.1, 0.0, 2.0, 0.0, 0.38)
+    rug(31.0, 33.0, 10.6, 13.6, up, "cl_blue", "cl_sand", 3)
     frame(mu, 22.4, 1.75, 1.8, 1.1, "card")
     frame(eu, 14.4, 1.8, 1.2, 0.8, "paper")
     for k, p in enumerate((30.2, 33.6)):

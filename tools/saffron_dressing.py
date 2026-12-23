@@ -54,7 +54,7 @@ def stand(name, goods, colors, seed, sides=(1, 1)):
             solid(q0, q1, y0, y1, p0, p1, look, "wood", **kw)
 
     top = y + h
-    block(a0 + 0.05, a1 - 0.05, mid - 0.05, mid + 0.05, y, top, "tb_grey", bevel=0.01)
+    block(a0 + 0.05, a1 - 0.05, mid - 0.05, mid + 0.05, y, top, "tb_pale", bevel=0.01)
     for a in (a0, a1 - 0.08):
         block(a, a + 0.08, b0 + 0.02, b1 - 0.02, y, top - 0.12, "tb_bare", bevel=0.01)
         # Battens, so it reads as boards nailed up.
@@ -262,16 +262,12 @@ def planter(name, look, seed):
 
 
 def kiln():
-    """The potters' beehive kiln, and the bakery's oven."""
+    """The potters' beehive kiln."""
     x0, x1, z0, z1, h, y = area("kiln")
     mass((x0, x1, z0, z1), 1.25, "brick_burnt", y, 31, base="fieldstone", cap="stone_worn", patches=0,
          bays={"E": [(0.0, 0.1, "niche", 0.8, 0.85, {"kind": "round", "back": "v_dark"})]})
     r = min(x1 - x0, z1 - z0) / 2
     S.dome((x0 + x1) / 2, (z0 + z1) / 2, y + 1.25, r - 0.12, "brick_burnt", 0.95, drum=0.1, drum_look="brick_burnt", finial=False)
-    x0, x1, z0, z1, h, y = area("oven")
-    mass((x0, x1, z0, z1), h, "pl_chalk", y, 33, base="brick_burnt", cap="brick_burnt", patches=0, stones=None, bays={
-        "N": [(0.0, 0.95, "niche", 1.0, 0.6, {"kind": "round", "back": "gl_ember"})],
-        "S": [(0.0, 0.2, "niche", 1.2, 0.8, {"kind": "round", "back": "v_dark"})]})
 
 
 def vats():
@@ -357,7 +353,6 @@ def street_pieces():
     kiosk("poster kiosk", "tb_red", "tb_dark", ("cl_saffron", "cl_white"), 3, "EN")
     booth("guard booth", "guard", PI, 4)
     booth("ticket kiosk", "ticket", -PI / 2, 5)
-    kiosk("ticket booth", "tb_red", "tb_yellow", ("cl_red", "cl_saffron"), 6, "S")
     for name, seed in (("lane crates", 1), ("pot crates", 3), ("date crates", 5), ("newsstand crate", 6),
                        ("guard crate", 7), ("cut shed", 8), ("date sacks", 9)):
         cases(name, seed)

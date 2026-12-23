@@ -270,6 +270,12 @@ for name, pos, ry, weapon, extra in L.TARGETS:
     p.update(extra)
     node(name, None, "Targets", p, instance="4_dummy")
 
+# Light probes where people walk: without them a soldier indoors is lit by the
+# probes over the roofs, and stands blue and pale in a warm room.
+node("Probes", "Node3D", ".")
+for i, p in enumerate(checks.probe_points()):
+    node(f"Probe{i}", "LightmapProbe", "Probes", {"position": vec(*p)})
+
 # Reverb zones: the rooms' acoustics (rust/game/src/acoustics.rs).
 node("ReverbZones", "Node3D", ".")
 
@@ -382,6 +388,7 @@ environment = SubResource("Env")
 [node name="LightmapGI" type="LightmapGI" parent="."]
 quality = 2
 bounces = 4
+bounce_indirect_energy = 1.2
 texel_scale = 1.0
 environment_mode = 1
 max_texture_size = 4096

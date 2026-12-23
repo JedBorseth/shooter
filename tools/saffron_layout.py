@@ -321,8 +321,8 @@ def tailors():
             # The covered ways in: masonry either side, a low vault over.
             clip(x_0, x_1, WALK, 4.25, d, zn - 0.25)
             clip(x_0, x_1, WALK, 4.25, zs + 0.25, e if x_0 < 0 else -14.5)
-            wall("x", x_0, x_1, WALK, 3.0, zn - 0.25, 1, "pl_ochre", 0.2, caps=(False, False), top=False, collide=False, seed=37)
-            wall("x", x_0, x_1, WALK, 3.0, zs + 0.25, -1, "pl_ochre", 0.2, caps=(False, False), top=False, collide=False, seed=38)
+            wall("x", x_0, x_1, WALK, 3.0, zn - 0.25, 1, "pl_ochre", 0.2, caps=(False, False), top=False, collide=False, indoor=True, seed=37)
+            wall("x", x_0, x_1, WALK, 3.0, zs + 0.25, -1, "pl_ochre", 0.2, caps=(False, False), top=False, collide=False, indoor=True, seed=38)
             ceiling(x_0, x_1, zn - 0.25, zs + 0.25, 3.0, 4.25, "pl_ochre", "x", 0.8, seed=39)
         clip(9.0, 11.0, WALK, 4.25, -14.5, e)
     return [b, east], inside
@@ -543,7 +543,7 @@ def spice():
     def inside():
         a, c, d, e = x0 + T, x1 - T, z0 + T, z1 - T
         S.room_floor(a, c, d, e, "cement_tile", seed=61, sand=0.2)
-        wall("x", a, c, WALK, 4.0, d, 1, "pl_ochre", 0.4, seed=62, caps=(False, False), top=False)
+        wall("x", a, c, WALK, 4.0, d, 1, "pl_ochre", 0.4, seed=62, caps=(False, False), top=False, indoor=True)
         partition("z", d, e, 0.15, WALK, 4.0, [door(-35.2, -33.2, 2.8, 1.0, y0=WALK)], "pl_ochre", seed=63)
         ceiling(a, c, d, e, 4.0, 4.55, seed=64, beams="z")
     return b, inside
@@ -571,14 +571,14 @@ def cinema():
         ceiling(a, c, d, e, 6.6, 9.3, "pl_grey", seed=72, beams="x", step=2.4)
         a, c, d, e = fx0 + T, fx1 - T, fz0, fz1 - T
         S.room_floor(a, c, d, e, "cement_tile_rose", seed=73, sand=0.15)
-        wall("x", a, c, WALK, 4.4, d, 1, "pl_rose", 0.2, [door(31.4, 33.9, 2.8, y0=WALK)], seed=74, caps=(False, False), top=False)
+        wall("x", a, c, WALK, 4.4, d, 1, "pl_rose", 0.2, [door(31.4, 33.9, 2.8, y0=WALK)], seed=74, caps=(False, False), top=False, indoor=True)
         ceiling(a, c, d, e, 4.4, 5.5, seed=74, beams="z", step=1.6)
         # The way through from the souk.
         S.room_floor(13 + T, 17, -25.2, -22.8, "cement_tile", seed=75, sand=0.3)
         clip(13 + T, 17, WALK, 4.9, -28 + T, -25.2)
         clip(13 + T, 17, WALK, 4.9, -22.8, -22 - T)
         for z, out in ((-25.2, 1), (-22.8, -1)):
-            wall("x", 13 + T, 17, WALK, 3.0, z, out, "pl_blue", 0.2, caps=(False, False), top=False, collide=False, seed=76)
+            wall("x", 13 + T, 17, WALK, 3.0, z, out, "pl_blue", 0.2, caps=(False, False), top=False, collide=False, indoor=True, seed=76)
         ceiling(13 + T, 17, -25.2, -22.8, 3.0, 4.9, "pl_blue", "x", 0.8, seed=77)
     return [hall, foyer, lobby], inside
 
@@ -627,7 +627,7 @@ def tea_and_bakery():
         ceiling(x0 + T, x1 - T, z0 + T, z1 - T, 3.8, 4.75, "pl_mint", seed=92, beams="z", step=1.2)
         S.room_floor(bx0, bx1 - T, bz0 + T, bz1 - T, "cement_tile_rose", seed=93, sand=0.15)
         wall("z", bz0 + T, bz1 - T, WALK, 3.7, bx0, 1, "pl_chalk", 0.2, [door(19, 21, 2.7, 0.9, y0=WALK)], seed=94,
-             caps=(False, False), top=False)
+             caps=(False, False), top=False, indoor=True)
         ceiling(bx0, bx1 - T, bz0 + T, bz1 - T, 3.7, 4.05, seed=95, beams="x", step=1.1)
     return [tea, bak], inside
 

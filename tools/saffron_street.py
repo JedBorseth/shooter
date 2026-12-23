@@ -996,7 +996,7 @@ def drainpipe(b, h=6.0, color="galv", shoe=True, seed=0):
         box(b, -0.075, 0.075, y + 0.005, y + 0.04, 0.0, z, "st_ironrust", 0.004, detail=True)
         y += r.uniform(1.25, 1.6)
     K.streak(b, 0.0, r.uniform(h * 0.45, h * 0.8), 0.34, r.uniform(1.2, 2.2), r, strength=0.5, color=(0.50, 0.40, 0.29))
-    K.streak(b, 0.0, 0.75, 0.5, 0.7, r, strength=0.45, color=(0.48, 0.42, 0.34))
+    K.streak(b, 0.0, 0.75, 0.5, 0.7, r, strength=0.2, color=(0.58, 0.51, 0.41))
 
 
 @saf(dust=0.2, dirt=0.0, ground=False, reach=0.2)

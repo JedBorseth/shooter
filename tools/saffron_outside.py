@@ -74,7 +74,7 @@ def signs():
     # The cinema: its canopy over the street door, and the star's name in
     # lights, high on the front where both main streets see it.
     foyer = BY_KEY["foyer"]
-    hang(foyer, "W", -11.0, 2.7, 3.2, 4.2, "saf_marquee", w=5.0, d=1.6)
+    hang(foyer, "W", -11.0, 2.7, 3.2, 4.2, "saf_marquee", w=5.0)
     hang(foyer, "W", -7.3, 0.5, 3.5, 8.0, "saf_vertical_sign", name="cinema", h=4.4)
     hotel = BY_KEY["hotel"]
     hang(hotel, "E", -6.0, 0.5, 3.9, 7.4, "saf_vertical_sign", name="hotel", h=3.4)
