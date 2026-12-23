@@ -207,7 +207,8 @@ bake.
   on the mesh.
 - **Detours**: a hunted objective over 35 m away gets a detour, once a life,
   through a random point in the middle third of the way, so attackers spread
-  over the routes.
+  over the routes. The mesh covers roofs too, so the point must be one the
+  bot can walk to.
 - **Paths** update every 2 s and whenever a moving goal (a carrier) moves.
   Within 2.5 m of an objective a bot walks straight at it.
 - **Getting unstuck**: after 1.2 s without progress a bot jumps; if that
