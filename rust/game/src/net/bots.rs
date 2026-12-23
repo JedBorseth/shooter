@@ -516,6 +516,14 @@ impl BotNavigation {
             .unwrap_or_default()
     }
 
+    /// Whether the way from `from` to `to` gets there, rather than ending as
+    /// near as it can (a path to a roof stops at the wall below).
+    pub fn reaches(&mut self, from: Vector3, to: Vector3) -> bool {
+        self.path(from, to)
+            .last()
+            .is_some_and(|end| end.distance_to(to) < 0.6)
+    }
+
     /// The point on the mesh nearest `to`.
     pub fn closest_point(&mut self, to: Vector3) -> Vector3 {
         let args = [self.map.to_variant(), to.to_variant()];
@@ -648,10 +656,7 @@ impl BotNavigation {
                 break;
             }
             if out.iter().all(|o| o.distance(spot) >= OVERLOOK_APART)
-                && self
-                    .path(to_godot(from), to_godot(spot))
-                    .last()
-                    .is_some_and(|end| end.distance_to(to_godot(spot)) < 0.6)
+                && self.reaches(to_godot(from), to_godot(spot))
             {
                 out.push(spot);
             }
@@ -2206,7 +2211,8 @@ impl BotBrain {
 
     /// Where to head for `goal`: the first time this life that a far goal
     /// comes up, a random point in the middle third of the way there (on the
-    /// navigation mesh) to pass through first; then the goal itself.
+    /// navigation mesh, and one it can walk to) to pass through first; then
+    /// the goal itself.
     fn detour_to(&mut self, me: &BotPlayer, world: &mut BotWorld, goal: Vector3) -> Vector3 {
         if !self.detour_picked {
             self.detour_picked = true;
@@ -2214,10 +2220,16 @@ impl BotBrain {
             let length = horizontal_distance(goal, me.feet);
             if length > DETOUR_BEYOND {
                 let axis = Vector3::new(span.x, 0.0, span.z) / length;
-                self.detour = (0..12).map(|_| world.navigation.random_point()).find(|p| {
-                    let along = (*p - me.feet).dot(axis) / length;
-                    (0.3..0.7).contains(&along)
-                });
+                for _ in 0..12 {
+                    let point = world.navigation.random_point();
+                    let along = (point - me.feet).dot(axis) / length;
+                    // The mesh covers roofs too. The way to one of those ends
+                    // at the wall below it, where the bot would wait for good.
+                    if (0.3..0.7).contains(&along) && world.navigation.reaches(me.feet, point) {
+                        self.detour = Some(point);
+                        break;
+                    }
+                }
             }
         }
         match self.detour {
