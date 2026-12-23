@@ -209,6 +209,42 @@ flour_sacks(count=9, seed=0)
 tea_corner(stools=3, seed=0)
     A low brass tray table with a teapot and glasses, leather poufs and stools round it.
     Size 1.6 x 0.7 x 2.1 m (first sample). Triangles 866-866, far 372-372. Collide: a box.
+
+saloon(state='taxi', color=None, wheels=True, length=4.25, seed=0)
+    A boxy old four-door saloon, `length` x 1.7 x 1.45 m (4.7 is roomy, 4.0 a runabout). `state`: taxi (saffron with white doors' band, a roof sign), parked, dusty (flat tyre, a window gone), burnt (rust and ash, no glass or tyres, the bonnet up), or barricade (burnt, with tyres, crates, bags and a bed frame heaped on it to 2.3 m).
+    Size 2.0 x 1.7 x 4.3 m (first sample). Triangles 5570-11258, far 1788-4288. Collide: a box.
+
+van(color=None, sign='van_name', doors='closed', rack=True, length=4.05, seed=0)
+    A forward-control delivery van, `length` x 1.9 x 2.25 m, its panel sides lettered (`sign`: a picture name, or None), a roof rack on top. `doors`: closed, or open (the rear pair swung back on a load of crates).
+    Size 2.3 x 2.4 x 4.1 m (first sample). Triangles 7314-7410, far 2208-2268. Collide: a box.
+
+coach(color='vp_turq', upper='vp_cream', stripe='vp_orange', door='open', load=True, names=('coach_name', 'coach_latin'), length=10.2, seed=0)
+    An old country coach, `length` x 2.45 x 3.0 m (3.6 with its load), `upper` over `color`, `names` lettered low and high on its sides, rounded at the corners; its door stands open on the -x side by the front; seats down both sides within, bags roped on the roof.
+    Size 3.3 x 3.5 x 10.4 m (first sample). Triangles 11144-16536, far 3766-4244. Collide: a box.
+
+bus_wreck(seed=0)
+    The back 4 m of a burnt-out coach, 2.5 wide, 2.5 high, down on its rims: open and torn at +z, no glass, seat frames and ash inside.
+    Size 3.4 x 2.7 x 4.7 m (first sample). Triangles 4212-4212, far 1520-1520. Collide: a box.
+
+flatbed(color='vp_blue', load='crates', sides=True, seed=0)
+    A small flatbed lorry, 5.2 x 2.1 x 2.05 m: cab, chassis, a plank bed with drop sides. `load`: crates, sacks, or None.
+    Size 2.3 x 2.0 x 5.3 m (first sample). Triangles 7876-9624, far 2580-3408. Collide: a box.
+
+lorry(color='vp_green', top='tilt', seed=0)
+    The flatbed's big sister, 6.5 x 2.4 x 2.8 m: `top` "tilt" (a sand canvas over hoops, the back flap rolled) or "tank" (an oval fuel tank).
+    Size 2.6 x 2.7 x 6.7 m (first sample). Triangles 8930-9056, far 3253-3452. Collide: a box.
+
+overturned_truck(color='vp_green', length=4.4, seed=0)
+    The same lorry thrown on its side across a road: `length` long (z), 2.1 high, 2.1 wide, its load of sacks burst out over the ground on +x.
+    Size 3.9 x 2.3 x 4.8 m (first sample). Triangles 8958-8958, far 3120-3120. Collide: a box.
+
+scooter(color=None, box_on=True, seed=0)
+    A step-through motor scooter on its stand, 1.75 m long: leg shield, humped tail over the engine, a delivery box behind the seat.
+    Size 0.7 x 1.2 x 1.9 m (first sample). Triangles 2722-2722, far 1158-1158. Collide: a box.
+
+donkey_cart(load='hay', seed=0)
+    A two-wheeled farm cart, 3.2 m with its shafts (toward +z), tipped down on them; `load`: hay, sacks, pots, or None.
+    Size 1.6 x 1.5 x 3.2 m (first sample). Triangles 2064-3356, far 764-1308. Collide: a box.
 </catalogue>
 """
 
@@ -220,6 +256,7 @@ from pathlib import Path
 import saffron_arch  # noqa: F401
 import saffron_houses  # noqa: F401
 import saffron_souk  # noqa: F401
+import saffron_vehicles  # noqa: F401
 import slamcity_models as SM
 
 SAMPLES: dict[str, list[dict]] = {
@@ -252,6 +289,9 @@ SAMPLES: dict[str, list[dict]] = {
     "hanging_rugs": [{}, {"count": 2, "w": 2.4, "seed": 1}], "rug_stack": [{}], "spice_sacks": [{}], "fruit_crates": [{}], "pottery": [{}],
     "lamp_string": [{}, {"kind": "bulbs", "count": 12, "seed": 1}], "clothes_rail": [{}], "baskets": [{}], "scales": [{}], "handcart": [{}, {"load": "rugs", "seed": 1}],
     "folded_trestle": [{}], "flour_sacks": [{}], "tea_corner": [{}],
+    "saloon": [{}, {"state": "parked", "color": "vp_turq", "seed": 1}, {"state": "dusty", "seed": 2}, {"state": "burnt", "seed": 3}, {"state": "barricade", "length": 3.9, "seed": 4}], "van": [{}, {"doors": "open", "color": "vp_blue", "sign": None, "seed": 1}],
+    "coach": [{}, {"length": 8.0, "color": "vp_taxi", "upper": "vp_taxi", "stripe": "vp_white", "names": [None, "sign_school"], "load": False, "seed": 2}], "bus_wreck": [{}], "lorry": [{}, {"top": "tank", "color": "vp_red", "seed": 1}], "flatbed": [{}, {"load": "sacks", "color": "vp_red", "seed": 1}], "overturned_truck": [{}], "scooter": [{"color": "vp_turq"}, {"color": "vp_red", "seed": 1}],
+    "donkey_cart": [{}, {"load": "pots", "seed": 1}],
     "town_house": [{"seed": 1}, {"seed": 2, "floors": 3, "w": 6, "d": 6}],
 }
 

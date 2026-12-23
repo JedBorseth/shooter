@@ -560,7 +560,7 @@ def base_color(look):
         return tuple(linear(c) for c in spec["tint"]), spec.get("rough", 1.0) / 2.0
     if spec.get("special") in ("foliage", "decal", "stain"):
         return (1.0, 1.0, 1.0), 1.0
-    if "color" in spec and "glow" not in spec and spec.get("special") in (None, "cloth"):
+    if "color" in spec and "glow" not in spec and spec.get("special") in (None, "cloth", "vpaint"):
         return tuple(linear(c) for c in spec["color"]), spec.get("rough", 0.6)
     return None, None
 
@@ -687,7 +687,7 @@ def finish(b, seed=0, dust=0.4, dirt=0.5, reach=0.45, ao=0.75, ground=True, drif
                     rise = dirt * math.exp(-max(0.0, p[1]) / 0.28) * (0.4 + 0.7 * fine) * (1 - max(0.0, n.y))
                 w = min(0.85, w * (1 - occ) + rise * 0.6)
                 c = [x + (linear(t) * 0.8 - x) * w for x, t in zip(c, DUST)]
-                if special is None:
+                if special in (None, "vpaint"):
                     top = 0.5 if "set" in LOOKS[look] else 0.92
                     a = a + (max(a, top) - a) * min(1.0, w * 1.3)
             # The mesh stores colour as whole numbers: over 1 wraps round to 0.

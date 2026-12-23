@@ -74,7 +74,7 @@ def _g(color, glow):
 
 
 def _paint(color, rough=0.3):
-    return {"color": color, "rough": rough, "paint": True}
+    return {"special": "vpaint", "color": color, "rough": rough}
 
 
 def _plaster(tint, **kw):
@@ -157,7 +157,7 @@ LOOKS: dict[str, dict] = {
     "st_blue": _t("painted_metal", 2.0, (0.16, 0.32, 0.50), metal=0.0, rough=0.85, grime=0.25),
     "st_yellow": _t("painted_metal", 2.0, (0.88, 0.62, 0.14), metal=0.0, rough=0.85, grime=0.25),
     "st_red": _t("painted_metal", 2.0, (0.62, 0.15, 0.10), metal=0.0, rough=0.85, grime=0.25),
-    "burnt": _t("rusty_paint", 1.6, (0.42, 0.30, 0.24), metal=0.0, rough=1.2, grime=0.2),
+    "burnt": _p((0.13, 0.105, 0.09), 0.88),
     "tin": _t("corrugated", 1.6, (0.62, 0.60, 0.56), metal=0.5, grime=0.1),
     "tin_rust": _t("corrugated", 1.6, (0.56, 0.38, 0.27), metal=0.0, rough=1.2, grime=0.1),
     "brass_bright": _p((0.86, 0.60, 0.24), 0.28, 1), "brass_old": _p((0.55, 0.38, 0.17), 0.42, 1),
@@ -169,7 +169,7 @@ LOOKS: dict[str, dict] = {
     "vp_blue": _paint((0.12, 0.26, 0.46), 0.42), "vp_red": _paint((0.50, 0.12, 0.09), 0.42),
     "vp_green": _paint((0.22, 0.34, 0.24), 0.45), "vp_sand": _paint((0.66, 0.54, 0.38), 0.5),
     "vp_orange": _paint((0.76, 0.32, 0.08), 0.42), "vp_grey": _paint((0.42, 0.42, 0.41), 0.42),
-    "v_glass": {"special": "clear", "color": (0.10, 0.13, 0.13), "alpha": 0.42},
+    "v_glass": {"special": "clear", "color": (0.10, 0.13, 0.13), "alpha": 0.62},
     "v_dark": _p((0.045, 0.043, 0.04), 0.85), "v_trim": _p((0.06, 0.06, 0.06), 0.6),
     "v_seat": _p((0.24, 0.16, 0.11), 0.8), "v_seat_grey": _p((0.20, 0.20, 0.20), 0.85),
     "v_tyre": _p((0.045, 0.043, 0.041), 0.92), "v_rim": _p((0.50, 0.50, 0.49), 0.45),
@@ -274,6 +274,16 @@ def special_material(name: str) -> str | None:
             "transparency = 2", "alpha_scissor_threshold = 0.5", "vertex_color_use_as_albedo = true",
             'albedo_texture = ExtResource("1_tex")', "roughness = 0.82", "metallic_specular = 0.35",
             "cull_mode = 2", "texture_filter = 5"]) + "\n"
+    if name == "saf_paint":
+        # Vehicle paint. The dust and road dirt are in the vertex colours, so
+        # the shader's own stay low.
+        return "\n".join([
+            '[gd_resource type="ShaderMaterial" format=3]', "",
+            '[ext_resource type="Shader" path="res://shaders/world.gdshader" id="1_shader"]', "", "[resource]",
+            'shader = ExtResource("1_shader")', "shader_parameter/textured = false",
+            "shader_parameter/use_vertex_color = true", "shader_parameter/vertex_roughness = true",
+            "shader_parameter/metallic_scale = 0.2", "shader_parameter/specular = 0.6",
+            "shader_parameter/variation = 0.05", "shader_parameter/wear = 0.3", "shader_parameter/grime = 0.12"]) + "\n"
     if name == "stain":
         return "\n".join([
             '[gd_resource type="ShaderMaterial" format=3]', "",
@@ -301,6 +311,8 @@ def resolve_special(look: str):
     kind = spec.get("special")
     if kind == "cloth":
         return "cloth", tuple(linear(c) for c in spec["color"]) + (0.0,)
+    if kind == "vpaint":
+        return "saf_paint", tuple(linear(c) for c in spec["color"]) + (spec["rough"],)
     if kind == "foliage":
         return "leaf", (1.0, 1.0, 1.0, 0.0)
     if kind == "decal":

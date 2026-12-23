@@ -522,7 +522,7 @@ def pictures() -> dict[str, Image.Image]:
         put(im, city, "kufi", (148, 12, 242, 52), ink, 700)
         p[f"number_{i}"] = aged(im, r, 0.2, 0.05)
     p["taxi"] = plate(r, [("تاكسي  TAXI", 1)], (238, 232, 212), INK, (256, 64), edge=False)
-    p["coach_name"] = stencil(r, "حافلات الصحراء", (164, 44, 28), (640, 128), "rakkas", None)
+    p["coach_name"] = stencil(r, "حافلات الصحراء", (238, 224, 190), (640, 128), "rakkas", None)
     p["coach_latin"] = stencil(r, "AUTOCARS DU DESERT", (164, 44, 28), (640, 80), "oswald", 700)
     p["van_name"] = stencil(r, "مخبز الأمل", (150, 60, 26), (448, 128), "rakkas", None)
     p["police_door"] = stencil(r, "الشرطة  POLICE", (24, 48, 104), (512, 96))
