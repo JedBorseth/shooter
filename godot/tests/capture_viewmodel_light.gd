@@ -12,7 +12,7 @@ extends SceneTree
 ## Environment:
 ##   CAPTURE_DIR     output directory (required).
 ##   CAPTURE_PRESET  low, medium, or high (default medium).
-##   CAPTURE_ONLY    comma list of maps: testing, breakwater (default all).
+##   CAPTURE_ONLY    comma list of maps: testing, breakwater, saffron (default all).
 ##   WEAPON          weapon key to hold (default m4).
 ##   CAPTURE_SPOTS   comma list of spot names, such as control_upper (default all).
 
@@ -44,6 +44,19 @@ const MAPS := {
 			["shade", Vector3(-34, 0.05, -5), -PI / 2, -0.05],
 			["office_upper", Vector3(-3, 3.85, -20), PI, -0.05],
 			["office_ground", Vector3(4, 0.2, -20), PI / 2, -0.05],
+		],
+	],
+	"saffron":
+	[
+		"res://scenes/saffron.tscn",
+		[
+			["depot_street", Vector3(-31, 0.05, 1.2), -1.75, -0.02],
+			["school_street", Vector3(31.5, 0.05, -1.5), PI / 2, -0.02],
+			["shade", Vector3(-12, 0.05, -24), -PI / 2, -0.05],
+			["tailors", Vector3(-8.4, 0.2, -13.6), -1.13, -0.05],
+			["hotel_lobby", Vector3(-29.5, 0.2, -17), -0.35, -0.05],
+			["police_hall", Vector3(22, 0.2, 5.5), -2.36, -0.05],
+			["cinema", Vector3(18.4, 0.2, -16), -1.05, -0.05],
 		],
 	],
 }

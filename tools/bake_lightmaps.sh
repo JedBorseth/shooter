@@ -50,8 +50,9 @@ bake() {
 }
 bake
 # macOS drops a few of the bake's GPU jobs, each a dark square in the atlas, at
-# random: bake BAKES times (2 there) and keep the brighter of them.
-bakes="${BAKES:-$([[ "$(uname)" == Darwin ]] && echo 2 || echo 1)}"
+# random: bake BAKES times (4 there, since two can lose the same one) and keep
+# the brightest of them.
+bakes="${BAKES:-$([[ "$(uname)" == Darwin ]] && echo 4 || echo 1)}"
 if ((bakes > 1)); then
 	kept="$(mktemp -d)"
 	for ((i = 2; i <= bakes; i++)); do

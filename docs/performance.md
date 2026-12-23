@@ -37,6 +37,15 @@ The Medium column is newer than the other two, and the card has read higher sinc
 
 So Medium's worst view costs about a quarter more than it did. Scaled to the old map's numbers on the GTX 1060 (3.42, 6.61, and 10.24) that is an estimate of 4.2 ms on Low, 8.3 on Medium, and 13.5 on High, over all three budgets: about 120 fps on Medium and 74 on High. Measure it on the reference card, record the baseline, and settle the limit then. On Medium the sun's shadows cost about 0.5 ms, the dressing 0.45, glow 0.35, SMAA 0.3, the rain 0.25, and the second layer of the blended surfaces 0.2. What already came off: small props cast no sun shadow and hide sooner (`SHADOWLESS`, `SMALL_PROP` in `scripts/breakwater.gd`), the sun has one shadow split over 60 m, and only High reads the second layer's roughness map. The map holds about 2.0 GB of video memory, against 1.1 GB before, most of it in its own textures at 2K.
 
+**Saffron** (2026-12-23) has no row either, for the same reason. Beside Breakwater on an Apple M2 Pro at 1920×1080 drawn at twice the resolution, each map's six viewpoints, the median of three alternating runs, it costs less on every preset. Frame time in milliseconds, average over the views, with the average of the views' 99th-percentile frames in brackets:
+
+| Map | Low | Medium | High | Video memory (Low, Medium, High) |
+| --- | ---: | ---: | ---: | ---: |
+| Saffron | 13.3 (15.1) | 16.7 (18.1) | 26.9 (29.2) | 1376, 1677, 1749 MB |
+| Breakwater | 13.6 (14.8) | 18.0 (19.4) | 29.1 (31.7) | 2119, 2405, 2478 MB |
+
+It draws about 530 calls against 709, and 3.2 million triangles against 1.2.
+
 On the map before it, Medium's own full-screen passes were most of the frame on the reference card: glow 0.76 ms, SMAA 0.78 (FXAA would save 0.40), and fog 0.22.
 
 Medium has no ambient occlusion. It cost 0.9 to 1.4 ms, nearly all of it the normal and roughness prepass it makes every opaque surface render (its cheapest quality saves nothing), for a slightly darker line in corners that the baked lightmap and the contact shadows already darken. In captures of Breakwater's viewpoints with and without it, the difference is hard to find. FXAA would have brought the map under 6.5 ms as well, but it leaves broken, dotted edges on railings and on the thin gaps between distant blocks, which crawl as the player moves, so SMAA stays. So does glow, which carries the muzzle flashes, lamps, and sun. Turning the depth prepass off, which nothing else on Medium needs, makes it 3 to 4 ms slower.
@@ -131,7 +140,7 @@ tools/benchmark.sh --out after.json --compare docs/perf/baseline.json # and comp
 just bench                                                            # the same comparison
 ```
 
-`tools/benchmark.sh` runs `godot/tests/benchmark.gd` at 1920×1080 (under `xvfb-run` when there is no display). It loads the Testing Area and Breakwater. It visits every map once first, so shader compiles do not land in the first number, then holds each fixed viewpoint for 30 warm-up frames and 120 measured frames at each preset. It prints frame time, 99th-percentile frame time, GPU time, and draw calls (and how many went into shadow maps), and writes CPU render time, primitives, and video memory to the JSON. The sentry is switched off, so nothing fires.
+`tools/benchmark.sh` runs `godot/tests/benchmark.gd` at 1920×1080 (under `xvfb-run` when there is no display). It loads the Testing Area, Breakwater, and Saffron. It visits every map once first, so shader compiles do not land in the first number, then holds each fixed viewpoint for 30 warm-up frames and 120 measured frames at each preset. It prints frame time, 99th-percentile frame time, GPU time, and draw calls (and how many went into shadow maps), and writes CPU render time, primitives, and video memory to the JSON. The sentry is switched off, so nothing fires.
 
 `tools/bench_compare.py before.json after.json` prints a Markdown table of the two runs to paste into the PR, and exits non-zero if a map and preset got more than 5% slower in GPU or frame time (`--max-regression`), so a loop can stop on a regression. Comparisons use only rows measured on the same card: a row with an `adapter` overrides the file's default.
 
