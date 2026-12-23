@@ -1,13 +1,14 @@
 ---
 name: map-design
-description: Design or redesign a multiplayer map's layout (Breakwater, a new map, a layout review). Study real Call of Duty minimaps, block the plan out with tools/map_blockout, measure it, show it as a minimap beside the references, and get the user's approval before building it.
+description: Design, build, and polish a multiplayer map (Breakwater, a new map, a layout review, an art or polish pass). Study real Call of Duty minimaps, block the plan out with tools/map_blockout, measure it, get the user's approval, then build it grey, walk it, dress it, light it, and polish it by the rules Breakwater taught us.
 ---
 
 # Map design
 
-Use this before building a new multiplayer map, rebuilding a map's layout, or
-judging whether a layout is good. The art can be polished later; a bad layout
-cannot. In November 2026 the user rejected a long three-strip city layout
+Use this to build a new multiplayer map, rebuild or judge a map's layout, or
+work on a map's art. Sections 1 to 4 settle the layout, 5 to 9 build it. The
+brief for a whole new map is [docs/new-map-prompt.md](../../../docs/new-map-prompt.md).
+The art can be polished later; a bad layout cannot. In November 2026 the user rejected a long three-strip city layout
 (Slamcity, since cut) and a first redesign drawn the same way, then approved a
 plan built from real Call of Duty maps. Work the same way.
 
@@ -49,9 +50,9 @@ copied one to one, even renamed.
    sizes.
 3. Main streets that bend, jog, or run diagonally, so no line runs the length
    of the map.
-4. Usually not mirrored: each area has its own identity, and balance comes from
-   matched walking times and sightlines, not identical halves. A 180 degree turn
-   about the centre with different dressing is a good middle ground.
+4. Not mirrored, and not one half turned 180 degrees: the owner read every
+   turned map as a mirror, however it was dressed. Each area is its own place,
+   and balance comes from matched walking times and sightlines.
 5. One strong central landmark with four or more ways in.
 6. Two-storey buildings you can enter, overlooking streets, that double as
    cut-throughs between lanes. Each team gets a place to hold near its side.
@@ -61,25 +62,30 @@ copied one to one, even renamed.
 ## 3. Block it out and measure it
 
 Write the plan with `tools/map_blockout/carve.py` (start solid, carve streets,
-rooms, doors; place cover; every piece gets its twin). Copy
-`tools/map_blockout/breakwater_2026_12.py` as a starting point. Then:
+rooms, doors; place cover). Copy `tools/map_blockout/breakwater_2026_12.py` for
+the form, not the layout: it turns off `carve.py`'s automatic twins. Then:
 
 ```sh
 uv run --with numpy --with matplotlib tools/map_blockout/blockout.py <plan.py>
 ```
 
 It prints walking times and sightlines, and writes `plan.png`,
-`sightlines.png`, and `minimap.png`. Targets for a 6v6 core map:
+`sightlines.png`, and `minimap.png`. Targets for a core map, beside what
+Breakwater's approved plan measured:
 
-| Measure | Target |
-| --- | --- |
-| Footprint | 70 to 90 m a side |
-| Spawn to spawn | 75 to 90 m walk (10 to 12 s sprinting) |
-| Spawn to the centre | 5 to 6 s, both teams within 0.3 s |
-| Median longest eye-height line | 32 m or less |
-| Floor that sees past 40 m | under 10% |
-| Longest line anywhere | 60 m or less |
-| From a spawn area | no line into the enemy's half |
+| Measure | Target | Breakwater |
+| --- | --- | --- |
+| Footprint | 70 to 90 m a side | 84 x 74 m |
+| Spawn to spawn | 75 to 90 m walk (10 to 12 s sprinting) | 82 m, 11.1 s |
+| Spawn to the centre | 5 to 6 s, both teams within 0.3 s | 5.6 and 5.5 s |
+| Median longest eye-height line | 32 m or less | 27 m |
+| Floor that sees past 40 m | under 10% | 8% |
+| Longest line anywhere | 60 m or less | 55 m |
+| From a spawn area | no line into the enemy's half | longest line 38 m |
+
+Draw the ways wide from the start: 4 m or more between spawns and objectives,
+doorways 2.4 m, stairs 2 m. Breakwater's plan met every number above and still
+played cramped, because nothing here measures width.
 
 Iterate on the plan until it meets them. Fix the biggest problem each round
 (the longest lines, an unbalanced spot, a lane that merges with another), not
@@ -93,9 +99,97 @@ reference each idea came from. Wait for approval: a rebuild discards art, so
 the layout must be settled first. Keep the approved plan in
 `tools/map_blockout/`.
 
-## 5. Build it
+## 5. Build it grey, then walk it
 
-Build the approved plan in the map's generator (Breakwater:
-`tools/breakwater_layout.py`), keep the plan's numbers, run the map's checks, and
-then polish with the rating loop (a fresh subagent scores each aspect out of 10
-until the agreed target).
+Build the approved plan in a generator and keep its numbers. Breakwater's is the
+model: `tools/harbour/plan.py` holds the shared footprints and levels, one module
+per area owns its shell, floors, stairs, and collision, and
+`tools/breakwater_layout.py` holds the objectives. [docs/maps.md](../../../docs/maps.md)
+describes every part and the build commands.
+
+**A second map.** The build, check, bake, rain, and `map_edit.py` tools name
+Breakwater in their paths and imports (`git grep -n breakwater -- tools godot/tools`).
+Make them take a map's name, with Breakwater's output unchanged, rather than
+copying them. The materials, kit, vehicles, containers, plants, decals, and props
+can be used on any map; the buildings are Breakwater's own.
+
+Prove the grey map plays before any art goes on:
+
+- `godot/tools/walk_map.gd` walks it and lists pinches, ledges nobody can walk
+  onto, walls of air, and floating props. Fix what is on a way people take.
+- The map's own versions of `breakwater_checks.py` and `breakwater_competitive.py`
+  pass, for timings, sightlines, safe spawns, and hill rotations.
+- `godot/tests/map_routes_test.gd` reaches every objective from both spawns, and
+  `godot/tools/bot_bench.gd` plays whole bot matches in all three modes.
+- The main route onto the landmark is a walk, never a jump. Every stair and
+  ramp leads somewhere worth going.
+
+## 6. Dress it
+
+The owner's words for what they want: photorealistic, no prop spam, everything
+belongs, lived in, overgrown, colourful, never mirrored.
+
+- **Place by eye.** Put props in with the open editor (`tools/map_edit.py`,
+  `godot/tools/dress.gd`) and look at each group from eye height. Positions set
+  blind in code are how the old map got props in the middle of rooms.
+- **A reason for each thing.** Say whose it is, what it was being used for, or
+  what fell. If you cannot, leave it out. Things stand against walls; what stands
+  in a lane is cover someone fights from.
+- **The centre stays open.** Breakwater's trawler deck was cleared of its winch,
+  hatch, and boxes, because people need room to move there.
+- **Colour comes from the place:** painted fronts, doors, boats, signs, plants.
+  Give every building its own colour and material, so it is also a callout. Check
+  a contact sheet for grey before the owner does.
+- **Break up big walls** with openings, plaster fallen off to brick, painted
+  signs, pipes, leaks, and plants. No wall is one texture end to end, and no
+  poster or decal repeats within sight of itself.
+- **Height comes from the ground:** rock banks, ramps, sunken floors, and broken
+  slabs, not steel stairs standing in the open. Damage is many small craters
+  (Breakwater's are 3.2 m across at most), not one big one.
+- **Seat everything.** Rocks sink into the ground, wall plants touch the wall, and
+  nothing floats.
+- **Sound and weather** belong to the place: one low bed, then local sounds with a
+  source you can see. Weather changes no rule, movement, or line of sight.
+- **One small thing people remember,** such as Bernard, the harbour cat.
+
+## 7. Light it, and look at the real thing
+
+Judge colour only in the game's own capture (`just capture`, or the
+[map viewer](../../../docs/map-viewer.md)) after a bake and an import. The editor's
+light is not the game's, and a stale lightmap or import shows wrong colours.
+
+- Rooms need lamps that reach the walls and ceiling, not only the floor.
+- After each bake look for black: undersides, roofs seen from above, plants
+  standing off a wall, and inside-out meshes all baked black on Breakwater.
+- Vertex colours stop at 1. A tint brighter than its material's mean is cut off,
+  which turns warm colours green (`tools/harbour/tints.py`).
+- The bake fills video memory. Close the editor and other GPU work first.
+- A full bake takes about ten minutes, so bake once a round, not once a change.
+
+## 8. Polish in rounds
+
+Each round: look at every area and every lane from eye height in final light, walk
+the map again, play bot matches, list what is wrong worst first, fix it, look
+again. Use fresh eyes, an agent that has not worked on that area, with the pictures
+and the owner's wants. Stop when a round finds nothing a player would notice, not
+after a set number of rounds.
+
+If agents share the work, give each one area's files, one shared editor, and one
+queue for GPU work. Recheck the whole map after merging their work: a trailer
+moved in one lane broke another lane's timings.
+
+Measure frame time after the grey build and after each round
+([docs/performance.md](../../../docs/performance.md)). Breakwater, at about 1.1 million
+triangles, was only measured when it was finished, and is estimated over its
+GTX 1060 budget. Its easiest savings were flat lettering in place of raised, and
+no sun shadows from small props.
+
+## 9. Finish it
+
+A map is done when the whole game knows it: `godot/scripts/maps.gd`, its look in
+`godot/scripts/looks.gd`, its minimap and map card, the title backdrop if it is the
+played map, and the match opening from every start spawn
+(`godot/tests/capture_intro.gd`). Update `docs/maps.md` with the Call of Duty
+references, `SCOPE.md`, and `godot/assets/CREDITS.md`, add its layout tests to CI,
+and land it with the [ship-pr](../ship-pr/SKILL.md) skill. Tell the owner what is
+unmeasured or still plain.
