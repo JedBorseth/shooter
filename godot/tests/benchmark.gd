@@ -40,13 +40,16 @@ const MAPS := {
 	{
 		"scene": "res://scenes/breakwater.tscn",
 		"views":
+		# Market Lane from the forecourt, the hard from its south-west corner,
+		# the trawler's deck, the harbour office's window over the dock, the
 		[
-			[Vector3(-37, 0.05, 3), -PI / 2, -0.02],
-			[Vector3(-16, 0.05, 2), -PI / 2 + 0.2, 0.05],
-			[Vector3(-4.89, 3.65, 3.49), -0.95, -0.05],
-			[Vector3(-27, 3.85, -6), PI, -0.05],
-			[Vector3(-39, 0.05, -31), -PI / 2, 0.0],
-			[Vector3(-36, 0.05, 22.5), -PI / 2 + 0.2, 0.02],
+			# quay, and Harbour Street.
+			[Vector3(-34, 0.05, -5), -PI / 2, -0.02],
+			[Vector3(-12, 0.05, 8), -PI / 2 + 0.96, -0.05],
+			[Vector3(0, 2.45, -8), PI, -0.05],
+			[Vector3(-3, 3.85, -16.5), PI, -0.15],
+			[Vector3(-39, 0.05, -29.5), -PI / 2, 0.0],
+			[Vector3(-34.5, 0.05, 22), -PI / 2, 0.02],
 		],
 	},
 }

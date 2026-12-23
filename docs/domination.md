@@ -108,10 +108,10 @@ each team's spawn and B in the middle:
 
 | Map | A (team 0's side) | B | C (team 1's side) |
 | --- | --- | --- | --- |
-| Breakwater | The west main road, between the pickup and the analyser shelter | The crossing under the loading rack's deck (3 m circle) | A's twin on the east main road |
+| Breakwater | Market Lane, between the fish market and the net loft | The hard, by the dock's south end | Freight Lane, between the cold store and the boat shed |
 
-Breakwater's are in `DOM_FLAGS` in `tools/breakwater_layout.py` (A and C are
-twins).
+Breakwater's are in `DOM_FLAGS` in `tools/breakwater_layout.py` (3 m circles; A
+and C are as far from their teams' starts as each other).
 
 Maps without flags get three between the teams' spawns
 (`domination::fallback_points`): on the line between them (A at 22%, B at

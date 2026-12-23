@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "01067f9f7c6c745b6846ad3cdd434944"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "glasses_row"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "glasses_row",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1062,
+   "type": "VEC3",
+   "min": [
+    -0.3119199872016907,
+    0.0,
+    -0.05299999937415123
+   ],
+   "max": [
+    0.2693699896335602,
+    0.14800000190734863,
+    0.054999999701976776
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1062,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1062,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 1062,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 2520,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 110,
+   "type": "VEC3",
+   "min": [
+    -0.2992500066757202,
+    0.014000000432133675,
+    -0.03999999910593033
+   ],
+   "max": [
+    0.26499998569488525,
+    0.035999998450279236,
+    0.026000000536441803
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 110,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 110,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 234,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 12744,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 12744,
+   "byteLength": 12744,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 25488,
+   "byteLength": 8496,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 33984,
+   "byteLength": 12744,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 46728,
+   "byteLength": 5040,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 51768,
+   "byteLength": 1320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 53088,
+   "byteLength": 1320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 54408,
+   "byteLength": 880,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 55288,
+   "byteLength": 468,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "life_a"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "glasses_row.bin",
+   "byteLength": 55756
+  }
+ ]
+}

@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "ed5a13fa336af8b7ef685b505d2b95d2"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "gull_perched"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "gull_perched",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2005,
+   "type": "VEC3",
+   "min": [
+    -0.10019999742507935,
+    0.0005000000237487257,
+    -0.3052999973297119
+   ],
+   "max": [
+    0.09239000082015991,
+    0.3655700087547302,
+    0.14869000017642975
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2005,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2005,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5997,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 24060,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 24060,
+   "byteLength": 24060,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48120,
+   "byteLength": 16040,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 64160,
+   "byteLength": 11994,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "gull_perched.bin",
+   "byteLength": 76154
+  }
+ ]
+}

@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "ivy_curtain_a",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     12.0,
+     28.0
+    ],
+    "shadow": true,
+    "range": 0.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "ivy_curtain_a",
+   "extras": {
+    "lod_triangles": [
+     862,
+     130,
+     76
+    ],
+    "min": [
+     -1.1670726537704468,
+     -1.7011016607284546,
+     -0.5610971450805664
+    ],
+    "max": [
+     1.2070403099060059,
+     0.26141858100891113,
+     0.2611730694770813
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1838,
+   "type": "VEC3",
+   "min": [
+    -1.475212574005127,
+    -1.7600568532943726,
+    -0.8478990197181702
+   ],
+   "max": [
+    1.4386414289474487,
+    0.4174821376800537,
+    0.45347803831100464
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1838,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1838,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 1838,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1838,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1838,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 3204,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 22056,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 22056,
+   "byteLength": 22056,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 44112,
+   "byteLength": 29408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 73520,
+   "byteLength": 14704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 88224,
+   "byteLength": 14704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 102928,
+   "byteLength": 22056,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 124984,
+   "byteLength": 6408,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 131392,
+   "uri": "ivy_curtain_a.bin"
+  }
+ ]
+}

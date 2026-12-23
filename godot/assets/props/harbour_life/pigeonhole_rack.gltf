@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "d3866b6913673d3e175b8cac51c1210c"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pigeonhole_rack"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pigeonhole_rack",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2038,
+   "type": "VEC3",
+   "min": [
+    -0.5249999761581421,
+    0.0,
+    -0.003000000026077032
+   ],
+   "max": [
+    0.5249999761581421,
+    0.7400000095367432,
+    0.30355000495910645
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2038,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2038,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3156,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 24456,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 24456,
+   "byteLength": 24456,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48912,
+   "byteLength": 16304,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 65216,
+   "byteLength": 6312,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "pigeonhole_rack.bin",
+   "byteLength": 71528
+  }
+ ]
+}

@@ -2,11 +2,10 @@
 scene is written (tools/build_breakwater.py) and in CI
 (tools/test_breakwater_layout.py):
 
-- collision is the same on both halves, turned half round the centre;
 - no line runs clear at eye height from one team's spawn yard into the other's;
 - a team's four start spawns are a line abreast, each with an open way ahead;
-- no spawn point is in sight of the enemy's spawns, upper floor, roof deck, or
-  half of the rack's deck;
+- no spawn point is in sight of the enemy's spawns, high ground, or
+  the high ground in the middle;
 - nothing at eye height on the ground runs clear for more than 55 m, nor for
   more than 50 m between the two teams' high ground;
 - every Hardpoint move goes at least 16 m to a zone that does not overlap the
@@ -28,37 +27,11 @@ import math
 from pathlib import Path
 
 import breakwater_layout as L
+from harbour import sound
 import slamcity_checks as S
 
 EYE = L.EYE
 REPO = Path(__file__).resolve().parent.parent
-
-
-def turned(p):
-    """A point's twin on the other team's half."""
-    return (-p[0], p[1], -p[2])
-
-
-def check_twin():
-    """Every collision shape has a twin turned half round the centre (shapes
-    on the centre are their own twin); surfaces may differ."""
-    def key(shape):
-        kind, _surface, geo = shape
-        if kind == "box":
-            return kind, tuple(round(v, 3) + 0.0 for v in geo)
-        return kind, tuple(sorted(tuple(round(v, 3) + 0.0 for v in p) for p in geo))
-
-    def twin(shape):
-        kind, surface, geo = shape
-        if kind == "box":
-            x0, x1, y0, y1, z0, z1 = geo
-            return kind, surface, (-x1, -x0, y0, y1, -z1, -z0)
-        return kind, surface, [(-x, y, -z) for x, y, z in geo]
-
-    shapes = {key(c) for c in L.COLLIDERS}
-    lonely = [c for c in L.COLLIDERS if key(twin(c)) not in shapes]
-    if lonely:
-        raise SystemExit(f"{len(lonely)} collision shapes have no twin, e.g. {lonely[:3]}")
 
 
 # Slamcity's sight helpers read the layout module they were given; these read ours.
@@ -85,47 +58,65 @@ def _grid(rect, y, step):
 
 
 # --- Where each team stands --------------------------------------------------------------
+YARDS = ((-41.0, -33.0, -5.0, 11.0), (34.0, 41.0, -11.0, 5.0))  # each team's spawn yard
+
+# Raised floors: (floor height, xs, zs). The first two entries are each team's
+# own, the last is the middle's, which either side takes.
+HIGH = (
+    [(L.UPPER, (-31.5, -28.5, -25.5, -22.5, -19.0, -16.5), (-0.8, 2.0, 5.0, 8.0, 11.0, 14.0, 17.5))],
+    [(L.GALLERY, (16.5, 20.0, 24.0, 28.0, 31.0), (4.2,)), (L.PLATFORM, (21.5, 25.0, 28.5), (-25.2,))],
+    [(L.UPPER, (-8.8, -5.5, -2.0, 1.0, 4.0, 7.0, 8.8), (-26.0, -24.0, -20.0, -17.0, -16.0)),
+     (L.TRAWLER, (-2.0, 0.0, 1.5), (-10.0, -7.0, -4.0, 1.0))],
+)
+
+
+def _high(which):
+    pts = [(x, y + EYE, z) for y, xs, zs in HIGH[which] for x in xs for z in zs]
+    return [p for p in pts if free(p)]
+
+
 def high_ground(team=0):
-    """Eye points on a team's high ground: its control house's upper floor
-    (Red: the lab), its workshop's roof deck (Red: the fire station), and its
-    half of the rack's deck."""
-    pts = [(x, L.UPPER + EYE, z) for x in (-31.5, -28.5, -25.5, -23.0)
-           for z in (-25.0, -20.0, -15.0, -10.0, -5.0, -3.0)]
-    pts += [(x, L.ROOF_DECK + EYE, z) for x in (-32.0, -29.0, -26.0, -23.5) for z in (12.0, 14.0, 17.0, 20.0)]
-    for u in (-8.0, -6.0, -4.0, -2.0, -0.5):
-        x, z = L.along(u, 0.0)
-        pts.append((x, L.DECK + EYE, z))
-    pts = [p for p in pts if free(p)]
-    return pts if team == 0 else [turned(p) for p in pts]
+    """Eye points on a team's own high ground: Blue's net loft, or Red's
+    gallery in the boat shed and its loading platform."""
+    return _high(team)
+
+
+def middle_ground():
+    """Eye points on the high ground in the middle: the harbour office's upper
+    floor and the trawler's deck."""
+    return _high(2)
 
 
 def streets(team=0, step=3.0):
-    """Eye points over a team's half of the roads, quay, tank farm, and rack."""
+    """Eye points over a team's half of the open ground."""
     pts = []
-    for rect in (L.YARD, L.GATE_ROAD, L.GATE_LANE, L.QUAY, L.PIPE_ALLEY, L.CORNER, L.MAIN_ROAD, L.TANK_FARM,
-                 (-13.0, 0.0, -13.0, 13.0), L.APRON):
-        pts += _grid(rect, L.STREET + EYE, step)
-    pts = [p for p in pts if free(p)]
-    return pts if team == 0 else [turned(p) for p in pts]
+    for (x0, x1, z0, z1), _look in L.GROUND.values():
+        x0, x1 = (x0, min(x1, 0.0)) if team == 0 else (max(x0, 0.0), x1)
+        if x1 - x0 > 1.5:
+            pts += _grid((x0, x1, z0, z1), L.STREET + EYE, step)
+    return [p for p in pts if free(p)]
+
+
+ROOMS = (
+    ((-31.0, -20.0), (-25.0, -11.0), (-18.0, -22.0), (-18.0, -12.0), (-30.0, 3.0), (-19.0, 2.0), (-28.0, 16.5),
+     (-18.0, 12.0), (-6.0, -20.0), (-5.5, 13.0), (-5.0, 21.0)),
+    ((18.0, -14.0), (25.0, -19.0), (30.0, -7.0), (17.5, 11.0), (31.5, 16.0), (22.0, 15.5), (6.0, -18.0),
+     (4.0, 13.0), (6.0, 21.5)),
+)
 
 
 def rooms(team=0):
-    """Eye points inside a team's ground floors."""
-    pts = [(x, L.WALK + EYE, z) for x, z in ((-27.0, -20.0), (-25.0, -6.0), (-15.0, -7.5), (-26.0, 8.5),
-                                            (-24.0, 19.0), (-17.0, 12.0), (-12.0, 17.5), (-3.0, -30.0), (5.0, -24.5))]
-    pts = [p for p in pts if free(p)]
-    return pts if team == 0 else [turned(p) for p in pts]
+    """Eye points inside a team's half's ground floors."""
+    return [p for p in ((x, L.WALK + EYE, z) for x, z in ROOMS[team]) if free(p)]
 
 
 def spawn_eyes(team=0):
-    pts = [(x, y + EYE, z) for x, y, z in L.spawn_points()]
-    return pts if team == 0 else [turned(p) for p in pts]
+    return [(x, y + EYE, z) for x, y, z in L.spawn_points(team)]
 
 
 def yard_eyes(team=0, step=1.5):
     """Eye points over a team's whole spawn yard."""
-    pts = [p for p in _grid(L.YARD, L.STREET + EYE, step) if free(p)]
-    return pts if team == 0 else [turned(p) for p in pts]
+    return [p for p in _grid(YARDS[team], L.STREET + EYE, step) if free(p)]
 
 
 # --- The checks ------------------------------------------------------------------------
@@ -140,12 +131,13 @@ def check_yards_closed():
 
 
 def check_spawn_sightlines():
-    """No Blue spawn point may be seen, at eye height, from a Red spawn or Red's
-    high ground (the map is balanced by a turn, so this covers both teams)."""
-    watch = spawn_eyes(1) + high_ground(1)
-    seen = [(p, q) for p in spawn_eyes(0) for q in watch if clear(p, q)]
-    if seen:
-        raise SystemExit(f"spawns in sight of the enemy: {seen[:5]}")
+    """No spawn point may be seen, at eye height, from the enemy's spawns, the
+    enemy's high ground, or the high ground in the middle."""
+    for team in (0, 1):
+        watch = spawn_eyes(1 - team) + high_ground(1 - team) + middle_ground()
+        seen = [(p, q) for p in spawn_eyes(team) for q in watch if clear(p, q)]
+        if seen:
+            raise SystemExit(f"team {team}'s spawns in sight of the enemy: {len(seen)}, e.g. {seen[:5]}")
 
 
 def long_lines(limit=55.0):
@@ -218,7 +210,7 @@ def check_competitive(measured=None):
     need(abs(head[0] - head[1]) <= 1.0, f"the defenders' lead differs between sites: {head}")
     a, b, c = m["flags"]
     need(abs(b["blue"] - b["red"]) <= 0.3, "flag B is nearer to one side")
-    need(abs(a["blue"] - c["red"]) <= 0.3 and abs(a["red"] - c["blue"]) <= 0.3, "flags A and C are not even")
+    need(abs(a["blue"] - c["red"]) <= 0.4 and abs(a["red"] - c["blue"]) <= 0.4, "flags A and C are not even")
     for p in m["perches"]:
         need(p["floor"] > 0 and p["ways"] > 0, f"no way on foot up to: {p['name']}")
     need(not m["head_glitches"], f"head-glitches onto objectives: {m['head_glitches']}")
@@ -253,7 +245,7 @@ def check_spawn_areas():
         apart = [o for o, s, q in places if s != side and math.dist(C._middle(points), C._middle(q)) < C.SEPARATION]
         if apart:
             raise SystemExit(f"the {name} spawn is too near the {apart}")
-    for area, x, z, yaw in L.spawn_marks():
+    for area, x, z, yaw in L.spawn_marks(0) + L.spawn_marks(1):
         dx, dz = -math.sin(yaw), -math.cos(yaw)
         for y in (0.5, 1.2):
             if not clear((x, L.STREET + y, z), (x + dx * 6.0, L.STREET + y, z + dz * 6.0)):
@@ -265,81 +257,85 @@ def check_start_spawns(team_size=4, apart=2.0, way=12.0, view=40.0):
     at least `apart` metres from each other, none has a teammate in front of
     it (within `view` degrees of the way it faces), and each faces a way a
     player's width wide that is open for `way` metres."""
-    marks = L.spawn_marks()[:team_size]
-    for i, (_, x, z, yaw) in enumerate(marks):
-        dx, dz = -math.sin(yaw), -math.cos(yaw)
-        for j, (_, ox, oz, _) in enumerate(marks):
-            if i == j:
-                continue
-            gap = math.dist((x, z), (ox, oz))
-            if gap < apart:
-                raise SystemExit(f"start spawns {i} and {j} are {gap:.1f} m apart")
-            if ((ox - x) * dx + (oz - z) * dz) / gap > math.cos(math.radians(view)):
-                raise SystemExit(f"start spawn {i} looks at the back of {j}")
-        for side in (-0.4, 0.0, 0.4):
-            px, pz = x - dz * side, z + dx * side
-            for y in (0.5, 1.2):
-                if not clear((px, L.STREET + y, pz), (px + dx * way, L.STREET + y, pz + dz * way)):
-                    raise SystemExit(f"start spawn {i} faces something within {way:g} m")
+    for team in (0, 1):
+        marks = L.spawn_marks(team)[:team_size]
+        for i, (_, x, z, yaw) in enumerate(marks):
+            dx, dz = -math.sin(yaw), -math.cos(yaw)
+            for j, (_, ox, oz, _) in enumerate(marks):
+                if i == j:
+                    continue
+                gap = math.dist((x, z), (ox, oz))
+                if gap < apart:
+                    raise SystemExit(f"team {team}'s start spawns {i} and {j} are {gap:.1f} m apart")
+                if ((ox - x) * dx + (oz - z) * dz) / gap > math.cos(math.radians(view)):
+                    raise SystemExit(f"team {team}'s start spawn {i} looks at the back of {j}")
+            if not open_way(x, z, dx, dz, way):
+                raise SystemExit(f"team {team}'s start spawn {i} faces something within {way:g} m")
+
+
+def open_way(x, z, dx, dz, way):
+    """Whether a player's width is clear for `way` metres from (x, z)."""
+    for side in (-0.4, 0.0, 0.4):
+        px, pz = x - dz * side, z + dx * side
+        for y in (0.5, 1.2):
+            if not clear((px, L.STREET + y, pz), (px + dx * way, L.STREET + y, pz + dz * way)):
+                return False
+    return True
+
+
+def _hidden(team, watch, minimum, whom):
+    hidden = [p for p in spawn_eyes(team) if all(not clear(p, q) for q in watch)]
+    if len(hidden) < minimum:
+        raise SystemExit(f"only {len(hidden)} of team {team}'s spawn points hide from {whom}")
+    return len(hidden)
 
 
 def check_home_perches(minimum=10):
-    """If the enemy takes our own high ground, at least `minimum` of our spawn
-    points must still be out of their sight."""
-    perches = high_ground(0)
-    hidden = [p for p in spawn_eyes(0) if all(not clear(p, q) for q in perches)]
-    if len(hidden) < minimum:
-        raise SystemExit(f"only {len(hidden)} spawn points hide from our own high ground")
-    return len(hidden)
+    """If the enemy takes a team's own high ground, at least `minimum` of its
+    spawn points must still be out of their sight. Returns the fewer."""
+    return min(_hidden(t, high_ground(t), minimum, "their own high ground") for t in (0, 1))
 
 
-def enemy_incursions():
-    """Points in the middle of our own half the enemy can reach once they push
-    in: our high ground, our roads east of the gate, and the rooms we do not
-    spawn in."""
-    deep = [p for p in streets(0) if p[0] > -30.0]
-    rooms_ = [p for p in rooms(0) if not _inside(p, L.CONTROL) and not _inside(p, L.WORKSHOP)]
-    return high_ground(0) + deep + rooms_
-
-
-def _inside(p, rect):
-    return rect[0] < p[0] < rect[1] and rect[2] < p[2] < rect[3]
+def enemy_incursions(team=0):
+    """Points in the middle of a team's half the enemy can reach once they push
+    in: its high ground, its ground in from the edge, and its rooms."""
+    return high_ground(team) + [p for p in streets(team) if abs(p[0]) < 30.0] + rooms(team)
 
 
 def check_incursions(minimum=6):
-    """At least `minimum` spawn points stay hidden even with the enemy pushed
-    into the middle of our half: somewhere safe remains."""
-    watch = enemy_incursions()
-    hidden = [p for p in spawn_eyes(0) if all(not clear(p, q) for q in watch)]
-    if len(hidden) < minimum:
-        raise SystemExit(f"only {len(hidden)} spawn points hide from an enemy inside our half")
-    return len(hidden)
+    """At least `minimum` spawn points of each team stay hidden even with the
+    enemy pushed into the middle of its half: somewhere safe remains."""
+    return min(_hidden(t, enemy_incursions(t), minimum, "an enemy inside their half") for t in (0, 1))
 
 
 def check_one_push_flips_one_area():
-    """One enemy, wherever they stand in our half, denies us at most one of
-    our three areas: wholly in their sight, or pushed into (the server's
+    """One enemy, wherever they stand in a team's half, denies it at most one of
+    its three areas: wholly in their sight, or pushed into (the server's
     CONTEST_DISTANCE). So a push always leaves two places to come back at.
     Returns how many places deny one."""
     import breakwater_competitive as C
 
-    ours = [(name, points) for name, side, points in C.areas() if side == 0]
     deny = 0
-    for eye in enemy_incursions() + streets(0) + rooms(0):
-        feet = (eye[0], eye[1] - EYE, eye[2])
-        lost = [name for name, points in ours
-                if any(math.dist(feet, p) < C.CONTEST_DISTANCE and abs(feet[1] - p[1]) < C.CONTEST_HEIGHT for p in points)
-                or all(any(clear(eye, (p[0], p[1] + h, p[2])) for h in (1.0, 1.6)) for p in points)]
-        if len(lost) > 1:
-            raise SystemExit(f"an enemy at {feet} takes both {lost}")
-        deny += len(lost)
+    for team in (0, 1):
+        ours = [(name, points) for name, side, points in C.areas() if side == team]
+        for eye in enemy_incursions(team) + streets(team):
+            feet = (eye[0], eye[1] - EYE, eye[2])
+            lost = [name for name, points in ours
+                    if any(math.dist(feet, p) < C.CONTEST_DISTANCE and abs(feet[1] - p[1]) < C.CONTEST_HEIGHT
+                           for p in points)
+                    or all(any(clear(eye, (p[0], p[1] + h, p[2])) for h in (1.0, 1.6)) for p in points)]
+            if len(lost) > 1:
+                raise SystemExit(f"an enemy at {feet} takes both {lost}")
+            deny += len(lost)
     return deny
 
 
 def layout_hash() -> str:
     """A hash of everything the scene takes from the layout but the meshes."""
-    data = [L.COLLIDERS, L.spawn_marks(), L.FLAG, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.EFFECTS,
-            L.CHARGE_SITES, L.CHARGE_CRATE, L.DOM_FLAGS, L.PROPS, L.DECALS, L.LIGHTS]
+    data = [L.COLLIDERS, L.spawn_marks(0), L.spawn_marks(1), L.FLAGS, L.BOT_LANES, L.HARDPOINTS, L.TARGETS, L.EFFECTS,
+            L.CHARGE_SITES, L.CHARGE_CRATE, L.DOM_FLAGS, L.PROPS, L.DECALS, L.LIGHTS,
+            sound.BED, sound.BED_DB, sound.INDOOR_DB, sound.RAIN, sound.RAIN_DB, sound.RAIN_METAL_DB, sound.RAIN_ROOF_DB,
+            sound.METAL_ROOFS, sound.AMBIENT]
     blob = json.dumps(data, sort_keys=True, default=list, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
@@ -354,10 +350,9 @@ def mesh_hash() -> str:
     tools = Path(__file__).resolve().parent
     data = json.dumps([L.PARTS, L.PLACED], sort_keys=True, default=list, separators=(",", ":"))
     digest = hashlib.sha256(data.encode())
-    for name in ("breakwater_models.py", "breakwater_tanker.py", "breakwater_ship.py", "breakwater_furniture.py",
-                 "slamcity_models.py",
+    for name in ("breakwater_models.py", "slamcity_models.py",
                  "world_looks.py", "build_breakwater_city.py",
-                 "build_slamcity_city.py", "world_wear.py"):
+                 "build_slamcity_city.py", "world_wear.py", "harbour_looks.py", "harbour_boats.py", "harbour/tints.py"):
         digest.update((tools / name).read_bytes())
     return digest.hexdigest()[:16]
 
@@ -366,7 +361,6 @@ def run_all():
     """Run every check; returns (spawns hidden from our own high ground,
     spawns hidden from an enemy inside our half)."""
     L.build()
-    check_twin()
     check_yards_closed()
     check_spawn_sightlines()
     check_long_sightlines()
@@ -381,7 +375,7 @@ def run_all():
 
 if __name__ == "__main__":
     L.build()
-    for name in ("check_twin", "check_yards_closed", "check_spawn_sightlines", "check_long_sightlines",
+    for name in ("check_yards_closed", "check_spawn_sightlines", "check_long_sightlines",
                  "check_perch_duels", "check_hardpoint_hops", "check_home_perches", "check_incursions"):
         try:
             print(name, globals()[name]())

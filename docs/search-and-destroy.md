@@ -81,14 +81,12 @@ the middle, one to each flank (`fallback_charge_sites` in the server).
 
 Breakwater's (`CHARGE_SITES` in `tools/breakwater_layout.py`), on Red's half:
 
-- **A**: the west end of Red's tank farm on the north route, between the pump
-  house and the first tank.
-- **B**: Red's quay by the containers, on the south route.
+- **A**: the freight quay, by the kiosk at the corner of the harbour office.
+- **B**: the yard between the Anchor and the boat shed, off Harbour Street.
 
-Defenders reach A 3.2 s and B 3.0 s before the attackers (4.8 against 8.0 s,
-5.5 against 8.5 s): time to take a position, not to set a whole defence. A
-stood in the pump house's east room until 2026-12-21, where the lead was
-1.7 s. `breakwater_checks.check_competitive` holds both between 2.5 and 4.5 s
+Defenders reach A 4.1 s and B 3.7 s before the attackers (5.5 against 9.6 s,
+5.5 against 9.2 s): time to take a position, not to set a whole defence.
+`breakwater_checks.check_competitive` holds both between 2.5 and 4.5 s
 ([maps.md](maps.md)).
 
 Each has a solid marker crate with its letter on every side

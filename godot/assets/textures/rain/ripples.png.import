@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://ducryj76no3jb"
+path.s3tc="res://.godot/imported/ripples.png-08c4ebc139ccc10ff16dfd5e6fe24fa8.s3tc.ctexarray"
+path.etc2="res://.godot/imported/ripples.png-08c4ebc139ccc10ff16dfd5e6fe24fa8.etc2.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/textures/rain/ripples.png"
+dest_files=["res://.godot/imported/ripples.png-08c4ebc139ccc10ff16dfd5e6fe24fa8.s3tc.ctexarray", "res://.godot/imported/ripples.png-08c4ebc139ccc10ff16dfd5e6fe24fa8.etc2.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=8
+slices/vertical=8

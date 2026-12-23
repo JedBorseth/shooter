@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=2", "pillow>=11"]
+# dependencies = ["numpy>=2", "pillow>=11", "scipy>=1.14", "scikit-image>=0.24", "opencv-python-headless>=4.10"]
 # ///
 """Build the decal textures in godot/assets/textures/decals/:
 
@@ -14,18 +14,24 @@
   listed, with the same alpha). Tintable road markings are stored grey.
   Downloads are cached in
   ~/.cache/shooter-textures.
+- The harbour decals (HARBOUR_DECALS), composed by tools/harbour_decals.py and
+  tools/harbour_prints.py. The rubble ones need its renders first:
+  blender -b --python tools/render_decal_rubble.py
+
+--harbour builds only the harbour decals. A new texture gets its import
+settings (VRAM compression, mipmaps) here, so one Godot import is enough.
 """
 
 import argparse
 import io
 import urllib.request
 import zipfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from decal_library import DECALS, HARBOUR_DECALS, LEGACY_DECALS, Decal
 from PIL import Image
-
-from decal_library import DECALS, LEGACY_DECALS, Decal
 
 SIZE = 128
 OUT = Path(__file__).resolve().parent.parent / "godot/assets/textures/decals"
@@ -135,19 +141,65 @@ def wet_patches(rng: np.random.Generator) -> None:
         print(f"{name}: generated")
 
 
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=2
+compress/high_quality={bc7}
+compress/lossy_quality=0.7
+compress/normal_map={normal}
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+process/fix_alpha_border=true
+detect_3d/compress_to=0
+"""
+
+
+def build_harbour(name: str) -> str:
+    import harbour_decals
+
+    decal = DECALS[name]
+    maps = harbour_decals.build(name, decal.size, decal.px, decal.maps)
+    total = 0
+    for channel, pixels in maps.items():
+        path = OUT / f"{name}_{channel}.png"
+        # Appear whole: an editor may import the folder at any moment.
+        draft = path.with_name(f".{path.name}.part")
+        Image.fromarray(pixels).save(draft, "PNG", optimize=True)
+        total += draft.stat().st_size
+        draft.replace(path)
+        settings = path.with_name(f"{path.name}.import")
+        if not settings.exists() or "valid=false" in settings.read_text():
+            # BC7 colour: BC3's five bits turn soot and oil purple.
+            settings.write_text(IMPORT.format(normal=int(channel == "normal"), bc7=str(channel == "albedo").lower()))
+    return f"{name}: {decal.px[0]}x{decal.px[1]}, {total / 1e6:.1f} MB"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("names", nargs="*", metavar="name", help="build only these sourced decals")
+    parser.add_argument("names", nargs="*", metavar="name", help="build only these sourced or harbour decals")
+    parser.add_argument("--harbour", action="store_true", help="build only the harbour decals")
     args = parser.parse_args()
     for name in args.names:
-        if name not in DECALS or DECALS[name].asset is None:
-            parser.error(f"unknown sourced decal: {name}")
+        if name not in HARBOUR_DECALS and (name not in DECALS or DECALS[name].asset is None):
+            parser.error(f"unknown sourced or harbour decal: {name}")
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in dict.fromkeys(args.names or DECALS):
+    names = list(dict.fromkeys(args.names or (HARBOUR_DECALS if args.harbour else DECALS)))
+    for name in names:
         decal = DECALS[name]
         if decal.asset is not None:
             fetch_decal(name, decal)
-    if not args.names:
+    harbour = [name for name in names if name in HARBOUR_DECALS]
+    if harbour:
+        with ProcessPoolExecutor(min(4, len(harbour))) as pool:
+            for line in pool.map(build_harbour, harbour):
+                print(line, flush=True)
+    if not args.names and not args.harbour:
         build_generated()
     print(f"wrote {OUT}")
 

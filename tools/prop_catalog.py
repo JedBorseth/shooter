@@ -7,8 +7,10 @@
 Reads the table in tools/prop_library.py and the built glTFs in
 godot/assets/props, and writes godot/assets/props/catalog.json: for each
 prop its scene path, size in metres (Godot axes: x wide, y tall, z deep;
-the origin is the bottom centre), triangle count, tags, kit, and its Poly
-Haven source and authors. Size and triangles come from the glTF's own JSON
+the origin is the bottom centre, unless the entry has a `min`: the kit
+piece's lowest corner from its origin, with `joins` saying how it meets its
+neighbours), triangle count (of the nearest level of detail), tags, kit, and
+its Poly Haven or ambientCG source and authors. Size and triangles come from the glTF's own JSON
 (accessor bounds and index counts), so it needs neither Blender nor the
 LFS .bin files. `--write` asks the Poly Haven API for the authors of new
 sources (generic user agent, nothing else sent) and keeps the ones it knows.
@@ -33,10 +35,18 @@ PROPS_DIR = REPO / "godot/assets/props"
 CATALOG = PROPS_DIR / "catalog.json"
 CREDITS = REPO / "godot/assets/CREDITS.md"
 USER_AGENT = "shooter-asset-pipeline"
+# Assets this repository draws itself, and where.
+DRAWN = {
+    "bladder_wrack": "tools/plant_atlas.py",
+    "harbour_ropes": "tools/lived_in/strips.py",
+    "lived_in_looks": "tools/lived_in/looks.py",
+    "lived_in_prints": "tools/lived_in/prints.py",
+}
 
 
-def gltf_stats(path: Path) -> tuple[list[float], int]:
-    """The model's size (x, y, z in metres) and triangle count, from its JSON."""
+def gltf_stats(path: Path) -> tuple[list[float], int, list[float]]:
+    """The model's size (x, y, z in metres), triangle count, and lowest corner
+    from its origin, from its JSON."""
     data = json.loads(path.read_text())
     accessors = data["accessors"]
     lo = [float("inf")] * 3
@@ -45,18 +55,28 @@ def gltf_stats(path: Path) -> tuple[list[float], int]:
     for mesh in data.get("meshes", []):
         for prim in mesh["primitives"]:
             position = accessors[prim["attributes"]["POSITION"]]
+            if "lod_triangles" in mesh.get("extras", {}):
+                position = mesh["extras"]  # a plant: its nearest level, not the far ones' larger cards
             for i in range(3):
                 lo[i] = min(lo[i], position["min"][i])
                 hi[i] = max(hi[i], position["max"][i])
-            if "indices" in prim:
+            if "lod_triangles" in mesh.get("extras", {}):
+                tris += mesh["extras"]["lod_triangles"][0]
+            elif "indices" in prim:
                 tris += accessors[prim["indices"]]["count"] // 3
             else:
                 tris += position["count"] // 3
-    return [round(hi[i] - lo[i], 3) for i in range(3)], tris
+    return [round(hi[i] - lo[i], 3) for i in range(3)], tris, [round(v, 3) + 0.0 for v in lo]
 
 
 def authors(asset: str, known: dict[str, list[str]]) -> list[str]:
     if asset in known:
+        return known[asset]
+    if asset in DRAWN:
+        known[asset] = ["This repository"]
+        return known[asset]
+    if asset[-3:].isdigit() and "_" not in asset:  # ambientCG's ids: LeafSet017
+        known[asset] = ["Lennart Demes"]
         return known[asset]
     request = urllib.request.Request(
         f"https://api.polyhaven.com/info/{asset}", headers={"User-Agent": USER_AGENT}
@@ -67,16 +87,24 @@ def authors(asset: str, known: dict[str, list[str]]) -> list[str]:
     return known[asset]
 
 
+def source(asset: str, by: list[str]) -> str:
+    if by == ["This repository"]:
+        return DRAWN[asset]
+    return f"https://{'ambientcg' if by == ['Lennart Demes'] else 'polyhaven'}.com/a/{asset}"
+
+
 def entry(name: str, by: list[str]) -> dict:
     prop = PROPS[name]
-    size, tris = gltf_stats(PROPS_DIR / folder(name) / f"{name}.gltf")
+    size, tris, low = gltf_stats(PROPS_DIR / folder(name) / f"{name}.gltf")
+    placing = {"min": low, "joins": prop.joins} if prop.origin else {}
     return {
         "path": res_path(name),
         "size": size,
+        **placing,
         "triangles": tris,
         "tags": list(prop.tags),
         "kit": prop.kit or None,
-        "source": f"https://polyhaven.com/a/{prop.asset}",
+        "source": source(prop.asset, by),
         "asset": prop.asset,
         "authors": by,
         "license": "CC0",
@@ -94,7 +122,8 @@ def write() -> None:
     catalog = {
         "about": "Every prop in godot/assets/props. Written by tools/prop_catalog.py --write "
         "from tools/prop_library.py; size is metres (x wide, y tall, z deep) about a "
-        "bottom-centre origin.",
+        "bottom-centre origin. A kit piece with a min has its origin at a joint instead: min is "
+        "its lowest corner from there, and joins says how it meets its neighbours.",
         "props": dict(sorted(props.items())),
     }
     CATALOG.write_text(json.dumps(catalog, indent=1, sort_keys=False) + "\n")
@@ -104,7 +133,7 @@ def write() -> None:
 def problems() -> list[str]:
     found = []
     missing = [n for n in PROPS if not (PROPS_DIR / folder(n) / f"{n}.gltf").exists()]
-    found += [f"{n}: no {res_path(n)}; run tools/build_props.py -- {n}" for n in missing]
+    found += [f"{n}: no {res_path(n)}; run tools/{PROPS[n].generator or 'build_props'}.py {n}" for n in missing]
     catalog = load()["props"]
     if sorted(catalog) != sorted(PROPS):
         extra = sorted(set(catalog) - set(PROPS))

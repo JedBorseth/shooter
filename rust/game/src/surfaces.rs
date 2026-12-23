@@ -31,6 +31,8 @@ pub enum Surface {
     Carpet,
     Glass,
     Flesh,
+    /// Standing water shallow enough to walk through, over a hard floor.
+    Water,
 }
 
 /// Material-name keywords for each surface, in priority order: earlier rules
@@ -114,6 +116,7 @@ impl Surface {
             "carpet" | "fabric" => Self::Carpet,
             "glass" => Self::Glass,
             "flesh" => Self::Flesh,
+            "water" | "puddle" => Self::Water,
             _ => return None,
         })
     }
@@ -150,6 +153,7 @@ impl Surface {
             Self::Carpet => "carpet",
             Self::Glass => "glass",
             Self::Flesh => "flesh",
+            Self::Water => "water",
         }
     }
 
@@ -164,16 +168,19 @@ impl Surface {
     }
 
     /// The impact sound set (`assets/audio/impacts/<key>_N`): every
-    /// surface has its own.
+    /// surface has its own but water, where a round finds the floor under it.
     pub fn impact_sound_key(self) -> &'static str {
-        self.key()
+        match self {
+            Self::Water => "concrete",
+            other => other.key(),
+        }
     }
 
     /// The impact look (`scripts/impact.gd`).
     pub fn impact_key(self) -> &'static str {
         match self {
             Self::Grass | Self::Gravel | Self::Carpet => "dirt",
-            Self::Tile => "concrete",
+            Self::Tile | Self::Water => "concrete",
             other => other.key(),
         }
     }
@@ -339,7 +346,7 @@ mod tests {
     #[test]
     fn every_surface_has_footsteps_and_impacts() {
         for s in [
-            Concrete, Wood, Metal, Dirt, Grass, Gravel, Tile, Carpet, Glass, Flesh,
+            Concrete, Wood, Metal, Dirt, Grass, Gravel, Tile, Carpet, Glass, Flesh, Water,
         ] {
             assert_eq!(Surface::from_tag(s.key()), Some(s));
             let step = Surface::from_tag(s.footstep_key()).unwrap();

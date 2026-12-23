@@ -62,7 +62,7 @@ copied one to one, even renamed.
 
 Write the plan with `tools/map_blockout/carve.py` (start solid, carve streets,
 rooms, doors; place cover; every piece gets its twin). Copy
-`tools/map_blockout/breakwater_2026_11.py` as a starting point. Then:
+`tools/map_blockout/breakwater_2026_12.py` as a starting point. Then:
 
 ```sh
 uv run --with numpy --with matplotlib tools/map_blockout/blockout.py <plan.py>

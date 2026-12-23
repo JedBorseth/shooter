@@ -20,7 +20,7 @@ const SMOKE := preload("res://scenes/equipment/smoke_cloud.tscn")
 ## yaw all the offsets below are turned by; 0 looks down -Z).
 const MAPS := {
 	"testing": ["res://scenes/main.tscn", Vector3(0, 0.05, 20), 0.0],
-	"breakwater": ["res://scenes/breakwater.tscn", Vector3(3, 0.05, 17.5), PI],
+	"breakwater": ["res://scenes/breakwater.tscn", Vector3(37.5, 0.05, 12), 0.0],
 }
 ## Physics time after the press for each frozen first-person shot, in
 ## sixtieths; the button is let go at `RELEASE`.

@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "buddleia_small",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     12.0,
+     28.0
+    ],
+    "shadow": true,
+    "range": 0.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "buddleia_small",
+   "extras": {
+    "lod_triangles": [
+     578,
+     156,
+     28
+    ],
+    "min": [
+     -0.6568717360496521,
+     -0.002184746554121375,
+     -0.10852690041065216
+    ],
+    "max": [
+     0.35519570112228394,
+     0.9582640528678894,
+     0.5837362408638
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 934,
+   "type": "VEC3",
+   "min": [
+    -0.6999363899230957,
+    -0.0024398972745984793,
+    -0.4417431652545929
+   ],
+   "max": [
+    0.5626429915428162,
+    1.064106822013855,
+    0.8230749368667603
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 934,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 934,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 934,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 934,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 934,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 2286,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 11208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 11208,
+   "byteLength": 11208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 22416,
+   "byteLength": 14944,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 37360,
+   "byteLength": 7472,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 44832,
+   "byteLength": 7472,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 52304,
+   "byteLength": 11208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 63512,
+   "byteLength": 4572,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 68084,
+   "uri": "buddleia_small.bin"
+  }
+ ]
+}

@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "ed309adfcfd8eb7b9ad2e80cc0677f95"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "coal_scuttle"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "coal_scuttle",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1357,
+   "type": "VEC3",
+   "min": [
+    -0.1651799976825714,
+    0.0,
+    -0.17249999940395355
+   ],
+   "max": [
+    0.16514000296592712,
+    0.476500004529953,
+    0.26363998651504517
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1357,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1357,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3426,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 16284,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 16284,
+   "byteLength": 16284,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 32568,
+   "byteLength": 10856,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 43424,
+   "byteLength": 6852,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "coal_scuttle.bin",
+   "byteLength": 50276
+  }
+ ]
+}

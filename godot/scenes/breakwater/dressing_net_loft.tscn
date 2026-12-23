@@ -1,0 +1,612 @@
+[gd_scene format=3 uid="uid://ctf27d4uotyk"]
+
+[ext_resource type="Texture2D" uid="uid://sf0k8u8eh3lw" path="res://assets/textures/decals/crack_vertical_albedo.png" id="1_e54la"]
+[ext_resource type="Texture2D" uid="uid://jgq4eacsnafi" path="res://assets/textures/decals/crack_vertical_normal.png" id="2_cxr68"]
+[ext_resource type="Texture2D" uid="uid://cbv87hltj7hd" path="res://assets/textures/decals/crack_diagonal_albedo.png" id="3_ye0v8"]
+[ext_resource type="Texture2D" uid="uid://dmb35hf31lqkf" path="res://assets/textures/decals/crack_diagonal_normal.png" id="4_awbct"]
+[ext_resource type="Texture2D" uid="uid://bfytf5fin5dxv" path="res://assets/textures/decals/shrapnel_burst_albedo.png" id="5_2v1pw"]
+[ext_resource type="Texture2D" uid="uid://ruqknjwey2la" path="res://assets/textures/decals/shrapnel_burst_normal.png" id="6_whlmp"]
+[ext_resource type="Texture2D" uid="uid://d132nv8qveolw" path="res://assets/textures/decals/algae_run_downpipe_albedo.png" id="7_fk2jk"]
+[ext_resource type="Texture2D" uid="uid://niywukdcu7th" path="res://assets/textures/decals/rust_streak_bracket_albedo.png" id="8_iwx6m"]
+[ext_resource type="Texture2D" uid="uid://dr523u3t0su37" path="res://assets/textures/decals/grime_patch_albedo.png" id="9_dfe33"]
+[ext_resource type="Texture2D" uid="uid://dcp5rgtgxi4ho" path="res://assets/textures/decals/notice_tides_albedo.png" id="10_koepi"]
+[ext_resource type="Texture2D" uid="uid://bn0vj2kjn1qqa" path="res://assets/textures/decals/notice_tides_normal.png" id="11_yo1k3"]
+[ext_resource type="Texture2D" uid="uid://b0mdhj65ywevm" path="res://assets/textures/decals/poster_regatta_albedo.png" id="12_wlld2"]
+[ext_resource type="Texture2D" uid="uid://gwcxmed0u04b" path="res://assets/textures/decals/poster_regatta_normal.png" id="13_2kb5o"]
+[ext_resource type="Texture2D" uid="uid://da1wm72kigsyj" path="res://assets/textures/decals/poster_remnants_albedo.png" id="14_m17tp"]
+[ext_resource type="Texture2D" uid="uid://u84sug7ypwol" path="res://assets/textures/decals/poster_remnants_normal.png" id="15_mlqs0"]
+[ext_resource type="Texture2D" uid="uid://b5v0lffdvrwcx" path="res://assets/textures/decals/soot_plume_albedo.png" id="16_o0q6r"]
+[ext_resource type="Texture2D" uid="uid://ddnuivolgrdlt" path="res://assets/textures/decals/spall_render_albedo.png" id="17_7tp6i"]
+[ext_resource type="Texture2D" uid="uid://dsag6mljqaqs2" path="res://assets/textures/decals/spall_render_normal.png" id="18_r8ent"]
+[ext_resource type="Texture2D" uid="uid://feyqplukmv2f" path="res://assets/textures/decals/spall_render_orm.png" id="19_kghdl"]
+[ext_resource type="Texture2D" uid="uid://bwal1bomow7xl" path="res://assets/textures/decals/rust_wash_gutter_albedo.png" id="20_q1qhk"]
+[ext_resource type="Texture2D" uid="uid://cp3bdqmaeucfr" path="res://assets/textures/decals/notice_crew_albedo.png" id="21_4rai1"]
+[ext_resource type="Texture2D" uid="uid://ba15tse7qpd64" path="res://assets/textures/decals/notice_crew_normal.png" id="22_ighnr"]
+[ext_resource type="Texture2D" uid="uid://dxd4lbrk0evhm" path="res://assets/textures/decals/notice_auction_albedo.png" id="23_imgpg"]
+[ext_resource type="Texture2D" uid="uid://c8dufo3hvtnoq" path="res://assets/textures/decals/notice_auction_normal.png" id="24_hdt7j"]
+[ext_resource type="Texture2D" uid="uid://hsid0a7ju2xg" path="res://assets/textures/decals/plaster_fall_tall_albedo.png" id="25_iib2a"]
+[ext_resource type="Texture2D" uid="uid://cbd5o4i6e7f66" path="res://assets/textures/decals/plaster_fall_tall_normal.png" id="26_08xxe"]
+[ext_resource type="Texture2D" uid="uid://c67wsfn7l6eys" path="res://assets/textures/decals/plaster_fall_tall_orm.png" id="27_3mhjf"]
+[ext_resource type="PackedScene" uid="uid://conyde1efnx8i" path="res://assets/props/life_jacket/life_jacket.gltf" id="28_ahke7"]
+[ext_resource type="PackedScene" uid="uid://c8nmfea7y8l63" path="res://assets/props/wall_clock/wall_clock.gltf" id="29_hotgk"]
+[ext_resource type="PackedScene" uid="uid://d1cxwdd20rcci" path="res://assets/props/wall_hose/wall_hose.gltf" id="30_w2nmw"]
+[ext_resource type="PackedScene" uid="uid://by30k5ocsbuwi" path="res://assets/props/lifebuoy/lifebuoy.gltf" id="31_ceohp"]
+[ext_resource type="PackedScene" uid="uid://dc4g7k15ywtqm" path="res://assets/props/wall_cables/cable_knife_switch.gltf" id="32_06yyt"]
+[ext_resource type="PackedScene" uid="uid://bfq8sxoxwdfvj" path="res://assets/props/security_light/security_light.gltf" id="33_hlk3y"]
+[ext_resource type="PackedScene" uid="uid://1fqiwsffltwf" path="res://assets/props/power_box/power_box.gltf" id="34_t5aea"]
+[ext_resource type="PackedScene" uid="uid://cx6cfb2dsje8l" path="res://assets/props/bench_vice/bench_vice.gltf" id="35_brbqy"]
+[ext_resource type="PackedScene" uid="uid://b1lvysyiqgbgh" path="res://assets/props/toolbox/toolbox.gltf" id="36_46x43"]
+[ext_resource type="PackedScene" uid="uid://b5kscser0lxky" path="res://assets/props/radio_set/radio_set.gltf" id="37_1iy86"]
+[ext_resource type="PackedScene" uid="uid://bwb8q3sira5we" path="res://assets/props/clipboard/clipboard.gltf" id="38_jwtcp"]
+[ext_resource type="PackedScene" uid="uid://hywluksxhubc" path="res://assets/props/sledgehammer/sledgehammer.gltf" id="39_xdjdr"]
+[ext_resource type="PackedScene" uid="uid://7k5ffqi87m6y" path="res://assets/props/tool_chest/tool_chest.gltf" id="40_41y83"]
+[ext_resource type="PackedScene" uid="uid://bdo5kdnb7dukb" path="res://assets/props/workshop_shelves/workshop_shelves.gltf" id="42_7msdc"]
+[ext_resource type="PackedScene" uid="uid://nf4ripgd28oh" path="res://assets/props/rope_chest/rope_chest.gltf" id="43_fh7oy"]
+[ext_resource type="PackedScene" uid="uid://cy2laom4o56je" path="res://assets/props/wooden_bucket/wooden_bucket.gltf" id="44_dfurx"]
+[ext_resource type="PackedScene" uid="uid://3hnr3lrxqcrp" path="res://assets/props/produce_crate/produce_crate.gltf" id="45_rd8t4"]
+[ext_resource type="PackedScene" uid="uid://bdnqd2pdex8r" path="res://assets/props/fuel_can/fuel_can.gltf" id="46_ts7mu"]
+[ext_resource type="PackedScene" uid="uid://bp6gvtjiw0i6f" path="res://assets/props/jerrycan/jerrycan.gltf" id="48_out4k"]
+[ext_resource type="PackedScene" uid="uid://b02gwwuqqya1g" path="res://assets/props/field_crate/field_crate.gltf" id="49_ffi01"]
+[ext_resource type="PackedScene" uid="uid://cpkrvjjdowslo" path="res://assets/props/harbour_life/fish_box.gltf" id="50_awbct"]
+[ext_resource type="PackedScene" uid="uid://dgi3w4o4ta276" path="res://assets/props/harbour_life/net_hanging.gltf" id="52_cxr68"]
+[ext_resource type="PackedScene" uid="uid://cw3bhh3if7on2" path="res://assets/props/crate/crate.gltf" id="52_gkly2"]
+[ext_resource type="PackedScene" uid="uid://bep3xxoy5q7fa" path="res://assets/props/hand_truck/hand_truck.gltf" id="53_2re0a"]
+[ext_resource type="PackedScene" uid="uid://coqtdpfhxk85n" path="res://assets/props/harbour_life/lobster_pot_stack.gltf" id="53_2v1pw"]
+[ext_resource type="PackedScene" uid="uid://hjlb3v5isr5a" path="res://assets/props/rubber_boots/rubber_boots.gltf" id="54_oa0x8"]
+[ext_resource type="PackedScene" uid="uid://bgx14a3cun6st" path="res://assets/props/compressor/compressor.gltf" id="54_whlmp"]
+[ext_resource type="PackedScene" uid="uid://dp70dg0lcmcya" path="res://assets/props/harbour_life/lobster_pot.gltf" id="55_fk2jk"]
+[ext_resource type="PackedScene" uid="uid://pyacq7t4dna4" path="res://assets/props/wooden_barrel/wooden_barrel.gltf" id="55_hbcm5"]
+[ext_resource type="PackedScene" uid="uid://bl0erq4nqxtts" path="res://assets/props/harbour_life/lobster_pot_orange.gltf" id="56_iwx6m"]
+[ext_resource type="PackedScene" uid="uid://cm1jb0o2lc1wa" path="res://assets/props/desk_lamp/desk_lamp.gltf" id="56_lbewp"]
+[ext_resource type="PackedScene" uid="uid://bw5np8tooxprn" path="res://assets/props/harbour_life/stool.gltf" id="57_5r8k5"]
+[ext_resource type="PackedScene" uid="uid://b6jpdcf8a137r" path="res://assets/props/harbour_life/nets_heap.gltf" id="59_nbkie"]
+[ext_resource type="PackedScene" uid="uid://bmggg5palxb20" path="res://assets/props/harbour_life/rope_coil_large.gltf" id="60_jge2k"]
+[ext_resource type="PackedScene" uid="uid://bcwc3w6y77qej" path="res://assets/props/harbour_life/rope_coil_hung.gltf" id="61_vp70s"]
+[ext_resource type="PackedScene" uid="uid://dpco2grit5ihw" path="res://assets/props/harbour_life/oilskin_coats.gltf" id="62_3ywlg"]
+[ext_resource type="PackedScene" uid="uid://cndvnpjmstbf7" path="res://assets/props/harbour_life/fish_box_stack.gltf" id="63_re0sh"]
+[ext_resource type="PackedScene" uid="uid://bilost847jx46" path="res://assets/props/harbour_life/fish_box_orange.gltf" id="64_dy488"]
+[ext_resource type="PackedScene" uid="uid://tlypunhjqepw" path="res://assets/props/harbour_life/kettle.gltf" id="65_ts8lx"]
+[ext_resource type="PackedScene" uid="uid://crcgjd6uglwwl" path="res://assets/props/harbour_life/wood_chair_a.gltf" id="66_2y2ii"]
+[ext_resource type="PackedScene" uid="uid://c7x3g8koraewf" path="res://assets/props/harbour_life/mug_and_plate.gltf" id="67_2b7al"]
+[ext_resource type="PackedScene" uid="uid://clhgrhsw87pw6" path="res://assets/props/harbour_life/newspaper_stack.gltf" id="68_ek3w0"]
+[ext_resource type="PackedScene" uid="uid://ctf5gahu42lgj" path="res://assets/props/harbour_life/books_row.gltf" id="69_sk0cy"]
+[ext_resource type="PackedScene" uid="uid://b0ymyrjk2iugr" path="res://assets/props/harbour_life/framed_pictures.gltf" id="70_pvi48"]
+[ext_resource type="PackedScene" uid="uid://doxx4jmax68me" path="res://assets/props/harbour_life/ledger_open.gltf" id="71_wngmj"]
+[ext_resource type="PackedScene" uid="uid://ceie1ciap62lu" path="res://assets/props/milk_crate/milk_crate.gltf" id="72_60n0l"]
+[ext_resource type="PackedScene" uid="uid://6gxyxjfrt8n5" path="res://assets/props/military_crate/military_crate.gltf" id="73_lvm1k"]
+[ext_resource type="PackedScene" uid="uid://dwlktj18ypy55" path="res://assets/props/ladder/ladder.gltf" id="74_hdiwp"]
+[ext_resource type="PackedScene" uid="uid://dhnlwup4miohn" path="res://assets/props/overgrowth/leaf_scatter.gltf" id="75_ioqc1"]
+[ext_resource type="PackedScene" uid="uid://dy5ccrspilpfd" path="res://assets/props/overgrowth/moss_patch_b.gltf" id="77_40ret"]
+[ext_resource type="PackedScene" uid="uid://c6mbqr3t50l7r" path="res://assets/props/overgrowth/ivy_patch_b.gltf" id="79_o2g21"]
+[ext_resource type="PackedScene" uid="uid://c7oallpth75ck" path="res://assets/props/overgrowth/ivy_column_b.gltf" id="80_gnm3y"]
+[ext_resource type="PackedScene" uid="uid://cwoiy0wlvx6co" path="res://assets/props/overgrowth/buddleia_small.gltf" id="81_t5pbn"]
+[ext_resource type="PackedScene" uid="uid://bk57khg0it3cg" path="res://assets/props/overgrowth/ivy_column_a.gltf" id="82_gn25p"]
+[ext_resource type="PackedScene" uid="uid://dpx7insvldbiv" path="res://assets/props/overgrowth/ivy_curtain_a.gltf" id="83_3pymv"]
+[ext_resource type="PackedScene" uid="uid://dnj3udfqlauku" path="res://assets/props/overgrowth/weed_strip.gltf" id="84_7sxi3"]
+[ext_resource type="PackedScene" uid="uid://crqffrpui3vdv" path="res://assets/props/overgrowth/joint_grass_strip.gltf" id="85_anbro"]
+[ext_resource type="PackedScene" uid="uid://byhacpvus1wpb" path="res://assets/props/overgrowth/dock_clump.gltf" id="86_oec1w"]
+[ext_resource type="PackedScene" uid="uid://dgh1yim6dmt3r" path="res://assets/props/overgrowth/dandelions.gltf" id="87_y8vsv"]
+
+[node name="NetLoft" type="Node3D" unique_id=2061080982]
+
+[node name="crack_vertical" type="Decal" parent="." unique_id=467113526]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -15, 5.7, 16.45)
+size = Vector3(0.6, 0.25, 2.6)
+texture_albedo = ExtResource("1_e54la")
+texture_normal = ExtResource("2_cxr68")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="crack_diagonal" type="Decal" parent="." unique_id=257575234]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -15, 4.2, 14.55)
+size = Vector3(0.9, 0.25, 1.3879519)
+texture_albedo = ExtResource("3_ye0v8")
+texture_normal = ExtResource("4_awbct")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="shrapnel_burst" type="Decal" parent="." unique_id=1423773922]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -15, 3.3, 14.7)
+size = Vector3(2.2, 0.25, 2.2)
+texture_albedo = ExtResource("5_2v1pw")
+texture_normal = ExtResource("6_whlmp")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="algae_run_downpipe" type="Decal" parent="." unique_id=2083064848]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -15, 1.5, 4.5)
+size = Vector3(0.8, 0.25, 2.497561)
+texture_albedo = ExtResource("7_fk2jk")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="rust_streak_bracket" type="Decal" parent="." unique_id=1157705660]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, -15, 2.6, 7.35)
+size = Vector3(0.5, 0.25, 1.6623377)
+texture_albedo = ExtResource("8_iwx6m")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="grime_patch" type="Decal" parent="." unique_id=1060909785]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -23.6, 2.4, -2.000019)
+size = Vector3(2, 0.25, 2)
+texture_albedo = ExtResource("9_dfe33")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="notice_tides" type="Decal" parent="." unique_id=111748497]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -29.1, 1.7, -2.0050182)
+size = Vector3(0.31, 0.25, 0.44203705)
+texture_albedo = ExtResource("10_koepi")
+texture_normal = ExtResource("11_yo1k3")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="poster_regatta" type="Decal" parent="." unique_id=2011451958]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -29.6, 1.75, 19)
+size = Vector3(0.6, 0.25, 0.853125)
+texture_albedo = ExtResource("12_wlld2")
+texture_normal = ExtResource("13_2kb5o")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="poster_remnants" type="Decal" parent="." unique_id=113246141]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -16.4, 1.6999998, 19)
+size = Vector3(1.1, 0.25, 0.9195312)
+texture_albedo = ExtResource("14_m17tp")
+texture_normal = ExtResource("15_mlqs0")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="soot_plume" type="Decal" parent="." unique_id=1099856203]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -28.25, 7.2, 19.007)
+size = Vector3(1.7, 0.25, 2.0923078)
+texture_albedo = ExtResource("16_o0q6r")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="spall_render" type="Decal" parent="." unique_id=1887097289]
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, -33.1328, 1.9000001, 5.3)
+size = Vector3(1.1, 0.25, 0.9166667)
+texture_albedo = ExtResource("17_7tp6i")
+texture_normal = ExtResource("18_r8ent")
+texture_orm = ExtResource("19_kghdl")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="rust_wash_gutter" type="Decal" parent="." unique_id=237660155]
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, -36, 2.3, 14.4)
+size = Vector3(0.8, 0.25, 1.6)
+texture_albedo = ExtResource("20_q1qhk")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="notice_crew" type="Decal" parent="." unique_id=967746282]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -17, 1.6999998, 18.636)
+size = Vector3(0.3, 0.25, 0.34186047)
+texture_albedo = ExtResource("21_4rai1")
+texture_normal = ExtResource("22_ighnr")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="notice_auction" type="Decal" parent="." unique_id=1038243195]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -22.2, 1.75, 9.549999)
+size = Vector3(0.42, 0.25, 0.6)
+texture_albedo = ExtResource("23_imgpg")
+texture_normal = ExtResource("24_hdt7j")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="plaster_fall_tall" type="Decal" parent="." unique_id=312533791]
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, -15.364, 1.6999998, 17.2)
+size = Vector3(0.8, 0.25, 1.3473685)
+texture_albedo = ExtResource("25_iib2a")
+texture_normal = ExtResource("26_08xxe")
+texture_orm = ExtResource("27_3mhjf")
+normal_fade = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 6.0
+cull_mask = 1
+
+[node name="life_jacket" type="Node3D" parent="." unique_id=955412076 instance=ExtResource("28_ahke7")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -19.4, 1.5500002, 9.299999)
+
+[node name="life_jacket2" type="Node3D" parent="." unique_id=1075129578 instance=ExtResource("28_ahke7")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -20.2, 1.5500002, 9.299999)
+
+[node name="wall_clock" type="Node3D" parent="." unique_id=1974303648 instance=ExtResource("29_hotgk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 2.6, 9.549999)
+
+[node name="wall_hose" type="Node3D" parent="." unique_id=891768591 instance=ExtResource("30_w2nmw")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -15.364, 1.1999998, 16.6)
+
+[node name="lifebuoy" type="Node3D" parent="." unique_id=213122801 instance=ExtResource("31_ceohp")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -31.7, 1.8, 9.299999)
+
+[node name="cable_knife_switch" type="Node3D" parent="." unique_id=1745477757 instance=ExtResource("32_06yyt")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -15.364, 1.5999999, 9)
+
+[node name="security_light" type="Node3D" parent="." unique_id=446535678 instance=ExtResource("33_hlk3y")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -33.02, 2.5, 8.9)
+
+[node name="power_box" type="Node3D" parent="." unique_id=1919609622 instance=ExtResource("34_t5aea")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -33.02, 1.5999999, 5.5999994)
+
+[node name="bench_vice" type="Node3D" parent="." unique_id=87524548 instance=ExtResource("35_brbqy")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -30.6, 1.07, 8.75)
+
+[node name="toolbox" type="Node3D" parent="." unique_id=963478422 instance=ExtResource("36_46x43")]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, -29.2, 1.07, 9)
+
+[node name="radio_set" type="Node3D" parent="." unique_id=996310019 instance=ExtResource("37_1iy86")]
+transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, -28.35, 1.07, 9)
+
+[node name="clipboard" type="Node3D" parent="." unique_id=1862390226 instance=ExtResource("38_jwtcp")]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, -29.8, 1.07, 8.85)
+
+[node name="sledgehammer" type="Node3D" parent="." unique_id=1652340728 instance=ExtResource("39_xdjdr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.7, 0.14999962, 9.1)
+
+[node name="tool_chest" type="Node3D" parent="." unique_id=115984780 instance=ExtResource("40_41y83")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30.2, 0.37999916, 9)
+
+[node name="produce_crate" type="Node3D" parent="." unique_id=33047843 instance=ExtResource("45_rd8t4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.7, 0.37999916, 9)
+
+[node name="workshop_shelves" type="Node3D" parent="." unique_id=1045780943 instance=ExtResource("42_7msdc")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -32.25, 0.14999962, 4.55)
+
+[node name="rope_chest" type="Node3D" parent="." unique_id=943902192 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(-0.20705524, 0, 0.77274066, 0, 0.8, 0, -0.77274066, 0, -0.20705524, -32.42, 1.13, -1.15)
+
+[node name="wooden_bucket" type="Node3D" parent="." unique_id=765236841 instance=ExtResource("44_dfurx")]
+transform = Transform3D(-0.11133846, 0, 0.79221445, 0, 0.8, 0, -0.79221445, 0, -0.11133846, -32.42, 1.63, -0.63)
+
+[node name="toolbox2" type="Node3D" parent="." unique_id=467047292 instance=ExtResource("36_46x43")]
+transform = Transform3D(-0.013961881, 0, 0.7998782, 0, 0.8, 0, -0.7998782, 0, -0.013961881, -32.42, 2.13, -0.11)
+
+[node name="produce_crate2" type="Node3D" parent="." unique_id=1063995857 instance=ExtResource("45_rd8t4")]
+transform = Transform3D(0.08362274, 0, 0.7956175, 0, 0.8, 0, -0.7956175, 0, 0.08362274, -32.42, 1.13, 0.41)
+
+[node name="fuel_can" type="Node3D" parent="." unique_id=534726713 instance=ExtResource("46_ts7mu")]
+transform = Transform3D(0.17996083, 0, 0.7794961, 0, 0.8, 0, -0.7794961, 0, 0.17996083, -32.42, 1.63, 0.93)
+
+[node name="toolbox3" type="Node3D" parent="." unique_id=1674202485 instance=ExtResource("36_46x43")]
+transform = Transform3D(-0.13891856, 0, 0.7878462, 0, 0.8, 0, -0.7878462, 0, -0.13891856, -32.42, 2.13, 1.45)
+
+[node name="jerrycan" type="Node3D" parent="." unique_id=14617211 instance=ExtResource("48_out4k")]
+transform = Transform3D(-0.041868754, 0, 0.79890364, 0, 0.8, 0, -0.79890364, 0, -0.041868754, -32.42, 1.13, 1.97)
+
+[node name="rope_chest2" type="Node3D" parent="." unique_id=809023806 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(0.055805206, 0, 0.7980513, 0, 0.8, 0, -0.7980513, 0, 0.055805206, -32.42, 1.63, 2.49)
+
+[node name="rope_chest3" type="Node3D" parent="." unique_id=1345576842 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(0.06536685, 0, 0.747146, 0, 0.75, 0, -0.747146, 0, 0.06536685, -32.3, 0.8077996, 4.1)
+
+[node name="toolbox4" type="Node3D" parent="." unique_id=123858132 instance=ExtResource("36_46x43")]
+transform = Transform3D(0.06536685, 0, 0.747146, 0, 0.75, 0, -0.747146, 0, 0.06536685, -32.3, 0.80702496, 4.75)
+
+[node name="fish_box" type="Node3D" parent="." unique_id=2062629475 instance=ExtResource("50_awbct")]
+transform = Transform3D(0.06536685, 0, 0.747146, 0, 0.75, 0, -0.747146, 0, 0.06536685, -32.3, 1.2372773, 4.2)
+
+[node name="field_crate" type="Node3D" parent="." unique_id=1909559824 instance=ExtResource("49_ffi01")]
+transform = Transform3D(0.06536685, 0, 0.747146, 0, 0.75, 0, -0.747146, 0, 0.06536685, -32.3, 1.4670955, 5.15)
+
+[node name="toolbox5" type="Node3D" parent="." unique_id=1505964824 instance=ExtResource("36_46x43")]
+transform = Transform3D(0.06536685, 0, 0.747146, 0, 0.75, 0, -0.747146, 0, 0.06536685, -32.3, 1.9028308, 4.3)
+
+[node name="rope_coil_large" type="Node3D" parent="." unique_id=979912292 instance=ExtResource("60_jge2k")]
+transform = Transform3D(0.03922011, 0, 0.4482876, 0, 0.45, 0, -0.4482876, 0, 0.03922011, -32.3, 1.6455206, 4.9999995)
+
+[node name="lobster_pot_stack" type="Node3D" parent="." unique_id=1015291044 instance=ExtResource("53_2v1pw")]
+transform = Transform3D(-0.9975641, 0, 0.06975647, 0, 1, 0, -0.06975647, 0, -0.9975641, -25.3, 0.14999962, -0.9499998)
+
+[node name="compressor" type="Node3D" parent="." unique_id=535303180 instance=ExtResource("54_whlmp")]
+transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, -23.75, 0.14999962, -1.0500002)
+
+[node name="net_hanging" type="Node3D" parent="." unique_id=467535270 instance=ExtResource("52_cxr68")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -15.364, 2.6, 1.8999996)
+
+[node name="rope_coil_hung" type="Node3D" parent="." unique_id=539221772 instance=ExtResource("61_vp70s")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -15.364, 2.2, 0.10000038)
+
+[node name="lobster_pot" type="Node3D" parent="." unique_id=1807431939 instance=ExtResource("55_fk2jk")]
+transform = Transform3D(-0.9396926, 0, 0.3420202, 0, 1, 0, -0.3420202, 0, -0.9396926, -21, 0.54999924, 3.1500006)
+
+[node name="lobster_pot_orange" type="Node3D" parent="." unique_id=1854141886 instance=ExtResource("56_iwx6m")]
+transform = Transform3D(0.087155804, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, 0.087155804, -19, 0.54999924, -0.6000004)
+
+[node name="rope_coil_large2" type="Node3D" parent="." unique_id=521107009 instance=ExtResource("60_jge2k")]
+transform = Transform3D(-0.51423013, 0, 0.6128356, 0, 0.8, 0, -0.6128356, 0, -0.51423013, -18.6, 0.54999924, 0.6000004)
+
+[node name="produce_crate3" type="Node3D" parent="." unique_id=1829764417 instance=ExtResource("45_rd8t4")]
+transform = Transform3D(0.9781476, 0, 0.2079117, 0, 1, 0, -0.2079117, 0, 0.9781476, -21.9, 0.7, -1.28)
+
+[node name="fish_box_orange" type="Node3D" parent="." unique_id=653138456 instance=ExtResource("64_dy488")]
+transform = Transform3D(0.99254614, 0, 0.12186935, 0, 1, 0, -0.12186935, 0, 0.99254614, -21.24, 1.4, -1.28)
+
+[node name="rope_chest4" type="Node3D" parent="." unique_id=905924859 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(0.99939084, 0, 0.034899496, 0, 1, 0, -0.034899496, 0, 0.99939084, -20.58, 0.7, -1.28)
+
+[node name="fish_box2" type="Node3D" parent="." unique_id=392365612 instance=ExtResource("50_awbct")]
+transform = Transform3D(0.9986295, 0, -0.05233596, 0, 1, 0, 0.05233596, 0, 0.9986295, -19.92, 1.4, -1.28)
+
+[node name="lobster_pot2" type="Node3D" parent="." unique_id=127618671 instance=ExtResource("55_fk2jk")]
+transform = Transform3D(0.99026805, 0, -0.1391731, 0, 1, 0, 0.1391731, 0, 0.99026805, -19.26, 0.7, -1.28)
+
+[node name="field_crate2" type="Node3D" parent="." unique_id=1701223957 instance=ExtResource("49_ffi01")]
+transform = Transform3D(0.98162717, 0, 0.190809, 0, 1, 0, -0.190809, 0, 0.98162717, -18.6, 1.4, -1.28)
+
+[node name="wooden_bucket2" type="Node3D" parent="." unique_id=2144577758 instance=ExtResource("44_dfurx")]
+transform = Transform3D(0.9945219, 0, 0.104528464, 0, 1, 0, -0.104528464, 0, 0.9945219, -17.94, 0.7, -1.28)
+
+[node name="lobster_pot_orange2" type="Node3D" parent="." unique_id=712806037 instance=ExtResource("56_iwx6m")]
+transform = Transform3D(0.9998477, 0, 0.017452406, 0, 1, 0, -0.017452406, 0, 0.9998477, -17.28, 1.4, -1.28)
+
+[node name="produce_crate4" type="Node3D" parent="." unique_id=819494557 instance=ExtResource("45_rd8t4")]
+transform = Transform3D(0.9975641, 0, -0.06975647, 0, 1, 0, 0.06975647, 0, 0.9975641, -16.62, 0.7, -1.28)
+
+[node name="rope_chest5" type="Node3D" parent="." unique_id=142464871 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -22.42, 0.7, -0.3)
+
+[node name="lobster_pot3" type="Node3D" parent="." unique_id=1749032761 instance=ExtResource("55_fk2jk")]
+transform = Transform3D(0.017452383, 0, 0.9998477, 0, 1, 0, -0.9998477, 0, 0.017452383, -22.42, 2.08, 0.45)
+
+[node name="produce_crate5" type="Node3D" parent="." unique_id=1640729678 instance=ExtResource("45_rd8t4")]
+transform = Transform3D(0.034899496, 0, 0.99939084, 0, 1, 0, -0.99939084, 0, 0.034899496, -22.42, 1.4, 1.2)
+
+[node name="wooden_bucket3" type="Node3D" parent="." unique_id=2106838472 instance=ExtResource("44_dfurx")]
+transform = Transform3D(0.052335974, 0, 0.9986295, 0, 1, 0, -0.9986295, 0, 0.052335974, -22.42, 0.7, 1.95)
+
+[node name="fish_box3" type="Node3D" parent="." unique_id=165556871 instance=ExtResource("50_awbct")]
+transform = Transform3D(0.06975651, 0, 0.9975641, 0, 1, 0, -0.9975641, 0, 0.06975651, -22.42, 2.08, 2.7)
+
+[node name="hand_truck" type="Node3D" parent="." unique_id=114114183 instance=ExtResource("53_2re0a")]
+transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, -22.3, 0.54999924, 3.62)
+
+[node name="rubber_boots" type="Node3D" parent="." unique_id=1175156765 instance=ExtResource("54_oa0x8")]
+transform = Transform3D(0.17364822, 0, -0.9848077, 0, 1, 0, 0.9848077, 0, 0.17364822, -15.75, 0.54999924, 3.6500006)
+
+[node name="wooden_barrel" type="Node3D" parent="." unique_id=804990605 instance=ExtResource("55_hbcm5")]
+transform = Transform3D(-0.9848077, 0, 0.1736483, 0, 1, 0, -0.1736483, 0, -0.9848077, -28.6, 0.14526558, 18.15)
+
+[node name="wooden_barrel2" type="Node3D" parent="." unique_id=1464478497 instance=ExtResource("55_hbcm5")]
+transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50000006, -27.8, 0.14429283, 18.25)
+
+[node name="wooden_bucket4" type="Node3D" parent="." unique_id=824804068 instance=ExtResource("44_dfurx")]
+transform = Transform3D(-0.76604444, 0, 0.64278764, 0, 1, 0, -0.64278764, 0, -0.76604444, -28.9, 0.1471219, 17.2)
+
+[node name="clipboard2" type="Node3D" parent="." unique_id=867575862 instance=ExtResource("38_jwtcp")]
+transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, -25.3, 1.13, 13.8)
+
+[node name="desk_lamp" type="Node3D" parent="." unique_id=34060833 instance=ExtResource("56_lbewp")]
+transform = Transform3D(0.64278764, 0, 0.76604444, 0, 1, 0, -0.76604444, 0, 0.64278764, -26.8, 1.13, 14.8)
+
+[node name="stool" type="Node3D" parent="." unique_id=2044050429 instance=ExtResource("57_5r8k5")]
+transform = Transform3D(-3.278354e-08, 0, 0.75, 0, 0.75, 0, -0.75, 0, -3.278354e-08, -24.65, 0.1279993, 13.7)
+
+[node name="rope_chest6" type="Node3D" parent="." unique_id=2021965516 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -15.75, 0.1449914, 14.3)
+
+[node name="fish_box_stack" type="Node3D" parent="." unique_id=609243070 instance=ExtResource("63_re0sh")]
+transform = Transform3D(-0.034899462, 0, -0.99939084, 0, 1, 0, 0.99939084, 0, -0.034899462, -15.72, 0.14369726, 15.2)
+
+[node name="crate" type="Node3D" parent="." unique_id=1033811840 instance=ExtResource("52_gkly2")]
+transform = Transform3D(-0.034899462, 0, 0.99939084, 0, 1, 0, -0.99939084, 0, -0.034899462, -22.4, 0.13863087, 8.75)
+
+[node name="crate2" type="Node3D" parent="." unique_id=1953379498 instance=ExtResource("52_gkly2")]
+transform = Transform3D(0.087155804, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, 0.087155804, -22.42, 0.6026308, 8.72)
+
+[node name="stool2" type="Node3D" parent="." unique_id=2004577187 instance=ExtResource("57_5r8k5")]
+transform = Transform3D(-0.7047695, 0, 0.25651515, 0, 0.75, 0, -0.25651515, 0, -0.7047695, -21.4, 3.7999992, -0.3000002)
+
+[node name="stool3" type="Node3D" parent="." unique_id=681113690 instance=ExtResource("57_5r8k5")]
+transform = Transform3D(-0.19411428, 0, 0.7244444, 0, 0.75, 0, -0.7244444, 0, -0.19411428, -16.4, 3.7999992, 2.6999998)
+
+[node name="stool4" type="Node3D" parent="." unique_id=1541459901 instance=ExtResource("57_5r8k5")]
+transform = Transform3D(0.57453334, 0, 0.48209068, 0, 0.75, 0, -0.48209068, 0, 0.57453334, -26.2, 3.7999992, 17.45)
+
+[node name="nets_heap" type="Node3D" parent="." unique_id=513761904 instance=ExtResource("59_nbkie")]
+transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, -16.3, 0.54999924, 0.35000038)
+
+[node name="nets_heap2" type="Node3D" parent="." unique_id=416547677 instance=ExtResource("59_nbkie")]
+transform = Transform3D(-0.23811352, 0, 0.8886518, 0, 0.92, 0, -0.8886518, 0, -0.23811352, -16.2, 0.54999924, 2.1500006)
+
+[node name="nets_heap3" type="Node3D" parent="." unique_id=1463998814 instance=ExtResource("59_nbkie")]
+transform = Transform3D(0.12849969, 0, 0.72875774, 0, 0.74, 0, -0.72875774, 0, 0.12849969, -20, 0.905, 15.35)
+
+[node name="nets_heap4" type="Node3D" parent="." unique_id=1826367084 instance=ExtResource("59_nbkie")]
+transform = Transform3D(-0.7878462, 0, 0.13891864, 0, 0.8, 0, -0.13891864, 0, -0.7878462, -21.75, 3.7999992, -0.6199999)
+
+[node name="nets_heap5" type="Node3D" parent="." unique_id=857015930 instance=ExtResource("59_nbkie")]
+transform = Transform3D(0.36373064, 0, 0.21, 0, 0.42, 0, -0.21, 0, 0.36373064, -21.75, 4.54, -1.34)
+
+[node name="nets_heap6" type="Node3D" parent="." unique_id=359692347 instance=ExtResource("59_nbkie")]
+transform = Transform3D(-0.65113777, 0, -0.5463695, 0, 0.85, 0, 0.5463695, 0, -0.65113777, -16.3, 3.7999992, 8.35)
+
+[node name="rope_coil_large3" type="Node3D" parent="." unique_id=464450344 instance=ExtResource("60_jge2k")]
+transform = Transform3D(-0.7361216, 0, 0.42500007, 0, 0.85, 0, -0.42500007, 0, -0.7361216, -16.15, 0.14096451, 16.85)
+
+[node name="rope_coil_large4" type="Node3D" parent="." unique_id=421282401 instance=ExtResource("60_jge2k")]
+transform = Transform3D(-0.13891856, 0, 0.7878462, 0, 0.8, 0, -0.7878462, 0, -0.13891856, -23.9, 3.7999995, 5.5)
+
+[node name="rope_coil_hung2" type="Node3D" parent="." unique_id=1315111618 instance=ExtResource("61_vp70s")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -26.6, 1.75, 9.299999)
+
+[node name="rope_coil_hung3" type="Node3D" parent="." unique_id=1586169930 instance=ExtResource("61_vp70s")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -26.1, 1.6999998, 9.299999)
+
+[node name="rope_coil_hung4" type="Node3D" parent="." unique_id=1309083528 instance=ExtResource("61_vp70s")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -23, 1.8, 3.1999998)
+
+[node name="rope_coil_hung5" type="Node3D" parent="." unique_id=640665316 instance=ExtResource("61_vp70s")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -24.48, 5.7, 5.4000006)
+
+[node name="rope_coil_hung6" type="Node3D" parent="." unique_id=1070285750 instance=ExtResource("61_vp70s")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -24.48, 5.6, 12.7)
+
+[node name="oilskin_coats" type="Node3D" parent="." unique_id=427561959 instance=ExtResource("62_3ywlg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.6, 1.6199999, 9.549999)
+
+[node name="rubber_boots2" type="Node3D" parent="." unique_id=862944767 instance=ExtResource("54_oa0x8")]
+transform = Transform3D(-0.9848077, 0, 0.1736483, 0, 1, 0, -0.1736483, 0, -0.9848077, -21.1, 0.1434722, 9.85)
+
+[node name="rubber_boots3" type="Node3D" parent="." unique_id=361275806 instance=ExtResource("54_oa0x8")]
+transform = Transform3D(-0.9396926, 0, -0.3420202, 0, 1, 0, 0.3420202, 0, -0.9396926, -20.45, 0.14744663, 9.83)
+
+[node name="fish_box_stack2" type="Node3D" parent="." unique_id=1845848511 instance=ExtResource("63_re0sh")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -23.33, 0.14999962, 0.6499996)
+
+[node name="rope_chest7" type="Node3D" parent="." unique_id=1347241884 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -23.32, 0.14999962, 1.6000004)
+
+[node name="fish_box_orange2" type="Node3D" parent="." unique_id=556263652 instance=ExtResource("64_dy488")]
+transform = Transform3D(0.9961947, 0, -0.08715574, 0, 1, 0, 0.08715574, 0, 0.9961947, -31, 0.14999962, -1.3000002)
+
+[node name="kettle" type="Node3D" parent="." unique_id=789612806 instance=ExtResource("65_ts8lx")]
+transform = Transform3D(0.8660254, 0, -0.5, 0, 1, 0, 0.5, 0, 0.8660254, -23.1, 4.57, 8.7)
+
+[node name="wood_chair_a" type="Node3D" parent="." unique_id=1638034571 instance=ExtResource("66_2y2ii")]
+transform = Transform3D(-0.25881904, 0, -0.9659258, 0, 1, 0, 0.9659258, 0, -0.25881904, -22.12, 3.7999992, 8.5)
+
+[node name="mug_and_plate" type="Node3D" parent="." unique_id=452892137 instance=ExtResource("67_2b7al")]
+transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50000006, -24.95, 4.264, 8.55)
+
+[node name="newspaper_stack" type="Node3D" parent="." unique_id=1320737236 instance=ExtResource("68_ek3w0")]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, -22.35, 3.7999992, 9.05)
+
+[node name="books_row" type="Node3D" parent="." unique_id=1148530147 instance=ExtResource("69_sk0cy")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -32.4, 4.07, 7.45)
+
+[node name="framed_pictures" type="Node3D" parent="." unique_id=1872134708 instance=ExtResource("70_pvi48")]
+transform = Transform3D(-3.059797e-08, 0, 0.7, 0, 0.7, 0, -0.7, 0, -3.059797e-08, -32.636, 5.75, 6.7)
+
+[node name="ledger_open" type="Node3D" parent="." unique_id=746869534 instance=ExtResource("71_wngmj")]
+transform = Transform3D(-3.059797e-08, 0, -0.7, 0, 0.7, 0, 0.7, 0, -3.059797e-08, -31.32, 1.21, 1.2)
+
+[node name="desk_lamp2" type="Node3D" parent="." unique_id=230319840 instance=ExtResource("56_lbewp")]
+transform = Transform3D(0.17364822, 0, -0.9848077, 0, 1, 0, 0.9848077, 0, 0.17364822, -15.62, 4.55, 3.95)
+
+[node name="radio_set2" type="Node3D" parent="." unique_id=1860877743 instance=ExtResource("37_1iy86")]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, -20.6, 4.550026, -1.2999992)
+
+[node name="wooden_bucket5" type="Node3D" parent="." unique_id=1444908484 instance=ExtResource("44_dfurx")]
+transform = Transform3D(-0.8660254, 0, 0.50000006, 0, 1, 0, -0.50000006, 0, -0.8660254, -22.6, 3.7999992, -0.5)
+
+[node name="rope_chest8" type="Node3D" parent="." unique_id=1921363760 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(0.034899496, 0, -0.99939084, 0, 1, 0, 0.99939084, 0, 0.034899496, -15.75, 3.7999992, 5)
+
+[node name="rubber_boots4" type="Node3D" parent="." unique_id=1996279771 instance=ExtResource("54_oa0x8")]
+transform = Transform3D(-0.1736482, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, -0.1736482, -30.3, 3.7999992, 6.3499994)
+
+[node name="milk_crate" type="Node3D" parent="." unique_id=444556082 instance=ExtResource("72_60n0l")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -32.4, 3.8, 7.45)
+
+[node name="military_crate" type="Node3D" parent="." unique_id=99978838 instance=ExtResource("73_lvm1k")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -32.3, 3.7999992, 5.55)
+
+[node name="rope_chest9" type="Node3D" parent="." unique_id=1276884619 instance=ExtResource("43_fh7oy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.2, 4.549999, 18.2)
+
+[node name="wooden_barrel3" type="Node3D" parent="." unique_id=779638370 instance=ExtResource("55_hbcm5")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -29.3, 3.7999992, 17.9)
+
+[node name="wooden_bucket6" type="Node3D" parent="." unique_id=890214309 instance=ExtResource("44_dfurx")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -30.5, 3.7999992, 15.9)
+
+[node name="crate3" type="Node3D" parent="." unique_id=87832106 instance=ExtResource("52_gkly2")]
+transform = Transform3D(-0.9975641, 0, 0.06975647, 0, 1, 0, -0.06975647, 0, -0.9975641, -24.95, 3.8, 8.7)
+
+[node name="ladder" type="Node3D" parent="." unique_id=1770653125 instance=ExtResource("74_hdiwp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.3, 3.7999992, 9.75)
+
+[node name="leaf_scatter" type="Node3D" parent="." unique_id=2080225673 instance=ExtResource("75_ioqc1")]
+transform = Transform3D(-0.76604444, 0, 0.64278764, 0, 1, 0, -0.64278764, 0, -0.76604444, -31.6, 3.7999992, 17.7)
+
+[node name="moss_patch_b" type="Node3D" parent="." unique_id=610020486 instance=ExtResource("77_40ret")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -30.6, 3.7999992, 17.6)
+
+[node name="ivy_patch_b" type="Node3D" parent="." unique_id=658562243 instance=ExtResource("79_o2g21")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.949301, 0.01999998, -0.75)
+
+[node name="ivy_column_b" type="Node3D" parent="." unique_id=945979517 instance=ExtResource("80_gnm3y")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.9441, 0.01999998, 8)
+
+[node name="buddleia_small" type="Node3D" parent="." unique_id=69913875 instance=ExtResource("81_t5pbn")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.910017, 7, 13.1)
+
+[node name="buddleia_small2" type="Node3D" parent="." unique_id=1256656964 instance=ExtResource("81_t5pbn")]
+transform = Transform3D(-0.8, 0, -6.9938224e-08, 0, 0.8, 0, 6.9938224e-08, 0, -0.8, -24.6, 7.35, -2.1906414)
+
+[node name="ivy_column_a" type="Node3D" parent="." unique_id=1441443056 instance=ExtResource("82_gn25p")]
+transform = Transform3D(-0.976491, 0, -0.21555832, 0, 1, 0, 0.21555832, 0, -0.976491, -32.1, 0.02, -2.278243)
+
+[node name="ivy_curtain_a" type="Node3D" parent="." unique_id=1862248951 instance=ExtResource("83_3pymv")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -36, 3.4, 18.2)
+
+[node name="ivy_column_b2" type="Node3D" parent="." unique_id=2013812850 instance=ExtResource("80_gnm3y")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -33.05, 0.01999998, 11.4)
+
+[node name="weed_strip" type="Node3D" parent="." unique_id=1033796767 instance=ExtResource("84_7sxi3")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.75, 0, 2.8999996)
+
+[node name="joint_grass_strip" type="Node3D" parent="." unique_id=1716710789 instance=ExtResource("85_anbro")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.8, 0, 6)
+
+[node name="joint_grass_strip2" type="Node3D" parent="." unique_id=1311144151 instance=ExtResource("85_anbro")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -23.2, 2.6226044e-05, -2.25)
+
+[node name="dock_clump" type="Node3D" parent="." unique_id=1129753669 instance=ExtResource("86_oec1w")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -33.4, 0.10041533, 5.5)
+
+[node name="weed_strip2" type="Node3D" parent="." unique_id=1929387456 instance=ExtResource("84_7sxi3")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -33.35, -4.7683716e-07, 9)
+
+[node name="dandelions" type="Node3D" parent="." unique_id=1600923960 instance=ExtResource("87_y8vsv")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -36.4, -4.7683716e-07, 15.4)
+
+[node name="joint_grass_strip3" type="Node3D" parent="." unique_id=844509012 instance=ExtResource("85_anbro")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -36.2, 0.0921824, 18.2)

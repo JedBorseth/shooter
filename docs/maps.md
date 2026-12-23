@@ -19,55 +19,54 @@ minimap (`godot/assets/minimaps/`).
 
 ## Breakwater
 
-![Breakwater from above, the control house over the main road, a tanker under the loading rack, the quay, the rack's deck, and the tank farm](media/breakwater.jpg)
+![Breakwater in the rain: the trawler shored up in the sunken dock, the containers round it, and the town behind](media/breakwater.jpg)
 
-A coastal fuel terminal on a mole between two harbour basins, in late-morning
-sun. 84 x 74 m, in the Black Ops 2 three-lane tradition: compact loops round a
-central landmark (Raid, Standoff, Slums). The plan is
-`tools/map_blockout/breakwater_2026_11.py`.
+A working fishing harbour that has been shelled, in late-morning rain.
+84 x 74 m, for 4v4. The halves are different places, balanced by walking times
+and sightlines, not by a twin: nothing on the map is mirrored or turned. The
+plan is `tools/map_blockout/breakwater_2026_12.py`. The owner asked for this
+map in December 2026 in place of the fuel terminal that had the name before.
 
-- **Spawns.** Blue (team 0) starts at the truck gate on the west edge, Red
-  (team 1) at the east gate. Each side has two more spawn areas, on the quay
-  corner and in the tank farm's corner, which its respawns move between
-  ([spawns.md](spawns.md)).
-- **The loading rack** is the landmark: an island deck under a canopy, set
-  diagonally across the middle, with a tanker in the bay on each side. Each
-  team climbs onto its own end of the deck by its own stair; a crossing under
-  the deck's middle joins the bays.
-- **Three routes.** The main road (mid range) runs from the gate into the
-  rack. The north route runs along the quay past the loading arms and the
-  moored tanker (mid to long range), then through the pump house into the far
-  tank farm (close quarters round the tanks). The south route is its turned
-  twin, through the fire pumps.
-- **Buildings you can enter:** the control house (an upper floor over the
-  main road and the quay), the meter shed, the workshop (a roof deck over the
-  tank farm), the drum store, and the Blend Shed (Red's twin: the Compressors).
-- **Balance.** Red's half is Blue's turned 180 degrees, dressed differently:
-  the control house is the laboratory, the workshop the fire station, the
-  Blend Shed the Compressors.
+- **Three lanes.** *North*, long: the open quay, past the fish market, the
+  pier head and the freight quay. *Middle*, short to mid: Market Lane, the
+  hard, and Freight Lane. *South*, mid: Harbour Street, bending round the
+  memorial. Passages join them on both sides of every building.
+- **The hard** is the landmark: a trawler shored up in a sunken dock, among
+  shipping containers, a crane, broken concrete and rock. Its deck (up one
+  gangway) looks over the middle, and the dock's floor (one ramp, and
+  rubble to climb) goes under it. The containers give it the pace of Black
+  Ops 2's Cargo: short lines, and height to climb to.
+- **West, the town's side:** the fish market and its ice house, and Pascoe
+  Bros net loft, two floors with half its roof burnt off. **East, the freight
+  side:** the cold store with its loading platform, and the boat shed with a
+  hull in build and a gallery.
+- **The middle's buildings:** the harbour office (two floors, over the dock and
+  over the pier head) on the north side, and the Anchor, a pub with a ship
+  chandler's next door, on the south.
+- **Spawns.** Blue (team 0) starts on the west forecourt, Red (team 1) at the
+  east gate. Each side has two more areas, on its quay corner and at its end of
+  Harbour Street ([spawns.md](spawns.md)).
+- **Height.** The dock is 1.2 m down, the trawler's deck 2.4 m up, the upper
+  floors 3.8 m, the boat shed's gallery 3.2 m, the cold store's platform 1.1 m,
+  and rock banks climb out of the paving at the edges. 21 shell craters, 0.3 to
+  0.6 m deep and none wider than 3.2 m, are real holes in the ground
+  (`CRATERS` in `tools/harbour/plan.py`), and they hold water.
 
 | Measure (plan, `blockout.py`) | Value |
 | --- | --- |
-| Spawn to spawn | 78.6 m (10.6 s) |
-| Spawn to the rack | 5.7 and 5.8 s |
-| Median longest eye-height line | 29.0 m |
-| Floor that sees past 40 m | 7% |
-| Longest line | 58 m |
-
-Pipe bridges with clad screens cross the main road at the gate and where it
-meets the rack, so the deck and the far upper floors cannot see down the road
-into the spawn yard; the control house has no windows on its east face; and
-a plant room and a louvred screen bound the workshop's roof deck, so it fights
-over the tank farm rather than across to the other roof.
+| Spawn to spawn | 82.1 m |
+| Median longest eye-height line | 27.0 m |
+| Floor that sees past 40 m | 8% |
+| Longest line | 54.8 m |
 
 Objectives (all in `tools/breakwater_layout.py`):
 
-- **Domination:** A and C on each team's main road, B in the crossing under
-  the rack's deck (3 m circle).
-- **Hardpoint:** Loading Rack, Pump House, Blend Shed, Compressors, Fire Pumps,
+- **Domination:** A in Market Lane, B on the hard by the dock's south end, C in
+  Freight Lane (3 m circles).
+- **Hardpoint:** The Hard, Harbour Office, Net Loft, Boat Shed, Ice House,
   always in that order.
-- **Search and Destroy:** A at the west end of Red's tank farm on the north
-  route, B on Red's quay by the containers on the south route.
+- **Search and Destroy:** A on the freight quay by the kiosk, B in the yard
+  between the Anchor and the boat shed. Red defends.
 - **Bots** follow three lanes: North, Middle, South.
 
 **Ranked play.** `python3 tools/breakwater_competitive.py` measures the map as
@@ -75,133 +74,90 @@ a 4v4 league map: it walks the collision at sprint speed (6.2 m/s, no slides
 or jumps) and prints arrivals, rotations, bomb-site leads, what each power
 position sees and how many ways lead up to it, head-glitches, and where the
 spawn rules put each team with every hill or set of flags held.
-`breakwater_checks.check_competitive` fails CI outside its limits. Before and
-after the ranked pass of 2026-12-21, at the 6.9 m/s sprint of the time (the
-slower sprint since makes every time about 1.1 times as long):
+`breakwater_checks.check_competitive` fails CI outside its limits.
 
-| Measure | Before | After |
+| Hill | Blue / Red from their starts | Rotation to it | Respawn to it, Blue / Red (nearest point) |
+| --- | --- | --- | --- |
+| The Hard | 5.6 / 5.6 s | 3.9 s | 5.4 / 5.6 s |
+| Harbour Office | 7.5 / 5.1 s | 6.9 s | 6.7 / 5.8 s |
+| Net Loft | 3.6 / 9.0 s | 7.9 s | 3.5 / 8.5 s |
+| Boat Shed | 8.8 / 4.4 s | 5.2 s | 8.0 / 4.4 s |
+| Ice House | 4.5 / 8.0 s | 8.3 s | 4.5 / 7.9 s |
+
+| Objective | Time |
+| --- | --- |
+| Site A, attackers / defenders | 9.6 / 5.5 s (lead 4.1) |
+| Site B, attackers / defenders | 9.2 / 5.5 s (lead 3.7) |
+| Flag A, Blue / Red | 0.9 / 11.1 s |
+| Flag B, Blue / Red | 6.1 / 6.1 s |
+| Flag C, Blue / Red | 11.4 / 0.7 s |
+
+`godot/tests/map_routes_test.gd` walks a player from both spawns to every
+objective, up every stair, and up the climbs. Power positions and what answers
+them:
+
+| Position | Sees | Ways up |
 | --- | --- | --- |
-| Hills | 4, two of them on one spot | 5, each its own place |
-| First hill, Blue / Red | 4.5 / 4.4 s | 4.3 / 4.3 s |
-| Rotations | 3.6, 5.1, 4.5, 4.2 s | 4.0, 7.7, 7.0, 7.5, 4.4 s |
-| Hills nearer Blue / Red | 1 / 1 | 2 / 2, alternating |
-| Respawn to the live hill, Blue / Red | from the gate each time, up to 8 s; the spawns never moved | 4.3 / 4.3, 4.3 / 4.4, 5.1 / 6.8, 6.8 / 5.1, 4.4 / 4.3 s, in hill order |
-| Site A, attackers / defenders | 7.5 / 5.7 s (lead 1.7) | 8.0 / 4.8 s (lead 3.2) |
-| Site B, attackers / defenders | 9.0 / 5.4 s (lead 3.6) | 8.5 / 5.5 s (lead 3.0) |
-| Domination A, B, C (Blue) | 1.8, 4.8, 8.0 s | the same |
-| Ways up to the rack deck | 0 (the stair ended in a booth) | 2 |
-| The control house's upper floor on foot | no (a plan chest closed the stair head) | yes |
-| Head-glitches onto an objective | 2 | 0 |
+| Harbour office, over the dock | Hill 1 41%, hill 3 15%, hill 4 50%, site B 26%, flag B 70% | 2 |
+| Harbour office, over the pier head | Hill 4 6%, site B 26% | 3 |
+| Net loft, over Market Lane | Hill 1 18%, hill 2 2%, flag A 38% | 1 |
+| Net loft, over Harbour Street | Hill 1 1% | 3 |
+| Boat shed gallery | Hill 1 16%, hill 4 65%, flag B 22% | 1 |
+| Trawler deck | Hill 1 59%, hill 2 18%, hill 4 6%, hill 5 32%, flag A 21%, flag B 96%, flag C 60% | 1 |
+| Cold store platform | Site A 100% | 3 |
 
-(The four old rotations are what they would have been had the deck been
-reachable.) The first hill is the crossing, its own twin; the order then
-swings between Red's half and Blue's, so the team that lost a hill is the
-nearer one to the next but one. Spawns move with the hill between three areas
-a side ([spawns.md](spawns.md)), and `godot/tests/map_routes_test.gd` walks a
-player from both spawns to every objective and up every stair. Power positions and what answers them:
+**Ground.** The ground is a surface of its own (`tools/harbour/terrain.py`),
+not slabs: paving with joint lines and worn patches, broken along each crater's
+lip into slabs of real thickness over soil, tilted plates, and rock banks cut to
+an outline. Collision follows it, with a crater's hole left open so a player
+walks down into it.
 
-| Position | Sees | Answered from |
-| --- | --- | --- |
-| Rack deck | 62% of the first hill, all of flags A and C, 24% of B, 31 to 46% of site A | Its two stairs, one from each side; both control houses' windows; its rail is no cover |
-| Control house, over the main road | Its own side's flag (35 to 70%); Blue's sees 34% of site B, 50 m off | Its stair and the office behind; the rack deck |
-| Workshop roof deck (Red's: the fire station) | Red's: 81% of site A, the defenders' overwatch | One stair, up from the ground floor; the crate and the tank cover the plant from it |
-| Loading-arm berth | Red's: 97% of site B; 8 to 16% of two hills | Both ends of the quay; it is 1.2 m up and open |
+**Rain.** `godot/scripts/rain.gd` draws the rain, its splashes, and the drips
+from edges, and `lens_drops.gd` the drops on the player's screen, which come
+when they look up into open sky and clear under a roof. The world shaders wet
+every surface the sky can reach and stand water in puddles and craters. What is
+under cover is baked from the map by `tools/bake_rain_cover.py`, so a roof
+that stops the rain also keeps its floor dry; run it again after moving a roof
+or a prop. How it looks is in [art-direction.md](art-direction.md), what it
+costs in [performance.md](performance.md).
 
-**Dressing.** Besides the terminal's own modelled plant, Breakwater places
-props from the library (`prop()` in the layout; the scene points kit pieces
-at their kit's folder): oil drums on yellow spill pallets (`drums()`), the
-chain-link fence kit along the west boundary (`fence_run()`), kit downpipes
-with a shoe, hopper head, and scupper on the garage row, the control house,
-the workshop, the pump house, and the meter shed (`downpipe()`), flood lights
-and isolator boxes over doors, and bins, tyres, jerrycans, gas bottles, a
-compressor, a welding cart, a tool chest, a steel rack, and an office desk
-(`dressing()`). Pallets are modelled EUR pallets (1.2 x 0.8 m: bottom boards,
-nine blocks, stringers, five deck boards in three weathered woods), stacked
-with a little turn and shift each. Anything a player could stand behind has a
-blocker, so collision stays twinned. In the game, props shorter than 1.3 m
-cast no sun shadow (theirs is in the lightmap) and hide beyond 45 m
-(`scripts/breakwater.gd`), like the map mesh's detail.
+**Sound.** `tools/harbour/sound.py` places the docks' life (water on the quay,
+rigging, gulls, a buoy, rain on each kind of roof) over a low bed
+([audio.md](audio.md)).
 
-**Interiors and shade.** Every room carries its services (`interiors()`):
-galvanised cable trays with drops to the switchgear, distribution boards,
-staff lockers and a microwave in the mess, filing cabinets upstairs, a green
-pipe header high through both pump rooms to a valve, racks, totes and a
-caged work lamp in the workshop and stores. Ceilings carry twin-tube
-battens (`batten`) and the rack's canopy eight LED floodlights
-(`canopy_flood`), all lit and baked (`light()`), so the canopy and interiors
-read as lit spaces in daylight, as a working terminal's do. Each batten
-(`lamp_light`) throws most of its light down a 60° cone and keeps only a weak
-unshadowed fill for the ceiling round it, so floors pool under the fittings and
-walls fall off toward the ceiling with a scallop where the cone meets them (an
-80° cone lit a room as evenly as a hemisphere). Painted steel is
-paint, not bare metal: the Breakwater looks keep paint dielectric (metallic
-paint lost its diffuse light in baked shade with no reflection probes), and
-roof undersides are off-white liner panels (`soffit`). The control house is fitted
-out (`fit_out`): painted dados with a dark rail (grey in the switch room, the
-side's colour elsewhere), and suspended ceilings of mineral tiles a shade apart
-on a T-bar grid upstairs and in the mess; the workshop and the pump house have
-yellow walkways and keep-clear boxes painted on their floors. All of it is in
-the plaster and paint materials those rooms already draw.
+**Dressing.** Every prop is placed by hand in the editor, for a reason you can
+name from where it stands: whose bench it is, what was being unloaded, what
+fell. They live in one scene per area
+(`godot/scenes/breakwater/dressing_<area>.tscn`), instanced by the generator, so
+a rebuild never loses them. `godot/tools/dress.gd` is the helper for placing
+them on the ground or against a wall. Dressing never collides; what a player can
+stand behind is a blocker in the area's module. Small dressing casts no sun
+shadow and hides at a distance (`scripts/breakwater.gd`). Signs, posters, soot,
+leaks and moss are decals, and ivy, bramble, weeds and grass grow where nobody
+walks.
 
-**Beyond the boundary** (`backdrops()`, the `far` chunk) the land is laid in
-parts that never overlap, each with Red's twin: the landside west of the gate
-(the access road with its markings and footway, a lorry park with waiting
-tankers, a car park, the terminal office, a canteen, a weighbridge hut, the
-depot workshop and fire station, light masts, dry-grass verges, and the quay
-face along the basin) and the main tank farm south of the map (bunded
-compounds with gravel floors, big tanks, roads, and pipe tracks on sleepers),
-whose twin runs on east of Blue's basin. The far chunk casts no shadows, so
-far tanks, sheds and bund walls get a fake sun shadow: a multiply stain swept
-north by the sun (`far_shadow_box`, `far_shadow_round`). The far geometry is
-split into one mesh per quadrant (`far_nw` ... `far_se`) so each culls on its
-own, and its fine detail (`far_*_detail`: rails, marks, fittings) stops
-drawing beyond 90 m; one far mesh drawn whole cost about 0.4 ms on Medium.
-Models placed out there (the lorry park's tankers, the cars, the light masts,
-the quays' bollards) are built coarser (`FarModel` in
-`tools/build_breakwater_city.py`): half the sides on round parts, one
-subdivision level, and none of the fittings too small to see past 40 m. The
-moored ship keeps its full detail.
+**Built with** one module per area in `tools/harbour/` (`fish_market.py`,
+`hard.py`, `street.py`, ...), over the shared generator kit first written for
+Slamcity, a cut map: the primitives in `tools/slamcity_layout.py`, the models
+in `tools/slamcity_models.py`, and the mesh builder in
+`tools/build_slamcity_city.py`. `tools/harbour/plan.py` holds the footprints,
+levels and craters they share, `tools/harbour_boats.py` the trawler and the
+boats, `tools/harbour_looks.py` the 42 surface materials, and
+`tools/harbour/tints.py` the paint colours laid over them. Lettering up to
+12 mm thick is built flat, because raised letters cost four times the
+triangles and nobody can tell. `tools/build_breakwater_city.py` builds
+`godot/assets/maps/breakwater/city.gltf` in Blender; `tools/build_breakwater.py`
+writes the scene and refuses a layout that fails `tools/breakwater_checks.py`
+(also run in CI by `tools/test_breakwater_layout.py`).
 
-**Built with:** the shared generator kit first written for Slamcity, a cut
-map: the primitives in `tools/slamcity_layout.py`, the models in
-`tools/slamcity_models.py`, the mesh builder in `tools/build_slamcity_city.py`,
-the looks in `tools/world_looks.py`, and the chain-link pattern from
-`tools/build_slamcity_signs.py`. They keep their names because Breakwater's
-mesh hash covers their bytes. `tools/breakwater_layout.py` describes the map;
-`tools/breakwater_models.py` models the terminal (storage tanks with
-staggered plate welds, anchor chairs, flanged nozzles, gate valves, foam
-chambers, spiral stairs with continuous rails, and cone roofs of lapped
-plates with a guardrail, the stair-head landing, a walkway to the gauging
-platform, the gauge hatch, a pressure-vacuum valve, a free vent and a bolted
-manhole; pipe racks, loading arms, the additive skid and manifold, the moored
-product tanker's hull, deck, catwalk, manifold and hose crane, and the far
-tank farm). Two models have their own modules: the road tanker
-(`tools/breakwater_tanker.py`: a 6x2 rigid fuel tanker with a day cab whose
-glass shows its dash, wheel and seats, a bumper with projector headlamps and
-DRLs, the class II, IV, V and VI mirrors, steps, grab rails and a beacon bar;
-frame rails, leaf-sprung front axle, air-sprung rear axles, a D-section fuel
-tank, AdBlue tank, air tanks and battery box; ten-stud disc wheels with hand
-holes; an elliptical barrel on saddles with baffle bands, rollover rails,
-domed manlids with vents, red contour tape, the API coupler cabinet, hose
-tubes, ADR extinguisher boxes, rear underrun with ECE 70 plates; built
-coarser for the lorry park, its glass opaque there) and the ship's aft house
-(`tools/breakwater_ship.py`: four accommodation tiers with framed windows,
-doors on coamings, open decks with railings, inclined ladders and life
-rings; the wheelhouse's raked windows under a visor and wings behind
-bulwarks with their navigation lights; the monkey island's radar mast,
-satellite domes, horn and whip aerials; the funnel's band, louvres and
-ladder; the freefall lifeboat on its ramp, the rescue boat under its davit
-crane, and liferaft canisters). The rooms' kit is in `tools/breakwater_furniture.py` (task chairs, desk setups with monitors, keyboards and phones, a printer, a plan chest, a kitchenette with its fridge, sink, cupboards, kettle and coffee machine, wall TVs, first-aid and eyewash stations, framed notices, a pillar drill, bench grinder, parts washer, pallet truck, drum trolley and spill kit), merged into the rooms' meshes like every procedural model, so it adds triangles but no draw calls. The far tank farm's tanks are plated in courses a shade apart with their rails, stair, vents and wind girder. The tankers' polished barrels
-(`shaders/polished_alu.gdshader`) reflect a panorama baked from the map
-(`tools/breakwater_reflection.py`). `tools/build_breakwater_city.py` builds
-`godot/assets/maps/breakwater/city.gltf` in Blender;
-`tools/build_breakwater.py` writes the scene and refuses a layout that fails
-`tools/breakwater_checks.py` (also run in CI by
-`tools/test_breakwater_layout.py`).
+To work on it, `python3 tools/map_edit.py rebuild` builds a draft into the open
+editor in under a minute, and `python3 tools/map_edit.py look out.jpg
+name:x,y,z,heading,pitch ...` takes pictures of it from eye height. To ship it:
 
 ```sh
 blender -b --python tools/build_breakwater_city.py
 python3 tools/build_breakwater.py
+python3 tools/bake_rain_cover.py
 tools/bake_lightmaps.sh res://scenes/breakwater.tscn
 MINIMAPS=breakwater godot --headless --path godot --script res://tools/build_minimaps.gd
 ```

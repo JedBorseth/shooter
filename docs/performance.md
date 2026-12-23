@@ -16,7 +16,7 @@ A map over its budget while its fix waits for a decision has its own limit under
 
 | Map | Preset | Limit | Why |
 | --- | --- | ---: | --- |
-| Breakwater | Medium | 6.9 ms | Medium's own full-screen passes (below); its art pass waits for approval. It was 7.6 ms while Medium still had ambient occlusion |
+| Breakwater | Medium | 6.9 ms | Medium's own full-screen passes. The limit was set for the map before the December 2026 rewrite; the rewritten map has not been measured on the reference card and probably misses it (below) |
 
 ### Current numbers
 
@@ -25,11 +25,19 @@ From `docs/perf/baseline.json`: GPU milliseconds averaged over each map's viewpo
 | Map | Card | Low | Medium | High |
 | --- | --- | ---: | ---: | ---: |
 | Testing Area | GTX 1060 | 2.71 (2.83) | 5.24 (5.27) | 8.57 (9.02) |
-| Breakwater | GTX 1060 | 3.23 (3.42) | 6.36 (6.61) | 9.78 (10.24) |
 
 The Medium column is newer than the other two, and the card has read higher since: on the evening of 2026-12-21, after the machine was restarted, the commit the Low and High columns come from measured 6.20 ms at the Testing Area's worst Medium view against the 5.83 recorded for it that afternoon, so today's Low and High read 0.3 to 1 ms above this table (Breakwater's worst view 4.05 to 4.07 on Low and 10.9 to 11.3 on High) without a change to the game. Compare a branch with `main` measured the same day, not with this table alone.
 
-Breakwater is a little over the Medium gate because of Medium's own full-screen passes, measured at its worst view: glow 0.76 ms, SMAA 0.78 (FXAA would save 0.40), and fog 0.22; sun shadows were 0.73 to 1.0 at the worst views of Breakwater and Slamcity (a city map since cut), and no shorter reach, smaller atlas, or fewer splits moves that. Nothing left in the map itself is worth more than 0.2 ms.
+**The rewritten Breakwater** (2026-12-22) has no row yet, because no reference card was at hand, and the old map's rows went with the old map: its viewpoints are gone, so nothing could be compared with them. Both maps were measured on a GTX 1660 Ti instead, at 1440×849 (the largest window that desktop allows), worst view in brackets:
+
+| Map | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| Breakwater before the rewrite | 2.18 (2.23) | 2.42 (2.53) | 4.08 (4.26) |
+| Breakwater now, in the rain | 2.40 (2.74) | 3.02 (3.19) | 5.29 (5.60) |
+
+So Medium's worst view costs about a quarter more than it did. Scaled to the old map's numbers on the GTX 1060 (3.42, 6.61, and 10.24) that is an estimate of 4.2 ms on Low, 8.3 on Medium, and 13.5 on High, over all three budgets: about 120 fps on Medium and 74 on High. Measure it on the reference card, record the baseline, and settle the limit then. On Medium the sun's shadows cost about 0.5 ms, the dressing 0.45, glow 0.35, SMAA 0.3, the rain 0.25, and the second layer of the blended surfaces 0.2. What already came off: small props cast no sun shadow and hide sooner (`SHADOWLESS`, `SMALL_PROP` in `scripts/breakwater.gd`), the sun has one shadow split over 60 m, and only High reads the second layer's roughness map. The map holds about 2.0 GB of video memory, against 1.1 GB before, most of it in its own textures at 2K.
+
+On the map before it, Medium's own full-screen passes were most of the frame on the reference card: glow 0.76 ms, SMAA 0.78 (FXAA would save 0.40), and fog 0.22.
 
 Medium has no ambient occlusion. It cost 0.9 to 1.4 ms, nearly all of it the normal and roughness prepass it makes every opaque surface render (its cheapest quality saves nothing), for a slightly darker line in corners that the baked lightmap and the contact shadows already darken. In captures of Breakwater's viewpoints with and without it, the difference is hard to find. FXAA would have brought the map under 6.5 ms as well, but it leaves broken, dotted edges on railings and on the thin gaps between distant blocks, which crawl as the player moves, so SMAA stays. So does glow, which carries the muzzle flashes, lamps, and sun. Turning the depth prepass off, which nothing else on Medium needs, makes it 3 to 4 ms slower.
 
@@ -77,8 +85,8 @@ Measured on the reference card with the tools below. "The city map" is Slamcity,
 
 - Fine vertex grids are not free: shading the Testing Area's floor in 1 m cells and its walls in 25 cm columns cost 0.3 to 0.6 ms, from distant triangles turned to slivers. Keep surfaces one quad each and lay stains and streaks over them as small strips in the same material.
 - Decals cost per pixel they cover and per lighting cluster they touch: keep them few and small, and keep ground decals shallow (the city map projected them at most 0.4 m deep). Paint long road markings as thin geometry: the city map's markings as decals cost about 0.15 ms more on Medium than as strips in its city mesh.
-- Dense models far away cost more than their triangle count suggests: triangles smaller than a pixel shade a block of pixels each. Breakwater builds what stands beyond the boundary coarser (`FarModel` in `tools/build_breakwater_city.py`: half the sides on round parts, one subdivision level, no tread blocks, nuts, or small text): the lorry park's ten road tankers, its cars, and the quays' bollards were 300k triangles at full detail, and building them coarser saved about 0.1 ms on Medium with no visible change.
-- A generated map's mesh (Breakwater's, as the city map's) is merged per chunk and material (about 50 materials on the city map), and each chunk casts its shadows through one merged shadow-only twin. Small things sit in a 16 m grid of `_detail` chunks that cast no shadow and hide beyond 60 m. A visibility range only works when a mesh's origin is near its geometry. Map models built by `tools/build_models.py` have the same shadow twins (`scripts/map_render.gd`), and their `_detail` meshes are hidden on Low.
+- Dense models far away cost more than their triangle count suggests: triangles smaller than a pixel shade a block of pixels each. Breakwater builds what stands beyond the boundary coarser (`FarModel` in `tools/build_breakwater_city.py`: half the sides on round parts, one subdivision level, no nuts or small text). On the map before this one that took 300k triangles and about 0.1 ms off Medium with no visible change. Raised lettering is the other surprise: a bevelled letter was about 163 triangles, a quarter of the harbour's first build, so text up to 12 mm thick is flat (`PAINTED` in `tools/build_slamcity_city.py`).
+- A generated map's mesh (Breakwater's, as the city map's) is merged per chunk and material (about 50 materials on the city map), and each chunk casts its shadows through one merged shadow-only twin. Small things sit in a grid of `_detail` chunks that cast no shadow and hide beyond 45 m; they take one light sample for the whole chunk, so what lies on a big shaded surface (rust runs on a hull) belongs in the main mesh, or it glows. A visibility range only works when a mesh's origin is near its geometry. Map models built by `tools/build_models.py` have the same shadow twins (`scripts/map_render.gd`), and their `_detail` meshes are hidden on Low.
 - Textures are compressed on the GPU (BPTC/S3TC) with mipmaps: 1K for most surfaces, 2K only for the weapon in view.
 
 **Characters**
@@ -170,15 +178,28 @@ It measures each variant in several short rounds, each beside a measurement of t
 | --- | --- |
 | `PROFILE_MAP` | a map of `benchmark.gd` (default `breakwater`) |
 | `PROFILE_VIEW` | the viewpoint's index (default 0) |
+| `PROFILE_AT` | `x,y,z,yaw,pitch` (feet, degrees): this view instead of a benchmark viewpoint |
 | `PROFILE_PRESET` | `low`, `medium`, or `high` (default `medium`) |
 | `PROFILE_ROUNDS`, `PROFILE_FRAMES` | rounds per variant (default 4) and frames per round (default 90) |
 | `PROFILE_ONLY` | only variants whose label contains this text (several separated by `\|`) |
 | `PROFILE_SHADER` | `res://shaders/a.gdshader=/path/a_new.gdshader,...`: one variant that swaps those shaders' code (separate variants with `;`), to price a shader change in the same run |
 | `PROFILE_HIDE` | `Path/A,Path/B`: one variant with those nodes of the map's scene hidden (separate variants with `;`) |
 
+### Rain
+
+What [the rain](art-direction.md#rain) costs on Breakwater, measured with `profile_frame.gd` (GTX 1660 Ti, a 1440×849 window, 2026-12-22, a shared machine, before the sun's shadows and the small props were cut back): the frame against the same frame with every part of it off, wet surfaces compiled out.
+
+| View (`PROFILE_AT`) | Preset | Frame | Rain |
+| --- | --- | ---: | ---: |
+| `-34,0,-5,-90,-2` | Medium | 2.92 ms | 0.34 ms |
+| `-12,0,8,-35,-4` | Medium | 3.43 ms | 0.56 ms |
+| `-34,0,-5,-90,-2` | Low | 1.75 ms | 0.04 ms |
+
+Wet surfaces are most of it (0.30 ms in the second view), the lens drops 0.09 ms, and the falling rain within the noise. The lens drops bend the picture, so on Medium they take a copy of the screen while any bead shows, which is most of their cost; High already takes one to sharpen, and Low draws plain beads without it. The budget is 0.7 ms on Medium.
+
 ### Effects in a fight
 
-The benchmark's viewpoints never fire. `godot/tests/combat_fx.gd` with `FX_BENCH=1` stands the player before a sunlit wall in Breakwater's north yard (the Testing Area's tall cover wall with `FX_MAP=testing`) holding the trigger on a range dummy, while four other shooters' rounds (traced as remote shots) land on the wall and a second dummy and a frag grenade goes off every two seconds, and prints GPU time idle and while firing at each preset (`FX_PRESETS`, `FX_FRAMES` default 360, `FX_OUT` for JSON). It only presses fire and traces remote shots, so it runs on older builds too: run it on `main` and on the branch, alternating, and compare the firing column. Without `FX_BENCH` it saves frame strips of blood, impacts, and holes into `FX_DIR`.
+The benchmark's viewpoints never fire. `godot/tests/combat_fx.gd` with `FX_BENCH=1` stands the player before the terrace wall south of Breakwater's Harbour Street (the Testing Area's tall cover wall with `FX_MAP=testing`) holding the trigger on a range dummy, while four other shooters' rounds (traced as remote shots) land on the wall and a second dummy and a frag grenade goes off every two seconds, and prints GPU time idle and while firing at each preset (`FX_PRESETS`, `FX_FRAMES` default 360, `FX_OUT` for JSON). It only presses fire and traces remote shots, so it runs on older builds too: run it on `main` and on the branch, alternating, and compare the firing column. Without `FX_BENCH` it saves frame strips of blood, impacts, and holes into `FX_DIR`.
 
 ### Pictures for reviews
 
@@ -286,7 +307,9 @@ The presets live in `godot/scripts/graphics.gd`. The `Settings` autoload applies
 | Lens (`scripts/lens.gd`), with "Lens effects" on | only while rounds pass close or after death (vignette, 0.13 ms then) | vignette, film grain, sun flare | vignette, film grain, sun flare and sun shafts, sharpening |
 | Close-up detail on world surfaces (`WORLD_DETAIL`) | off | off | on |
 | Soft gun smoke (`SOFT_SMOKE`) | off | off | on |
-| Wet surfaces and puddles (`WORLD_WET`, wet maps only) | dry | on | on |
+| Wet surfaces (`WORLD_WET`, wet maps only) | 1: dark, glossy, plain puddles | 2: also rings, reflections, run-off | 2 |
+| Rain: near drops, far cards, splashes | 4,000, 300, 260, no drips | 8,000, 620, 900, drips | 12,000, 900, 1,500, drips |
+| Drops on the lens (wet maps only) | plain | bend the picture | bend the picture |
 | Set dressing's small detail (`map_*_detail`) | hidden | shown | shown |
 | Combat effect pools | smallest | middle | largest (table above) |
 

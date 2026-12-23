@@ -45,7 +45,7 @@ func _run() -> void:
 	if _wants("breakwater"):
 		var scene := await _open("res://scenes/breakwater.tscn")
 		await _group(scene, "breakwater_quay", Vector3(-40.0, 0, -28.6), Vector3(1, 0, 0))
-		await _group(scene, "breakwater_road", Vector3(-30, 0, 1), Vector3(-1, 0, 0.2))
+		await _group(scene, "breakwater_forecourt", Vector3(-37, 0, 8), Vector3(0, 0, -1))
 		await _close(scene)
 	settings.reset_to_defaults()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://capture_grounding.cfg"))

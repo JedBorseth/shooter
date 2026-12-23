@@ -1,0 +1,203 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_plants.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "sycamore_sapling",
+   "extras": {
+    "material": "res://assets/props/overgrowth/foliage_leaves.tres",
+    "lods": [
+     12.0,
+     28.0
+    ],
+    "shadow": true,
+    "range": 0.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "sycamore_sapling",
+   "extras": {
+    "lod_triangles": [
+     1272,
+     168,
+     114
+    ],
+    "min": [
+     -0.6511223912239075,
+     -0.0012412089854478836,
+     -0.5253084897994995
+    ],
+    "max": [
+     0.811332643032074,
+     2.6866302490234375,
+     0.8560782670974731
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TANGENT": 2,
+      "TEXCOORD_0": 3,
+      "TEXCOORD_1": 4,
+      "COLOR_0": 5
+     },
+     "indices": 6,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "foliage_leaves",
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "alphaCutoff": 0.5,
+   "normalTexture": {
+    "index": 1
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "foliage_leaves_albedo.png"
+  },
+  {
+   "uri": "foliage_leaves_normal.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1959,
+   "type": "VEC3",
+   "min": [
+    -0.7971156239509583,
+    -0.0015483201714232564,
+    -0.7567428350448608
+   ],
+   "max": [
+    0.9938884973526001,
+    2.8199639320373535,
+    1.0545923709869385
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1959,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1959,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 1959,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1959,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1959,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5123,
+   "count": 4662,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 23508,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 23508,
+   "byteLength": 23508,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 47016,
+   "byteLength": 31344,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 78360,
+   "byteLength": 15672,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 94032,
+   "byteLength": 15672,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 109704,
+   "byteLength": 23508,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 133212,
+   "byteLength": 9324,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 142536,
+   "uri": "sycamore_sapling.bin"
+  }
+ ]
+}

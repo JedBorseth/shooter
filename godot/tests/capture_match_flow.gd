@@ -225,7 +225,7 @@ func _calls() -> void:
 	var splash: Control = _piece(MatchSplash)
 	var zone := {"glyph": "zone"}
 	var calls := {
-		"call_01_captured": ["HILL CAPTURED", "Loading Rack", "ours", zone],
+		"call_01_captured": ["HILL CAPTURED", "The Hard", "ours", zone],
 		"call_02_flag_lost": ["FLAG LOST", "Bravo", "theirs", {"letter": "B"}],
 		"call_03_planted": ["BOMB PLANTED", "Defend it", "ours", {"letter": "A"}],
 		"call_04_match_point": ["MATCH POINT", "Winner takes it", "", {}],

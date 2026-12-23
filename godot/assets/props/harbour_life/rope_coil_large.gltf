@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "70d1f87569c6213e6fa6904c30b517df"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "rope_coil_large"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "rope_coil_large",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3544,
+   "type": "VEC3",
+   "min": [
+    -0.4615800082683563,
+    -0.0026499999221414328,
+    -0.4850200116634369
+   ],
+   "max": [
+    0.7389400005340576,
+    0.14063000679016113,
+    0.46568000316619873
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3544,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3544,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3544,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 10524,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 42528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 42528,
+   "byteLength": 42528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 85056,
+   "byteLength": 28352,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 113408,
+   "byteLength": 42528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 155936,
+   "byteLength": 21048,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "rope_coil_large.bin",
+   "byteLength": 176984
+  }
+ ]
+}

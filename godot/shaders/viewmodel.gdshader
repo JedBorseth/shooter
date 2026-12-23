@@ -24,6 +24,11 @@ uniform sampler2D orm_texture : hint_default_white, filter_linear_mipmap_anisotr
 // metadata, so the tile is 5 cm on every weapon); 0 leaves it off.
 global uniform sampler2D viewmodel_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float detail_repeat = 0.0;
+// Rain on the weapon, on a wet map (`world_wetness`, scripts/looks.gd): the
+// finish turns glossier, and beads of water (tools/build_rain_textures.py)
+// stand on it at the detail's scale.
+global uniform float world_wetness;
+global uniform sampler2D rain_beads : filter_linear_mipmap_anisotropic, repeat_enable;
 // How strongly the detail shows on bare or coated metal, and on wood and
 // polymer (by the ORM map's metallic).
 const float DETAIL_METAL = 1.0;
@@ -108,6 +113,21 @@ void fragment() {
 			ROUGHNESS = clamp(ROUGHNESS + detail.z * amount * DETAIL_ROUGH, 0.05, 1.0);
 			// Scratched, rougher spots read a touch lighter.
 			ALBEDO *= 1.0 + detail.z * amount * DETAIL_TONE;
+		}
+		if (world_wetness > 0.0) {
+			ROUGHNESS *= 1.0 - 0.25 * world_wetness;
+			ALBEDO *= 1.0 - 0.1 * world_wetness;
+			vec3 bead = texture(rain_beads, UV * max(detail_repeat, 8.0) * 0.8).rgb;
+			// Drops striking it in the open: other beads that show for a
+			// moment each, somewhere new every time.
+			float beat = TIME * 5.0;
+			vec2 where = fract(sin(vec2(floor(beat), floor(beat) + 5.3) * 12.9898) * 43758.5453);
+			vec3 strike = texture(rain_beads, UV * max(detail_repeat, 8.0) * 0.33 + where).rgb;
+			strike.b *= (1.0 - fract(beat)) * viewmodel_studio.a;
+			bead = mix(bead, strike, step(bead.b, strike.b));
+			float wet = bead.b * world_wetness * open_face;
+			NORMAL_MAP.xy = mix(NORMAL_MAP.xy, bead.xy, wet * 0.5);
+			ROUGHNESS = mix(ROUGHNESS, 0.16, wet);
 		}
 		// Dark grey finishes (black paint, bluing, anodising) a touch
 		// glossier, so the weapon's highlights tighten where the finish has

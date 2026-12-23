@@ -38,7 +38,7 @@ const MAPS := {
 ## Where the player stands on each map ([feet, yaw]); maps not listed use
 ## their own spawn. Breakwater's yard: open sky, sun from the side.
 const SPOTS := {
-	"breakwater": [Vector3(-37, 0.05, 3), -PI / 2],
+	"breakwater": [Vector3(-37, 0.05, 5), 0.0],
 }
 
 var _out := OS.get_environment("CAPTURE_DIR")

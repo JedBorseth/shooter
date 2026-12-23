@@ -12,6 +12,17 @@ class Decal:
     orm: bool = False
     # Atlas crop (left, top, right, bottom), in thousandths of the source image.
     crop: tuple[int, int, int, int] | None = None
+    # Harbour decals (tools/harbour_decals.py): the final picture in pixels, the
+    # CC0 scans it is cut from, and whether it has relief of its own. A stain has
+    # none: a decal's normal replaces the wall's, so a flat one would iron out
+    # the brick beneath it.
+    px: tuple[int, int] | None = None
+    scans: tuple[str, ...] = ()
+    normal: bool = True
+
+    @property
+    def maps(self) -> tuple[str, ...]:
+        return ("albedo", *(("normal",) if self.normal else ()), *(("orm",) if self.orm else ()))
 
 
 # Footprints are source measurements where available and placement estimates elsewhere.
@@ -83,4 +94,96 @@ SURFACE_DECALS = {
                                      crop=(787, 751, 979, 1000)),
 }
 
-DECALS = LEGACY_DECALS | SURFACE_DECALS
+
+def _stain(size, px, tags, *scans, orm=False):
+    """A film over the surface: it has no normal map, so the surface keeps its relief."""
+    return Decal(None, size, tuple(tags.split()), orm=orm, px=px, scans=scans, normal=False)
+
+
+def _relief(size, px, tags, *scans, orm=True):
+    return Decal(None, size, tuple(tags.split()), orm=orm, px=px, scans=scans)
+
+
+_DUST, _RENDER, _BRICK, _RUST = "concrete_debris", "rough_plasterbrick_05", "red_bricks_04", "rust_coarse_01"
+
+# Breakwater's decals. On a wall the picture's top is up; "open:top" means its top
+# edge belongs under a sill, coping or fitting, "open:bottom" on the ground line or
+# on an opening's head, so place that edge exactly there.
+HARBOUR_DECALS = {
+    # Wall weathering
+    "rust_streak_bolt": _stain((0.3, 1.4), (192, 896), "wall weathering rust", _RUST),
+    "rust_streak_bracket": _stain((0.6, 2.0), (308, 1024), "wall weathering rust", _RUST),
+    "rust_streak_rail": _stain((2.4, 1.6), (1024, 688), "wall weathering rust", _RUST),
+    "rust_wash_gutter": _stain((1.2, 2.4), (512, 1024), "wall weathering rust", _RUST),
+    "water_run_sill": _stain((1.6, 1.2), (688, 512), "wall weathering water open:top", "Leaking001"),
+    "water_run_parapet": _stain((3.2, 1.8), (1024, 576), "wall weathering water open:top", "Leaking005"),
+    "algae_run_parapet": _stain((2.6, 1.6), (1024, 624), "wall weathering water algae open:top", "Leaking003"),
+    "algae_run_downpipe": _stain((0.9, 2.8), (328, 1024), "wall weathering water algae"),
+    "grime_patch": _stain((2.0, 2.0), (1024, 1024), "wall weathering algae grime", "worn_mossy_plasterwall"),
+    "salt_bloom_patch": _stain((1.6, 1.2), (768, 576), "wall weathering salt"),
+    "salt_bloom_tideline": _stain((2.4, 0.9), (1024, 384), "wall weathering salt"),
+    "rising_damp_mossy": _stain((4.0, 1.0), (1024, 256), "wall weathering damp algae open:bottom", "Leaking007"),
+    "rising_damp_dark": _stain((4.0, 1.2), (1024, 312), "wall weathering damp open:bottom", "Leaking008"),
+    "soot_plume": _stain((1.8, 2.2), (624, 768), "wall soot damage open:bottom"),
+    "soot_burst": _stain((2.4, 2.4), (768, 768), "wall soot damage"),
+    "soot_ground_flash": _stain((2.6, 1.6), (832, 512), "wall soot damage open:bottom"),
+    # Wall damage
+    "plaster_fall_wide": _relief((1.5, 1.15), (1024, 784), "wall damage plaster brick", _RENDER, _BRICK),
+    "plaster_fall_tall": _relief((0.9, 1.5), (608, 1024), "wall damage plaster brick", _RENDER, _BRICK),
+    "plaster_fall_foot": _relief((2.2, 0.9), (1024, 416), "wall damage plaster brick open:bottom", _RENDER, _BRICK),
+    "plaster_fall_small": _relief((0.65, 0.5), (512, 392), "wall damage plaster brick", _RENDER, _BRICK),
+    "crack_diagonal": _relief((1.1, 1.7), (664, 1024), "wall damage crack", _RENDER, orm=False),
+    "crack_vertical": _relief((0.5, 2.4), (208, 1024), "wall damage crack", _RENDER, orm=False),
+    "crack_branching": _relief((1.5, 1.5), (1024, 1024), "wall damage crack", _RENDER, orm=False),
+    "crack_crazing": _relief((1.3, 1.1), (904, 768), "wall damage crack", _RENDER, orm=False),
+    "spall_render": _relief((1.2, 1.0), (768, 640), "wall damage bullet plaster", _RENDER, _BRICK),
+    "spall_brick": _relief((0.9, 0.9), (640, 640), "wall damage bullet brick", _RUST),
+    "spall_concrete": _relief((1.8, 0.7), (1024, 400), "wall damage bullet concrete", _DUST),
+    "shrapnel_burst": _relief((2.2, 2.2), (1024, 1024), "wall damage shrapnel", _RENDER, orm=False),
+    "shrapnel_sweep": _relief((2.4, 1.6), (1024, 688), "wall damage shrapnel", _RENDER, orm=False),
+    "blast_hole": _relief((3.0, 3.0), (1024, 1024), "wall damage blast brick crack soot", _BRICK, _DUST, _RUST),
+    # Paint, paper and enamel on walls
+    "ghost_sign_chandler": _stain((4.5, 1.6), (1024, 368), "wall print sign ghost"),
+    "ghost_sign_cold_store": _stain((4.2, 1.4), (1024, 344), "wall print sign ghost"),
+    "ghost_sign_anchor": _stain((1.9, 2.4), (608, 768), "wall print sign ghost pub"),
+    "stencil_bay_4": _stain((0.8, 0.8), (512, 512), "wall print stencil"),
+    "stencil_no_lights": _stain((1.4, 0.7), (768, 384), "wall print stencil warning"),
+    "stencil_keep_clear": _stain((1.8, 0.6), (768, 256), "wall print stencil warning"),
+    "stencil_shed_2": _stain((0.85, 1.05), (512, 632), "wall print stencil"),
+    "poster_dance": _relief((0.52, 0.72), (512, 712), "wall print paper poster", orm=False),
+    "poster_regatta": _relief((0.6, 0.85), (512, 728), "wall print paper poster", orm=False),
+    "poster_remnants": _relief((1.2, 1.0), (1024, 856), "wall print paper poster torn", orm=False),
+    "notice_tides": _relief((0.31, 0.44), (432, 616), "wall print paper notice", orm=False),
+    "notice_auction": _relief((0.42, 0.6), (448, 640), "wall print paper notice", orm=False),
+    "notice_evacuation": _relief((0.44, 0.62), (512, 720), "wall print paper notice", orm=False),
+    "notice_crew": _relief((0.3, 0.34), (344, 392), "wall print paper notice", orm=False),
+    "sign_deep_water": _relief((0.45, 0.58), (400, 512), "wall print sign safety metal"),
+    "sign_hard_hats": _relief((0.36, 0.42), (344, 400), "wall print sign safety metal"),
+    "sign_no_mooring": _relief((0.7, 0.28), (640, 256), "wall print sign safety metal"),
+    # Ground
+    "scorch_ring_large": _stain((5.0, 5.0), (1024, 1024), "floor ground crater soot blast", _DUST),
+    "scorch_ring_small": _stain((3.0, 3.0), (768, 768), "floor ground crater soot blast", _DUST),
+    "scorch_ring_oval": _stain((4.8, 3.6), (1024, 768), "floor ground crater soot blast", _DUST),
+    "rubble_brick": _relief((2.4, 2.4), (1024, 1024), "floor ground rubble debris brick", _DUST, _RUST, _RENDER, "cracked_concrete_wall", "burned_ground_01"),
+    "rubble_concrete": _relief((2.4, 2.0), (1024, 856), "floor ground rubble debris concrete", _DUST, _RUST, _RENDER, "cracked_concrete_wall"),
+    "rubble_wall_foot": _relief((3.0, 1.0), (1024, 344), "floor ground rubble debris plaster open:top", _DUST, _RUST, _RENDER, "cracked_concrete_wall"),
+    "ground_crack_star": _relief((2.6, 2.6), (1024, 1024), "floor ground damage crack crater", _DUST, _RENDER, orm=False),
+    "ground_crack_wide": _relief((3.6, 3.6), (1024, 1024), "floor ground damage crack crater", _DUST, _RENDER, orm=False),
+    "ground_crack_corner": _relief((2.0, 2.0), (832, 832), "floor ground damage crack crater", _DUST, _RENDER, orm=False),
+    "tyre_skid_pair": _stain((2.2, 5.0), (448, 1024), "floor ground road tyre"),
+    "tyre_mud_track": _relief((0.5, 3.0), (168, 1024), "floor ground road tyre dirt", "brown_mud", orm=False),
+    "oil_drips": _stain((1.3, 1.3), (640, 640), "floor ground road oil", orm=True),
+    "oil_spill_old": _stain((1.8, 1.0), (768, 424), "floor ground road oil", orm=True),
+    "puddle_margin": _relief((2.6, 1.7), (768, 504), "floor ground water puddle"),
+    "fish_wash": _stain((3.2, 1.5), (1024, 480), "floor ground water stain market", orm=True),
+    "fish_box_marks": _stain((1.7, 1.4), (704, 576), "floor ground water stain market", orm=True),
+    "asphalt_patch_square": _relief((1.6, 1.15), (1024, 736), "floor ground road asphalt patch", "asphalt_04"),
+    "asphalt_patch_trench": _relief((3.0, 0.7), (1024, 240), "floor ground road asphalt patch", "asphalt_04"),
+    "tar_crack_seal": _relief((2.3, 1.2), (1024, 536), "floor ground road asphalt patch crack"),
+    "moss_joint": _relief((2.4, 0.18), (1024, 76), "floor ground moss joint", "mossy_brick", orm=False),
+    "moss_wall_foot": _relief((2.0, 0.4), (1024, 208), "floor ground moss open:top", "mossy_brick", orm=False),
+    "marking_double_yellow": _stain((0.4, 4.0), (104, 1024), "floor ground road marking paint"),
+    "marking_keep_clear": _stain((2.2, 1.6), (768, 560), "floor ground road marking paint"),
+}
+
+DECALS = LEGACY_DECALS | SURFACE_DECALS | HARBOUR_DECALS

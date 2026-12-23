@@ -5,7 +5,7 @@ The layout describes the map once (see its docstring for the lanes); this
 writes the scene: collision boxes and hulls grouped by surface, occluders, the mesh that
 tools/build_breakwater_city.py builds in Blender, props, decals, baked-only
 lights, spawns, flags, bot lanes, objectives for every mode, practice
-targets, reverb zones, and the late-morning sky. It refuses a layout that
+targets, reverb zones, and the rainy late-morning sky. It refuses a layout that
 fails the checks in tools/breakwater_checks.py (which CI also runs), and
 stamps the layout's hash into the scene so CI can tell a stale scene.
 
@@ -35,15 +35,16 @@ import breakwater_checks as checks  # noqa: E402
 import breakwater_layout as L  # noqa: E402
 import prop_library  # noqa: E402
 import world_detail  # noqa: E402
+from harbour import sound  # noqa: E402
 
 L.build()
 
 out = repo / "godot/scenes/breakwater.tscn"
 PI = math.pi
-# The sky turns so its sun (43 degrees up, 36 degrees round from the image's
-# centre) sits due south, behind the Sun node, which tilts to the same height.
-SKY_YAW = 0.628
-SUN_PITCH = -0.75
+# An overcast sky: it turns so the brightest cloud (35 degrees up, 12 degrees
+# round from the image's centre) sits due south, behind the Sun node.
+SKY_YAW = -0.21
+SUN_PITCH = -0.72
 
 
 def f(v: float) -> str:
@@ -167,6 +168,12 @@ for i, d in enumerate(L.DECALS):
     p["cull_mask"] = "1"
     node(f"{d['texture']}{i}", "Decal", "Decals", p)
 
+# What is placed by eye in the editor (godot/tools/dress.gd): a scene per area.
+node("Dressing", "Node3D", ".")
+dressing = sorted(repo.glob("godot/scenes/breakwater/dressing_*.tscn"))
+for path in dressing:
+    node(path.stem.removeprefix("dressing_").title().replace("_", ""), None, "Dressing", instance=path.stem)
+
 node("Effects", "Node3D", ".")
 effects_used = set()
 for i, (scene, pos) in enumerate(L.EFFECTS):
@@ -175,8 +182,20 @@ for i, (scene, pos) in enumerate(L.EFFECTS):
 
 # --- Lights ---------------------------------------------------------------------
 # Static and baked only: the node's script removes them in the game.
+# Rooms must be bright enough to pick a man out of the shade: the harbour's
+# timber, brick, and soot give back little light, so a lamp's downward cone alone
+# left the walls black. Each lamp's weak omni fill is lifted, reaches the walls,
+# hangs clear of its shade, and is stopped by floors and walls.
+CONE = 1.5  # times a lamp's energy
+FILL, FILL_REACH, FILL_DROP = 2.7, 2.4, 0.5
 node("BakedLights", "Node3D", ".", {"script": 'ExtResource("22_baked")'})
 for i, light in enumerate(L.LIGHTS):
+    if light["kind"] == "spot":
+        light = {**light, "energy": light["energy"] * CONE}
+    elif not light["shadow"] and light["range"] > 3.0:
+        x, y, z = light["pos"]
+        light = {**light, "pos": (x, y - FILL_DROP, z), "energy": light["energy"] * FILL,
+                 "range": min(light["range"] * FILL_REACH, 14.0), "shadow": True}
     color = "Color(%s, 1)" % ", ".join(f(c) for c in light["color"])
     p = {"position": vec(*light["pos"])}
     if light["kind"] == "spot":
@@ -192,21 +211,19 @@ for i, light in enumerate(L.LIGHTS):
         node(f"Omni{i}", "OmniLight3D", "BakedLights", p)
 
 # --- Markers -------------------------------------------------------------------
-# Spawns: team 0 (Blue) on the west side, team 1 (Red) on the east, each the
-# other's twin turned half round the centre. The area names tie each side's
-# points into groups (server: map_spawns, spawn_area::Director).
+# Spawns: team 0 (Blue) on the west side, team 1 (Red) on the east. The area
+# names tie each side's points into groups (server: map_spawns,
+# spawn_area::Director).
 node("SpawnPoints", "Node3D", ".")
-for team, m, side in ((0, False, "west"), (1, True, "east")):
-    for i, (area, x, z, yaw) in enumerate(L.spawn_marks()):
-        tx, tz = L.tp(x, z, m)
+for team, side in enumerate(L.SIDES):
+    for i, (area, x, z, yaw) in enumerate(L.spawn_marks(team)):
         node(f"Team{team}_{i:02d}", "Marker3D", "SpawnPoints", {
-            "position": vec(tx, L.STREET + 0.05, tz), "rotation": vec(0, yaw + (PI if m else 0), 0),
+            "position": vec(x, L.STREET + 0.05, z), "rotation": vec(0, yaw, 0),
             "metadata/team": str(team), "metadata/area": f'"{side} {area}"'})
 
-# Capture the Flag: each team's flag stands in its own gate yard.
+# Capture the Flag: each team's flag stands in its own yard.
 node("Flags", "Node3D", ".")
-for team, m in ((0, False), (1, True)):
-    fx, fz = L.tp(*L.FLAG, m)
+for team, (fx, fz) in enumerate(L.FLAGS):
     node(f"Team{team}", "Marker3D", "Flags", {"position": vec(fx, 0, fz), "metadata/team": str(team)})
 
 # Hardpoint rotates through these zones (server: map_zones).
@@ -238,9 +255,10 @@ for name, label, _zone, _size, (x, y, z), yaw in L.CHARGE_SITES:
         "position": vec(0, crate_mid, 0), "shape": 'SubResource("SiteCrate")'})
 
 node("Spawns", "Node3D", ".")
-x0, _, z0 = L.spawn_points()[0]
-node("West", "Marker3D", "Spawns", {"position": vec(x0, 0.05, z0), "rotation": vec(0, -PI / 2, 0)})
-node("East", "Marker3D", "Spawns", {"position": vec(-x0, 0.05, -z0), "rotation": vec(0, PI / 2, 0)})
+x0, _, z0 = L.spawn_points(0)[0]
+for team, name in enumerate(("West", "East")):
+    x, _, z = L.spawn_points(team)[0]
+    node(name, "Marker3D", "Spawns", {"position": vec(x, 0.05, z), "rotation": vec(0, L.spawn_marks(team)[0][3], 0)})
 
 # Lanes for bots to follow (rust/game/src/net/bots.rs), each from west to east.
 node("BotLanes", "Node3D", ".")
@@ -269,15 +287,29 @@ def reverb_zone(name, pos, size, room, damping, wet, predelay):
         "damping": f(damping), "wet": f(wet), "predelay_ms": f(predelay)})
 
 
-for tag, m in (("W", False), ("E", True)):
-    for name, (x, y, z), size, *settings in L.REVERB_ROOMS:
-        reverb_zone(name + tag, L.t3(x, y, z, m), size, *settings)
-for name, pos, size, *settings in L.CENTRE_ROOMS:
+for name, pos, size, *settings in L.REVERB_ROOMS:
     reverb_zone(name, pos, size, *settings)
 
-# Ambience (rust/game/src/ambience.rs): the day bed outside (wind, gulls'
-# country), room tone in the reverb zones.
-node("Soundscape", "Soundscape", ".", {"outdoor": '"day"', "outdoor_db": f(-15.0), "indoor_db": f(-14.0)})
+# Ambience (rust/game/src/ambience.rs): the harbour's bed and the rain outside,
+# room tone in the reverb zones, and the docks' own sounds from where tools/harbour/sound.py
+# puts them.
+sound.check()
+node("Soundscape", "Soundscape", ".", {
+    "outdoor": f'"{sound.BED}"', "outdoor_db": f(sound.BED_DB), "indoor_db": f(sound.INDOOR_DB),
+    "rain": f'"{sound.RAIN}"', "rain_db": f(sound.RAIN_DB), "rain_metal_db": f(sound.RAIN_METAL_DB),
+    "rain_roof_db": f(sound.RAIN_ROOF_DB), "metal_roofs": "Array[AABB]([%s])" % ", ".join(
+        "AABB(%s)" % ", ".join(f(v) for v in room) for room in sound.METAL_ROOFS)})
+node("AmbientSounds", "Node3D", ".")
+for s in sound.AMBIENT:
+    p = {"position": vec(*s["at"]), "sound": f'"{s["sound"]}"', "level_db": f(s["level_db"]), "reach": f(s["reach"])}
+    if s["every"]:
+        p["every"] = f"Vector2({f(s['every'][0])}, {f(s['every'][1])})"
+    if s["scatter"]:
+        p["scatter"] = f(s["scatter"])
+    node(s["name"], "AmbientSound", "AmbientSounds", p)
+
+# The rain, over what tools/bake_rain_cover.py saw of the map from above.
+node("Rain", "Node3D", ".", {"script": 'ExtResource("rain")', "map": 'ExtResource("rain_map")'})
 
 # The player, HUD, and pause menu.
 node("Player", None, ".", {"position": vec(x0, 0.05, z0), "rotation": vec(0, -PI / 2, 0)}, instance="1_player")
@@ -288,7 +320,12 @@ node("PauseMenu", None, ".", {"player_path": 'NodePath("../Player")'}, instance=
 world_detail.apply_folder(repo / "godot/materials/breakwater")
 
 # --- Checks ----------------------------------------------------------------------
-HIDDEN = checks.run_all()
+# --draft writes the scene without the checks, to look at work in progress.
+HIDDEN = (0, 0) if "--draft" in sys.argv else checks.run_all()
+if "--draft" not in sys.argv:
+    # The bake needs the mesh unwrapped; tools/map_edit.py turns that off for drafts.
+    settings = repo / "godot/assets/maps/breakwater/city.gltf.import"
+    settings.write_text(settings.read_text().replace("meshes/light_baking=1", "meshes/light_baking=2"))
 
 # --- Resources ----------------------------------------------------------------------
 ext = [
@@ -298,23 +335,26 @@ ext = [
     '[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="5_pause"]',
     '[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="19_hud"]',
     '[ext_resource type="Script" path="res://scripts/breakwater.gd" id="20_level"]',
-    '[ext_resource type="Texture2D" path="res://assets/skies/breakwater_day.hdr" id="21_sky"]',
+    '[ext_resource type="Texture2D" path="res://assets/skies/breakwater_rain.hdr" id="21_sky"]',
     '[ext_resource type="Script" path="res://scripts/baked_lights.gd" id="22_baked"]',
+    '[ext_resource type="Script" path="res://scripts/rain.gd" id="rain"]',
+    '[ext_resource type="Resource" path="res://assets/maps/breakwater/rain_map.tres" id="rain_map"]',
 ]
 ext += [f'[ext_resource type="PackedScene" path="res://assets/models/charge_site_{k}/charge_site_{k}.gltf" '
         f'id="site_{k}"]' for k in ("a", "b")]
 # A kit's pieces (gutters, fences) share their kit's folder.
 ext += [f'[ext_resource type="PackedScene" path="{prop_library.res_path(n)}" id="p_{n}"]'
         for n in sorted(props_used)]
+ext += [f'[ext_resource type="PackedScene" path="res://scenes/breakwater/{p.name}" id="{p.stem}"]' for p in dressing]
 ext += [f'[ext_resource type="PackedScene" path="res://scenes/effects/{n}.tscn" id="fx_{n}"]'
         for n in sorted(effects_used)]
 ext += [f'[ext_resource type="Texture2D" path="res://assets/textures/decals/{n}_{k}.png" id="d_{n}_{k}"]'
         for n in sorted(decals_used) for k in ("albedo", "normal", "orm")
         if (repo / f"godot/assets/textures/decals/{n}_{k}.png").exists()]
 
-# Late morning on the coast, Black Ops 2's bright key with Modern Warfare's
-# grounded bounce: a clear sky, the sun high in the south, cool sky light in
-# the shade, a little sea haze that greys the far shore, and filmic contrast.
+# A wet late morning: low, broken cloud, the light nearly all the sky's, and rain
+# haze over the far quay. scripts/looks.gd grades
+# it in the game; these values are for the editor, which has no look-up table.
 env = f"""[sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
 panorama = ExtResource("21_sky")
 energy_multiplier = 1.0
@@ -331,9 +371,9 @@ ambient_light_source = 3
 ambient_light_sky_contribution = 1.0
 ambient_light_energy = 0.9
 reflected_light_source = 2
-tonemap_mode = 4
+tonemap_mode = 3
 tonemap_white = 6.0
-tonemap_exposure = 0.92
+tonemap_exposure = 0.56
 ssao_enabled = true
 ssao_radius = 1.4
 ssao_intensity = 1.7
@@ -343,15 +383,19 @@ glow_bloom = 0.03
 glow_hdr_threshold = 1.25
 glow_blend_mode = 1
 fog_enabled = true
-fog_light_color = Color(0.74, 0.82, 0.9, 1)
-fog_light_energy = 0.9
-fog_sun_scatter = 0.08
-fog_density = 0.0022
-fog_aerial_perspective = 0.55
-fog_sky_affect = 0.1
+fog_mode = 1
+fog_light_color = Color(0.6, 0.66, 0.73, 1)
+fog_light_energy = 0.42
+fog_sun_scatter = 0.0
+fog_density = 0.8
+fog_depth_begin = 28.0
+fog_depth_end = 170.0
+fog_depth_curve = 0.85
+fog_aerial_perspective = 0.0
+fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.07
-adjustment_saturation = 1.08"""
+adjustment_contrast = 1.1
+adjustment_saturation = 1.05"""
 
 root = f"""[node name="Breakwater" type="Node3D"]
 script = ExtResource("20_level")
@@ -363,18 +407,20 @@ environment = SubResource("Env")
 [node name="LightmapGI" type="LightmapGI" parent="."]
 quality = 2
 bounces = 4
-texel_scale = 2.0
+bounce_indirect_energy = 1.7
+texel_scale = 1.5
 environment_mode = 1
 max_texture_size = 4096
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3({f(SUN_PITCH)}, 0, 0)
-light_color = Color(1, 0.95, 0.86, 1)
-light_energy = 2.1
-light_indirect_energy = 1.9
+light_color = Color(1, 0.99, 0.97, 1)
+light_energy = 0.7
+light_indirect_energy = 1.5
 shadow_enabled = true
-shadow_blur = 1.2
-directional_shadow_max_distance = 75.0"""
+shadow_blur = 2.5
+directional_shadow_mode = 1
+directional_shadow_max_distance = 60.0"""
 
 if "--keep-bake" in sys.argv:
     # The lights as the baked scene has them, against the ones about to be written.
@@ -391,5 +437,5 @@ if "--keep-bake" in sys.argv:
 text = "\n\n".join(["[gd_scene format=3]", "\n".join(ext), "\n\n".join(subs), env, root, *nodes]) + "\n"
 out.write_text(text)
 print(f"wrote {out} ({len(nodes)} nodes, {len(L.COLLIDERS)} collision shapes, {len(L.PROPS)} props; "
-      f"of {len(L.spawn_points())} spawns, {HIDDEN[0]} hide from our own high ground and {HIDDEN[1]} from an "
+      f"of {len(L.spawn_points())} spawns a side, {HIDDEN[0]} hide from our own high ground and {HIDDEN[1]} from an "
       f"enemy inside our half)")

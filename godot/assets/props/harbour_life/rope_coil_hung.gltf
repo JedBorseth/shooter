@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "d2780d79cd951ca0f2965dc2510ef99b"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "rope_coil_hung"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "rope_coil_hung",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 129,
+   "type": "VEC3",
+   "min": [
+    -0.028529999777674675,
+    -0.02971000038087368,
+    -0.00418000016361475
+   ],
+   "max": [
+    0.028529999777674675,
+    0.04098000004887581,
+    0.1643799990415573
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 129,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 129,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 330,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 4534,
+   "type": "VEC3",
+   "min": [
+    -0.17016999423503876,
+    -0.7418400049209595,
+    0.0022299999836832285
+   ],
+   "max": [
+    0.1702899932861328,
+    0.03386000171303749,
+    0.1477700024843216
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 4534,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 4534,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 4534,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 13218,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 1548,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1548,
+   "byteLength": 1548,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3096,
+   "byteLength": 1032,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 4128,
+   "byteLength": 660,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 4788,
+   "byteLength": 54408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 59196,
+   "byteLength": 54408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 113604,
+   "byteLength": 36272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 149876,
+   "byteLength": 54408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 204284,
+   "byteLength": 26436,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "rope_coil_hung.bin",
+   "byteLength": 230720
+  }
+ ]
+}

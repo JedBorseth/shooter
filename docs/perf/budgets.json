@@ -8,7 +8,7 @@
   "maps": {
     "breakwater": {
       "medium": 6.9,
-      "reason": "Over budget: Medium's own passes (glow, SMAA, fog, sun shadows) are the rest, and the art pass awaits approval (docs/performance.md)"
+      "reason": "Set for the map before the December 2026 rewrite. The rewritten map in the rain is unmeasured on this card and estimated at 8.3 ms (docs/performance.md)"
     }
   }
 }

@@ -1,0 +1,182 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "7882a90038ac3e92902014ea8021fe9a"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "curtains_pair"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "curtains_pair",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 558,
+   "type": "VEC3",
+   "min": [
+    -0.8649700284004211,
+    -0.024000000208616257,
+    0.0
+   ],
+   "max": [
+    0.8649700284004211,
+    0.024000000208616257,
+    0.09600000083446503
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 558,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 558,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 1356,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 1121,
+   "type": "VEC3",
+   "min": [
+    -0.7900000214576721,
+    -1.4199899435043335,
+    0.03376000002026558
+   ],
+   "max": [
+    0.7900000214576721,
+    0.012000000104308128,
+    0.1162400022149086
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1121,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 1121,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 5184,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 6696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 6696,
+   "byteLength": 6696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 13392,
+   "byteLength": 4464,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 17856,
+   "byteLength": 2712,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20568,
+   "byteLength": 13452,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 34020,
+   "byteLength": 13452,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 47472,
+   "byteLength": 8968,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 56440,
+   "byteLength": 10368,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  },
+  {
+   "name": "life_b_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "curtains_pair.bin",
+   "byteLength": 66808
+  }
+ ]
+}

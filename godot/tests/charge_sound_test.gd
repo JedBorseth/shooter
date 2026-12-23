@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless test of where Search and Destroy's charge explosion is heard
 ## from (`snd_view.gd`): a charge going off inside a room (an indoor reverb
-## zone, like Breakwater's pump house) plays the indoor explosion,
+## zone, like Breakwater's ice house) plays the indoor explosion,
 ## the blast through a real room; outdoors (site B on the quay), or in an
 ## outdoor reflection zone, the outdoor one. Zones pick as the rest of the
 ## sound does: the smallest zone around the point, and only an enclosed one.

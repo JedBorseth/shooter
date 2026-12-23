@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "48390ae95f6a8643b742a04bcfb038a0"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "chart_table"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "chart_table",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1967,
+   "type": "VEC3",
+   "min": [
+    -0.6877999901771545,
+    0.0,
+    -0.42500001192092896
+   ],
+   "max": [
+    0.675000011920929,
+    0.9493700265884399,
+    0.460999995470047
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1967,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1967,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3567,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 23604,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 23604,
+   "byteLength": 23604,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 47208,
+   "byteLength": 15736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 62944,
+   "byteLength": 7134,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "chart_table.bin",
+   "byteLength": 70078
+  }
+ ]
+}

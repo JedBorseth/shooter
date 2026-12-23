@@ -11,6 +11,8 @@ extends SceneTree
 ##   PROFILE_MAP     a map of tests/benchmark.gd (testing or breakwater;
 ##                   default breakwater).
 ##   PROFILE_VIEW    index of the benchmark viewpoint (default: the first).
+##   PROFILE_AT      "x,y,z,yaw,pitch" (feet, degrees): this view instead of a
+##                   benchmark viewpoint.
 ##   PROFILE_PRESET  low, medium, or high (default medium).
 ##   PROFILE_FRAMES  frames measured per round (default 90).
 ##   PROFILE_ROUNDS  rounds per variant, each beside its own full-frame
@@ -73,6 +75,9 @@ func _run() -> void:
 	_player = scene.get_node("Player") as FpsPlayer
 	var views: Array = spec["views"]
 	_view = views[clampi(int(_env_or("PROFILE_VIEW", "0")), 0, views.size() - 1)]
+	var at := OS.get_environment("PROFILE_AT").split_floats(",", false)
+	if at.size() == 5:
+		_view = [Vector3(at[0], at[1], at[2]), at[3], at[4]]
 	for node: Node in scene.find_children("*", "WorldEnvironment", true, false):
 		_env = (node as WorldEnvironment).environment
 	for node: Node in scene.find_children("*", "DirectionalLight3D", true, false):
@@ -130,6 +135,9 @@ func _run() -> void:
 		["world surfaces without detail", _world_detail.bind(0)],
 		["world surfaces with detail", _world_detail.bind(1)],
 		["world surfaces dry", _world_dry],
+		["no falling rain", _no_rain.bind(scene, false)],
+		["no drops on the lens", _no_lens_drops],
+		["no rain at all", _no_rain.bind(scene, true)],
 		["no lens dirt", _env_set.bind(&"glow_map_strength", 0.0)],
 		["glow without its two widest levels", _glow_wide_off],
 		[
@@ -372,10 +380,38 @@ func _world_detail(level: int) -> Variant:
 
 
 func _world_dry() -> Variant:
-	if not GraphicsQuality.world_wet():
+	var was := GraphicsQuality.world_wet()
+	if was == 0:
 		return null
-	GraphicsQuality.set_world_wet(false)
-	return func() -> void: GraphicsQuality.set_world_wet(true)
+	GraphicsQuality.set_world_wet(0)
+	return func() -> void: GraphicsQuality.set_world_wet(was)
+
+
+## The falling rain, splashes, drips, and standing water; with `all`, the wet
+## surfaces and the drops on the lens too.
+func _no_rain(scene: Node, all: bool) -> Variant:
+	var rain := scene.get_node_or_null("Rain") as Node3D
+	if rain == null:
+		return null
+	rain.hide()
+	if not all:
+		return rain.show
+	var dry: Variant = _world_dry()
+	var clear: Variant = _no_lens_drops()
+	return func() -> void:
+		rain.show()
+		for undo: Variant in [dry, clear]:
+			if undo != null:
+				(undo as Callable).call()
+
+
+func _no_lens_drops() -> Variant:
+	var drops := root.get_tree().get_first_node_in_group(&"lens").get_node_or_null("Drops")
+	if drops == null or not (drops as CanvasItem).visible:
+		return null
+	# Clear, it is culled, and with it the copy of the screen it reads.
+	drops.modulate.a = 0.0
+	return func() -> void: drops.modulate.a = 1.0
 
 
 func _glow_wide_off() -> Variant:

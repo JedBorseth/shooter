@@ -1,0 +1,182 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "21517db946727d6354c61e19e1ba99be"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "oilskin_coats"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "oilskin_coats",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1462,
+   "type": "VEC3",
+   "min": [
+    -0.6600000262260437,
+    -0.054999999701976776,
+    0.0
+   ],
+   "max": [
+    0.6600000262260437,
+    0.07625000178813934,
+    0.09907999634742737
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1462,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1462,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3036,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 2649,
+   "type": "VEC3",
+   "min": [
+    -0.8366900086402893,
+    -1.0363500118255615,
+    0.03500000014901161
+   ],
+   "max": [
+    0.8081499934196472,
+    0.012000000104308128,
+    0.24765999615192413
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 2649,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 2649,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 13392,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 17544,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 17544,
+   "byteLength": 17544,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 35088,
+   "byteLength": 11696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 46784,
+   "byteLength": 6072,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 52856,
+   "byteLength": 31788,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 84644,
+   "byteLength": 31788,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 116432,
+   "byteLength": 21192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 137624,
+   "byteLength": 26784,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  },
+  {
+   "name": "life_a_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "oilskin_coats.bin",
+   "byteLength": 164408
+  }
+ ]
+}

@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "9208e56fd24916710b88b86c79e8d7a6"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "bucket_mop"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "bucket_mop",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1092,
+   "type": "VEC3",
+   "min": [
+    -0.2258400022983551,
+    0.0,
+    -0.1750900000333786
+   ],
+   "max": [
+    0.15283000469207764,
+    1.3603999614715576,
+    0.1765100061893463
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1092,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1092,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2580,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 554,
+   "type": "VEC3",
+   "min": [
+    -0.020640000700950623,
+    0.022749999538064003,
+    -0.08154000341892242
+   ],
+   "max": [
+    0.10651999711990356,
+    0.1455100029706955,
+    0.052629999816417694
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 554,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 554,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 554,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 1296,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 13104,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 13104,
+   "byteLength": 13104,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 26208,
+   "byteLength": 8736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 34944,
+   "byteLength": 5160,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 40104,
+   "byteLength": 6648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 46752,
+   "byteLength": 6648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 53400,
+   "byteLength": 4432,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 57832,
+   "byteLength": 6648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 64480,
+   "byteLength": 2592,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_b"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "bucket_mop.bin",
+   "byteLength": 67072
+  }
+ ]
+}

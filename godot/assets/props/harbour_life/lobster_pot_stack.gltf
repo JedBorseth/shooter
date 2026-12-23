@@ -1,0 +1,291 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "b1cbf8f55d9f162bb2685768f605c979"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "lobster_pot_stack"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "lobster_pot_stack",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 10,
+      "NORMAL": 11,
+      "TEXCOORD_0": 12,
+      "COLOR_0": 13
+     },
+     "indices": 14,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4808,
+   "type": "VEC3",
+   "min": [
+    -0.3607200086116791,
+    0.0,
+    -0.7465599775314331
+   ],
+   "max": [
+    0.9719399809837341,
+    0.8493800163269043,
+    0.23836000263690948
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4808,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4808,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 4808,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 9984,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 1020,
+   "type": "VEC3",
+   "min": [
+    -0.33076000213623047,
+    0.04500000178813934,
+    -0.7396600246429443
+   ],
+   "max": [
+    0.9647300243377686,
+    0.7850300073623657,
+    0.23191000521183014
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 1020,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 1020,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 1020,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 4704,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 3204,
+   "type": "VEC3",
+   "min": [
+    -0.3030399978160858,
+    0.002219999907538295,
+    -0.7311199903488159
+   ],
+   "max": [
+    0.9506800174713135,
+    0.8383600115776062,
+    0.6055099964141846
+   ]
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 3204,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 3204,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5126,
+   "count": 3204,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 14,
+   "componentType": 5123,
+   "count": 8028,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 57696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 57696,
+   "byteLength": 57696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 115392,
+   "byteLength": 38464,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 153856,
+   "byteLength": 57696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 211552,
+   "byteLength": 19968,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 231520,
+   "byteLength": 12240,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 243760,
+   "byteLength": 12240,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 256000,
+   "byteLength": 8160,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 264160,
+   "byteLength": 12240,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 276400,
+   "byteLength": 9408,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 285808,
+   "byteLength": 38448,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 324256,
+   "byteLength": 38448,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 362704,
+   "byteLength": 25632,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 388336,
+   "byteLength": 38448,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 426784,
+   "byteLength": 16056,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_a"
+  },
+  {
+   "name": "net"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "lobster_pot_stack.bin",
+   "byteLength": 442840
+  }
+ ]
+}

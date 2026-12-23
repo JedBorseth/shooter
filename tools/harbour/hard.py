@@ -1,0 +1,264 @@
+"""The hard round the dock: containers stacked two high in alleys, the dock
+crane that lands them, and what is waiting to be moved.
+
+The stacks close the long views across the middle. From the lanes you see
+steel, a gap, and the trawler over the top; you have to choose an alley. One
+container is open at both ends, a run-through beside flag B.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+
+from .containers import HEIGHT, Local, container
+from .plan import COLLIDERS, DOCK, PARTS, PI, STREET, TRAWLER, blocker, clip, deco, oriented, place, shaded, solid, text, tube
+from .terrain import _dirt, _noise, bays
+
+CRANE_X = (-8.8, 10.4)  # its rails, either side of the dock
+CRANE_Z = (-5.1, 1.7)  # its legs
+RAILS = {-8.8: (-7.0, 9.6), 10.4: (-10.5, 3.2)}  # the west one runs into the rock, the east one stops at the terrace
+GIRDER_Z = (-3.2, -0.8)
+GIRDER_Y = 11.4
+
+
+def beam(a, b, w, h, look, detail=False):
+    """A box-section beam from a to b, `w` wide (level) and `h` deep."""
+    d = [q - p for p, q in zip(a, b)]
+    n = math.hypot(*d)
+    d = [c / n for c in d]
+    side = (d[2], 0.0, -d[0]) if abs(d[1]) < 0.98 else (1.0, 0.0, 0.0)
+    m = math.hypot(*side)
+    side = [c / m for c in side]
+    up = (d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0])
+    pts = [tuple(e[i] + side[i] * s * w / 2 + up[i] * t * h / 2 for i in range(3)) for e in (a, b) for s in (-1, 1) for t in (-1, 1)]
+    PARTS.append({"kind": "hull", "look": look, "points": pts, **({"detail": True} if detail else {})})
+
+
+def crane():
+    look = "steel_painted_yellow"
+    for sx, x in zip((-1, 1), CRANE_X):
+        r0, r1 = RAILS[x]
+        # Rails let into the hard, with their check rail and the tar round them.
+        deco(x - 0.2, x + 0.2, STREET, 0.006, r0, r1, "asphalt_worn", faces="top")
+        deco(x - 0.035, x + 0.035, STREET, 0.022, r0, r1, "rust_heavy")
+        deco(x - sx * 0.13 - 0.02, x - sx * 0.13 + 0.02, STREET, 0.016, r0, r1, "rust_heavy")
+        for z in (r1, r0) if sx > 0 else (r1,):  # buffer stops
+            solid(x - 0.28, x + 0.28, STREET, 0.7, z - 0.15, z + 0.15, "steel_painted_dark", "metal")
+            deco(x - 0.32, x + 0.32, 0.42, 0.66, z - 0.22, z + 0.22, "timber_tarred")
+        for z, gz in zip(CRANE_Z, GIRDER_Z):
+            # A two-wheel bogie, its motor and guard, and the leg.
+            solid(x - 0.24, x + 0.24, 0.24, 0.86, z - 0.85, z + 0.85, look, "metal")
+            for dz in (-0.52, 0.52):
+                tube([(x - 0.13, 0.26, z + dz), (x + 0.13, 0.26, z + dz)], 0.25, "steel_painted_dark", sides=16)
+                tube([(x - 0.28, 0.26, z + dz), (x + 0.28, 0.26, z + dz)], 0.09, "rust_heavy", sides=10)
+            deco(x + sx * 0.24, x + sx * 0.52, 0.42, 0.74, z - 0.3, z + 0.3, "steel_painted_dark")
+            oriented(x, z, 0.3, 0.9, 0.0, STREET, 0.9, surface="metal")
+            top = (x, GIRDER_Y - 0.5, gz)
+            beam((x, 0.86, z), top, 0.46, 0.5, look)
+            oriented(x, z + (gz - z) * 0.1, 0.26, 0.42, 0.0, 0.86, 2.6, surface="metal")
+            # Gussets, stiffeners and the black-and-yellow base.
+            for t in (0.16, 0.36, 0.56, 0.76):
+                y = 0.86 + (GIRDER_Y - 1.36) * t
+                zz = z + (gz - z) * t
+                deco(x - 0.26, x + 0.26, y - 0.05, y + 0.05, zz - 0.29, zz + 0.29, look, detail=True)
+            for k in range(3):
+                y = 1.0 + k * 0.34
+                zz = z + (gz - z) * (y - 0.86) / (GIRDER_Y - 1.36)
+                deco(x - 0.245, x + 0.245, y, y + 0.17, zz - 0.27, zz + 0.27, "paint_black", detail=True)
+        # The tie between the legs, clear of heads and of the east ramp, and the bracing above it.
+        lo, hi = CRANE_Z
+        at = lambda y, i: CRANE_Z[i] + (GIRDER_Z[i] - CRANE_Z[i]) * (y - 0.86) / (GIRDER_Y - 1.36)  # noqa: E731
+        beam((x, 3.5, at(3.5, 0)), (x, 3.5, at(3.5, 1)), 0.36, 0.42, look)
+        beam((x, 7.3, at(7.3, 0)), (x, 7.3, at(7.3, 1)), 0.24, 0.28, look)
+        beam((x, 3.6, at(3.6, 0)), (x, 7.2, at(7.2, 1)), 0.14, 0.14, look)
+        beam((x, 3.6, at(3.6, 1)), (x, 7.2, at(7.2, 0)), 0.14, 0.14, look)
+        beam((x, GIRDER_Y - 0.3, GIRDER_Z[0] - 0.5), (x, GIRDER_Y - 0.3, GIRDER_Z[1] + 0.5), 0.5, 0.5, look)
+    # Box girders, their diaphragms, and a rail on top of each for the crab.
+    x0, x1 = CRANE_X[0] - 1.7, CRANE_X[1] + 1.7
+    for z in GIRDER_Z:
+        beam((x0, GIRDER_Y + 0.4, z), (x1, GIRDER_Y + 0.4, z), 0.42, 0.95, look)
+        deco(x0, x1, GIRDER_Y + 0.86, GIRDER_Y + 0.9, z - 0.3, z + 0.3, look)
+        deco(x0, x1, GIRDER_Y - 0.1, GIRDER_Y - 0.06, z - 0.3, z + 0.3, look)
+        deco(x0, x1, GIRDER_Y + 0.9, GIRDER_Y + 0.96, z - 0.03, z + 0.03, "rust_heavy")
+        for k in range(13):
+            xx = x0 + 0.4 + k * (x1 - x0 - 0.8) / 12
+            deco(xx - 0.02, xx + 0.02, GIRDER_Y - 0.08, GIRDER_Y + 0.88, z - 0.28, z + 0.28, look, detail=True)
+    for x in (x0 + 0.1, x1 - 0.1):
+        deco(x - 0.12, x + 0.12, GIRDER_Y - 0.05, GIRDER_Y + 0.8, GIRDER_Z[0], GIRDER_Z[1], look)
+    # The walkway along the south girder, its rail, and the ladder up the east leg.
+    wz = GIRDER_Z[1] + 0.75
+    deco(x0, x1, GIRDER_Y + 0.82, GIRDER_Y + 0.87, GIRDER_Z[1] + 0.3, wz + 0.1, "steel_galv")
+    for y in (0.45, 0.9):
+        tube([(x0, GIRDER_Y + 0.87 + y, wz + 0.08), (x1, GIRDER_Y + 0.87 + y, wz + 0.08)], 0.02, "steel_galv", sides=6)
+    for k in range(12):
+        xx = x0 + k * (x1 - x0) / 11
+        tube([(xx, GIRDER_Y + 0.85, wz + 0.08), (xx, GIRDER_Y + 1.77, wz + 0.08)], 0.02, "steel_galv", sides=5)
+    lx = CRANE_X[1] + 0.36
+    foot, head = (CRANE_Z[1] - 0.35, 2.2), (GIRDER_Z[1] + 0.35, GIRDER_Y + 0.9)
+    for s in (-0.2, 0.2):
+        tube([(lx, foot[1], foot[0] + s), (lx, head[1], head[0] + s)], 0.022, "steel_galv", sides=5)
+    for k in range(int((head[1] - foot[1]) / 0.3)):
+        t = k * 0.3 / (head[1] - foot[1])
+        zz = foot[0] + (head[0] - foot[0]) * t
+        tube([(lx, foot[1] + k * 0.3, zz - 0.2), (lx, foot[1] + k * 0.3, zz + 0.2)], 0.013, "steel_galv", sides=4)
+    # The driver's cab, slung under the girders by the west legs.
+    cx, cz = CRANE_X[1] - 2.3, GIRDER_Z[1] + 1.15
+    deco(cx - 1.0, cx + 1.0, GIRDER_Y - 2.25, GIRDER_Y - 2.15, cz - 0.85, cz + 0.85, look)
+    deco(cx - 1.0, cx + 1.0, GIRDER_Y - 0.2, GIRDER_Y - 0.1, cz - 0.9, cz + 0.9, look)
+    deco(cx - 1.0, cx + 1.0, GIRDER_Y - 2.15, GIRDER_Y - 1.35, cz - 0.85, cz + 0.85, look)
+    deco(cx - 0.96, cx + 0.96, GIRDER_Y - 1.35, GIRDER_Y - 0.2, cz - 0.81, cz + 0.81, "glass_tint")
+    for px in (-1.0, 0.0, 0.94):
+        for pz in (-0.85, 0.79):
+            deco(cx + px, cx + px + 0.06, GIRDER_Y - 1.4, GIRDER_Y - 0.15, cz + pz, cz + pz + 0.06, look)
+    # The company's board on the south girder.
+    text("BREAKWATER DOCK CO.", 1.6, GIRDER_Y + 0.2, GIRDER_Z[1] + 0.305, 0.0, 0.5, "paint_black", depth=0.01)
+    text("SWL 32 T", -7.0, GIRDER_Y + 0.24, GIRDER_Z[1] + 0.305, 0.0, 0.34, "paint_black", depth=0.01)
+    text("BREAKWATER DOCK CO.", -1.6, GIRDER_Y + 0.2, GIRDER_Z[0] - 0.305, PI, 0.5, "paint_black", depth=0.01)
+    # The crab, its ropes and spreader, and the container left on the hook.
+    hx, hz = -3.4, (GIRDER_Z[0] + GIRDER_Z[1]) / 2
+    deco(hx - 1.1, hx + 1.1, GIRDER_Y + 0.96, GIRDER_Y + 1.2, GIRDER_Z[0] - 0.2, GIRDER_Z[1] + 0.2, "steel_painted_dark")
+    tube([(hx - 0.7, GIRDER_Y + 1.55, hz), (hx + 0.7, GIRDER_Y + 1.55, hz)], 0.32, "rust_heavy", sides=16)
+    deco(hx + 0.75, hx + 1.05, GIRDER_Y + 1.2, GIRDER_Y + 1.95, hz - 0.4, hz + 0.4, "paint_grey")
+    yaw, low = PI / 2 - 0.5, 7.1
+    top = low + HEIGHT
+    loc = Local(hx, 0.0, hz, yaw)
+    loc.box(-0.16, 0.16, top + 0.55, top + 0.83, -2.2, 2.2, look)
+    for z in (-2.1, 2.1):
+        loc.box(-1.2, 1.2, top + 0.6, top + 0.78, z - 0.09, z + 0.09, look)
+        for x in (-1.15, 1.15):
+            tube([loc((x, top + 0.6, z)), loc((x, top - 0.05, z * 1.42))], 0.016, "steel_galv", sides=5)
+            tube([loc((x * 0.3, GIRDER_Y + 1.25, z * 0.2)), loc((x * 0.2, top + 0.83, z * 0.25))], 0.014, "paint_black", sides=5)
+    container(hx, hz, yaw, "paint_orange", base=low, doors="ajar", mark="NORDHAV", number="NHVU 418 220 6", seed=9, collide=False)
+
+
+def stacks():
+    # West of the dock, along the trawler's flank: a long one, half of another on it.
+    container(-11.1, -1.1, 0.05, "paint_blue", mark="PELAGIC", number="PLGU 203 871 4", seed=1)
+    container(-11.2, 0.35, PI - 0.05, "paint_oxide", base=HEIGHT, mark="CORMORANT", number="CMRU 771 056 0", seed=2, length=2.99)
+    # East, under the harbour office: set down in a hurry, a corner over the dock's edge, clear of the cold store's door.
+    container(9.7, -12.2, PI / 2, "paint_green", mark="GREYLAG", number="GLGU 118 402 9", seed=3)
+    container(10.35, -12.1, PI / 2 + PI, "paint_grey", base=HEIGHT, doors="ajar", mark="NORDHAV", number="NHVU 350 917 2", seed=4, text_look="paint_navy")
+    # South: flag B's alley. The west one shut with one across it; the east one a run-through.
+    container(-5.15, 5.25, -PI / 2, "paint_oxide", mark="TERN & CO", number="TRNU 640 233 8", seed=5)
+    container(-6.6, 5.35, 0.02, "paint_teal", base=HEIGHT, doors="ajar", mark="PELAGIC", number="PLGU 209 114 7", seed=6)
+    container(4.05, 5.45, PI / 2, "paint_orange", doors="open", through=True, mark="NORDHAV", number="NHVU 402 775 1", seed=7)
+    container(5.0, 5.4, PI / 2 + 0.05, "paint_blue", base=HEIGHT, mark="PELAGIC", number="PLGU 211 630 2", seed=8)
+    # A small one on the terrace.
+    container(12.0, 8.35, PI / 2 + 0.04, "paint_cream", base=TERRACE, mark="GREYLAG", number="GLGU 550 018 3", seed=10, length=2.99, text_look="paint_navy")
+
+
+TERRACE = 1.2
+TERRACE_RECT = (8.6, 14.0, 3.5, 9.7)
+
+
+def terrace():
+    """The loading terrace east of the dock: a cast retaining wall on old
+    granite, a ramp up from Freight Lane, a broken-down edge in the west."""
+    x0, x1, z0, z1 = TERRACE_RECT
+    clip(x0, x1, STREET, TERRACE, z0, z1, "concrete")
+    bays((x0 + 0.35, x1, z0 + 0.35, z1 - 0.35), "quay_concrete", size=2.6, y=TERRACE)
+    rng = random.Random(5)
+    for axis, a0, a1, face, out in (("x", x0, 12.1, z0, -1), ("z", z0, z1, x0, -1), ("x", x0, x1, z1, 1)):
+        n = max(1, round((a1 - a0) / 1.9))
+        for i in range(n):
+            if axis == "z" and i == 2:
+                continue  # where it gave way
+            u0, u1 = a0 + (a1 - a0) * i / n + 0.008, a0 + (a1 - a0) * (i + 1) / n - 0.008
+            d = rng.uniform(-0.012, 0.012)
+            lo, hi = (0.0, 0.34)
+            t0, t1 = (face + d, face + hi) if out < 0 else (face - hi, face - d)
+            w = (u0, u1, 0.3, TERRACE - 0.22, t0, t1) if axis == "x" else (t0, t1, 0.3, TERRACE - 0.22, u0, u1)
+            deco(*w, "concrete_wall", bevel=0.02)
+            f0, f1 = (face - 0.1, face + 0.3) if out < 0 else (face - 0.3, face + 0.1)
+            w = (u0, u1, STREET - 0.1, 0.32, f0, f1) if axis == "x" else (f0, f1, STREET - 0.1, 0.32, u0, u1)
+            deco(*w, "kerb_stone", bevel=0.03)
+            c0, c1 = (face - 0.05, face + 0.36) if out < 0 else (face - 0.36, face + 0.05)
+            top = TERRACE + rng.uniform(-0.004, 0.01)
+            w = (u0, u1, TERRACE - 0.23, top, c0, c1) if axis == "x" else (c0, c1, TERRACE - 0.23, top, u0, u1)
+            deco(*w, "kerb_stone", bevel=0.03)
+    # Its west wall gave way by the small container: a slope of rubble down to flag B.
+    slope = [(x0 + 0.3, 6.9, TERRACE), (x0 + 0.3, 9.2, TERRACE), (6.7, 9.0, STREET), (6.5, 7.3, STREET)]
+    COLLIDERS.append(("convex", "dirt", [(x, y, z) for x, z, h in slope for y in {h, STREET}]))
+    n, verts = 14, []
+    for i in range(n + 1):
+        for j in range(n + 1):
+            u, v = i / n, j / n
+            x = (x0 + 0.3) * (1 - u) + (6.6 - 0.1 * (1 - v)) * u
+            z = (6.7 + 2.7 * v) * (1 - u) + (7.1 + 2.1 * v) * u
+            y = TERRACE * (1 - u) - 0.25 * max(0.0, abs(v - 0.5) * 2 - 0.7) / 0.3 * (1 - u)
+            verts.append((x, y + 0.02 + (_noise(x * 2.6, z * 2.6, 41.0) - 0.45) * 0.12 * min(1.0, 5 * u, 6 * (1 - u)), z))
+    faces = [(i * (n + 1) + j, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j + 1, (i + 1) * (n + 1) + j) for i in range(n) for j in range(n)]
+    shaded("rock_rubble", verts, faces, [_dirt(x, z) for x, _, z in verts], (0, 1, 0), False)
+    PARTS[-1]["smooth"] = True
+    # Up from the lane.
+    for a0, a1, za, zb in ((12.1, 14.0, 0.2, z0),):
+        COLLIDERS.append(("convex", "concrete", [(x, y, z) for x in (a0, a1) for z, y in ((za, STREET), (zb, TERRACE), (zb, STREET))]))
+        n = 8
+        verts = [(x, STREET + 0.004 + TERRACE * i / n, za + (zb - za) * i / n) for x in (a0, a1) for i in range(n + 1)]
+        shaded("quay_concrete", verts, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], [_dirt(x, z) for x, _, z in verts], (0, 1, 0), False)
+        for x, w in ((a0, 0.16), (a1, -0.16)):
+            PARTS.append({"kind": "hull", "look": "kerb_stone", "points": [
+                (xx, y, z) for xx in (x - 0.02 * (1 if w > 0 else -1), x + w)
+                for z, y in ((za, STREET - 0.05), (za, STREET + 0.07), (zb, TERRACE + 0.07), (zb, STREET - 0.05))]})
+
+
+def gangplank(a, b, width=1.2, rail=None):
+    """Scaffold boards on two poles from a to b (their top, in the middle), a
+    batten underfoot every pace, and a rope on `rail`'s side (-1 or 1)."""
+    d = [q - p for p, q in zip(a, b)]
+    flat = math.hypot(d[0], d[2])
+    n = math.hypot(flat, d[1])
+    f, s = [c / n for c in d], (d[2] / flat, 0.0, -d[0] / flat)
+
+    def at(t, u, h):
+        return tuple(a[i] + f[i] * t + s[i] * u + (h if i == 1 else 0.0) for i in range(3))
+
+    def bar(t0, t1, u0, u1, h0, h1, look, detail=False):
+        PARTS.append({"kind": "hull", "look": look, "points": [at(t, u, h) for t in (t0, t1) for u in (u0, u1) for h in (h0, h1)],
+                      **({"detail": True} if detail else {})})
+
+    rng = random.Random(round(a[0] * 31 + b[2] * 17))
+    COLLIDERS.append(("convex", "wood", [at(t, u, h) for t in (0, n) for u in (-width / 2, width / 2) for h in (-0.12, 0.0)]))
+    k = round(width / 0.24)
+    for i in range(k):
+        u0, u1 = -width / 2 + width * i / k, -width / 2 + width * (i + 1) / k
+        joint = n * rng.uniform(0.35, 0.65)
+        for t0, t1 in ((rng.uniform(-0.25, 0.0), joint), (joint + 0.01, n + rng.uniform(0.0, 0.25))):
+            sag = rng.uniform(-0.012, 0.0)
+            bar(t0, t1, u0 + 0.004, u1 - 0.004, -0.045 + sag, sag, "timber_weathered")
+    t = 0.4
+    while t < n - 0.2:
+        bar(t, t + 0.045, -width / 2 + 0.06, width / 2 - 0.06, 0.0, 0.022, "timber_tarred", True)
+        t += 0.42
+    for u in (-width / 2 + 0.15, width / 2 - 0.15):
+        tube([at(-0.2, u, -0.11), at(n + 0.15, u, -0.11)], 0.055, "steel_galv", sides=10)
+    if rail:
+        u = rail * (width / 2 + 0.03)
+        m = max(2, round(n / 1.7))
+        tops = []
+        for i in range(m + 1):
+            q = 0.1 + (n - 0.2) * i / m
+            tube([at(q, u, -0.2), at(q, u + rail * 0.03, 1.0)], 0.024, "steel_galv", sides=8)
+            tops.append(at(q, u + rail * 0.03, 0.96))
+        for h in (0.0, -0.45):
+            line = []
+            for p, q in zip(tops, tops[1:]):
+                line += [tuple(p[i] + (q[i] - p[i]) * t + ((h - 0.16 * t * (1 - t) * 4) if i == 1 else 0.0) for i in range(3)) for t in (0.0, 0.25, 0.5, 0.75)]
+            line.append((tops[-1][0], tops[-1][1] + h, tops[-1][2]))
+            tube(line, 0.013, "timber_weathered", sides=6)
+
+
+def build():
+    crane()
+    stacks()
+    terrace()
+    gangplank((-6.3, 2.3, -10.4), (-2.5, TRAWLER + 0.02, -10.3), rail=-1)
+    gangplank((8.8, TERRACE + 0.05, 4.35), (2.75, TRAWLER + 0.02, 0.85), rail=1)
+    blocker(11.2, 13.9, STREET, 2.4, -10.7, -4.4, surface="wood")  # a yacht laid up on her cradle
+    place("yacht_cradle", 12.55, STREET, -7.55, PI / 2)
+    # The biggest of the rocks and lumps of wall dressed on the slope (dressing_hard.tscn).
+    blocker(-9.2, -6.9, STREET, 1.95, -12.8, -11.5, surface="concrete")
+    blocker(-5.6, -4.4, DOCK, -0.2, -7.8, -6.6, surface="concrete")
+    blocker(-5.0, -4.2, DOCK, -0.4, -10.6, -9.3, surface="concrete")
+    blocker(-14.6, -13.2, STREET, 1.1, -13.4, -11.8, surface="wood")  # crab pots by the ice passage

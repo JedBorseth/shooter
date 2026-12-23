@@ -39,13 +39,11 @@ const MAPS := {
 		"res://scenes/breakwater.tscn",
 		[
 			["yard", Vector3(-37, 0.05, 3), -PI / 2, -0.02],
-			["road", Vector3(-16, 0.05, 2), -PI / 2 + 0.2, 0.05],
-			["deck", Vector3(-4.89, 3.65, 3.49), -0.95, -0.05],
-			["shade", Vector3(-30, 0.05, 1), -PI / 2, -0.05],
-			["control_upper", Vector3(-27, 3.85, -6), PI, -0.05],
-			# Clear of the mess table at (-26.5, -7.4): standing in it put a
-			# chair back across the bottom of the aimed view.
-			["control_ground", Vector3(-30.2, 0.2, -8.6), PI, -0.05],
+			["hard", Vector3(-12, 0.05, 8), -PI / 2 + 0.96, -0.05],
+			["deck", Vector3(0, 2.45, -8), PI, -0.05],
+			["shade", Vector3(-34, 0.05, -5), -PI / 2, -0.05],
+			["office_upper", Vector3(-3, 3.85, -20), PI, -0.05],
+			["office_ground", Vector3(4, 0.2, -20), PI / 2, -0.05],
 		],
 	],
 }

@@ -17,7 +17,7 @@ const MAPS := {
 	"breakwater":
 	{
 		"name": "Breakwater",
-		"place": "Coastal fuel terminal",
+		"place": "Bombed fishing harbour",
 		"scene": "res://scenes/breakwater.tscn",
 		"picture": "res://assets/ui/maps/breakwater.jpg",
 	},

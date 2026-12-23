@@ -24,7 +24,8 @@ this project's.
 
 In Hardpoint and Domination a team respawns in one **area** of the map at a
 time (`spawn_area::Director` in `rust/sim/src/spawn_area.rs`). Breakwater has
-three on each side: the gate, the quay corner, and the tank farm's corner.
+three on each side: the forecourt or gate, the quay corner, and the end of
+Harbour Street.
 What a player has to know:
 
 1. **Your spawn follows the objective.** When a hill goes live, both teams get

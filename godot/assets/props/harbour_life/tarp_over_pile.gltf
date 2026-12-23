@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "86ad5b3fd954d3ce6b3cbab18438dc8e"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "tarp_over_pile"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "tarp_over_pile",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6,
+      "COLOR_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2400,
+   "type": "VEC3",
+   "min": [
+    -1.7391599416732788,
+    -0.02524000033736229,
+    -1.0617400407791138
+   ],
+   "max": [
+    1.633430004119873,
+    0.9987999796867371,
+    1.0582499504089355
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2400,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2400,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 9843,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 902,
+   "type": "VEC3",
+   "min": [
+    -0.7269499897956848,
+    0.0033400000538676977,
+    -1.2501800060272217
+   ],
+   "max": [
+    0.43762001395225525,
+    0.9879599809646606,
+    1.25068998336792
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 902,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 902,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 902,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 2616,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 28800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 28800,
+   "byteLength": 28800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 57600,
+   "byteLength": 19200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 76800,
+   "byteLength": 19686,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96488,
+   "byteLength": 10824,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 107312,
+   "byteLength": 10824,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 118136,
+   "byteLength": 7216,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 125352,
+   "byteLength": 10824,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 136176,
+   "byteLength": 5232,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "life_c"
+  },
+  {
+   "name": "rope"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "tarp_over_pile.bin",
+   "byteLength": 141408
+  }
+ ]
+}
