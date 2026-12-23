@@ -11,8 +11,8 @@ the import script (godot/tools/saffron_import.gd) sets on it.
 A chart is a run of faces of one piece, connected by shared vertices, that all
 look roughly along the chart's largest face; it is laid on that face's plane
 at a fixed number of texels a metre. Charts are packed in shelves, largest
-first, with a gutter between them. Edges sit on texel centres, so filtering
-never reaches past a chart's own texels.
+first, with a gutter between them. Edges sit a hair inside texel centres
+(`INSET`), so filtering never reaches past a chart's own texels.
 
 No dependencies: the tests run it in plain Python.
 """
@@ -27,7 +27,16 @@ TEXEL = 0.11  # metres a texel, for walls, floors, and anything big
 # small to show a gradient, and there are more of them than of everything else.
 SMALL = 0.3
 CELL = 0.45  # metres: how near
-GUTTER = 2  # texels between charts
+# Texels between charts. build_saffron.py gives the lightmap's denoiser the same
+# range: Godot's default looks 10 texels round, so it would mix in the light of
+# the charts next door and leave dark bands on a lit wall.
+GUTTER = 2
+# Texels. Godot draws the charts half a texel over, then draws every triangle's
+# outline. With an edge exactly on a texel's centre, that outline alone lights
+# the chart's last row and column: from the very edge of the face, or from down
+# in the joint beside it, and so nearly black. Drawn in by this much, the
+# outline stays on texels already lit, and the last row copies its neighbour.
+INSET = 0.1
 SPREAD = 0.5  # cosine of the most a face may turn from its chart's largest
 
 
@@ -121,7 +130,8 @@ def unwrap(pieces, texel=TEXEL):
         du, dv = max(p[0] for p in flat.values()) - u0, max(p[1] for p in flat.values()) - v0
         w, h = max(1, math.ceil(du / texel)), max(1, math.ceil(dv / texel))
         su, sv = w / du if du > 1e-6 else 0.0, h / dv if dv > 1e-6 else 0.0
-        local = {i: ((p[0] - u0) * su, (p[1] - v0) * sv) for i, p in flat.items()}
+        su, sv = su * (1 - 2 * INSET / w), sv * (1 - 2 * INSET / h)
+        local = {i: (INSET + (p[0] - u0) * su, INSET + (p[1] - v0) * sv) for i, p in flat.items()}
         w, h = w + 1, h + 1
         if h > w:
             local = {i: (b, a) for i, (a, b) in local.items()}

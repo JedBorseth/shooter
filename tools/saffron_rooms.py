@@ -483,6 +483,13 @@ def garage(b):
     w.clip(12.2, 13.6, 0.0, 1.1, 0.1, 1.3, "metal")
     n.put("saf_shelving", -22.9, 0.2, w=2.2, d=0.38, h=1.9, goods="files", wood="tb_grey", double=False, feet=False, lite=True, seed=9)
     n.clip(-24.0, -21.8, 0.0, 1.9, 0.0, 0.4)
+    # An engine on the crane, between the two doors: something to go round.
+    place("saf_engine_hoist", -23.0, WALK, 7.3, 0.0, seed=2)
+    clip(-23.48, -22.52, WALK, WALK + 0.16, 6.51, 8.2, "metal")
+    clip(-23.15, -22.85, WALK, WALK + 1.55, 6.5, 6.8, "metal")
+    clip(-23.3, -22.7, WALK, WALK + 1.08, 7.4, 8.0, "metal")
+    tyres(-24.0, 6.7, 4)
+    tyres(-24.1, 7.36, 3)
     lived_in((a, c, d, e), WALK, 18, 49)
     frame(n, -21.0, 1.8, 0.55, 0.8, "cl_red", "st_iron")
     frame(n, -30.4, 1.8, 0.55, 0.8, "gl_teal", "st_iron")
@@ -629,6 +636,9 @@ def police(b):
     bench(east, 5.2, 9.4, wood="tb_grey")
     bench(w, 6.6, 9.6, wood="tb_grey")
     settle(29.4, 30.6, 10.8, 13.2, None, "tb_grey")
+    settle(23.3, 26.1, 5.8, 6.9, None, "tb_grey")
+    place("saf_shelving", 32.35, WALK, 7.5, PI / 2, w=2.0, d=0.7, h=1.05, goods="files", wood="tb_grey", double=True, feet=False, lite=True, seed=13)
+    clip(32.0, 32.7, WALK, WALK + 1.05, 6.5, 8.5)
     # What was seized last, by the desk.
     for k, x in enumerate((23.9, 25.0)):
         crate(x, WALK, 13.1, 1.06, 1.0, 0.98, ("tb_bare", "tb_green")[k], k)

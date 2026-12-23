@@ -36,6 +36,7 @@ import saffron_checks as checks  # noqa: E402
 import saffron_layout as L  # noqa: E402
 import prop_library  # noqa: E402
 import world_detail  # noqa: E402
+from saffron_unwrap import GUTTER  # noqa: E402
 
 L.build()
 
@@ -394,6 +395,7 @@ environment = SubResource("Env")
 quality = 2
 bounces = 4
 bounce_indirect_energy = 1.2
+denoiser_range = {GUTTER}
 texel_scale = 1.0
 environment_mode = 1
 max_texture_size = 4096
