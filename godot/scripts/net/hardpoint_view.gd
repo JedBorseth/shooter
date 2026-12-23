@@ -17,10 +17,7 @@ const MatchState := preload("res://scripts/net/match_state.gd")
 const GroundMark := preload("res://scripts/net/ground_mark.gd")
 const CONTESTED := Color("ffd34d")
 const NEUTRAL := Color("e8eef2")
-## Seconds each call stays up.
-const CALL_SECONDS := 2.6
 const TeamColours := preload("res://scripts/ui/team_colours.gd")
-const MatchBanner := preload("res://scripts/net/match_banner.gd")
 const CALL_SOUND := preload("res://assets/audio/ui/hardpoint_call.ogg")
 ## How each call's chirp is pitched, so the news is heard without looking up:
 ## high for ours, low for theirs or lost, twice for contested, and plain for
@@ -32,6 +29,8 @@ const REPEAT_AFTER := 0.16
 ## heard, so a fight for the hill does not chirp over itself (or over the call
 ## that the hill is moving, which always plays).
 const HOLDER_QUIET := 4.0
+## Seconds between two written calls that the hill is contested.
+const CONTEST_GAP := 10.0
 
 var client: NetClient
 var player: FpsPlayer
@@ -42,6 +41,10 @@ var _was_running := false
 var _warned_for := -1
 var _last_active := -1
 var _last_holder := "neutral"
+## Who last held it alone, or "neutral".
+var _last_owner := "neutral"
+## When a contest may next be written (milliseconds).
+var _contest_after := 0
 ## Whether the hill is open, as last seen (the match's first opens a while
 ## after the start).
 var _last_live := true
@@ -50,9 +53,6 @@ var _last_live := true
 var _lines: Array[Decal] = []
 var _layer: CanvasLayer
 var _marker: Control
-## Zone calls ("HARDPOINT SECURED"), on the match banner.
-var _call: Control
-var _call_left := 0.0
 var _sound: AudioStreamPlayer
 var _quiet_until := 0
 
@@ -67,12 +67,6 @@ func _ready() -> void:
 	_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_marker.draw.connect(_draw_markers)
 	_layer.add_child(_marker)
-	_call = Control.new()
-	_call.name = "ZoneCall"
-	_call.set_script(MatchBanner)
-	_call.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_call.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_call)
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = CALL_SOUND
 	_sound.volume_db = -10.0
@@ -81,7 +75,7 @@ func _ready() -> void:
 	_set_visible(false)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	var info := _info()
 	var running := not info.is_empty()
 	if running != _was_running:
@@ -94,8 +88,10 @@ func _process(delta: float) -> void:
 			_last_active = -1
 	if not running:
 		return
-	# A killcam has the screen to itself.
-	_layer.visible = not client.in_killcam()
+	# A killcam, or the match's result, has the screen to itself.
+	_layer.visible = not (
+		client.in_killcam() or info.phase == "ended" or MatchIntro.from_front(self)
+	)
 	var zones: Array = info.zones
 	var active: int = info.active
 	var holder: String = info.holder
@@ -106,10 +102,6 @@ func _process(delta: float) -> void:
 	# Every frame: the colours can change mid-match (the team palettes).
 	_lines[active].modulate = holder_colour(holder)
 	_announce(info)
-	_call_left -= delta
-	_call.callout_alpha = clampf(_call_left / 0.5, 0.0, 1.0)
-	if _call_left <= 0.0:
-		_call.callout = ""
 	_marker.queue_redraw()
 
 
@@ -186,46 +178,72 @@ func _announce(info: Dictionary) -> void:
 	var holder: String = info.holder
 	var playing: bool = info.phase == "playing"
 	var live: bool = info.live
+	var here := String((info.zones[active] as Dictionary).name)
 	if active != _last_active:
 		if _last_active >= 0 and playing:
-			_say("NEW HARDPOINT", NEUTRAL)
+			_say(&"hill_new", "NEW HILL", here)
 		_last_active = active
 		_last_holder = holder
+		_last_owner = "neutral"
 		_last_live = live
 		_warned_for = -1
 		return
 	if live != _last_live:
 		_last_live = live
 		if live and playing:
-			_say("HARDPOINT OPEN", NEUTRAL)
+			_say(&"hill_open", "HILL OPEN", here)
 	if holder != _last_holder:
 		if playing:
-			match holder:
-				"ally":
-					_say("HARDPOINT SECURED", TeamColours.ally, PITCH_GOOD, true)
-				"enemy":
-					_say("ENEMY HAS THE HARDPOINT", TeamColours.enemy, PITCH_BAD, true)
-				"contested":
-					# Heard, not written: the match bar says it, and a fight for
-					# the hill would keep the words up.
-					if _chirp(1.0, true):
-						get_tree().create_timer(REPEAT_AFTER).timeout.connect(_sound.play)
-				"neutral":
-					if _last_holder == "ally":
-						_say("HARDPOINT LOST", TeamColours.enemy, PITCH_BAD, true)
+			_announce_holder(holder, here)
 		_last_holder = holder
+		if holder != "contested":
+			_last_owner = holder
 	var left: float = info.seconds_to_move
 	if playing and MatchState.hill_moving(info) and _warned_for != active:
 		_warned_for = active
-		_say("HARDPOINT MOVES IN %d" % int(ceil(left)), NEUTRAL)
+		var next := String((info.zones[info.next] as Dictionary).name)
+		_say(&"hill_moving", "HILL MOVES IN %d" % int(ceil(left)), "Next: %s" % next)
 
 
-## `holder` for the zone changing hands (`HOLDER_QUIET`).
-func _say(text: String, colour: Color, pitch := 1.0, holder := false) -> void:
-	_call.callout = text
-	_call.callout_colour = colour
-	_call_left = CALL_SECONDS
+## The hill changing hands. A contest won by whoever held it is no news: only
+## a new owner, or none, is.
+func _announce_holder(holder: String, here: String) -> void:
+	match holder:
+		"ally" when _last_owner != "ally":
+			_say(&"hill_captured", "HILL CAPTURED", here, "ours", PITCH_GOOD, true)
+		"enemy" when _last_owner != "enemy":
+			_say(&"hill_taken", "ENEMY HAS THE HILL", here, "theirs", PITCH_BAD, true)
+		"neutral" when _last_owner == "ally":
+			_say(&"hill_lost", "HILL LOST", here, "theirs", PITCH_BAD, true)
+		"contested":
+			# Written once in a while (the match bar flashes all through the
+			# fight), and only when somebody held it.
+			var now := Time.get_ticks_msec()
+			if _last_owner != "neutral" and now >= _contest_after:
+				_contest_after = now + int(CONTEST_GAP * 1000.0)
+				_call(
+					&"hill_contested",
+					"HILL CONTESTED",
+					"",
+					"theirs" if _last_owner == "ally" else "ours"
+				)
+			if _chirp(1.0, true):
+				get_tree().create_timer(REPEAT_AFTER).timeout.connect(_sound.play)
+
+
+## Calls `event` and chirps. `holder` for the zone changing hands
+## (`HOLDER_QUIET`).
+func _say(
+	event: StringName, text: String, detail := "", side := "", pitch := 1.0, holder := false
+) -> void:
+	_call(event, text, detail, side)
 	_chirp(pitch, holder)
+
+
+func _call(event: StringName, text: String, detail: String, side: String) -> void:
+	var calls := MatchCalls.of(self)
+	if calls != null:
+		calls.say(event, text, detail, side, {"glyph": "zone"})
 
 
 ## Whether it played.

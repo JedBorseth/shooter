@@ -219,8 +219,10 @@ calls before reading them. `ReverbZones` and a `Soundscape` set the map's acoust
 - **Minimaps.** `godot --headless --path godot --script
   res://tools/build_minimaps.gd` renders each multiplayer map's minimap from
   its collision (`MINIMAPS=breakwater` limits it) into
-  `godot/assets/minimaps/` and `godot/scripts/net/minimap_data.gd`. Rebuild it
-  whenever a map's collision changes.
+  `godot/assets/minimaps/` and `godot/scripts/net/minimap_data.gd`, with where
+  its hills, flags, sites, and starts are. Rebuild it whenever a map's
+  collision or objectives change. The map's name, scene, and picture are in
+  `godot/scripts/maps.gd`; `PLAYED` there is the map matches are on.
 - **Props.** `python3 tools/prop_catalog.py --find <tags>` searches
   `godot/assets/props/catalog.json` (size, triangles, tags, source);
   `--write` rebuilds it from `tools/prop_library.py`, and CI checks it.

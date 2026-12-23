@@ -16,6 +16,7 @@ Anything else needs the owner's yes first, even if Call of Duty has it.
 - **Create-a-Class:** Pick 10, perks, and wildcards, everything unlocked from the start ([docs/create-a-class.md](docs/create-a-class.md)).
 - **Minimap**, with a red dot for unsuppressed fire ([docs/art-direction.md](docs/art-direction.md#minimap)).
 - **The final killcam** of a match or a Search and Destroy round ([docs/killcam.md](docs/killcam.md)).
+- **The match as an event:** the opening in the countdown, calls, the result, the report with the winners' line-up, and a vote for the next match ([docs/modes.md](docs/modes.md#match-flow)). It keeps nothing between matches.
 - **Bots** at three skills in all three modes ([docs/bots.md](docs/bots.md)).
 - **Playing online:** a dedicated server, joined by typing its address; the launcher and the Docker server image ([docs/multiplayer.md](docs/multiplayer.md), [docs/server.md](docs/server.md)).
 - **Settings, HUD, audio, and art** for all of the above.

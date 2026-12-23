@@ -808,6 +808,10 @@ cut: an explosion is always one that happened.
 
 ### Stings and calls
 
+What happens in a match reaches sound through `MatchCalls`' signals: every
+call, countdown number, start, and result, as it lands on the screen
+([modes.md](modes.md#calls-across-modes)).
+
 `MatchStings` (`godot/scripts/net/match_stings.gd`, on UI) plays short drum,
 riser, and brass cues: when a match goes live, its result (win, loss, draw), a
 warning at 30 seconds left (captioned when Subtitles is on), and in Search and

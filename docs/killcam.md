@@ -8,7 +8,7 @@ playback in `rust/game/src/net/killcam.rs`, and the overlay in
 `godot/scripts/net/killcam_hud.gd`.
 
 After any other death you see your own body fall and the death card (who, with
-what), then respawn on the mode's delay ([modes.md](modes.md#the-modes)); in
+what, from how far, and how much health they had left), then respawn on the mode's delay ([modes.md](modes.md#the-modes)); in
 Search and Destroy you watch a living teammate instead. The Call of Duty
 League's settings turn killcams off
 ([source](modes.md#where-the-rules-come-from)): a replay from the killer's
@@ -19,7 +19,7 @@ eyes gives away where they are.
 | Kind | When |
 | --- | --- |
 | ROUND WINNING KILL | After a Search and Destroy round won by wiping out the other team |
-| FINAL KILLCAM | After the kill that ends a match, or the round that wins a Search and Destroy match |
+| FINAL KILL | After the kill that ends a match, or the round that wins a Search and Destroy match |
 
 Everyone sees both, dead or alive. An ending killcam needs a kill by a player
 at most 8 s before the end; otherwise none plays (not for a suicide or a
@@ -69,11 +69,16 @@ go when it ends, and bodies already lying in the world hide while it plays.
 While a killcam plays, the rest of the HUD steps aside and
 `killcam_hud.gd` draws:
 
-- the title at the top centre, with a thin bar filling as the replay plays, and
-  the side that won the match or round under it, which is not always the
-  killer's (nothing after a draw);
-- the killer's and victim's name cards at the bottom centre, in the colours we
-  see them in, and the weapon, its attachments, and a headshot mark.
+- black bars at the top and foot, closing in as it starts, so it reads as a
+  replay and not as play;
+- in the top one, the title, with a thin line filling as the replay plays, and
+  the side that won the match or round, which is not always the killer's
+  (nothing after a draw);
+- in the bottom one, the killer and the victim, in the colours we see them in,
+  and between them the weapon, its attachments, and a headshot mark.
+
+The middle of the replay stays clear. After the final kill the match report
+opens at once ([modes.md](modes.md#match-flow)).
 
 ## Tests
 

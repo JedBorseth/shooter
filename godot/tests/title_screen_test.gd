@@ -1,10 +1,12 @@
 extends SceneTree
-## The title screen: one page with the three modes, bot difficulty, and four
-## buttons; it remembers the last mode and difficulty; the pages it opens come
-## back to it; and the menu loads no gameplay.
+## The title screen: one page with the three modes on the map's plan, bot
+## difficulty, and four buttons; it remembers the last mode and difficulty; the
+## pages it opens come back to it; the page is up before the soldier behind it
+## is read, and no map or match is.
 ## godot --headless --path godot --script res://tests/title_screen_test.gd
 
 const MatchOptions := preload("res://scripts/match_options.gd")
+const Maps := preload("res://scripts/maps.gd")
 
 var _failures := 0
 
@@ -28,6 +30,7 @@ func _run() -> void:
 		return
 	_check_page(current_scene)
 	_check_idle(current_scene)
+	await _check_hero(current_scene)
 	await _check_children(current_scene)
 	_check_options()
 	await _check_memory(settings)
@@ -46,8 +49,14 @@ func _check_page(title: Node) -> void:
 		cards.keys() == ["hardpoint", "snd", "dom"],
 		"the three modes are cards: %s" % [cards.keys()]
 	)
+	_check(Maps.plan(Maps.PLAYED) != null, "the map played has a plan to draw")
+	var data := Maps.plan_data(Maps.PLAYED)
+	var marks := {"hardpoint": "hills", "snd": "sites", "dom": "flags"}
 	for mode: String in cards:
-		_check(cards[mode].get("picture") != null, "the %s card has its picture" % mode)
+		_check(
+			cards[mode].get("map") == Maps.PLAYED and not data.get(marks[mode], []).is_empty(),
+			"the %s card shows the map with its %s" % [mode, marks[mode]]
+		)
 	_check(cards["hardpoint"].has_focus(), "Hardpoint has focus on a first launch")
 	var skills: Array = title.get("skills")
 	_check(
@@ -70,7 +79,7 @@ func _check_page(title: Node) -> void:
 	_check(last <= 900.0, "every button fits on a 900 px screen")
 
 
-## The menu loads no gameplay and does no work while idle.
+## The page is up before anything heavy is read for it.
 func _check_idle(title: Node) -> void:
 	for path: String in [
 		"res://scenes/main.tscn",
@@ -83,9 +92,31 @@ func _check_idle(title: Node) -> void:
 		_check(not ResourceLoader.has_cached(path), "menu does not load %s" % path)
 	_check(
 		title.find_children("*", "Node3D", true, false).is_empty(),
-		"menu contains no 3D gameplay nodes"
+		"the page is up before the soldier behind it"
 	)
-	_check(not title.is_processing(), "the menu does no work while idle")
+
+
+## The soldier comes in the background with the class's gun; then the page does
+## no more work, and still no map, player, or match is loaded.
+func _check_hero(title: Node) -> void:
+	for i in 1200:
+		if title.get("_hero") != null:
+			break
+		await process_frame
+	var hero := title.get("_hero") as ShowStage
+	_check(hero != null, "the soldier stands behind the page")
+	if hero == null:
+		return
+	_check(not hero.world.find_children("*", "SoldierRig", true, false).is_empty(), "in person")
+	var carried := ClassStore.selected()
+	var slot := "primary" if String(carried.get("primary", "")) != "" else "secondary"
+	_check(hero.get("_key") == carried.get(slot), "with your class's gun, %s" % carried.get(slot))
+	_check(not title.is_processing(), "the page does no work once they stand")
+	_check(title.get("cards")["hardpoint"].has_focus(), "and focus stays where it was")
+	for path: String in [
+		"res://scenes/player.tscn", "res://scenes/main.tscn", Maps.scene(Maps.PLAYED)
+	]:
+		_check(not ResourceLoader.has_cached(path), "without %s" % path)
 
 
 ## Settings, Classes, and Join Server each open in one press, cover the page,

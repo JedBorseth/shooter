@@ -14,7 +14,8 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const DIR := "res://data/weapons/"
 ## Height of one bar's row.
-const ROW := 24.0
+const ROW := 28.0
+const BAR_H := 8.0
 ## Fields on a fixed scale: the value that fills the bar.
 const FIXED := {"damage": 100.0, "falloff_end": 80.0}
 ## Left out of the bounds: not a gun.
@@ -61,18 +62,18 @@ static func draw(
 	for i in stats.size():
 		var y := at.y + i * ROW
 		Paint.text(
-			item, Paint.LABEL, String(stats[i][0]), Vector2(at.x, y + 12.0), 16, UiTheme.TEXT_DIM
+			item, Paint.LABEL, String(stats[i][0]), Vector2(at.x, y + 13.0), 18, UiTheme.TEXT_VALUE
 		)
-		var bar := Rect2(at.x + 104.0, y + 3.0, width, 6.0)
+		var bar := Rect2(at.x + 104.0, y + 3.0, width, BAR_H)
 		item.draw_rect(bar, Color(1, 1, 1, 0.14))
 		var value := float(stats[i][1])
 		var was := float(base[i][1]) if i < base.size() else value
 		var low := width * minf(value, was)
 		var high := width * maxf(value, was)
-		item.draw_rect(Rect2(bar.position, Vector2(low, 6.0)), UiTheme.TEXT)
+		item.draw_rect(Rect2(bar.position, Vector2(low, BAR_H)), UiTheme.TEXT)
 		if not is_equal_approx(value, was):
 			item.draw_rect(
-				Rect2(bar.position + Vector2(low, 0), Vector2(high - low, 6.0)),
+				Rect2(bar.position + Vector2(low, 0), Vector2(high - low, BAR_H)),
 				UiTheme.GOOD if value > was else UiTheme.HARM
 			)
 

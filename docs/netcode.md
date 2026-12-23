@@ -23,7 +23,7 @@ player and draw everyone else a little in the past.
 | Snapshots, server to each client | 60 Hz (every 2 ticks) | `NetServer.snapshot_interval` |
 | Input packets, client to server | 120 Hz, one a tick | `NetClient` |
 | Players per server | 8 (4v4) | `net::MAX_PLAYERS` |
-| Protocol version | 101 | `protocol::PROTOCOL_VERSION` |
+| Protocol version | 108 | `protocol::PROTOCOL_VERSION` |
 | Transport | Godot's ENet, two channels | `rust/game/src/net/transport.rs` |
 
 ENet is only a packet pipe. Channel 0 carries snapshots and inputs, unreliable

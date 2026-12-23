@@ -180,7 +180,7 @@ static func _label(
 static func _labels(theme: Theme) -> void:
 	theme.set_color(&"font_color", &"Label", TEXT)
 	theme.set_color(&"font_shadow_color", &"Label", Color(0, 0, 0, 0))
-	_label(theme, &"Wordmark", tracked(DISPLAY, 2), 64)
+	_label(theme, &"Wordmark", tracked(DISPLAY, 4), 116)
 	_label(theme, &"Heading", font(DISPLAY), 30)
 	_label(theme, &"SectionHeader", tracked(LABEL, 1), SIZE_LABEL, TEXT_DIM)
 	_label(theme, &"HintLabel", font(BODY), 18, TEXT_DIM)

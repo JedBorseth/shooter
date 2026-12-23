@@ -30,29 +30,39 @@ func _run() -> void:
 
 
 func _title_navigation() -> void:
-	await _press(JOY_BUTTON_DPAD_RIGHT)
-	_check(_focused() == _card("snd"), "D-pad right moves to the next mode")
-	await _press(JOY_BUTTON_DPAD_LEFT)
-	_check(_focused() == _card("hardpoint"), "D-pad left moves back")
-	await _press(JOY_BUTTON_DPAD_LEFT)
-	_check(_focused() == _card("hardpoint"), "and stops at the end of the row")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() == _card("snd"), "D-pad down moves to the next mode")
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(_focused() == _card("hardpoint"), "D-pad up moves back")
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(_focused() == _card("hardpoint"), "and stops at the top of the list")
 	await _tilt(0.8)
 	await _tilt(1.0)
-	_check(_focused() == _skill(0), "a stick tilt moves once, however far it goes")
+	_check(_focused() == _card("snd"), "a stick tilt moves once, however far it goes")
 	await _tilt(0.0)
 	await _tilt(-1.0)
 	await _tilt(0.0)
 	_check(_focused() == _card("hardpoint"), "the stick moves up too")
-	# Every control on the page can be reached: along the strip under the cards.
-	await _press(JOY_BUTTON_DPAD_DOWN)
-	var order: Array[Control] = [_skill(1), _skill(2)]
-	for link: String in ["join", "classes", "settings", "quit"]:
-		order.append(_link(link))
-	for control in order:
-		await _press(JOY_BUTTON_DPAD_RIGHT)
-		_check(_focused() == control, "right along the strip reaches %s" % control.name)
+	# Every control on the page can be reached: down the cards to the
+	# difficulty in use, along it, and down again to the links.
 	var settings := root.get_node("Settings")
 	var skill: int = settings.get("bot_skill")
+	for i in 3:
+		await _press(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() == _skill(skill), "down from the last mode reaches the difficulty in use")
+	_skill(0).grab_focus()
+	for i: int in [1, 2]:
+		await _press(JOY_BUTTON_DPAD_RIGHT)
+		_check(_focused() == _skill(i), "right along the row reaches %s" % _skill(i).name)
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	_check(_focused() == _skill(2), "and stops at its end")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() == _link("join"), "down from the difficulty reaches the buttons")
+	for link: String in ["classes", "settings", "quit"]:
+		await _press(JOY_BUTTON_DPAD_RIGHT)
+		_check(_focused() == _link(link), "right along the row reaches %s" % _link(link).name)
+	await _press(JOY_BUTTON_DPAD_UP)
+	_check(_focused() == _skill(skill), "up from the buttons returns to the difficulty")
 	_skill(2).grab_focus()
 	await _press(JOY_BUTTON_A)
 	_check(settings.get("bot_skill") == 2, "A on Hard sets the bots to Hard")
@@ -60,7 +70,7 @@ func _title_navigation() -> void:
 	await _press(JOY_BUTTON_A)
 	_check(settings.get("bot_skill") == skill, "and back")
 	# Held, a direction repeats like a held key.
-	_skill(0).grab_focus()
+	_link("join").grab_focus()
 	var reached := []
 	var follow := func(control: Control) -> void: reached.append(control)
 	root.gui_focus_changed.connect(follow)
@@ -93,7 +103,7 @@ func _lost_focus() -> void:
 	await _press(JOY_BUTTON_DPAD_DOWN)
 	var near := _focused()
 	_check(
-		near in [_link("join"), _link("settings")],
+		near in [_link("join"), _link("settings"), _skill(1)],
 		"when that control is gone, the nearest one takes focus (got %s)" % _name(near)
 	)
 	_link("classes").show()

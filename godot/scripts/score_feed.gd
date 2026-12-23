@@ -1,7 +1,7 @@
 extends Control
 ## Score feedback, as Black Ops 3 gives it: a "+N" well under the crosshair
 ## that adds up points coming within a moment of each other and pops with each,
-## the bonus awards under it in small type (an award with a medal has only
+## who the kill was under it, then the bonus awards in small type (an award with a medal has only
 ## the medal), and medals under the match bar at the top centre,
 ## each our own emblem with its name under it, up to three side by side, the
 ## newest arriving on the right with a chime. Driven by FpsPlayer.scored; the rules live in Rust
@@ -17,6 +17,10 @@ extends Control
 ## Seconds after the last award before the running "+N" total fades.
 const TOTAL_HOLD := 1.5
 const TOTAL_FADE := 0.3
+## The "+N"'s size, a bonus line's, and the kill line's, over it.
+const TOTAL_SIZE := 40
+const LINE_SIZE := 20
+const KILL_SIZE := 24
 ## Seconds each bonus line stays up.
 const LINE_TIME := 1.8
 ## Seconds each medal is shown: in, hold, out.
@@ -28,12 +32,12 @@ const MAX_LINES := 3
 ## Medals on screen at once; a fourth pushes the oldest off.
 const MAX_MEDALS := 3
 ## Pixels between medals in a row (base pixels).
-const MEDAL_PITCH := 112.0
+const MEDAL_PITCH := 138.0
 
 ## Layout is authored for a 900 px tall viewport and scaled from there.
 const BASE_HEIGHT := 900.0
 ## The medals' centre height in their own slot (base pixels).
-const MEDAL_Y := 176.0
+const MEDAL_Y := 184.0
 ## Where the "+N" stands: far enough under the crosshair that a ranked player
 ## has the whole middle of the screen to fight in, and over the death card
 ## while dead.
@@ -42,7 +46,7 @@ const POINTS_Y_DEAD := 500.0
 ## Emblem radius in base pixels, as it is drawn, and the share of that it
 ## shows at: enough to read in passing without covering the lane ahead.
 const EMBLEM_R := 55.0
-const EMBLEM_SCALE := 0.5
+const EMBLEM_SCALE := 0.64
 const SHOWN_R := EMBLEM_R * EMBLEM_SCALE
 
 const INK := Color(0.03, 0.035, 0.05)
@@ -61,6 +65,7 @@ const SKY := Color(0.45, 0.78, 1.0)
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
+const TeamColours := preload("res://scripts/ui/team_colours.gd")
 ## The theme's display face for numerals on the emblems.
 const FONT_HEAVY := Paint.DISPLAY
 
@@ -73,6 +78,10 @@ var _total_pop := 0.0
 var _lines: Array[Dictionary] = []
 ## Medals on screen, oldest first: {"label", "points", "age", "count", "x"}.
 var _medals: Array[Dictionary] = []
+## The last player we killed, whether by a headshot, and how long ago.
+var _killed := ""
+var _headshot := false
+var _kill_age := INF
 ## Whether the last frame drew anything, so the one after clears it.
 var _drawn := false
 ## The medals' centre height (base pixels): their slot at the top, or under a
@@ -95,7 +104,8 @@ func popup_box() -> Rect2:
 	var ui := get_viewport_rect().size.y / BASE_HEIGHT
 	var at := _points_at()
 	var box := Rect2(
-		at + Vector2(-95.0, -30.0) * ui, Vector2(190.0, 34.0 + 22.0 * _lines.size()) * ui
+		at + Vector2(-110.0, -40.0) * ui,
+		Vector2(220.0, 44.0 + (26.0 if _kill_shown() else 0.0) + 23.0 * _lines.size()) * ui
 	)
 	var to_screen := get_global_transform_with_canvas()
 	return Rect2(to_screen * box.position, to_screen.basis_xform(box.size))
@@ -106,7 +116,7 @@ func top_taken() -> float:
 	if _medals.is_empty():
 		return 0.0
 	var ui := get_viewport_rect().size.y / BASE_HEIGHT
-	var foot := Vector2(0.0, (_medal_y + SHOWN_R + 34.0) * ui)
+	var foot := Vector2(0.0, (_medal_y + SHOWN_R + 38.0) * ui)
 	return (get_global_transform_with_canvas() * foot).y
 
 
@@ -123,6 +133,14 @@ func add_award(points: int, label: String, medal: bool) -> void:
 			_lines.resize(MAX_LINES)
 	if medal:
 		_add_medal(label, points)
+
+
+## Names who we just killed, over the points for it (the match HUD calls this
+## when the kill is reported).
+func name_kill(victim: String, headshot: bool) -> void:
+	_killed = victim
+	_headshot = headshot
+	_kill_age = 0.0
 
 
 func _add_medal(label: String, points: int) -> void:
@@ -161,7 +179,10 @@ func _process(delta: float) -> void:
 	for medal in _medals:
 		medal.age += delta
 	_medals = _medals.filter(func(medal: Dictionary) -> bool: return medal.age < MEDAL_TIME)
-	var showing := _total_left > 0.0 or not _lines.is_empty() or not _medals.is_empty()
+	_kill_age += delta
+	var showing := (
+		_total_left > 0.0 or _kill_shown() or not _lines.is_empty() or not _medals.is_empty()
+	)
 	if showing or _drawn:
 		queue_redraw()
 	_drawn = showing
@@ -187,26 +208,28 @@ func _draw_points(ui: float) -> void:
 	var at := _points_at()
 	if _total_left > 0.0:
 		var alpha := clampf(_total_left / TOTAL_FADE, 0.0, 1.0)
-		var pop := lerpf(1.0, 1.25, _ease_out_cubic(_total_pop))
+		var pop := lerpf(1.0, 1.45, _ease_out_cubic(_total_pop))
 		_with_transform(at, ui * pop)
 		# A soft dark halo all round, so the total holds over bright cloud.
-		for offset: Vector2 in [Vector2(0, 2), Vector2(1.5, 1), Vector2(-1.5, 1), Vector2(0, -1)]:
+		var total := "+%d" % _total
+		for offset: Vector2 in [Vector2(0, 2), Vector2(2, 1), Vector2(-2, 1), Vector2(0, -1.5)]:
 			Paint.text_centred(
 				self,
-				Paint.LABEL,
-				"+%d" % _total,
+				Paint.DISPLAY,
+				total,
 				offset,
-				25,
+				TOTAL_SIZE,
 				Color(0, 0, 0, 0.5 * alpha),
 				0.0,
 				false
 			)
 		Paint.text_centred(
-			self, Paint.LABEL, "+%d" % _total, Vector2(0, 0), 25, Color(UiTheme.TEXT, alpha)
+			self, Paint.DISPLAY, total, Vector2.ZERO, TOTAL_SIZE, Color(UiTheme.READY, alpha)
 		)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	_draw_kill(at + Vector2(0, 27.0) * ui, ui)
 	# Bonus awards under it, newest on top, in small quiet type.
-	var y := at.y + 22.0 * ui
+	var y := at.y + (50.0 if _kill_shown() else 24.0) * ui
 	for line in _lines:
 		var fade_in := clampf(line.age / 0.12, 0.0, 1.0)
 		var fade_out := clampf((LINE_TIME - line.age) / 0.3, 0.0, 1.0)
@@ -217,15 +240,43 @@ func _draw_points(ui: float) -> void:
 			Paint.LABEL,
 			words,
 			Vector2(at.x, y + 2.0 * ui),
-			int(18.0 * ui),
+			int(LINE_SIZE * ui),
 			Color(0, 0, 0, 0.7 * alpha),
 			0.0,
 			false
 		)
 		Paint.text_centred(
-			self, Paint.LABEL, words, Vector2(at.x, y), int(18.0 * ui), Color(BONUS_INK, alpha)
+			self, Paint.LABEL, words, Vector2(at.x, y), int(LINE_SIZE * ui), Color(BONUS_INK, alpha)
 		)
-		y += 21.0 * ui
+		y += 23.0 * ui
+
+
+func _kill_shown() -> bool:
+	return _killed != "" and _kill_age < LINE_TIME
+
+
+## Who the points are for: the name in the enemy's colour, after the headshot
+## mark when it was one.
+func _draw_kill(at: Vector2, ui: float) -> void:
+	if not _kill_shown():
+		return
+	var alpha := (
+		clampf(_kill_age / 0.08, 0.0, 1.0) * clampf((LINE_TIME - _kill_age) / 0.3, 0.0, 1.0)
+	)
+	var lead := "HEADSHOT" if _headshot else "ELIMINATED"
+	var text_size := int(KILL_SIZE * ui)
+	var gap := 8.0 * ui
+	var lead_w := Paint.text_width(Paint.LABEL, lead, text_size)
+	var name_w := Paint.text_width(Paint.LABEL, _killed, text_size)
+	var x := at.x - (lead_w + gap + name_w) / 2.0
+	var soft := Color(0, 0, 0, 0.6 * alpha)
+	for part: Array in [
+		[lead, x, UiTheme.READY if _headshot else UiTheme.TEXT],
+		[_killed, x + lead_w + gap, TeamColours.enemy.lerp(Color.WHITE, 0.5)]
+	]:
+		var spot := Vector2(part[1], at.y)
+		Paint.text(self, Paint.LABEL, part[0], spot + Vector2(0, 2.0 * ui), text_size, soft)
+		Paint.text(self, Paint.LABEL, part[0], spot, text_size, Color(part[2], alpha))
 
 
 # --- Medals ----------------------------------------------------------------
@@ -271,8 +322,8 @@ func _draw_medal(medal: Dictionary, at: Vector2, ui: float) -> void:
 	var tier := _tier_color(label)
 	var intro := clampf(age / MEDAL_IN, 0.0, 1.0)
 	var alpha := clampf(age / 0.05, 0.0, 1.0) * clampf((MEDAL_TIME - age) / MEDAL_OUT, 0.0, 1.0)
-	# Lands from 1.6 times its size, with a white flash.
-	var scale := lerpf(1.6, 1.0, _ease_out_cubic(intro)) * EMBLEM_SCALE * ui
+	# Lands from twice its size, with a white flash.
+	var scale := lerpf(2.0, 1.0, _ease_out_cubic(intro)) * EMBLEM_SCALE * ui
 	_with_transform(at, scale)
 	var outline := _emblem_shape(family, EMBLEM_R)
 	_draw_emblem(family, label, tier, outline, alpha)
@@ -282,11 +333,11 @@ func _draw_medal(medal: Dictionary, at: Vector2, ui: float) -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	# Its name under it on a dark plate that hugs it, and how many times over.
 	var name := _shown_name(label)
-	var name_y := at.y + (SHOWN_R + 27.0) * ui
-	var name_size := int(19.0 * ui)
+	var name_y := at.y + (SHOWN_R + 30.0) * ui
+	var name_size := int(23.0 * ui)
 	var name_w := Paint.text_width(Paint.LABEL, name, name_size)
 	draw_rect(
-		Rect2(at.x - name_w / 2.0 - 8.0 * ui, name_y - 17.0 * ui, name_w + 16.0 * ui, 22.0 * ui),
+		Rect2(at.x - name_w / 2.0 - 8.0 * ui, name_y - 21.0 * ui, name_w + 16.0 * ui, 27.0 * ui),
 		Color(0, 0, 0, 0.45 * alpha)
 	)
 	Paint.text_centred(
@@ -297,8 +348,8 @@ func _draw_medal(medal: Dictionary, at: Vector2, ui: float) -> void:
 			self,
 			Paint.LABEL,
 			"x%d" % int(medal.count),
-			Vector2(at.x, name_y + 22.0 * ui),
-			int(18.0 * ui),
+			Vector2(at.x, name_y + 26.0 * ui),
+			int(21.0 * ui),
 			Color(UiTheme.TEXT, alpha)
 		)
 

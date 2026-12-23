@@ -189,6 +189,16 @@ pub struct ScoreState {
     pub defuses: u32,
     /// Domination: kills defending a flag the team owns.
     pub defends: u32,
+    /// The longest streak of the match.
+    pub best_streak: u32,
+    /// Health taken off enemies, in whole points.
+    pub damage: u32,
+    /// Trigger pulls, and how many of them hit an enemy: the match report's
+    /// accuracy.
+    pub shots: u32,
+    pub hits: u32,
+    /// Kills whose last hit was a headshot.
+    pub headshots: u32,
     /// Kills in the current multi-kill chain.
     chain: u32,
     /// Seconds left to extend the chain.
@@ -240,6 +250,8 @@ impl ScoreState {
 
         let streak_before = self.streak;
         self.streak += kills.len() as u32;
+        self.best_streak = self.best_streak.max(self.streak);
+        self.headshots += kills.iter().filter(|k| k.headshot).count() as u32;
         if rules.streak_step > 0 {
             let step = rules.streak_step;
             let crossed = self.streak / step - streak_before / step;
@@ -252,6 +264,18 @@ impl ScoreState {
         self.kills += kills.len() as u32;
         self.score += awards.iter().map(|a| a.points).sum::<u32>();
         awards
+    }
+
+    /// One hit on an enemy who had `health` left: only what it took off
+    /// counts, so a rifle round into a player on 5 health is 5.
+    pub fn on_damage(&mut self, damage: f32, health: f32) {
+        self.damage += damage.clamp(0.0, health.max(0.0)).round() as u32;
+    }
+
+    /// A trigger pull, and whether it `hit` an enemy.
+    pub fn on_shot(&mut self, hit: bool) {
+        self.shots += 1;
+        self.hits += u32::from(hit);
     }
 
     /// Search and Destroy: a plant, a defuse, or a round medal. Plants and
@@ -340,6 +364,30 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_report_keeps_the_best_streak_damage_and_accuracy() {
+        let rules = ScoreRules::default();
+        let mut s = ScoreState::default();
+        s.on_shot_kills(&rules, &[BODY, BODY]);
+        s.on_death();
+        s.on_shot_kills(
+            &rules,
+            &[Kill {
+                headshot: true,
+                ..BODY
+            }],
+        );
+        assert_eq!((s.streak, s.best_streak, s.headshots), (1, 2, 1));
+        // Only the health a hit took off counts, not its overkill.
+        s.on_damage(41.6, 100.0);
+        s.on_damage(80.0, 58.4);
+        s.on_damage(30.0, 0.0);
+        assert_eq!(s.damage, 100);
+        s.on_shot(true);
+        s.on_shot(false);
+        assert_eq!((s.shots, s.hits), (2, 1));
+    }
 
     const BODY: Kill = Kill {
         distance: 15.0,

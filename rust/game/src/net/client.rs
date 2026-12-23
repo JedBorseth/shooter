@@ -192,6 +192,8 @@ pub struct NetClient {
     /// The last few seconds of snapshots, ourselves included, for killcams.
     tape: Tape,
     own_recorder: OwnRecorder,
+    /// Who killed us last, for the death card.
+    last_death: Option<LastDeath>,
     /// Our view angles in the latest snapshot, for one whose input is gone.
     own_angles: (f32, f32),
     /// The killcam the server sent last, with the time it arrived, until
@@ -229,6 +231,15 @@ struct Round {
     phase: RoundPhase,
     ends_at: Tick,
     attackers: Team,
+}
+
+/// How we last died ([`NetClient::last_death`]).
+#[derive(Clone, Copy)]
+struct LastDeath {
+    killer: u8,
+    health: u8,
+    /// Metres from the killer's eye.
+    distance: f32,
 }
 
 struct RosterEntry {
@@ -539,7 +550,8 @@ impl NetClient {
     /// `team`, `bot`, `me`, `score`, `kills`, `deaths`, `ping`, `ready`,
     /// `alive`, `captures` (Domination: flags taken; Search and Destroy:
     /// charges planted), `defuses`, `defends` (Domination), and
-    /// `hill_seconds` (Hardpoint). Sorted by team and then by score.
+    /// `hill_seconds` (Hardpoint), and the match report's `damage`,
+    /// `best_streak`, `shots`, `hits`, and `headshots`. Sorted by team and then by score.
     #[func]
     fn roster(&self) -> Array<VarDictionary> {
         let mut entries: Vec<&RosterEntry> = self.roster.iter().collect();
@@ -563,6 +575,11 @@ impl NetClient {
                 d.set("ready", e.row.ready);
                 d.set("hill_seconds", e.row.hill_seconds);
                 d.set("alive", e.row.alive);
+                d.set("damage", e.row.damage);
+                d.set("best_streak", e.row.best_streak);
+                d.set("shots", e.row.shots);
+                d.set("hits", e.row.hits);
+                d.set("headshots", e.row.headshots);
                 d
             })
             .collect()
@@ -1196,7 +1213,23 @@ impl NetClient {
         self.send_reliable(&ClientMessage::Chat { text, team });
     }
 
-    /// Tells the server we are ready (or not) to start the match.
+    /// Our last death, for the death card: `killer` (a player id), the
+    /// `health` they had left (0 to 100), and the `distance` in metres. Empty
+    /// before the first, and for a fall.
+    #[func]
+    fn last_death(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        if let Some(death) = self.last_death {
+            d.set("killer", i32::from(death.killer));
+            d.set("health", i32::from(death.health));
+            d.set("distance", death.distance);
+        }
+        d
+    }
+
+    /// Tells the server we are ready (or not) to start the match. On the
+    /// results it asks for the next match at once, which starts when more than
+    /// half of the people here have asked.
     #[func]
     fn set_ready(&mut self, ready: bool) {
         self.send_reliable(&ClientMessage::Ready { ready });
@@ -1439,14 +1472,20 @@ impl NetClient {
                 player.bind_mut().on_server_hit(shot, headshot, killed);
             }
             GameEvent::Hurt {
+                attacker,
                 from,
                 damage,
                 killed,
-                ..
+                attacker_health,
             } => {
                 self.stats.times_hurt += 1;
                 if killed {
                     self.stats.deaths += 1;
+                    self.last_death = Some(LastDeath {
+                        killer: attacker,
+                        health: attacker_health,
+                        distance: self.stats.server_position.distance_to(to_godot(from)),
+                    });
                 }
                 // Recorded on our own body for killcams: the flinch, and the
                 // fall's push.

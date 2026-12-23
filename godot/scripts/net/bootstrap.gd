@@ -5,7 +5,7 @@ extends Node
 ##
 ##   --server [--port N] [--bots N] [--bot-skill easy|normal|hard] [--bot-damage]
 ##            [--name NAME]
-##            [--query-port N] [--map breakwater|arena]
+##            [--query-port N] [--map NAME]
 ##            [--mode hardpoint|snd|dom|tdm] [--rounds N]
 ##            [--score-limit N] [--time-limit MINUTES] [--auto-start]
 ##            [--exit-when-empty]
@@ -39,15 +39,6 @@ extends Node
 
 const SERVER_SCENE := "res://scenes/server.tscn"
 const ARENA_SCENE := "res://scenes/main.tscn"
-const MAP_SCENES := {
-	"arena": ARENA_SCENE,
-	"breakwater": "res://scenes/breakwater.tscn",
-}
-## The name queries answer with for each map; a joining game loads it.
-const MAP_NAMES := {
-	"arena": "Arena",
-	"breakwater": "Breakwater",
-}
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const REMOTE_PLAYER_SCENE := "res://scenes/remote_player.tscn"
 const OVERLAY_SCRIPT := "res://scripts/net/net_overlay.gd"
@@ -61,6 +52,7 @@ const KILLCAM_HUD_SCRIPT := "res://scripts/net/killcam_hud.gd"
 const SND_VIEW_SCRIPT := "res://scripts/net/snd_view.gd"
 const SCAVENGER_VIEW_SCRIPT := "res://scripts/net/scavenger_view.gd"
 const MatchWarmup := preload("res://scripts/net/match_warmup.gd")
+const Maps := preload("res://scripts/maps.gd")
 const DEFAULT_PORT := 27015
 ## Port of the server `start_local_match` runs, away from the default so it
 ## does not clash with a server already running on this machine.
@@ -76,6 +68,8 @@ const OFFLINE_ONLY_NODES := ["Targets", "Sentry"]
 ## there, or on the title screen after a local match.
 var return_to_join := false
 var join_message := ""
+## Set by `play_next`: the mode the title screen starts at once.
+var next_mode := ""
 
 var _client: NetClient
 ## Reads and rehearses what a match needs behind the loading screen.
@@ -121,17 +115,17 @@ func client() -> NetClient:
 
 
 ## Joins the server at `target` (HOST or HOST:PORT). Loads the map named by
-## `options.map` (Breakwater by default) first unless a map is already the
+## `options.map` (the played map by default) first unless a map is already the
 ## current scene; pass `arena` if it is preloaded. `options` may also set
 ## `name` (shown while connecting) and the link simulation (`lag`, `jitter`,
 ## `loss`).
 func join(target: String, options: Dictionary = {}, arena: PackedScene = null) -> void:
-	print("net join: target=", target, " map=", options.get("map", "Breakwater"))
+	print("net join: target=", target, " map=", options.get("map", Maps.PLAYED))
 	var tree := get_tree()
 	var main := tree.current_scene
 	if main == null or main.get_node_or_null("Player") == null:
 		var scene := (
-			arena if arena != null else load(map_path(String(options.get("map", "Breakwater"))))
+			arena if arena != null else load(map_path(String(options.get("map", Maps.PLAYED))))
 			as PackedScene
 		)
 		if tree.change_scene_to_packed(scene) != OK:
@@ -171,7 +165,7 @@ func start_local_match(options: Dictionary) -> void:
 	stop_local_server()
 	_local_pause_file = OS.get_user_data_dir().path_join("local-pause-%d" % OS.get_process_id())
 	DirAccess.remove_absolute(_local_pause_file)
-	var map := String(options.get("map", "breakwater"))
+	var map := String(options.get("map", Maps.PLAYED))
 	var port := LOCAL_PORT
 	var server_name := String(options.get("name", "Local match"))
 	var args := local_server_args(options, port, _local_pause_file)
@@ -188,7 +182,7 @@ func start_local_match(options: Dictionary) -> void:
 ## The command line for the server process `start_local_match` starts on
 ## `port` (`pause_file`: the server's pause flag).
 func local_server_args(options: Dictionary, port: int, pause_file: String) -> PackedStringArray:
-	var map := String(options.get("map", "breakwater"))
+	var map := String(options.get("map", Maps.PLAYED))
 	var server_name := String(options.get("name", "Local match"))
 	var server_log := OS.get_user_data_dir().path_join("logs/local-server.log")
 	var args := PackedStringArray(["--headless", "--log-file", server_log])
@@ -275,19 +269,22 @@ func leave(message := "") -> void:
 	get_tree().change_scene_to_file(TITLE_SCENE)
 
 
+## From a local match's report: ends it and starts one of `mode`, through the
+## title screen's own loading screen.
+func play_next(mode: String) -> void:
+	next_mode = mode
+	leave()
+
+
 ## Only known local map scenes can be selected by a server's answer.
 ## Takes a map id ("breakwater") or the name queries answer with ("Breakwater").
 static func map_path(map_name: String) -> String:
-	var key := map_name.to_lower()
-	for id: String in MAP_NAMES:
-		if String(MAP_NAMES[id]).to_lower() == key:
-			key = id
-	return MAP_SCENES.get(key, "")
+	return Maps.scene(Maps.find(map_name))
 
 
 func _start_server(options: Dictionary) -> void:
 	var tree := get_tree()
-	var selected_map := String(options.get("map", "breakwater"))
+	var selected_map := String(options.get("map", Maps.PLAYED))
 	var scene_path := map_path(selected_map)
 	if scene_path.is_empty():
 		push_error("Unknown server map: %s" % selected_map)
@@ -295,7 +292,7 @@ func _start_server(options: Dictionary) -> void:
 		return
 	var server := (load(SERVER_SCENE) as PackedScene).instantiate() as NetServer
 	server.map_scene = load(scene_path) as PackedScene
-	server.map_name = MAP_NAMES[selected_map.to_lower()]
+	server.map_name = Maps.server_name(Maps.find(selected_map))
 	server.port = int(options.get("port", DEFAULT_PORT))
 	server.bots = int(options.get("bots", 0))
 	server.bots_deal_damage = options.has("bot-damage")
@@ -353,7 +350,7 @@ func _show_status(
 	var address := "%s:%d" % [_host_of(target), _port_of(target)]
 	status.set("server_label", String(options.get("name", address)))
 	status.set("mode", String(options.get("mode", "")))
-	status.set("map", String(options.get("map", "breakwater")).to_lower())
+	status.set("map", Maps.find(String(options.get("map", Maps.PLAYED))))
 	main.add_child(status)
 	return status
 
@@ -426,6 +423,19 @@ func _attach_client(
 	voices.client = client
 	voices.player = player
 	main.add_child(voices)
+
+	# The calls of the match, and its opening shot.
+	var calls := MatchCalls.new()
+	calls.name = "MatchCalls"
+	calls.client = client
+	calls.player = player
+	main.add_child(calls)
+	var intro := MatchIntro.new()
+	intro.name = "MatchIntro"
+	intro.client = client
+	intro.player = player
+	intro.map = Maps.find(String(options.get("map", Maps.PLAYED)))
+	main.add_child(intro)
 
 	# The live zone, its marker, and the calls; it shows nothing outside Hardpoint.
 	var hardpoint := Node3D.new()

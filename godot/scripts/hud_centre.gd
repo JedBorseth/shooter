@@ -14,11 +14,11 @@ const DeathCard := preload("res://scripts/net/death_card.gd")
 const Redraw := preload("res://scripts/ui/redraw.gd")
 
 const PLATE := Color(0.02, 0.026, 0.034, 0.66)
-const TEXT_SIZE := 20
+const TEXT_SIZE := 23
 ## How far under the crosshair the two prompts sit: under the score as well
 ## (`score_feed.gd`), so the middle of the screen stays clear to fight in.
-const WARNING_Y := 250.0
-const PROMPT_Y := 290.0
+const WARNING_Y := 256.0
+const PROMPT_Y := 298.0
 
 ## Under the crosshair: {"text", "key", "colour"} or empty.
 var warning := {}
@@ -34,6 +34,10 @@ var killer_weapon := ""
 var killer_cause := ""
 ## We killed ourselves (`killer` is our own name).
 var killer_self := false
+## What the killer had left of their health (-1 when not known), and how far
+## off they were in metres (below 0 when not known).
+var killer_health := -1
+var killer_metres := -1.0
 ## The last damage we took was a fall: with no killer, the card says so.
 var fell := false
 var respawn_left := 0.0
@@ -105,6 +109,8 @@ func _draw_death(at: Vector2) -> void:
 		"cause": killer_cause,
 		"self": killer_self,
 		"fell": fell,
+		"health": killer_health,
+		"metres": killer_metres,
 		"left": respawn_left,
 		"total": respawn_total,
 		"age": _dead_for,

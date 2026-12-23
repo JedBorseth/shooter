@@ -1,8 +1,9 @@
 extends RefCounted
 ## The death card, drawn by `hud_centre.gd` in the lower middle while we are
 ## dead, over a screen that dims a little: who killed us, their side's colour
-## down the card's left edge, and how, as the weapon's silhouette over its
-## name. A kill without a gun has a drawn mark instead (a knife, grenades as
+## down the card's left edge, how much health they had left as a bar and a
+## number, and how, as the weapon's silhouette over its name and how far off
+## they were. A kill without a gun has a drawn mark instead (a knife, grenades as
 ## Create-a-Class's line icons, the bomb). Killing yourself reads Yourself in
 ## your yellow; a fall reads Fall damage; a death we were told nothing about,
 ## Unknown. The bar along the card's foot fills until the respawn, with the
@@ -14,15 +15,17 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Paint := preload("res://scripts/ui/hud_paint.gd")
 const MatchPaint := preload("res://scripts/ui/match_paint.gd")
 
-const CARD_H := 92.0
+const CARD_H := 108.0
+## The killer's health bar, over the card's foot.
+const HEALTH := Vector2(190.0, 8.0)
 const MIN_W := 420.0
 ## How far the world dims behind the card.
 const DIM := 0.35
 ## The box a weapon's silhouette fits in on the card (a long launcher
 ## shrinks rather than widening the card), and the width a drawn mark takes
 ## in its place.
-const ICON_H := 30.0
-const ICON_MAX_W := 150.0
+const ICON_H := 40.0
+const ICON_MAX_W := 176.0
 const GLYPH_W := 72.0
 ## The light grey every mark and silhouette is drawn in (the silhouettes'
 ## own grey), so drawn marks match the guns beside them.
@@ -50,7 +53,8 @@ const EQUIPMENT_ICONS := {
 ## `state`: {"killer", "colour", "weapon" (silhouette key), "cause" (the kill
 ## feed's name for what killed us: "Knife", "Frag", "Charge", …), "self" (we
 ## killed ourselves), "fell" (the last hurt was a fall), "left", "total",
-## "age" (seconds dead)}.
+## "age" (seconds dead), "health" (what the killer had left, or below 0) and
+## "metres" (how far off they were, or below 0)}.
 static func draw(item: CanvasItem, size: Vector2, at: Vector2, state: Dictionary) -> void:
 	var alpha := clampf(float(state.get("age", 0.0)) / 0.2, 0.0, 1.0)
 	item.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, DIM * alpha))
@@ -70,7 +74,13 @@ static func draw(item: CanvasItem, size: Vector2, at: Vector2, state: Dictionary
 	elif bool(state.get("self", false)):
 		killer = "Yourself"
 		ink = MatchPaint.SELF_ROW
+	var metres := float(state.get("metres", -1.0))
+	if metres >= 0.0 and String(how.name) != "":
+		how.name += "  ·  %d m" % roundi(metres)
 	var card := _card(item, at, [label, killer, ink, colour], how, alpha)
+	var health := int(state.get("health", -1))
+	if health >= 0:
+		_draw_health(item, card, health, colour, alpha)
 	var total := float(state.get("total", 0.0))
 	if total <= 0.0:
 		return
@@ -85,13 +95,46 @@ static func draw(item: CanvasItem, size: Vector2, at: Vector2, state: Dictionary
 	MatchPaint.reason_plate(item, Vector2(at.x, bar.end.y + 8.0), text, alpha)
 
 
+## What the killer had left: a bar in their side's colour and the number, or
+## that you traded.
+static func _draw_health(
+	item: CanvasItem, card: Rect2, health: int, colour: Color, alpha: float
+) -> void:
+	var at := Vector2(card.position.x + 24.0, card.end.y - 20.0)
+	if health == 0:
+		Paint.text(
+			item,
+			Paint.LABEL,
+			"ALSO KILLED",
+			at + Vector2(0, 9.0),
+			18,
+			Color(UiTheme.TEXT_DIM, alpha),
+			0.0,
+			false
+		)
+		return
+	var full := clampf(health / 100.0, 0.0, 1.0)
+	item.draw_rect(Rect2(at, HEALTH), Color(1, 1, 1, 0.16 * alpha))
+	item.draw_rect(Rect2(at, Vector2(HEALTH.x * full, HEALTH.y)), Color(colour, alpha))
+	Paint.text(
+		item,
+		Paint.LABEL,
+		"%d HP" % health,
+		at + Vector2(HEALTH.x + 12.0, 10.0),
+		20,
+		Color(UiTheme.TEXT_VALUE, alpha),
+		0.0,
+		false
+	)
+
+
 ## The card itself; returns its rect. `who` is [label, name, name colour,
 ## side colour]; `how` is from `how_killed`.
 static func _card(
 	item: CanvasItem, at: Vector2, who: Array, how: Dictionary, alpha: float
 ) -> Rect2:
 	var icon: Texture2D = how.icon
-	var name_w := Paint.text_width(Paint.LABEL, String(who[1]), 38)
+	var name_w := Paint.text_width(Paint.LABEL, String(who[1]), 40)
 	# A fixed box for what did it (a silhouette's, or a drawn mark's), so
 	# the card holds its width for every cause and grows only for a long name.
 	var right_w := ICON_MAX_W if icon != null else GLYPH_W
@@ -108,7 +151,7 @@ static func _card(
 		item,
 		Paint.LABEL_LIGHT,
 		String(who[0]),
-		Vector2(x, card.position.y + 28.0),
+		Vector2(x, card.position.y + 27.0),
 		18,
 		dim,
 		0.0,
@@ -118,8 +161,8 @@ static func _card(
 		item,
 		Paint.LABEL,
 		String(who[1]),
-		Vector2(x, card.position.y + 70.0),
-		38,
+		Vector2(x, card.position.y + 67.0),
+		40,
 		Color(who[2], alpha),
 		0.0,
 		false
@@ -127,7 +170,7 @@ static func _card(
 	var right := card.end.x - 20.0
 	var tint := Color(MARK_TINT, alpha)
 	# With no name under it, the mark sits in the card's middle.
-	var mark_y := at.y - 12.0 if String(how.name) != "" else at.y
+	var mark_y := at.y - 14.0 if String(how.name) != "" else at.y
 	if icon != null:
 		Paint.weapon(item, String(how.key), Vector2(right, mark_y), icon_h, tint)
 	else:
@@ -138,7 +181,7 @@ static func _card(
 		item,
 		Paint.LABEL_LIGHT,
 		String(how.name),
-		Vector2(right, card.position.y + 70.0),
+		Vector2(right, card.end.y - 11.0),
 		20,
 		dim,
 		0.0,
@@ -190,7 +233,7 @@ static func cause_mark(item: CanvasItem, kind: String, at: Vector2, colour: Colo
 		"knife":
 			_knife(item, at, colour)
 		"frag", "flash", "smoke":
-			var side := ICON_H * 1.5
+			var side := 45.0
 			var box := Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side))
 			item.draw_texture_rect(EQUIPMENT_ICONS[kind], box, false, colour)
 		"charge":
@@ -231,7 +274,7 @@ static func cause_mark(item: CanvasItem, kind: String, at: Vector2, colour: Colo
 				)
 			item.draw_rect(Rect2(at + Vector2(-15, 10), Vector2(30, 3)), colour)
 		_:
-			MatchPaint.skull(item, at, ICON_H * 1.1, colour)
+			MatchPaint.skull(item, at, 33.0, colour)
 
 
 ## A combat knife in profile pointing right, about 74 px long, centred on

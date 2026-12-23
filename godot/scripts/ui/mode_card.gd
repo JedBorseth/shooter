@@ -1,21 +1,22 @@
 extends Button
-## A mode on the title screen: its picture, its name, and what wins it.
-## Pressing it plays the mode. Focus is the orange outline every control has,
-## without the tint inside it: the picture comes up to full brightness instead.
+## A mode on the title screen: its name and what wins it, beside the map from
+## above with the mode's hills, sites, or flags on it. Pressing it plays the
+## mode. Focus is the orange outline every control has; the map comes up out of
+## the dark with it.
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const HudPaint := preload("res://scripts/ui/hud_paint.gd")
+const MapPlan := preload("res://scripts/ui/map_plan.gd")
 
-const PAD := 24.0
-## The dark foot the words sit on, and the fade above it.
-const FOOT := 104.0
-const FADE := 90.0
-const UNFOCUSED := Color(0.62, 0.64, 0.68)
+const PAD := 26.0
 const OUTLINE := 4.0
+## The plan's share of the card, at its right.
+const PLAN_W := 210.0
 
 var title := ""
 var line := ""
-var picture: Texture2D
+var mode := ""
+var map := ""
 
 
 func _ready() -> void:
@@ -23,49 +24,39 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
+	mouse_entered.connect(queue_redraw)
+	mouse_exited.connect(queue_redraw)
 
 
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
 	var lit := has_focus()
-	if picture != null:
-		var shown := Vector2(picture.get_size())
-		var fit := maxf(size.x / shown.x, size.y / shown.y)
-		var crop := size / fit
-		var region := Rect2((shown - crop) / 2.0, crop)
-		draw_texture_rect_region(picture, rect, region, Color.WHITE if lit else UNFOCUSED)
-	var foot := Rect2(0, size.y - FOOT, size.x, FOOT)
-	draw_rect(foot, Color(UiTheme.INK, 0.86))
-	var clear := Color(UiTheme.INK, 0.0)
-	var dark := Color(UiTheme.INK, 0.86)
-	draw_polygon(
-		PackedVector2Array(
-			[
-				Vector2(0, foot.position.y - FADE),
-				Vector2(size.x, foot.position.y - FADE),
-				Vector2(size.x, foot.position.y),
-				Vector2(0, foot.position.y),
-			]
-		),
-		PackedColorArray([clear, clear, dark, dark])
-	)
+	draw_rect(rect, Color(UiTheme.INK, 0.62))
+	if lit:
+		HudPaint.fade(self, rect, Color(UiTheme.ACCENT, 0.42))
+	elif is_hovered():
+		HudPaint.fade(self, rect, Color(UiTheme.TEXT, 0.1))
+	var box := Rect2(size.x - PLAN_W - 14.0, 9.0, PLAN_W, size.y - 18.0)
+	var drawn := MapPlan.ground(self, map, box, Color(1.3, 1.3, 1.34, 1.0 if lit else 0.45))
+	if lit:
+		MapPlan.objectives(self, map, drawn, mode, 0.56)
 	HudPaint.text(
 		self,
 		HudPaint.DISPLAY,
 		title.to_upper(),
-		Vector2(PAD, foot.position.y + 40.0),
-		44,
-		UiTheme.TEXT,
+		Vector2(PAD - 2.0, size.y / 2.0 + 6.0),
+		50,
+		UiTheme.TEXT if lit else UiTheme.TEXT_VALUE,
 		0.0,
 		false
 	)
 	HudPaint.text(
 		self,
-		HudPaint.LABEL_LIGHT,
+		HudPaint.LABEL,
 		line,
-		Vector2(PAD, foot.position.y + 74.0),
+		Vector2(PAD, size.y / 2.0 + 38.0),
 		21,
-		Color(UiTheme.TEXT, 0.86),
+		Color(UiTheme.TEXT, 0.92 if lit else 0.62),
 		0.0,
 		false
 	)
