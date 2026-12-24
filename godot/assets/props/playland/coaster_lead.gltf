@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "aa1793fda304d146235d3c2fc6779618"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "coaster_lead"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "coaster_lead",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 11110,
+   "type": "VEC3",
+   "min": [
+    -0.6800000071525574,
+    -0.12200000137090683,
+    -1.2699999809265137
+   ],
+   "max": [
+    0.6800000071525574,
+    1.6078399419784546,
+    1.420259952545166
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 11110,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 11110,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 31188,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 133320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 133320,
+   "byteLength": 133320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 266640,
+   "byteLength": 88880,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 355520,
+   "byteLength": 62376,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_rides_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "coaster_lead.bin",
+   "byteLength": 417896
+  }
+ ]
+}

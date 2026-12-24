@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "89ddedcf49a9f24c45556486730b8ccd"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "park_bench"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "park_bench",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1536,
+   "type": "VEC3",
+   "min": [
+    -0.8600000143051147,
+    -0.0031300000846385956,
+    -0.31714001297950745
+   ],
+   "max": [
+    0.8600000143051147,
+    0.8700000047683716,
+    0.3199999928474426
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1536,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1536,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2730,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 18432,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 18432,
+   "byteLength": 18432,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36864,
+   "byteLength": 12288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 49152,
+   "byteLength": 5460,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "park_bench.bin",
+   "byteLength": 54612
+  }
+ ]
+}

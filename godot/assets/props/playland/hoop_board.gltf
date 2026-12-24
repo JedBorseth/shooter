@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "9f9e30181c15d9bbb8b38427691ee472"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "hoop_board"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "hoop_board",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2345,
+   "type": "VEC3",
+   "min": [
+    -0.9100000262260437,
+    0.0,
+    0.0
+   ],
+   "max": [
+    0.9100000262260437,
+    1.2000000476837158,
+    0.5735599994659424
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2345,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2345,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5109,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 28140,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 28140,
+   "byteLength": 28140,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 56280,
+   "byteLength": 18760,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 75040,
+   "byteLength": 10218,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_games"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "hoop_board.bin",
+   "byteLength": 85258
+  }
+ ]
+}

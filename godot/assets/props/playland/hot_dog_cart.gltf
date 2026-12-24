@@ -1,0 +1,278 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "9e8efcca15eb9274b21866b3e9f83719"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "hot_dog_cart"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "hot_dog_cart",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 10,
+      "NORMAL": 11,
+      "TEXCOORD_0": 12
+     },
+     "indices": 13,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 48,
+   "type": "VEC3",
+   "min": [
+    -0.7549999952316284,
+    1.0492700338363647,
+    -0.18000000715255737
+   ],
+   "max": [
+    -0.125,
+    1.3309999704360962,
+    0.17291000485420227
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 48,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 48,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 48,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 72,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 6597,
+   "type": "VEC3",
+   "min": [
+    -1.0209499597549438,
+    0.0,
+    -1.0450799465179443
+   ],
+   "max": [
+    1.0802600383758545,
+    2.843519926071167,
+    0.7650799751281738
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 6597,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 6597,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 6597,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 15981,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 1467,
+   "type": "VEC3",
+   "min": [
+    -0.9281200170516968,
+    0.9392799735069275,
+    -1.0515999794006348
+   ],
+   "max": [
+    1.0881199836730957,
+    2.8919498920440674,
+    0.7716000080108643
+   ]
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 1467,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 1467,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5123,
+   "count": 6324,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 576,
+   "byteLength": 576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1152,
+   "byteLength": 384,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1536,
+   "byteLength": 576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2112,
+   "byteLength": 144,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2256,
+   "byteLength": 79164,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 81420,
+   "byteLength": 79164,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 160584,
+   "byteLength": 52776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 213360,
+   "byteLength": 79164,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 292524,
+   "byteLength": 31962,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 324488,
+   "byteLength": 17604,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 342092,
+   "byteLength": 17604,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 359696,
+   "byteLength": 11736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 371432,
+   "byteLength": 12648,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "park_street"
+  },
+  {
+   "name": "park_street_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "hot_dog_cart.bin",
+   "byteLength": 384080
+  }
+ ]
+}

@@ -6,8 +6,8 @@
 
 Downloads pinned CC0 PBR scans, packs each set into three images, and writes one
 ShaderMaterial per surface look. The surfaces players stand against are composed
-from several scans with their wear (tools/surface_recipes.py RECIPES); the rest
-are one ambientCG scan each (tools/world_looks.py SETS):
+from several scans with their wear (tools/surface_recipes.py RECIPES, and
+Playland's in tools/park_surfaces.py); the rest are one ambientCG scan each (tools/world_looks.py SETS):
 
     godot/assets/textures/<set>/albedo.jpg   colour (greyscale for tintable sets)
     godot/assets/textures/<set>/normal.jpg   OpenGL-style normal map
@@ -45,10 +45,13 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from park_surfaces import PARK  # noqa: E402
 from prop_library import PROPS, folder  # noqa: E402
 from surface_recipes import RECIPES, build as build_recipe  # noqa: E402
 from world_detail import apply_folder, surface_params  # noqa: E402
 from world_looks import LOOKS, SETS  # noqa: E402
+
+RECIPES.update(PARK)
 
 REPO = Path(__file__).resolve().parent.parent
 TEXTURES = REPO / "godot/assets/textures"
@@ -174,26 +177,29 @@ WEAPON_ORM_LIMIT = 1024
 WEAPON_ALBEDO_BC7 = ("ak47", "kr12", "lsw6")
 
 
-def fix_imports(assets: Path = REPO / "godot/assets") -> None:
+def fix_imports(assets: Path = REPO / "godot/assets", only: list[str] | None = None) -> None:
     """Compress world sets, generated world extras (decals, noise, chain-link),
     weapon PBR maps, and the registered Poly Haven prop textures with mipmaps.
     Effects textures use their own import settings.
 
     Set 0.1 m lightmap texels on registered prop meshes. Disable light baking for movable weapons
     and the soldier, and link weapon materials when a matching .tres exists.
+    `only`: just these texture sets, and nothing else.
     """
     count = 0
     props = assets / "props"
     weapons = assets / "weapons"
     texture_dirs = [assets / "textures" / name for name in (*SETS, *RECIPES, "decals", "noise", "slamcity")]
     texture_dirs.extend(props / name for name in sorted({folder(name) for name in PROPS}))
+    if only:
+        texture_dirs = [path for path in texture_dirs if path.name in only]
     paths = [
         path
         for directory in texture_dirs
         for pattern in ("*.jpg.import", "*.png.import")
         for path in sorted(directory.glob(pattern))
     ]
-    for channel in ("albedo", "normal", "orm"):
+    for channel in () if only else ("albedo", "normal", "orm"):
         paths.extend(sorted(weapons.glob(f"*/*_{channel}.png.import")))
     for path in paths:
         text = path.read_text()
@@ -232,6 +238,9 @@ def fix_imports(assets: Path = REPO / "godot/assets") -> None:
         if new != text:
             path.write_text(new)
             count += 1
+    if only:
+        print(f"updated {count} import files")
+        return
     # Props get lightmap UVs at import (LightmapGI bakes them); weapons and
     # characters move, so they take no part in the bake.
     for name in PROPS:
@@ -318,12 +327,12 @@ def patch_materials(materials: Path = MATERIALS.parent) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fix-imports", action="store_true", help="only patch .import files")
-    parser.add_argument("--only", nargs="*", help="build only these sets")
+    parser.add_argument("--only", nargs="*", help="only these sets")
     parser.add_argument("--materials", action="store_true", help="only patch the maps' and models' materials")
     parser.add_argument("--looks", action="store_true", help="only write the materials (sets already built)")
     args = parser.parse_args()
     if args.fix_imports:
-        fix_imports()
+        fix_imports(only=args.only)
         return
     if args.materials:
         patch_materials()

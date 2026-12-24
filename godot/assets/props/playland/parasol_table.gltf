@@ -1,0 +1,182 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "1d1b201404c652840f068a7f0c2180aa"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "parasol_table"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "parasol_table",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2606,
+   "type": "VEC3",
+   "min": [
+    -1.099910020828247,
+    0.0,
+    -1.099910020828247
+   ],
+   "max": [
+    1.099910020828247,
+    2.759999990463257,
+    1.099910020828247
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2606,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2606,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6066,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 304,
+   "type": "VEC3",
+   "min": [
+    -1.1086499691009521,
+    1.9946399927139282,
+    -1.1086599826812744
+   ],
+   "max": [
+    1.1086499691009521,
+    2.6600000858306885,
+    1.1086599826812744
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 304,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 304,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 960,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 31272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 31272,
+   "byteLength": 31272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 62544,
+   "byteLength": 20848,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 83392,
+   "byteLength": 12132,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 95524,
+   "byteLength": 3648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 99172,
+   "byteLength": 3648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 102820,
+   "byteLength": 2432,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 105252,
+   "byteLength": 1920,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street"
+  },
+  {
+   "name": "park_street_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "parasol_table.bin",
+   "byteLength": 107172
+  }
+ ]
+}

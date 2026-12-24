@@ -1,0 +1,265 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "af64feb0a3e1127e281ce429a4d2a726"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "ticket_booth"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "ticket_booth",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 9,
+      "NORMAL": 10,
+      "TEXCOORD_0": 11
+     },
+     "indices": 12,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC3",
+   "min": [
+    -0.7598199844360352,
+    0.9800000190734863,
+    -0.2776300013065338
+   ],
+   "max": [
+    0.7598199844360352,
+    2.119999885559082,
+    0.7598199844360352
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 180,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 4633,
+   "type": "VEC3",
+   "min": [
+    -0.9429299831390381,
+    0.0,
+    -0.9458799958229065
+   ],
+   "max": [
+    0.9429299831390381,
+    2.994999885559082,
+    0.9674999713897705
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 4633,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 4633,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 8298,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 226,
+   "type": "VEC3",
+   "min": [
+    -0.9100199937820435,
+    1.003999948501587,
+    -0.9100199937820435
+   ],
+   "max": [
+    0.9100199937820435,
+    2.2149999141693115,
+    0.9268199801445007
+   ]
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 226,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 226,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5123,
+   "count": 624,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 1440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1440,
+   "byteLength": 1440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2880,
+   "byteLength": 960,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3840,
+   "byteLength": 1440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5280,
+   "byteLength": 360,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5640,
+   "byteLength": 55596,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 61236,
+   "byteLength": 55596,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 116832,
+   "byteLength": 37064,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 153896,
+   "byteLength": 16596,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 170492,
+   "byteLength": 2712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 173204,
+   "byteLength": 2712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 175916,
+   "byteLength": 1808,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 177724,
+   "byteLength": 1248,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "park_street_b"
+  },
+  {
+   "name": "park_street_b_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "ticket_booth.bin",
+   "byteLength": 178972
+  }
+ ]
+}

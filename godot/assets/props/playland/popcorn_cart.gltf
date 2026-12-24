@@ -1,0 +1,208 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "e7f188308d3f724832481a1c782d631b"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "popcorn_cart"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "popcorn_cart",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC3",
+   "min": [
+    -0.503000020980835,
+    0.9200000166893005,
+    -0.6270400285720825
+   ],
+   "max": [
+    0.547029972076416,
+    1.6200000047683716,
+    0.30300000309944153
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 120,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 180,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 9324,
+   "type": "VEC3",
+   "min": [
+    -0.8180000185966492,
+    0.0,
+    -0.4699999988079071
+   ],
+   "max": [
+    0.5699999928474426,
+    2.2100000381469727,
+    0.5
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 9324,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 9324,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 9324,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 22464,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 1440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1440,
+   "byteLength": 1440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2880,
+   "byteLength": 960,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3840,
+   "byteLength": 1440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5280,
+   "byteLength": 360,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5640,
+   "byteLength": 111888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 117528,
+   "byteLength": 111888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 229416,
+   "byteLength": 74592,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 304008,
+   "byteLength": 111888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 415896,
+   "byteLength": 44928,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "park_street"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "popcorn_cart.bin",
+   "byteLength": 460824
+  }
+ ]
+}

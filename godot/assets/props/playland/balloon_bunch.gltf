@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "6458fe55c49107f0cf4d7a9d5ae4c7d9"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "balloon_bunch"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "balloon_bunch",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3072,
+   "type": "VEC3",
+   "min": [
+    -0.6003199815750122,
+    0.0,
+    -0.5577899813652039
+   ],
+   "max": [
+    0.6462600231170654,
+    2.5713698863983154,
+    0.5483199954032898
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3072,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3072,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3072,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7716,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 36864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36864,
+   "byteLength": 36864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 73728,
+   "byteLength": 24576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 98304,
+   "byteLength": 36864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 135168,
+   "byteLength": 15432,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "balloon_bunch.bin",
+   "byteLength": 150600
+  }
+ ]
+}

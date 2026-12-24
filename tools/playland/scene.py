@@ -17,53 +17,44 @@ MATERIALS = REPO / "godot/materials/playland"
 OUT = REPO / "godot/scenes/playland.tscn"
 
 # --- Materials -------------------------------------------------------------------------------
-# Each takes its colour from the mesh. name: (texture set or None, metres a tile, parameters).
+# Each takes its colour from the mesh. name: (texture set or None, metres a tile, parameters). The sets
+# are tools/park_surfaces.py's: pale, to be multiplied.
 LOOKS = {
-    "paving": ("concrete_smooth", 2.6, {"normal_strength": 0.7, "roughness_scale": 1.0, "metallic_scale": 0, "variation": 0.1, "grime": 0.0}),
-    "asphalt": ("concrete_smooth", 3.4, {"normal_strength": 1.0, "roughness_scale": 1.0, "metallic_scale": 0, "variation": 0.14, "grime": 0.0}),
-    "plaster": ("plaster", 3.0, {"normal_strength": 0.6, "metallic_scale": 0, "variation": 0.06, "grime": 0.2, "tint": 1.22}),
-    "paint": ("painted_metal", 2.0, {"normal_strength": 0.3, "roughness_scale": 0.75, "metallic_scale": 0, "variation": 0.04, "grime": 0.05, "tint": 1.22}),
-    "planks": ("planks", 2.4, {"normal_strength": 0.9, "metallic_scale": 0, "tint": 1.75, "variation": 0.1, "grime": 0.0}),
-    "canvas": ("canvas", 1.2, {"normal_strength": 0.5, "metallic_scale": 0, "variation": 0.05, "grime": 0.0}),
-    "rock": ("concrete_smooth", 2.2, {"normal_strength": 1.6, "metallic_scale": 0, "variation": 0.3, "grime": 0.25}),
-    "pavers": ("concrete_smooth", 2.6, {"normal_strength": 0.8, "metallic_scale": 0, "variation": 0.1, "grime": 0.0}),
-    "tiles": ("concrete_smooth", 2.0, {"normal_strength": 0.4, "roughness_scale": 0.6, "metallic_scale": 0, "variation": 0.05, "grime": 0.0}),
-    "brick": ("plaster", 3.0, {"normal_strength": 0.8, "metallic_scale": 0, "variation": 0.1, "grime": 0.2}),
-    "boards": ("planks", 2.4, {"normal_strength": 0.5, "metallic_scale": 0, "variation": 0.05, "grime": 0.0, "tint": 1.75}),
-    "sheet": ("painted_metal", 2.0, {"normal_strength": 0.5, "roughness_scale": 0.8, "metallic_scale": 0, "variation": 0.05, "grime": 0.1, "tint": 1.22}),
-    "roofing": ("painted_metal", 2.0, {"normal_strength": 0.5, "roughness_scale": 0.8, "metallic_scale": 0, "variation": 0.08, "grime": 0.1, "tint": 1.22}),
-    "concrete": ("concrete_smooth", 3.0, {"normal_strength": 0.8, "metallic_scale": 0, "variation": 0.12, "grime": 0.2}),
-    "carpet": ("canvas", 1.6, {"normal_strength": 0.6, "roughness_scale": 1.0, "metallic_scale": 0, "variation": 0.06, "grime": 0.0}),
-    "soil": ("concrete_smooth", 2.0, {"normal_strength": 1.4, "metallic_scale": 0, "variation": 0.3, "grime": 0.0}),
-    "grass": (None, 4.0, {"roughness_scale": 1.0, "metallic_scale": 0, "variation": 0.3, "grime": 0.0, "specular": 0.2}),
+    # Underfoot.
+    "pavers": ("park_pavers", 1.8, {"normal_strength": 1.0, "variation": 0.1}),                      # hexagons
+    "herringbone": ("park_herringbone", 2.4, {"normal_strength": 1.0, "variation": 0.1}),            # clay blocks
+    "paving": ("park_resin", 2.0, {"normal_strength": 0.9, "variation": 0.08, "anti_tile": 0.8}),    # smooth resin, any colour
+    "asphalt": ("park_asphalt", 2.4, {"normal_strength": 1.0, "variation": 0.14, "anti_tile": 0.8}),
+    "concrete": ("park_concrete", 3.0, {"normal_strength": 0.9, "variation": 0.1, "grime": 0.15, "anti_tile": 0.7}),
+    "tiles": ("park_tiles", 1.2, {"normal_strength": 0.8, "variation": 0.04}),
+    "planks": ("park_planks", 1.9, {"normal_strength": 1.0, "variation": 0.1}),
+    "carpet": ("park_carpet", 0.8, {"normal_strength": 0.8, "variation": 0.08, "specular": 0.2}),
+    # Walls and roofs.
+    "plaster": ("park_plaster", 2.4, {"normal_strength": 0.9, "variation": 0.05, "grime": 0.12, "anti_tile": 0.6}),
+    "brick": ("park_brick", 2.4, {"normal_strength": 0.9, "variation": 0.08, "grime": 0.12}),
+    "boards": ("park_boards", 2.4, {"normal_strength": 1.0, "variation": 0.04, "grime": 0.1}),
+    "sheet": ("park_sheet", 2.0, {"normal_strength": 0.9, "variation": 0.05, "grime": 0.08}),
+    "roofing": ("park_roofing", 2.4, {"normal_strength": 0.9, "variation": 0.08}),
+    "paint": ("park_paint", 1.0, {"normal_strength": 0.6, "variation": 0.03, "grime": 0.03}),
+    "canvas": ("park_canvas", 1.0, {"normal_strength": 0.7, "variation": 0.05, "specular": 0.3}),
+    # Ground that grows.
+    "soil": ("park_soil", 1.6, {"normal_strength": 1.2, "variation": 0.2, "specular": 0.2, "anti_tile": 0.8}),
+    "rock": ("park_rock", 3.6, {"normal_strength": 1.2, "variation": 0.18, "specular": 0.35, "anti_tile": 0.5}),
+    "woods": ("park_grass", 17.0, {"normal_strength": 1.6, "variation": 0.3, "specular": 0.05, "anti_tile": 1.0}),   # far trees
+    "grass": ("park_grass", 2.6, {"normal_strength": 0.8, "variation": 0.22, "specular": 0.15, "anti_tile": 1.0}),
 }
+TINT = 0.88  # under the midday sun a white wall keeps its texture
 STANDARD = {
-    "glass": "albedo_color = Color(0.75, 0.88, 1, 1)\nroughness = 0.06\nmetallic_specular = 0.8",
     "chrome": "metallic = 0.95\nroughness = 0.22",
     "glow": "shading_mode = 0",
-    "water": "roughness = 0.12\nmetallic_specular = 0.6\nnormal_enabled = true\nnormal_scale = 0.35\n"
-             'normal_texture = SubResource("Waves")\nuv1_scale = Vector3(0.09, 0.09, 0.09)\nuv1_triplanar = true\nuv1_world_triplanar = true',
 }
-
-
-def write_materials():
-    MATERIALS.mkdir(parents=True, exist_ok=True)
-    for name, (texture, tile, params) in LOOKS.items():
-        params = dict(params)
-        tint = params.pop("tint", 1.0)
-        lines = ['[gd_resource type="ShaderMaterial" format=3]', "", '[ext_resource type="Shader" path="res://shaders/world.gdshader" id="1_shader"]']
-        if texture:
-            lines += [f'[ext_resource type="Texture2D" path="res://assets/textures/{texture}/{k}.jpg" id="{i}_{k}"]'
-                      for i, k in enumerate(("albedo", "normal", "orm"), 2)]
-        lines += ["", "[resource]", 'shader = ExtResource("1_shader")', f"shader_parameter/tint = Color({tint}, {tint}, {tint}, 1)",
-                  f"shader_parameter/textured = {'true' if texture else 'false'}"]
-        if texture:
-            lines += [f'shader_parameter/{k}_tex = ExtResource("{i}_{k}")' for i, k in enumerate(("albedo", "normal", "orm"), 2)]
-        lines += [f"shader_parameter/tile_size = {tile:g}", *(f"shader_parameter/{k} = {v:g}" for k, v in params.items()),
-                  "shader_parameter/use_vertex_color = true"]
-        (MATERIALS / f"{name}.tres").write_text("\n".join(lines) + "\n")
-    for name, text in STANDARD.items():
-        waves = """[sub_resource type="FastNoiseLite" id="Noise"]
+# Materials with a shader of their own (godot/shaders/park_*.gdshader).
+SHADERS = {
+    "glass": "",            # see-through: put something behind it
+    "window": "",           # a pane on a solid wall, with a lit room painted behind it
+    "water": 'shader_parameter/waves = SubResource("Waves")',
+}
+WAVES = """[sub_resource type="FastNoiseLite" id="Noise"]
 frequency = 0.02
 fractal_octaves = 3
 
@@ -72,11 +63,31 @@ width = 256
 height = 256
 seamless = true
 as_normal_map = true
+bump_strength = 6.0
 noise = SubResource("Noise")
 
-""" if "Waves" in text else ""
+"""
+
+
+def write_materials():
+    MATERIALS.mkdir(parents=True, exist_ok=True)
+    for name, (texture, tile, params) in LOOKS.items():
+        params = {"metallic_scale": 0, "grime": 0.0, **params}
+        lines = ['[gd_resource type="ShaderMaterial" format=3]', "", '[ext_resource type="Shader" path="res://shaders/world.gdshader" id="1_shader"]']
+        lines += [f'[ext_resource type="Texture2D" path="res://assets/textures/{texture}/{k}.jpg" id="{i}_{k}"]'
+                  for i, k in enumerate(("albedo", "normal", "orm"), 2)]
+        lines += ["", "[resource]", 'shader = ExtResource("1_shader")', f"shader_parameter/tint = Color({TINT}, {TINT}, {TINT}, 1)", "shader_parameter/textured = true"]
+        lines += [f'shader_parameter/{k}_tex = ExtResource("{i}_{k}")' for i, k in enumerate(("albedo", "normal", "orm"), 2)]
+        lines += [f"shader_parameter/tile_size = {tile:g}", *(f"shader_parameter/{k} = {v:g}" for k, v in params.items()),
+                  "shader_parameter/use_vertex_color = true"]
+        (MATERIALS / f"{name}.tres").write_text("\n".join(lines) + "\n")
+    for name, text in STANDARD.items():
         (MATERIALS / f"{name}.tres").write_text(
-            f'[gd_resource type="StandardMaterial3D" format=3]\n\n{waves}[resource]\nvertex_color_use_as_albedo = true\n{text}\n')
+            f'[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\nvertex_color_use_as_albedo = true\n{text}\n')
+    for name, text in SHADERS.items():
+        (MATERIALS / f"{name}.tres").write_text(
+            f'[gd_resource type="ShaderMaterial" format=3]\n\n[ext_resource type="Shader" path="res://shaders/park_{name}.gdshader" id="1_shader"]\n\n'
+            f'{WAVES if "Waves" in text else ""}[resource]\nshader = ExtResource("1_shader")\n{text}'.rstrip() + "\n")
     world_detail.apply_folder(MATERIALS)
 
 
@@ -84,29 +95,29 @@ noise = SubResource("Noise")
 # Spawn areas: the middle of the front line, the way it faces (degrees, 0 east, 90 south), and how
 # many points. The first is where a match starts; the others a team falls back to.
 SPAWNS = {
-    "west": {"gate": ((-35.8, -6.4), -15, 8), "lakeside": ((-35.5, -25.5), -40, 7), "midway": ((-28.2, 28.4), 15, 7)},
-    "east": {"yard": ((37.8, 8.0), 195, 8), "lakeside": ((35.2, -20.5), 215, 6), "midway": ((32.0, 28.4), 180, 7)},
+    "west": {"gate": ((-41.0, -2.5), -5, 8), "lakeside": ((-35.0, -27.0), 35, 7), "midway": ((-27.0, 32.0), -15, 7)},
+    "east": {"gate": ((41.5, 2.5), 180, 8), "lakeside": ((35.0, -31.0), 160, 7), "midway": ((33.0, 28.5), 195, 7)},
 }
 # Hardpoint, in rotation order: name, label, centre, size (docs/maps.md: 0.3 m under the floor).
 HILLS = [
-    ("P1_Carousel", "Carousel", (1.0, 1.4, 7.4), (12.0, 3.4, 5.6)),
-    ("P2_BumperCars", "Bumper Cars", (-20.6, 1.5, -20.0), (13.0, 3.4, 9.6)),
-    ("P3_Comet", "Comet Deck", (15.4, 4.4, -16.4), (8.4, 3.4, 9.0)),
-    ("P4_Workshop", "Workshop", (21.0, 1.4, 11.9), (10.0, 3.4, 6.4)),
-    ("P5_Arcade", "Arcade", (-24.0, 1.4, 12.6), (6.4, 3.4, 13.0)),
+    ("P1_Carousel", "Carousel", (0.0, 1.4, 9.2), (12.0, 3.4, 5.6)),
+    ("P2_BumperCars", "Bumper Cars", (-23.5, 1.5, -20.0), (13.0, 3.4, 9.6)),
+    ("P3_Comet", "Comet Deck", (20.0, 4.4, -17.6), (9.0, 3.4, 6.0)),
+    ("P4_Workshop", "Workshop", (25.5, 1.4, 17.5), (12.0, 3.4, 8.0)),
+    ("P5_Arcade", "Arcade", (-28.5, 1.4, 17.2), (6.4, 3.4, 13.0)),
 ]
 SITES = [
-    ("SiteA", "A", (22.0, 1.6, -29.0), (6.6, 3.6, 4.6), (22.0, 0.0, -30.4), 0.0),
-    ("SiteB", "B", (9.5, 1.6, 23.6), (6.6, 3.6, 4.6), (9.5, 0.0, 25.7), 0.0),
+    ("SiteA", "A", (25.0, 1.6, -30.5), (6.6, 3.6, 4.6), (25.0, 0.0, -31.8), 0.0),
+    ("SiteB", "B", (9.0, 1.6, 28.0), (6.6, 3.6, 4.6), (9.0, 0.0, 28.0), 0.0),
 ]
-TARGETS = [("Yard", (33.0, 5.5), 1.2), ("Midway", (24.0, 29.0), 1.6), ("Court", (9.5, 4.5), 1.4)]
+TARGETS = [("EastWalk", (34.0, 1.5), 1.2), ("Midway", (24.0, 30.0), 1.6), ("Court", (9.5, 6.0), 1.4)]
 # Rooms: name, centre, size, then room size, damping, wetness, and delay (ms) of the reverb.
 ROOMS = [
-    ("ArcadeHall", (-23.6, 3.3, 12.5), (6.8, 6.4, 16.0), 0.6, 0.35, 0.28, 14),
-    ("ArcadeDown", (-14.4, 1.5, 13.3), (11.2, 2.9, 16.0), 0.4, 0.6, 0.2, 9),
-    ("ArcadeUp", (-14.4, 4.9, 13.3), (11.2, 3.2, 16.0), 0.45, 0.55, 0.2, 11),
-    ("Workshop", (24.0, 3.1, 15.5), (18.0, 6.0, 14.4), 0.65, 0.25, 0.3, 18),
-    ("BumperCars", (-20.5, 1.8, -20.0), (16.4, 3.5, 12.4), 0.5, 0.4, 0.2, 12),
+    ("ArcadeHall", (-28.0, 3.1, 17.2), (8.0, 6.0, 14.4), 0.6, 0.35, 0.28, 14),
+    ("ArcadeDown", (-19.0, 1.5, 17.8), (9.0, 2.9, 14.4), 0.4, 0.6, 0.2, 9),
+    ("ArcadeUp", (-19.0, 4.7, 17.8), (9.0, 3.0, 14.4), 0.45, 0.55, 0.2, 11),
+    ("Workshop", (25.5, 2.3, 18.5), (17.4, 4.6, 12.4), 0.65, 0.25, 0.3, 18),
+    ("BumperCars", (-23.5, 1.8, -20.0), (16.4, 3.5, 12.4), 0.5, 0.4, 0.2, 12),
 ]
 
 
@@ -164,7 +175,7 @@ def write(colliders, plan, free, props, lamps):
     for name, (_, x, z, yaw) in zip(("West", "East"), starts):
         node(name, "Marker3D", "Spawns", position=vec(x, .05, z), rotation=vec(0, yaw, 0))
     node("Flags", "Node3D", ".")
-    for team, (x, z) in enumerate(((-34.0, -9.5), (36.5, 4.5))):
+    for team, (x, z) in enumerate(((-37.5, 2.0), (37.5, 2.5))):
         node(f"Team{team}", "Marker3D", "Flags", position=vec(x, 0, z), metadata__team=team)
     node("Hardpoints", "Node3D", ".")
     for name, label, at, size in HILLS:

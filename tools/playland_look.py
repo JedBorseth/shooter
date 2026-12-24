@@ -7,7 +7,7 @@
 
 Views are name:x,y,z,heading,pitch[,fov] from the feet; heading 0 looks north (-z), 90 east (+x). The
 pictures are tiled two across into OUT.jpg. --props photographs library props beside a 1.8 m post
-instead; --keep takes pictures without building or importing again. People working at once take turns:
+instead; --plain builds only the plan in plain shapes; --keep takes pictures without building or importing again. People working at once take turns:
 each call waits for the one before it, and takes about a minute, so ask for up to eight views together.
 """
 
@@ -63,7 +63,7 @@ def main() -> int:
         failed = 0
         if "--keep" not in flags:
             if "--props" not in flags:
-                failed, text = run(["uv", "run", "-q", *WITH, "tools/build_playland.py"], 120)
+                failed, text = run(["uv", "run", "-q", *WITH, "tools/build_playland.py", *(["plain"] if "--plain" in flags else [])], 120)
                 print(text.strip()[-6000:])
             _, text = run([*guard, "godot", "--headless", "--editor", "--path", "godot", "--import"], 900)
             told(text, ("SCRIPT ERROR", "Parse Error", "Failed", "No loader"))

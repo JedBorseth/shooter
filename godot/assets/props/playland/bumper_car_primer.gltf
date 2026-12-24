@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "8281a6edae859868951fe2f953b3f155"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "bumper_car_primer"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "bumper_car_primer",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 6295,
+   "type": "VEC3",
+   "min": [
+    -0.5149999856948853,
+    0.0,
+    -0.8450000286102295
+   ],
+   "max": [
+    0.5149999856948853,
+    0.972000002861023,
+    0.8450000286102295
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 6295,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 6295,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 16695,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 75540,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 75540,
+   "byteLength": 75540,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 151080,
+   "byteLength": 50360,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 201440,
+   "byteLength": 33390,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_rides"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "bumper_car_primer.bin",
+   "byteLength": 234830
+  }
+ ]
+}

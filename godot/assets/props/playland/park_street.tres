@@ -1,0 +1,20 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/props/playland/park_street_diff.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/props/playland/park_street_nor_gl.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/props/playland/park_street_arm.jpg" id="3"]
+
+[resource]
+resource_name = "park_street"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1")
+normal_enabled = true
+normal_texture = ExtResource("2")
+metallic = 1.0
+metallic_texture = ExtResource("3")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("3")
+roughness_texture_channel = 1
+ao_enabled = true
+ao_texture = ExtResource("3")
+ao_texture_channel = 0

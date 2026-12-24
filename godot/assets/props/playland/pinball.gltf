@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "b6c31751d52e030bacdd0938406d6a12"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pinball"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pinball",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -0.28999999165534973,
+    0.8980000019073486,
+    -0.4000000059604645
+   ],
+   "max": [
+    0.28999999165534973,
+    1.0720000267028809,
+    0.6549999713897705
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 2758,
+   "type": "VEC3",
+   "min": [
+    -0.3490000069141388,
+    0.0,
+    -0.6650000214576721
+   ],
+   "max": [
+    0.3490000069141388,
+    1.7899999618530273,
+    0.7719200253486633
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 2758,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 2758,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 5673,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96,
+   "byteLength": 32,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 128,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 176,
+   "byteLength": 12,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 188,
+   "byteLength": 33096,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 33284,
+   "byteLength": 33096,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 66380,
+   "byteLength": 22064,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 88444,
+   "byteLength": 11346,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "park_arcade"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "pinball.bin",
+   "byteLength": 99790
+  }
+ ]
+}

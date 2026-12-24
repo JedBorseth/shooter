@@ -64,7 +64,7 @@ def flume_rock():
 
 def drop_tower():
     kit.chunk = "far_tower"
-    c = np.array([-3.0, 0, -31.8])
+    c = np.array([-39.0, -.5, -44.0])
     for s, t in ((-1, -1), (-1, 1), (1, 1), (1, -1)):
         kit.tube(c + (s, 0, t), c + (s, 34, t), .16, colour=RED, sides=8)
     for k in range(17):

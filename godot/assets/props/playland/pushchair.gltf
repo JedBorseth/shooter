@@ -1,0 +1,182 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "0abe6e46154af29b8984818906c24462"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pushchair"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pushchair",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2901,
+   "type": "VEC3",
+   "min": [
+    -0.26833000779151917,
+    0.0030499999411404133,
+    -0.48618999123573303
+   ],
+   "max": [
+    0.2709999978542328,
+    1.0611900091171265,
+    0.5143100023269653
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2901,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2901,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6894,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 262,
+   "type": "VEC3",
+   "min": [
+    -0.23499999940395355,
+    0.13500000536441803,
+    -0.5079200267791748
+   ],
+   "max": [
+    0.23499999940395355,
+    1.148569941520691,
+    0.36000001430511475
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 262,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 262,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 1212,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 34812,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 34812,
+   "byteLength": 34812,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 69624,
+   "byteLength": 23208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 92832,
+   "byteLength": 13788,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 106620,
+   "byteLength": 3144,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 109764,
+   "byteLength": 3144,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 112908,
+   "byteLength": 2096,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 115004,
+   "byteLength": 2424,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street_b"
+  },
+  {
+   "name": "park_street_b_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "pushchair.bin",
+   "byteLength": 117428
+  }
+ ]
+}

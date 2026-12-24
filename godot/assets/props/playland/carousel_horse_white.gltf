@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "ea28fccc80ab5b41543e41a1a4eb6535"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "carousel_horse_white"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "carousel_horse_white",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8851,
+   "type": "VEC3",
+   "min": [
+    -0.20886999368667603,
+    0.0,
+    -0.9545199871063232
+   ],
+   "max": [
+    0.38969001173973083,
+    2.5999999046325684,
+    0.6358799934387207
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 8851,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 8851,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 8851,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 29844,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 106212,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 106212,
+   "byteLength": 106212,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 212424,
+   "byteLength": 70808,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 283232,
+   "byteLength": 106212,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 389444,
+   "byteLength": 59688,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_rides"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "carousel_horse_white.bin",
+   "byteLength": 449132
+  }
+ ]
+}

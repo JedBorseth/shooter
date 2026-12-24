@@ -1,0 +1,195 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "6401bdceef73a0e28477b2ecbabc6df1"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "food_tray"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "food_tray",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7
+     },
+     "indices": 8,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1525,
+   "type": "VEC3",
+   "min": [
+    -0.21199999749660492,
+    0.0,
+    -0.1550000011920929
+   ],
+   "max": [
+    0.21199999749660492,
+    0.22924000024795532,
+    0.1550000011920929
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1525,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1525,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 1525,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 2850,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 315,
+   "type": "VEC3",
+   "min": [
+    -0.16241000592708588,
+    0.01245999988168478,
+    0.00430000014603138
+   ],
+   "max": [
+    0.18779000639915466,
+    0.06407000124454498,
+    0.14900000393390656
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 315,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 315,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 954,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 18300,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 18300,
+   "byteLength": 18300,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36600,
+   "byteLength": 12200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48800,
+   "byteLength": 18300,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 67100,
+   "byteLength": 5700,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 72800,
+   "byteLength": 3780,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 76580,
+   "byteLength": 3780,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 80360,
+   "byteLength": 2520,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 82880,
+   "byteLength": 1908,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street"
+  },
+  {
+   "name": "park_street_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "food_tray.bin",
+   "byteLength": 84788
+  }
+ ]
+}

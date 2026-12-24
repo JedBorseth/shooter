@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "3fc53740501f8dfd2d811f4a989a6a34"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "ring_bottles"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "ring_bottles",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5732,
+   "type": "VEC3",
+   "min": [
+    -0.6100000143051147,
+    0.0,
+    -0.4300000071525574
+   ],
+   "max": [
+    0.6100000143051147,
+    0.31299999356269836,
+    0.4300000071525574
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5732,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5732,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 5732,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 14328,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 68784,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 68784,
+   "byteLength": 68784,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 137568,
+   "byteLength": 45856,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 183424,
+   "byteLength": 68784,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 252208,
+   "byteLength": 28656,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_games"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "ring_bottles.bin",
+   "byteLength": 280864
+  }
+ ]
+}

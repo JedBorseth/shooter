@@ -1,0 +1,278 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "0a79c2f3370eda5be9c66f03983abda7"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "ice_cream_cart"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "ice_cream_cart",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 10,
+      "NORMAL": 11,
+      "TEXCOORD_0": 12
+     },
+     "indices": 13,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -0.6899999976158142,
+    1.0520000457763672,
+    -0.2800000011920929
+   ],
+   "max": [
+    -0.1899999976158142,
+    1.0579999685287476,
+    0.23999999463558197
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 6964,
+   "type": "VEC3",
+   "min": [
+    -0.9903799891471863,
+    0.0,
+    -0.5091999769210815
+   ],
+   "max": [
+    0.8570899963378906,
+    2.3935999870300293,
+    0.5091999769210815
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 6964,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 6964,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 6964,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 16926,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 322,
+   "type": "VEC3",
+   "min": [
+    -0.8600000143051147,
+    1.899999976158142,
+    -0.5
+   ],
+   "max": [
+    0.4000000059604645,
+    2.259999990463257,
+    0.5
+   ]
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 322,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 322,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5123,
+   "count": 846,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 288,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 576,
+   "byteLength": 192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 768,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1056,
+   "byteLength": 72,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1128,
+   "byteLength": 83568,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 84696,
+   "byteLength": 83568,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 168264,
+   "byteLength": 55712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 223976,
+   "byteLength": 83568,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 307544,
+   "byteLength": 33852,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 341396,
+   "byteLength": 3864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 345260,
+   "byteLength": 3864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 349124,
+   "byteLength": 2576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 351700,
+   "byteLength": 1692,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "park_street"
+  },
+  {
+   "name": "park_street_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "ice_cream_cart.bin",
+   "byteLength": 353392
+  }
+ ]
+}

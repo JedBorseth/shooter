@@ -52,24 +52,39 @@ bumpers_box, arcade_box, station_box, workshop_box = (
     for f, b in ((bumpers, plan.bumpers), (arcade, plan.arcade), (station, plan.station), (workshop, plan.workshop)))
 buildings = unary_union([bumpers_box, arcade_box, station_box, workshop_box])
 
-# What stands over or beside the walks and needs the ground under it clear of buildings.
-CLEAR = [
-    arcade.area(9.2, 12.5, -9.2, 15.2),        # the balcony and its stair
-    arcade.area(-13.5, -9.4, -7.7, -0.3),      # the clown
-    workshop.area(-15.8, 5.4, -10.3, -7.3),    # the gantry and its stair
-    station.area(-16.6, -10.8, -6.6, -1.9),    # Comet's west stair, clear of the track
-]
-rock_path = LineString([(-11.4, -21.6), (-9.8, -15.5), (-5.6, -12.0), (-3.9, -6.9)])
-rock = unary_union([rock_path.buffer(2.0, cap_style="flat"), Point(-8, -14.5).buffer(3.6)])
-clear = unary_union([*CLEAR, rock.buffer(0.05)])
+# The small buildings nobody goes into: a frame square to each, and its half size (x, z).
+kiosk = {name: Frame(x, z, yaw) for name, (x, z, _, _, yaw) in plan.KIOSKS.items()}
+kiosk_half = {name: (hx, hz) for name, (_, _, hx, hz, _) in plan.KIOSKS.items()}
+rock = Polygon(plan.ROCK)
+stage = box(plan.STAGE[0] - plan.STAGE[2], plan.STAGE[1] - plan.STAGE[3], plan.STAGE[0] + plan.STAGE[2], plan.STAGE[1] + plan.STAGE[3])
+carousel = Point(0, 0).buffer(7.2, 24)
+swings = Point(*plan.SWINGS).buffer(3.4, 16)
+hedges = [Polygon([(r * math.cos(math.radians(a + (b - a) * k / 8)), r * math.sin(math.radians(a + (b - a) * k / 8)))
+                   for r, ks in ((13.2, range(9)), (12.2, range(8, -1, -1))) for k in ks]) for a, b in plan.HEDGES]
+# Outside stairs, foot to head, as the plan draws them.
+STAIRS = {"arcade_front": (arcade.at(-8.6, 0, -8.9), arcade.at(-2, 0, -8.9)), "arcade_midway": (arcade.at(10.4, 0, 13.2), arcade.at(10.4, 0, 7.5)),
+          "comet_east": (station.at(14.5, 0, 1.5), station.at(9, 0, 1.5)), "comet_south": (station.at(-5.5, 0, 11.5), station.at(-5.5, 0, 6)),
+          "comet_north": (station.at(3, 0, -11.5), station.at(3, 0, -6)),
+          "carousel_east": ((14, 0, 1.6), (7.2, 0, 0.6)), "carousel_west": ((-9.2, 0, -10.4), (-5, 0, -5.2))}
 
-masses = outline.difference(walks).difference(buildings).difference(clear)
-masses = [m.simplify(0.08) for p in polygons(masses.buffer(-0.15).buffer(0.15)) for m in polygons(p) if m.area > 1.5]
-hull = outline.convex_hull
-# What fills the dents in the park's outline: ride houses, but game stalls and a stage along the Midway.
-bays = [b for b in polygons(hull.difference(outline.buffer(0.02))) if b.area > 9 and b.centroid.y < 24]
+# What stands on or over the ground and is not a building: no spawns there.
+CLEAR = [rock, stage, carousel, swings, *hedges, arcade.area(-2, 11.8, -10.2, 7.5), station.area(-9, 9, -6, 6),
+         *(LineString([(a[0], a[2]), (b[0], b[2])]).buffer(2.2, cap_style="flat") for a, b in STAIRS.values())]
+clear = unary_union(CLEAR)
+masses = [Polygon(kiosk[n].area(-hx, hx, -hz, hz)) for n, (hx, hz) in kiosk_half.items()]
 
 
+bays: list = []                                               # nothing is built into the edge
+
+
+def edge(side):
+    """The park's outline on one side ("north" the lake, "south" the Midway, "west" and "east" the gates),
+    as (a, b) pairs of (x, z) points."""
+    ring = np.array(outline.exterior.simplify(0.3).coords)
+
+    def of(m):
+        return "west" if m[0] < -38.4 else "east" if m[0] > 38.4 else "north" if m[1] < 0 else "south"
+    return [(a, b) for a, b in zip(ring, ring[1:]) if of((a + b) / 2) == side]
 
 
 # --- Props --------------------------------------------------------------------------------------------

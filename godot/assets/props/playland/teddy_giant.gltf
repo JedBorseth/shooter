@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "80e97ce9822914c33d20e5595daa3db4"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "teddy_giant"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "teddy_giant",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 3317,
+   "type": "VEC3",
+   "min": [
+    -0.5649300217628479,
+    -0.02653999999165535,
+    -0.3900899887084961
+   ],
+   "max": [
+    0.6299899816513062,
+    1.4315099716186523,
+    0.7021600008010864
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 3317,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 3317,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 3317,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 13152,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 39804,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 39804,
+   "byteLength": 39804,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 79608,
+   "byteLength": 26536,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 106144,
+   "byteLength": 39804,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 145948,
+   "byteLength": 26304,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_games"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "teddy_giant.bin",
+   "byteLength": 172252
+  }
+ ]
+}

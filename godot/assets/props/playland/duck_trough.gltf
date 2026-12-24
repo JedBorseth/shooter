@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "2f18534de06c6c9ad0788e35256c0095"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "duck_trough"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "duck_trough",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4051,
+   "type": "VEC3",
+   "min": [
+    -1.0027799606323242,
+    0.0,
+    -0.4050000011920929
+   ],
+   "max": [
+    1.0027799606323242,
+    0.8782200217247009,
+    0.4050000011920929
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4051,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4051,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 4051,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 13944,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 48612,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48612,
+   "byteLength": 48612,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 97224,
+   "byteLength": 32408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 129632,
+   "byteLength": 48612,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 178244,
+   "byteLength": 27888,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_games"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "duck_trough.bin",
+   "byteLength": 206132
+  }
+ ]
+}

@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "ac2fa9698fa2432c7ec36460b804d402"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "skee_ball"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "skee_ball",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2744,
+   "type": "VEC3",
+   "min": [
+    -0.45399999618530273,
+    -0.013770000077784061,
+    -1.4923299551010132
+   ],
+   "max": [
+    0.45399999618530273,
+    2.092869997024536,
+    1.4954999685287476
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2744,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2744,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6513,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 32928,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 32928,
+   "byteLength": 32928,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 65856,
+   "byteLength": 21952,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 87808,
+   "byteLength": 13026,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_arcade"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "skee_ball.bin",
+   "byteLength": 100834
+  }
+ ]
+}

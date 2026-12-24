@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "d0056fa5148782a6aeea62eeffc4a8ce"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "spray_gun_hose"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "spray_gun_hose",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2690,
+   "type": "VEC3",
+   "min": [
+    -0.25262999534606934,
+    -0.003120000008493662,
+    -0.47578999400138855
+   ],
+   "max": [
+    0.40852001309394836,
+    0.17409999668598175,
+    0.23387999832630157
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2690,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2690,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6921,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 32280,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 32280,
+   "byteLength": 32280,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 64560,
+   "byteLength": 21520,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 86080,
+   "byteLength": 13842,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_rides_c"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "spray_gun_hose.bin",
+   "byteLength": 99922
+  }
+ ]
+}

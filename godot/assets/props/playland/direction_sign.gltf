@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "31d8722dc243ea15e92330992e44f34f"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "direction_sign"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "direction_sign",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 1472,
+   "type": "VEC3",
+   "min": [
+    -0.9263700246810913,
+    0.0,
+    -0.9057599902153015
+   ],
+   "max": [
+    0.8978300094604492,
+    2.880000114440918,
+    0.8732500076293945
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1472,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1472,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3864,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 17664,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 17664,
+   "byteLength": 17664,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 35328,
+   "byteLength": 11776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 47104,
+   "byteLength": 7728,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street_b"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "direction_sign.bin",
+   "byteLength": 54832
+  }
+ ]
+}

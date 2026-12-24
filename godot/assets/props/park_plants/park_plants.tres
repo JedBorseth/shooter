@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/foliage.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/props/park_plants/park_plants_albedo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/props/park_plants/park_plants_normal.png" id="3"]
+
+[resource]
+resource_name = "park_plants"
+shader = ExtResource("1")
+shader_parameter/albedo_map = ExtResource("2")
+shader_parameter/normal_map = ExtResource("3")
+shader_parameter/roughness_value = 0.62
+shader_parameter/specular_value = 0.25
+shader_parameter/normal_depth = 0.7
+shader_parameter/through = Color(0.42, 0.46, 0.22, 1)

@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "a7b801b2286a327111d10ed6ca5a8f84"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "milk_bottles"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "milk_bottles",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2491,
+   "type": "VEC3",
+   "min": [
+    -0.27000001072883606,
+    0.0,
+    -0.27000001072883606
+   ],
+   "max": [
+    0.27000001072883606,
+    0.8199999928474426,
+    0.27000001072883606
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2491,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2491,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6636,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 29892,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 29892,
+   "byteLength": 29892,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 59784,
+   "byteLength": 19928,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 79712,
+   "byteLength": 13272,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_games"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "milk_bottles.bin",
+   "byteLength": 92984
+  }
+ ]
+}

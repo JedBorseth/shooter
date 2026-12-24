@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "a9ad86f7cfb7b224306f5b00c3e8dfdd"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "swing_seat"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "swing_seat",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 867,
+   "type": "VEC3",
+   "min": [
+    -0.25600001215934753,
+    -0.5397700071334839,
+    -0.21393999457359314
+   ],
+   "max": [
+    0.25600001215934753,
+    0.023000000044703484,
+    0.22192999720573425
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 867,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 867,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2364,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 10404,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 10404,
+   "byteLength": 10404,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20808,
+   "byteLength": 6936,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 27744,
+   "byteLength": 4728,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_rides_c"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "swing_seat.bin",
+   "byteLength": 32472
+  }
+ ]
+}

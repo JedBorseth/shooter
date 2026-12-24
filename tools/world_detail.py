@@ -28,6 +28,10 @@ DETAIL: dict[str, float] = {
     "metal_plates": 0.25, "painted_block": 0.7, "painted_metal": 0.25, "planks": 0.45, "plaster": 0.9, "rusty_paint": 0.6,
     "terrazzo": 0.3, "tiles_floor": 0.15, "tiles_green": 0.15, "tiles_subway": 0.1, "tread_plate": 0.0,
     "wood_floor": 0.3,
+    # Playland's (tools/park_surfaces.py).
+    "park_boards": 0.15, "park_brick": 0.4, "park_canvas": 0.2, "park_carpet": 0.0, "park_concrete": 0.7, "park_grass": 0.0,
+    "park_herringbone": 0.5, "park_paint": 0.0, "park_pavers": 0.6, "park_planks": 0.3, "park_plaster": 0.6, "park_resin": 0.4,
+    "park_roofing": 0.0, "park_sheet": 0.0, "park_tiles": 0.0,
 }
 
 
@@ -38,9 +42,9 @@ def detail_for(texture_set: str | None) -> float:
 
 # Sets whose ORM blue channel is a mask of where the paint has gone, not
 # metalness (tools/surface_recipes.py). On steel a chip may be metal; under
-# render and blockwork it is cement.
-CHIPPED = {"painted_metal", "container", "corrugated", "concrete_smooth", "painted_block"}
-CEMENT = {"concrete_smooth", "painted_block"}
+# render and blockwork it is cement, and on Playland's brick the mortar.
+CHIPPED = {"painted_metal", "container", "corrugated", "concrete_smooth", "painted_block", "park_brick"}
+CEMENT = {"concrete_smooth", "painted_block", "park_brick"}
 
 # Materials that take another set than their look names. (folder, material) ->
 # (set, normal strength, or None to keep the look's).

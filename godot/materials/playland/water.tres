@@ -1,4 +1,6 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/park_water.gdshader" id="1_shader"]
 
 [sub_resource type="FastNoiseLite" id="Noise"]
 frequency = 0.02
@@ -9,15 +11,9 @@ width = 256
 height = 256
 seamless = true
 as_normal_map = true
+bump_strength = 6.0
 noise = SubResource("Noise")
 
 [resource]
-vertex_color_use_as_albedo = true
-roughness = 0.12
-metallic_specular = 0.6
-normal_enabled = true
-normal_scale = 0.35
-normal_texture = SubResource("Waves")
-uv1_scale = Vector3(0.09, 0.09, 0.09)
-uv1_triplanar = true
-uv1_world_triplanar = true
+shader = ExtResource("1_shader")
+shader_parameter/waves = SubResource("Waves")

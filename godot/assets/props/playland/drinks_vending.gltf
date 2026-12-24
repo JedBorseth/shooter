@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "284a23081d61c24f0ff86a04cd01b425"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "drinks_vending"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "drinks_vending",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2165,
+   "type": "VEC3",
+   "min": [
+    -0.47999998927116394,
+    0.0,
+    -0.3959999978542328
+   ],
+   "max": [
+    0.47999998927116394,
+    1.840000033378601,
+    0.42937999963760376
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2165,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2165,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 3306,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 25980,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 25980,
+   "byteLength": 25980,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 51960,
+   "byteLength": 17320,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 69280,
+   "byteLength": 6612,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "drinks_vending.bin",
+   "byteLength": 75892
+  }
+ ]
+}

@@ -1,0 +1,208 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "b928995c3c6d7fd661f8aa68772974b7"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "prize_counter"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "prize_counter",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -1.1699999570846558,
+    0.36000001430511475,
+    0.335999995470047
+   ],
+   "max": [
+    1.1699999570846558,
+    0.9300000071525574,
+    0.335999995470047
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 6250,
+   "type": "VEC3",
+   "min": [
+    -1.2000000476837158,
+    0.0,
+    -0.3499999940395355
+   ],
+   "max": [
+    1.2000000476837158,
+    1.0369999408721924,
+    0.3499999940395355
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 6250,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 6250,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 6250,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 21126,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96,
+   "byteLength": 32,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 128,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 176,
+   "byteLength": 12,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 188,
+   "byteLength": 75000,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 75188,
+   "byteLength": 75000,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 150188,
+   "byteLength": 50000,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 200188,
+   "byteLength": 75000,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 275188,
+   "byteLength": 42252,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "glass"
+  },
+  {
+   "name": "park_arcade"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "prize_counter.bin",
+   "byteLength": 317440
+  }
+ ]
+}

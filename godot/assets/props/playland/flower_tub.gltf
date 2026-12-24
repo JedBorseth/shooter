@@ -1,0 +1,208 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "1cf882eafc3b8e752adf8c9a6af6b045"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "flower_tub"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "flower_tub",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4531,
+   "type": "VEC3",
+   "min": [
+    -0.5769199728965759,
+    0.0,
+    -0.5846099853515625
+   ],
+   "max": [
+    0.6083599925041199,
+    0.8704400062561035,
+    0.5649700164794922
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4531,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4531,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 4531,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 6600,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 4992,
+   "type": "VEC3",
+   "min": [
+    -0.609220027923584,
+    0.17709000408649445,
+    -0.6035000085830688
+   ],
+   "max": [
+    0.6131899952888489,
+    0.871940016746521,
+    0.6169400215148926
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 4992,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 4992,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 4992,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 5760,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 54372,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 54372,
+   "byteLength": 54372,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 108744,
+   "byteLength": 36248,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 144992,
+   "byteLength": 54372,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 199364,
+   "byteLength": 13200,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 212564,
+   "byteLength": 59904,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 272468,
+   "byteLength": 59904,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 332372,
+   "byteLength": 39936,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 372308,
+   "byteLength": 59904,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 432212,
+   "byteLength": 11520,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_street_b"
+  },
+  {
+   "name": "park_street_b_cloth"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "flower_tub.bin",
+   "byteLength": 443732
+  }
+ ]
+}

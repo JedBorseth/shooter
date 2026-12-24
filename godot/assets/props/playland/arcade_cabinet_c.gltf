@@ -1,0 +1,125 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "1b4202a12efe9e7da9323fc660ac0422"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "arcade_cabinet_c"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "arcade_cabinet_c",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2133,
+   "type": "VEC3",
+   "min": [
+    -0.3790000081062317,
+    -0.013899999670684338,
+    -0.4227299988269806
+   ],
+   "max": [
+    0.3790000081062317,
+    1.8033299446105957,
+    0.43661999702453613
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2133,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2133,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 2133,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 3726,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 25596,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 25596,
+   "byteLength": 25596,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 51192,
+   "byteLength": 17064,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 68256,
+   "byteLength": 25596,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 93852,
+   "byteLength": 7452,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_arcade"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "arcade_cabinet_c.bin",
+   "byteLength": 101304
+  }
+ ]
+}

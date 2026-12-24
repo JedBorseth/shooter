@@ -1,0 +1,112 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "tools/build_lived_in.py",
+  "extras": {
+   "bin_md5": "624c845a10b0dd34ca246bcbd94059db"
+  }
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "prize_wheel"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "prize_wheel",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2258,
+   "type": "VEC3",
+   "min": [
+    -0.6940000057220459,
+    0.0,
+    -0.30000001192092896
+   ],
+   "max": [
+    0.6940000057220459,
+    2.005000114440918,
+    0.296999990940094
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2258,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2258,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4428,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 27096,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 27096,
+   "byteLength": 27096,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 54192,
+   "byteLength": 18064,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 72256,
+   "byteLength": 8856,
+   "target": 34963
+  }
+ ],
+ "materials": [
+  {
+   "name": "park_games"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "prize_wheel.bin",
+   "byteLength": 81112
+  }
+ ]
+}
