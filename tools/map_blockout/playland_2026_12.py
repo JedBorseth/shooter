@@ -67,6 +67,13 @@ workshop.door("n", -2, 5); workshop.door("e", -1, 4.5); workshop.door("s", 2, 4.
 workshop.put(-3, 2, -1.2, .8, "low")
 label(26, 21, "BUMPER CAR\nWORKSHOP")
 
+# Gift shop: half indoors, half out. A small room open on three sides, and its roof carried on over a terrace of
+# stands toward the carousel.
+gifts = Building(28.5, -2.4, 4.6, 3.6, -0.12)
+gifts.door("w", 0, 5.2); gifts.door("n", 1, 3.4); gifts.door("s", -1, 3.4)
+gifts.put(2.7, 3.3, -1.6, 1.6, "low")                                                       # the till
+label(28.5, -2.4, "GIFTS", size=7)
+
 # Flume Rock: a broad hill between the lake and the court, walked over from either end.
 ROCK = [(-8.5, -23.5), (-7.5, -20), (-2, -18), (4, -18.4), (8.2, -21), (8.6, -24.6), (4.5, -27.4), (-3.5, -27.8), (-7.2, -26.4)]
 shape(ROCK, "deck")
@@ -91,7 +98,7 @@ for a, b in HEDGES:
 
 # ---- Small buildings nobody goes into, each with its own trade: centre, half size, turn -----------------
 KIOSKS = {
-    "tickets": (-34.5, -5.5, 1.4, 3.8, 0.1), "candy": (-22.5, -4.5, 4.2, 2.5, 0.18), "gifts": (27.5, -1.8, 4.4, 2.8, -0.12),
+    "tickets": (-34.5, -5.5, 1.4, 3.8, 0.1), "candy": (-22.5, -4.5, 4.2, 2.5, 0.18),
     "top_dog": (2.5, 20.5, 5, 2.8, 0.12), "boats": (-14.5, -30.8, 2.2, 1.6, 0.05), "photos": (11.8, -32.8, 2.2, 1.4, -0.6),
     "lockers": (41.2, -15, 1.1, 2.2, 0.06), "check_in": (35.8, 8, 1.4, 2.4, -0.2),
     "prizes": (-6.8, 28.6, 2.4, 2, -0.1), "ice_cream": (21, 33, 2.2, 1.7, 0.1)}
@@ -106,7 +113,7 @@ for x, z, hx, hz, yaw in ((13, -8.6, 2, .8, .5),
                           (-35.5, -22, .8, 2.2, .3), (35, 25, 2, .8, -.8), (-8.8, 17.5, .8, .8, 0),
                           (-8.4, 22, .8, .8, 0), (-8, 14, .6, .6, 0)):
     box(x, z, hx, hz, yaw, "low")                                                           # flower beds, carts, tables
-label(-22.5, -4.5, "CANDY", color="#e5e7eb", size=7); label(-34.5, -5.5, "TICKETS", color="#e5e7eb", size=7); label(28.5, -2.2, "GIFTS", color="#e5e7eb", size=7); label(2.5, 20.5, "TOP DOG", color="#e5e7eb", size=8)
+label(-22.5, -4.5, "CANDY", color="#e5e7eb", size=7); label(-34.5, -5.5, "TICKETS", color="#e5e7eb", size=7); label(2.5, 20.5, "TOP DOG", color="#e5e7eb", size=8)
 label(-6.8, 28.6, "PRIZES", color="#e5e7eb", size=6); label(3, 36.5, "BANDSTAND", size=7); label(-36.3, 32, "SWINGS", color="#7c2d12")
 label(-22, -9.5, "MAIN STREET"); label(22, 4.5, "EAST WALK"); label(-9, 9, "FOOD\nTERRACE", size=7)
 label(-28, -33, "LAKESIDE"); label(26, -33, "LAKESIDE"); label(27, 31.5, "THE MIDWAY"); label(-22, 32.5, "THE MIDWAY")

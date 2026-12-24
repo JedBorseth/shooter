@@ -45,12 +45,12 @@ for points, kind in carve.SHAPES:
 walks = unary_union([area["open"], area["room"], area["deck"]]).buffer(0.02).buffer(-0.02)
 outline = unary_union([Polygon(p.exterior) for p in polygons(walks.union(area["wall"]))]).simplify(0.12)
 
-bumpers, arcade, station, workshop = (
-    Frame(*b.at, b.yaw) for b in (plan.bumpers, plan.arcade, plan.station, plan.workshop))
-bumpers_box, arcade_box, station_box, workshop_box = (
+bumpers, arcade, station, workshop, gifts = (
+    Frame(*b.at, b.yaw) for b in (plan.bumpers, plan.arcade, plan.station, plan.workshop, plan.gifts))
+bumpers_box, arcade_box, station_box, workshop_box, gifts_box = (
     f.area(-b.half[0], b.half[0], -b.half[1], b.half[1])
-    for f, b in ((bumpers, plan.bumpers), (arcade, plan.arcade), (station, plan.station), (workshop, plan.workshop)))
-buildings = unary_union([bumpers_box, arcade_box, station_box, workshop_box])
+    for f, b in ((bumpers, plan.bumpers), (arcade, plan.arcade), (station, plan.station), (workshop, plan.workshop), (gifts, plan.gifts)))
+buildings = unary_union([bumpers_box, arcade_box, station_box, workshop_box, gifts_box])
 
 # The small buildings nobody goes into: a frame square to each, and its half size (x, z).
 kiosk = {name: Frame(x, z, yaw) for name, (x, z, _, _, yaw) in plan.KIOSKS.items()}

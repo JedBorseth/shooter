@@ -65,6 +65,39 @@ def deck_rails():
     run(ring, ROCK, [*ways, *[(w[0], w[1] - .6) for w in ways]], "#8a5a34")
 
 
+def gift_shop():
+    """Half indoors, half out: a room with a wide mouth, and its roof carried on over stands toward the carousel."""
+    f, (hx, hz), tint = gifts, plan.gifts.half, "#5cc9b8"
+    wall(f, "w", (hx, hz), 0, 3.3, tint, [(0, 5.2, 0, 2.8)], thick=.3, band=ORANGE)
+    wall(f, "n", (hx, hz), 0, 3.3, tint, [(1, 3.4, 0, 2.8), (-2.9, 2, .9, 2.4)], thick=.3, band=ORANGE)
+    wall(f, "s", (hx, hz), 0, 3.3, tint, [(-1, 3.4, 0, 2.8), (2.8, 2, .9, 2.4)], thick=.3, band=ORANGE)
+    wall(f, "e", (hx, hz), 0, 3.3, tint, [(0, 4.4, .9, 2.4)], thick=.3, band=ORANGE)
+    kit.extrude(f.area(-hx - .3, hx + .3, -hz - .3, hz + .3), 3.3, 3.55, ORANGE, "roofing", under=True, surface="wood")
+    kit.flat(f.area(-hx, hx, -hz, hz), .006, "#e9d3a6", "planks")
+    for k in range(8):                                          # the terrace's striped roof, on four posts
+        z0, z1 = -hz + 2 * hz * k / 8, -hz + 2 * hz * (k + 1) / 8
+        q = [f.at(-hx, 3.2, z0), f.at(-hx, 3.2, z1), f.at(-hx - 4, 2.85, z1), f.at(-hx - 4, 2.85, z0)]
+        kit.quad(*q, (ORANGE, WHITE)[k % 2], "canvas", UP)
+        kit.quad(*[v - UP * .03 for v in q], shade((ORANGE, WHITE)[k % 2], .8), "canvas", -UP)
+    for z in (-hz + .15, hz - .15):
+        kit.tube(f.at(-hx - 3.85, 0, z), f.at(-hx - 3.85, 2.85, z), .07, colour=WHITE, sides=8)
+        kit.solid(Point(*f.at(-hx - 3.85, 0, z)[[0, 2]]).buffer(.08, 2), 0, 2.85, "metal")
+        for x in (-hx - 1.9,):                                  # a stand of toys at each side of the way in
+            s = 1 if z < 0 else -1
+            kit.block(f, x - .9, x + .9, 0, .85, z, z + s * .6, PINK, "paint", "wood")
+    kit.block(f, 2.7, 3.3, 0, 1.05, -1.6, 1.6, PURPLE, "paint", "wood")
+    for x0, x1, z0, z1 in ((-2, 2.4, hz - .75, hz - .35), (2.8, 4.2, -hz + .35, -hz + .75)):
+        if x0 == -2:
+            x0 = 1.0
+        kit.block(f, x0, x1, 0, 2.0, z0, z1, CREAM, "paint", "wood")
+        for y in (.5, 1.0, 1.5):
+            for j in range(3):
+                place("gifts", ("teddy_pink", "teddy_blue", "teddy_yellow", "teddy_brown")[(j + int(y * 2)) % 4], f.at(x0 + .4 + .5 * j, 2.0 if y > 1.2 else y, (z0 + z1) / 2), 0 if z0 < 0 else 180, None, .7) if y > 1.2 else None
+    lamp("gifts", f.at(0, 2.9, 0), "#ffe2b0", 2.2, 7)
+    for way in ((-1, 0), (1, 0)):
+        sign("GIFT SHOP", f.at(way[0] * (hx + .05), 3.95, 0), f.way(*way)[[0, 2]], .6, WHITE, PURPLE, .14)
+
+
 def inside_arcade():
     f = arcade
     kit.block(f, -2.6, -1.9, 0, 2, -2, 4, NAVY, "paint", "metal")
@@ -101,7 +134,7 @@ def railing(a, b, high):
         kit.tube(f.at(x, .5, .15), f.at(x, high, .15), .018, colour=TEAL, sides=4, caps=False)
 
 
-SHOPS = {"tickets": (CREAM, RED, 0, "TICKETS"), "candy": (PINK, TEAL, 0, "CANDY SHOP"), "gifts": ("#5cc9b8", ORANGE, 0, "GIFT SHOP"), "top_dog": ("#ffd35c", RED, 0, "TOP DOG"),
+SHOPS = {"tickets": (CREAM, RED, 0, "TICKETS"), "candy": (PINK, TEAL, 0, "CANDY SHOP"), "top_dog": ("#ffd35c", RED, 0, "TOP DOG"),
          "boats": ("#7fc4e8", NAVY, 0, "BOATS"), "photos": ("#c9a5ee", PURPLE, 0, "PHOTOS"), "lockers": ("#9ad0a0", GREEN, 0, "LOCKERS"),
          "check_in": (CREAM, TEAL, 0, "WELCOME"), "prizes": ("#ff9f6b", BLUE, 0, "PRIZES"), "ice_cream": ("#ffd9e6", PINK, 0, "ICE CREAM")}
 
@@ -115,6 +148,7 @@ def build():
     hotel_gate()
     deck_rails()
     inside_arcade()
+    gift_shop()
     try:
         from playland.clown import clown
         clown(arcade, -plan.arcade.half[0], -3)

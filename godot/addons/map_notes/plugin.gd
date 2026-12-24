@@ -28,6 +28,7 @@ func _enter_tree() -> void:
 	_toggle = Button.new()
 	_toggle.text = "Add notes"
 	_toggle.toggle_mode = true
+	_toggle.toggled.connect(_show_state)
 	_toggle.tooltip_text = "Click a spot in the 3D view to say what should change there."
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _toggle)
 	_text = TextEdit.new()
@@ -45,6 +46,12 @@ func _enter_tree() -> void:
 	set_input_event_forwarding_always_enabled()
 	scene_changed.connect(_load)
 	_load.call_deferred(EditorInterface.get_edited_scene_root())
+
+
+## The editor's theme draws a pressed button almost like any other.
+func _show_state(on: bool) -> void:
+	_toggle.text = "● Adding notes: click a spot (press to stop)" if on else "Add notes"
+	_toggle.modulate = Color(1.0, 0.9, 0.2) if on else Color.WHITE
 
 
 func _exit_tree() -> void:
@@ -112,7 +119,9 @@ func _keep() -> void:
 
 
 func _delete() -> void:
-	_notes.erase(_open)
+	if _notes.has(_open):
+		_notes.erase(_open)
+		DirAccess.remove_absolute(_folder().path_join(String(_open.picture)))
 	_dialog.hide()
 	_save()
 
