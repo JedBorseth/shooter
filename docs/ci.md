@@ -13,6 +13,7 @@ fast when several runs share the free runners.
 | Windows (tests, library), macOS (tests, library) | Windows, macOS | The game library and launcher for that platform (universal on macOS, both architectures in one `cargo` run), then `cargo test`, so the simulation behaves the same on every platform |
 | Godot tests (headless) | Ubuntu | Builds the extension, runs every `godot/tests/*_test.gd`, then the benchmark script without a GPU |
 | Export builds | Ubuntu | Linux, Windows, macOS, and dedicated server zips plus every platform's launcher and `latest.json`, uploaded as one artifact; builds the server Docker image and checks it starts healthy; from `main`, publishes the `nightly` release and the image ([server.md](server.md)) |
+| Plan | Ubuntu | Decides whether the run needs macOS and the desktop Rust tests (below) |
 | CI passed | Ubuntu | Passes only when every other job passed or was skipped |
 
 `CI passed` is the one check branch protection needs, so jobs can be added,
@@ -69,6 +70,14 @@ and the editor-only addons.
   uploads it, then runs its tests. The free plan runs a limited number of
   jobs at once (macOS especially), so fewer jobs means less time queued when
   several pull requests run together.
+- **A pull request that changes no Rust skips macOS.** Its Rust code is `main`'s,
+  which passed on every platform when it landed. `.github/scripts/rust-changed.sh`
+  lists what counts: `rust/`, `godot/data/` (compiled into the library), the export
+  presets, and `.github/`. Such a run has no macOS zip or launcher in its artifact,
+  and skips the Windows Rust tests; the Linux ones always run. macOS runners are the
+  scarcest: the export used to sit idle for nearly five minutes waiting for one.
+  `main`, tags, and the merge queue always run everything. To get a macOS build of
+  such a branch, run the workflow on it by hand.
 - **The export does not wait for whole jobs.** It starts with everything
   else, prepares Godot, the LFS files, and the import, and exports each
   platform as soon as that platform's library is uploaded
