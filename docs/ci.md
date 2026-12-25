@@ -62,7 +62,10 @@ and the editor-only addons.
 - **Only `main` saves caches.** The repository has 10 GB of Actions cache.
   Pull requests restore `main`'s caches (Rust builds, LFS objects, Godot,
   the import cache) but never save their own, so they cannot push `main`'s
-  out.
+  out. The one exception is a pull request's imported lightmaps, about 50 MB for
+  each bake: `scenes/breakwater.exr` alone takes a runner about five minutes to
+  compress, so a pull request with a new bake pays for it once, not twice on
+  every push.
 - **Pull request and `main` builds skip LTO.** The `ci` Cargo profile is the
   release profile without link-time optimization and with 16 codegen units.
 - **Fewer, fuller jobs.** Each OS has one job that builds its library first,
