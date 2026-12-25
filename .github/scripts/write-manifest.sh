@@ -3,6 +3,9 @@
 # size, and SHA-256 of every zip and launcher in dist/. The Shooter launcher
 # reads it to find the newest build (rust/launcher/src/manifest.rs).
 #
+# With MACOS=false the build has no macOS files (a pull request that changes no
+# Rust; see rust-changed.sh), and the manifest leaves macOS out.
+#
 # Usage: write-manifest.sh <dist dir> <build name prefix, e.g. shooter-aebe7ae>
 set -euo pipefail
 
@@ -26,20 +29,24 @@ build_entry() {
   asset "$zip" | jq --arg platform "$platform" --arg exe "$exe" '{($platform): (. + {exe: $exe})}'
 }
 
-mac_files=$(unzip -Z1 "$dist/$name-macos-universal.zip")
-mac_exe=$(grep -E '^[^/]+\.app/Contents/MacOS/[^/]+$' <<<"$mac_files" | sed -n 1p)
+platforms=(linux-x86_64 windows-x86_64)
+if [[ "${MACOS:-true}" == true ]]; then
+  platforms+=(macos-universal)
+  mac_files=$(unzip -Z1 "$dist/$name-macos-universal.zip")
+  mac_exe=$(grep -E '^[^/]+\.app/Contents/MacOS/[^/]+$' <<<"$mac_files" | sed -n 1p)
+fi
 
 builds=$(
   {
     build_entry linux-x86_64 shooter.x86_64
     build_entry windows-x86_64 shooter.exe
-    build_entry macos-universal "$mac_exe"
+    [[ -z "${mac_exe:-}" ]] || build_entry macos-universal "$mac_exe"
     build_entry server-linux-x86_64 shooter-server.x86_64
   } | jq -s 'add'
 )
 
 launchers=$(
-  for platform in linux-x86_64 windows-x86_64 macos-universal; do
+  for platform in "${platforms[@]}"; do
     file=$(ls "$dist"/shooter-launcher-"$platform"*)
     asset "$file" | jq --arg platform "$platform" '{($platform): .}'
   done | jq -s 'add'
