@@ -61,7 +61,7 @@ Linux, with `godot` on your PATH (otherwise set `GODOT=/path/to/godot`):
 
 ```sh
 just build     # cargo build in rust/: the GDExtension and the other binaries
-just import    # import new or changed assets (needed after a clone or pull)
+just import    # import new or changed assets (needed after a clone or pull); opens a Godot window while it works
 just run       # play; `just edit` opens the editor
 ```
 
@@ -70,7 +70,7 @@ macOS: unzip the universal Godot build into `~/Applications`, then:
 ```sh
 (cd rust && cargo build)
 godot=~/Applications/Godot.app/Contents/MacOS/Godot
-"$godot" --headless --editor --path godot --import
+GODOT="$godot" tools/import_assets.sh
 "$godot" --path godot            # add --editor to open the editor
 ```
 
