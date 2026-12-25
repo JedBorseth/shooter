@@ -196,6 +196,16 @@ jobs:
     # Caches expire after a week without a run. The import then takes about 14
     # minutes instead of seconds, before the tests' own 8 to 10.
     timeout-minutes: 40
+    env:
+      # A development build with one difference: godot-rust's debug build turns
+      # thread-local destructors off on Linux, for hot reload, and with them the
+      # crashes at exit that players would get from the released library.
+      #
+      # The name starts with CARGO so that rust-cache counts it in its key. While
+      # it was only written in the build command, the key stayed the same, the cache
+      # from before it was never replaced, and every run compiled Godot's bindings
+      # again.
+      CARGO_EXTENSION_CONFIG: profile.dev.package.godot-ffi.debug-assertions=false
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/lfs-pull
@@ -206,14 +216,9 @@ jobs:
         with:
           workspaces: rust
           save-if: ${{ env.SAVE_CACHE }}
-      # A development build with one difference: godot-rust's debug build turns
-      # thread-local destructors off on Linux, for hot reload, and with them the
-      # crashes at exit that players would get from the released library.
       - name: Build the GDExtension
         working-directory: rust
-        run: >-
-          cargo build --locked -p shooter-game
-          --config 'profile.dev.package.godot-ffi.debug-assertions=false'
+        run: cargo build --locked -p shooter-game --config "$CARGO_EXTENSION_CONFIG"
       - uses: ./.github/actions/setup-godot
         with:
           version: ${{ env.GODOT_VERSION }}
