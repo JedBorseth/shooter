@@ -95,7 +95,7 @@ One `Gun` in `GUNS`. The parts that decide how it sounds:
 3. **Match**: `uv run tools/build_gun_spaces.py match <gun> --refs DIR`, paste the
    printed EQ and thump level into the recipe, and repeat until it settles. Then
    `--suppressed`.
-4. **Build**: `build --only <gun>`, `godot --editor --path godot --import`, run
+4. **Build**: `build --only <gun>`, `tools/import_assets.sh`, run
    `godot/tests/gun_levels_test.gd`, and set the levels it prints in the view scene.
 5. **Measure in the game**: `godot/tests/audio_bench.gd` with `--only gun_,mine_` for
    loudness at every distance, and `--only

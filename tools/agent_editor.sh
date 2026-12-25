@@ -21,6 +21,8 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/shooter"
 pid_file="$state/editor-$port.pid"
 log="$state/editor-$port.log"
 mkdir -p "$state"
+# shellcheck source=tools/running_desktop.sh
+. "$repo/tools/running_desktop.sh"
 
 listening() {
 	(exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null
@@ -28,29 +30,6 @@ listening() {
 
 running_pid() {
 	[[ -f "$pid_file" ]] && kill -0 "$(cat "$pid_file")" 2>/dev/null && cat "$pid_file"
-}
-
-# Points DISPLAY and XAUTHORITY at a desktop this user already runs (for
-# example an xrdp session's Xorg), if there is one. Prints nothing otherwise.
-use_running_desktop() {
-	local xorg display auth
-	xorg="$(pgrep -u "$(id -u)" -x Xorg | head -n 1 || true)"
-	[[ -n "$xorg" ]] || return 1
-	display="$(tr '\0' ' ' <"/proc/$xorg/cmdline" | grep -oE ' :[0-9]+' | head -n 1 | tr -d ' ')"
-	[[ -n "$display" ]] || return 1
-	auth="$state/Xauthority"
-	: >"$auth"
-	chmod 600 "$auth"
-	if [[ -r "/proc/$xorg/cwd/.Xauthority" ]]; then
-		# Any-host entries, so the cookie works whatever this shell's hostname.
-		xauth -f "/proc/$xorg/cwd/.Xauthority" nlist | sed 's/^..../ffff/' | xauth -f "$auth" nmerge -
-	fi
-	local socket="/tmp/.X11-unix/X${display#:}"
-	if [[ ! -e "$socket" ]]; then
-		mkdir -p /tmp/.X11-unix
-		ln -sfn "/proc/$xorg/root$socket" "$socket"
-	fi
-	export DISPLAY="$display" XAUTHORITY="$auth"
 }
 
 start() {
@@ -63,7 +42,7 @@ start() {
 	local where
 	if [[ -n "${DISPLAY:-}" ]]; then
 		where="display $DISPLAY"
-	elif use_running_desktop; then
+	elif use_running_desktop "$state"; then
 		where="running desktop $DISPLAY"
 	elif command -v xvfb-run >/dev/null; then
 		cmd=(xvfb-run -a -s "-screen 0 1920x1080x24" "${cmd[@]}" --rendering-driver opengl3)

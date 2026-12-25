@@ -605,7 +605,7 @@ layers them. It needs nothing but Python.
     uv run tools/build_sfx.py list
     uv run tools/build_sfx.py build [--only ui/hit,player/slide]
     uv run tools/build_sfx.py report [--only ...] [--old DIR]
-    godot --headless --path godot --import
+    tools/import_assets.sh
 
 | Module | What it makes |
 | --- | --- |

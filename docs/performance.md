@@ -320,3 +320,13 @@ The lens is a full-screen pass over the 3D picture, under the HUD. On Medium it 
 Motion blur is a separate setting, off by default (`scripts/motion_blur.gd`, a compositor effect that blurs along the renderer's motion vectors). It costs about 0.45 ms on Low and 0.75 ms on Medium, motion vectors included.
 
 The menu offers render scales of 50, 59, 67, 77, 85, and 100%. Picking a preset sets its own scale (77% on Low, native above), and the scale can then be changed on its own. Below native, Low upscales with FSR 1 (about 0.3 ms) and Medium and High with FSR 2 (sharper, but about 1.5 ms of fixed cost, so it only pays off on faster cards). FSR 2 brings its own temporal antialiasing, so SMAA and TAA are off while it upscales.
+
+## Texture compression at import
+
+`just import` compresses textures on the GPU when it can, and CI on the CPU
+(`tools/import_assets.sh`). The formats and sizes are the same, so frame times are
+too, but the pixels differ slightly. Against its source, `scenes/breakwater.exr`
+comes back with a relative RMS error of 3.9% from the GPU and 2.8% from the CPU, and
+no shift in brightness from either. Players get CI's. To compare a screenshot with a
+released build, import with `IMPORT_GPU=0 just import` in a checkout whose
+`godot/.godot` you deleted.

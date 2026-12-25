@@ -11,9 +11,9 @@ default:
 build:
     cd rust && cargo build
 
-# Import new or changed assets.
+# Import new or changed assets, on the GPU where it can; see tools/import_assets.sh.
 import: build
-    {{godot}} --headless --editor --path godot --import
+    GODOT={{godot}} tools/import_assets.sh
 
 # Run the game.
 run: build

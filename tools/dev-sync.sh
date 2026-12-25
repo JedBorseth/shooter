@@ -36,7 +36,7 @@ echo "==> Building the Rust extension"
 (cd rust && cargo build -p shooter-game)
 
 echo "==> Importing assets"
-"$godot" --headless --editor --path godot --import
+GODOT="$godot" tools/import_assets.sh
 
 if [[ $run == 1 ]]; then
   echo "==> Starting the game"
