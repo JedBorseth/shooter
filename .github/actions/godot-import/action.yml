@@ -5,6 +5,10 @@ description: >-
   the cache and re-imports only what changed, so a warm import takes seconds
   instead of about four minutes. Needs the LFS files, Godot, and the Linux
   GDExtension in place first. Only runs on main save the cache.
+  Baked lightmaps also have a small cache of their own (about 50 MB for each
+  bake), which pull requests save too: without a GPU, one takes about five
+  minutes on every CPU core, and a pull request with a new bake paid that again
+  in both of its import jobs on every push.
 inputs:
   version:
     description: Godot version, for example 4.7.2
@@ -24,9 +28,37 @@ runs:
         # cache is still a good start: Godot re-imports only the files that differ.
         key: godot-import-v1-${{ inputs.version }}-${{ hashFiles('.lfs-objects.txt', 'godot/**/*.import') }}
         restore-keys: godot-import-v1-${{ inputs.version }}-
+    - name: Note which lightmaps the import cache holds
+      shell: bash
+      run: cat godot/.godot/imported/*.exr-*.md5 > "$RUNNER_TEMP/lightmaps-before" 2>/dev/null || true
+    - name: Restore imported lightmaps
+      id: lightmaps
+      uses: actions/cache/restore@v6
+      with:
+        path: godot/.godot/imported/*.exr-*
+        # Exact matches only: an older bake is no use.
+        key: godot-lightmaps-v1-${{ inputs.version }}-${{ hashFiles('godot/scenes/*.exr', 'godot/scenes/*.exr.import') }}
+    # Godot's file index still describes the older lightmap and would import the new
+    # one whatever is on disk. Without the index it compares every file's hash with
+    # the .md5 file beside the import, and finds nothing to do.
+    - name: Have Godot check the restored lightmaps by hash
+      if: steps.lightmaps.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        if ! cat godot/.godot/imported/*.exr-*.md5 | cmp -s - "$RUNNER_TEMP/lightmaps-before"; then
+          rm -f godot/.godot/editor/filesystem_cache*
+        fi
     - name: Import assets
       shell: bash
       run: .github/scripts/import-assets.sh
+    # Two jobs of one run can both get here; the second finds the key taken, which
+    # is only a warning.
+    - name: Save imported lightmaps
+      if: steps.lightmaps.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: godot/.godot/imported/*.exr-*
+        key: ${{ steps.lightmaps.outputs.cache-primary-key }}
     - name: Save import cache
       if: inputs.save == 'true' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
